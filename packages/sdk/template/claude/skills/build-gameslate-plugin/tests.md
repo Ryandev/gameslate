@@ -312,5 +312,7 @@ Read before you write the plugin's tests.
   before any event flags. Only after listing the room's script bits may a README say nothing tells X.
 - **Try more than one save, one with nothing read and one finished,** each opening every page: a made-up save
   carries every set a real game sends, and every mapped room gives a state with the shipped groups.
+- **Run the tests that need your own discs or archives before each release.** The remote check skips them: ten Next
+  marks named after an enemy had been failing one for days, seen by nobody (2026-12-28).
 - **Run the spoiler test before writing all the steps' text.** A person's or an item's name inside a chapter's
   or a place's title hides that title.

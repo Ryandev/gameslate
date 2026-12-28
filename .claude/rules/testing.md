@@ -215,6 +215,9 @@ see if the code were wrong.
   the fake let a silent video hold the screen on, and Safari doesn't (2026-12-28).
 - **A report that could mean several things gets each of them looked at** before it's closed: list every
   outline, button or link on that screen that differs from what was asked (2026-12-28).
+- **A fault on someone's device starts with its system's version,** and the fix is read against that version's own
+  source. Keep awake was fixed three times for the newest Safari; the iPad was on 16.7, where a Home Screen page is
+  granted the lock and sleeps all the same (#838, 2026-12-28).
 - **Omitted means omitted with everything on.** A test of what a decoder leaves out decodes with
   every source or group on; one that decodes the shipped set passes while that set is empty.
 - **A gated test sweeps the run.** A test on a real run's snapshots decodes every snapshot, not
