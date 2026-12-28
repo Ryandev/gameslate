@@ -103,7 +103,7 @@ export function OptionToggle(props: {
     return (
         <button
             type="button"
-            className="opt-row-btn"
+            className={`opt-row-btn${props.icon !== undefined ? ' settings-row' : ''}`}
             onClick={props.onToggle}
             disabled={props.disabled}
             role="switch"
@@ -115,7 +115,11 @@ export function OptionToggle(props: {
                 </span>
             )}
             {props.line === undefined ? (
-                <span className="opt-row-label">{props.label}</span>
+                <span
+                    className={`opt-row-label${props.icon !== undefined ? ' settings-row-title' : ''}`}
+                >
+                    {props.label}
+                </span>
             ) : (
                 <span className="plugin-row-text">
                     <span className="opt-row-label has-line">{props.label}</span>

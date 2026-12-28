@@ -1292,6 +1292,25 @@ describe('SettingsPage', () => {
         expect(heads(r).map(h => h[0])).not.toContain('This screen');
     });
 
+    it('SETTINGS-553: the row has the same class structure as the rows above it: the row, an icon cell, a title, then its end', () => {
+        const r = settings();
+        const sibling = r.container.querySelector('.settings-group a.settings-row[data-page="ai"]');
+        const mine = awakeRow(r);
+        /* the same row class, so the same padding, height and gap */
+        expect(mine?.classList.contains('settings-row')).toBe(true);
+        expect(sibling?.classList.contains('settings-row')).toBe(true);
+        /* the icon in its own cell, first, as a sibling's is */
+        expect(mine?.firstElementChild?.className).toBe('settings-row-icon');
+        expect(sibling?.firstElementChild?.className).toBe('settings-row-icon');
+        /* the words are the row's title, as a sibling's are, so the same size and weight */
+        expect(mine?.querySelector('.settings-row-title')?.textContent).toBe(
+            'Keep the screen awake',
+        );
+        expect(sibling?.querySelector('.settings-row-title')).not.toBeNull();
+        /* the switch last, where a sibling has its chevron */
+        expect(mine?.lastElementChild?.classList.contains('switch')).toBe(true);
+    });
+
     it('SETTINGS-554: the page This screen is gone: its old address opens the front page', async () => {
         window.location.hash = '#settings/screen';
         const r = settings();
