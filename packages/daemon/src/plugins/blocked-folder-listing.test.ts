@@ -35,7 +35,12 @@ const unsalted = (d: string) =>
 const agree = (dirs: string[]) =>
     fs.writeFileSync(
         path.join(configDir, 'game-folders.json'),
-        JSON.stringify({ agreed: { 'demo/g': dirs }, declined: {} }),
+        JSON.stringify({
+            agreed: { 'demo/g': dirs },
+            declined: {},
+            /* agreed for the one pattern the game declares below (GAMEDIR-45) */
+            files: { 'demo/g': Object.fromEntries(dirs.map(d => [d, ['*.bin']])) },
+        }),
     );
 
 function rig() {
