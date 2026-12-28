@@ -81,8 +81,8 @@ export class ImageHashes {
     constructor(private readonly opts: ImageHashesOptions) {}
 
     /** The image's sha1, or `hashing` while it is read, or why it can't be had. Never throws: a
-     * throw would read as "not a game" to the process scan. A hash that failed is said once, then
-     * tried again by the next scan: an I/O error or a permission may pass. */
+     * throw would read as "not a game" to the process scan. A hash that failed is said once and
+     * remembered for this run of the daemon (never saved), until the file changes. */
     sha1Of(image: Pick<ConsoleImage, 'path' | 'otherFiles' | 'sha1'>): ImageSha1 {
         let stamp: Stamp;
         try {
@@ -94,7 +94,8 @@ export class ImageHashes {
         }
         const key = keyOf(image.path, stamp);
         const known = this.known.get(key);
-        if (known?.state === 'failed') this.known.delete(key);
+        /* a failed hash stays here for this run, so a big image isn't read in full on every look;
+         * a changed file has another key and is tried again */
         if (known) return known;
         const saved = this.savedSha1(key);
         /* a damaged file is said each time, until it's deleted */

@@ -186,7 +186,33 @@ describe('ImageHashes', () => {
         expect(lines[0]).not.toContain(dir);
     });
 
-    it('SETTINGS-49: says why an image can not be hashed, by its name, then tries again', async () => {
+    it('SETTINGS-49: an image that failed to hash is not read again until it changes, and the failure is never written to the file', async () => {
+        const dir = tmp();
+        const file = path.join(dir, 'game.z64');
+        const saved = path.join(dir, 'image-hashes.json');
+        fs.writeFileSync(file, 'rom');
+        const hashes = new ImageHashes({ file: saved, log: () => {} });
+        const game = image(file);
+        hashes.sha1Of(game);
+        await game.reject(new Error('EIO'));
+        for (let look = 0; look < 3; look++) {
+            expect(hashes.sha1Of(game)).toMatchObject({ state: 'failed' });
+        }
+        await tick();
+        expect(game.sha1).toHaveBeenCalledTimes(1);
+        expect(fs.existsSync(saved)).toBe(false);
+        /* the file changed (a new size): it is tried again */
+        fs.writeFileSync(file, 'a longer rom');
+        expect(hashes.sha1Of(game)).toEqual({ state: 'hashing' });
+        await tick();
+        expect(game.sha1).toHaveBeenCalledTimes(2);
+        /* a later daemon run starts with none remembered */
+        const next = new ImageHashes({ file: saved, log: () => {} });
+        const again = image(file);
+        expect(next.sha1Of(again)).toEqual({ state: 'hashing' });
+    });
+
+    it('SETTINGS-49: says why an image can not be hashed, by its name, and says it once', async () => {
         const dir = tmp();
         const file = path.join(dir, 'game.z64');
         fs.writeFileSync(file, 'rom');
@@ -203,12 +229,7 @@ describe('ImageHashes', () => {
         expect(lines).toEqual([
             "[images] game.z64 couldn't be hashed: game.z64 couldn't be hashed: EIO",
         ]);
-        /* an I/O error may pass: the next scan hashes again */
-        expect(hashes.sha1Of(game)).toEqual({ state: 'hashing' });
-        await tick();
-        expect(game.sha1).toHaveBeenCalledTimes(2);
-        /* and a file that fails again is not said again */
-        await game.reject(new Error('EIO'));
+        /* a later look gives the same failure and says nothing more */
         expect(hashes.sha1Of(game)).toMatchObject({ state: 'failed' });
         expect(lines).toHaveLength(1);
         expect(hashes.sha1Of(image(path.join(dir, 'gone.z64')))).toEqual({
