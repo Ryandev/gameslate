@@ -196,8 +196,9 @@ function useKeptPlace(
     viewKey: string,
     root: RefObject<HTMLElement | null>,
     places: GamesKept['places'],
+    drawn: boolean,
 ) {
-    const at = useRef(viewKey);
+    const at = useRef<string | null>(null);
     const scroller = useCallback(
         () => root.current?.closest<HTMLElement>('.settings-page') ?? null,
         [root],
@@ -205,26 +206,30 @@ function useKeptPlace(
     /** Called as a row is tapped, while the list is still on the screen. */
     const remember = useCallback(
         (to: NonNullable<GamesTarget>) => {
-            places.set(at.current, {
+            places.set(at.current ?? viewKey, {
                 scrollTop: scroller()?.scrollTop ?? 0,
                 opened: openedOf(to),
             });
         },
-        [scroller, places],
+        [scroller, places, viewKey],
     );
     useLayoutEffect(() => {
-        if (at.current === viewKey) return;
+        /* the rows aren't drawn until the games are listed: the place waits for them */
+        if (!drawn || at.current === viewKey) return;
+        const first = at.current === null;
         at.current = viewKey;
         const el = scroller();
         const back = places.get(viewKey);
         places.delete(viewKey);
+        /* a page that mounts on its view, with no place kept, is where it was opened: not moved */
+        if (first && back === undefined) return;
         if (el !== null) el.scrollTop = back?.scrollTop ?? 0;
         if (back === undefined) return;
         const row = [...(root.current?.querySelectorAll<HTMLElement>('[data-open]') ?? [])].find(
             r => r.dataset.open === back.opened,
         );
         row?.focus({ preventScroll: true });
-    }, [viewKey, root, scroller, places]);
+    }, [viewKey, root, scroller, places, drawn]);
     return remember;
 }
 
@@ -252,7 +257,12 @@ export function GamesPage(props: {
         [kept],
     );
     const view = entries === null ? null : viewOf(entries, place);
-    const remember = useKeptPlace(view === null ? 'list' : keyOf(view), root, kept.places);
+    const remember = useKeptPlace(
+        view === null ? 'list' : keyOf(view),
+        root,
+        kept.places,
+        view !== null,
+    );
     const open = useCallback(
         (to: GamesTarget) => {
             if (to !== null) remember(to);
