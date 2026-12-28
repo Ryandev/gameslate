@@ -145,6 +145,7 @@ export const ALLOWED: Readonly<Record<string, Allowed>> = {
     'packages/web/src/hooks/useHeights.ts': { calls: 1, why: `/local-assets/...: ${SAME_PC}` },
     'packages/web/src/hooks/useNavMap.ts': { calls: 1, why: `/local-assets/...: ${SAME_PC}` },
     'packages/web/src/hooks/usePairing.ts': { calls: 1, why: `/api/pairing: ${SAME_PC}` },
+    'packages/web/src/hooks/usePermissions.ts': { calls: 1, why: `/api/permissions: ${SAME_PC}` },
     'packages/web/src/hooks/usePlugins.ts': { calls: 1, why: `/api/plugins: ${SAME_PC}` },
     'packages/web/src/hooks/useVectorFloorplan.ts': {
         calls: 1,

@@ -284,7 +284,7 @@ describe('SETTINGS-376, 377, 378: the Maps block', () => {
     });
 });
 
-describe('SETTINGS-480, 481: a game’s Permissions row', () => {
+describe('SETTINGS-480, SETTINGS-481: a game’s Permissions row', () => {
     const listing = PermissionsListingSchema.parse({
         problem: null,
         games: [
