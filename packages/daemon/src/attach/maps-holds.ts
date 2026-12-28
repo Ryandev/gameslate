@@ -1,4 +1,4 @@
-import { isHeld, isNoMaps, withNoMaps } from './permission-migration.js';
+import { addHeld, isHeld, isNoMaps, withNoMaps } from './permission-migration.js';
 import type { PermissionHost } from './permission-writes.js';
 
 /*
@@ -74,7 +74,41 @@ export class MapsHolds {
             const problem = this.act.blockFolder(folder);
             if (problem !== null) return problem;
         }
-        return this.act.dropHold(pluginId);
+        const kept = this.holdOtherGames(pluginId, chosen);
+        return kept ?? this.act.dropHold(pluginId);
+    }
+
+    /* the plugin's hold covered every game: ending it for the chosen folder's games leaves each other
+     * game of the plugin with a hold of its own, with its folders blocked as they were (SETTINGS-286) */
+    private holdOtherGames(pluginId: string, chosen: string): string | null {
+        const perms = this.host.blocks.permissions.now();
+        if (perms.kind === 'problem') return perms.reason;
+        const games = this.host.loadedGames().find(p => p.pluginId === pluginId)?.gameIds ?? [];
+        const others = games.filter(id => {
+            const mine = this.host.foldersOf(id);
+            return mine.length > 0 && !mine.includes(chosen);
+        });
+        if (others.length === 0) return null;
+        return this.host.blocks.permissions.write(
+            others.reduce((content, id) => withNoMaps(content, id, true), perms.content),
+        );
+    }
+
+    /** The old plugin-wide maps switch off stands as a hold on the plugin (SETTINGS-286). */
+    holdPlugin(pluginId: string): string | null {
+        const perms = this.host.blocks.permissions.now();
+        if (perms.kind === 'problem') return perms.reason;
+        return this.host.blocks.permissions.write(addHeld(perms.content, pluginId, 'assets'));
+    }
+
+    /** The plugin-wide "maps on" ends each of its games' own holds too (SETTINGS-670). */
+    clearGames(gameIds: readonly string[]): string | null {
+        const perms = this.host.blocks.permissions.now();
+        if (perms.kind === 'problem') return perms.reason;
+        if (!gameIds.some(id => isNoMaps(perms.content, id))) return null;
+        return this.host.blocks.permissions.write(
+            gameIds.reduce((content, id) => withNoMaps(content, id, false), perms.content),
+        );
     }
 
     /** A folder was switched off: every game it leaves with all its folders off is held, so a folder

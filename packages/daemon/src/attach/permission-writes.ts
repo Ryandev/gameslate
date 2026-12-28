@@ -186,6 +186,7 @@ export class PermissionWriter {
         const games = new Map(perms.content.games);
         for (const id of others) games.set(id, { ...recordOf(perms.content, id), live: false });
         return this.host.blocks.permissions.write({
+            ...perms.content,
             games,
             held: dropHeld(perms.content, pluginId, 'live').held,
         });
@@ -317,7 +318,11 @@ export class PermissionWriter {
                     ? dropHeld(perms.content, pluginId, 'live')
                     : addHeld(perms.content, pluginId, 'live');
                 return (
-                    this.host.blocks.permissions.write({ games, held: next.held }) ??
+                    this.host.blocks.permissions.write({
+                        ...perms.content,
+                        games,
+                        held: next.held,
+                    }) ??
                     (on ? null : this.mirrored(() => this.host.legacy.switchOff(pluginId, 'live')))
                 );
             },
@@ -347,22 +352,17 @@ export class PermissionWriter {
                 }
                 /* "off" also stands as a hold, so a folder offered later is blocked too and nothing
                  * is built meanwhile (SETTINGS-286) */
-                if (on) return this.dropHold(pluginId, 'assets');
+                if (on) return this.dropHold(pluginId, 'assets') ?? this.holds.clearGames(gameIds);
                 return (
-                    this.holdMaps(pluginId) ??
+                    this.holds.holdPlugin(pluginId) ??
                     this.mirrored(() => this.host.legacy.switchOff(pluginId, 'assets'))
                 );
             },
             now =>
                 folders.every(f => this.isOff(now, f) === !on) &&
-                now.heldAssets.has(pluginId) === !on,
+                now.heldAssets.has(pluginId) === !on &&
+                (!on || gameIds.every(id => !now.noMaps.has(id))),
         );
-    }
-
-    private holdMaps(pluginId: string): string | null {
-        const perms = this.host.blocks.permissions.now();
-        if (perms.kind === 'problem') return perms.reason;
-        return this.host.blocks.permissions.write(addHeld(perms.content, pluginId, 'assets'));
     }
 
     private dropHold(pluginId: string, feature: 'live' | 'assets'): string | null {

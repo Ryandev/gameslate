@@ -86,7 +86,11 @@ export function contentFromLegacy(legacy: LegacyState): PermissionContent {
     const held = new Map<string, ReadonlySet<PluginFeature>>();
     for (const [pluginId, features] of Object.entries(legacy.off))
         if (features.length > 0 && isPluginId(pluginId)) held.set(pluginId, new Set(features));
-    return { games: new Map(legacy.blockedGames.map(id => [id, BLOCKED_GAME])), held };
+    return {
+        games: new Map(legacy.blockedGames.map(id => [id, BLOCKED_GAME])),
+        held,
+        noMaps: new Set(),
+    };
 }
 
 /** A plugin that is loaded, with the games it offers. */

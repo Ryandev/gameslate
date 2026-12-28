@@ -436,7 +436,7 @@ describe('PluginControl', () => {
             ['~/ROMs/g', true],
             ['~/Games/g', true],
         ]);
-        expect(c.startJob('g', '~/ROMs/g')).toMatch(/map building is switched off/);
+        expect(c.startJob('g', '~/ROMs/g')).toMatch(/folders are off in Permissions/);
         /* a plugin's old maps switch standing held is the same */
         fs.writeFileSync(
             path.join(home, '.config', 'permissions.json'),
@@ -460,7 +460,7 @@ describe('PluginControl', () => {
         ]);
         /* blocking the plugin's last folder also stands as the hold (SETTINGS-599) */
         expect(c.startJob('g', '~/ROMs/g')).toMatch(
-            /blocked in Settings|map building is switched off/,
+            /blocked in Settings|folders are off in Permissions/,
         );
     });
 
@@ -576,7 +576,7 @@ describe('PluginControl', () => {
         expect(c.startJob('other', '~/Games/g')).toMatch(/nothing extracts/);
         c.setFeature('demo', 'assets', false);
         /* the old switch off also stands as a hold, so the refusal is the hold's (SETTINGS-286, 287) */
-        expect(c.startJob('g', '~/Games/g')).toMatch(/map building is switched off/);
+        expect(c.startJob('g', '~/Games/g')).toMatch(/folders are off in Permissions/);
     });
 
     it('SETTINGS-43: re-checks the folder as a job starts: one now linked to ~/.ssh is refused', () => {

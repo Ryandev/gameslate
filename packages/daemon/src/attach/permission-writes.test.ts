@@ -783,6 +783,65 @@ describe('the old plugin-wide switches, once their plugin loads (SETTINGS-267, 2
         expect(now.kind === 'ok' && now.heldAssets.size).toBe(0);
     });
 
+    /* every other write the store takes, run after a hold was set: none may lose it (SETTINGS-670) */
+    const OTHER_WRITES: [string, (w: PermissionWriter) => string | null][] = [
+        ['a game switched off', w => w.setRead('h', false)],
+        ['a game’s live off', w => w.setLive('h', false)],
+        ['a game’s live off, the plugin’s', w => w.setPluginLive('demo', ['g', 'h'], false)],
+        ['a game’s live on, the plugin’s', w => w.setPluginLive('demo', ['g', 'h'], true)],
+        [
+            'another game’s folder off and on',
+            w => w.setFolder('h', '~/Games/h', false) ?? w.setFolder('h', '~/Games/h', true),
+        ],
+        ['a files agreement', w => w.filesAgreed(['h'])],
+        ['a game removed', w => w.remove('h')],
+        ['a reconcile', w => w.reconcile(true)],
+    ];
+
+    it.each(OTHER_WRITES)('SETTINGS-670: %s keeps every game’s hold', (_what, write) => {
+        const { writer, blocks } = twoGames();
+        expect(writer.setFolder('g', '~/Games/g', false)).toBeNull();
+        write(writer);
+        const now = blocks.now();
+        expect(now.kind === 'ok' && [...now.noMaps]).toContain('g');
+    });
+
+    it('SETTINGS-298, 670: a game switched live on, ending the plugin’s old live hold, keeps every game’s maps hold', () => {
+        oldOff(['live']);
+        const { writer, blocks } = twoGames();
+        writer.reconcile(false);
+        expect(writer.setFolder('g', '~/Games/g', false)).toBeNull();
+        expect(writer.setLive('g', true)).toBeNull();
+        const now = blocks.now();
+        expect(now.kind === 'ok' && [...now.noMaps]).toContain('g');
+    });
+
+    it('SETTINGS-286, 670: after an upgrade with the plugin’s maps off, one game’s folder switched on leaves the plugin’s other game held', () => {
+        oldOff(['assets']);
+        const { writer, blocks } = twoGames();
+        writer.reconcile(false);
+        expect(writer.setFolder('h', '~/Games/h', true)).toBeNull();
+        const now = blocks.now();
+        if (now.kind !== 'ok') throw new Error('expected ok');
+        expect(now.heldAssets.size).toBe(0);
+        expect([...now.noMaps]).toEqual(['g']);
+        expect(mapsHeldFor(now, 'demo', 'g')).toBe(true);
+        expect(mapsHeldFor(now, 'demo', 'h')).toBe(false);
+        expect([...now.folders]).toEqual(['~/Games/g']);
+    });
+
+    it('SETTINGS-286, 670: the old plugin-wide maps on clears each of its games’ holds too, and says so only when they are gone', () => {
+        const { writer, blocks } = twoGames();
+        expect(writer.setFolder('g', '~/Games/g', false)).toBeNull();
+        expect(writer.setFolder('h', '~/Games/h', false)).toBeNull();
+        expect(writer.setPluginMaps('demo', ['g', 'h'], true)).toBeNull();
+        const now = blocks.now();
+        if (now.kind !== 'ok') throw new Error('expected ok');
+        expect(now.noMaps.size).toBe(0);
+        expect(now.folders.size).toBe(0);
+        expect(mapsHeldFor(now, 'demo', 'g')).toBe(false);
+    });
+
     it('SETTINGS-673: a game’s hold also puts its plugin’s maps switch off for an older GameSlate, which no change turns on', () => {
         const { writer } = twoGames();
         expect(writer.setFolder('g', '~/Games/g', false)).toBeNull();

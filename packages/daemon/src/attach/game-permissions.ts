@@ -65,7 +65,7 @@ export interface PermissionContent {
     games: ReadonlyMap<string, GameRecord>;
     held: ReadonlyMap<string, ReadonlySet<PluginFeature>>;
     /** games with "build no maps" kept for them: a folder offered later starts off (SETTINGS-670) */
-    noMaps?: ReadonlySet<string>;
+    noMaps: ReadonlySet<string>;
 }
 
 export const PERMISSIONS_UNREADABLE =

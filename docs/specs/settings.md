@@ -1531,7 +1531,10 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   offer stays blocked. Folders shared with other plugins' games are blocked too (a reduction).
   Switching a folder on, by the page or by the old `block-folder` route, ends the hold of every
   plugin whose games offer that folder, not only the game's own, and blocks each such plugin's other
-  folders; the folder is then still on at the next pass.
+  folders; the folder is then still on at the next pass. Ending the plugin's hold does not free its
+  other games: each game of the plugin that doesn't offer the chosen folder is held by its own
+  "build no maps" hold (SETTINGS-670) before the plugin's is dropped, so after an upgrade with
+  maps off, switching on one game's folder leaves the plugin's other games with no maps built.
 - **SETTINGS-287** An old plugin-wide route touches only what the same old switch could have
   changed: maps on unblocks only folders no other plugin's game offers (and maps off also stands
   as a hold, SETTINGS-286); live on turns the games on only when every game of the plugin is off,

@@ -174,7 +174,7 @@ export class ReadingBlocks {
         )
             return null;
         return this.permissions.write({
-            held: perms.content.held,
+            ...perms.content,
             games: new Map(perms.content.games).set(gameId, after),
         });
     }
