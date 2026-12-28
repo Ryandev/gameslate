@@ -191,6 +191,22 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
 - **GAMEDIR-31** The cog doesn't say where a game runs from: a found folder may have come from
   the data variable, not the program's place. It says "Found a folder for <game>: <folder>".
 
+### What a yes covers (#913)
+
+- **GAMEDIR-45** A yes to a folder covers the files that were shown with it, and no others: the
+  record keeps, for that plugin's game and that folder, the patterns the offer listed (the game's
+  declared files then). A build, the cog's listing and the file review read and say only those from
+  the folder. A file the plugin declares later, by an update, is not read from it until the player
+  says yes again (GAMEDIR-46).
+- **GAMEDIR-46** When a game's declared files grow beyond those an agreement recorded, the folder
+  is offered again while the game is found running from it, with every file the plugin now reads
+  there; the old files keep being read meanwhile. A yes records all of them; a no leaves the old
+  files as they were and is not asked again. An agreement made before the files were recorded has
+  none recorded: it reads nothing and is offered again, as it can't say what was shown.
+- **GAMEDIR-47** An agreement is for one game: another game of the same plugin that declares the
+  same folder, or the same files, reads nothing from a folder it was not agreed for, and its yes
+  records its own files.
+
 ### A PC game running on Windows (#720, with `windows-games.md`)
 
 - **GAMEDIR-40** A PC game the daemon identified on Windows (WINGAME-05) offers the folder
@@ -202,8 +218,8 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
 - **GAMEDIR-41** The Allow to read a game is not an agreement to build from its folder: the folder
   is judged by GAMEDIR-03..06 and asked about with its own question, answered by its own yes
   (GAMEDIR-07, 08), remembered and judged again at each listing and build (GAMEDIR-09) as any
-  other. What a yes covers is that folder for that plugin and game, and the plugin's declared
-  files in it (FILES-04); it is not asked again for that folder.
+  other. What a yes covers is that folder for that plugin and game, and the files shown with it
+  (GAMEDIR-45); it is asked again only when the game's files grow (GAMEDIR-46).
 - **GAMEDIR-42** A folder of this source that the rule refuses for the place itself (a game
   unzipped in Downloads, on the Desktop or in Documents, WINDOWS-07) is said in the cog with the
   reason, then a sentence of its own: "Move the game's folder to ~/Games and start it again."
@@ -258,6 +274,11 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
 - **GAMEDIR-13, 15, 16:** the route's `who` (`route-levels.test.ts`); agreements per plugin and
   game, forgotten with the grants, named in the review, and the listing for a device that isn't
   paired (`running-folders.test.ts`).
+
+- **GAMEDIR-45..47:** `agreed-files.test.ts`: an agreed folder read for the files recorded and not
+  for a file an update added; the offer back with every file, and a yes widening the read; a no
+  keeping the old read and not asking again; a record without files reading nothing and asked
+  again; two games of one plugin with one folder and different files.
 
 ## Security design (`.claude/rules/security-design.md`)
 

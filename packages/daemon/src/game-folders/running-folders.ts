@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { guard, type PluginManifest } from '@gameslate/sdk';
+import { declaredFiles, guard, type PluginManifest } from '@gameslate/sdk';
 import {
     candidateFolders,
     runCandidate,
@@ -29,6 +29,14 @@ const Paths = z.array(z.string().min(1).max(4096)).max(MAX_AGREED_PER_GAME);
 /* keyed by the plugin and the game, so an agreement is never another plugin's (GAMEDIR-15) */
 const RecordSchema = z.object({
     agreed: z.record(z.string().max(201), Paths),
+    /* the files each agreed folder was agreed for, as the offer listed them (GAMEDIR-45): a folder
+     * with none here reads nothing. Absent in a record an older build saved. */
+    files: z
+        .record(
+            z.string().max(201),
+            z.record(z.string().max(4096), z.array(z.string().max(512)).max(512)),
+        )
+        .default({}),
     declined: z.record(z.string().max(201), z.array(z.string().max(4096)).max(50)),
 });
 type RecordFile = z.infer<typeof RecordSchema>;
@@ -53,7 +61,7 @@ function load(file: string): Read {
     } catch (e) {
         /* Recovered: no record is a first run with nothing agreed; any other failure is a problem */
         if (e instanceof Error && 'code' in e && e.code === 'ENOENT')
-            return { kind: 'ok', file: { agreed: {}, declined: {} } };
+            return { kind: 'ok', file: { agreed: {}, declined: {}, files: {} } };
         return { kind: 'problem', reason: FOLDERS_UNREADABLE, detail: errorText(e) };
     }
     let detail: string;
@@ -128,6 +136,29 @@ interface Found {
 const sameFolder = (judged: string, candidate: string, pc: PcGameFolders): boolean =>
     pc.host.ruleForm(judged) === pc.host.ruleForm(candidate);
 
+/** Every file pattern the game's locations declare, each once: what an offer lists (GAMEDIR-45). */
+export const declaredPatterns = (game: Game): string[] => [
+    ...new Set(game.inputs.flatMap(input => declaredFiles(input))),
+];
+
+/* whether what an agreement recorded holds every file the game declares now */
+const coversDeclared = (game: Game, recorded: readonly string[]): boolean =>
+    declaredPatterns(game).every(p => recorded.includes(p));
+
+/* the record's files with `dir` agreed for the game's declared files now; the other kept folders
+ * keep theirs, and a folder no longer kept has none */
+function filesWith(
+    all: RecordFile['files'],
+    at: string,
+    yes: { kept: readonly string[]; dir: string; game: Game },
+): RecordFile['files'] {
+    const old = Object.hasOwn(all, at) ? (all[at] ?? {}) : {};
+    const folders = Object.fromEntries(
+        yes.kept.map(d => [d, d === yes.dir ? declaredPatterns(yes.game) : own(old, d)]),
+    );
+    return { ...all, [at]: folders };
+}
+
 const idOf = (seed: string, dir: string): string =>
     crypto.createHash('sha256').update(`${seed}\0${dir}`).digest('hex').slice(0, 32);
 
@@ -181,6 +212,16 @@ export class RunningFolders {
     problem(): string | null {
         const r = this.read();
         return r.kind === 'problem' ? r.reason : null;
+    }
+
+    /** The files a folder was agreed for, for a plugin's game: those the offer listed (GAMEDIR-45);
+     * none for a folder agreed before they were kept, or while the record can't be read. */
+    agreedFiles(pluginId: string, gameId: string, dir: string): string[] {
+        const r = this.read();
+        if (r.kind !== 'ok') return [];
+        const at = keyOf(pluginId, gameId);
+        const byFolder = Object.hasOwn(r.file.files, at) ? r.file.files[at] : undefined;
+        return byFolder !== undefined && Object.hasOwn(byFolder, dir) ? (byFolder[dir] ?? []) : [];
     }
 
     /** The real folders the player agreed to for a plugin's game; none while the record can't be
@@ -238,6 +279,7 @@ export class RunningFolders {
         const problem = this.save({
             agreed: without(r.file.agreed),
             declined: without(r.file.declined),
+            files: Object.fromEntries(Object.entries(r.file.files).filter(([key]) => !mine(key))),
         });
         guard(!problem, () => `${problem}`);
     }
@@ -258,6 +300,7 @@ export class RunningFolders {
         const problem = this.save({
             agreed: without(r.file.agreed),
             declined: without(r.file.declined),
+            files: Object.fromEntries(Object.entries(r.file.files).filter(([key]) => !mine(key))),
         });
         guard(!problem, () => `${problem}`);
     }
@@ -307,7 +350,11 @@ export class RunningFolders {
         const none: Offer = { kind: 'none', refused: [] };
         if (!found || r.kind !== 'ok' || pc.buildFoldersProblem !== null) return none;
         const key = keyOf(pluginId, game.id);
-        const known = [...own(r.file.agreed, key), ...own(r.file.declined, key)];
+        /* an agreed folder is known while its files cover what the game declares now (GAMEDIR-46) */
+        const covered = own(r.file.agreed, key).filter(dir =>
+            coversDeclared(game, this.agreedFiles(pluginId, game.id, dir)),
+        );
+        const known = [...covered, ...own(r.file.declined, key)];
         const refused: Refusal[] = [];
         /* a refusal names the folder and says why, but never for the data variable's value: a plugin
          * picks that variable, so its value may be anything the process holds (GAMEDIR-19) */
@@ -392,7 +439,11 @@ export class RunningFolders {
         );
         if (!Object.hasOwn(r.file[key], at) && Object.keys(r.file[key]).length >= MAX_GAMES)
             return 'too many games have a remembered folder';
-        return this.save({ ...r.file, [key]: { ...r.file[key], [at]: kept } });
+        /* a yes records the files the offer listed (GAMEDIR-45); a folder a fifth yes pushed out goes */
+        const files = use
+            ? filesWith(r.file.files, at, { kept, dir: offered.dir, game })
+            : r.file.files;
+        return this.save({ ...r.file, files, [key]: { ...r.file[key], [at]: kept } });
     }
 
     private save(file: RecordFile): string | null {

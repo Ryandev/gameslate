@@ -88,7 +88,12 @@ function rig(
         fs.mkdirSync(configDir, { recursive: true });
         fs.writeFileSync(
             path.join(configDir, 'game-folders.json'),
-            JSON.stringify({ agreed: { 'demo/g': [opts.agreedFolder] }, declined: {} }),
+            JSON.stringify({
+                agreed: { 'demo/g': [opts.agreedFolder] },
+                declined: {},
+                /* agreed for the one pattern the agreed-folder tests declare (GAMEDIR-45) */
+                files: { 'demo/g': { [opts.agreedFolder]: ['*.bin'] } },
+            }),
         );
     }
     const running = new RunningFolders(

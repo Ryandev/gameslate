@@ -76,6 +76,15 @@ export const askableFolder =
         return game.inputs.some(input => holdsInputs(input, dir, pc, true)) ? 'ask' : 'skip';
     };
 
+/* the location as an agreement to `dir` covers it: only the files shown with that yes (GAMEDIR-45),
+ * so a file declared since is not read from the folder until the player says yes again */
+function agreedLocation(location: InputLocation, shownFiles: readonly string[]): InputLocation {
+    return { ...location, files: declaredFiles(location).filter(p => shownFiles.includes(p)) };
+}
+
+const agreedFilesOf = (pc: PcGameFolders, owner: { pluginId: string; game: Game; dir: string }) =>
+    pc.running?.agreedFiles(owner.pluginId, owner.game.id, owner.dir) ?? [];
+
 /* the folders the player agreed to for the game (GAMEDIR-08..10), each judged again now: offered
  * under the first location it holds files for, or not offered with why */
 function agreedChoices(game: Game, pc: PcGameFolders, owner: Owner) {
@@ -86,7 +95,11 @@ function agreedChoices(game: Game, pc: PcGameFolders, owner: Owner) {
         const alias = running?.aliasOf(dir) ?? dir;
         const name = owner.paired ? shown(dir, pc.homePath) : lastPart(dir);
         let reason = `${name} holds none of the files ${game.title} is built from`;
-        const location = game.inputs.find(input => {
+        const location = game.inputs.find(whole => {
+            const input = agreedLocation(
+                whole,
+                agreedFilesOf(pc, { pluginId: owner.pluginId, game, dir }),
+            );
             const judged = judgeOffered(alias, locationSubfolders(input), pc);
             if (judged.verdict !== 'game' || judged.dir !== dir) {
                 reason = judged.verdict === 'game' ? `${name} now leads elsewhere` : judged.reason;
@@ -182,18 +195,21 @@ function offeredHolds(location: InputLocation, folder: string, pc: PcGameFolders
 }
 
 /** The location a game's offered folder belongs to: the manifest's naming it, or the first an
- * agreed folder holds files for. */
+ * agreed folder holds files for, with only the files the agreement covers (GAMEDIR-45). */
 export function inputLocationFor(
     game: Game,
     folder: string,
     pc: PcGameFolders,
+    pluginId: string,
 ): InputLocation | undefined {
     if (!folder.startsWith('@')) return game.inputs.find(i => i.folders.includes(folder));
     const dir = pc.running?.resolve(folder);
     if (dir === null || dir === undefined) return undefined;
-    return game.inputs.find(
-        i => subfoldersProblem(i, dir, pc) === null && holdsInputs(i, dir, pc, true),
-    );
+    const shownFiles = agreedFilesOf(pc, { pluginId, game, dir });
+    const covered = game.inputs
+        .map(i => agreedLocation(i, shownFiles))
+        .find(i => subfoldersProblem(i, dir, pc) === null && holdsInputs(i, dir, pc, true));
+    return covered;
 }
 
 /** What a job reads from `folder`, which must be one the cog offers for the game (a manifest's, or
@@ -204,7 +220,7 @@ export function jobInputsFor(
     pc: PcGameFolders,
     pluginId: string,
 ): (ReadableInputs & { location: InputLocation }) | string {
-    const location = inputLocationFor(game, folder, pc);
+    const location = inputLocationFor(game, folder, pc, pluginId);
     const choices = gameFolderChoices(game, pc, { pluginId, paired: false });
     const unoffered = choices.unoffered.find(u => u.folder === folder);
     if (unoffered) return unoffered.reason;
@@ -228,8 +244,14 @@ export function agreedLines(
     for (const game of manifest.games) {
         for (const dir of pc.running?.agreed(manifest.id, game.id) ?? []) {
             const folder = paired ? shown(dir, pc.homePath) : lastPart(dir);
+            /* only the files the yes covered: those an update added are asked about with the offer */
+            const agreedFor = new Set(pc.running?.agreedFiles(manifest.id, game.id, dir) ?? []);
             for (const input of game.inputs)
-                grants.push(...declaredFiles(input).map(pattern => ({ folder, pattern })));
+                grants.push(
+                    ...declaredFiles(input)
+                        .filter(pattern => agreedFor.has(pattern))
+                        .map(pattern => ({ folder, pattern })),
+                );
         }
     }
     const withAgreed =

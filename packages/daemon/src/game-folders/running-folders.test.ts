@@ -570,7 +570,7 @@ describe('shown, agreed, remembered (GAMEDIR-06..11)', () => {
                 JSON.stringify({ agreed: { 'demo/g': [dir] }, declined: {} }),
             );
             expect(
-                inputLocationFor(r.game, r.pc().running?.aliasOf(dir) ?? '', r.pc()),
+                inputLocationFor(r.game, r.pc().running?.aliasOf(dir) ?? '', r.pc(), 'demo'),
             ).toBeUndefined();
             expect(listed.filter(p => p.startsWith(dir))).toEqual([]);
         } finally {
