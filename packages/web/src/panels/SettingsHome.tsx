@@ -1,3 +1,4 @@
+import { hashOfGamePlace } from '../settings/game-hash.js';
 import { hashOfPlace, type SettingsPageId } from '../settings/settings-route.js';
 import type { NeedItem } from '../settings/settings-needs.js';
 import type { PairingApi } from '../hooks/usePairing.js';
@@ -67,10 +68,13 @@ function NeedsYou(props: {
                     <li key={n.key} className="settings-need">
                         <a
                             className="settings-need-open"
-                            href={hashOfPlace(n.page)}
+                            href={
+                                n.game === undefined ? hashOfPlace(n.page) : hashOfGamePlace(n.game)
+                            }
                             onClick={e => {
                                 e.preventDefault();
-                                props.onOpen(n.page);
+                                if (n.game === undefined) props.onOpen(n.page);
+                                else window.location.hash = hashOfGamePlace(n.game);
                             }}
                         >
                             <span className="settings-need-title">{n.title}</span>

@@ -1720,7 +1720,7 @@ still reachable (the table in the commit that built this).
 - **SETTINGS-344** Each row says what waits (title and a line of why), its state as a mark and a
   word ("●" and "Waiting on you", the dot amber), and has ONE solid red button, the next step,
   worded for what it does ("Review", "Install", "Answer", "Try again"), which opens the page that
-  fixes it. Its words are the button's only content, and no row has a tooltip.
+  fixes it: for a failed build, the game's own page (SETTINGS-374), where its Build is. Its words are the button's only content, and no row has a tooltip.
 - **SETTINGS-345** Each row has a "Dismiss" button: outlined, words only, at least 44 px, beside
   the next step and the same width. Dismissing removes the row from the page, the home list, the
   dots and the count at once, on this device, after a reload too, and changes nothing else.

@@ -551,7 +551,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   (MAP-17), Inventory, Ref and the Map's message for a place without a map each say so in one quiet
   line above their content, in the muted note style, about the pictures as well as the maps: "This
   game's maps and pictures were built with an older version." with a link, "Rebuild in the cog
-  (⚙)", that opens the cog on the installed plugin's card, where the game's build button is. The
+  (⚙)", that opens the game's own page in Settings (`#settings/games/<id>`, SETTINGS-374), where its Build is. The
   Map's own line (MAP-17) stands where there is a map, so it gets no second one. _(#383, the
   maintainer, 2026-12-24: maps built on 20 December by plugin 0.2.8 left Inventory with "no
   graphics/icons", and nothing there said a rebuild would bring them)_
