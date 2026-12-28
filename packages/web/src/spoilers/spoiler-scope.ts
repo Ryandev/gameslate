@@ -36,6 +36,8 @@ export interface SpoilerScope {
      * nobody asked it of (a test's), which reads as null. A pin with a `goal` waits for it (MAP-441).
      */
     nextGoal?: NextGoal | null;
+    /** the place Next's own pin leads to, when that pin is a way out (MAP-573) */
+    nextLeadsTo?: string | undefined;
     /** location ids this device has seen the player in (SPOILERS-12) */
     visited: ReadonlySet<string>;
     /** the place the player is in now (`playerPlaceOf`), always visited */

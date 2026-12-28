@@ -1242,7 +1242,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   hidden")_
 - **MAP-397** In a boss fight the pin keeps or gives up its name as MAP-366 says, but the Next pin
   is skipped by that pass: its label is placed once, by the pass of MAP-389, and a label
-  that had no room stays hidden. _(#635)_
+  that had no room stays hidden. Since MAP-575 the pin is Next's in a fight only where the level draws it "?". _(#635)_
 - **MAP-398** The ring is never smaller than a full pin's: at least 42 px across (a 28 px token and
   7 px each side, `NEXT_RING_MIN_PX`), so the ring round a small "?" dot is as easy to find as
   one round a token. It stays centred on the pin, and the label pass measures the same box
@@ -1458,6 +1458,21 @@ The web half.
   name inside that place's own: "Exit to Impa's House" is drawn by name, and opens the house, though
   Impa is not met. A label that names something else unseen stays a "?", as does a way out to a place not
   reached. _(the maintainer, 2026-12-28, playing Majora's Mask: the town's map had no links to its buildings)_
+- **MAP-573** Next is never marked on the way back. Where Next's own pin is a way out, the map of the place it leads
+  to marks no exit back to the place Next's step is in: with "Go south to the swamp" pinned to the town's south gate,
+  the field beyond it marks no way back into town. Everywhere else, and on the Whole map, MAP-502 is as it was.
+  _(a play test of both Zeldas, 2026-12-28: in the boss's room Next was on the door behind the player)_
+- **MAP-574** A place opened by tapping an exit is shown on the floor that holds its way back to the place left, not on the
+  first floor listed; with no way back named, the first as before. Where several ways join the two places they pair by
+  height, the lowest way in with the lowest way back and so on up, for a higher door is the higher one in both.
+  _(the same play test: Dodongo's Cavern opened on 2F from the trail)_
+- **MAP-575** While the boss Next names is live on the Map, its pin has stepped back (MAP-366) and the live boss has the mark and
+  "Next: <name>", as a live person does (MAP-399), so the ring moves with the fight. A pin the level draws "?" keeps the mark.
+  _(the same play test: the ring stood in the middle of the room while the boss walked about; changes MAP-397)_
+- **MAP-576** While the game plays a scene of the story or loads (the phases `cutscene` and `loading`) and there is no map
+  to show, the Map says "The game is loading or playing a scene: the map shows once you're playing.", as MAP-35 does for the title screen,
+  never that a map wasn't built. A place that has a map keeps it through its scenes. _(the same play test: Majora's Mask's
+  opening said "No map of "Cutscene" was built from your game files")_
 - **MAP-520** The way back to following the player from a place opened by an exit is the one the
   first place opened from Missions has (MAP-311): opening another place from it keeps that.
   In a real browser, tapping an exit shows the other place's map and its way back is lit
