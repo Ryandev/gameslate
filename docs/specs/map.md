@@ -1668,6 +1668,17 @@ map, MAP-518), never from a game's name.
   node on the geometry of `tools/ui-check-exit-names-fixture.mjs` (390 x 844 and 820 x 1180) and on
   gates 44 to 88 px apart, so all four are named without a browser (MAP-562).
 
+- **MAP-570** The WebKit and Chromium pinch check (`tools/ui-check-map-pinch.mjs`, MAP-564 to
+  MAP-569) fails in a full demo run when, in either engine, no game's Map had a picture of the
+  ground that the pinch zoomed: a floor drawn as an outline or from its mesh has none, and the
+  check would pass on nothing. A run over some games only is excused. Where the first floor has
+  no picture it looks at the last floor. _(#841 follow-up, the lead, 2026-12-27)_
+- **MAP-571** The demo's Woodfall Temple (Majora's Mask, made-up floors) has a Render picture on its
+  last floor: a 64 x 64 PNG of a made-up pattern written by `tools/make-demo-render.mjs`, checked in
+  with the demo's other made-up maps, listed in its `assets-manifest.json` with `imageExt` png, and
+  derived from no game (`.claude/rules/data-licensing.md`), so the run has a floor with a picture
+  to pinch. _(#841 follow-up)_
+
 ## A floor painted from an angle (#829)
 
 - **MAP-544** A floor may carry `camera`, twelve numbers (a 3x4 matrix, row by row): a world point
@@ -1705,7 +1716,9 @@ map, MAP-518), never from a game's name.
   its own drawing.
 - **MAP-565** The stand-in is seen from the first frame the zoom changes and stays through the whole
   pinch, and for as long after as the sharp picture takes to be drawn: it goes only when the ground
-  is loaded, decoded and two frames on, after a quiet moment (120 ms) with no new zoom. A sharp
+  is loaded, decoded and two frames on, after a quiet moment (120 ms) with no new zoom (so
+  at the camera's limit, where the zoom has stopped, it may go while the fingers still spread; the
+  pinch check holds it for every frame in which the zoom still changed). A sharp
   picture for a zoom the pinch has left changes nothing. Panning alone changes no size and shows
   none.
 - **MAP-566** The sharp picture takes the stand-in's place with no flash or jump: it is the same
