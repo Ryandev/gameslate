@@ -1473,6 +1473,11 @@ The web half.
   to show, the Map says "The game is loading or playing a scene: the map shows once you're playing.", as MAP-35 does for the title screen,
   never that a map wasn't built. A place that has a map keeps it through its scenes. _(the same play test: Majora's Mask's
   opening said "No map of "Cutscene" was built from your game files")_
+- **MAP-577** A live enemy or NPC whose room the game gives is always on some floor of the place. In a room only one floor
+  lists it is on that floor, however high or low it is; in a room several list, on those of them whose height range holds
+  it, and when none does, on the nearest of them. A room no floor lists goes the same way among all the floors. One with no
+  room still goes by height alone and may be on none. A one-floor place ignores height, as before. _(the same play
+  test: Wart, on the ceiling of his tall room, was on no floor while his own pin had stepped back)_
 - **MAP-520** The way back to following the player from a place opened by an exit is the one the
   first place opened from Missions has (MAP-311): opening another place from it keeps that.
   In a real browser, tapping an exit shows the other place's map and its way back is lit
