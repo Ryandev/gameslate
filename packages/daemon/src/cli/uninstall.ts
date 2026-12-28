@@ -187,7 +187,7 @@ export class UninstallRoutes {
                 method: 'GET',
                 path: '/api/uninstall',
                 /* answers `here: false` to any device but the PC */
-                who: 'anyone',
+                who: 'paired',
                 handle: (req, res) => void this.get(req, res),
             },
             {

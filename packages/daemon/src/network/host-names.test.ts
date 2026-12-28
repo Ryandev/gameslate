@@ -76,7 +76,7 @@ describe('host routes on a running daemon', () => {
     /* a .local name and any http AI server the player sets up on the device (CHAT-03); https
      * only to the four fixed-address providers (SETTINGS-29, decided 2026-12-12) */
     it("CHAT-03: the page's CSP lets it fetch a .local name, any http AI address and the providers", async () => {
-        fs.writeFileSync(path.join(tmp, 'index.html'), '<!doctype html><p>ok</p>');
+        fs.writeFileSync(path.join(tmp, 'index.html'), '<!doctype html><head></head><p>ok</p>');
         const csp = (await fetch(`${base}/`)).headers.get('content-security-policy') ?? '';
         const connect = csp.split(';').find(d => d.trim().startsWith('connect-src')) ?? '';
         expect(connect.trim().split(/\s+/)).toEqual([

@@ -1075,6 +1075,31 @@ describe('PAIRING-72: the door in front of the app (the real wiring)', () => {
         expect(calls).toEqual(['GET /api/pairing']);
     });
 
+    it('PAIRING-70: a paired device on a page served the strict policy loads it again once, through the real shell', async () => {
+        sessionStorage.clear();
+        const meta = document.createElement('meta');
+        meta.name = 'gameslate-policy';
+        meta.content = 'strict';
+        document.head.append(meta);
+        const reload = vi.fn();
+        const real = window.location;
+        Object.defineProperty(window, 'location', {
+            configurable: true,
+            value: { ...real, reload },
+        });
+        try {
+            model.current = modelFor(STREAMING);
+            pcThatAnswers(() => ({ asker: 'paired', name: 'iPad', hasMain: true }));
+            render(<GatedApp />);
+            await act(async () => {});
+            expect(reload).toHaveBeenCalledTimes(1);
+        } finally {
+            Object.defineProperty(window, 'location', { configurable: true, value: real });
+            meta.remove();
+            sessionStorage.clear();
+        }
+    });
+
     it('PAIRING-72: a device removed under an open paired page: its socket closes, it asks /api/pairing, finds unpaired, and shows the page with none of the old state', async () => {
         let view: unknown = { asker: 'paired', name: 'iPad', hasMain: true };
         const calls = pcThatAnswers(() => view);

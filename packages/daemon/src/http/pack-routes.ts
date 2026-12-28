@@ -16,7 +16,7 @@ export function packRoutes(packs: PackCatalog): Route[] {
             method: 'GET',
             path: '/api/packs/',
             prefix: true,
-            who: 'anyone',
+            who: 'paired',
             handle: (req, res, rest) => {
                 const gameId = decodedOrNull(rest);
                 if (gameId === null) {

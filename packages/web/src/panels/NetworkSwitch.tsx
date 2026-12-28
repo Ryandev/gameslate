@@ -137,6 +137,13 @@ function useNetworkRead(active: boolean, told: boolean | null): NetworkShared {
         seen.current = told;
         if (lan !== told) refresh();
     }, [active, told, lan, refresh]);
+    /* a page not yet paired was refused its first read; the PC's heartbeat is the first sign it is
+     * paired now (PAIRING-82), so ask again then */
+    const refused = view === undefined && error !== null;
+    const heard = told !== null;
+    useEffect(() => {
+        if (active && refused && heard) refresh();
+    }, [active, refused, heard, refresh]);
     const set = useCallback(
         (next: boolean) => {
             void fetch('/api/network', {
