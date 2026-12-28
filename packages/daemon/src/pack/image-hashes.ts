@@ -1,10 +1,10 @@
 import fs from 'node:fs';
-import { replaceFile } from '../config/replace-file.js';
 import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
 import { Sha1Schema } from '@gameslate/sdk';
 import { monotonicMs, type ConsoleImage } from '@gameslate/sources';
+import { replaceFile } from '../config/replace-file.js';
 
 /*
  * The sha1s of the game images emulators run (SETTINGS-49), hashed off the hot path: the first

@@ -31,7 +31,8 @@ temporary file over it, once, with no retry.
 - **ASSETS-63** The build's manifest files (`manifest.json` and the assets list) are written
   through that replace.
 - **ASSETS-64** Every other place the daemon replaces a file that is sent to a page or stays open
-  while GameSlate runs (the build's stamps and downloads, the problem log, the reports' files, the
-  saved picture hashes, a plugin's install state and its folders) goes through it too; a test lists
-  every other replace in the daemon and says why each one is left (the player's yes and no stores,
+  while GameSlate runs (the build's stamps and downloads, the problem log, the saved picture hashes, a
+  plugin's install state and its folders) goes through it too; a test lists every other way the
+  daemon replaces a file (a rename, a copy over, the promise forms) and, for each, names the store
+  and says in a sentence why it is left (the player's yes and no stores,
   and the update files, are left as they are).

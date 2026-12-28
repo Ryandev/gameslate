@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as Sources from '@gameslate/sources';
 import { FsAssetStore } from '../assets/store.js';
+import { ASSETS_MANIFEST, MANIFEST } from '../assets/writer.js';
 import { FileInUseError, REPLACE_WAITS_MS, replaceFile } from './replace-file.js';
 
 /* the daemon asks the current OS: Linux here, where there is none (a Mac, which GameSlate doesn't
@@ -200,20 +201,24 @@ describe('the asset store replaces through it', () => {
         for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
     });
 
-    it('ASSETS-63: writeAtomic carries on past a replace that is refused for a moment', () => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-store-'));
-        dirs.push(dir);
-        const fake = busyFor(2);
-        const store = new FsAssetStore(dir, {
-            rename: (from, to) => {
-                fake.rename(from, to);
-                fs.renameSync(from, to);
-            },
-            sleepMs: () => undefined,
-            windows: true,
-        });
-        store.writeAtomic('manifest.json', '{"a":1}\n');
-        expect(store.readText('manifest.json')).toBe('{"a":1}\n');
-        expect(fake.calls).toHaveLength(3);
-    });
+    /* the writer saves each of its two manifests through the store's writeAtomic, by these names */
+    it.each([MANIFEST, ASSETS_MANIFEST])(
+        'ASSETS-63: writeAtomic of %s carries on past a replace that is refused for a moment',
+        file => {
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-store-'));
+            dirs.push(dir);
+            const fake = busyFor(2);
+            const store = new FsAssetStore(dir, {
+                rename: (from, to) => {
+                    fake.rename(from, to);
+                    fs.renameSync(from, to);
+                },
+                sleepMs: () => undefined,
+                windows: true,
+            });
+            store.writeAtomic(file, '{"a":1}\n');
+            expect(store.readText(file)).toBe('{"a":1}\n');
+            expect(fake.calls).toHaveLength(3);
+        },
+    );
 });

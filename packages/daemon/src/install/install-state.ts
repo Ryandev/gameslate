@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import { replaceFile } from '../config/replace-file.js';
 import path from 'node:path';
 import createDebug from 'debug';
 import { z } from 'zod';
@@ -12,6 +11,7 @@ import {
     PluginVersionSchema,
     Sha256Schema,
 } from '@gameslate/sdk';
+import { replaceFile } from '../config/replace-file.js';
 
 /*
  * What the daemon remembers about plugins the player added by URL (`installed.json` in the install

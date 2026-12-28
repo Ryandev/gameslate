@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { replaceFile } from '../config/replace-file.js';
 import path from 'node:path';
 import { LocalManifestSchema, guard, usesRetiredPinFields } from '@gameslate/sdk';
 import { inputName, type WasmFile } from '@gameslate/sdk/host';
 import { z } from 'zod';
+import { replaceFile } from '../config/replace-file.js';
 import { filesFormat } from './job-format.js';
 import { AssetIndexSchema, type AssetIndex } from './writer.js';
 
