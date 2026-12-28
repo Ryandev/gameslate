@@ -2427,10 +2427,12 @@ blocks are on the game's permissions page, the build is on the game's page under
 - **SETTINGS-662** A game that already has its own level keeps it when the starting level is changed with no game
   playing, and so do its reveals; only games not yet chosen for start at the new one.
 - **SETTINGS-700** The page an unpaired device is shown (PAIRING-72), with a main device existing, says in its steps
-  that a Home Screen icon deleted and added again is a new device that isn't paired, and what works when the main device
-  was the lost one: "Factory reset" on the PC itself (open http://localhost:<port>/, Settings), after which the next
-  device to open GameSlate becomes the main device. "Share with another device" needs a main device, so that step alone
-  leaves such a device stuck (#928, the maintainer on an iPad, 2026-12-28). Items 2 and 3 of #928 hold already: an
+  that a Home Screen icon deleted and added again is a new device that must be paired again with a code from the PC,
+  and that when the lost one was the main device, **Make main** beside the new device on the PC (PAIRING-79) moves it.
+  The line is "A Home Screen icon deleted and added again is a new device: pair it again with a code from the PC. If the
+  lost one was your main device, choose Make main beside the new one on the PC." The page never names Factory reset
+  there: the PC's own page adds a device with no main device in hand (PAIRING-10), and Make main replaces the lost
+  one (#928, the maintainer on an iPad, 2026-12-28; the lead's review of #970). Items 2 and 3 of #928 hold already: an
   unpaired device is shown no Settings (PAIRING-72), and the Spoilers page is SETTINGS-660 to 662.
 - **SETTINGS-620** The offer of a folder the PC found for a game ("Use this folder", GAMEDIR-07) lists
   only the files that game's maps are built from, under the found folder: no other game's folders,
