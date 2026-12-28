@@ -279,3 +279,27 @@ describe('SETTINGS-644: blocks are never part of what is kept', () => {
         expect(control.startJob('g', '~/Games/g')).not.toBeNull();
     });
 });
+
+describe('SETTINGS-673: what is kept is never older than the lifetime in any part', () => {
+    it("SETTINGS-673: a check made from the PC's folders late in their life expires when they do", () => {
+        const { running, world } = rig();
+        const game = world.plugins[0]?.manifest.games[0];
+        if (!game) throw new Error('no game');
+        const checks = new FolderChecks(() => now);
+        const make = () => gameFolderRoots(home, () => {}, undefined, running);
+        const owner = { pluginId: 'p', paired: true };
+        const looks = diskLooks();
+        const pc = checks.pc(make);
+        now = 1500;
+        const first = checks.at(pc).of(game, owner);
+        const one = looks();
+        /* the folders are 2.1 s old and the check 0.6 s: the check is older than the disk's word */
+        now = 2100;
+        const second = checks.at(checks.pc(make)).of(game, owner);
+        expect(second).not.toBe(first);
+        expect(looks()).toBeGreaterThan(one);
+        /* one made from the new folders is kept as before */
+        now = 2200;
+        expect(checks.at(checks.pc(make)).of(game, owner)).toBe(second);
+    });
+});

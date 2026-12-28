@@ -90,6 +90,9 @@ function followedOnce(pc: PcGameFolders): PcGameFolders {
 
 interface Kept {
     at: number;
+    /** when the PC's folders it was looked at through were made (SETTINGS-673); `undefined` for
+     * folders not made by `pc()`, which have no age of their own */
+    rootsAt: number | undefined;
     stamp: string;
     value: FolderChecked;
 }
@@ -104,6 +107,7 @@ export class FolderChecks {
     private generation = 0;
     private readonly kept = new Map<string, Kept>();
     private roots: { at: number; generation: number; pc: PcGameFolders } | null = null;
+    private readonly rootsMadeAt = new WeakMap<PcGameFolders, number>();
 
     constructor(
         private readonly now: () => number = monotonicMs,
@@ -132,13 +136,25 @@ export class FolderChecks {
             return held.pc;
         const pc = followedOnce(make());
         this.roots = { at: now, generation: this.generation, pc };
+        this.rootsMadeAt.set(pc, now);
         return pc;
+    }
+
+    /* Kept only while it and the folders it was looked at through are both within the lifetime:
+     * a check made late in the folders' life must not outlive them by its own lifetime, or the
+     * list is nearly twice the lifetime behind the disk (SETTINGS-673). */
+    private usable(held: Kept | undefined, stamp: string): held is Kept {
+        if (held === undefined || held.stamp !== stamp) return false;
+        const now = this.now();
+        const young = (at: number) => now - at < this.lifetimeMs;
+        return young(held.at) && (held.rootsAt === undefined || young(held.rootsAt));
     }
 
     /** The checks for one request, which judges the kept ones by `pc` as it is now. A game is looked
      * at at most once for the request, however many times its list asks (SETTINGS-655). */
     at(pc: PcGameFolders): FolderChecksAt {
         const stamp = `${this.generation}|${pc.buildFoldersProblem ?? ''}|${pc.running?.stamp() ?? ''}`;
+        const rootsAt = this.rootsMadeAt.get(pc);
         const thisRequest = new Map<string, FolderChecked>();
         const keyOf = (game: Game, owner: Owner) =>
             `${owner.pluginId}\n${game.id}\n${owner.paired}`;
@@ -148,21 +164,21 @@ export class FolderChecks {
                 const seen = thisRequest.get(key);
                 if (seen) return seen;
                 const held = this.kept.get(key);
-                if (held && held.stamp === stamp && this.now() - held.at < this.lifetimeMs) {
+                if (this.usable(held, stamp)) {
                     thisRequest.set(key, held.value);
                     return held.value;
                 }
                 const value = lookAtFolders(game, pc, owner);
                 /* kept from when the look ended: one slower than the lifetime is still reused */
-                this.kept.set(key, { at: this.now(), stamp, value });
+                this.kept.set(key, { at: this.now(), rootsAt, stamp, value });
                 thisRequest.set(key, value);
                 return value;
             },
             existing: (game, owner) => {
                 const key = keyOf(game, owner);
                 const held = this.kept.get(key);
-                const kept = held && held.stamp === stamp && this.now() - held.at < this.lifetimeMs;
-                const seen = thisRequest.get(key) ?? (kept ? held.value : undefined);
+                const seen =
+                    thisRequest.get(key) ?? (this.usable(held, stamp) ? held.value : undefined);
                 return seen ? seen.existing : existingOfGame(game, pc);
             },
         };
