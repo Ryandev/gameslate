@@ -2266,6 +2266,57 @@ Settings' busy row goes to the game (#842, #865).
   Uninstall; and when the answer can't be read at all, the page says so and suggests reloading it.
   The choice the page sends (`POST /api/uninstall`) is still read strictly by the PC.
 
+## A busy PC: one question at a time, folders looked at once (#919)
+
+On a Windows PC a map build, a PC page and a phone page asked the PC for its plugins so often that
+each answer waited for the last, and a Block took 23 seconds with nothing saying it was being saved.
+
+- **SETTINGS-640** A page has at most one request for the PC's plugins (`GET /api/plugins`) going.
+  The next is asked after the last was answered or failed, one polling period later (a second while a
+  build runs, five otherwise), so a slow PC is never given more than one at a time by a page; a
+  change the page made, or another part of Settings announcing one, asks again once the answer in
+  flight has come, not beside it. _(#919)_
+- **SETTINGS-641** That holds with the page's own clock: nothing in the page passes it a
+  timer, and a slow answer that outlasts several polling periods still counts one request. _(#919)_
+- **SETTINGS-642** The PC does not look at the disk again for every request of the list. A game's
+  folder checks (which folders are offered or refused, the folder found for a running game, the
+  folders a build could read) are kept for 2 seconds: 50 requests in that time look at the folders
+  once, not 50 times. What the list says of a build's progress (`job`) is never read from them. The
+  Permissions page's list and every decision whether a game may be read or built are not kept: they
+  look each time. _(#919)_
+- **SETTINGS-643** What is kept never outlives a change to it. A folder the player agreed to or
+  forgot, a game's remembered folders, and plugins installed, updated, rolled back or removed show
+  in the very next request, with nothing to wait for. _(#919)_
+- **SETTINGS-644** Blocks are never part of what is kept. A game or folder blocked or allowed shows
+  in the very next list, and a blocked folder is never the one a build would use, whatever was kept
+  before; the list makes that answer with no look at the disk of its own. _(#919, PRINCIPLES "We
+  ask first")_
+- **SETTINGS-645** A control that is saving an answer (Block reading, Allow, a switch on a game's
+  permissions) says "Saving…" and cannot be pressed again until the PC has answered; when it
+  fails, the PC's reason is shown as before and the control is pressable again. _(#919)_
+- **SETTINGS-646** An answer that was pressed is sent whatever the page does next: the request is
+  made when the control is pressed, not when the page next draws, and it is allowed to finish after the page is left
+  (leaving Settings, closing the tab or switching to another app on a phone). _(#919)_
+- **SETTINGS-647** A page has one poller for everything it reads from the PC (the plugins, the
+  permissions), not one for each part of Settings that wants them: every reader subscribes to it. It
+  asks each thing once, then again one period after that thing's last answer, the shortest period
+  any reader of that thing wants (the plugins a second while a build runs and five otherwise, the
+  permissions five), so a slow or costly read is never asked at a faster reader's pace, and a read
+  is never asked while its last ask is still going. A reader that appears later is handed the
+  answer already held, and a read made after a change is that answer too. Four readers mounted at
+  different moments with answers taking 200 ms cost the PC what one reader costs it. _(#919)_
+- **SETTINGS-648** A read of the PC that never answers does not stop the page asking or hold a
+  control: the plugins' and the permissions' reads give up after 30 seconds and the next poll asks
+  again. A change the player pressed is settled when the PC answers that change ("Saving…" ends, a
+  refusal's reason is shown), not when the list has been read again behind it. _(#919)_
+- **SETTINGS-649** Every control whose answer is being saved says "Saving…" and cannot be pressed
+  again until the PC has answered (SETTINGS-645): a game's Block reading / Allow reading, a folder's
+  Block / Allow, Remove permissions, Read the live game, and Build maps from your game files; not
+  only some of them. _(#919)_
+- **SETTINGS-655** The PC stamps a game's folder checks (SETTINGS-642) when the look is done, not
+  when it began, so a look that takes longer than the 2 seconds is still reused by the requests that
+  follow it; and one request looks at a game at most once however many times its list asks. _(#919)_
+
 ### One place changes a permission: a plugin's page is links (#895 item 7)
 
 The approved design (#546): a permission is changed on one page, the game's page under Permissions
@@ -2331,6 +2382,14 @@ blocks are on the game's permissions page, the build is on the game's page under
   folder on.
 
 
+- **SETTINGS-660** Settings → Spoilers with no game playing shows the same three choices as with one, the level a game
+  starts at on this device marked, instead of one sentence and no choices (#928, the maintainer on an iPad, 2026-12-28:
+  "settings->spoilers doesnt render anything in the form for radio buttons").
+- **SETTINGS-661** With no game playing the page says what the choice applies to: "Where a game starts, until you
+  choose for it." Pressing a choice saves it as the level a game starts at on this device (the default of SPOILERS-02),
+  the same value the front page's Spoilers row shows.
+- **SETTINGS-662** A game that already has its own level keeps it when the starting level is changed with no game
+  playing, and so do its reveals; only games not yet chosen for start at the new one.
 - **SETTINGS-620** The offer of a folder the PC found for a game ("Use this folder", GAMEDIR-07) lists
   only the files that game's maps are built from, under the found folder: no other game's folders,
   and none of the plugin's other folders (the maintainer, 2026-12-27, #741). It is one line: the PC
