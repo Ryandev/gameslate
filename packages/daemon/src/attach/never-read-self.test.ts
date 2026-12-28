@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { guard } from '@gameslate/sdk';
 import type * as Sources from '@gameslate/sources';
 import { describe, expect, it, vi } from 'vitest';
 import type { PinnedSource } from '../config/build-pins.js';
@@ -43,8 +44,16 @@ const game: PinnedSource = {
     createSession: () => null,
     pins: new Map([['GAME-PE', { kind: 'program' }]]),
 };
-const match = (pid: number) =>
-    matchPluginForPid(pid, [game], new ImageHashes({ file: null, log: () => {} }), []);
+const match = (pid: number) => {
+    const matched = matchPluginForPid(
+        pid,
+        [game],
+        new ImageHashes({ file: null, log: () => {} }),
+        [],
+    );
+    guard(matched.kind === 'matched', 'the fake /proc refuses nothing');
+    return matched.match;
+};
 
 describe('GameSlate itself, by identity', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'never-read-self-'));

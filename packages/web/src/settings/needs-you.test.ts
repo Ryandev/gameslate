@@ -95,6 +95,21 @@ describe('what waits on the player', () => {
         expect(next[0]?.key).toBe('build:soh@1.1.0:mm');
     });
 
+    it('NOTICE-09: a build that failed is a row in Needs you, "The maps for <game> didn\'t build" with Try again, and a build that was cancelled or finished says nothing', () => {
+        const failed = game('mm', { maps: { state: 'none', lastBuildFailed: true } });
+        const rows = needsYouOf({ ...none, plugins: plugins([failed]) });
+        expect(rows[0]).toMatchObject({
+            title: 'The maps for Game mm didn’t build',
+            action: 'Try again',
+        });
+        for (const state of ['cancelled', 'done']) {
+            const ok = game('mm', { maps: { state: 'none' } });
+            expect(
+                needsYouOf({ ...none, plugins: plugins([ok], { state, gameId: 'mm' }) }),
+            ).toEqual([]);
+        }
+    });
+
     it('SETTINGS-343: a failed build of a game blocked on purpose, or being built again, is never listed', () => {
         const maps = { state: 'none', lastBuildFailed: true };
         const blocked = plugins([game('mm', { maps, blocked: true })]);

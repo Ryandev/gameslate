@@ -5,8 +5,8 @@
  * loads. It fails when the loading list is not a panel on top of a dimmed, inert app, when it is
  * still there once the app is connected (DEMO-44), when a download's bytes or the map's count do not rise, when the loading list is
  * not in the first screen, when the app waits for the map, when the player's level is not drawn
- * before the build ends (MAP-51, MAP-52), when the notification area's "Building maps: N of M" does
- * not count up or is not the only count in the app (MAP-53), or when Inventory has pictures before
+ * before the build ends (MAP-51, MAP-52), when the cog's bar (NOTICE-01) does not count up or is
+ * not the only count in the app (MAP-53, NOTICE-11), or when Inventory has pictures before
  * they are built (or none after). Run by tools/ui-check-demo-page.mjs.
  */
 
@@ -58,7 +58,7 @@ function sample(page) {
             app: document.querySelector('#app .fm-shell') !== null,
             /* the Map has drawn a level (not its placeholder) */
             drawn: document.querySelector('#app main .map-viewport') !== null,
-            /* the notification area's count (MAP-53), and how many counts the app holds */
+            /* the cog's bar and its count (NOTICE-01), and how many counts the app holds */
             built: build ? Number(build.getAttribute('data-done')) : null,
             builtOf: build ? Number(build.getAttribute('data-total')) : null,
             counts: document.querySelectorAll(
@@ -202,11 +202,11 @@ function expectIslands(seen, inventory, expect) {
         'DEMO-37: the app waited (it was not on the page before the engine ran and the map was built)',
     );
     expectOverlay(seen, expect);
-    /* the notification area counted up (MAP-53) ... */
+    /* the cog's bar counted up (MAP-53, NOTICE-01) ... */
     const counts = rising(seen.map(s => s.built).filter(v => v !== null));
     expect(
         counts.length >= 2,
-        `MAP-53: the notification area did not show "Building maps: N of M" counting up (${counts.join(', ')})`,
+        `MAP-53, NOTICE-01: the cog's bar did not count up (${counts.join(', ')})`,
     );
     /* ... and was the only count the app held, and the only one on the page (DEMO-44) */
     const most = Math.max(0, ...seen.map(s => s.counts));

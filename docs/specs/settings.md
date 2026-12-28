@@ -1173,8 +1173,9 @@ no sub-pages" (`docs/game-skins.md`).
   devices connected; This screen "Awake" when the screen is kept awake; Spoilers the level; Chat AI
   "Limit needed" when it needs one; Updates its state; About the version. A value that is not
   known is left out, never made up.
-- **SETTINGS-171** The shell's cog is the icon's red while Settings is open, not gold: with a game
-  playing too, whatever the game's skin makes its own active buttons.
+- **SETTINGS-171** The shell's cog has the icon's red border and a white gear while Settings is
+  open, not gold: with a game playing too, whatever the game's skin makes its own active buttons.
+  _(white gear: #818, 2026-12-27)_
 - _SETTINGS-172 (not built: the next stages of #546) The rest of the approved mock-up (the number
   on the cog is SETTINGS-200 to 203): Tabs, Games, Permissions, Devices, Storage, Restart GameSlate
   and Factory reset rows and their pages. Each waits on its own security review or ticket._
@@ -1576,7 +1577,7 @@ missing is the number on the cog.
 - **SETTINGS-204** The number is shown only where the page may change things (PAIRING-16: the PC,
   or a paired device), as "waiting on you" is untrue on a page that may not act, such as a
   visitor's phone that is not paired: there is no number, no badge and no "waiting" in the cog's
-  name, and the plugins are not read for it.
+  name, and the plugins are not read for it (they are read for the bar, NOTICE-10).
 - **SETTINGS-300** The home page is titled once, in the mock-up's words: one heading (an h1),
   "GameSlate settings", and no second "Settings" under it. Breadcrumbs appear only on a page
   opened from the list (Settings, then the page's title); the home has none.
@@ -1724,3 +1725,51 @@ floors and places stay tabs, a dropdown only where they don't fit (the maintaine
   the tests that expected a `<select>` expect the rows (a decided change, not a weakened test).
 - **SETTINGS-359** No Settings panel draws a `<select>`: a test reads their source and fails on one.
   The Map's pickers are outside it.
+
+## A game started without GameSlate's launch option, under the service's sandbox (#850)
+
+On the installed Linux service the daemon runs in its own user namespace, where `/proc/<pid>/exe`,
+`cwd`, `maps` and `environ` are refused (`EACCES`) while `cmdline`, `comm` and `stat` stay readable
+(tried on the lead's laptop, 2026-12-28). Every program counted as "not a game", so the notice
+"Launch <game> through GameSlate" never showed. **Decided (the core session's pick, the lead's
+security review, 2026-12-28):** the sandbox in `deploy/gameslate.service` stays as it is; the
+command line only ever gives the notice and is never a way to read. Native ports are out: their
+names come from plugins, so a plugin could choose when a notice appears.
+
+- **SETTINGS-530** A process whose program or mappings the system refuses (`EACCES`, `EPERM`: its
+  `exe`, `maps` or anything else the match reads, even when the `exe` itself was readable) is its
+  own result, `path-refused`, never `{}` and never "not a game". `ENOENT` and `ESRCH` mean the
+  process is gone and stay "not a game"; any other system error is `unreadable`: skipped, said once
+  per code, never "not a game" and never given to the unclaimed-console check. The SETTINGS-104 never-read check needs the program's real
+  path, so a refused path is never treated as readable.
+- **SETTINGS-531** A `path-refused` process is never opened or attached to, whatever its command
+  line says: the launch wrapper's scan goes on to the next process before its unclaimed-console
+  check (which opens memory), direct attach only ever gives it a notice, and `attachTo` returns
+  before `openMemory`. The SETTINGS-104 refusal of GameSlate itself and of the listed programs is
+  unchanged.
+- **SETTINGS-532** For a `path-refused` process the notice is chosen from its command line, and
+  only so: the base name of `argv[0]` is a known emulator's program (a platform's
+  `emulatorPrograms`) **and** one of the absolute arguments is a disc or ROM a loaded plugin
+  supports; the base name splits on `/` and `\` (Wine gives `Z:\...\xenia_canary.exe`), proved for
+  every emulator name each platform lists. Never a later argument's name, never an unpacked `sh -c`, never a relative argument, a
+  working directory or an environment, and a Flatpak is matched by its inner emulator process, not
+  `bwrap`. So Steam's `reaper` above a correctly launched game, KDE's file manager `dolphin` and an
+  editor open on `retroarch.cfg` say nothing. The matcher is the one the process path uses
+  (`matchConsole`), with no process id.
+- **SETTINGS-533** The notice for such a game is today's sentence for its game: "Launch <title>
+  through GameSlate" with its platform's launcher hint, or the blocked game's "Not read" sentence
+  when the player blocked its plugin (SETTINGS-75). The title is the plugin's manifest text, as
+  before; the command line's text is never shown, and a refused program's `unsupportedDetail`
+  (it can hold a file name) is never passed on.
+- **SETTINGS-534** The first refusal of a run of the daemon is one ordinary line in its log: the
+  error code and that the daemon can't see what some programs run, with no path and no command
+  line; later ones add none. A ROM named on a command line is hashed to be told apart: its path,
+  size, times and sha1 are kept in `image-hashes.json` (0600, on the PC only), and a ROM that can't
+  be hashed is said once to the journal, by its base name with control characters taken out.
+- **SETTINGS-535** An N64 ROM named on a command line is read through a non-blocking open of a
+  regular file, so a FIFO named like a ROM is not a ROM and does not hang the daemon.
+- **SETTINGS-536** A process whose read fails with no system code is `unreadable` like any other
+  failure of its own: that one process is skipped and never opened, the walk or scan goes on with
+  the next, and nothing escapes `matchPluginForPid` to end the wrapper while a game runs. The
+  journal hears of it once per run of the daemon, by the error's name only (no message, path or
+  command line).

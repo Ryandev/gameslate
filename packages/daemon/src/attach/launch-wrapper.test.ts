@@ -8,10 +8,10 @@ import { IpcMessageSchema } from '../config/boundaries.js';
 import { LaunchWrapperIpc } from '../ipc-server.js';
 import { ImageHashes } from '../pack/image-hashes.js';
 import { readProcStat } from './launch-descent.js';
+import { descendantPids } from './process-walk.js';
 import {
     bridgeStateMessage,
     unsupportedMessage,
-    descendantPids,
     runLaunchWrapper,
     startFailure,
     unstartedFailure,

@@ -11,6 +11,7 @@ import { AssetsSwitch, MayChange } from './PluginFiles.js';
 import type { BuildStarts } from './PluginBuilds.js';
 import { InstalledControls } from './PluginInstall.js';
 import { GameReading, MayRead } from './PluginReading.js';
+import { PluginJob } from './PluginJob.js';
 import { PageRow, PlayingTag, RowGroup } from './PluginRows.js';
 import { SettingsButton, SettingsButtons } from './SettingsButton.js';
 import { SettingsPopup } from './SettingsPopup.js';
@@ -210,6 +211,7 @@ export function InstalledPluginPage(props: {
                     <PlayingTag />
                 </p>
             )}
+            <PluginJob plugin={plugin} job={props.job} api={api} />
             {plugin.updateNotices.map(w => (
                 <p key={w} className="plugin-job-note is-error">
                     {w}
