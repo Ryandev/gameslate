@@ -11,6 +11,8 @@ import {
     ENTRY_POINTS,
     planRepo,
     pluginReposIn,
+    skippedRepos,
+    withoutSkipped,
 } from '../tools/plugin-claude-sync.mjs';
 
 const write = (dir: string, file: string, text: string) => {
@@ -45,6 +47,34 @@ describe('plugin-claude-sync', () => {
                 .sort(),
         ).toEqual(['gameslate-n64', 'gameslate-ps1']);
     });
+
+    it('PCSYNC-12: visits a repo under either name, and nothing under any other', () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-repos-'));
+        for (const repo of ['gameslate-n64', 'mabelguide-blasphemous', 'other-ps1', 'gameslate']) {
+            write(root, `${repo}/plugin/manifest.json`, '{}');
+            git(path.join(root, repo), 'init', '-q');
+        }
+        /* a renamed folder with its old name left as a link: one repo */
+        fs.symlinkSync(
+            path.join(root, 'mabelguide-blasphemous'),
+            path.join(root, 'gameslate-blasphemous'),
+        );
+        expect(
+            pluginReposIn(root)
+                .map(d => path.basename(d))
+                .sort(),
+        ).toEqual(['gameslate-n64', 'mabelguide-blasphemous']);
+    });
+
+    it.each(['gameslate-ps1', 'mabelguide-ps1'])(
+        'PCSYNC-13: --skip %s leaves the repo out under either name',
+        skip => {
+            const repos = ['/p/mabelguide-ps1', '/p/gameslate-ps1', '/p/mabelguide-ps3'];
+            expect(withoutSkipped(repos, skippedRepos(['--skip', skip]))).toEqual([
+                '/p/mabelguide-ps3',
+            ]);
+        },
+    );
 
     it("visits a repo's main checkout, not a worktree of it left beside it", () => {
         const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-repos-'));
