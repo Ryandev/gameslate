@@ -29,7 +29,7 @@ vi.mock('@gameslate/sources', async importOriginal => {
 const SOURCE = { gameId: 'g', stateSchemaVersion: 1, capabilities: [] } as unknown as PinnedSource;
 vi.mock('./process-match.js', async importOriginal => {
     const actual = await importOriginal<typeof ProcessMatch>();
-    return { ...actual, matchPluginForPid: () => ({ plugin: SOURCE }) };
+    return { ...actual, matchPluginForPid: () => ({ kind: 'matched', match: { plugin: SOURCE } }) };
 });
 
 function wrapped(refused: () => boolean, problem: () => string | null = () => null) {
