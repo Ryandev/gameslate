@@ -55,7 +55,8 @@ export function usePairingGate(): PairingGateApi {
         setSending(true);
         try {
             const outcome = await spendPairingCode(code);
-            if (outcome.kind === 'paired') reloadDocument();
+            /* a refused code from a device the PC already knows (PAIRING-81) is paired: load again */
+            if (outcome.kind === 'paired' || outcome.kind === 'already') reloadDocument();
             else setRefused(outcome.reason);
         } catch (e) {
             /* Reported: the PC answered in words this page can't read; it says so under the field. */

@@ -137,6 +137,18 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         expect(reload.count).toBe(1);
     });
 
+    it('PAIRING-72, PAIRING-81: a code refused to a device the PC already knows loads the page again, as paired', async () => {
+        let asked = 0;
+        stubPc(
+            () => (asked++ === 0 ? UNPAIRED : PAIRED),
+            () => json({ error: 'That code is used.' }, 400),
+        );
+        const r = door();
+        await settle();
+        await typeAndSend(r.container, '12345678');
+        expect(reload.count).toBe(1);
+    });
+
     it('PAIRING-72: a code that is not eight digits is never sent, and the PC’s refusal of one is said in its own words', async () => {
         const pc = stubPc(
             () => UNPAIRED,
