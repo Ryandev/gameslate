@@ -351,7 +351,7 @@ function Shell({ m }: { m: AppModel }) {
     const toast = toastMsg && <div className="floating-toast">{toastMsg}</div>;
     const guides = useGuideTabs(m.gameId, m.live.guidesTick);
     const mayChange = mayChangeOf(pairing.view) === true;
-    const needsCount = useCogNeeds(m.live.connStatus === 'live', mayChange, m.live.consent);
+    const cog = useCogNeeds(m.live.connStatus === 'live', mayChange, m.live.consent);
     const { currentPanel, page } = pageShown({
         enabled: nav.enabledPanels,
         active: nav.activePanel,
@@ -382,7 +382,9 @@ function Shell({ m }: { m: AppModel }) {
                 tabsDisabled={!live}
                 onSelect={select}
                 onOpenSettings={openSettings}
-                needsCount={needsCount}
+                needsCount={cog.count}
+                busy={cog.busy}
+                said={cog.said}
                 logo={logoOf(m, live)}
                 tabIconSrc={tabIconOf(m, live)}
                 titles={tabTitlesOf(m, live)}

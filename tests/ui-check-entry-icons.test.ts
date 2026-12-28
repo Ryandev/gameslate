@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { withCheckActors, widthsMatch } from '../tools/ui-check-entry-icons.mjs';
+import { ROW_ICON, withCheckActors, widthsMatch } from '../tools/ui-check-entry-icons.mjs';
 
 describe('QUEST-18: the width check of an opened Ref picture against an Enemies picture', () => {
     it.each([
@@ -18,5 +18,12 @@ describe('QUEST-18: the width check of an opened Ref picture against an Enemies 
         const own = { file: 'notes/own.json' };
         expect(withCheckActors(own)).toBe(own);
         expect(withCheckActors(undefined).reference?.title).toBe('Check foes');
+    });
+});
+
+describe('QUEST-08: the check finds the entry picture in whatever image format the game built', () => {
+    it('names the picture by its address up to the extension, so png and webp are both found', () => {
+        expect(ROW_ICON).toContain('/icons/ui_check_entry_icon."');
+        expect(ROW_ICON).not.toMatch(/webp|png/);
     });
 });

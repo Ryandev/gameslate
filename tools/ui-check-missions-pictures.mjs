@@ -12,12 +12,15 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { builtStylesheet } from './ui-check-built-css.mjs';
 import { howProblems } from './missions-how-problems.mjs';
+import { trailInkProblems } from './missions-trail-ink.mjs';
 
 /* the steps this check's walkthrough draws after the Next one */
 const PICTURES_LATER_STEPS = 3;
 import { load } from './ui-check-missions-pictures-entry.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/* the made-up page's gold: as dark at the bottom as Zelda's, where the plain page ink is 4.40:1 */
+const DARK_GOLD_BOTTOM = '#947b43';
 const TOLERANCE_PX = 1.5;
 const SIZES = { ipad: { width: 820, height: 1180 }, phone: { width: 390, height: 844 } };
 
@@ -78,7 +81,6 @@ function measure() {
             t => window.getComputedStyle(t).textDecorationLine,
         ),
         mini: mini && { box: box(mini), radius: window.getComputedStyle(mini).borderTopLeftRadius },
-        trailInk: all('.step-trail .guide-entry-title').map(t => window.getComputedStyle(t).color),
         times: all('.goal-item:not(.unseen-row)').map(row => {
             const pic = row.querySelector('.step-pic.is-time:not(.is-bare)');
             return {
@@ -100,6 +102,27 @@ function measure() {
         pictures: all('.step-pic').length,
         grids: all('.step-grid, .step-trail').length,
         listRows: all('ol.guide-steps > li').length,
+    };
+}
+
+/* runs in the page: the trail's names and the page behind them, for MISSIONS-52 */
+function measureTrail() {
+    const root = window.getComputedStyle(document.documentElement);
+    const stateOf = li =>
+        li.classList.contains('is-next')
+            ? 'next'
+            : li.classList.contains('is-done')
+              ? 'done'
+              : 'later';
+    return {
+        trailNames: [...document.querySelectorAll('.step-trail > li .guide-entry-title')].map(
+            t => ({
+                state: stateOf(t.closest('li')),
+                colour: window.getComputedStyle(t).color,
+            }),
+        ),
+        pageTop: root.getPropertyValue('--page-top'),
+        pageBottom: root.getPropertyValue('--page-bottom'),
     };
 }
 
@@ -216,8 +239,9 @@ function trailProblems(m) {
 
 async function inPage(browser, sheet, markup, { size, frame = '' }) {
     const page = await browser.newPage({ viewport: size });
+    const style = frame === 'page' ? ` style="--page-bottom:${DARK_GOLD_BOTTOM}"` : '';
     await page.setContent(
-        `<!doctype html><html${frame ? ` data-frame="${frame}"` : ''}><head><meta charset="utf-8"><style>${sheet}</style></head><body><div style="width:${size.width - 24}px;margin:12px">${markup}</div></body></html>`,
+        `<!doctype html><html${frame ? ` data-frame="${frame}"` : ''}${style}><head><meta charset="utf-8"><style>${sheet}</style></head><body><div style="width:${size.width - 24}px;margin:12px">${markup}</div></body></html>`,
     );
     /* a lazy picture has no height until it loads, and the crop is measured on its height */
     await page.evaluate(() =>
@@ -228,7 +252,7 @@ async function inPage(browser, sheet, markup, { size, frame = '' }) {
             }),
         ),
     );
-    const m = await page.evaluate(measure);
+    const m = { ...(await page.evaluate(measure)), ...(await page.evaluate(measureTrail)) };
     await page.close();
     return m;
 }
@@ -276,8 +300,6 @@ function questProblems(m) {
     ]);
 }
 
-const INK = 'rgb(26, 23, 18)';
-
 /* one screen size, with pictures: the Next card, the cards or the trail, the closed row */
 function drawnProblems(m, size, wide) {
     return failed([
@@ -296,6 +318,15 @@ function drawnProblems(m, size, wide) {
         ],
         [!wide && m.titleDecoration.length === 0, 'MISSIONS-47: no finished step was drawn'],
     ]).concat(heroProblems(m, size, wide), wide ? cardProblems(m) : trailProblems(m));
+}
+
+/* MISSIONS-52: measured against the page, not compared with one colour (tools/missions-trail-ink.mjs) */
+function paperProblems(m) {
+    return trailInkProblems({
+        names: m.trailNames,
+        pageTop: m.pageTop.trim(),
+        pageBottom: m.pageBottom.trim(),
+    });
 }
 
 async function sizeProblems(browser, sheet, drawn, [name, wide]) {
@@ -326,10 +357,6 @@ async function sizeProblems(browser, sheet, drawn, [name, wide]) {
             'MISSIONS-50: a pack with no pictures is not drawn as the plain list',
         ],
         [
-            paper !== null && (paper.trailInk.length < 6 || paper.trailInk.some(c => c !== INK)),
-            'MISSIONS-52: on a page frame the trail names are not the page ink',
-        ],
-        [
             !first.hero?.pic || !first.whole || first.ring > 0 || first.hero.subjects.length > 0,
             'SPOILERS-55: before Hint the Next card is not the whole place, no ring, nobody',
         ],
@@ -338,6 +365,7 @@ async function sizeProblems(browser, sheet, drawn, [name, wide]) {
             'SPOILERS-55: the whole place does not cover the Next card',
         ],
     ])
+        .concat(paper === null ? [] : paperProblems(paper))
         .concat(howProblems({ closed, opened: left, laterSteps: PICTURES_LATER_STEPS }))
         .concat(drawnProblems(m, size, wide))
         .concat(drawnProblems(left, size, wide).map(p => `at the middle level: ${p}`))

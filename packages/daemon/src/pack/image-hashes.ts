@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
 import { Sha1Schema } from '@gameslate/sdk';
-import type { ConsoleImage } from '@gameslate/sources';
+import { monotonicMs, type ConsoleImage } from '@gameslate/sources';
 
 /*
  * The sha1s of the game images emulators run (SETTINGS-49), hashed off the hot path: the first
@@ -45,6 +45,10 @@ type Saved = z.infer<typeof SavedSchema>;
 /** How many images the file remembers: the most recently hashed. */
 export const MAX_SAVED_IMAGES = 256;
 
+/** How long a failed read is kept before the file is read again: a share or drive that dropped
+ * out for a moment comes back, and a big image isn't read in full on every look. */
+export const UNHASHABLE_RETRY_MS = 60_000;
+
 /* the files' stamp as one: their sizes added, their latest times (a file replaced or written
  * gets a new ctime, so any change moves the latest) */
 function stampOf(files: readonly string[]): Stamp {
@@ -72,17 +76,20 @@ export interface ImageHashesOptions {
     file: string | null;
     /** a hash that couldn't be saved: still used, hashed again by the next process */
     log: (line: string) => void;
+    /** the monotonic clock in ms (a test steps it); the real one when absent */
+    now?: () => number;
 }
 
 export class ImageHashes {
     private readonly known = new Map<string, ImageSha1>();
     private readonly failureSaid = new Set<string>();
+    private readonly failedAt = new Map<string, number>();
 
     constructor(private readonly opts: ImageHashesOptions) {}
 
     /** The image's sha1, or `hashing` while it is read, or why it can't be had. Never throws: a
-     * throw would read as "not a game" to the process scan. A hash that failed is said once, then
-     * tried again by the next scan: an I/O error or a permission may pass. */
+     * throw would read as "not a game" to the process scan. A hash that failed is said once and
+     * remembered in memory (never saved) for a minute, or until the file changes. */
     sha1Of(image: Pick<ConsoleImage, 'path' | 'otherFiles' | 'sha1'>): ImageSha1 {
         let stamp: Stamp;
         try {
@@ -94,8 +101,9 @@ export class ImageHashes {
         }
         const key = keyOf(image.path, stamp);
         const known = this.known.get(key);
-        if (known?.state === 'failed') this.known.delete(key);
-        if (known) return known;
+        /* a failed hash stays here for a minute, so a big image isn't read in full on every
+         * look; a changed file has another key and is tried again at once */
+        if (known && !this.retryDue(key, known)) return known;
         const saved = this.savedSha1(key);
         /* a damaged file is said each time, until it's deleted */
         if (saved.state === 'failed') return saved;
@@ -109,10 +117,24 @@ export class ImageHashes {
                         this.known.set(key, { state: 'hashed', sha1 });
                         this.save(image.path, stamp, sha1);
                     },
-                    (e: unknown) => this.known.set(key, this.failed(image.path, messageOf(e))),
+                    (e: unknown) => {
+                        this.known.set(key, this.failed(image.path, messageOf(e)));
+                        this.failedAt.set(key, this.now());
+                    },
                 );
         }
         return saved;
+    }
+
+    private now(): number {
+        return (this.opts.now ?? monotonicMs)();
+    }
+
+    /* whether a remembered failure is old enough to read the file again */
+    private retryDue(key: string, known: ImageSha1): boolean {
+        if (known.state !== 'failed') return false;
+        const at = this.failedAt.get(key);
+        return at !== undefined && this.now() - at >= UNHASHABLE_RETRY_MS;
     }
 
     /* why `filePath` can't be hashed: said once per file to the journal, by its base name with

@@ -8,7 +8,6 @@ import type {
 import fs from 'node:fs';
 import path from 'node:path';
 import { act } from 'react';
-import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { render } from '../testing/render.js';
@@ -194,7 +193,7 @@ describe('a plugin page', () => {
         expect(credits?.querySelector('a[href="/api/plugin-notices/idtech1"]')).not.toBeNull();
     });
 
-    it('SETTINGS-09: shows a running job with progress and cancel, and no second build', () => {
+    it('SETTINGS-09, NOTICE-08: shows a running job with progress and cancel under the name and state, and no second build', () => {
         const a = api({
             data: {
                 plugins: [plugin],
@@ -210,12 +209,21 @@ describe('a plugin page', () => {
             },
         });
         const r = render(<OnPluginPage mayChange api={a} />);
+        expect(r.text()).toContain('Building maps for Doom');
+        expect(r.text()).toContain('5 of 33');
         expect(r.text()).toContain('Building 5 of 33: Doom II: MAP05');
-        expect(r.button('Build maps')).toBeUndefined();
-        /* the tapped row keeps its button, disabled, with a spinner */
-        const building = r.button('Building…');
-        expect(building?.disabled).toBe(true);
-        expect(building?.querySelector('.btn-spinner')).not.toBeNull();
+        /* NOTICE-08: the job is the first thing after the plugin's name and state */
+        const parts = [...(r.container.querySelector('.plugin-page')?.children ?? [])];
+        expect(parts.slice(0, 3).map(e => e.className.split(' ')[0])).toEqual([
+            'plugin-page-title',
+            'plugin-page-state',
+            'plugin-busy',
+        ]);
+        expect(r.container.querySelector('.plugin-busy [role=progressbar]')).not.toBeNull();
+        /* the lower bar and the "Building…" button are gone: the row's button waits, as it was */
+        expect(r.container.querySelector('.plugin-job-bar')).toBeNull();
+        expect(r.button('Building…')).toBeUndefined();
+        expect(r.button('Build maps')?.disabled).toBe(true);
         r.click(r.button('Cancel'));
         expect(a.cancelJob).toHaveBeenCalled();
     });
@@ -284,33 +292,30 @@ describe('a plugin page', () => {
     /* Regression, from the card: it followed "a job is running", so it snapped shut, hiding the
      * result, the moment the job finished. On the page: the result is still there. */
     it('keeps the page and shows the result when the job finishes', () => {
-        const container = document.createElement('div');
-        const root = createRoot(container);
-        const show = (j: JobStatus) =>
-            act(() =>
-                root.render(
-                    <OnPluginPage
-                        mayChange
-                        api={api({
-                            data: {
-                                plugins: [plugin],
-                                job: j,
-                                hidden: [],
-                                known: [],
-                                refused: [],
-                                installError: null,
-                                switchesProblem: null,
-                                foldersError: null,
-                                blocks: { problem: null, games: [], folders: [] },
-                                reading: [],
-                            },
-                        })}
-                    />,
-                ),
-            );
-        show(job({}));
+        const withJob = (j: JobStatus) => (
+            <OnPluginPage
+                mayChange
+                api={api({
+                    data: {
+                        plugins: [plugin],
+                        job: j,
+                        hidden: [],
+                        known: [],
+                        refused: [],
+                        installError: null,
+                        switchesProblem: null,
+                        foldersError: null,
+                        blocks: { problem: null, games: [], folders: [] },
+                        reading: [],
+                    },
+                })}
+            />
+        );
+        const r = render(withJob(job({})));
+        const { container } = r;
+        const show = (j: JobStatus) => r.rerender(withJob(j));
         expect(container.querySelector('.plugin-page')).not.toBeNull();
-        expect(container.textContent).toContain('Building 5 of 33');
+        expect(container.textContent).toContain('Building maps for Doom');
         show(job({ state: 'done', done: 33, built: 33 }));
         expect(container.querySelector('.plugin-page')).not.toBeNull();
         expect(container.textContent).toContain('Done: 33 built, 0 failed');
@@ -783,9 +788,10 @@ describe('a plugin page: building maps', () => {
         const a = api({ startJob: vi.fn(() => new Promise<void>(() => {})) });
         const r = render(<OnPluginPage mayChange api={a} />);
         r.click(r.button('Build maps'));
-        const building = r.button('Building…');
-        expect(building?.disabled).toBe(true);
-        expect(building?.querySelector('.btn-spinner')).not.toBeNull();
+        const waiting = r.button('Build maps');
+        expect(waiting?.disabled).toBe(true);
+        expect(r.button('Building…')).toBeUndefined();
+        expect(r.container.querySelector('.btn-spinner')).toBeNull();
         expect(a.startJob).toHaveBeenCalledTimes(1);
     });
 
@@ -796,7 +802,7 @@ describe('a plugin page: building maps', () => {
         r.click(rowButton(rows(r)[0]));
         expect(waiting.startJob).toHaveBeenCalledWith('alpha', '~/a');
         expect(rows(r).map(row => rowButton(row)?.textContent)).toEqual([
-            'Building…',
+            'Build maps',
             'Build maps',
             'Build maps',
         ]);
@@ -809,7 +815,11 @@ describe('a plugin page: building maps', () => {
             <OnPluginPage mayChange api={withGames([alpha, beta], { job: running })} />,
         );
         const buttons = rows(r).map(rowButton);
-        expect(buttons.map(b => b?.textContent)).toEqual(['Build maps', 'Building…', 'Build maps']);
+        expect(buttons.map(b => b?.textContent)).toEqual([
+            'Build maps',
+            'Build maps',
+            'Build maps',
+        ]);
         expect(buttons.every(b => b?.disabled)).toBe(true);
     });
 
@@ -830,22 +840,19 @@ describe('a plugin page: building maps', () => {
     });
 
     it('drops a refusal once the job changes', async () => {
-        const container = document.createElement('div');
-        const root = createRoot(container);
         const startJob = vi.fn(() => Promise.reject(new Error('a job is already running')));
-        const show = (over: Partial<PluginsResponse>) =>
-            act(() =>
-                root.render(
-                    <OnPluginPage mayChange api={api({ ...withGames([alpha], over), startJob })} />,
-                ),
-            );
+        const page = (over: Partial<PluginsResponse>) => (
+            <OnPluginPage mayChange api={api({ ...withGames([alpha], over), startJob })} />
+        );
+        const r = render(page({}));
+        const { container } = r;
+        const show = (over: Partial<PluginsResponse>) => r.rerender(page(over));
         const refuse = async () => {
             await clickAsync(
                 container.querySelector<HTMLElement>('.plugin-source-row button') ?? undefined,
             );
             expect(container.querySelector('[role="alert"]')).not.toBeNull();
         };
-        show({});
         await refuse();
         show({ job: job({ gameId: 'other', state: 'done' }) });
         expect(container.querySelector('[role="alert"]')).toBeNull();
@@ -935,7 +942,7 @@ describe('a plugin page: building maps', () => {
         expect(a.setHidden).toHaveBeenCalledWith('n64', false);
         list.unmount();
         const r = render(<OnPluginPage mayChange api={a} />);
-        expect(r.text()).toContain('Building 5 of 33');
+        expect(r.text()).toContain('5 of 33');
         r.click(r.button('Cancel'));
         expect(a.cancelJob).toHaveBeenCalled();
     });
@@ -949,7 +956,7 @@ describe('a plugin page: building maps', () => {
         expect(switches.length).toBeGreaterThan(0);
         expect(switches.every(s => s.disabled)).toBe(true);
         /* still shown, only not offered */
-        expect(r.text()).toContain('Building 5 of 33');
+        expect(r.text()).toContain('5 of 33');
         expect(r.button('Cancel')).toBeUndefined();
         r.unmount();
         const list = render(<OnPluginPage mayChange={false} api={api} at={null} />);
