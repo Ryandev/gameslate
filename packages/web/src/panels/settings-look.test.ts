@@ -4,14 +4,15 @@ import { describe, expect, it } from 'vitest';
 
 const here = import.meta.dirname;
 const css = fs.readFileSync(path.join(here, 'settings-shell.css'), 'utf8');
+const pluginsCss = fs.readFileSync(path.join(here, 'settings-plugins.css'), 'utf8');
 const theme = fs.readFileSync(path.join(here, '../theme.ts'), 'utf8');
 const icon = fs.readFileSync(path.join(here, '../../public/icon.svg'), 'utf8');
 
 /** The declarations of the rule whose selector list is exactly `selector`. */
-function rule(selector: string): string {
-    const start = css.indexOf(`${selector} {`);
+function rule(selector: string, sheet = css): string {
+    const start = sheet.indexOf(`${selector} {`);
     if (start < 0) throw new Error(`no rule for ${selector}`);
-    return css.slice(start, css.indexOf('}', start));
+    return sheet.slice(start, sheet.indexOf('}', start));
 }
 
 describe("Settings' own look", () => {
@@ -77,5 +78,49 @@ describe("Settings' own look", () => {
         expect(start).toBeGreaterThan(-1);
         expect(badge).toMatch(/top:\s*-\d+px/);
         expect(badge).toMatch(/right:\s*-\d+px/);
+    });
+
+    it('SETTINGS-444: breadcrumbs stay on one line, a chevron between, the last cut with an ellipsis', () => {
+        expect(rule('.settings-crumbs ol')).not.toMatch(/flex-wrap:\s*wrap/);
+        expect(rule('.settings-crumbs ol')).toMatch(/flex-wrap:\s*nowrap/);
+        expect(rule('.settings-crumbs li + li::before')).toMatch(/content:\s*'›'/);
+        const label = rule('.settings-crumb-label');
+        expect(label).toMatch(/overflow:\s*hidden/);
+        expect(label).toMatch(/text-overflow:\s*ellipsis/);
+        expect(label).toMatch(/white-space:\s*nowrap/);
+        expect(rule(".settings-crumbs [aria-current='page']")).toMatch(/min-width:\s*0/);
+    });
+
+    it('SETTINGS-485: a short step never shrinks and has no floor, only a long one gives way', () => {
+        /* measured in Chromium and WebKit: a floor in ch padded the short steps and the last one
+         * gave way; the aria-current rule's own flex beat the li rule */
+        const step = rule('.settings-crumbs li');
+        expect(step).toMatch(/flex:\s*0 0 auto/);
+        expect(step).toMatch(/min-width:\s*0\s*;/);
+        const current = rule(".settings-crumbs [aria-current='page']");
+        expect(current).toMatch(/flex:\s*0 0 auto/);
+        expect(current).not.toMatch(/flex:\s*0 1 auto/);
+        expect(current).toMatch(/min-width:\s*0\s*;/);
+        expect(rule('.settings-crumbs li.long')).toMatch(/flex:\s*0 1 auto/);
+        expect(rule(".settings-crumbs .long[aria-current='page']")).toMatch(/flex:\s*0 1 auto/);
+        expect(css).not.toMatch(/min-width:\s*min\(/);
+        expect(rule('.settings-crumbs li + li::before')).toMatch(/flex:\s*none/);
+        /* a linked step cuts its words like the last one */
+        expect(rule('.settings-crumbs a')).toMatch(/min-width:\s*0/);
+    });
+
+    it('SETTINGS-495: the chevron is read as nothing, with the plain one kept for older browsers', () => {
+        const chevron = rule('.settings-crumbs li + li::before');
+        expect(chevron).toMatch(/content:\s*'›';[^}]*content:\s*'›'\s*\/\s*'';/);
+    });
+
+    it('SETTINGS-490: a game’s line sits close under its title', () => {
+        expect(rule('.game-page > .game-system', pluginsCss)).toMatch(/margin-top:\s*-\d+px/);
+    });
+
+    it('SETTINGS-489: the Maps button sits beside the headline, not under it', () => {
+        expect(rule('.game-maps-head', pluginsCss)).toMatch(
+            /display:\s*flex[^}]*align-items:\s*center/,
+        );
     });
 });

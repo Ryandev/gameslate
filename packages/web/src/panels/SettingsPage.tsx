@@ -24,6 +24,10 @@ import { busyHash } from './BusyRow.js';
 import { useBusy } from '../hooks/useBusy.js';
 import { usePluginPlace } from '../hooks/usePluginPlace.js';
 import { pluginCrumbs } from '../settings/plugin-crumbs.js';
+import { useGamePlace } from '../hooks/useGamePlace.js';
+import { gameCrumbs } from '../settings/game-crumbs.js';
+import { GamesPage } from './GamesPage.js';
+import { gamesOf } from '../settings/games-list.js';
 import { AboutSection } from './AboutSection.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
 import { ShareSheet } from './ShareSheet.js';
@@ -150,8 +154,10 @@ function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | nul
 function laterCrumbs(
     place: SettingsPlace,
     plugin: ReturnType<typeof usePluginPlace>,
+    game: ReturnType<typeof useGamePlace>,
     data: Parameters<typeof pluginCrumbs>[1],
 ): ReturnType<typeof pluginCrumbs> {
+    if (place === 'games') return gameCrumbs(game.place, data, game.go);
     return place === 'plugins' ? pluginCrumbs(plugin.place, data, plugin.go) : [];
 }
 
@@ -169,6 +175,16 @@ function useSettingsNeeds(props: SettingsPageProps, updates: UpdatesResponse | n
 /** Settings, behind the bar's cog: a list of pages (connection, plugins, sharing, this screen,
  * spoilers, the AI, how to read the marks, About ...) and the page opened from it, each with
  * breadcrumbs and its own `#` address (docs/game-skins.md). */
+/** A page's heading: its row's title, but a game's page, and a system's, is titled once, by its
+ * own name, which is its last crumb (SETTINGS-443). */
+function headingOf(
+    place: SettingsPlace,
+    later: ReturnType<typeof pluginCrumbs>,
+    row: { title: string } | undefined,
+): string | undefined {
+    return place === 'games' ? (later[0]?.label ?? row?.title) : row?.title;
+}
+
 export function SettingsPage(props: SettingsPageProps) {
     const { place, go, correct } = useSettingsPlace(askedPlace(props));
     /* already in Plugins, its page takes the link to a plugin from there (SETTINGS-324) */
@@ -177,6 +193,7 @@ export function SettingsPage(props: SettingsPageProps) {
     });
     useOnNewSeq(props.problemFocus?.seq, () => go('about'));
     const plugin = usePluginPlace();
+    const game = useGamePlace();
     const share = useShare();
     const updates = useUpdates();
     const needs = useSettingsNeeds(props, updates.data);
@@ -198,6 +215,8 @@ export function SettingsPage(props: SettingsPageProps) {
     useKeptPlace(place, page);
     const row = place === null ? undefined : rows.get(place);
     const { busy } = useBusy(props.plugins.data, props.connStatus === 'live');
+    const later = laterCrumbs(place, plugin, game, props.plugins.data);
+    const heading = headingOf(place, later, row);
     return (
         <div className="settings-page settings-own" ref={page}>
             {props.titleStrip}
@@ -214,13 +233,13 @@ export function SettingsPage(props: SettingsPageProps) {
                     steps={[
                         { label: 'Settings', href: hashOfPlace(null), onGo: () => go(null) },
                         { label: row.title, href: hashOfPlace(place), onGo: () => go(place) },
-                        ...laterCrumbs(place, plugin, props.plugins.data),
+                        ...later,
                     ]}
                 />
             )}
             {place !== null && row ? (
                 <section className="settings-card is-open" id={`settings-${place}`}>
-                    <h2 className="settings-page-title">{row.title}</h2>
+                    <h2 className="settings-page-title">{heading}</h2>
                     <div className="settings-card-body">{row.body}</div>
                 </section>
             ) : (
@@ -274,9 +293,20 @@ function firstRows(
     share: ReturnType<typeof useShare>,
     disc: ReturnType<typeof useDisc>,
     mayChange: boolean | undefined,
-): RowsOf<'connection' | 'plugins' | 'share' | 'screen' | 'spoilers'> {
+): RowsOf<'connection' | 'games' | 'plugins' | 'share' | 'screen' | 'spoilers'> {
     const plugins = props.plugins.data?.plugins;
     return {
+        games: {
+            title: 'Games',
+            badge: plugins === undefined ? undefined : String(gamesOf(plugins).length),
+            body: (
+                <GamesPage
+                    api={props.plugins}
+                    playingId={props.isGameRunning ? (props.gameId ?? null) : null}
+                    mayChange={mayChange}
+                />
+            ),
+        },
         connection: {
             title: 'Connection',
             badge: CONN_BADGE[props.connStatus],

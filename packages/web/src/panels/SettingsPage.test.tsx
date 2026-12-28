@@ -295,6 +295,8 @@ describe('SettingsPage', () => {
         it('SETTINGS-170: values are the live state, and an unknown one is left out', () => {
             const r = settings({ plugins: withPlugins([review, ready1]), connectedClients: 3 });
             expect(headOf(r, 'Plugins')).toEqual(['Plugins', '2']);
+            /* SETTINGS-370: Games says how many games the plugins list */
+            expect(headOf(r, 'Games')).toEqual(['Games', '0']);
             expect(headOf(r, 'Share with another device')).toEqual([
                 'Share with another device',
                 '3',
@@ -350,6 +352,7 @@ describe('SettingsPage', () => {
             'Spoilers',
             'Chat AI',
             'Connection',
+            'Games',
             'Plugins',
             'Share with another device',
             'Updates',
@@ -378,6 +381,7 @@ describe('SettingsPage', () => {
             ['Spoilers', 'What’s left'],
             ['Chat AI', null],
             ['Connection', '● Connected'],
+            ['Games', null],
             ['Plugins', null],
             ['Share with another device', '1'],
             ['How to read GameSlate', null],
@@ -442,6 +446,282 @@ describe('SettingsPage', () => {
         });
     });
 
+    describe('SETTINGS-441, 443, 445: Games pages, through Settings', () => {
+        const game = pluginView().games[0];
+        if (game === undefined) throw new Error('the fixture has a game');
+        const listed = () =>
+            pluginsApi({
+                plugins: [
+                    pluginView({
+                        id: 'n64',
+                        name: 'Nintendo 64',
+                        games: [{ ...game, id: 'mk', title: 'Mario Kart' }],
+                    }),
+                    pluginView({
+                        id: 'bl',
+                        name: 'Blasphemous',
+                        games: [{ ...game, id: 'bl1', title: 'Blasphemous' }],
+                    }),
+                ],
+            });
+        const crumbs = (r: ReturnType<typeof render>) =>
+            [...r.container.querySelectorAll('.settings-crumbs li')].map(li => li.textContent);
+        const headings = (r: ReturnType<typeof render>) =>
+            [...r.container.querySelectorAll('h2, h3.game-title')].map(h => h.textContent);
+
+        it('SETTINGS-443: a game’s page is titled once, by its name, with its system under it', () => {
+            window.location.hash = '#settings/games/mk';
+            const r = settings({ plugins: listed() });
+            expect(crumbs(r)).toEqual(['Settings', 'Games', 'Mario Kart']);
+            expect(headings(r)).toEqual(['Mario Kart']);
+            expect(r.container.querySelector('.game-system')?.textContent).toBe('Nintendo 64');
+        });
+
+        it('SETTINGS-445: a game named as its plugin is printed once, with no system line', () => {
+            window.location.hash = '#settings/games/bl1';
+            const r = settings({ plugins: listed() });
+            expect(headings(r)).toEqual(['Blasphemous']);
+            expect(r.container.querySelector('.game-system')).toBeNull();
+        });
+
+        it('SETTINGS-441: a system’s page is titled by its name, with its own crumb', () => {
+            window.location.hash = '#settings/games/system/n64';
+            const r = settings({ plugins: listed() });
+            expect(crumbs(r)).toEqual(['Settings', 'Games', 'Nintendo 64']);
+            expect(headings(r)).toEqual(['Nintendo 64']);
+            expect(r.text()).toContain('Mario Kart');
+            expect(window.location.hash).toBe('#settings/games/system/n64');
+        });
+
+        it('SETTINGS-441: a system the PC does not list shows the list', () => {
+            window.location.hash = '#settings/games/system/nope';
+            const r = settings({ plugins: listed() });
+            expect(crumbs(r)).toEqual(['Settings', 'Games']);
+            expect(headings(r)).toEqual(['Games']);
+        });
+    });
+
+    describe('SETTINGS-485 to 495: the Games pages reviewed, through Settings', () => {
+        const base = pluginView().games[0];
+        if (base === undefined) throw new Error('the fixture has a game');
+        type Game = typeof base;
+        const many = (over: Partial<Game> = {}) =>
+            pluginsApi({
+                plugins: [
+                    pluginView({
+                        id: 'n64',
+                        name: 'Nintendo 64',
+                        games: [
+                            { ...base, id: 'mk', title: 'Mario Kart', ...over },
+                            { ...base, id: 'sf', title: 'Star Fox' },
+                            { ...base, id: 'ys', title: 'Yoshi’s Story' },
+                        ],
+                    }),
+                    pluginView({
+                        id: 'idtech1',
+                        name: 'idTech 1',
+                        games: [{ ...base, id: 'doom', title: 'Doom' }],
+                    }),
+                ],
+            });
+        /* the browser's Back: the address changes by itself and the page hears it */
+        const back = () =>
+            act(async () => {
+                window.history.back();
+                await new Promise(done => setTimeout(done, 20));
+            });
+        const tick = () => act(async () => void (await new Promise(done => setTimeout(done, 0))));
+        const rowOf = (r: ReturnType<typeof render>, name: string) =>
+            [...r.container.querySelectorAll<HTMLAnchorElement>('a.settings-row')].find(a =>
+                a.textContent?.includes(name),
+            );
+        const crumbLink = (r: ReturnType<typeof render>, name: string) =>
+            [...r.container.querySelectorAll<HTMLAnchorElement>('.settings-crumbs a')].find(
+                a => a.textContent === name,
+            );
+        const scroller = (r: ReturnType<typeof render>) => {
+            const el = r.container.querySelector<HTMLElement>('.settings-page');
+            if (el === null) throw new Error('no settings page');
+            return el;
+        };
+        const typeIn = (r: ReturnType<typeof render>, value: string) => {
+            const input = r.container.querySelector('input');
+            if (input === null) throw new Error('no search field');
+            act(() => {
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+                    input,
+                    value,
+                );
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+        };
+        const mounted = (over: Partial<SettingsPageProps>) => {
+            const r = settings(over);
+            document.body.append(r.container);
+            return r;
+        };
+        const done = (r: ReturnType<typeof render>) => {
+            r.container.remove();
+            leave(r);
+        };
+
+        it('SETTINGS-485: every step of a breadcrumb line, the middle ones too, can be cut short', () => {
+            window.location.hash = '#settings/games/system/n64';
+            const r = settings({ plugins: many() });
+            const steps = [...r.container.querySelectorAll('.settings-crumbs li')];
+            expect(steps).toHaveLength(3);
+            for (const li of steps) {
+                expect(li.querySelectorAll('.settings-crumb-label')).toHaveLength(1);
+            }
+            expect(
+                r.container.querySelector('.settings-crumbs a .settings-crumb-label'),
+            ).not.toBeNull();
+            leave(r);
+        });
+
+        it('SETTINGS-486: Back from a game returns to what was typed, the scroll and the opened row', async () => {
+            window.location.hash = '#settings/games';
+            const r = mounted({ plugins: many() });
+            typeIn(r, 'nintendo');
+            scroller(r).scrollTop = 300;
+            r.click(rowOf(r, 'Yoshi'));
+            await tick();
+            expect(scroller(r).scrollTop).toBe(0);
+            expect(r.container.querySelector('input')).toBeNull();
+            r.click(crumbLink(r, 'Games'));
+            await tick();
+            expect(r.container.querySelector('input')?.value).toBe('nintendo');
+            expect(scroller(r).scrollTop).toBe(300);
+            expect(document.activeElement).toBe(rowOf(r, 'Yoshi'));
+            done(r);
+        });
+
+        it('SETTINGS-487: Back from a system’s game returns to that list, and from the system to Games', async () => {
+            window.location.hash = '#settings/games';
+            const r = mounted({ plugins: many() });
+            scroller(r).scrollTop = 40;
+            r.click(rowOf(r, 'Nintendo 64'));
+            await tick();
+            scroller(r).scrollTop = 250;
+            r.click(rowOf(r, 'Star Fox'));
+            await tick();
+            expect(scroller(r).scrollTop).toBe(0);
+            await back();
+            expect(scroller(r).scrollTop).toBe(250);
+            expect(document.activeElement).toBe(rowOf(r, 'Star Fox'));
+            await back();
+            expect(scroller(r).scrollTop).toBe(40);
+            expect(document.activeElement).toBe(rowOf(r, 'Nintendo 64'));
+            done(r);
+        });
+
+        it.each([
+            ['maps are built as you play', {}, 'Maps are built as you play', 'Each area is built'],
+            [
+                'every map is built',
+                {
+                    maps: {
+                        state: 'built',
+                        at: '2026-12-01T00:00:00Z',
+                        code: { state: 'current' },
+                    },
+                },
+                'Every map is built',
+                'Every map is already built.',
+            ],
+            ['the game is paused', { blocked: true }, 'Maps are paused', null],
+            ['no files were found', { sources: [] }, 'No game files were found', null],
+        ] as const)(
+            'SETTINGS-488: "Now" under a headline of its own: %s',
+            (_what, over, headline, now) => {
+                window.location.hash = '#settings/games/mk';
+                const r = settings({ plugins: many(over as Partial<Game>) });
+                expect(r.text()).toContain(headline);
+                const nowLines = [...r.container.querySelectorAll('.game-maps-now dd')].map(
+                    d => d.textContent,
+                );
+                expect(now === null ? nowLines : []).toEqual([]);
+                expect(nowLines.some(l => now !== null && (l ?? '').includes(now))).toBe(
+                    now !== null,
+                );
+                /* the line that is true of one headline stays under that one */
+                expect(r.text().includes('Each area is built the first time')).toBe(
+                    headline === 'Maps are built as you play',
+                );
+                leave(r);
+            },
+        );
+
+        it('SETTINGS-489: the Maps button sits in the headline’s row and is outlined', () => {
+            window.location.hash = '#settings/games/mk';
+            const r = settings({ plugins: many() });
+            const head = r.container.querySelector('.game-maps-head');
+            expect(head?.querySelector('.game-maps-headline')?.textContent).toBe(
+                'Maps are built as you play',
+            );
+            const build = head?.querySelector('button');
+            expect(build?.textContent).toBe('Build');
+            expect(build?.className).toContain('settings-btn-plain');
+            expect(build?.className).not.toContain('settings-btn-next');
+            leave(r);
+        });
+
+        it('SETTINGS-491: a system’s page names its games without repeating the system', () => {
+            window.location.hash = '#settings/games/system/n64';
+            const r = settings({ plugins: many() });
+            expect(
+                [...r.container.querySelectorAll('a.settings-row')].map(a => a.textContent),
+            ).toEqual(['Mario Kart', 'Star Fox', 'Yoshi’s Story']);
+            leave(r);
+        });
+
+        it('SETTINGS-492: a search lists the game being played once', () => {
+            window.location.hash = '#settings/games';
+            const r = settings({ plugins: many(), gameId: 'mk', gameTitle: 'Mario Kart' });
+            typeIn(r, 'mario');
+            const rows = [...r.container.querySelectorAll('a.settings-row')].filter(a =>
+                a.textContent?.includes('Mario Kart'),
+            );
+            expect(rows).toHaveLength(1);
+            expect(r.text()).toContain('Playing now');
+            leave(r);
+        });
+
+        it('SETTINGS-493: a game the PC stops listing takes its history entry; no step is added', async () => {
+            window.location.hash = '#settings/games/mk';
+            const r = settings({ plugins: many() });
+            const before = window.history.length;
+            const gone = many();
+            const [n64, ...rest] = gone.data?.plugins ?? [];
+            if (n64 === undefined || gone.data === null) throw new Error('fixture');
+            const next = {
+                ...gone,
+                data: {
+                    ...gone.data,
+                    plugins: [{ ...n64, games: n64.games.filter(g => g.id !== 'mk') }, ...rest],
+                },
+            };
+            r.rerender(<SettingsPage {...props({ plugins: next })} />);
+            await tick();
+            expect(window.location.hash).toBe('#settings/games');
+            expect(window.history.length).toBe(before);
+            leave(r);
+        });
+
+        it('SETTINGS-494: the game being played says Playing on its own page', () => {
+            window.location.hash = '#settings/games/mk';
+            const playing = settings({ plugins: many(), gameId: 'mk', gameTitle: 'Mario Kart' });
+            expect(playing.container.querySelector('.game-system')?.textContent).toContain(
+                'Playing',
+            );
+            leave(playing);
+            window.location.hash = '#settings/games/mk';
+            const other = settings({ plugins: many(), gameId: 'sf', gameTitle: 'Star Fox' });
+            expect(other.container.querySelector('.game-system')?.textContent).toBe('Nintendo 64');
+            leave(other);
+        });
+    });
+
     it('SETTINGS-300: the home has no breadcrumbs (the page is titled once); a page keeps them', () => {
         const r = settings();
         expect(r.container.querySelector('nav[aria-label="Breadcrumbs"]')).toBeNull();
@@ -492,7 +772,7 @@ describe('SettingsPage', () => {
             const r = settings();
             expect(shown(r)).toBeNull();
             expect(r.container.querySelector('img')).toBeNull();
-            expect(heads(r)).toHaveLength(9);
+            expect(heads(r)).toHaveLength(10);
         },
     );
 

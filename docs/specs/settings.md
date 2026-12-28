@@ -1758,6 +1758,105 @@ floors and places stay tabs, a dropdown only where they don't fit (the maintaine
 - **SETTINGS-359** No Settings panel draws a `<select>`: a test reads their source and fails on one.
   The Map's pickers are outside it.
 
+## Games and a game's page (#546, part 7c)
+
+Games is a page of Settings, and each game has its own page. Plugins stay apart. The PC sends no
+console field for a game: a game's system is the name of the plugin that provides it, which a
+console plugin gives in full ("Nintendo 64"; the build skill's rule for a manifest's `name`). Deleting
+built maps waits for a daemon route (none exists), and a game's permissions row waits for the
+Permissions page (a separate job).
+
+- **SETTINGS-370** Games is a page of Settings with its own address, `#settings/games`, and a row
+  on the home list (under "Your PC") that says how many games the PC lists. Its breadcrumbs read
+  Settings, Games.
+- **SETTINGS-371** A game's row, wherever it is listed, says the title, its system (the plugin's
+  name, left out when it is the title, SETTINGS-445) and, for the game being played, a mark and the
+  word "Playing". Tapping a row opens the game's page. _(changed 2026-12-28, the approved
+  mock-up: the list is no longer grouped under each plugin, SETTINGS-440)_
+- **SETTINGS-372** The game being played is first, apart, under "Playing now"; with none playing
+  there is no such group.
+- **SETTINGS-373** "Find a game" filters the list as the player types: a game stays when its title
+  or its plugin's name holds every word typed, ignoring case. With no match the page says "No game
+  matches." and draws no group. Typing never changes the address.
+- **SETTINGS-374** A game's page has its own address, `#settings/games/<id>`; the id is matched
+  against the games the PC lists and is never used to build a path or markup, so an id it doesn't
+  list opens the list. Breadcrumbs read Settings, Games, the game's title. Back from the game
+  returns to the same place in the list.
+- **SETTINGS-375** The game's page has a
+  "Provided by" row, "<plugin name>" with its version, that opens that plugin's page
+  (`#settings/plugins/<id>`).
+- **SETTINGS-376** The page's "Maps" block says how maps are being made now, as the headline, and
+  the one button that follows: "Maps are built as you play" with Build; "Building every map…" with
+  Stop while a build of this game runs; "Every map is built" with Rebuild; "Maps are paused (the
+  game's files are off)" with no button, while the game, or every folder it builds from, is
+  blocked. A game whose maps can't be told says so and offers Build. No folder to build from says
+  so and offers no button.
+- **SETTINGS-377** Build and Rebuild start the build the Plugins page starts (`/api/jobs/start`,
+  with the game's id and its first folder that isn't blocked); Stop cancels the running job
+  (`/api/jobs/cancel`). While the plugin's files aren't all accepted, Build reads "Review files"
+  and asks first, as FILES-09 says. A device that may not change things sees no button.
+  Under the headline come "Now" and, beside Build or Rebuild, what it does, in words.
+- **SETTINGS-378** Every button on the Games pages is words only and outlined (SETTINGS-489, the approved mock-up: Build and Rebuild were solid red until 2026-12-28); nothing carries a `title`;
+  a state is a mark and
+  a word; what is tapped is 44 px high at least.
+- **SETTINGS-379** A game page open while the PC stops listing its game goes back to the list,
+  in place of that page's address.
+
+### Systems, one title, one line of breadcrumbs (the approved mock-up, 2026-12-28)
+
+- **SETTINGS-440** Under "Find a game" and "Playing now", Games has a "Systems" group: one row per
+  system (the plugin's name), with the number of games it has and a chevron, in name order. There
+  is no heading per plugin.
+- **SETTINGS-441** A system's row opens its games, at its own address
+  `#settings/games/system/<plugin id>`: the page is titled by the system's name, lists that
+  system's games (rows as SETTINGS-371), and its breadcrumbs read Settings, Games, the system. An
+  id the PC doesn't list opens the list.
+- **SETTINGS-442** The search box reads "Name or console". With something typed, the games that
+  match are listed as rows with no Systems group.
+- **SETTINGS-443** A game's page is titled once, by the game's name, as the page's heading (not
+  "Games" with the name again below it); the one line under it is its system, and is left out
+  when it is the game's name.
+- **SETTINGS-444** The breadcrumbs stay on one line with a chevron between steps; a step too long
+  for the line is cut short with an ellipsis, never wrapped. It is the shared component, so every
+  page that has them.
+- **SETTINGS-445** A game and its plugin of the same name (ignoring case) are printed once, in a
+  game's rows and under its page's title.
+
+### Review of the Games pages (#865, 2026-12-28)
+
+Where the approved mock-up and an earlier line here differ, the mock-up wins (SETTINGS-376, 378,
+443 and 371 are changed below, not weakened).
+
+- **SETTINGS-485** The breadcrumbs of every page fit a phone's 360 and 390 px: a step whose label is
+  longer than ten letters (marked `long`), the middle ones as well as the last, is cut short with an
+  ellipsis; every other step ("Settings", "Plugins", "Credits", "Games") keeps its words, with no
+  floor and no padding, the last one too, on a phone or an iPad, in Chromium and WebKit.
+  `tools/ui-check-settings-shell.mjs` measures Settings → Plugins → a plugin with a long name →
+  Credits at 360 and 390 px (written on a machine with no browser, so its first run is the
+  Thinkpad's). Measured by the lead, 2026-12-28: a width floor in `ch` padded the short steps and
+  left the last one cut, and WebKit ran off the side.
+- **SETTINGS-486** Back from a game to Games returns to the same place: what was typed in "Find a
+  game", how far the page was scrolled, and the row that was opened, which takes the focus again.
+- **SETTINGS-487** The same for a system's games: Back from one of its games returns to that
+  system's list scrolled as it was, with the game's row focused; Back from the system to Games
+  returns to the list with the system's row focused.
+- **SETTINGS-488** "Now" says what is true under the headline: "Each area is built the first time
+  you reach it, with a short wait." only under "Maps are built as you play"; "Every map is being
+  built." while building; "Every map is already built." when built;
+  and under "Maps are paused" and "No game files were found" no "Now" line, nor a line for a button.
+- **SETTINGS-489** On a game's page the Maps button sits beside the headline, to its right, and is
+  outlined like the rest (the approved mock-up; this replaces "solid red" in SETTINGS-378).
+- **SETTINGS-490** A game's title and the one line under it sit together (no wide gap between the
+  heading and the line).
+- **SETTINGS-491** A system's own page doesn't repeat the system under each of its games.
+- **SETTINGS-492** A search lists the game being played once, under "Playing now", not again among
+  the matches (SETTINGS-372).
+- **SETTINGS-493** A game page open while the PC stops listing its game replaces its history entry:
+  Back does not return to it (SETTINGS-379).
+- **SETTINGS-494** The game being played shows "Playing" on its own page.
+- **SETTINGS-495** A screen reader doesn't read the chevron between breadcrumb steps as part of a
+  step's name.
+
 ## A game started without GameSlate's launch option, under the service's sandbox (#850)
 
 On the installed Linux service the daemon runs in its own user namespace, where `/proc/<pid>/exe`,

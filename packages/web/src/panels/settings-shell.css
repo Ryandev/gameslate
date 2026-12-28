@@ -69,7 +69,7 @@
 /* breadcrumbs: the steps from Settings to the page; the last is where you are */
 .settings-crumbs ol {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     margin: 0;
     padding: 0;
@@ -78,24 +78,49 @@
 }
 .settings-crumbs li {
     display: flex;
+    /* a short step ("Settings", "Plugins", "Credits") keeps its words: no shrinking, no floor */
+    flex: 0 0 auto;
+    min-width: 0;
     align-items: center;
     min-height: 44px;
 }
+/* only a step with a long label (the `long` class, over ten letters) gives way, with an
+ * ellipsis (SETTINGS-485) */
+.settings-crumbs li.long {
+    flex: 0 1 auto;
+}
 .settings-crumbs li + li::before {
-    content: '/';
+    flex: none;
+    /* the second form is read as nothing by a screen reader (SETTINGS-495); a browser that
+     * doesn't know it keeps the first */
+    content: '›';
+    content: '›' / '';
     margin: 0 8px;
     color: var(--muted);
+}
+.settings-crumb-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .settings-crumbs a {
     display: inline-flex;
     align-items: center;
+    min-width: 0;
     min-height: 44px;
     color: var(--ink);
     text-decoration: underline;
 }
 .settings-crumbs [aria-current='page'] {
+    flex: 0 0 auto;
+    min-width: 0;
     color: var(--ink-strong);
     font-weight: 600;
+}
+/* spelled out beside the rule above, which sets flex for the last step too */
+.settings-crumbs .long[aria-current='page'] {
+    flex: 0 1 auto;
 }
 
 /* the list of pages: one row each, a title and, for a state, a mark and a word */
