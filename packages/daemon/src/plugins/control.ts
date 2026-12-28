@@ -403,7 +403,7 @@ export class PluginControl {
             {
                 method: 'GET',
                 path: '/api/plugins',
-                who: 'anyone',
+                who: 'paired',
                 handle: (req, res) => replyNoStore(res, 200, this.listing(isPaired(req))),
             },
             ...consentRoutes(this.opts.consent),
@@ -413,7 +413,7 @@ export class PluginControl {
                 method: 'GET',
                 path: '/api/maps-built/',
                 prefix: true,
-                who: 'anyone',
+                who: 'paired',
                 handle: (_req, res, rest) => this.serveMapsBuilt(res, rest),
             },
             {
@@ -421,7 +421,7 @@ export class PluginControl {
                 method: 'GET',
                 path: '/api/plugin-notices/',
                 prefix: true,
-                who: 'anyone',
+                who: 'paired',
                 handle: (_req, res, rest) => this.serveNotices(res, rest),
             },
             ...(this.opts.install?.routes.routes() ?? []),

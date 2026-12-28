@@ -120,7 +120,7 @@ function mount(checkFetch: FetchFn | null = fakeFetch): void {
 beforeAll(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-guide-routes-'));
     fs.mkdirSync(path.join(tmp, 'web'), { recursive: true });
-    fs.writeFileSync(path.join(tmp, 'web', 'index.html'), '<html></html>');
+    fs.writeFileSync(path.join(tmp, 'web', 'index.html'), '<html><head></head></html>');
 });
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -317,14 +317,15 @@ describe('two saves at once', () => {
 });
 
 describe('who may change the list', () => {
-    it('GUIDES-10: a device that is not paired may read the list but not save or remove, and no site is asked', async () => {
+    it('GUIDES-10, PAIRING-69: a device that is not paired may not read the list, save or remove, and no site is asked', async () => {
         const saved = guideOf(await post('/api/guides', GUIDE));
         asked.length = 0;
         vi.spyOn(pairing, 'askerOf').mockReturnValue({ kind: 'unpaired' });
         const add = await post('/api/guides', { ...GUIDE, url: 'https://example.org/other' });
         const del = await post('/api/guides/remove', { gameId: 'oot', id: saved.id });
         const list = await request('/api/guides');
-        expect([add.status, del.status, list.status]).toEqual([403, 403, 200]);
+        expect([add.status, del.status, list.status]).toEqual([403, 403, 403]);
+        expect(list.body).toBe(JSON.stringify({ error: ONLY_PAIRED }));
         expect(add.body).toContain(ONLY_PAIRED);
         expect(asked).toEqual([]);
         expect(store.guides.oot).toHaveLength(1);

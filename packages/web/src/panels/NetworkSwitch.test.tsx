@@ -7,6 +7,7 @@ import {
     NETWORK_SWITCH_LABEL,
     shareAddressLink,
     shareLink,
+    NetworkProvider,
     useNetwork,
     type NetworkRead,
 } from './NetworkSwitch.js';
@@ -234,5 +235,34 @@ describe('useNetwork', () => {
         act(() => latest?.set(false));
         await settle();
         expect(latest?.network).toEqual({ view: ON, error: 'refused here', code: null });
+    });
+
+    it('PAIRING-82: a page refused its first read (not yet paired) reads the switch again when the PC’s live heartbeat arrives', async () => {
+        let paired = false;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(
+                    paired
+                        ? new Response(JSON.stringify(ON))
+                        : new Response(JSON.stringify({ error: 'Not paired' }), { status: 403 }),
+                ),
+            ),
+        );
+        let latest: ReturnType<typeof useNetwork> | undefined;
+        const page = (told: boolean | null) => (
+            <NetworkProvider told={told}>
+                <Probe onRead={n => (latest = n)} />
+            </NetworkProvider>
+        );
+        const view = render(page(null));
+        const settle = () => act(async () => new Promise(resolve => setTimeout(resolve, 0)));
+        await settle();
+        expect(latest?.network.view).toBeUndefined();
+        expect(latest?.network.error).not.toBeNull();
+        paired = true;
+        view.rerender(page(true));
+        await settle();
+        expect(latest?.network).toEqual({ view: ON, error: null, code: null });
     });
 });

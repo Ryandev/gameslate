@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import http from 'node:http';
+import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -83,6 +84,47 @@ function post(
     });
 }
 
+const HTTPS_NAME = 'gamingpc.local';
+
+interface Phone {
+    ca: string;
+    cookie: string;
+}
+
+/** A phone the PC paired: a code made on the PC's page, spent over https, as a phone does. */
+async function pairedPhone(daemon: GameSlateDaemon, dir: string): Promise<Phone> {
+    const { port } = daemon;
+    const made: unknown = JSON.parse((await post(port, '/api/pairing/add', {})).body);
+    const code = String(
+        typeof made === 'object' && made !== null && 'link' in made ? made.link : '',
+    ).split('#pair=')[1];
+    const ca = fs.readFileSync(path.join(dir, 'tls', 'authority.pem'), 'utf8');
+    const spent = await new Promise<string>((resolve, reject) => {
+        https
+            .request(
+                {
+                    host: LAN,
+                    servername: HTTPS_NAME,
+                    port,
+                    ca,
+                    method: 'POST',
+                    path: '/api/pairing/pair',
+                    agent: false,
+                    headers: { host: `${HTTPS_NAME}:${port}`, 'content-type': 'application/json' },
+                },
+                res => {
+                    res.resume();
+                    res.on('end', () => resolve(res.headers['set-cookie']?.[0] ?? ''));
+                },
+            )
+            .on('error', reject)
+            .end(JSON.stringify({ code }));
+    });
+    const cookie = spent.split(';')[0] ?? '';
+    expect(cookie).not.toBe('');
+    return { ca, cookie };
+}
+
 interface Told {
     type: string;
     screensAway?: number;
@@ -98,11 +140,26 @@ class Tab {
             if (msg.type === 'hello' || msg.type === 'heartbeat') this.last = msg;
         });
     }
-    /** `host`: what the tab's address names: `localhost` is the PC's own page */
-    static async on(port: number, host: string): Promise<Tab> {
+    /** the PC's own page: `localhost` is the PC (plain http on loopback) */
+    static async onPc(port: number): Promise<Tab> {
         const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, {
-            headers: { host: `${host}:${port}`, origin: `http://${host}:${port}` },
+            headers: { host: `localhost:${port}`, origin: `http://localhost:${port}` },
         });
+        return Tab.opened(ws);
+    }
+    /** a paired phone's page, over https with its cookie: an unpaired device gets no socket */
+    static async onPhone(port: number, phone: Phone): Promise<Tab> {
+        const origin = `https://${HTTPS_NAME}:${port}`;
+        /* ws hands `servername` and `ca` to TLS, though its types don't list them */
+        const options: object = {
+            ca: phone.ca,
+            servername: HTTPS_NAME,
+            headers: { host: `${HTTPS_NAME}:${port}`, cookie: phone.cookie },
+            origin,
+        };
+        return Tab.opened(new WebSocket(`wss://${LAN}:${port}/ws`, options));
+    }
+    private static async opened(ws: WebSocket): Promise<Tab> {
         const tab = new Tab(ws);
         await new Promise((resolve, reject) => {
             ws.once('open', resolve);
@@ -125,8 +182,8 @@ describe('two tabs on the PC and a phone, against a daemon', () => {
             const daemon = await startedDaemon();
             const { port } = daemon;
             expect((await post(port, '/api/pairing/claim', {})).status).toBe(200);
-            const tabA = await Tab.on(port, 'localhost');
-            const tabB = await Tab.on(port, 'localhost');
+            const tabA = await Tab.onPc(port);
+            const tabB = await Tab.onPc(port);
             expect(tabA.last).toMatchObject({ networkOn: false, screensAway: 0 });
 
             /* the tray's choice: every open page is told the network is on */
@@ -136,7 +193,8 @@ describe('two tabs on the PC and a phone, against a daemon', () => {
             expect(tabB.last).toMatchObject({ networkOn: true });
 
             /* a second tab on the PC is not a device; a phone is, and its leaving takes it off */
-            const phone = await Tab.on(port, LAN);
+            const [dir = ''] = dirs;
+            const phone = await Tab.onPhone(port, await pairedPhone(daemon, dir));
             expect(tabA.last).toMatchObject({ screensAway: 1 });
             expect(tabB.last).toMatchObject({ screensAway: 1 });
             await phone.close();

@@ -44,7 +44,7 @@ const LAN = networkAddress();
 /* a stand-in for the name avahi publishes */
 const HTTPS_NAME = 'gamingpc.local';
 const { mdnsFqdn } = hostIdentity(os.hostname());
-const APP_PAGE = '<!doctype html><p>the app</p>';
+const APP_PAGE = '<!doctype html><head></head><p>the app</p>';
 
 let daemon: GameSlateDaemon;
 let tmp: string;
@@ -137,6 +137,23 @@ function secure(name: string, ask: Ask, host = `${name}:${port}`): Promise<Answe
     });
 }
 
+let pairedCookie: string | undefined;
+
+/** The cookie of a device the PC paired: the first load's claim over https, made once. Only a
+ * paired device gets anything of the player's (PAIRING-69). */
+async function paired(): Promise<string> {
+    if (pairedCookie !== undefined) return pairedCookie;
+    const claim = await secure(HTTPS_NAME, {
+        path: '/api/pairing/claim',
+        method: 'POST',
+        body: '{}',
+        headers: { 'content-type': 'application/json' },
+    });
+    expect(claim.status).toBe(200);
+    pairedCookie = String(claim.headers['set-cookie']?.[0]).split(';')[0] ?? '';
+    return pairedCookie;
+}
+
 /** A bare TLS handshake to the network address with the client's own settings: its version,
  * or the error that refused it. */
 function handshake(options: tls.ConnectionOptions): Promise<string> {
@@ -161,15 +178,15 @@ describe('https on the network', () => {
         for (const name of [HTTPS_NAME, mdnsFqdn]) {
             const res = await secure(name, { path: '/' }, `${HTTPS_NAME}:${port}`);
             expect(res.status, name).toBe(200);
-            expect(res.body.toString()).toBe(APP_PAGE);
+            expect(res.body.toString()).toContain('<p>the app</p>');
         }
-        const health = await secure(HTTPS_NAME, { path: '/healthz' });
-        expect(JSON.parse(health.body.toString())).toMatchObject({ ok: true });
+        const ping = await secure(HTTPS_NAME, { path: '/api/ping' });
+        expect(JSON.parse(ping.body.toString())).toMatchObject({ ok: true });
     });
 
     it('PAIRING-01: shares the port with http: the same port answers both', async () => {
         expect((await plain(LAN, { path: '/' })).status).toBe(200);
-        expect((await secure(HTTPS_NAME, { path: '/healthz' })).status).toBe(200);
+        expect((await secure(HTTPS_NAME, { path: '/api/ping' })).status).toBe(200);
     });
 
     it("PAIRING-01: sends the server certificate alone, never GameSlate's with it", async () => {
@@ -280,7 +297,7 @@ describe('plain http from the network', () => {
         expect(res.status).toBe(404);
     });
 
-    it('PAIRING-03: refuses the live socket, which loopback and https still open', async () => {
+    it('PAIRING-03, 69: refuses the live socket to plain http from the network and to an unpaired device; loopback and a paired device on https open', async () => {
         const outcome = async (url: string, options: object = {}) => {
             const ws = new WebSocket(url, options);
             const said = await new Promise<string>(resolve => {
@@ -291,12 +308,13 @@ describe('plain http from the network', () => {
             ws.terminate();
             return said;
         };
-        /* closed unanswered (upgradeChecked destroys it) */
-        expect(await outcome(`ws://${LAN}:${port}/ws`)).toBe('error socket hang up');
+        expect(await outcome(`ws://${LAN}:${port}/ws`)).toBe('status 403');
         expect(await outcome(`ws://127.0.0.1:${port}/ws`)).toBe('open');
         /* ws hands `servername` and `ca` to TLS, though its types don't list them */
         const phone = { ca: authorityPem, servername: HTTPS_NAME };
-        expect(await outcome(`wss://${LAN}:${port}/ws`, phone)).toBe('open');
+        expect(await outcome(`wss://${LAN}:${port}/ws`, phone)).toBe('status 403');
+        const withCookie = { ...phone, headers: { cookie: await paired() } };
+        expect(await outcome(`wss://${LAN}:${port}/ws`, withCookie)).toBe('open');
     });
 
     it('PAIRING-33: the probe image is served over https', async () => {
@@ -310,7 +328,9 @@ describe('plain http from the network', () => {
     });
 
     it('PAIRING-03: on loopback, http answers the whole app as before', async () => {
-        expect((await plain('127.0.0.1', { path: '/' })).body.toString()).toBe(APP_PAGE);
+        expect((await plain('127.0.0.1', { path: '/' })).body.toString()).toContain(
+            '<p>the app</p>',
+        );
         expect((await plain('127.0.0.1', { path: '/healthz' })).status).toBe(200);
         const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
         await new Promise<void>((resolve, reject) => {
@@ -364,13 +384,16 @@ describe("GameSlate's certificate", () => {
 });
 
 describe('the Origin over TLS', () => {
-    const askOn = (origin: string | undefined) =>
+    /* as a paired device: the level is checked before the Origin (PAIRING-43), so the Origin check
+     * is met only by a device that passes the level */
+    const askOn = async (origin: string | undefined) =>
         secure(HTTPS_NAME, {
             path: '/api/network',
             method: 'POST',
             body: JSON.stringify({ lan: true }),
             headers: {
                 'content-type': 'application/json',
+                cookie: await paired(),
                 ...(origin === undefined ? {} : { origin }),
             },
         });
@@ -399,7 +422,7 @@ describe('the Origin over TLS', () => {
         const options = {
             ca: authorityPem,
             servername: HTTPS_NAME,
-            headers: { host: `${HTTPS_NAME}:${port}` },
+            headers: { host: `${HTTPS_NAME}:${port}`, cookie: await paired() },
             origin,
         };
         const ws = new WebSocket(`wss://${LAN}:${port}/ws`, options);
@@ -499,7 +522,12 @@ describe('the one https name', () => {
         );
         expect(onPc).toMatchObject({ lan: true, here: true, link: landing });
         const onPhone = JSON.parse(
-            (await secure(HTTPS_NAME, { path: '/api/network' })).body.toString(),
+            (
+                await secure(HTTPS_NAME, {
+                    path: '/api/network',
+                    headers: { cookie: await paired() },
+                })
+            ).body.toString(),
         );
         expect(onPhone).toMatchObject({ lan: true, here: false, link: landing });
     });
@@ -515,6 +543,6 @@ describe('the one https name', () => {
     it('PAIRING-05: https by address stays where it is', async () => {
         const res = await secure(HTTPS_NAME, { path: '/' }, `${LAN}:${port}`);
         expect(res.status).toBe(200);
-        expect(res.body.toString()).toBe(APP_PAGE);
+        expect(res.body.toString()).toContain('<p>the app</p>');
     });
 });

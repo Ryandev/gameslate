@@ -44,19 +44,18 @@ export type ScreenMessage = Exclude<ClientWsMessage, { type: 'auth' }>;
 
 /**
  * Who may send each message (PAIRING-16), as a route's `who`: every type is listed, so a new one
- * is never open by default. Today each is open to any device that can connect: pins, the
- * spotlight and the trail are what other screens show, which an unpaired device may change; a
- * resync only sends this screen the state. An old app's `auth` is ignored before this
- * (PAIRING-23).
+ * is never open by default. Each is for a paired device or the PC: an unpaired device is refused
+ * at the upgrade (PAIRING-69), so this is the second check. An old app's `auth` is ignored
+ * before this (PAIRING-23).
  */
 export const WS_MESSAGE_WHO: Readonly<Record<ScreenMessage['type'], Who>> = {
-    resync: 'anyone',
-    spotlight: 'anyone',
-    trail: 'anyone',
-    'pin:done': 'anyone',
-    'pin:resetGame': 'anyone',
-    'pin:custom:upsert': 'anyone',
-    'pin:custom:delete': 'anyone',
+    resync: 'paired',
+    spotlight: 'paired',
+    trail: 'paired',
+    'pin:done': 'paired',
+    'pin:resetGame': 'paired',
+    'pin:custom:upsert': 'paired',
+    'pin:custom:delete': 'paired',
 };
 
 /** What a screen's session reads and changes: the daemon's own live record and stores. */
@@ -257,7 +256,7 @@ function sendWelcomeToClient(host: WsHost, ws: WebSocket): void {
     if (openCount > 1) host.broadcast(heartbeat(host));
 }
 
-/** Messages from a screen: any screen on the network may change pins and overlays. */
+/** Messages from a screen: a paired device or the PC may change pins and overlays. */
 function handleClientMessage(
     host: WsHost,
     ws: WebSocket,
