@@ -265,3 +265,81 @@ describe('SETTINGS-595: a Not now to the build question is taken back on the gam
         expect(page(declined(), false, undefined, buildAnswer).text()).not.toContain('Ask again');
     });
 });
+
+describe('SETTINGS-598: an agreed folder’s switch is named as shown, and posts its own name', () => {
+    const A = '@0123456789abcdef';
+    const B = '@fedcba9876543210';
+    const withFolders = (): GamePermissions => ({
+        ...game,
+        switches: {
+            read: sw(true),
+            live: sw(true),
+            folders: [
+                { folder: A, on: true, usable: true, sharedWith: [] },
+                { folder: B, on: false, usable: true, sharedWith: [] },
+            ],
+        },
+    });
+    const data = () => {
+        const p = pluginView();
+        return pluginsData({
+            plugins: [
+                {
+                    ...p,
+                    games: p.games.map(g => ({
+                        ...g,
+                        id: 'game-a',
+                        sources: [
+                            { label: 'Port', folder: A, shown: '~/Apps/doom-port', blocked: false },
+                            { label: 'Port', folder: B, shown: '~/Games/doom-two', blocked: false },
+                        ],
+                    })),
+                },
+            ],
+        });
+    };
+    const open = () => {
+        const change = vi.fn();
+        const r = render(
+            <PermissionsPage
+                api={{
+                    data: { problem: null, games: [withFolders()] },
+                    error: null,
+                    stale: false,
+                    change,
+                }}
+                gameId="game-a"
+                mayChange
+                plugins={data()}
+                onGo={vi.fn()}
+            />,
+        );
+        return { r, change };
+    };
+
+    const switchLabels = (r: ReturnType<typeof render>) =>
+        [...r.container.querySelectorAll('[role="switch"]')].map(e => e.textContent ?? '');
+
+    it('labels each switch with its folder as shown, never its @ code', () => {
+        const { r } = open();
+        const labels = switchLabels(r).join('|');
+        expect(labels).toContain('~/Apps/doom-port');
+        expect(labels).toContain('~/Games/doom-two');
+        expect(labels).not.toContain(A);
+        expect(labels).not.toContain(B);
+    });
+
+    it('pressing the second posts that folder’s own name', () => {
+        const { r, change } = open();
+        const second = [...r.container.querySelectorAll<HTMLElement>('[role="switch"]')].find(e =>
+            e.textContent?.includes('doom-two'),
+        );
+        r.click(second);
+        expect(change).toHaveBeenCalledWith({
+            route: 'folder',
+            gameId: 'game-a',
+            folder: B,
+            on: true,
+        });
+    });
+});

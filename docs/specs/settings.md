@@ -2237,4 +2237,9 @@ blocks are on the game's permissions page, the build is on the game's page under
   SETTINGS-141, MAP-119): that other asset code built the maps, that the last build failed and why, and
   what a finished build left (its summary, its reason, its notes), each once, from what `GET /api/plugins`
   already sends. A record that can't be read is a problem, in the attention colour, never up to date.
+- **SETTINGS-598** On a game's permissions page, the switch of a folder the player agreed to
+  (named by an `@` code, GAMEDIR-07) is labelled with that folder as the PC shows it (`~/…`, else its
+  last part), never the code; a folder with no shown name is labelled as the listing names it.
+  Pressing it posts the folder's own name, as before. The switch is the only place to block it, so
+  two agreed folders must be told apart by their labels.
 

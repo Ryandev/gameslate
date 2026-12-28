@@ -102,8 +102,17 @@ function SwitchRow(props: {
 const sharedLine = (titles: readonly string[]): string | undefined =>
     titles.length === 0 ? undefined : `Also used by ${titles.join(', ')}`;
 
-function GameSwitches(props: { game: GamePermissions; usable: boolean; api: PermissionsApi }) {
+function GameSwitches(props: {
+    game: GamePermissions;
+    usable: boolean;
+    api: PermissionsApi;
+    /** the folders this game's maps are built from, as the PC names them to a screen */
+    sources: readonly { folder: string; shown?: string | undefined }[];
+}) {
     const { game, api } = props;
+    /* an agreed folder's own name is an `@` code that carries no path: the switch says it as shown (SETTINGS-598) */
+    const nameOf = (folder: string) =>
+        props.sources.find(s => s.folder === folder)?.shown ?? folder;
     const { gameId } = game;
     const { read, live, folders } = game.switches;
     const usable = (s: { usable: boolean }) => s.usable && props.usable;
@@ -140,7 +149,7 @@ function GameSwitches(props: { game: GamePermissions; usable: boolean; api: Perm
                         {folders.map(f => (
                             <SwitchRow
                                 key={f.folder}
-                                label={f.folder}
+                                label={nameOf(f.folder)}
                                 line={sharedLine(f.sharedWith.map(o => o.title))}
                                 on={f.on}
                                 usable={usable(f)}
@@ -254,7 +263,7 @@ function GamePage(props: {
                 {pluginNameOf(game) !== null && <>{game.plugin.name} · </>}
                 <StateWord game={game} />
             </p>
-            <GameSwitches game={game} usable={usable} api={api} />
+            <GameSwitches game={game} usable={usable} api={api} sources={offered?.sources ?? []} />
             {usable && game.filesAgain && props.files && (
                 <FilesAgainAsk game={game} files={props.files} />
             )}
