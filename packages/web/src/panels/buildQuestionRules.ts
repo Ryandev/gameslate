@@ -88,7 +88,17 @@ function candidate(
 /* the PC builds by itself as the game starts (MAP-80) where the files are allowed, but only from a
  * folder it already offers: the running game's own folder still needs the question (FIRSTRUN-90) */
 const builtByItself = (plugin: PluginView, game: Game, build: GameBuild): boolean =>
-    plugin.files.accepted && (build.folder !== null || !game.found);
+    plugin.files.accepted &&
+    (build.folder !== null || !game.found) &&
+    !foundIsBuildFolder(game, build);
+
+/* the found folder is the one the build runs from: an agreement that asks again for more files
+ * (GAMEDIR-46), named by the PC as its source is, so the old files aren't built from unasked */
+function foundIsBuildFolder(game: Game, build: GameBuild): boolean {
+    if (!game.found || build.folder === null) return false;
+    const source = game.sources.find(s => s.folder === build.folder);
+    return (source?.shown ?? build.folder) === game.found.folder;
+}
 
 /** What the build question is now, or null when it is not asked: only while the game is being read,
  * after the read question's Allow (FIRSTRUN-11); only for a plugin that builds maps for a game
@@ -111,7 +121,8 @@ export function questionFor(facts: {
     const found = candidate(data, gameId, facts.ignoreNo === true);
     if (found === null) return null;
     const { plugin, game, build } = found;
-    if (build.folder !== null) return { kind: 'ask', plugin, game, folder: build.folder };
+    if (build.folder !== null && !foundIsBuildFolder(game, build))
+        return { kind: 'ask', plugin, game, folder: build.folder };
     /* no folder builds yet, but the PC found where the game runs: that folder is asked for, as the
      * PC names it, and agreed to by the press (FIRSTRUN-90); it is not "not found" */
     if (game.found)
