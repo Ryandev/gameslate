@@ -86,7 +86,8 @@ export function InlineOptions(props: { title: string; onClose: () => void; child
  * (SETTINGS-163, 165, 320); everywhere else it is the check box it was. */
 export const SwitchInWords = createContext(false);
 
-/** A labelled on/off row with a green switch (SETTINGS-500). */
+/** A labelled on/off row with a green switch (SETTINGS-500), announced as a switch with its state
+ * and named by its label (SETTINGS-505); a button's own keys (Space, Enter) turn it. */
 export function OptionToggle(props: {
     label: string;
     checked: boolean;
@@ -95,8 +96,6 @@ export function OptionToggle(props: {
     disabled?: boolean;
     /** a line of help under the label */
     line?: string;
-    /** announced as a switch (Settings → Permissions' rows), not a button */
-    asSwitch?: boolean;
 }) {
     const inWords = useContext(SwitchInWords);
     return (
@@ -105,7 +104,8 @@ export function OptionToggle(props: {
             className="opt-row-btn"
             onClick={props.onToggle}
             disabled={props.disabled}
-            {...(props.asSwitch ? { role: 'switch', 'aria-checked': props.checked } : {})}
+            role="switch"
+            aria-checked={props.checked}
         >
             {props.line === undefined ? (
                 <span className="opt-row-label">{props.label}</span>

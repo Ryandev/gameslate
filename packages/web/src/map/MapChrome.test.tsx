@@ -308,3 +308,20 @@ describe('MAP-33: the groups are read out as groups', () => {
         expect(groups).toEqual(['Map view', 'POIs']);
     });
 });
+
+describe('SETTINGS-508: the Map’s option rows are announced as switches', () => {
+    it('every row is a switch named by its label, with its state in aria-checked', () => {
+        const { ui } = popoverWith();
+        const rows = [...ui.container.querySelectorAll<HTMLElement>('.opt-row-btn')];
+        expect(rows.length).toBeGreaterThan(5);
+        for (const row of rows) {
+            expect(row.getAttribute('role')).toBe('switch');
+            expect(['true', 'false']).toContain(row.getAttribute('aria-checked'));
+        }
+        const on = (row: HTMLElement) => row.getAttribute('aria-checked') === 'true';
+        const marked = (row: HTMLElement) => row.querySelector('.switch.on') !== null;
+        for (const row of rows) expect(on(row)).toBe(marked(row));
+        const cells = rows.find(r => r.textContent?.includes('not explored'));
+        expect(cells?.getAttribute('aria-checked')).toBe('false');
+    });
+});
