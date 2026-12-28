@@ -2382,6 +2382,14 @@ blocks are on the game's permissions page, the build is on the game's page under
   folder on.
 
 
+- **SETTINGS-660** Settings → Spoilers with no game playing shows the same three choices as with one, the level a game
+  starts at on this device marked, instead of one sentence and no choices (#928, the maintainer on an iPad, 2026-12-28:
+  "settings->spoilers doesnt render anything in the form for radio buttons").
+- **SETTINGS-661** With no game playing the page says what the choice applies to: "Where a game starts, until you
+  choose for it." Pressing a choice saves it as the level a game starts at on this device (the default of SPOILERS-02),
+  the same value the front page's Spoilers row shows.
+- **SETTINGS-662** A game that already has its own level keeps it when the starting level is changed with no game
+  playing, and so do its reveals; only games not yet chosen for start at the new one.
 - **SETTINGS-620** The offer of a folder the PC found for a game ("Use this folder", GAMEDIR-07) lists
   only the files that game's maps are built from, under the found folder: no other game's folders,
   and none of the plugin's other folders (the maintainer, 2026-12-27, #741). It is one line: the PC

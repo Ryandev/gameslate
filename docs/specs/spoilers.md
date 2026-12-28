@@ -29,7 +29,7 @@ the app would otherwise draw.
 
 - **SPOILERS-01** Settings has a "Spoilers" section for the game being played, with one row for
   each of the three levels, all shown at once and one marked (SETTINGS-354), in order, labelled "Only what I've found", "Where to go next"
-  and "Everything". It is saved per game on this device. It replaces the three switches that did
+  and "Everything". It is saved per game on this device; with no game playing it sets the level a game starts at (SETTINGS-660 to 662). It replaces the three switches that did
   part of its job, which are gone: Items' "Hide items not found yet" (ITEMS-12), Missions' "Hide
   quests not reached yet" (MISSIONS-21) and Ref's "Unlocked" / "All" tabs (QUEST-03).
 - **SPOILERS-02** A game with no level chosen on this device is drawn at "What's left, not what it

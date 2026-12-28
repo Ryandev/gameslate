@@ -7,6 +7,7 @@ import {
     revealsFor,
     withLevel,
     withoutReveals,
+    withStartLevel,
 } from './spoiler-prefs.js';
 
 /* The shell's spoiler parts, out of App.tsx: Settings' section and the first-open question. */
@@ -20,7 +21,9 @@ export function spoilerSettingsOf(m: AppModel): SpoilerSettings {
         level: gameId ? levelFor(spoilers, gameId) : spoilers.startLevel,
         revealed: gameId ? revealsFor(spoilers, gameId).length : 0,
         onLevel: level => {
-            if (gameId) updateSpoilers(prev => withLevel(prev, gameId, level));
+            updateSpoilers(prev =>
+                gameId ? withLevel(prev, gameId, level) : withStartLevel(prev, level),
+            );
         },
         onHideRevealed: () => {
             if (gameId) updateSpoilers(prev => withoutReveals(prev, gameId));
