@@ -6,7 +6,9 @@ import {
     type PluginManifest,
     type PluginView,
 } from '@gameslate/sdk';
+import { PRODUCT_NAME } from '../brand.js';
 import { judgeInputFolder, shown, type PcGameFolders } from './game-folders.js';
+import { coveredBy } from './pattern-cover.js';
 import {
     existingFolders,
     holdsInputs,
@@ -76,17 +78,32 @@ export const askableFolder =
         return game.inputs.some(input => holdsInputs(input, dir, pc, true)) ? 'ask' : 'skip';
     };
 
+/* the location as an agreement to `dir` covers it: only the files shown with that yes (GAMEDIR-45),
+ * so a file declared since is not read from the folder until the player says yes again */
+function agreedLocation(location: InputLocation, shownFiles: readonly string[]): InputLocation {
+    return { ...location, files: declaredFiles(location).filter(p => coveredBy(p, shownFiles)) };
+}
+
+const agreedFilesOf = (pc: PcGameFolders, owner: { pluginId: string; game: Game; dir: string }) =>
+    pc.running?.agreedFiles(owner.pluginId, owner.game.id, owner.dir) ?? [];
+
 /* the folders the player agreed to for the game (GAMEDIR-08..10), each judged again now: offered
- * under the first location it holds files for, or not offered with why */
+ * under the first location it holds files for, or not offered with why. An agreement with no files
+ * recorded says it needs the yes again (GAMEDIR-49), `again`, left out while its offer is up. */
 function agreedChoices(game: Game, pc: PcGameFolders, owner: Owner) {
     const sources: Array<{ label: string; folder: string; shown: string; dir: string }> = [];
-    const unoffered: Array<{ folder: string; reason: string }> = [];
+    const unoffered: Array<{ folder: string; reason: string; dir: string; again: boolean }> = [];
     const { running } = pc;
     for (const dir of running?.agreed(owner.pluginId, game.id) ?? []) {
         const alias = running?.aliasOf(dir) ?? dir;
         const name = owner.paired ? shown(dir, pc.homePath) : lastPart(dir);
-        let reason = `${name} holds none of the files ${game.title} is built from`;
-        const location = game.inputs.find(input => {
+        const files = agreedFilesOf(pc, { pluginId: owner.pluginId, game, dir });
+        const again = files.length === 0;
+        let reason = again
+            ? `${PRODUCT_NAME} needs your yes again for ${name}: start the game, then answer on its permissions page`
+            : `${name} holds none of the files ${game.title} is built from`;
+        const location = game.inputs.find(whole => {
+            const input = agreedLocation(whole, files);
             const judged = judgeOffered(alias, locationSubfolders(input), pc);
             if (judged.verdict !== 'game' || judged.dir !== dir) {
                 reason = judged.verdict === 'game' ? `${name} now leads elsewhere` : judged.reason;
@@ -99,6 +116,8 @@ function agreedChoices(game: Game, pc: PcGameFolders, owner: Owner) {
             unoffered.push({
                 folder: name,
                 reason: owner.paired ? reason : `${name} is not offered`,
+                dir,
+                again: again && reason.startsWith(PRODUCT_NAME),
             });
     }
     return { sources, unoffered };
@@ -153,7 +172,9 @@ export function gameFolderChoices(
         sources,
         unoffered: [
             ...game.inputs.flatMap(input => unofferedFolders(input, pc)),
-            ...agreed.unoffered,
+            ...agreed.unoffered
+                .filter(u => !(u.again && offer?.kind === 'offer' && offer.dir === u.dir))
+                .map(({ folder, reason }) => ({ folder, reason })),
             ...(problem ? [{ folder: 'Folders you agreed to', reason: problem }] : []),
             /* the move sentence is said whatever else is listed: an empty folder doesn't cure it */
             ...(offer
@@ -182,18 +203,21 @@ function offeredHolds(location: InputLocation, folder: string, pc: PcGameFolders
 }
 
 /** The location a game's offered folder belongs to: the manifest's naming it, or the first an
- * agreed folder holds files for. */
+ * agreed folder holds files for, with only the files the agreement covers (GAMEDIR-45). */
 export function inputLocationFor(
     game: Game,
     folder: string,
     pc: PcGameFolders,
+    pluginId: string,
 ): InputLocation | undefined {
     if (!folder.startsWith('@')) return game.inputs.find(i => i.folders.includes(folder));
     const dir = pc.running?.resolve(folder);
     if (dir === null || dir === undefined) return undefined;
-    return game.inputs.find(
-        i => subfoldersProblem(i, dir, pc) === null && holdsInputs(i, dir, pc, true),
-    );
+    const shownFiles = agreedFilesOf(pc, { pluginId, game, dir });
+    const covered = game.inputs
+        .map(i => agreedLocation(i, shownFiles))
+        .find(i => subfoldersProblem(i, dir, pc) === null && holdsInputs(i, dir, pc, true));
+    return covered;
 }
 
 /** What a job reads from `folder`, which must be one the cog offers for the game (a manifest's, or
@@ -204,7 +228,7 @@ export function jobInputsFor(
     pc: PcGameFolders,
     pluginId: string,
 ): (ReadableInputs & { location: InputLocation }) | string {
-    const location = inputLocationFor(game, folder, pc);
+    const location = inputLocationFor(game, folder, pc, pluginId);
     const choices = gameFolderChoices(game, pc, { pluginId, paired: false });
     const unoffered = choices.unoffered.find(u => u.folder === folder);
     if (unoffered) return unoffered.reason;
@@ -228,8 +252,14 @@ export function agreedLines(
     for (const game of manifest.games) {
         for (const dir of pc.running?.agreed(manifest.id, game.id) ?? []) {
             const folder = paired ? shown(dir, pc.homePath) : lastPart(dir);
+            /* only the files the yes covered: those an update added are asked about with the offer */
+            const agreedFor = pc.running?.agreedFiles(manifest.id, game.id, dir) ?? [];
             for (const input of game.inputs)
-                grants.push(...declaredFiles(input).map(pattern => ({ folder, pattern })));
+                grants.push(
+                    ...declaredFiles(input)
+                        .filter(pattern => coveredBy(pattern, agreedFor))
+                        .map(pattern => ({ folder, pattern })),
+                );
         }
     }
     const withAgreed =
