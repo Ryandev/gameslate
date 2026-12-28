@@ -263,6 +263,7 @@ const noApi = (): PluginsApi => ({
     startJob: vi.fn(),
     cancelJob: vi.fn(),
     blockGame: vi.fn(),
+    isSaving: () => false,
     blockFolder: vi.fn(),
     preview: vi.fn(),
     install: vi.fn(),

@@ -5,6 +5,8 @@ import {
     type PermissionsListing,
 } from '../settings/permissions-state.js';
 import { CHANGED } from './usePlugins.js';
+import { polledRead, stamp } from './pagePoller.js';
+import { readSignal } from './readTimeout.js';
 
 /*
  * The PC's permissions as the Permissions page shows them (SETTINGS-394, 398): read when the page
@@ -19,7 +21,14 @@ export type PermissionChange =
     | { route: 'folder'; gameId: string; folder: string; on: boolean }
     | { route: 'remove'; gameId: string };
 
+/** What names the control a change came from, for `isSaving` (SETTINGS-645). */
+export const savingKey = (c: PermissionChange): string =>
+    c.route === 'folder' ? `folder:${c.gameId}:${c.folder}` : `${c.route}:${c.gameId}`;
+
 export interface PermissionsApi {
+    /** whether the change of the control `savingKey` names is being saved: it says "Saving…" and
+     * waits for the PC (SETTINGS-645) */
+    isSaving: (key: string) => boolean;
     data: PermissionsListing | null;
     /** the PC's reason for the last change that failed, else for the last read that failed, or null */
     error: string | null;
@@ -39,63 +48,89 @@ async function readReason(resp: Response): Promise<string> {
     return typeof reason === 'string' && reason !== '' ? reason : `HTTP ${resp.status}`;
 }
 
+async function fetchList(url: string, init?: RequestInit): Promise<PermissionsListing> {
+    const resp = await fetch(url, { cache: 'no-store', ...init });
+    const reason = resp.ok ? '' : await readReason(resp);
+    guard(resp.ok, () => reason);
+    return PermissionsListingSchema.parse(await resp.json());
+}
+
+/* the one read of the list this page has going, shared by every reader (SETTINGS-640) */
+const lists = polledRead(() => fetchList('/api/permissions', { signal: readSignal() }));
+
+/* a change's body is small, so it may outlive the page (SETTINGS-646) */
+const KEEPALIVE = { keepalive: true } as const;
+
 /** `open`: the page is shown and this screen may ask. The list is paired-only, so nothing is asked
  * of the PC before. */
 export function usePermissions(open: boolean): PermissionsApi {
     const [data, setData] = useState<PermissionsListing | null>(null);
+    const [saving, setSaving] = useState<ReadonlyMap<string, number>>(new Map());
+    const isSaving = useCallback((key: string) => (saving.get(key) ?? 0) > 0, [saving]);
+    const saved = useCallback((key: string, by: 1 | -1) => {
+        setSaving(m => new Map(m).set(key, Math.max(0, (m.get(key) ?? 0) + by)));
+    }, []);
     /* a failed read clears with the next good one; a refusal stays until the next change (a good
      * poll must not wipe the reason the player was just given) */
     const [readError, setReadError] = useState<string | null>(null);
     const [changeError, setChangeError] = useState<string | null>(null);
-    /* counts the changes begun and ended: a read that began before one may hold the list from
-     * before it, and is dropped */
-    const changes = useRef(0);
+    /* when a change last began or ended (a `stamp`): a read that began before it may hold the
+     * list from before the change, and is dropped */
+    const changedAt = useRef(0);
 
-    const fetchList = useCallback(async (url: string, init?: RequestInit) => {
-        const resp = await fetch(url, { cache: 'no-store', ...init });
-        const reason = resp.ok ? '' : await readReason(resp);
-        guard(resp.ok, () => reason);
-        return PermissionsListingSchema.parse(await resp.json());
+    /* after a change a read waits for the one going and reads once more */
+    const readAfterChange = useCallback(async () => {
+        const began = stamp();
+        const list = await lists.fresh();
+        if (began > changedAt.current) setData(list);
     }, []);
-
-    const read = useCallback(async () => {
-        const began = changes.current;
-        const list = await fetchList('/api/permissions');
-        if (began === changes.current) setData(list);
-    }, [fetchList]);
 
     useEffect(() => {
         if (!open) return undefined;
         let stopped = false;
-        const tick = () =>
-            read().then(
-                () => !stopped && setReadError(null),
-                (e: unknown) => !stopped && setReadError(errorText(e)),
-            );
-        /* tick() answers its own failure (readError), so its result is not kept */
-        void tick();
-        /* each poll answers its own failure too (readError) */
-        const timer = window.setInterval(() => void tick(), POLL_MS);
-        /* as the first read: tick() answers its own failure */
-        const onChanged = () => void tick();
+        const said = (e: unknown) => {
+            if (!stopped) setReadError(errorText(e));
+        };
+        /* the page's one poller says each answer, and its failure, here (SETTINGS-647) */
+        const stop = lists.subscribe(
+            () => POLL_MS,
+            answer => {
+                if (stopped) return;
+                if (!answer.ok) return said(answer.error);
+                if (answer.began > changedAt.current) setData(answer.value);
+                setReadError(null);
+            },
+        );
+        /* a change another part of Settings made: read again now; its failure is said here */
+        const onChanged = () => {
+            readAfterChange().then(() => {
+                if (!stopped) setReadError(null);
+            }, said);
+        };
         window.addEventListener(CHANGED, onChanged);
         return () => {
             stopped = true;
-            window.clearInterval(timer);
+            stop();
             window.removeEventListener(CHANGED, onChanged);
         };
-    }, [open, read]);
+    }, [open, readAfterChange]);
 
     const change = useCallback(
-        ({ route, ...body }: PermissionChange) => {
-            changes.current += 1;
+        (pressed: PermissionChange) => {
+            const { route, ...body } = pressed;
+            const key = savingKey(pressed);
+            changedAt.current = stamp();
+            saved(key, 1);
+            /* sent now, and let finish if the page is left (SETTINGS-646) */
             fetchList(`/api/permissions/${route}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body),
+                ...KEEPALIVE,
             }).then(
                 list => {
-                    changes.current += 1;
+                    changedAt.current = stamp();
+                    saved(key, -1);
                     setData(list);
                     setChangeError(null);
                     /* the plugins' own list carries the game's `blocked`: tell its readers */
@@ -105,19 +140,20 @@ export function usePermissions(open: boolean): PermissionsApi {
                     );
                 },
                 (e: unknown) => {
-                    changes.current += 1;
+                    changedAt.current = stamp();
+                    saved(key, -1);
                     /* the PC's reason is written on the page; the list is read again so what
                      * shows is what the PC holds */
                     setChangeError(errorText(e));
-                    read().then(
+                    readAfterChange().then(
                         () => setReadError(null),
                         (f: unknown) => setReadError(errorText(f)),
                     );
                 },
             );
         },
-        [fetchList, read],
+        [readAfterChange, saved],
     );
 
-    return { data, error: changeError ?? readError, stale: readError !== null, change };
+    return { isSaving, data, error: changeError ?? readError, stale: readError !== null, change };
 }

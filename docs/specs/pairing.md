@@ -1085,6 +1085,11 @@ PAIRING-21):
   though only its fragment changed. A code that pairs is said in a passing message, as
   before. (Decided here, 2026-12-18, from the pairing review: the refusal only flashed for
   2.2 seconds, so a player who looked up from the PC's screen a moment late saw nothing.)
+- **PAIRING-81** A code that is refused on a device the PC already knows is not said: the device is
+  paired, so there is nothing to do. When the PC doesn't say who the device is, the refusal is shown.
+  And an icon added to a home screen opens GameSlate's plain address, never the link it was added from
+  (the manifest's `start_url`). Why: an iPad's icon added from a pairing link kept the link, so each
+  opening tried the used code and said it had expired (the maintainer, 2026-12-28).
 - **PAIRING-15** A paired device's key renews each time the app asks the PC who it is: on
   opening, each time its live connection comes back, and when a link pairs it (PAIRING-40). That
   answer (`GET /api/pairing`) is never cached, and it is the only one that renews the cookie: no

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { z } from 'zod';
+import { polledRead } from './pagePoller.js';
+import { readSignal } from './readTimeout.js';
 import {
     PluginPreviewSchema,
     PluginsResponseSchema,
@@ -41,6 +43,9 @@ export interface PluginsApi {
     blockGame: (gameId: string, blocked: boolean) => Promise<void>;
     /** blocks or allows building maps from a folder (SETTINGS-76) */
     blockFolder: (folder: string, blocked: boolean) => Promise<void>;
+    /** whether an answer is being saved for the control `key` names (`game:<id>`, `folder:<name>`,
+     * `feature:<plugin>:<feature>`): it says "Saving…" and waits (SETTINGS-645) */
+    isSaving: (key: string) => boolean;
     /** what a URL holds, for the player to confirm; throws the daemon's reason */
     preview: (url: string) => Promise<PluginPreview>;
     /** throws the daemon's reason */
@@ -88,13 +93,13 @@ async function readPlugins(): Promise<PluginsResponse> {
 
 /* the switches posted to the daemon: a plugin's auto-update, a game's and a folder's block
  * (SETTINGS-73, 76) */
-const switches = (post: (url: string, body: object) => Promise<void>) => ({
+const switches = (post: (url: string, body: object, saving?: string) => Promise<void>) => ({
     setAutoUpdate: (pluginId: string, on: boolean) =>
         post('/api/plugins/auto-update', { pluginId, on }),
     blockGame: (gameId: string, blocked: boolean) =>
-        post('/api/plugins/block-game', { gameId, blocked }),
+        post('/api/plugins/block-game', { gameId, blocked }, `game:${gameId}`),
     blockFolder: (folder: string, blocked: boolean) =>
-        post('/api/plugins/block-folder', { folder, blocked }),
+        post('/api/plugins/block-folder', { folder, blocked }, `folder:${folder}`),
 });
 
 /* the requests whose refusal is thrown to whoever pressed: a build's start (the row tapped), the
@@ -108,6 +113,20 @@ const throwing = (send: (url: string, body: object) => Promise<void>) => ({
     answerFolder: (gameId: string, id: string, use: boolean) =>
         send('/api/plugins/game-folder', { gameId, id, use }),
 });
+
+async function fetchPlugins(): Promise<PluginsResponse> {
+    const resp = await fetch('/api/plugins', { cache: 'no-store', signal: readSignal() });
+    await okOrThrow(resp);
+    return PluginsResponseSchema.parse(await resp.json());
+}
+
+/* The one read of the PC's plugins this page has going (SETTINGS-640): every reader on the page
+ * shares it, so a slow PC is asked once, not once for each. */
+const plugins = polledRead(fetchPlugins);
+
+/* a change in a request's own body is small, so it may outlive the page (SETTINGS-646); one past
+ * the browser's limit for that is sent as it is */
+const KEEPALIVE_LIMIT_BYTES = 60_000;
 
 const announceChange = (): void => {
     /* a plain event cannot be cancelled, so it is always delivered */
@@ -144,60 +163,85 @@ export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL
     const [pollError, setPollError] = useState<string | null>(null);
     const [actionError, setError] = useState<string | null>(null);
 
+    /* after a change: reads once more than the read going */
     const refresh = useCallback(async () => {
-        setData(await readPlugins());
+        setData(await plugins.fresh());
     }, []);
 
     useReadOnChange(open, refresh);
 
     const running = data?.job?.state === 'running';
     useEffect(() => {
-        if (!open) return;
+        if (!open) return undefined;
         let stopped = false;
-        const tick = () =>
-            refresh().then(
-                () => !stopped && setPollError(null),
-                (e: unknown) => !stopped && setPollError(errorText(e)),
-            );
-        void tick();
-        const timer = window.setInterval(() => void tick(), running ? JOB_POLL_MS : idleMs);
+        /* the page's one poller says each answer, and its failure, here (SETTINGS-647) */
+        const stop = plugins.subscribe(
+            () => (running ? JOB_POLL_MS : idleMs),
+            answer => {
+                if (stopped) return;
+                if (answer.ok) {
+                    setData(answer.value);
+                    setPollError(null);
+                } else setPollError(errorText(answer.error));
+            },
+        );
         return () => {
             stopped = true;
-            window.clearInterval(timer);
+            stop();
         };
-    }, [open, running, idleMs, refresh]);
+    }, [open, running, idleMs]);
+
+    /* the answers being saved, by the key of the control that sent each (SETTINGS-645) */
+    const [saving, setSaving] = useState<ReadonlyMap<string, number>>(new Map());
+    const isSaving = useCallback((key: string) => (saving.get(key) ?? 0) > 0, [saving]);
+    const savingFor = useCallback(async (key: string | undefined, work: () => Promise<void>) => {
+        if (key === undefined) return work();
+        const bump = (by: number) =>
+            setSaving(m => new Map(m).set(key, Math.max(0, (m.get(key) ?? 0) + by)));
+        bump(1);
+        try {
+            return await work();
+        } finally {
+            bump(-1);
+        }
+    }, []);
 
     /* the response body; throws the daemon's reason, or the network's */
     const request = useCallback(
         async (url: string, body: object): Promise<unknown> => {
             const headers = { 'Content-Type': 'application/json' };
             try {
+                const payload = JSON.stringify(body);
                 const resp = await fetch(url, {
                     method: 'POST',
                     headers,
-                    body: JSON.stringify(body),
+                    body: payload,
+                    keepalive: new TextEncoder().encode(payload).length < KEEPALIVE_LIMIT_BYTES,
                 });
                 await okOrThrow(resp);
                 const result: unknown = await resp.json();
                 return result;
             } finally {
-                await refresh().then(announceChange, (e: unknown) => setPollError(errorText(e)));
+                /* the list is read again behind the answer: the press settles with the POST's own
+                 * answer or reason, never when the read comes (SETTINGS-648); a failed read is said */
+                void refresh().then(announceChange, (e: unknown) => setPollError(errorText(e)));
             }
         },
         [refresh],
     );
     /* a switch or button: its problem is shown as the section's error */
     const post = useCallback(
-        async (url: string, body: object) => {
-            try {
-                await request(url, body);
-                setError(null);
-            } catch (e) {
-                /* Recovered: the failure is shown as the section's error (setError); the poll's refresh shows what the PC holds. */
-                setError(errorText(e));
-            }
-        },
-        [request],
+        (url: string, body: object, key?: string) =>
+            savingFor(key, async () => {
+                try {
+                    await request(url, body);
+                    setError(null);
+                } catch (e) {
+                    /* Recovered: the failure is shown as the section's error (setError); the poll's refresh shows what the PC holds. */
+                    setError(errorText(e));
+                }
+            }),
+        [request, savingFor],
     );
 
     /* a request whose refusal is thrown to the row that was tapped */
@@ -210,6 +254,7 @@ export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL
     return {
         data,
         error: actionError ?? pollError,
+        isSaving,
         ...throwing(send),
         listPlugins: readPlugins,
         cancelJob: () => post('/api/jobs/cancel', {}),
