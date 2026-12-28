@@ -2472,3 +2472,23 @@ are one number, `freedBytes`, made by the core; the receiver is the page that as
   A game whose plugin isn't installed keeps nothing: the folder goes whole. _(The per-game hold of
   the open #954 isn't on `main`; this is the off-switch that exists today. Move it to that hold when
   it lands.)_
+- **SETTINGS-696** A game's page shows **Delete** in its Maps block, beside Build or Rebuild, when
+  its maps are built (or the PC can't tell: `unknown`, whose maps may be there), also when the game's
+  files are off and there is no Build. It is a red outline and a red word (`SettingsButton` `danger`),
+  only for a device that may change settings, and not while that game's build runs (Stop is there).
+- **SETTINGS-697** Delete opens a popup, the only confirmation (SETTINGS-160 to 162): "Delete the maps
+  for <game>?" Goes: its built maps and "freeing <size>", the size being the game's row in Storage;
+  Stays: the game's files and saves, and the notes and pins. Under it, either that Build makes the
+  maps again and they aren't built by themselves as the game is played (SETTINGS-695), or, where
+  they can't be built again (the game's files are off, no game files were found, or the plugin isn't
+  installed), that and why in the page's own words. Its buttons are **Delete** (red) and **Cancel**,
+  which has the focus. When the PC can't say the size, the popup says "the space they take" and no number.
+- **SETTINGS-698** **Storage** offers the same Delete on each row whose game no installed plugin lists
+  ("Its plugin isn't installed or is hidden"), with the same popup (it says the maps can't be built
+  again because the plugin isn't installed), only for a device that may change settings. A row for a
+  game a plugin lists has none: its page is where Delete is. After a delete Storage reads the PC
+  again, and shows the lower total.
+- **SETTINGS-699** A delete the PC refused or couldn't do leaves the popup open with its reason in it
+  ("The PC didn't delete: …"), so the player never believes the space is free when it isn't; Cancel
+  closes it and the reason is gone when it is opened again. A delete that worked closes the popup and
+  the page reads the PC again.
