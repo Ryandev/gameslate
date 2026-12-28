@@ -832,8 +832,9 @@ change what is read.
 - **SETTINGS-611** A Linux player who allowed a game and gets an
   update that only adds its `.exe` build goes on being read, and no pause or toast says otherwise.
 - **SETTINGS-612** The same player starting that `.exe` (under
-  Proton too) is asked at its own first start, and nothing of it is read before the answer. An
-  Allow for another build never covers it.
+  Proton too) is asked at its own first start, and nothing of it is kept or shown before the
+  answer (on Linux the launch wrapper may have opened the game's memory already; what it sends is
+  dropped, SETTINGS-120). An Allow for another build never covers it.
 - **SETTINGS-613** An update that adds a Linux build as well as a
   Windows program still pauses and asks, and the question lists everything, the Windows program
   too.

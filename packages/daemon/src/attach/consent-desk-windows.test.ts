@@ -123,14 +123,20 @@ describe('SETTINGS-610 to SETTINGS-614: a Windows program an update adds', () =>
         expect(r.desk.mayReadRun(run)).toBe(true);
     });
 
-    it('SETTINGS-612: a .exe started after an update asks again at its own start even with the image allowed, under Proton too', () => {
-        /* Proton runs the same .exe: the program arrives as a Windows program with its own run */
+    it('SETTINGS-612: a .exe started through the Linux launch wrapper asks at its own start even with the image allowed, and nothing is kept or shown before the answer', () => {
+        /* the wrapper may have opened the game's memory already: what it sends is dropped until the answer */
         const r = allowedForImage();
-        r.desk.fromProgram(program({ program: 'SoH.exe', pid: 900 }));
+        const decision = r.desk.fromWrapper({
+            gameId: 'g',
+            program: 'soh.exe',
+            pid: 900,
+            buildId: 'pcbuild',
+        });
+        expect(decision).toMatchObject({ kind: 'ask' });
         expect(firstPrompt(r.desk).kind).toBe('first');
-        expect(r.desk.mayReadRun({ gameId: 'g', pid: 900, buildId: 'pcbuild', ...RUN })).toBe(
-            false,
-        );
+        expect(r.desk.mayRead('g')).toBe(false);
+        r.desk.answer(firstPrompt(r.desk).promptId, 'allow');
+        expect(r.desk.mayRead('g')).toBe(true);
     });
 
     it('SETTINGS-613: an update that adds a Linux build as well still pauses, and the question lists everything', () => {
