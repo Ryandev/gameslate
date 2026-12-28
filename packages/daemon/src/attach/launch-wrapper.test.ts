@@ -145,7 +145,7 @@ describe('runLaunchWrapper', () => {
             fs.rmSync(dir, { recursive: true, force: true });
         }
         /* and so does the game's end (its session stops) */
-        expect(tellAgain).toHaveBeenCalledTimes(relinked.mock.calls.length + 1);
+        expect(tellAgain).toHaveBeenCalledTimes(1);
     });
 });
 

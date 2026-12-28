@@ -19,6 +19,7 @@ import { exposedPortWarning, portExposure, type PortExposure } from './netcmd-ex
 import type { FoundVersion } from '../unsupported-version.js';
 import { matchConsole, type PluginMatch } from './process-match.js';
 import type { ReadingNow } from './reading-now.js';
+import { waitsToRestart } from './restart-wait.js';
 import type { GameSlateDaemon } from '../server.js';
 import { guard } from '@gameslate/sdk';
 
@@ -167,6 +168,7 @@ export class NetcmdAttach {
             );
         }
         const plugin = match.plugin;
+        if (waitsToRestart(plugin)) return;
         let memory: Awaited<ReturnType<NonNullable<typeof image.attachOverNetcmd>>>;
         try {
             memory = await image.attachOverNetcmd(this.open);

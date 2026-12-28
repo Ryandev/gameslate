@@ -86,6 +86,8 @@ const attach = (over: Partial<Attach> = {}): Attach => ({
     started: 'through-gameslate',
     ...over,
 });
+/** What the wrapper of `attach()` said it opened (SETTINGS-666): `mayRead` is told it every time. */
+const OPENED = { program: '2s2h.elf', pid: 4123, buildId: 'b1' };
 function screen(canChange: boolean): ConsentScreen & { got: ConsentState[] } {
     const got: ConsentState[] = [];
     return {
@@ -159,10 +161,10 @@ describe('the first-time prompt (SETTINGS-107)', () => {
     it('SETTINGS-107: nothing is read until answered, and Allow reads from then on', () => {
         const r = rig([A()]);
         expect(r.desk.attached(attach())).toEqual({ kind: 'ask' });
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', OPENED)).toBe(false);
         expect(r.read).toEqual([]);
         expect(r.desk.answer(idOf(r), 'allow')).toBeNull();
-        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.desk.mayRead('g', OPENED)).toBe(true);
         expect(r.read).toEqual(['g']);
     });
 
@@ -178,7 +180,7 @@ describe('the first-time prompt (SETTINGS-107)', () => {
         expect(two.got.at(-1)?.prompts.map(p => p.promptId)).toEqual([id]);
         expect(r.desk.answer(id, 'never')).toBeNull();
         expect(r.desk.answer(id, 'allow')).toMatch(/already answered/);
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', OPENED)).toBe(false);
         expect(one.got.at(-1)?.prompts).toEqual([]);
         expect(two.got.at(-1)?.prompts).toEqual([]);
     });
@@ -219,11 +221,27 @@ describe('the first-time prompt (SETTINGS-107)', () => {
 
     it('SETTINGS-107: a state with no program named before it is asked about, never read', () => {
         const r = rig([A()]);
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', null)).toBe(false);
         expect(r.desk.stateFor({ canChange: true }).prompts[0]).toMatchObject({
             program: { name: null, pid: null },
             warnings: [{ kind: 'build-not-listed' }, { kind: 'path-unseen' }],
         });
+    });
+
+    it('SETTINGS-666: a state with no session is asked about as the program its wrapper opened, never as one no one named', () => {
+        const r = rig([A()]);
+        expect(r.desk.mayRead('g', OPENED)).toBe(false);
+        expect(r.desk.stateFor({ canChange: true }).prompts[0]).toMatchObject({
+            program: { name: '2s2h.elf', pid: 4123 },
+        });
+    });
+
+    it('SETTINGS-666: a wrapper that said nothing is not read while the session names a process', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'allow');
+        expect(r.desk.mayRead('g', OPENED)).toBe(true);
+        expect(r.desk.mayRead('g', null)).toBe(false);
     });
 
     it('SETTINGS-107: a game no loaded plugin names, or before plugins load, reads nothing', () => {
@@ -234,7 +252,7 @@ describe('the first-time prompt (SETTINGS-107)', () => {
         });
         const early = rig([A()]);
         early.plugins.length = 0;
-        expect(early.desk.mayRead('g')).toBe(false);
+        expect(early.desk.mayRead('g', OPENED)).toBe(false);
     });
 });
 
@@ -270,7 +288,7 @@ describe('what an answer is kept for (SETTINGS-108)', () => {
         r.desk.attached(attach());
         r.desk.answer(idOf(r), 'not-now');
         expect(fs.existsSync(path.join(dir, 'reading-consents.json'))).toBe(false);
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', OPENED)).toBe(false);
         expect(r.desk.stateFor({ canChange: true }).prompts).toEqual([]);
         r.desk.gameStopped('g');
         expect(r.desk.attached(attach())).toEqual({ kind: 'ask' });
@@ -316,10 +334,10 @@ describe('what an answer is kept for (SETTINGS-108)', () => {
         r.desk.answer(idOf(r), 'allow');
         expect(r.desk.forgetGame('g', 'nevers')).toBe('had-none');
         r.desk.refresh();
-        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.desk.mayRead('g', OPENED)).toBe(true);
         expect(r.desk.forgetGame('g', 'all')).toBe('forgot');
         r.desk.refresh();
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', OPENED)).toBe(false);
     });
 
     it('SETTINGS-175: after Not now the state says the game is waiting, for any screen, until it is answered another way or the game stops', () => {
@@ -386,7 +404,7 @@ describe('what an answer is kept for (SETTINGS-108)', () => {
         fs.writeFileSync(path.join(dir, 'reading-consents.json'), '{');
         const damaged = rig([A()]);
         expect(damaged.desk.attached(attach())).toEqual({ kind: 'refused', reason: 'blocked' });
-        expect(damaged.desk.mayRead('g')).toBe(false);
+        expect(damaged.desk.mayRead('g', OPENED)).toBe(false);
         expect(damaged.desk.stateFor({ canChange: true }).problem).toMatch(
             /reading-consents\.json/,
         );
@@ -394,7 +412,7 @@ describe('what an answer is kept for (SETTINGS-108)', () => {
         expect(damaged.desk.stateFor({ canChange: true }).prompts).toEqual([]);
         expect(fs.readFileSync(path.join(dir, 'reading-consents.json'), 'utf8')).toBe('{');
         fs.rmSync(path.join(dir, 'reading-consents.json'));
-        expect(damaged.desk.mayRead('g')).toBe(false);
+        expect(damaged.desk.mayRead('g', OPENED)).toBe(false);
         expect(damaged.desk.attached(attach())).toEqual({ kind: 'ask' });
     });
 
@@ -402,13 +420,13 @@ describe('what an answer is kept for (SETTINGS-108)', () => {
         const r = rig([A()]);
         r.desk.attached(attach());
         r.desk.answer(idOf(r), 'allow');
-        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.desk.mayRead('g', OPENED)).toBe(true);
         const good = fs.readFileSync(path.join(dir, 'reading-consents.json'), 'utf8');
         fs.writeFileSync(path.join(dir, 'reading-consents.json'), '{');
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', OPENED)).toBe(false);
         expect(r.stopped).toEqual(['g']);
         fs.writeFileSync(path.join(dir, 'reading-consents.json'), good);
-        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.desk.mayRead('g', OPENED)).toBe(true);
     });
 
     it('SETTINGS-290: an answer given only in memory while the file is damaged is gone when it is fixed', () => {
@@ -418,9 +436,9 @@ describe('what an answer is kept for (SETTINGS-108)', () => {
         fs.writeFileSync(path.join(dir, 'reading-consents.json'), '{');
         /* a late answer to the question held in memory only, and reads nothing */
         expect(r.desk.answer(id, 'allow')).toBeNull();
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', OPENED)).toBe(false);
         fs.rmSync(path.join(dir, 'reading-consents.json'));
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', OPENED)).toBe(false);
         expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);
     });
 
@@ -436,7 +454,7 @@ describe('what an answer is kept for (SETTINGS-108)', () => {
         const r = rig([A()]);
         r.desk.attached(attach());
         expect(r.desk.answer(idOf(r), 'allow')).toMatch(/at most 500/);
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', OPENED)).toBe(false);
     });
 });
 
@@ -449,8 +467,8 @@ describe('with no screen open (SETTINGS-109)', () => {
         };
         const r = rig([hostile]);
         r.desk.attached(attach());
-        r.desk.mayRead('g');
-        r.desk.mayRead('g');
+        r.desk.mayRead('g', OPENED);
+        r.desk.mayRead('g', OPENED);
         expect(r.journal).toEqual([
             '[consent] no screen is open: nothing is read of Game [x] fake for Plugin FAKE LINE until you answer',
         ]);
@@ -521,7 +539,7 @@ describe('what the prompt carries (SETTINGS-110, 111)', () => {
         expect(p?.warnings.map(w => w.kind)).toEqual(['path-unseen']);
         expect(p?.canAnswer).toBe(true);
         expect(r.desk.answer(idOf(r), 'allow')).toBeNull();
-        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.desk.mayRead('g', OPENED)).toBe(true);
     });
 
     it('SETTINGS-368: a process that has gone shows no such sentence', () => {
@@ -592,10 +610,10 @@ describe('what the prompt carries (SETTINGS-110, 111)', () => {
             { kind: 'build-not-listed' },
         ]);
         expect(r.desk.answer(idOf(r), 'allow')).toBeNull();
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', OPENED)).toBe(false);
         r.desk.attached(attach({ buildId: null }));
         r.desk.answer(idOf(r), 'allow');
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', OPENED)).toBe(false);
         expect(fs.existsSync(path.join(dir, 'reading-consents.json'))).toBe(false);
     });
 });
@@ -655,19 +673,19 @@ describe('an update that adds a program (SETTINGS-112, 113)', () => {
                 answer: 'allow',
             },
         ]);
-        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.desk.mayRead('g', OPENED)).toBe(true);
     });
 
     it('SETTINGS-113: until answered nothing is read, the reading record goes, and a map build is refused; Allow resumes', () => {
         const r = allowedOnce();
-        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.desk.mayRead('g', OPENED)).toBe(true);
         updated(r);
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', OPENED)).toBe(false);
         expect(r.stopped).toEqual(['g']);
         expect(r.desk.mapBuildPaused('g')).toBe(true);
         r.desk.answer(`update:${r.desk.stateFor({ canChange: true }).paused[0]?.pauseId}`, 'allow');
         expect(r.desk.mapBuildPaused('g')).toBe(false);
-        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.desk.mayRead('g', OPENED)).toBe(true);
     });
 
     it('SETTINGS-113: another game of the plugin still reads; Not now keeps the pause; Never ends it', () => {
@@ -693,7 +711,7 @@ describe('an update that adds a program (SETTINGS-112, 113)', () => {
         expect(pause.map(p => p.game.id)).toEqual(['g']);
         r.desk.answer(`update:${pause[0]?.pauseId}`, 'not-now');
         expect(r.desk.stateFor({ canChange: true }).paused[0]).toMatchObject({ notNow: true });
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', OPENED)).toBe(false);
         r.desk.answer(`update:${pause[0]?.pauseId}`, 'never');
         expect(r.desk.stateFor({ canChange: true }).paused).toEqual([]);
         expect(r.desk.attached(attach())).toEqual({ kind: 'refused', reason: 'never' });
@@ -725,7 +743,7 @@ describe('block always wins (SETTINGS-117)', () => {
         r.desk.answer(idOf(r), 'allow');
         expect(new ReadingBlocks(dir, () => {}).setGame('g', true, true)).toBeNull();
         r.desk.refresh();
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', OPENED)).toBe(false);
         expect(r.stopped).toEqual(['g']);
         const state = r.desk.stateFor({ canChange: true });
         expect(state.prompts).toEqual([]);
@@ -737,7 +755,7 @@ describe('block always wins (SETTINGS-117)', () => {
         expect(fs.existsSync(path.join(dir, 'permissions.json'))).toBe(true);
         new ReadingBlocks(dir, () => {}).setGame('g', false, true);
         r.desk.refresh();
-        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.desk.mayRead('g', OPENED)).toBe(true);
     });
 
     it('SETTINGS-117: a blocked game with no answer is not prompted either, and says nothing of Allow', () => {
@@ -754,7 +772,7 @@ describe('block always wins (SETTINGS-117)', () => {
         r.desk.attached(attach());
         r.desk.answer(idOf(r), 'allow');
         new ReadingBlocks(dir, () => {}).setGame('g', true, true);
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', OPENED)).toBe(false);
     });
 });
 
@@ -769,7 +787,7 @@ describe('review fixes to the first-time prompt (SETTINGS-107, 108, 111, 113)', 
         r.desk.attached(attach());
         consents.mockClear();
         blocks.mockClear();
-        r.desk.mayRead('g');
+        r.desk.mayRead('g', OPENED);
         expect(consents).toHaveBeenCalledTimes(1);
         expect(blocks).toHaveBeenCalledTimes(1);
         consents.mockClear();
@@ -780,7 +798,7 @@ describe('review fixes to the first-time prompt (SETTINGS-107, 108, 111, 113)', 
     it('SETTINGS-108: a hand edit of the answers file applies at the next frame', () => {
         const r = rig([A()]);
         r.desk.attached(attach());
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', OPENED)).toBe(false);
         fs.writeFileSync(
             path.join(dir, 'reading-consents.json'),
             JSON.stringify({
@@ -789,7 +807,7 @@ describe('review fixes to the first-time prompt (SETTINGS-107, 108, 111, 113)', 
                 ],
             }),
         );
-        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.desk.mayRead('g', OPENED)).toBe(true);
     });
 
     it('SETTINGS-108: the same program announced again keeps its question, its Not now and its reading', () => {
@@ -856,9 +874,9 @@ describe('the answers in Settings, and forgetting one (SETTINGS-119)', () => {
         const r = answered();
         const s = screen(true);
         r.desk.open(s);
-        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.desk.mayRead('g', OPENED)).toBe(true);
         expect(r.desk.forget('a', 'g')).toBeNull();
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', OPENED)).toBe(false);
         expect(r.desk.answers()).toEqual({ problem: null, answers: [] });
         expect(s.got.at(-1)?.prompts).toHaveLength(1);
         r.desk.gameStopped('g');
@@ -949,7 +967,7 @@ describe('the answers in Settings, and forgetting one (SETTINGS-119)', () => {
         expect(r.stopped).toEqual([]);
         r.desk.forgetPlugin('a');
         expect(r.stopped).toEqual(['g']);
-        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.mayRead('g', OPENED)).toBe(false);
         expect(r.consents.now().entries.map(e => `${e.pluginId}:${e.gameId}:${e.answer}`)).toEqual([
             'a:h:never',
             'z:g:allow',
@@ -960,7 +978,7 @@ describe('the answers in Settings, and forgetting one (SETTINGS-119)', () => {
         const r = answered();
         fs.mkdirSync(path.join(dir, 'reading-consents.json.tmp'));
         expect(() => r.desk.forgetPlugin('a')).toThrow(/Can't save/);
-        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.desk.mayRead('g', OPENED)).toBe(true);
     });
 
     it('SETTINGS-119: a forget that cannot be saved says why, keeps the answer listed and keeps reading', () => {
@@ -968,7 +986,7 @@ describe('the answers in Settings, and forgetting one (SETTINGS-119)', () => {
         fs.mkdirSync(path.join(dir, 'reading-consents.json.tmp'));
         expect(r.desk.forget('a', 'g')).toMatch(/Can't save/);
         expect(r.desk.answers().answers).toHaveLength(1);
-        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.desk.mayRead('g', OPENED)).toBe(true);
     });
 
     it('SETTINGS-119: forgetting a Never takes its "Not read" line off the screens, and an Allow leaves lines alone', () => {
