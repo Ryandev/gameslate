@@ -205,6 +205,11 @@ jobs:
       - name: The network switch, on Windows
         run: yarn vitest run packages/daemon/src/network/network-access.test.ts
 
+      # a map file replaced while a slow page is still being sent it: only Windows refuses to replace
+      # an open file (docs/specs/assets.md, ASSETS-69)
+      - name: A file replaced while it is sent, on Windows
+        run: yarn vitest run packages/daemon/src/http/send-file-in-use.test.ts
+
       # koffi's native file from the source yarn.lock pins, as the koffi release builds it, and the
       # real reader through it on a child process holding known bytes (docs/specs/windows-memory.md,
       # WINMEM-09, 11)

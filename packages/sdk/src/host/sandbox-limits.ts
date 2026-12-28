@@ -1,0 +1,17 @@
+/** What a plugin's live code may use (live-sandbox-core.ts holds it to them). */
+export const SANDBOX_LIMITS = {
+    /* the real plugins use about 3.5 MB after loading */
+    memoryBytes: 32 * 1024 * 1024,
+    stackBytes: 1024 * 1024,
+    loadMs: 3000,
+    callMs: 250,
+    /** the largest single memory read a plugin may ask for */
+    maxReadBytes: 16 * 1024 * 1024,
+    /** memory a plugin may read in any READ_WINDOW_MS, over all its sessions. The heaviest real
+     * reader, idtech1's thinker walk, reads about 280 bytes a thinker: about 0.6 MB a poll on
+     * the busiest Freedoom map, 2.3 MB at its 8,192-thinker cap, so 11.5 MB/s at 5 polls a
+     * second; the console plugins read a few KB of RAM a poll (2026-12-13) */
+    readBytesPerSecond: 64 * 1024 * 1024,
+    /** each WebAssembly module's memory (live code's modules import nothing else) */
+    wasmMemoryBytes: 16 * 1024 * 1024,
+} as const;

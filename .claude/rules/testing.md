@@ -218,6 +218,9 @@ see if the code were wrong.
 - **A fault on someone's device starts with its system's version,** and the fix is read against that version's own
   source. Keep awake was fixed three times for the newest Safari; the iPad was on 16.7, where a Home Screen page is
   granted the lock and sleeps all the same (#838, 2026-12-28).
+- **A wait is tested with an event longer than the wait,** or one counted from the wrong moment passes (2026-12-28).
+- **Something shared is broken by another caller too,** not only by the one under test: a pack's views switched
+  off the sandbox its session read through, and nothing said so (2026-12-28).
 - **Omitted means omitted with everything on.** A test of what a decoder leaves out decodes with
   every source or group on; one that decodes the shipped set passes while that set is empty.
 - **A gated test sweeps the run.** A test on a real run's snapshots decodes every snapshot, not
