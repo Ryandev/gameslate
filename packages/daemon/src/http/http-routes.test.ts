@@ -214,6 +214,16 @@ describe('/local-assets', () => {
         expect(again.headers['content-security-policy']).toBe(PLUGIN_FILES_CSP);
     });
 
+    it('PAIRING-89: sends same-origin Cross-Origin-Resource-Policy on the file and on its 304', async () => {
+        const first = await request('/local-assets/g/icons/a.svg');
+        expect(first.headers['cross-origin-resource-policy']).toBe('same-origin');
+        const again = await request('/local-assets/g/icons/a.svg', {
+            headers: { 'if-none-match': String(first.headers.etag) },
+        });
+        expect(again.status).toBe(304);
+        expect(again.headers['cross-origin-resource-policy']).toBe('same-origin');
+    });
+
     it.each([
         ['a missing file', '/local-assets/g/icons/none.svg'],
         ['.. out of the root', '/local-assets/../secret.txt'],
@@ -261,6 +271,12 @@ describe('/registry', () => {
         expect(res.body).toBe('{"id":"g"}');
         expect(res.headers['cache-control']).toBe('no-cache');
         expect(res.headers['content-security-policy']).toBe(PLUGIN_FILES_CSP);
+    });
+
+    it('PAIRING-89: sends same-origin Cross-Origin-Resource-Policy', async () => {
+        const res = await request('/registry/games/g/manifest.json');
+        expect(res.status).toBe(200);
+        expect(res.headers['cross-origin-resource-policy']).toBe('same-origin');
     });
 
     it.each([

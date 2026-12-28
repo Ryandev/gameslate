@@ -12,6 +12,7 @@ import { abortedBody, readRequestBody } from '../config/boundaries.js';
 import { monotonicMs, wallClockMs } from '@gameslate/sources';
 import { landingLink, secureLink, type NetworkAccess } from '../network/network-access.js';
 import { DEVICE_COOKIE, DEVICE_LIFETIME_MS, PairingStore, type PairedDevice } from './store.js';
+import { makeMainRoute } from './make-main-route.js';
 import type { Route, Who } from '../http/routes.js';
 import { wayOf } from '../tls/landing-routes.js';
 import { RESET_PAGE_PATH, serveResetPage } from './reset-page.js';
@@ -28,6 +29,7 @@ export const FIRST_BOOT_PATH = '/api/first-boot';
  *   POST /api/pairing/add      {}       Add a device: a one-time code         primary, the PC
  *   POST /api/pairing/cancel   { id }   cancel a pending code                 primary, the PC
  *   POST /api/pairing/remove   { id }   remove a device, closing its sockets  primary, the PC
+ *   POST /api/pairing/main     { id }   make a paired device the main device (PAIRING-79)  the PC only
  *   POST /api/pairing/reset    {}       Factory reset: every device, the main one too, and every code goes   primary, the PC
  *   POST /api/pairing/pair     { code } spend a code: sets the device cookie  over TLS only
  *   POST /api/pairing/claim    {}       the first load makes the primary      once (PAIRING-59)
@@ -195,8 +197,7 @@ export class Pairing {
         > = {
             '/api/pairing/add': (_body, res) => this.add(res),
             '/api/pairing/cancel': (body, res, asker) => {
-                const { id } = PairingIdBodySchema.parse(body);
-                this.opts.store.cancelCode(id);
+                this.opts.store.cancelCode(PairingIdBodySchema.parse(body).id);
                 reply(res, 200, this.viewFor(asker));
             },
             '/api/pairing/remove': (body, res, asker) => {
@@ -244,6 +245,7 @@ export class Pairing {
                 },
             })),
             this.firstBootRoute(),
+            makeMainRoute(this, this.opts.store, ONLY_PC),
             {
                 method: 'GET',
                 path: RESET_PAGE_PATH,
@@ -429,7 +431,7 @@ export class Pairing {
     }
 
     /* a body that isn't JSON, or isn't the route's shape, is the client's: 400, never a throw */
-    private async withBody(
+    async withBody(
         req: http.IncomingMessage,
         res: http.ServerResponse,
         run: (body: unknown) => void,
@@ -506,7 +508,7 @@ export class Pairing {
 
     /* `answering` is the response being sent: its connection closes once the answer is out, not
      * before, so the page that asked is told (a device's own reset is its last request) */
-    private closeSockets(deviceId: string, answering?: http.ServerResponse): void {
+    closeSockets(deviceId: string, answering?: http.ServerResponse): void {
         const open = this.sockets.get(deviceId);
         this.sockets.delete(deviceId);
         for (const socket of open ?? []) {
