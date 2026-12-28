@@ -91,6 +91,7 @@ export function pluginsApi(
         setAutoUpdate: vi.fn(async () => {}),
         acceptFiles: vi.fn(async () => {}),
         answerFolder: vi.fn(async () => {}),
+        listPlugins: vi.fn(() => Promise.resolve(pluginsData(data))),
         enableMaps: vi.fn(async () => {}),
         buildAnswer: vi.fn(async () => {}),
         ...over,

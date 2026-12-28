@@ -712,7 +712,7 @@ describe('PluginControl: the files a plugin reads', () => {
     const grantsFile = () => path.join(home, '.config', 'plugin-files.json');
 
     it('FILES-06, FILES-11: the card lists every folder the manifest names, on this PC or not', () => {
-        const [view] = control({ filesAccepted: false }).list();
+        const [view] = control({ filesAccepted: false }).list(undefined, true);
         expect(view?.files).toEqual({
             lines: [
                 { folder: '~/roms/missing', files: 'every file' },
@@ -722,6 +722,8 @@ describe('PluginControl: the files a plugin reads', () => {
             grants: GRANTS,
             accepted: false,
             problem: null,
+            /* none of the three exists in this test's home: said by the PC (FIRSTRUN-95) */
+            notHere: ['~/roms/missing', '~/ROMs/g', '~/Games/g'],
         });
     });
 

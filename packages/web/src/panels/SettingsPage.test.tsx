@@ -28,6 +28,7 @@ const plugins: PluginsApi = {
     setAutoUpdate: vi.fn(async () => {}),
     acceptFiles: vi.fn(async () => {}),
     answerFolder: vi.fn(async () => {}),
+    listPlugins: vi.fn(() => Promise.reject(new Error('not read here'))),
     enableMaps: vi.fn(async () => {}),
     buildAnswer: vi.fn(async () => {}),
 };

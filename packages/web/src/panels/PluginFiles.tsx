@@ -18,7 +18,12 @@ import type { PluginsApi } from '../hooks/usePlugins.js';
  * is offered no button the PC would refuse, the asks included. */
 export const MayChange = createContext(false);
 
-export function FileLines(props: { lines: readonly FileLine[]; problem?: string | null }) {
+export function FileLines(props: {
+    lines: readonly FileLine[];
+    problem?: string | null;
+    /** the sentence above the lines; left out where lines continue a list that has it */
+    intro?: boolean;
+}) {
     return (
         <div className="plugin-files">
             {/* FILES-07: the record of what was allowed can't be read: said, never asked again */}
@@ -27,7 +32,7 @@ export function FileLines(props: { lines: readonly FileLine[]; problem?: string 
                     {props.problem}
                 </p>
             )}
-            <p className="plugin-job-note">{FILE_LINES_INTRO}</p>
+            {props.intro !== false && <p className="plugin-job-note">{FILE_LINES_INTRO}</p>}
             <ul className="plugin-permissions">
                 {props.lines.map(l => (
                     <li key={l.folder} className="plugin-job-note">

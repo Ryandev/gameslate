@@ -274,6 +274,7 @@ const noApi = (): PluginsApi => ({
     setAutoUpdate: vi.fn(),
     acceptFiles: vi.fn(),
     answerFolder: vi.fn(async () => {}),
+    listPlugins: vi.fn(),
     enableMaps: vi.fn(async () => {}),
     buildAnswer: vi.fn(async () => {}),
 });

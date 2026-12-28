@@ -58,6 +58,8 @@ const api = () => ({
     enableMaps: vi.fn(async () => {}),
     startJob: vi.fn(async () => {}),
     buildAnswer: vi.fn(async () => {}),
+    answerFolder: vi.fn(async () => {}),
+    listPlugins: vi.fn(() => Promise.resolve(questionData())),
 });
 const start = (ui: React.ReactElement) => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -65,6 +67,167 @@ const start = (ui: React.ReactElement) => {
     pastQuiet();
     return r;
 };
+
+/* the running game's own folder, as the PC offers it (GAMEDIR-07): a game whose folders hold nothing */
+const FOUND = {
+    id: 'offer-1',
+    folder: '~/Apps/soh',
+    lines: [{ folder: '~/Apps/soh', files: 'the .o2r file' }],
+};
+const foundFacts = (found = FOUND, files = questionPlugin().files) => {
+    const plugin = questionPlugin({
+        files,
+        games: [
+            questionGame({
+                sources: [],
+                found,
+                build: { folder: null, missing: false, declined: false, ended: null },
+            }),
+        ],
+    });
+    const f = questionFor({
+        data: questionData(plugin),
+        gameId: 'oot',
+        reading: true,
+        consent: null,
+    });
+    if (f?.kind !== 'ask') throw new Error('not asked');
+    return f;
+};
+
+describe("the running game's own folder (FIRSTRUN-90, 91, 93)", () => {
+    it('FIRSTRUN-90: names the folder as text in an element of its own, with the line of the files its yes allows', () => {
+        const odd = {
+            ...FOUND,
+            folder: '<b>Apps</b>',
+            lines: [{ folder: '<b>Apps</b>', files: 'x' }],
+        };
+        start(<BuildQuestion facts={foundFacts(odd)} api={api()} />);
+        const named = [...document.body.querySelectorAll('.connect-line .plugin-files-folder')];
+        expect(named.map(e => e.textContent)).toEqual(['<b>Apps</b>']);
+        expect(document.body.querySelector('.plugin-files b')).toBeNull();
+        /* GAMEDIR-31's words: the folder may come from the plugin's data variable, not from where the
+         * game runs, so it is never said to be running from it (FIRSTRUN-90) */
+        expect(document.body.textContent).toContain('Found a folder for');
+        expect(document.body.textContent).not.toContain('running from');
+        expect(button('Build maps')).toBeDefined();
+        expect(button('Not now')).toBeDefined();
+    });
+
+    it('FIRSTRUN-91: one press agrees to the folder by the offer id, then builds from the name the PC gives it', async () => {
+        const a = api();
+        a.listPlugins.mockResolvedValue(
+            questionData(
+                questionPlugin({
+                    games: [
+                        questionGame({
+                            sources: [
+                                {
+                                    label: 'x',
+                                    folder: '@a1b2',
+                                    shown: '~/Apps/soh',
+                                    blocked: false,
+                                },
+                            ],
+                        }),
+                    ],
+                }),
+            ),
+        );
+        start(<BuildQuestion facts={foundFacts()} api={a} />);
+        press('Build maps');
+        await act(async () => {});
+        expect(a.answerFolder).toHaveBeenCalledWith('oot', 'offer-1', true);
+        expect(a.startJob).toHaveBeenCalledWith('oot', '@a1b2');
+        expect(
+            JSON.stringify([...a.startJob.mock.calls, ...a.answerFolder.mock.calls]),
+        ).not.toContain('Apps');
+    });
+
+    it('FIRSTRUN-91: a refused yes to the folder is said in the question, and nothing else is asked of the PC', async () => {
+        const a = api();
+        a.answerFolder.mockRejectedValue(new Error('that folder is no longer the one offered'));
+        start(<BuildQuestion facts={foundFacts()} api={a} />);
+        press('Build maps');
+        await act(async () => {});
+        expect(document.body.querySelector('[role="alert"]')?.textContent).toContain(
+            'no longer the one offered',
+        );
+        expect(a.acceptFiles).not.toHaveBeenCalled();
+        expect(a.startJob).not.toHaveBeenCalled();
+    });
+
+    it('FIRSTRUN-93: the lines of folders not on this PC sit under one closed line that opens to them, none dropped', () => {
+        const lines = [
+            { folder: '~/Games/mm', files: 'the .o2r file' },
+            { folder: '~/Downloads', files: 'every .zip file' },
+        ];
+        start(
+            <BuildQuestion
+                facts={foundFacts(FOUND, {
+                    ...questionPlugin().files,
+                    lines,
+                    notHere: ['~/Games/mm', '~/Downloads'],
+                })}
+                api={api()}
+            />,
+        );
+        const more = document.body.querySelector('details');
+        expect(more?.open).toBe(false);
+        expect(more?.querySelector('summary')?.textContent).toBe(
+            '2 more folders it looks in, none found on this PC; allowed too if they appear later',
+        );
+        const all = [...document.body.querySelectorAll('.plugin-files-folder')].map(
+            e => e.textContent,
+        );
+        expect(all).toEqual(['~/Apps/soh', '~/Apps/soh', '~/Games/mm', '~/Downloads']);
+        const inside = [...(more?.querySelectorAll('.plugin-files-folder') ?? [])];
+        expect(inside.map(e => e.textContent)).toEqual(['~/Games/mm', '~/Downloads']);
+        expect(button('Build maps')).toBeDefined();
+    });
+
+    it('FIRSTRUN-94: a plugin that names eleven folders, one of them here, draws one line open, the ten under the closed line', () => {
+        const names = Array.from({ length: 11 }, (_, i) => `~/Games/place-${i}`);
+        const lines = names.map(folder => ({ folder, files: 'the .o2r file' }));
+        const [here] = names;
+        const plugin = questionPlugin({
+            files: { ...questionPlugin().files, lines, notHere: names.slice(1) },
+            games: [
+                questionGame({ sources: [{ label: 'x', folder: here ?? '', blocked: false }] }),
+            ],
+        });
+        const f = questionFor({
+            data: questionData(plugin),
+            gameId: 'oot',
+            reading: true,
+            consent: null,
+        });
+        if (f?.kind !== 'ask') throw new Error('not asked');
+        start(<BuildQuestion facts={f} api={api()} />);
+        const open = [...document.body.querySelectorAll('.plugin-files-folder')].filter(
+            e => e.closest('details') === null,
+        );
+        expect(open.map(e => e.textContent)).toEqual([here]);
+        expect(document.body.querySelector('summary')?.textContent).toBe(
+            '10 more folders it looks in, none found on this PC; allowed too if they appear later',
+        );
+        expect(button('Build maps')).toBeDefined();
+    });
+
+    it('FIRSTRUN-93: no closed line where every folder is on this PC', () => {
+        start(<BuildQuestion facts={askOf()} api={api()} />);
+        expect(document.body.querySelector('details')).toBeNull();
+    });
+
+    it('FIRSTRUN-90: the Map’s own button asks with the folder’s line too, before it agrees to anything', () => {
+        const f = foundFacts();
+        const a = api();
+        const r = render(<MapsOwnButton facts={f} api={a} />);
+        r.click(r.button('Build maps'));
+        expect(r.container.textContent).toContain('~/Apps/soh');
+        expect(a.answerFolder).not.toHaveBeenCalled();
+    });
+});
 
 describe('the question', () => {
     it('FIRSTRUN-10: names the game as text, lists the files in the core’s words, says the time in fixed words, and offers Build maps and Not now', () => {
