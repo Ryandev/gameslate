@@ -73,7 +73,7 @@ const LEGACY_AI_PROVIDERS = ['gemini', 'anthropic', 'openrouter'];
  * `tests/browser-check.test.ts` fails when the two texts differ.
  */
 export const FEATURE_CHECK = `var MESSAGE =
-    'This browser is too old for GameSlate. Update it, or open this page in Chrome, Edge or Safari.';
+    'This browser is too old for ${PRODUCT_NAME}. Update it, or open this page in Chrome, Edge or Safari.';
 function missingFeatures() {
     var missing = [];
     function need(name, present) {
