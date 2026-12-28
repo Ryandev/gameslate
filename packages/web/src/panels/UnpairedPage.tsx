@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { typedCodeDigits } from '../connection/pairing-link.js';
 import { reloadDocument } from '../connection/reload-document.js';
 
@@ -72,6 +72,8 @@ export function UnpairedPage(props: {
     secure: boolean;
     /** the port the page was opened on */
     port: string;
+    /** the offer to open at the .local name (PAIRING-100), above the code field */
+    offer?: ReactNode;
     sending: boolean;
     refused: string | null;
     onSpend: (digits: string) => void;
@@ -88,6 +90,7 @@ export function UnpairedPage(props: {
         );
     return (
         <main className="fm-main no-game-steps">
+            {props.offer}
             <CodeField
                 secure={props.secure}
                 sending={props.sending}

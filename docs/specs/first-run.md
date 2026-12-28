@@ -342,8 +342,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   adding a guide and for Settings, Chat or a guide as the page (Settings has the question first on
   Plugins, in view, SETTINGS-174), never for the spoiler question. The build question names only
   the game's title, the plugin's file lines and fixed words: nothing the spoiler level would keep
-  back. The tray's Connect card and the offer to move to the .local name wait while any of them is
-  up (SHELL-22).
+  back. The tray's Connect card waits while any of them is up (SHELL-22).
 - **FIRSTRUN-18** The banner's line and link ("Not read: <game> waits for your answer ...",
   SETTINGS-115) are for where the pop-up is not drawn: a screen that may not change settings, which
   sees the same question as that line and its link to the question without buttons (SETTINGS-107),

@@ -32,7 +32,6 @@ import { loadedChecklistSets } from './widgets/useCollectibleEntries.js';
 import { vitalsFor } from './vitals.js';
 import { makeActorPictureSrc } from './notes/actorNotes.js';
 import { useApplyTheme, useBarColour } from './theme.js';
-import { HostSwitchToast } from './banners/HostSwitchToast.js';
 import { aiAsk } from './chat/canAsk.js';
 import { BuildAskedProvider } from './panels/BuildQuestionSlot.js';
 import { CardAskProvider } from './panels/ConnectCard.js';
@@ -44,7 +43,6 @@ import { NoGameSteps } from './banners/NoGameSteps.js';
 // prettier-ignore
 import { SpoilerQuestionSlot, spoilerQuestionFor } from './spoilers/SpoilerSlots.js';
 import { usePopUps } from './shellPopUps.js';
-import { useHostSwitch } from './hooks/useHostSwitch.js';
 import { useCogNeeds } from './hooks/useCogNeeds.js';
 import { PageContexts } from './PageContexts.js';
 import { PairingGate } from './panels/PairingGate.js';
@@ -332,19 +330,6 @@ export function PairedApp({ door }: { door?: PairingDoor }) {
 /** PAIRING-72: only a device the PC lets in (or the first, which claims) gets the app. */
 export const App = () => <PairingGate>{door => <PairedApp door={door} />}</PairingGate>;
 
-/** The offer to move to the .local name, waiting while a pop-up is up (SHELL-22). */
-function HostToast({ popUpOpen }: { popUpOpen: boolean }) {
-    const hostSwitch = useHostSwitch();
-    return (
-        <HostSwitchToast
-            state={hostSwitch.state}
-            popUpOpen={popUpOpen}
-            onCheck={() => void hostSwitch.check()}
-            onDismiss={hostSwitch.dismiss}
-        />
-    );
-}
-
 function Shell({ m, door }: { m: AppModel; door?: PairingDoor | undefined }) {
     const { toastMsg, nav, setActivePanel, loc, openSettings, shell } = m;
     /* PAIRING-59: the first load of any page claims, so this is the shell's, not Settings' */
@@ -404,7 +389,6 @@ function Shell({ m, door }: { m: AppModel; door?: PairingDoor | undefined }) {
                 onAddGuide={() => guides.setAdding(true)}
             />
 
-            <HostToast popUpOpen={pops.popUpOpen} />
             <ShellBanners
                 m={m}
                 stream={stream}
