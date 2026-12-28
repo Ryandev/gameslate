@@ -85,6 +85,15 @@ const namedByNext = (lm: MapLandmark, area: string, scope: SpoilerScope) =>
     lm.opensPlace === area &&
     placePinMarked(lm, scope.nextGoal, () => true);
 
+/** MAP-572: a way out's label as a level checks it, without the name of the reached place it leads to:
+ * "Exit to Impa's House" says nothing of Impa to a player who may see the house's own map. */
+function wayOutWords(lm: MapLandmark, area: string | undefined, scope: SpoilerScope): string {
+    const leadsTo = lm.opensPlace ?? area;
+    if (effectiveLandmarkKind(lm) !== 'exit' || leadsTo === undefined) return lm.label;
+    const name = scope.reachedName?.(leadsTo);
+    return name ? lm.label.replace(name, '') : lm.label;
+}
+
 /** Whether the player has been in an area (a location id), the one they are in now included. */
 export const areaVisited = (scope: Pick<SpoilerScope, 'here' | 'visited'>, area: string): boolean =>
     area === scope.here || scope.visited.has(area);
@@ -129,7 +138,7 @@ export function pinSpoilerView(
     const view = scope.view(
         key,
         { found, safe: resultOf(reveal, state), kind: 'title' },
-        nextNames ? [] : [lm.label],
+        nextNames ? [] : [wayOutWords(lm, area, scope)],
     );
     if (view !== 'shown' || !unvisited || nextNames) return view;
     /* SPOILERS-12: in (or leading to) an area not visited, as a name of it would be */
