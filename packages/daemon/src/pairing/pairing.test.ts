@@ -894,7 +894,7 @@ describe("the first-boot answer for the PC's page (PAIRING-65)", () => {
 
 /* After the build test above, which leaves its control on the daemon and cancels its build */
 describe('the folder found for a running game, to a device that is not paired (GAMEDIR-16)', () => {
-    it('GET /api/plugins tells the PC and a paired device the folder, and a stranger neither it nor a path', async () => {
+    it('GET /api/plugins tells the PC and a paired device the folder, and is refused to a stranger (PAIRING-69)', async () => {
         const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-pairing-found-')));
         vi.stubEnv('HOME', home);
         const configDir = path.join(home, '.config');
@@ -965,8 +965,8 @@ describe('the folder found for a running game, to a device that is not paired (G
                 folder: '~/Apps/soh',
             });
             const stranger = await fromDevice({ path: '/api/plugins' });
-            expect(stranger.status).toBe(200);
-            expect(foundIn(stranger)).toBeNull();
+            expect(stranger.status).toBe(403);
+            expect(stranger.body).toBe(JSON.stringify({ error: ONLY_PAIRED }));
             expect(stranger.body).not.toContain('Apps');
         } finally {
             vi.unstubAllEnvs();
