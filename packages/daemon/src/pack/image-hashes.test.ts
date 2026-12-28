@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ImageHashes, MAX_SAVED_IMAGES } from './image-hashes.js';
+import { ImageHashes, MAX_SAVED_IMAGES, UNHASHABLE_RETRY_MS } from './image-hashes.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -210,6 +210,70 @@ describe('ImageHashes', () => {
         const next = new ImageHashes({ file: saved, log: () => {} });
         const again = image(file);
         expect(next.sha1Of(again)).toEqual({ state: 'hashing' });
+    });
+
+    it('SETTINGS-534: a failed read is tried again after a minute on the monotonic clock, not before, and a good read then gives the sha1', async () => {
+        const dir = tmp();
+        const file = path.join(dir, 'game.z64');
+        const saved = path.join(dir, 'image-hashes.json');
+        fs.writeFileSync(file, 'rom');
+        let clock = 5_000;
+        const lines: string[] = [];
+        const hashes = new ImageHashes({ file: saved, log: l => lines.push(l), now: () => clock });
+        const game = image(file);
+        hashes.sha1Of(game);
+        await game.reject(new Error('EIO'));
+        clock += UNHASHABLE_RETRY_MS - 1;
+        expect(hashes.sha1Of(game)).toMatchObject({ state: 'failed' });
+        await tick();
+        expect(game.sha1).toHaveBeenCalledTimes(1);
+        clock += 1;
+        expect(hashes.sha1Of(game)).toEqual({ state: 'hashing' });
+        await game.resolve(SHA1);
+        expect(game.sha1).toHaveBeenCalledTimes(2);
+        expect(hashes.sha1Of(game)).toEqual({ state: 'hashed', sha1: SHA1 });
+        expect(lines).toHaveLength(1);
+    });
+
+    it('SETTINGS-534: a read that keeps failing is said once, and tried once a minute, never saved', async () => {
+        const dir = tmp();
+        const file = path.join(dir, 'game.z64');
+        const saved = path.join(dir, 'image-hashes.json');
+        fs.writeFileSync(file, 'rom');
+        let clock = 0;
+        const lines: string[] = [];
+        const hashes = new ImageHashes({ file: saved, log: l => lines.push(l), now: () => clock });
+        const game = image(file);
+        hashes.sha1Of(game);
+        await game.reject(new Error('EIO'));
+        clock += UNHASHABLE_RETRY_MS;
+        hashes.sha1Of(game);
+        await game.reject(new Error('EIO'));
+        expect(hashes.sha1Of(game)).toMatchObject({ state: 'failed' });
+        expect(game.sha1).toHaveBeenCalledTimes(2);
+        expect(lines).toHaveLength(1);
+        expect(fs.existsSync(saved)).toBe(false);
+    });
+
+    it('SETTINGS-534: with the real clock (none passed) a failure is remembered, and a minute later is tried again', async () => {
+        const file = path.join(tmp(), 'game.z64');
+        fs.writeFileSync(file, 'rom');
+        const hashes = new ImageHashes({ file: null, log: () => {} });
+        const game = image(file);
+        hashes.sha1Of(game);
+        await game.reject(new Error('EIO'));
+        expect(hashes.sha1Of(game)).toMatchObject({ state: 'failed' });
+        expect(game.sha1).toHaveBeenCalledTimes(1);
+        /* steps the real clock's source: performance.now, which monotonicMs reads */
+        const real = performance.now();
+        const spy = vi.spyOn(performance, 'now').mockReturnValue(real + UNHASHABLE_RETRY_MS);
+        try {
+            expect(hashes.sha1Of(game)).toEqual({ state: 'hashing' });
+        } finally {
+            spy.mockRestore();
+        }
+        await tick();
+        expect(game.sha1).toHaveBeenCalledTimes(2);
     });
 
     it('SETTINGS-49: says why an image can not be hashed, by its name, and says it once', async () => {

@@ -1766,8 +1766,9 @@ names come from plugins, so a plugin could choose when a notice appears.
   line; later ones add none. A ROM named on a command line is hashed to be told apart: its path,
   size, times and sha1 are kept in `image-hashes.json` (0600, on the PC only), and a ROM that can't
   be hashed is said once to the journal, by its base name with control characters taken out, and
-  is not read again for that run of the daemon until the file changes (its size or times), the
-  failure kept in memory and never written to `image-hashes.json`.
+  is not read again for a minute (on the monotonic clock) unless the file changes (its size or
+  times) sooner, then it is tried again; the failure is kept in memory and never written to
+  `image-hashes.json`.
 - **SETTINGS-535** An N64 ROM named on a command line is read through a non-blocking open of a
   regular file, so a FIFO named like a ROM is not a ROM and does not hang the daemon.
 - **SETTINGS-536** A process whose read fails with no system code is `unreadable` like any other
