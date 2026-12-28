@@ -78,7 +78,14 @@ function installerOver(routes: Map<string, FakeRoute>) {
 }
 
 function publish(routes: Map<string, FakeRoute>, version: string, builds: GameBuild[]) {
-    const release = makeRelease({ version, builds });
+    /* a build with no kind is a contract-4 manifest, in which none says it */
+    const sdkApi = builds.some(b => b.kind === undefined) ? 4 : undefined;
+    const release = makeRelease({
+        version,
+        builds,
+        minSdk: '0.29.0',
+        ...(sdkApi ? { sdkApi } : {}),
+    });
     const tag = `${BASE}/download/v${version}`;
     serve(routes, tag, release);
     routes.set(
@@ -234,5 +241,106 @@ describe('a GameSlate update and an index pin', () => {
     it('SETTINGS-654: on Windows the same pin still adds it', () => {
         windows = true;
         expect(pinAhead(pinOf([LINUX, EXE]), held(), () => [])?.wants).toHaveLength(1);
+    });
+});
+
+/* An Allow holds build ids and a permission key holds the pin, so only a plain Windows program
+ * (kind written, `*.exe`, no gameCodeSha1) may be left out: its id is the program itself. */
+describe('SETTINGS-650: what an update may not slip past a Linux player', () => {
+    const SHA_A = 'a'.repeat(40);
+    const SHA_B = 'c'.repeat(40);
+    const pinned = (sha: string): GameBuild => ({
+        id: 'exe',
+        name: 'Game.exe',
+        kind: 'program',
+        gameCodeSha1: [sha],
+    });
+
+    async function holds(from: GameBuild[], to: GameBuild[]) {
+        const { installer } = await foundUpdate(from, to, false);
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        return installer.info('demo', dir())?.update;
+    }
+
+    it('SETTINGS-650: a Game.exe keeping its id and changing its game code is asked', async () => {
+        const update = await holds([LINUX, pinned(SHA_A)], [LINUX, pinned(SHA_B)]);
+        expect(update?.wants).toHaveLength(1);
+    });
+
+    it('SETTINGS-650: a Linux build renamed *.exe with another pin is asked', async () => {
+        const was: GameBuild = { id: 'exe', name: 'Game.x86_64', kind: 'program' };
+        const update = await holds([LINUX, was], [LINUX, pinned(SHA_B)]);
+        expect(update?.wants).toHaveLength(1);
+    });
+
+    it('SETTINGS-650: an image that becomes the same id with no kind, named zelda.exe, is asked', async () => {
+        const image: GameBuild = { id: 'img', name: 'zelda.z64', kind: 'image', sha1: SHA_A };
+        const update = await holds([LINUX, image], [{ id: 'img', name: 'zelda.exe' }]);
+        expect(update?.wants).toHaveLength(1);
+    });
+
+    it('SETTINGS-650: the same over two updates, one dropping the id and the next bringing it back', async () => {
+        const { installer, routes } = await foundUpdate([LINUX, pinned(SHA_A)], [LINUX], false);
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.1.0');
+        publish(routes, '1.2.0', [LINUX, pinned(SHA_B)]);
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.1.0');
+        expect(installer.info('demo', dir())?.update?.wants).toHaveLength(1);
+    });
+
+    it('SETTINGS-654: a new game in an emulator, no kind, named *.exe, is listed at the update', async () => {
+        const old: GameBuild = { id: 'lin', name: 'game' };
+        const update = await holds([old], [old, { id: 'emu', name: 'zelda.exe' }]);
+        expect(update?.wants.map(w => w.key)).toEqual([expect.stringContaining('emu#zelda.exe')]);
+    });
+
+    it('SETTINGS-650: a plain program is left out whatever the case of its extension', async () => {
+        const upper: GameBuild = { id: 'up', name: 'GAME.EXE', kind: 'program' };
+        const { installer } = await foundUpdate([LINUX], [LINUX, upper], false);
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.1.0');
+    });
+
+    describe('SETTINGS-650: with a Windows program to leave out, a download, a file and a second game still ask', () => {
+        const askedFor = (old: PluginManifest, next: PluginManifest) => {
+            fs.mkdirSync(path.join(root, 'app/demo'), { recursive: true });
+            fs.writeFileSync(path.join(root, 'app/demo/manifest.json'), JSON.stringify(old));
+            return pluginsAsking(installedPermissions(path.join(root, 'app')), [
+                { id: 'demo', name: 'Demo demo', manifest: next },
+            ]);
+        };
+        const base = () => makeRelease({ builds: [LINUX] }).manifest;
+        const next = (o: Parameters<typeof makeRelease>[0] = {}) =>
+            makeRelease({ version: '1.1.0', builds: [LINUX, EXE], ...o }).manifest;
+
+        it('a download', () => {
+            const added = next({ folders: ['~/Games/Demo'] });
+            const withDownload: PluginManifest = {
+                ...added,
+                games: added.games.map(g => ({
+                    ...g,
+                    downloads: [
+                        { id: 'src', url: 'https://example.com/src.tar', sha256: 'e'.repeat(64) },
+                    ],
+                })),
+            };
+            const old = makeRelease({ builds: [LINUX], folders: ['~/Games/Demo'] }).manifest;
+            expect(askedFor(old, withDownload)).toHaveLength(1);
+        });
+
+        it('a file', () => {
+            const old = makeRelease({ builds: [LINUX], folders: ['~/Games/Demo'] }).manifest;
+            expect(
+                askedFor(old, next({ folders: ['~/Games/Demo'], files: ['a.bin'] })),
+            ).toHaveLength(1);
+        });
+
+        it('a second game with a Linux build', () => {
+            const [ask] = askedFor(base(), next({ games: ['demo-game', 'g2'], builds: [LINUX] }));
+            expect(ask?.wants).toHaveLength(1);
+            expect(ask?.wants[0]).toContain('g2');
+        });
     });
 });
