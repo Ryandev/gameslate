@@ -2,7 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { AssetStore } from '@gameslate/sdk/assets-core';
 import { guard } from '@gameslate/sdk';
-import { replaceFile, WORKER_REPLACE_WAITS_MS, type ReplaceIo } from '../config/replace-file.js';
+import {
+    MAP_IN_USE_TEXT,
+    replaceFile,
+    WORKER_REPLACE_WAITS_MS,
+    type ReplaceIo,
+} from '../config/replace-file.js';
 
 export { MemoryAssetStore, type AssetStore } from '@gameslate/sdk/assets-core';
 
@@ -16,7 +21,11 @@ export class FsAssetStore implements AssetStore {
 
     /* the writes run in a build's own worker, so they may wait longer than the server's thread can */
     private get io(): ReplaceIo {
-        return { waitsMs: WORKER_REPLACE_WAITS_MS, ...this.replaceIo };
+        return {
+            waitsMs: WORKER_REPLACE_WAITS_MS,
+            inUseText: MAP_IN_USE_TEXT,
+            ...this.replaceIo,
+        };
     }
 
     /* the writer only ever names a file by ids the schema has checked; this refuses anything that

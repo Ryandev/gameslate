@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { acceptsGzip, fileInside, ifNoneMatchHas, sendFile, statOrNull } from './static-files.js';
 
 describe('acceptsGzip', () => {
@@ -98,6 +98,56 @@ describe('sendFile', () => {
         });
         /* the server still answers afterwards */
         expect((await get('mesh.bin')).body.length).toBe(mesh.length);
+    });
+});
+
+describe('sendFile, when the file changes or fails under it', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-static-'));
+    const file = path.join(dir, 'atlas.png');
+    fs.writeFileSync(file, 'the whole picture');
+    afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+    async function fetched(asked: string) {
+        const server = http.createServer((req, res) => sendFile(req, res, asked, {}));
+        await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+        try {
+            const { port } = server.address() as AddressInfo;
+            const answer = await fetch(`http://127.0.0.1:${port}/`);
+            return {
+                status: answer.status,
+                length: answer.headers.get('content-length'),
+                body: await answer.text(),
+            };
+        } finally {
+            server.close();
+        }
+    }
+
+    it('ASSETS-69: its length is that of the bytes read, not of an earlier look at the file', async () => {
+        const earlier = Object.assign(fs.statSync(file), { size: 3 });
+        const stat = vi.spyOn(fs, 'statSync').mockReturnValue(earlier);
+        try {
+            expect(await fetched(file)).toEqual({
+                status: 200,
+                length: '17',
+                body: 'the whole picture',
+            });
+        } finally {
+            stat.mockRestore();
+        }
+    });
+
+    it('ASSETS-69: a read that fails for another reason is logged and answered 500, naming no file', async () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            /* a folder can't be read as a file (EISDIR) */
+            const answer = await fetched(dir);
+            expect(answer.status).toBe(500);
+            expect(answer.body).toBe('Internal Server Error');
+            expect(log).toHaveBeenCalledOnce();
+        } finally {
+            log.mockRestore();
+        }
     });
 });
 

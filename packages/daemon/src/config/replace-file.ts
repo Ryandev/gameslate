@@ -4,12 +4,13 @@ import createDebug from 'debug';
 
 const debug = createDebug('gameslate:replace-file');
 
-/* Windows refuses to replace a file that is open (it is being sent to a page), and says so with
- * one of these; the file is free again a moment later. */
+/* Windows refuses to replace a file that is open, and says so with one of these. GameSlate holds a
+ * file it sends only while it reads it, never while a page takes it (ASSETS-69), so the file is
+ * free again a moment later; so it is after a virus scanner's or a backup's look. */
 const IN_USE_CODES: ReadonlySet<string> = new Set(['EPERM', 'EACCES', 'EBUSY']);
 
 /** The waits between tries: six tries over 155 ms, then the replace stops. A wait blocks the
- * daemon's one thread (the callers are synchronous), so it is kept to what a page's read of a
+ * daemon's one thread (the callers are synchronous), so it is kept to what a read of a
  * file needs: milliseconds (ASSETS-65). */
 export const REPLACE_WAITS_MS: readonly number[] = [5, 10, 20, 40, 80];
 
@@ -18,14 +19,18 @@ export const REPLACE_WAITS_MS: readonly number[] = [5, 10, 20, 40, 80];
  * server busy, so these run to about 1.1 s (ASSETS-68). */
 export const WORKER_REPLACE_WAITS_MS: readonly number[] = [20, 40, 80, 160, 320, 480];
 
-/* said on a page and in a job's notes, so it names no folder and no file */
+/* said on a page and in a job's notes, so they name no folder and no file; nor do they blame the
+ * player's other screens, which are what GameSlate is for */
 const IN_USE_TEXT =
-    'GameSlate could not save a file because Windows still had it open. Close other pages of GameSlate and try again.';
+    'Windows still had a file open that GameSlate needed to replace. Try again in a moment.';
+/** The asset store's words: the player is building maps, and a next build makes only what's missing. */
+export const MAP_IN_USE_TEXT =
+    'Windows still had a map file open. Build the maps again: what is built is kept.';
 
 /** A replace that stayed refused for the whole wait. Its words are for the player: no path. */
 export class FileInUseError extends Error {
-    constructor() {
-        super(IN_USE_TEXT);
+    constructor(text: string = IN_USE_TEXT) {
+        super(text);
         this.name = 'FileInUseError';
     }
 }
@@ -35,6 +40,8 @@ export interface ReplaceIo {
     sleepMs?: (ms: number) => void;
     /** the waits between tries; left out, the short ones that stop the daemon's thread */
     waitsMs?: readonly number[];
+    /** what the player reads when the file is never free */
+    inUseText?: string;
     /** whether this is Windows, the one OS where such a refusal means "in use for the moment";
      * left out, the daemon's OS says (asked only when a refusal comes) */
     windows?: boolean;
@@ -73,7 +80,7 @@ export function replaceFile(from: string, to: string, io: ReplaceIo = {}): void 
             if (wait === undefined) {
                 /* Reported: the words go to the page or the job's notes; the cause stays in the log */
                 debug('still in use after %d tries: %s', attempt + 1, error);
-                throw new FileInUseError();
+                throw new FileInUseError(io.inUseText);
             }
             sleepMs(wait);
         }
