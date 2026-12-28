@@ -1,8 +1,9 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuietAfter } from '../hooks/useQuietAfter.js';
 import { FileLines } from './PluginFiles.js';
 import { holdTab, inertAllBut } from './SpoilerFirstOpen.js';
+import { useHeldPress, type HeldPress } from './useHeldPress.js';
 import {
     BUILD_MEANWHILE,
     foundFirst,
@@ -25,7 +26,7 @@ import {
 export const BUILD_LEAVES =
     'These files stay allowed for this plugin and map building stays on, so GameSlate may build maps by itself for any of its games that has none. You can turn that off in Settings.';
 
-type AskFacts = Extract<BuildQuestionFacts, { kind: 'ask' }>;
+export type AskFacts = Extract<BuildQuestionFacts, { kind: 'ask' }>;
 
 /** What the card is about: a new plugin, game or set of files is a new question, so its buttons
  * start again (and wait out the quiet time) rather than being the same buttons as before. */
@@ -61,23 +62,18 @@ function QuestionLines(props: { facts: AskFacts }) {
     );
 }
 
-function Question(props: { facts: AskFacts; api: BuildApi; titleId: string; onAway: () => void }) {
+function Question(props: {
+    facts: AskFacts;
+    api: BuildApi;
+    press: HeldPress<AskFacts>;
+    titleId: string;
+    onAway: () => void;
+}) {
     const { plugin, game, found, folder } = props.facts;
     const quiet = useQuietAfter(questionKey(props.facts));
-    const [busy, setBusy] = useState(false);
-    const [problem, setProblem] = useState<string | null>(null);
-    const run = (act: () => Promise<void>) => {
-        setBusy(true);
-        setProblem(null);
-        act().then(
-            () => setBusy(false),
-            (e: unknown) => {
-                setBusy(false);
-                setProblem(e instanceof Error ? e.message : String(e));
-            },
-        );
-    };
-    const off = busy || quiet;
+    const { held, run } = props.press;
+    const problem = held?.problem ?? null;
+    const off = held?.busy === true || quiet;
     return (
         <>
             <h2 id={props.titleId}>Build the maps for {game.title}?</h2>
@@ -104,7 +100,10 @@ function Question(props: { facts: AskFacts; api: BuildApi; titleId: string; onAw
                         type="button"
                         className="spot-action-btn primary"
                         disabled={off}
-                        onClick={() => run(() => pressBuild(props.api, props.facts))}
+                        onClick={() => {
+                            /* run settles with the PC's reason, which the question shows: nothing more to do */
+                            run(props.facts, f => pressBuild(props.api, f)).then(NOTHING, NOTHING);
+                        }}
                     >
                         Build maps
                     </button>
@@ -113,7 +112,11 @@ function Question(props: { facts: AskFacts; api: BuildApi; titleId: string; onAw
                     type="button"
                     className="text-link-btn"
                     disabled={off}
-                    onClick={() => run(() => props.api.buildAnswer(game.id, plugin.id, true))}
+                    onClick={() => {
+                        run(props.facts, () =>
+                            props.api.buildAnswer(game.id, plugin.id, true),
+                        ).then(NOTHING, NOTHING);
+                    }}
                 >
                     Not now
                 </button>
@@ -133,7 +136,15 @@ const NOTHING = (): void => undefined;
 
 /** The question for `facts`, as a pop-up over the whole app that the rest of the page waits
  * behind: for a screen that may answer it. */
-export function BuildQuestion(props: { facts: AskFacts; api: BuildApi; onAway?: () => void }) {
+export function BuildQuestion(props: {
+    facts: AskFacts;
+    api: BuildApi;
+    onAway?: () => void;
+    /** the press, held by whoever keeps the question up as the PC's list changes (FIRSTRUN-91) */
+    press?: HeldPress<AskFacts>;
+}) {
+    const own = useHeldPress<AskFacts>();
+    const press = props.press ?? own;
     const backdrop = useRef<HTMLDivElement>(null);
     const dialog = useRef<HTMLElement>(null);
     const id = useId();
@@ -160,8 +171,12 @@ export function BuildQuestion(props: { facts: AskFacts; api: BuildApi; onAway?: 
                     key={key}
                     facts={props.facts}
                     api={props.api}
+                    press={press}
                     titleId={`${id}-title`}
-                    onAway={props.onAway ?? NOTHING}
+                    onAway={() => {
+                        press.clear();
+                        (props.onAway ?? NOTHING)();
+                    }}
                 />
             </section>
         </div>,

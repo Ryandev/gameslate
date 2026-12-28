@@ -261,7 +261,12 @@ Linux the launch option is the player's yes to it, and the build question then f
   asked again after the yes (`/api/jobs/start`, FILES-09; none offered now means nothing starts and
   the question says so). Nothing is read by the first step (GAMEDIR-07). A refusal after the first
   leaves the folder agreed, as "Use this folder" would. The Map's own Build maps (FIRSTRUN-12)
-  asks with the folder's line before it does any of this.
+  asks with the folder's line before it does any of this. Each yes changes what the PC lists (the
+  folder is agreed, the files are allowed), so the question pressed stays up, busy, until the press
+  settles, and after a refusal at any step it stays with the PC's reason and live buttons (a
+  second press goes on from what the PC offers then, never agreeing to the folder twice) until
+  Close; no other question takes its place meanwhile. The Map's own ask keeps the same way.
+  (The lead's review of #915, 28 Dec: a refusal after the first step was lost.)
 - **FIRSTRUN-92** No new route, no path and no text a plugin wrote: the question's folder is the
   `found` of `GET /api/plugins` as today, with its lines in the core's words. To a screen that is
   not paired the answer carries no `found` (GAMEDIR-16), so no folder or line for it leaves the PC

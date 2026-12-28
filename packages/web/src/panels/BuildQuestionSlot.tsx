@@ -9,7 +9,8 @@ import {
 import type { AppModel } from '../hooks/useAppModel.js';
 import { useAnswerSince } from '../hooks/useAnswerSince.js';
 import { usePlugins } from '../hooks/usePlugins.js';
-import { BuildQuestion, questionKey } from './BuildQuestion.js';
+import { BuildQuestion, questionKey, type AskFacts } from './BuildQuestion.js';
+import { useHeldPress, type Held, type HeldPress } from './useHeldPress.js';
 import { questionFor } from './buildQuestionRules.js';
 
 /* Which of the two first-run pop-ups (the read question, the build question) is up now, and whether
@@ -73,6 +74,18 @@ function useAwayUntilHeld(hold: boolean) {
     return away;
 }
 
+/* a press the PC's answers change under (each yes alters its list) stays the question pressed, while
+ * it goes and after a refusal until Close: what the PC asks meanwhile is a later question
+ * (FIRSTRUN-91) */
+function pressedOr(
+    asking: AskFacts | null,
+    held: Held<AskFacts> | null,
+    here: boolean,
+    gameId: string | null,
+): AskFacts | null {
+    return held !== null && here && held.facts.game.id === gameId ? held.facts : asking;
+}
+
 /** The question where the shell shows it: a pop-up for a page that may answer, while a game is
  * read, never over Settings, Chat or a guide (`hold`), nor beside another pop-up. */
 export function BuildQuestionSlot(props: {
@@ -99,7 +112,14 @@ export function BuildQuestionSlot(props: {
      * opened again asks again): the shell and the pop-up agree it is not up */
     const [away, setAway] = useAwayUntilHeld(props.hold);
     const asked = facts?.kind === 'ask' ? facts : null;
-    const ask = asked !== null && away !== questionKey(asked) ? asked : null;
+    const asking = asked !== null && away !== questionKey(asked) ? asked : null;
+    const press = useHeldPress<AskFacts>();
+    const ask = pressedOr(asking, press.held, props.mayChange && !props.hold, m.gameId);
+    /* a retry presses what the PC asks now, so a folder agreed by the first try is not agreed twice */
+    const retry: HeldPress<AskFacts> = {
+        ...press,
+        run: (pressedFacts, act) => press.run(asking ?? pressedFacts, act),
+    };
     useTellAsked('build', ask !== null);
     /* the PC has said whether it asks: an answer to a request made for this game (not a failed one,
      * which the shell waits out, nor an earlier game's list). Not while a page or pop-up holds it:
@@ -107,6 +127,11 @@ export function BuildQuestionSlot(props: {
      * and not asked */
     useTellAsked('said', wanted && !props.hold && fresh);
     return ask === null ? null : (
-        <BuildQuestion facts={ask} api={api} onAway={() => setAway(questionKey(ask))} />
+        <BuildQuestion
+            facts={ask}
+            api={api}
+            press={retry}
+            onAway={() => setAway(questionKey(ask))}
+        />
     );
 }

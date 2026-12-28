@@ -16,6 +16,9 @@ import { rebuildNoticeFor } from '../panels/RebuildNotice.js';
 import { FilesAsk, MayChange } from '../panels/PluginFiles.js';
 import { MapQuestionNote } from '../panels/MapQuestionNote.js';
 import { MapsOwnButton } from '../panels/MapsOwnButton.js';
+import type { AskFacts } from '../panels/BuildQuestion.js';
+import type { BuildQuestionFacts } from '../panels/buildQuestionRules.js';
+import { useHeldPress, type HeldPress } from '../panels/useHeldPress.js';
 
 function localAssetProps(a: AppModel['localAssets']) {
     return {
@@ -156,6 +159,21 @@ export function MapSlot({ m, place, givesHealth = false }: SlotProps) {
     );
 }
 
+/* the Map's own Build maps: shown while the PC offers it and no ask of MAP-82's stands in its place,
+ * and kept up, with the facts pressed, while a press goes and after it is refused, since each yes
+ * changes the PC's list under it (FIRSTRUN-91). A retry presses what the PC offers now. */
+function useOwnPress(own: BuildQuestionFacts | null, askStands: boolean, gameId: string | null) {
+    const press = useHeldPress<AskFacts>();
+    const offered = own?.kind === 'ask' ? own : null;
+    const kept = press.held?.facts.game.id === gameId ? press.held.facts : null;
+    const ownShown = kept ?? (askStands ? null : offered);
+    const ownPress: HeldPress<AskFacts> = {
+        ...press,
+        run: (facts, act) => press.run(offered ?? facts, act),
+    };
+    return { ownShown, ownPress, press };
+}
+
 /** The map's place before a map exists for it: what's missing, and a nudge meanwhile. */
 export function NoMap({
     m,
@@ -189,6 +207,7 @@ export function NoMap({
         consent: m.live.consent,
     });
     const [declined, setDeclined] = useState(false);
+    const { ownShown, ownPress, press } = useOwnPress(own, ask !== null, m.gameId);
     return (
         <>
             <MapPlaceholder
@@ -212,11 +231,11 @@ export function NoMap({
                 </p>
             )}
             {/* FIRSTRUN-12: after a Not now the empty Map keeps its own Build maps button */}
-            {own?.kind === 'ask' && !ask && <MapsOwnButton facts={own} api={api} />}
+            {ownShown !== null && <MapsOwnButton facts={ownShown} api={api} press={ownPress} />}
             {/* FIRSTRUN-13, 15: said in the page, never in a pop-up */}
             {said && <MapQuestionNote said={said} onOpenPlugin={m.shell.openPlugin} />}
             {/* MAP-82: the player hasn't agreed to the files yet, so the PC builds nothing: ask here */}
-            {ask && !declined && (
+            {ask && !declined && press.held === null && (
                 <div className="empty-panels-card">
                     <FilesAsk
                         lines={ask.lines}
