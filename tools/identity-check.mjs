@@ -6,6 +6,17 @@
  *
  *   node tools/identity-check.mjs ident            # the identity about to commit (hook, check-and-commit)
  *   node tools/identity-check.mjs range <revs>     # the commits a push or pull request adds (CI)
+ *   node tools/identity-check.mjs range <revs> --fork   # the same, for a pull request from a fork
+ *   node tools/identity-check.mjs range <revs> --merged-forks   # a push: also passes a merged fork's commits
+ *
+ * `--merged-forks` (IDENT-95 to IDENT-97) is the push's side of `--fork`: once a stranger's pull
+ * request is merged, its commits are in `main`'s push range. A commit the strict rule refuses
+ * passes only when none of its identities is ours and GitHub says a merged pull request from
+ * another repository holds it; any lookup trouble refuses, as without the flag.
+ *
+ * `--fork` (IDENT-90 to IDENT-94, #898) lets an identity through that `.mailmap` doesn't declare
+ * when neither its name nor its address is one of ours (declared, or mapped from); ours stay held
+ * to the declared rule. Only CI's workflow gives it, for a pull request from another repository.
  *
  * Exit 0 clean, 1 an undeclared identity, 2 it couldn't check. In `range` mode (CI's log is public)
  * a problem names the commit and what is wrong (name or email), never the value: an address the
@@ -68,6 +79,21 @@ export function parseMailmap(text) {
     return declared;
 }
 
+/**
+ * The names and addresses a `.mailmap` line maps from (`Name <email> Old <old@x>`): identities of
+ * ours that aren't declared. A name is optional there, so it may be empty.
+ */
+export function parseMailmapAliases(text) {
+    const aliases = [];
+    for (const raw of text.split('\n')) {
+        const line = raw.trim();
+        if (line === '' || line.startsWith('#')) continue;
+        const tail = /^[^<]*?\s*<[^<>\s]+>\s+([^<>]*?)\s*<([^<>\s]+)>\s*$/.exec(line);
+        if (tail) aliases.push({ name: tail[1], email: tail[2] });
+    }
+    return aliases;
+}
+
 /** `Name <email>` (a trailer's value) or git's `Name <email> 1700000000 +0000`; undefined when it isn't one. */
 export function parseIdentity(text) {
     const match = /^(.*?)\s*<([^<>]*)>(?:\s+\d+\s+[+-]\d{4})?\s*$/.exec(text.trim());
@@ -104,13 +130,24 @@ const isGitHubCommitter = identity =>
 const isDependabot = identity =>
     identity.name === DEPENDABOT_AUTHOR.name && sameEmail(identity.email, DEPENDABOT_AUTHOR.email);
 
+/** Whether neither the name nor the address of `identity` is one of `ours` (case aside). */
+function isOutsider(identity, ours) {
+    return !ours.some(
+        o =>
+            sameEmail(o.email, identity.email) ||
+            (o.name !== '' && o.name.toLowerCase() === identity.name.toLowerCase()),
+    );
+}
+
 /**
  * The problems of one commit: `[{ role, parts }]`. `commit` is
- * `{ author, committer, trailers }`, each identity `{ name, email }`.
+ * `{ author, committer, trailers }`, each identity `{ name, email }`. With `options.ours` (a fork's
+ * pull request), an identity that isn't one of `ours` is not a problem.
  */
-export function commitProblems(commit, declared) {
+export function commitProblems(commit, declared, options = {}) {
     const problems = [];
     const note = (role, identity) => {
+        if (options.ours && isOutsider(identity, options.ours)) return;
         const parts = undeclaredParts(identity, declared);
         if (parts.length) problems.push({ role, parts });
     };
@@ -176,6 +213,15 @@ function adoptionCutoff(spawn, cwd) {
 
 /** The problems of every commit in `range`: `{ kind: 'checked', problems }` or `{ kind: 'failed', reason }`. */
 export function checkRange(range, declared, spawn = spawnSync, cwd = undefined) {
+    return rangeProblems(range, declared, { spawn, cwd, ours: undefined });
+}
+
+/** `checkRange` for a pull request from a fork: an identity that isn't one of ours is no problem (IDENT-90). */
+export function checkForkRange(range, declared, spawn = spawnSync, cwd = undefined) {
+    return rangeProblems(range, declared, { spawn, cwd, ours: readOurs(cwd) });
+}
+
+function rangeCommits(range, { spawn, cwd }) {
     const format = ['%H', '%an', '%ae', '%cn', '%ce', '%B'].join('%x1f');
     const log = gitOut(
         ['log', `--format=%x1e${format}`, range, ...adoptionCutoff(spawn, cwd), '--'],
@@ -183,10 +229,83 @@ export function checkRange(range, declared, spawn = spawnSync, cwd = undefined) 
         cwd,
     );
     if (!log.ok) return { kind: 'failed', reason: `git log ${range} failed: ${log.text.trim()}` };
+    return { kind: 'checked', commits: parseLog(log.text) };
+}
+
+function rangeProblems(range, declared, { spawn, cwd, ours }) {
+    const found = rangeCommits(range, { spawn, cwd });
+    if (found.kind === 'failed') return found;
     const problems = [];
-    for (const commit of parseLog(log.text))
-        for (const problem of commitProblems(commit, declared))
+    for (const commit of found.commits)
+        for (const problem of commitProblems(commit, declared, { ours }))
             problems.push({ sha: commit.sha, ...problem });
+    return { kind: 'checked', problems };
+}
+
+/**
+ * Whether one pull request from GitHub's `commits/{sha}/pulls` is a merged one from another
+ * repository. A deleted fork has no head repository: it counts when merged into the default branch.
+ */
+export function isMergedForkPull(pull, repository) {
+    if (!pull || !pull.merged_at) return false;
+    const headRepo = pull.head?.repo;
+    if (headRepo) return String(headRepo.full_name).toLowerCase() !== repository.toLowerCase();
+    return pull.base?.ref !== undefined && pull.base.ref === pull.base.repo?.default_branch;
+}
+
+/**
+ * The lookup `--merged-forks` uses: the pull requests that hold a commit, from GitHub's REST API.
+ * It throws on a missing token or repository and on any answer but 200: the caller refuses then.
+ */
+export function githubPullsLookup(env = process.env, fetchImpl = fetch) {
+    return async sha => {
+        const token = env.GH_TOKEN || env.GITHUB_TOKEN;
+        const repository = env.GITHUB_REPOSITORY;
+        if (!token) throw new Error('no GH_TOKEN or GITHUB_TOKEN');
+        if (!repository) throw new Error('no GITHUB_REPOSITORY');
+        const response = await fetchImpl(
+            `https://api.github.com/repos/${repository}/commits/${sha}/pulls`,
+            {
+                headers: {
+                    Accept: 'application/vnd.github+json',
+                    Authorization: `Bearer ${token}`,
+                    'X-GitHub-Api-Version': '2022-11-28',
+                },
+            },
+        );
+        if (response.status !== 200) throw new Error(`GitHub answered ${response.status}`);
+        const pulls = await response.json();
+        if (!Array.isArray(pulls)) throw new Error('GitHub gave no list of pull requests');
+        return pulls;
+    };
+}
+
+/**
+ * `checkRange` for a push (IDENT-95 to IDENT-97): a commit the strict rule refuses is passed only
+ * when the fork rule passes it (none of its identities is ours) and `lookup(sha)` finds a merged
+ * pull request from another repository. `lookup` is asked only for such a commit.
+ */
+export async function checkMergedForkRange(range, declared, options) {
+    const { lookup, repository, spawn = spawnSync, cwd = undefined } = options;
+    const found = rangeCommits(range, { spawn, cwd });
+    if (found.kind === 'failed') return found;
+    const ours = readOurs(cwd);
+    const problems = [];
+    for (const commit of found.commits) {
+        const strict = commitProblems(commit, declared);
+        if (strict.length === 0) continue;
+        let merged = false;
+        if (commitProblems(commit, declared, { ours }).length === 0) {
+            try {
+                const pulls = await lookup(commit.sha);
+                merged = pulls.some(pull => isMergedForkPull(pull, repository));
+            } catch {
+                /* Reported: the commit stays a problem below, so the check exits 1 naming it. */
+                merged = false;
+            }
+        }
+        if (!merged) for (const problem of strict) problems.push({ sha: commit.sha, ...problem });
+    }
     return { kind: 'checked', problems };
 }
 
@@ -225,6 +344,14 @@ export function readDeclared(cwd = process.cwd()) {
     return parseMailmap(readFileSync(file, 'utf8'));
 }
 
+/** Every identity that is ours: the declared ones and the names and addresses a line maps from. */
+export function readOurs(cwd = process.cwd()) {
+    const declared = readDeclared(cwd);
+    const top = gitOut(['rev-parse', '--show-toplevel'], spawnSync, cwd);
+    const text = readFileSync(join(top.ok ? top.text.trim() : cwd, MAILMAP_FILE), 'utf8');
+    return [...declared, ...parseMailmapAliases(text)];
+}
+
 /** A problem as a line; the value shows only when `reveal` (a local terminal, never CI's log). */
 export function describeProblem(problem, reveal) {
     const where = problem.sha ? `commit ${problem.sha.slice(0, 7)}: ` : '';
@@ -233,10 +360,34 @@ export function describeProblem(problem, reveal) {
     return `${where}the ${problem.role}'s ${problem.parts.join(' and ')} isn't declared in ${MAILMAP_FILE}${value}`;
 }
 
-function main(argv) {
-    const [mode, range] = argv;
-    if (mode !== 'ident' && !(mode === 'range' && range)) {
-        console.error('usage: identity-check.mjs ident | range <rev-range>');
+function runCheck(mode, range, flag, declared) {
+    const env = process.env;
+    if (mode === 'ident') return checkPendingIdentity(declared);
+    if (flag === '--fork') return checkForkRange(range, declared);
+    if (flag === '--merged-forks')
+        return checkMergedForkRange(range, declared, {
+            /* CI's own variables (GH_TOKEN, GITHUB_REPOSITORY), not a machine's settings */
+            lookup: githubPullsLookup(env),
+            repository: env.GITHUB_REPOSITORY ?? '',
+        });
+    return checkRange(range, declared);
+}
+
+async function main(argv) {
+    const [mode, range, ...flags] = argv;
+    const fork = flags.length === 1 && flags[0] === '--fork';
+    const merged = flags.length === 1 && flags[0] === '--merged-forks';
+    const wellFormed =
+        mode === 'ident'
+            ? argv.length === 1
+            : mode === 'range' &&
+              range &&
+              !range.startsWith('-') &&
+              (flags.length === 0 || fork || merged);
+    if (!wellFormed) {
+        console.error(
+            'usage: identity-check.mjs ident | range <rev-range> [--fork | --merged-forks]',
+        );
         process.exit(2);
     }
     let declared;
@@ -247,7 +398,7 @@ function main(argv) {
         console.error(`identity check: ${error.message}`);
         process.exit(2);
     }
-    const result = mode === 'ident' ? checkPendingIdentity(declared) : checkRange(range, declared);
+    const result = await runCheck(mode, range, flags[0], declared);
     if (result.kind === 'failed') {
         console.error(`identity check: ${result.reason}, so nothing could be checked.`);
         process.exit(2);
@@ -263,4 +414,4 @@ function main(argv) {
     process.exit(1);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv.slice(2));
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main(process.argv.slice(2));
