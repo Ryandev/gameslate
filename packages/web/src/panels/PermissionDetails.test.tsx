@@ -1,6 +1,6 @@
 import type { PluginsResponse } from '@gameslate/sdk';
 import { act } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pluginsData, pluginView } from '../testing/plugins.js';
 import { render } from '../testing/render.js';
 import type { GamePermissions } from '../settings/permissions-state.js';
@@ -341,5 +341,50 @@ describe('SETTINGS-598: an agreed folder’s switch is named as shown, and posts
             folder: B,
             on: true,
         });
+    });
+});
+
+describe('FIRSTRUN-32: what a Windows PC cannot read is not offered a switch', () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const shown = async (pcOs: 'windows' | 'other', readsOnWindows: boolean | undefined) => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(new Response(JSON.stringify({ pcOs, windowsGames: false }))),
+            ),
+        );
+        const p = pluginView();
+        const data = pluginsData({
+            plugins: [
+                {
+                    ...p,
+                    ...(readsOnWindows === undefined ? {} : { readsOnWindows }),
+                    games: p.games.map(g => ({ ...g, id: 'game-a' })),
+                },
+            ],
+        });
+        const r = page(data);
+        await act(async () => {
+            await new Promise(done => setTimeout(done, 0));
+        });
+        return r.text();
+    };
+
+    it('says "Not read on Windows yet." in place of the live switch, for a plugin the PC says reads nothing there', async () => {
+        const text = await shown('windows', false);
+        expect(text).toContain('Not read on Windows yet.');
+        expect(text).not.toContain('Follow the game live');
+    });
+
+    it('keeps the switch for a plugin that is read there, on another system, and when the PC says nothing', async () => {
+        for (const [os, reads] of [
+            ['windows', true],
+            ['other', false],
+            ['windows', undefined],
+        ] as const) {
+            const text = await shown(os, reads);
+            expect(text).toContain('Follow the game live');
+            expect(text).not.toContain('Not read on Windows yet.');
+        }
     });
 });

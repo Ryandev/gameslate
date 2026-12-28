@@ -341,8 +341,8 @@ Linux the launch option is the player's yes to it, and the build question then f
   it." instead of asking to start a game through GameSlate. When programs are listed the wording
   of FIRSTRUN-01's steps takes over (#870).
 - **FIRSTRUN-32** On Windows, a plugin that has no game read inside an emulator and no program in
-  the core's list of Windows programs says "Not read on Windows yet." in Settings → Plugins, in
-  place of the switch's on-state and launch words. The PC says it per plugin (`readsOnWindows` in
+  the core's list of Windows programs says "Not read on Windows yet." on each of its games'
+  permissions pages (Settings → Permissions), in place of "Follow the game live" and its on-state. The PC says it per plugin (`readsOnWindows` in
   `GET /api/plugins`); the page never decides it from the plugin's id (#870).
 - **FIRSTRUN-33** On Windows the game's page, where it says no folder was found, doesn't offer `gameslate extract-assets …`, a command that install doesn't have (#870).
 

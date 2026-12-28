@@ -5,6 +5,7 @@ import {
     STATUS_WORD,
     type GamePermissions,
 } from '../settings/permissions-state.js';
+import { usePcOs } from '../hooks/usePcOs.js';
 import { hashOfGamePlace } from '../settings/game-hash.js';
 import { FilesAsk } from './PluginFiles.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
@@ -108,6 +109,8 @@ function GameSwitches(props: {
     api: PermissionsApi;
     /** the folders this game's maps are built from, as the PC names them to a screen */
     sources: readonly { folder: string; shown?: string | undefined }[];
+    /** the PC reads nothing of this plugin's games on Windows yet (FIRSTRUN-32) */
+    notOnWindows: boolean;
 }) {
     const { game, api } = props;
     /* an agreed folder's own name is an `@` code that carries no path: the switch says it as shown (SETTINGS-598) */
@@ -129,17 +132,21 @@ function GameSwitches(props: {
             <section className="settings-group">
                 <h3 className="settings-group-title">While you play</h3>
                 <div className="settings-section">
-                    <SwitchRow
-                        label="Follow the game live"
-                        line={
-                            game.status === 'blocked'
-                                ? 'Nothing is followed while this game is blocked'
-                                : 'Where you are, your items and progress'
-                        }
-                        on={live.on}
-                        usable={usable(live)}
-                        onPress={() => api.change({ route: 'live', gameId, on: !live.on })}
-                    />
+                    {props.notOnWindows ? (
+                        <p className="plugin-job-note">Not read on Windows yet.</p>
+                    ) : (
+                        <SwitchRow
+                            label="Follow the game live"
+                            line={
+                                game.status === 'blocked'
+                                    ? 'Nothing is followed while this game is blocked'
+                                    : 'Where you are, your items and progress'
+                            }
+                            on={live.on}
+                            usable={usable(live)}
+                            onPress={() => api.change({ route: 'live', gameId, on: !live.on })}
+                        />
+                    )}
                 </div>
             </section>
             {folders.length > 0 && (
@@ -250,6 +257,8 @@ function GamePage(props: {
     const plugin = props.plugins?.plugins.find(p => p.id === game.plugin.id);
     const offered = plugin?.games.find(g => g.id === game.gameId);
     const answer = props.answerFolder;
+    /* the PC says per plugin whether it reads on Windows; the page never decides it from an id (FIRSTRUN-32) */
+    const notOnWindows = usePcOs(true)?.pcOs === 'windows' && plugin?.readsOnWindows === false;
     const problem = api.data?.problem ?? null;
     /* the yes to a found folder: where its maps are built is the game's page (GAMEDIR-07) */
     const [usedFolder, setUsedFolder] = useState(false);
@@ -263,7 +272,13 @@ function GamePage(props: {
                 {pluginNameOf(game) !== null && <>{game.plugin.name} · </>}
                 <StateWord game={game} />
             </p>
-            <GameSwitches game={game} usable={usable} api={api} sources={offered?.sources ?? []} />
+            <GameSwitches
+                game={game}
+                usable={usable}
+                api={api}
+                sources={offered?.sources ?? []}
+                notOnWindows={notOnWindows}
+            />
             {usable && game.filesAgain && props.files && (
                 <FilesAgainAsk game={game} files={props.files} />
             )}
