@@ -300,7 +300,8 @@ Linux the launch option is the player's yes to it, and the build question then f
   `files` in `GET /api/plugins`, no path beyond the lines already sent), over all the plugin's
   games, not only the one asked about: a folder is there when it exists, empty or not, or is
   agreed. It leaves `notHere` out while it cannot say where it looks (FILES-19), which is not
-  "none are missing". So "none found on this PC" is never said of a folder another of the plugin's
+  "none are missing", and to a screen that is not paired (FIRSTRUN-92), to which it would tell
+  which of the plugin's folders exist on the PC. So "none found on this PC" is never said of a folder another of the plugin's
   games has, or of one that is there but holds nothing. (The lead's review of #915, 28 Dec.)
 - **FIRSTRUN-94** With the folders that are not on this PC under the closed line (FIRSTRUN-93),
   a plugin that names eleven folders draws only the lines of the ones that are there open, so the

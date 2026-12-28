@@ -234,7 +234,8 @@ export function agreedLines(
     const withAgreed =
         grants.length === 0 ? files : { ...files, lines: [...files.lines, ...fileLines(grants)] };
     const notHere = foldersNotHere(withAgreed.lines, manifest, pc, grants);
-    return notHere === undefined ? withAgreed : { ...withAgreed, notHere };
+    /* which folders exist is told to a paired screen only, as the folders themselves are (FIRSTRUN-92) */
+    return notHere === undefined || !paired ? withAgreed : { ...withAgreed, notHere };
 }
 
 /* the folders of the lines that are not on this PC, over all the plugin's games (FIRSTRUN-95): a

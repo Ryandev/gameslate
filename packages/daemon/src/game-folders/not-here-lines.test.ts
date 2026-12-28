@@ -68,6 +68,14 @@ describe('FIRSTRUN-95: the PC says which lines name a folder that is not on it',
         expect(files.notHere).toEqual(['~/Games/absent']);
     });
 
+    it('a screen that is not paired is told nothing of which folders exist (FIRSTRUN-92): no notHere, with a folder missing, while a paired one is told', () => {
+        fs.mkdirSync(path.join(home, 'Games', 'oot'), { recursive: true });
+        expect(linesOf(true).notHere).toContain('~/Games/absent');
+        const unpaired = linesOf(false);
+        expect(unpaired.notHere).toBeUndefined();
+        expect(unpaired.lines.length).toBeGreaterThan(0);
+    });
+
     it('where the PC cannot say where it looks, it says nothing of any line: unknown is not missing', () => {
         const grants = new FileGrants(
             path.join(home, 'grants'),
