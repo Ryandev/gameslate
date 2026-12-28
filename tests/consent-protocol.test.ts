@@ -34,6 +34,7 @@ const sample = {
                 { kind: 'outside-game-folders' },
                 { kind: 'hidden-in-home' },
                 { kind: 'path-unseen' },
+                { kind: 'folder-unchecked' },
                 { kind: 'also-wanted', pluginId: 'b', plugin: 'Other' },
                 { kind: 'found-running' },
             ],

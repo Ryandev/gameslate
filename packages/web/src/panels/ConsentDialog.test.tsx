@@ -136,6 +136,21 @@ describe('the first-time read dialog', () => {
         ]);
     });
 
+    it("SETTINGS-624: a folder that couldn't be checked stays a warning, in the attention colour", () => {
+        const d = render(
+            <ConsentDialog
+                prompt={prompt({ warnings: [{ kind: 'folder-unchecked' }] })}
+                onAnswer={noAnswer}
+            />,
+        );
+        expect(
+            [...d.container.querySelectorAll('.consent-warning')].map(e => [
+                e.textContent,
+                e.classList.contains('is-error'),
+            ]),
+        ).toEqual([["GameSlate couldn't check whether this file is in your game folders.", true]]);
+    });
+
     it('SETTINGS-368: a path the daemon could not see is one sentence where the File line would be', () => {
         const d = render(
             <ConsentDialog

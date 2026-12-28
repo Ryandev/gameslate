@@ -2157,3 +2157,8 @@ Settings' busy row goes to the game (#842, #865).
 - **SETTINGS-623** "This file is outside your game folders." is plain text, not drawn as a warning:
   most programs are, and it asks nothing of the player. The hidden-folder and unseen-path
   sentences stay warnings.
+- **SETTINGS-624** Where the daemon can't resolve the program's folder (the folder check itself
+  throws), the question says so as a warning, in the attention colour: "GameSlate couldn't check
+  whether this file is in your game folders." It is never the plain "outside your game folders"
+  sentence of SETTINGS-623, since nothing was found to be outside, and the hidden-folder test
+  can't run (SETTINGS-104, SETTINGS-368: what can't be decided is never taken to be fine).

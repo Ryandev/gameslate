@@ -63,6 +63,19 @@ describe('the warnings the daemon writes from what it saw', () => {
         expect(kinds({ exePath: '/nowhere/at/all/g.elf' })).toEqual(['outside-game-folders']);
     });
 
+    it("SETTINGS-624: a folder that can't be checked is its own warning, not the plain outside sentence", () => {
+        const pc = {
+            ...pcFolders(),
+            host: {
+                ...posixHost,
+                realFolder: (): string => {
+                    throw new Error('EACCES');
+                },
+            },
+        };
+        expect(kinds({ pc })).toEqual(['folder-unchecked']);
+    });
+
     it("SETTINGS-111: Steam's library behind a hidden folder is a game folder, not a warning", () => {
         expect(kinds({ exePath: `${home}/.local/share/Steam/steamapps/common/G/g.elf` })).toEqual(
             [],

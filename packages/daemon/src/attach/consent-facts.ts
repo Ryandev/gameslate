@@ -16,6 +16,7 @@ export type Warning =
     | { kind: 'outside-game-folders' }
     | { kind: 'hidden-in-home' }
     | { kind: 'path-unseen' }
+    | { kind: 'folder-unchecked' }
     | { kind: 'also-wanted'; pluginId: string; plugin: string }
     | { kind: 'found-running' };
 
@@ -65,9 +66,10 @@ function fileWarning(exePath: string, pc: PcGameFolders): Warning | null {
     try {
         dir = pc.host.realFolder(path.dirname(exePath));
     } catch (e) {
-        /* Recovered: a folder that can't be resolved can't be shown to be a game folder, so it is warned about */
+        /* Recovered: a folder that can't be resolved can't be shown to be a game folder or a hidden
+         * one, so it is said as its own warning, never as the plain "outside" sentence (SETTINGS-624) */
         void e;
-        return { kind: 'outside-game-folders' };
+        return { kind: 'folder-unchecked' };
     }
     if (judgeFolder(pc.host.ruleForm(dir), pc).verdict === 'game') return null;
     const home = pc.homePath;
