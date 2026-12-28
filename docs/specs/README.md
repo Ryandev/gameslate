@@ -82,6 +82,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [named-conditions.md](named-conditions.md) | `NAMEDCOND-`: a pack's named conditions and `{ ref }` (#242) |
 | [result.md](result.md) | `RESULT-`: the sdk's shared `Success`/`Failure` and `guardSuccess` (#235) |
 | [freshness.md](freshness.md) | `FRESH-`: the 7-day install age gate and the nightly list of dependencies with older updates (#226) |
+| [browser-check.md](browser-check.md) | `BROWSER-`: an old browser, or one with no JavaScript, gets a message in place of a blank page (#899) |
 | [csp.md](csp.md) | `CSP-`: the page's Content-Security-Policy and Trusted Types (#231) |
 | [overlap.md](overlap.md) | `OVERLAP-`: `gameslate-plugin overlap`, the check of guide text against its sources (#209) |
 | [strict-typescript.md](strict-typescript.md) | `STRICT-`: every package compiles with `tsconfig.strict.json` (#235) |
