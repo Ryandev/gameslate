@@ -1,6 +1,9 @@
 /**
  * Keeps the screen awake on both secure contexts (`navigator.wakeLock`) and plain-HTTP LAN
  * origins, where that API is missing, via a silent 2×2 canvas stream in a muted inline `<video>`.
+ * Never the video where the API is there: Safari refuses the lock until a tap, plays a silent video
+ * without one, and doesn't keep the screen on for it (WebKit's `shouldDisableSleep` wants sound), so
+ * the video read as held and the tap that would have got the lock never asked (SETTINGS-369).
  *
  * A browser lets a lock go whenever the page is hidden, so while wanted (`enable` until `disable`)
  * this takes it again when the page returns and when the lock is released in view (SETTINGS-362).
@@ -45,7 +48,10 @@ export class ScreenStayAwake {
 
     private async takeLock(): Promise<boolean> {
         if (this.holding()) return true;
-        const held = (await this.requestNativeLock()) || (await this.startVideoFallback());
+        const held =
+            'wakeLock' in navigator
+                ? await this.requestNativeLock()
+                : await this.startVideoFallback();
         if (!this.wanted) {
             /* disable() ran while the request was out: let go of what it just got */
             this.disable();
@@ -57,7 +63,6 @@ export class ScreenStayAwake {
     }
 
     private async requestNativeLock(): Promise<boolean> {
-        if (!('wakeLock' in navigator)) return false;
         try {
             const sentinel = await navigator.wakeLock.request('screen');
             this.wakeLock = sentinel;
@@ -70,7 +75,7 @@ export class ScreenStayAwake {
             });
             return true;
         } catch {
-            /* Recovered: refused without a user gesture, or the page is hidden: try the video fallback. */
+            /* Recovered: refused without a user gesture, or the page is hidden: the next tap or view retries. */
             return false;
         }
     }

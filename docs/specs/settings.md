@@ -31,6 +31,10 @@
   and taps take no lock. _(#838)_
 - **SETTINGS-366** A choice nobody can read (storage blocked, a saved value that isn't yes or
   no) counts as not yet chosen. _(#838)_
+- **SETTINGS-369** Where the browser has a screen lock to ask for, only that lock counts as holding the screen: the
+  silent video is for plain http pages, where there is none. Safari refuses the lock until a tap, plays a silent video
+  without one, and lets the screen sleep all the same, so the app took itself for awake and no tap asked again.
+  _(#838, the maintainer on an iPad, 2026-12-28: "keep awake fails")_
 - **SETTINGS-08** Share offers "Show QR code", a pop-up with a large QR code and the link that
   closes with ✕, Esc or a tap outside, and "Copy link". The link opens the landing page, whose
   steps install GameSlate's certificate and then continue to the whole app on https (PAIRING-04,
