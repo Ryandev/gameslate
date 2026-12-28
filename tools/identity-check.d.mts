@@ -50,6 +50,29 @@ export function checkForkRange(
     spawn?: Spawn,
     cwd?: string,
 ): Checked;
+export type PullRequest = {
+    merged_at?: string | null;
+    head?: { repo?: { full_name: string } | null };
+    base?: { ref?: string; repo?: { default_branch?: string } };
+};
+export function isMergedForkPull(pull: PullRequest, repository: string): boolean;
+export function githubPullsLookup(
+    env?: Record<string, string | undefined>,
+    fetchImpl?: (
+        url: string,
+        init: { headers: Record<string, string> },
+    ) => Promise<{ status: number; json(): Promise<unknown> }>,
+): (sha: string) => Promise<PullRequest[]>;
+export function checkMergedForkRange(
+    range: string,
+    declared: readonly Identity[],
+    options: {
+        lookup: (sha: string) => Promise<readonly PullRequest[]>;
+        repository: string;
+        spawn?: Spawn;
+        cwd?: string;
+    },
+): Promise<Checked>;
 export function checkPendingIdentity(
     declared: readonly Identity[],
     spawn?: Spawn,

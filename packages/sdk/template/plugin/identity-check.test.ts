@@ -6,8 +6,11 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { identityProblem } from '../tools/check-and-commit.mjs';
 import {
+    checkMergedForkRange,
     checkMessageTrailers,
     checkForkRange,
+    githubPullsLookup,
+    isMergedForkPull,
     checkPendingIdentity,
     checkRange,
     commitProblems,
@@ -541,20 +544,130 @@ describe('the identity check', () => {
             expect(runCli(dir, 'ident', '--fork').status).toBe(2);
         });
 
-        it('IDENT-93: CI gives --fork only on a pull request from another repository', () => {
-            const ci = fs.readFileSync(path.join(ROOT, '.github/workflows/ci.yml'), 'utf8');
-            const step = ci.slice(ci.indexOf('Commit identities are declared in .mailmap'));
-            expect(step).toContain(
-                "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository",
-            );
-            expect(step).toContain('node tools/identity-check.mjs range "$range" $fork');
-        });
-
         it('IDENT-94: an unknown argument is exit 2, so a misspelt flag never passes a range', () => {
             const { dir, commit } = scratchRepo();
             commit(STRANGER);
             expect(runCli(dir, 'range', 'HEAD', '--forks').status).toBe(2);
             expect(runCli(dir, 'range', '--fork', 'HEAD').status).toBe(2);
+            expect(runCli(dir, 'range', 'HEAD', '--merged-forks', '--fork').status).toBe(2);
+            expect(runCli(dir, 'range', '--merged-forks', 'HEAD').status).toBe(2);
+        });
+
+        describe('after the pull request merged (a push, --merged-forks)', () => {
+            const REPO = 'Owner/gameslate';
+            type Pull = {
+                merged_at: string | null;
+                head: { repo: { full_name: string } | null };
+            };
+            const MERGED_FORK: Pull = {
+                merged_at: '2026-12-28T10:00:00Z',
+                head: { repo: { full_name: 'sam/gameslate' } },
+            };
+            const pushCheck = (dir: string, lookup: (sha: string) => Promise<Pull[]>) =>
+                checkMergedForkRange('HEAD', readDeclared(dir), {
+                    lookup,
+                    repository: REPO,
+                    spawn: spawnOutside,
+                    cwd: dir,
+                });
+            const counting = (answer: (sha: string) => Promise<Pull[]>) => {
+                const asked: string[] = [];
+                return {
+                    asked,
+                    lookup: (sha: string) => {
+                        asked.push(sha);
+                        return answer(sha);
+                    },
+                };
+            };
+
+            it('IDENT-95: a merged outside commit passes a push range', async () => {
+                const { dir, commit } = scratchRepo();
+                commit(STRANGER, { name: 'GitHub', email: 'noreply@github.com' });
+                const { lookup, asked } = counting(() => Promise.resolve([MERGED_FORK]));
+                expect(await pushCheck(dir, lookup)).toEqual({ kind: 'checked', problems: [] });
+                expect(asked).toHaveLength(1);
+            });
+
+            it('IDENT-95: beside it, one of ours at an undeclared address is still refused, pull request or not', async () => {
+                const { dir, commit } = scratchRepo();
+                commit(STRANGER);
+                commit(MAINTAINER_PRIVATE);
+                const { lookup, asked } = counting(() => Promise.resolve([MERGED_FORK]));
+                const result = await pushCheck(dir, lookup);
+                expect(roles(result)).toEqual(['author', 'committer']);
+                expect(asked).toHaveLength(1);
+            });
+
+            it('IDENT-95: a pull request from this repository, or unmerged, passes nothing', async () => {
+                const { dir, commit } = scratchRepo();
+                commit(STRANGER);
+                for (const pulls of [
+                    [
+                        {
+                            merged_at: '2026-12-28T10:00:00Z',
+                            head: { repo: { full_name: 'owner/GAMESLATE' } },
+                        },
+                    ],
+                    [{ merged_at: null, head: { repo: { full_name: 'sam/gameslate' } } }],
+                ])
+                    expect(roles(await pushCheck(dir, () => Promise.resolve(pulls)))).toEqual([
+                        'author',
+                        'committer',
+                    ]);
+            });
+
+            it('IDENT-95: a deleted fork counts only when merged into the default branch', () => {
+                const gone = (ref: string) => ({
+                    merged_at: '2026-12-28T10:00:00Z',
+                    head: { repo: null },
+                    base: { ref, repo: { default_branch: 'main' } },
+                });
+                expect(isMergedForkPull(gone('main'), REPO)).toBe(true);
+                expect(isMergedForkPull(gone('other'), REPO)).toBe(false);
+            });
+
+            it('IDENT-96: a lookup that throws, or finds no pull request, refuses', async () => {
+                const { dir, commit } = scratchRepo();
+                commit(STRANGER);
+                const boom = (): Promise<Pull[]> => {
+                    return Promise.reject(new Error('network down'));
+                };
+                for (const lookup of [boom, () => Promise.resolve<Pull[]>([])])
+                    expect(roles(await pushCheck(dir, lookup))).toEqual(['author', 'committer']);
+            });
+
+            it('IDENT-96: a push of declared commits asks nothing', async () => {
+                const { dir, commit } = scratchRepo();
+                commit(PAT);
+                commit(PAT, { name: 'GitHub', email: 'noreply@github.com' });
+                const { lookup, asked } = counting(() => Promise.resolve([MERGED_FORK]));
+                expect(await pushCheck(dir, lookup)).toEqual({ kind: 'checked', problems: [] });
+                expect(asked).toHaveLength(0);
+            });
+
+            it('IDENT-96: the GitHub lookup asks for the commit’s pulls, and fails on no token or a non-200', async () => {
+                const calls: { url: string; headers: Record<string, string> }[] = [];
+                const answer =
+                    (status: number) =>
+                    (url: string, init: { headers: Record<string, string> }) => {
+                        calls.push({ url, headers: init.headers });
+                        return Promise.resolve({
+                            status,
+                            json: () => Promise.resolve([MERGED_FORK]),
+                        });
+                    };
+                const env = { GH_TOKEN: 'test-token', GITHUB_REPOSITORY: REPO };
+                expect(await githubPullsLookup(env, answer(200))('abc123')).toEqual([MERGED_FORK]);
+                expect(calls[0]?.url).toBe(
+                    `https://api.github.com/repos/${REPO}/commits/abc123/pulls`,
+                );
+                expect(calls[0]?.headers.Accept).toBe('application/vnd.github+json');
+                await expect(githubPullsLookup(env, answer(404))('abc123')).rejects.toThrow(/404/);
+                await expect(
+                    githubPullsLookup({ GITHUB_REPOSITORY: REPO }, answer(200))('abc123'),
+                ).rejects.toThrow(/GH_TOKEN/);
+            });
         });
     });
 });

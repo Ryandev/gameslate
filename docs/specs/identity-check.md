@@ -71,12 +71,29 @@ and names its lines map from.
   the maintainer's name with an undeclared address, an address of ours under another name, or a
   name or address a line maps from (the old private one) is refused, naming the commit and the
   part, never the value (IDENT-07).
-- **IDENT-92** Without `--fork` nothing changes: an outside author's commit on our own branch or a
-  push to `main` is refused as before, and so is the maintainer's name with an undeclared address.
-  `ident` mode takes no `--fork`.
+- **IDENT-92** Without `--fork` or `--merged-forks` nothing changes: an outside author's commit on
+  our own branch or a push to `main` is refused as before, and so is the maintainer's name with an
+  undeclared address. `ident` mode takes neither.
 - **IDENT-93** Only CI's workflow gives `--fork`, and only on a `pull_request` event whose head
   repository isn't `github.repository`; a push, or a pull request from this repository's own
   branches, never. A commit can't set it: it is an argument the workflow writes, not read from the
   history.
 - **IDENT-94** An argument the check doesn't know, or `--fork` anywhere but after `range <revs>`,
   is exit 2, so a misspelt flag never passes a range unchecked.
+
+Once such a pull request is merged, its commits (or the merge's parents) are in the push range
+CI reads on `main`, where `--fork` is never given. The push's side of the rule (#898, lead review
+of PR 900): `range <revs> --merged-forks`.
+
+- **IDENT-95** With `--merged-forks`, a commit the declared rule refuses passes when none of its
+  identities is one of ours (IDENT-90) and GitHub reports a merged pull request holding it whose
+  head repository isn't this one (a deleted fork, whose head repository is gone, counts when the
+  pull request was merged into the default branch). A commit of ours under an undeclared address
+  or name stays refused beside it, even when a pull request is found for it (#224).
+- **IDENT-96** The lookup is asked only for a commit the declared rule refuses and the fork rule
+  would pass: a push of declared commits makes none. A lookup that throws, has no token or
+  repository, answers anything but 200, or finds no merged pull request from another repository
+  refuses the commit, as without the flag; the refusal names the commit and part, never the value.
+- **IDENT-97** CI's push events give `--merged-forks` and the step the token to look with
+  (`GH_TOKEN`, with `pull-requests: read` on the workflow); a pull request still gives `--fork`
+  only, and the flag is refused with `--fork` or anywhere but after `range <revs>` (IDENT-94).

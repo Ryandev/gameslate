@@ -9,6 +9,7 @@ on:
 # read-only by default (security audit 2026-12-12, L8): nothing here writes to the repository
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   build-and-test:
@@ -51,12 +52,16 @@ jobs:
           # a pull request from another repository (#898): its author's name and address are not
           # failed, ours still are. A push, or our own branch's pull request, is never a fork
           PR_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+          # a push after a stranger's pull request merged (IDENT-97): their commits are in the range
+          PUSH_EVENT: ${{ github.event_name == 'push' }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -n "$PR_BASE" ]; then range="$PR_BASE..HEAD"
           elif git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then range="$PUSH_BEFORE..HEAD"
           else range=HEAD; fi
           fork=""
           if [ "$PR_FORK" = "true" ]; then fork="--fork"; fi
+          if [ "$PUSH_EVENT" = "true" ]; then fork="--merged-forks"; fi
           node tools/identity-check.mjs range "$range" $fork
 
       # every workflow file read as GitHub reads it, before the PR can land one it would reject
