@@ -29,6 +29,9 @@ interface Reply {
     body: string;
 }
 
+/* what a path under /api/ that no route takes answers (PAIRING-70): a 404 as JSON, never the page */
+const NO_SUCH_API = JSON.stringify({ error: 'Not Found' });
+
 let tmp = '';
 let server: http.Server | null = null;
 let port = 0;
@@ -76,7 +79,7 @@ const policy = (): AccessPolicy => ({
 
 beforeAll(async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-routes-'));
-    write('web/index.html', '<!doctype html><p>app</p>');
+    write('web/index.html', '<!doctype html><head></head><p>app</p>');
     write('web/other.html', '<!doctype html><p>other</p>');
     write('web/assets/app.js', 'console.log(1)');
     write('web/LICENSE.txt', 'the licence');
@@ -299,7 +302,7 @@ describe('no AI relay on the PC', () => {
     ])('CHAT-03: %s %s is the web app, not a relay', async (method, target) => {
         const res = await request(target, { method });
         expect(res.status).toBe(404);
-        expect(res.body).toBe('Not Found');
+        expect(res.body).toBe(NO_SUCH_API);
     });
 });
 
@@ -309,7 +312,7 @@ describe('/api/packs', () => {
         expect((await request('/api/packs/g')).headers['content-type']).toBe('application/json');
         const post = await request('/api/packs/g', { method: 'POST' });
         expect(post.status).toBe(404);
-        expect(post.body).toBe('Not Found');
+        expect(post.body).toBe(NO_SUCH_API);
     });
 });
 
@@ -419,7 +422,7 @@ describe("the cog's plugin and job routes", () => {
     ])('leaves %s %s to the web app (404)', async (method, target) => {
         const res = await request(target, { method, body: '{}' });
         expect(res.status).toBe(404);
-        expect(res.body).toBe('Not Found');
+        expect(res.body).toBe(NO_SUCH_API);
     });
 
     it('are not there without a plugin control', async () => {
