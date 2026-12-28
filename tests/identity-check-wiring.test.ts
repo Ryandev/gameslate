@@ -36,7 +36,7 @@ describe('where the identity check runs', () => {
         expect(step).toContain('fork="--merged-forks"');
         /* the workflow keeps contents: read alone (tests/workflow-pins.test.ts); this job asks for pulls */
         expect(ci).toMatch(
-            /^ {2}build-and-test:\n {4}runs-on: ubuntu-latest\n(?: {4}#.*\n)* {4}permissions:\n {6}contents: read\n {6}pull-requests: read\n/m,
+            /^ {2}static-checks:\n {4}runs-on: ubuntu-latest\n(?: {4}#.*\n)* {4}permissions:\n {6}contents: read\n {6}pull-requests: read\n/m,
         );
     });
 
