@@ -296,7 +296,7 @@ describe('SettingsPage', () => {
             const r = settings({ plugins: withPlugins([review, ready1]), connectedClients: 3 });
             expect(headOf(r, 'Plugins')).toEqual(['Plugins', '2']);
             /* SETTINGS-370: Games says how many games the plugins list */
-            expect(headOf(r, 'Games')).toEqual(['Games', '0']);
+            expect(headOf(r, 'Supported games')).toEqual(['Supported games', '0']);
             expect(headOf(r, 'Share with another device')).toEqual([
                 'Share with another device',
                 '3',
@@ -386,6 +386,9 @@ describe('SettingsPage', () => {
                     view: { asker: 'paired', name: 'iPad · Safari', hasMain: true },
                 }),
             });
+            expect(r.container.textContent).toContain(
+                'Factory reset is only on the main device and on the PC itself.',
+            );
             expect(dangerRows(r).map(d => d[1])).toEqual(['Uninstall GameSlate']);
         });
     });
@@ -420,7 +423,7 @@ describe('SettingsPage', () => {
             'Spoilers',
             'Chat AI',
             'Connection',
-            'Games',
+            'Supported games',
             'Plugins',
             'Permissions',
             'Share with another device',
@@ -449,7 +452,7 @@ describe('SettingsPage', () => {
             ['Spoilers', 'What’s left'],
             ['Chat AI', null],
             ['Connection', '● Connected'],
-            ['Games', null],
+            ['Supported games', null],
             ['Plugins', null],
             ['Permissions', null],
             ['Share with another device', '1'],
@@ -624,7 +627,7 @@ describe('SettingsPage', () => {
         it('SETTINGS-443: a game’s page is titled once, by its name, with its system under it', () => {
             window.location.hash = '#settings/games/mk';
             const r = settings({ plugins: listed() });
-            expect(crumbs(r)).toEqual(['Settings', 'Games', 'Mario Kart']);
+            expect(crumbs(r)).toEqual(['Settings', 'Supported games', 'Mario Kart']);
             expect(headings(r)).toEqual(['Mario Kart']);
             expect(r.container.querySelector('.game-system')?.textContent).toBe('Nintendo 64');
         });
@@ -639,7 +642,7 @@ describe('SettingsPage', () => {
         it('SETTINGS-441: a system’s page is titled by its name, with its own crumb', () => {
             window.location.hash = '#settings/games/system/n64';
             const r = settings({ plugins: listed() });
-            expect(crumbs(r)).toEqual(['Settings', 'Games', 'Nintendo 64']);
+            expect(crumbs(r)).toEqual(['Settings', 'Supported games', 'Nintendo 64']);
             expect(headings(r)).toEqual(['Nintendo 64']);
             expect(r.text()).toContain('Mario Kart');
             expect(window.location.hash).toBe('#settings/games/system/n64');
@@ -648,8 +651,8 @@ describe('SettingsPage', () => {
         it('SETTINGS-441: a system the PC does not list shows the list', () => {
             window.location.hash = '#settings/games/system/nope';
             const r = settings({ plugins: listed() });
-            expect(crumbs(r)).toEqual(['Settings', 'Games']);
-            expect(headings(r)).toEqual(['Games']);
+            expect(crumbs(r)).toEqual(['Settings', 'Supported games']);
+            expect(headings(r)).toEqual(['Supported games']);
         });
     });
 
@@ -740,7 +743,7 @@ describe('SettingsPage', () => {
             await tick();
             expect(scroller(r).scrollTop).toBe(0);
             expect(r.container.querySelector('input')).toBeNull();
-            r.click(crumbLink(r, 'Games'));
+            r.click(crumbLink(r, 'Supported games'));
             await tick();
             expect(r.container.querySelector('input')?.value).toBe('nintendo');
             expect(scroller(r).scrollTop).toBe(300);
@@ -1301,6 +1304,17 @@ describe('SettingsPage', () => {
     });
 
     const awakeRow = (r: ReturnType<typeof render>) => r.button(/Keep the screen awake/);
+    /* refused for longer than the browser is given to answer (SETTINGS-363) */
+    const refusedSettings = () => {
+        vi.useFakeTimers();
+        try {
+            const r = settings({ stayAwakeOn: true, stayAwakeHeld: false });
+            act(() => void vi.advanceTimersByTime(1100));
+            return r;
+        } finally {
+            vi.useRealTimers();
+        }
+    };
 
     it('SETTINGS-07, SETTINGS-553: Keep the screen awake is a switch on the front page itself, and turns it', () => {
         const onToggleStayAwake = vi.fn();
@@ -1350,7 +1364,7 @@ describe('SettingsPage', () => {
     });
 
     it('SETTINGS-558: the refusal is under the label, in the row’s own box, with the row’s inset', () => {
-        const r = settings({ stayAwakeOn: true, stayAwakeHeld: false });
+        const r = refusedSettings();
         const item = awakeRow(r)?.closest('li');
         const note = item?.querySelector('.settings-row-note');
         expect(note?.textContent).toContain("The browser isn't letting this screen stay awake.");
@@ -1407,8 +1421,22 @@ describe('SettingsPage', () => {
         expect(onToggleStayAwake).toHaveBeenCalledOnce();
     });
 
+    it('SETTINGS-363: turned on, nothing is said until the browser has had a second to answer', () => {
+        vi.useFakeTimers();
+        try {
+            const props = { stayAwakeOn: true, stayAwakeHeld: false };
+            const answered = settings(props);
+            act(() => void vi.advanceTimersByTime(900));
+            expect(answered.container.textContent).not.toContain("isn't letting");
+            act(() => void vi.advanceTimersByTime(200));
+            expect(answered.container.textContent).toContain("isn't letting");
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('SETTINGS-363, SETTINGS-361, SETTINGS-556: where nothing is held the row says so, on the front page; held, it does not', () => {
-        const r = settings({ stayAwakeOn: true, stayAwakeHeld: false });
+        const r = refusedSettings();
         expect(r.container.textContent).toContain(
             "The browser isn't letting this screen stay awake.",
         );

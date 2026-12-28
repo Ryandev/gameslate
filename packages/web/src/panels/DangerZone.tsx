@@ -14,6 +14,9 @@ export const FACTORY_GOES =
 export const FACTORY_STAYS =
     'Your maps, notes, plugins and permissions. Your games and saves are never touched.';
 
+/** What another device is told in the row's place. */
+const RESET_ELSEWHERE = 'Factory reset is only on the main device and on the PC itself.';
+
 /* a reset the PC refused keeps the popup open with the reason (SETTINGS-432) */
 function FactoryResetRow(props: { onReset: () => Promise<string | null> }) {
     const [asking, setAsking] = useState(false);
@@ -80,6 +83,13 @@ export function DangerZone(props: { pairing: Pick<PairingApi, 'view' | 'reset'> 
             </h2>
             <ul className="settings-list">
                 {managesDevices(view) && <FactoryResetRow onReset={reset} />}
+                {/* said, not left out: a device whose icon was added again is a new device, and its
+                 * owner looked for the row (SETTINGS-422) */}
+                {view && !managesDevices(view) && (
+                    <li>
+                        <p className="settings-row-note">{RESET_ELSEWHERE}</p>
+                    </li>
+                )}
                 <UninstallSection />
             </ul>
         </section>
