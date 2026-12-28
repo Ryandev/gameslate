@@ -15,6 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium, webkit } from 'playwright';
+import { WEBKIT_PATH_ENV, launchWebkit } from './demo-webkit.mjs';
 import { builtStylesheet } from './ui-check-built-css.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -141,11 +142,14 @@ async function main() {
     const live = await script();
     const failures = [];
     let measured = 0;
-    for (const [engine, type] of [
-        ['chromium', chromium],
-        ['webkit', webkit],
-    ]) {
-        const browser = await type.launch();
+    /* In a remote demo the laptop's WebKit takes one client, the demo's own browsers (REMOTE-12):
+     * there ui-check-screens.mjs measures WebKit with the demo's. */
+    const engines = [
+        ['chromium', () => chromium.launch()],
+        ...(process.env[WEBKIT_PATH_ENV] ? [] : [['webkit', () => launchWebkit(webkit)]]),
+    ];
+    for (const [engine, launch] of engines) {
+        const browser = await launch();
         try {
             for (const width of WIDTHS) {
                 const page = await browser.newPage({ viewport: { width, height: 740 } });
