@@ -4,7 +4,8 @@ import { useQuietAfter } from '../hooks/useQuietAfter.js';
 import { FileLines } from './PluginFiles.js';
 import { holdTab, inertAllBut } from './SpoilerFirstOpen.js';
 import {
-    BUILD_TIME_WORDS,
+    BUILD_MEANWHILE,
+    foundFirst,
     pressBuild,
     type BuildQuestionFacts,
     type BuildApi,
@@ -54,8 +55,11 @@ function Question(props: { facts: AskFacts; api: BuildApi; titleId: string; onAw
     return (
         <>
             <h2 id={props.titleId}>Build the maps for {game.title}?</h2>
-            <FileLines lines={plugin.files.lines} problem={plugin.files.problem} />
-            <p className="connect-line">{BUILD_TIME_WORDS}</p>
+            <FileLines
+                lines={foundFirst(plugin.files.lines, props.facts.folder)}
+                problem={plugin.files.problem}
+            />
+            <p className="connect-line">{BUILD_MEANWHILE}</p>
             <p className="connect-line">{BUILD_LEAVES}</p>
             {problem && (
                 <p className="connect-problem" role="alert">

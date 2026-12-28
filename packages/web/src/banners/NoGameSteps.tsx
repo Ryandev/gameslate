@@ -20,13 +20,17 @@ export function NoGameSteps(props: {
     asked?: boolean;
     /** the game allowed and read, whose first data is on its way: the banner says so (FIRSTRUN-22) */
     reading?: boolean;
+    /** a game is running that is not being read (the player said Never, or it is blocked): the
+     * banner says so, and the steps to start a game are not for it (FIRSTRUN-27) */
+    running?: boolean;
 }) {
     const { lastPlayed, live = true, asked = false } = props;
     /* the tray's ask (FIRSTRUN-04): the whole card, and why a turn-on was refused */
     const ask = useCardAsk();
     const found = startsByItself(usePcOs(live));
     const such = lastPlayed ? `, such as ${lastPlayed}` : '';
-    if (asked || props.reading === true) return <main className="fm-main no-game-steps" />;
+    if (asked || props.reading === true || props.running === true)
+        return <main className="fm-main no-game-steps" />;
     return (
         <main className="fm-main no-game-steps">
             <h2 className="no-game-steps-title">Nothing to show yet</h2>

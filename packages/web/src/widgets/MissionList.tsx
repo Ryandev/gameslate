@@ -137,21 +137,31 @@ function MissionRow({
 function MissionFacts({ mission, done }: { mission: CatalogueMission; done: boolean }) {
     const where = findMissionWhere(mission);
     const { needsText, reward, detail } = mission;
-    /* SPOILERS-81: the detail tells how, so it waits behind Show how */
-    if (!where && !needsText && !reward)
-        return detail ? (
+    /* SPOILERS-83: a main mission's detail is plain facts (a cup's tracks, a medal's hits), drawn at
+     * once; SPOILERS-81: a side quest's tells how, so it waits behind Show how */
+    const early = mission.group === 'main';
+    if (!where && !needsText && !reward) {
+        if (!detail) return null;
+        const line = <p className="sq-fairy-reward goal-item-detail">{detail}</p>;
+        return early ? (
+            line
+        ) : (
             <DetailHow id={mission.id} done={done} wide>
-                <p className="sq-fairy-reward goal-item-detail">{detail}</p>
+                {line}
             </DetailHow>
-        ) : null;
+        );
+    }
     return (
         <div className="goal-item-detail goal-facts">
             <FactLines where={where} needsText={needsText} reward={reward} />
-            {detail && (
-                <DetailHow id={mission.id} done={done}>
+            {detail &&
+                (early ? (
                     <p className="sq-fairy-reward">{detail}</p>
-                </DetailHow>
-            )}
+                ) : (
+                    <DetailHow id={mission.id} done={done}>
+                        <p className="sq-fairy-reward">{detail}</p>
+                    </DetailHow>
+                ))}
         </div>
     );
 }

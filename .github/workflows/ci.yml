@@ -108,9 +108,19 @@ jobs:
         working-directory: gameslate
         run: yarn build:demo
 
-      - name: Install the browser the demo page check uses
+      - name: Install the browsers the demo page check and the ui-checks use
         working-directory: gameslate
-        run: yarn playwright install --with-deps chromium
+        run: yarn playwright install --with-deps chromium webkit
+
+      # the standalone ui-checks the pull request touches (DEMO-65..67, #853): the check's own
+      # file, or one it loads. Each runs as `yarn ui:demo` runs it; a non-zero exit fails the job.
+      # A pull request that touches none runs none. Not a required check of its own.
+      - name: Run the standalone ui-checks this pull request touches
+        if: github.event_name == 'pull_request'
+        working-directory: gameslate
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node tools/ui-checks-for-diff.mjs "$PR_BASE"
 
       # the front page's pictures of the app, taken from the demo just built (docs/specs/site.md)
       - name: Take the front page's pictures

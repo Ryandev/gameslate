@@ -127,7 +127,7 @@ export function emptyPluginControl(
                 blocks: new ReadingBlocks(dir, () => {}),
                 plugins: () => [],
                 pc: () => null,
-                exePathOf: () => null,
+                exePathOf: () => ({ kind: 'gone' }),
                 log: () => {},
                 say: () => {},
                 readable: () => {},

@@ -426,6 +426,34 @@ export class WrappedGame {
     }
 }
 
+/** The failure to say for a child's 'error' event, or null when the child had started (it has a
+ * pid): such an error, a signal that could not be delivered say, does not end the run. */
+export function unstartedFailure(
+    pid: number | undefined,
+    command: string,
+    err: { code?: string; message: string },
+): { text: string; exit: number } | null {
+    return pid === undefined ? startFailure(command, err) : null;
+}
+
+/** What to say when the game could not be started (FIRSTRUN-24): what went wrong in a
+ * player's words, not a stack trace; the exit code the shell expects (127 not found, 126 not run). */
+export function startFailure(
+    command: string,
+    err: { code?: string; message: string },
+): { text: string; exit: number } {
+    if (err.code === 'ENOENT') {
+        const here = command.includes('/') ? '' : ` If it's in this folder, type ./${command}`;
+        return { text: `Couldn't find ${command}.${here}`, exit: 127 };
+    }
+    if (err.code === 'EACCES')
+        return {
+            text: `${command} isn't allowed to run. If it's a file you downloaded, make it runnable first: chmod +x ${command}`,
+            exit: 126,
+        };
+    return { text: `Couldn't start ${command}: ${err.message}`, exit: 126 };
+}
+
 /**
  * `gameslate run -- <command> [args...]`
  * Spawns the game as a direct descendant so Yama `ptrace_scope=1` permits reading `/proc/<pid>/mem`
@@ -475,6 +503,17 @@ export async function runLaunchWrapper(
     }, POLL_MS);
 
     return await new Promise<number>(resolve => {
+        /* the game never started (no pid): say why, once, and end as the exit would; an error
+         * after it started (a signal that can't be delivered) is not the end of the run */
+        child.on('error', err => {
+            const failure = unstartedFailure(child.pid, command, err);
+            if (failure === null) return;
+            console.error(`gameslate run: ${failure.text}`);
+            clearInterval(timer);
+            game.stop();
+            link.end();
+            resolve(failure.exit);
+        });
         child.on('exit', code => {
             clearInterval(timer);
             game.stop();
