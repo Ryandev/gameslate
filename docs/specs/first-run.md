@@ -277,6 +277,11 @@ Linux the launch option is the player's yes to it, and the build question then f
   and the next press agrees to those, never to ones the player has not seen. A PC that refuses a
   second yes to a folder it already holds is met by a retry that does not send it again. The
   Map's own ask draws and sends the same way. (The lead's round 2 review of #915, 28 Dec.)
+- **FIRSTRUN-98** After a refused press the buttons work on what the PC offers now: a retry after
+  a refused start, when the folder and the files are agreed by then, builds without sending the
+  folder's yes again (the PC refuses a second one, and its reason would hide the real one); and one
+  press of Close puts the question away, whatever the PC offered when it was refused. (The lead's
+  round 2 review of #915, 28 Dec.)
 - **FIRSTRUN-92** No new route, no path and no text a plugin wrote: the question's folder is the
   `found` of `GET /api/plugins` as today, with its lines in the core's words. To a screen that is
   not paired the answer carries no `found` (GAMEDIR-16), so no folder or line for it leaves the PC

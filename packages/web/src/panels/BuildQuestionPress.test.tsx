@@ -135,3 +135,37 @@ describe('FIRSTRUN-97: a press sends exactly what the question shows, never a ne
         expect(dialogs()).toHaveLength(0);
     });
 });
+
+describe('FIRSTRUN-98: a retry after a refused start works, and Close puts the question away at once', () => {
+    it('the PC refuses the start once: the folder is agreed by then, and the retry builds without agreeing to it again', async () => {
+        fake();
+        const pc = foundFolderPc({ refuse: 'start', once: true });
+        vi.stubGlobal('fetch', pc.fetchFake);
+        await open();
+        act(() => named('Build maps')[0]?.click());
+        await settle(10);
+        expect(alertText()).toContain('the PC refused the start step');
+        act(() => {
+            vi.advanceTimersByTime(QUIET_MS + 1);
+        });
+        act(() => named('Build maps')[0]?.click());
+        await settle(10);
+        expect(pc.folderAnswers).toEqual(['offer-1']);
+        expect(alertText()).not.toContain('already agreed');
+        expect(pc.posts.at(-1)).toBe('/api/jobs/start');
+        expect(dialogs()).toHaveLength(0);
+    });
+
+    it('the PC refuses the files step: one press of Close puts the question away', async () => {
+        fake();
+        const pc = foundFolderPc({ refuse: 'files' });
+        vi.stubGlobal('fetch', pc.fetchFake);
+        await open();
+        act(() => named('Build maps')[0]?.click());
+        await settle(10);
+        expect(alertText()).toContain('the PC refused the files step');
+        act(() => named('Close')[0]?.click());
+        await settle(4);
+        expect(dialogs()).toHaveLength(0);
+    });
+});
