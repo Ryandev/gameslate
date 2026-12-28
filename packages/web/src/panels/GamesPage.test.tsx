@@ -426,6 +426,28 @@ describe('FILES-32, FILES-33, GAMEDIR-07: a game with no folder offered says why
         expect(without.text()).toContain('No game files found in the usual places.');
     });
 
+    it('GAMEDIR-50: the found folder is linked to, and said to wait, though a folder already builds', async () => {
+        const sources = [
+            { label: 'Place', folder: '@agreed', shown: '~/Apps/soh', blocked: false },
+        ];
+        const r = await pageOf({ sources, found: { id: 'o1', folder: '~/Apps/soh', lines: [] } });
+        const link = [...r.container.querySelectorAll('a')].find(a =>
+            a.textContent?.includes('Answer on its permissions page'),
+        );
+        expect(link?.getAttribute('href')).toBe('#settings/permissions/soh');
+        expect(r.text()).toContain('A folder was found for Ship: it waits for your answer');
+        r.unmount();
+        const without = await pageOf({ sources });
+        expect(without.text()).not.toContain('Answer on its permissions page');
+        expect(without.text()).not.toContain('it waits for your answer');
+    });
+
+    it('GAMEDIR-49: the reason a folder agreed to is not offered is said on the game’s page', async () => {
+        const reason = 'GameSlate needs your yes again for ~/Apps/soh: start the game, then answer';
+        const r = await pageOf({ lookedFor, unoffered: [{ folder: '~/Apps/soh', reason }] });
+        expect(r.text()).toContain(reason);
+    });
+
     it('FIRSTRUN-33: leaves out the extract-assets command on Windows, and keeps it elsewhere', async () => {
         const reply = (pcOs: string) =>
             vi.stubGlobal(

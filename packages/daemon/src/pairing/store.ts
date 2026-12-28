@@ -4,6 +4,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { deviceName } from './names.js';
 import { guard } from '@gameslate/sdk';
+import { codeMsLeft, type Pending } from './pending-code.js';
 import { makeShortDigits, showShortCode, typedDigits } from './short-code.js';
 
 /*
@@ -80,6 +81,10 @@ const PairingFileSchema = z
 /** Who the main device is (PAIRING-59, 64): none yet, the PC's own page, or a paired device. */
 export type Main = { kind: 'none' } | { kind: 'pc' } | { kind: 'device'; id: string };
 
+/** What moving the main device came to (PAIRING-79): `before` is who it was. */
+export type MakeMainOutcome =
+    { kind: 'made'; before: Main } | { kind: 'not-paired' } | { kind: 'already' };
+
 /** What a claim came to: the first one wins, the rest are told it's taken (PAIRING-59). */
 export type ClaimOutcome =
     { kind: 'claimed'; device: PairedDevice | null; secret: string | null } | { kind: 'taken' };
@@ -115,17 +120,6 @@ export interface PairingStoreOptions {
     monotonic: () => number;
     /** random bytes; crypto.randomBytes outside tests */
     random?: (size: number) => Buffer;
-}
-
-interface Pending {
-    id: string;
-    hash: Buffer;
-    /* the hash of the eight digits: stored hashed like the link's code, which protects nothing
-     * for eight digits (PAIRING-76) */
-    shortHash: Buffer;
-    /* wrong typed codes counted against this code while it waited (PAIRING-77) */
-    typedWrong: number;
-    expiresAt: number;
 }
 
 interface Throttle {
@@ -191,20 +185,40 @@ export class PairingStore {
         return { kind: 'claimed', device: this.listedNow(record), secret };
     }
 
+    /**
+     * The PC moves the main device to the paired device `id` (PAIRING-79), in one write that also
+     * cancels every pending code. The old main device stays paired without the main device's
+     * rights. With no main device yet, the chosen one takes the claim. A file that can't be
+     * written throws and changes nothing.
+     */
+    makeMain(id: string): MakeMainOutcome {
+        this.dropUnseen();
+        if (!this.devicesById.has(id)) return { kind: 'not-paired' };
+        if (this.isMain(id)) return { kind: 'already' };
+        const before = this.main();
+        this.commitClaim(null, { kind: 'device', id, claimedAt: this.opts.now() }, []);
+        return { kind: 'made', before };
+    }
+
     /** Whether `id` is the main device, which Remove refuses (PAIRING-60). */
     isMain(id: string): boolean {
         return this.primary?.kind === 'device' && this.primary.id === id;
     }
 
-    /* the claim is in the file before anyone is told: a failed write puts everything back */
-    private commitClaim(record: DeviceRecord | null, primary: PrimaryRecord): void {
-        const before = this.primary;
-        this.primary = primary;
+    /* the claim is in the file before anyone is told: a failed write puts everything back; `pending`
+     * is the codes left waiting after it (a move of the main device cancels them all) */
+    private commitClaim(
+        record: DeviceRecord | null,
+        primary: PrimaryRecord,
+        pending = this.pending,
+    ): void {
+        const [before, waiting] = [this.primary, this.pending];
+        [this.primary, this.pending] = [primary, pending];
         if (record !== null) this.keep(record);
         try {
             this.save();
         } catch (e) {
-            this.primary = before;
+            [this.primary, this.pending] = [before, waiting];
             if (record !== null) this.devicesById.delete(record.id);
             throw e;
         }
@@ -227,6 +241,7 @@ export class PairingStore {
             shortHash: hashOf(digits),
             typedWrong: 0,
             expiresAt: this.opts.monotonic() + CODE_LIFETIME_MS,
+            expiresAtWall: this.opts.now() + CODE_LIFETIME_MS,
         });
         return { id, code, shortCode: showShortCode(digits), expiresInMs: CODE_LIFETIME_MS };
     }
@@ -235,9 +250,10 @@ export class PairingStore {
     pendingCodes(): PendingCode[] {
         this.prunePending();
         const at = this.opts.monotonic();
+        const wall = this.opts.now();
         return this.pending.map(p => ({
             id: p.id,
-            expiresInMs: p.expiresAt - at,
+            expiresInMs: codeMsLeft(p, at, wall),
             typedUsedUp: p.typedWrong >= TYPED_WRONG_CAP,
         }));
     }
@@ -404,7 +420,8 @@ export class PairingStore {
 
     private prunePending(): void {
         const at = this.opts.monotonic();
-        this.pending = this.pending.filter(p => p.expiresAt > at);
+        const wall = this.opts.now();
+        this.pending = this.pending.filter(p => codeMsLeft(p, at, wall) > 0);
     }
 
     private dropUnseen(): void {

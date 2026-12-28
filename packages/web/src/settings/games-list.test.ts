@@ -123,6 +123,13 @@ describe('SETTINGS-376: the maps headline and its button', () => {
         expect(head({ sources: [], lookedFor: [], found }).headline).toBe(
             'A folder was found for G: it waits for your answer',
         );
+        /* GAMEDIR-50: a folder building already, and another found: the page still says it waits */
+        const building = head({ sources: [{ label: 'a', folder: 'f', blocked: false }], found });
+        expect(building.headline).toBe('Maps are built as you play');
+        expect(building.now).toContain('A folder was found for G: it waits for your answer');
+        expect(head({ sources: [{ label: 'a', folder: 'f', blocked: false }] }).now).not.toContain(
+            'it waits for your answer',
+        );
         const unknown = head({ maps: { state: 'unknown', reason: 'no record', code: null } });
         expect(unknown.headline).toMatch(/Can’t tell whether maps are built/);
         expect(unknown.button).toBe('Build');
