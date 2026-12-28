@@ -231,6 +231,15 @@ export class PermissionWriter {
         return null;
     }
 
+    /* A block is saved under the folder's real path: the name the cog offers an agreed folder by
+     * (`@…`) is new at each start, so a block saved under it would match nothing after a restart
+     * (GAMEDIR-44). The path stays in the file and never reaches a screen or an answer. */
+    private blockFolder(folder: string, offered: boolean): string | null {
+        const name = folder.startsWith('@') ? this.host.resolveFolder(folder) : folder;
+        if (name.startsWith('@')) return NOT_THIS_GAMES_FOLDER;
+        return this.host.blocks.setFolder(name, true, offered);
+    }
+
     private isOff(now: Extract<BlocksNow, { kind: 'ok' }>, folder: string): boolean {
         return folderIsBlocked(now.folders, folder, this.host.resolveFolder);
     }
@@ -244,7 +253,7 @@ export class PermissionWriter {
         if (!isHeld(perms.content, pluginId, 'assets')) return null;
         for (const folder of this.foldersOfPlugin(pluginId)) {
             if (folder === chosen) continue;
-            const problem = this.host.blocks.setFolder(folder, true, true);
+            const problem = this.blockFolder(folder, true);
             if (problem !== null) return problem;
         }
         return this.dropHold(pluginId, 'assets');
@@ -267,10 +276,7 @@ export class PermissionWriter {
         const holders = blocked ? [] : this.holdersOf(folder);
         return this.commit(
             `${game ?? this.gamesOffering(folder)}: folder ${blocked ? 'off' : 'on'}`,
-            () =>
-                blocked
-                    ? this.host.blocks.setFolder(folder, true, offered)
-                    : this.allowFolder(folder),
+            () => (blocked ? this.blockFolder(folder, offered) : this.allowFolder(folder)),
             now =>
                 this.isOff(now, folder) === blocked && holders.every(id => !now.heldAssets.has(id)),
         );
@@ -324,9 +330,7 @@ export class PermissionWriter {
             `${gameIds.join(', ')}: maps ${on ? 'on' : 'off'}`,
             () => {
                 for (const folder of folders) {
-                    const problem = on
-                        ? this.clearNames(folder)
-                        : this.host.blocks.setFolder(folder, true, true);
+                    const problem = on ? this.clearNames(folder) : this.blockFolder(folder, true);
                     if (problem !== null) return problem;
                 }
                 /* "off" also stands as a hold, so a folder offered later is blocked too and nothing

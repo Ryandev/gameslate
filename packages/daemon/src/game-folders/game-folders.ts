@@ -60,6 +60,8 @@ export interface RunningFolderSource {
     aliasOf(dir: string): string;
     /** the real folder an alias names, from any game's agreements, or null */
     resolve(alias: string): string | null;
+    /** as `resolve`, and the unsalted name an older build saved in a block (GAMEDIR-44) */
+    resolveSaved(name: string): string | null;
     /** forgets every folder agreed or declined for a game; throws while the record can't be used (SETTINGS-272) */
     forgetGame(gameId: string): void;
     /** why nothing is offered from the record, or null (GAMEDIR-11) */
@@ -261,7 +263,7 @@ export function unreadableText(e: unknown, home: string): string {
  * (it doesn't exist, or can't be read): then only the same name is the same folder. */
 export function resolvedFolder(folder: string, pc: PcGameFolders): string {
     try {
-        if (folder.startsWith('@')) return pc.running?.resolve(folder) ?? folder;
+        if (folder.startsWith('@')) return pc.running?.resolveSaved(folder) ?? folder;
         return pc.host.realFolder(
             folder.startsWith('~') ? expandHome(folder, pc.homePath) : folder,
         );

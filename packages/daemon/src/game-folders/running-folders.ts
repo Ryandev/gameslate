@@ -74,6 +74,10 @@ function load(file: string): Read {
 export const folderAlias = (dir: string, salt: string): string =>
     `@${crypto.createHash('sha256').update(`${salt}\0${dir}`).digest('hex').slice(0, 16)}`;
 
+/* the name an agreed folder had before names were salted: read from old blocks, never made */
+const unsaltedAlias = (dir: string): string =>
+    `@${crypto.createHash('sha256').update(dir).digest('hex').slice(0, 16)}`;
+
 const keyOf = (pluginId: string, gameId: string): string => `${pluginId}/${gameId}`;
 
 const own = (record: Record<string, string[]>, key: string): string[] =>
@@ -184,6 +188,20 @@ export class RunningFolders {
         if (r.kind !== 'ok') return null;
         const all = Object.values(r.file.agreed).flat();
         return all.find(d => this.aliasOf(d) === alias) ?? null;
+    }
+
+    /** The real folder a name saved in a block names: this start's alias, or the unsalted one an
+     * older build saved (GAMEDIR-44). Only for reading what was saved; an answer to a device never
+     * takes the old name (GAMEDIR-30). */
+    resolveSaved(name: string): string | null {
+        const r = this.read();
+        if (r.kind !== 'ok') return null;
+        const all = Object.values(r.file.agreed).flat();
+        return (
+            all.find(d => this.aliasOf(d) === name) ??
+            all.find(d => unsaltedAlias(d) === name) ??
+            null
+        );
     }
 
     /** The real folders a plugin's games have been agreed to, for the file review (GAMEDIR-15). */

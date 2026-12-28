@@ -184,6 +184,10 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
   secret the daemon makes at each start, so a device that sees the name can't confirm a guessed
   path by hashing it. A name from an earlier run is "not offered"; the cog's next listing carries
   the new one.
+- **GAMEDIR-44** A folder the player blocked stays blocked after the daemon restarts, though its
+  name in the cog changes at each start (GAMEDIR-30): a block of an agreed folder is saved under
+  its real folder, which no screen or answer says, and a block an older build saved under the
+  unsalted name still holds, and is cleared by switching the folder on.
 - **GAMEDIR-31** The cog doesn't say where a game runs from: a found folder may have come from
   the data variable, not the program's place. It says "Found a folder for <game>: <folder>".
 
@@ -217,6 +221,8 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
 
 - **GAMEDIR-30:** `running-folders.test.ts`: the name isn't the unsalted hash, is steady within a
   run and differs between two runs.
+- **GAMEDIR-44:** `blocked-folder-restart.test.ts`: blocked by alias then restarted, an old
+  unsalted block, switching on and off again after a restart, and the old maps switch's hold.
 - **GAMEDIR-31:** `PluginsSection.test.tsx` (GAMEDIR-07's row): the found folder's words.
 
 - **GAMEDIR-01, 02, 12, 14, 17, 18:** `running-folders.test.ts` on a faked process view: the exe's folder; an
