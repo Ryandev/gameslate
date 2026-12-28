@@ -7,6 +7,7 @@ Feasibility notes for the next GameSlate titles, assessed 2026-11-27 against wha
 - State is read from **open-source native ports with compiler-verified offsets** where possible
   (the Ship of Harkinian pattern). Use cooperative interfaces such as consoles or logs before
   memory reads, and never read memory of anti-cheat-protected processes.
+- Single-player games only: nothing for PvP or competitive network play (`docs/which-games.md`).
 
 ## What's installed
 

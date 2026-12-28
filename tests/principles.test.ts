@@ -25,9 +25,9 @@ const repoLinks = (markdown: string): string[] =>
 describe('PRINCIPLES.md', () => {
     const page = read('PRINCIPLES.md');
 
-    it('PRINCIPLES-01: has thirteen principles, each with a link to what holds it', () => {
+    it('PRINCIPLES-01: has fourteen principles, each with a link to what holds it', () => {
         const principles = principlesIn(page);
-        expect(principles.map(p => p.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+        expect(principles.map(p => p.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
         for (const p of principles)
             expect(linksIn(p.text).length, `principle ${p.n}`).toBeGreaterThan(0);
     });
