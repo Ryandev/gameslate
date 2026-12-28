@@ -32,9 +32,12 @@ games. Every server it fetches from can see your PC's internet address:
   same public-only rule) and fetches its `/favicon.ico`. Nothing more is fetched from it later.
 - **GameSlate's own updates (Windows, with updates turned on).** An https GET of 4 release assets
   on `github.com/Ryandev/gameslate`, about once a day while the switch is on, or when you choose
-  Check now or Install now, then the release zip; redirects are followed only to `github.com`,
-  `objects.githubusercontent.com` or `release-assets.githubusercontent.com`. Each is checked
-  against GameSlate's built-in signing key before it is used. The request shows GitHub your PC's
+  Check now or Install now, then the release zip; the first request is always to that address.
+  Redirects are followed only to `github.com` under `/<owner>/<repo>/releases/` (so an update
+  still arrives if the repositories move to another owner), `objects.githubusercontent.com` or
+  `release-assets.githubusercontent.com`; any other page, host, port or `http` is refused. Each
+  file is checked against GameSlate's built-in signing key before it is used, so a different
+  address never makes a file trusted. The request shows GitHub your PC's
   address, the time and Node's own User-Agent.
 - **Never for chat.** The chat goes from each phone or tablet straight to the AI set up on it in
   Settings → Chat AI, with a key kept on that device; the PC relays nothing.
