@@ -1273,7 +1273,11 @@ describe('a plugin page: plugins added by URL', () => {
     });
 
     describe('the folder the game runs from', () => {
-        const found = { id: 'offer-1', folder: '~/Apps/doom-port' };
+        const found = {
+            id: 'offer-1',
+            folder: '~/Apps/doom-port',
+            lines: [{ folder: '~/Apps/doom-port', files: 'every .wad file' }],
+        };
         const withFound = (over: Partial<PluginView['games'][number]> = {}) =>
             plugin.games.map(g => ({ ...g, found, ...over }));
 

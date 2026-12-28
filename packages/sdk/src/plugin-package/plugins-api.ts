@@ -212,7 +212,16 @@ export const PluginViewSchema = z.object({
             unoffered: z.array(z.object({ folder: z.string(), reason: z.string() })).default([]),
             /** the folder the PC found this game running from, shown before anything is read
              * from it (GAMEDIR-07): `id` is what an answer names, `folder` how a screen says it */
-            found: z.object({ id: z.string(), folder: z.string() }).nullable().optional(),
+            found: z
+                .object({
+                    id: z.string(),
+                    folder: z.string(),
+                    /** the files this plugin would read there, in the core's words, as an agreement
+                     * adds them (FIRSTRUN-90) */
+                    lines: z.array(FileLineSchema),
+                })
+                .nullable()
+                .optional(),
             /** the files this game's maps are built from and the folders the manifest looks in,
              * one line per folder (FILES-32); absent for a game that can't build maps */
             lookedFor: z.array(FileLineSchema).optional(),
