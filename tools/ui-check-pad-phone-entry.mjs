@@ -20,7 +20,7 @@ export const onConsole = pad => {
 
 export const ENTRY = `
 import { createRoot } from 'react-dom/client';
-import { ReferenceEntrySchema } from '@gameslate/sdk';
+import { PADS, ReferenceEntrySchema } from '@gameslate/sdk';
 import { PadPanel } from './packages/web/src/pad/PadPanel.tsx';
 
 const NAMES = { leap: 'Leap Stone', boots: 'Gravity Boots', skill: 'Skill of Wolf', symbol: 'Holy Symbol' };
@@ -71,6 +71,15 @@ window.mountPad = (node) =>
     createRoot(node).render(
         <PadPanel pad="ps" entries={entries} view={() => 'shown'} needName={id => (id === 'wolf' ? null : NAMES[id] ?? null)} />,
     );
+
+/* each pad with one button used, so all its others are the ones nothing uses (PADREF-98) */
+window.PAD_IDS = Object.keys(PADS);
+window.mountUnused = (node, pad) => {
+    const rows = [row('Go', [PADS[pad].buttons[0].id])];
+    createRoot(node).render(
+        <PadPanel pad={pad} entries={[ReferenceEntrySchema.parse({ id: 'go', title: 'Go', pad, rows })]} view={() => 'shown'} needName={() => null} />,
+    );
+};
 `;
 
 /** The entry bundled for a browser: JS text that defines `window.mountPad(node)`. */
