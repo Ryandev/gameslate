@@ -7,7 +7,9 @@ import {
 } from '../settings/permissions-state.js';
 import { FilesAsk } from './PluginFiles.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
-import type { FileGrant, FileLine } from '@gameslate/sdk';
+import type { FileGrant, FileLine, PluginsResponse } from '@gameslate/sdk';
+import { ExactDetails } from './PermissionDetails.js';
+import { NeverRead } from './PluginReading.js';
 import { SettingsButton } from './SettingsButton.js';
 import { SettingsIcon } from './SettingsIcons.js';
 import { SettingsPopup } from './SettingsPopup.js';
@@ -222,6 +224,7 @@ function GamePage(props: {
     api: PermissionsApi;
     mayChange: boolean;
     files: FilesAgain | null;
+    plugins: PluginsResponse | null;
 }) {
     const { game, api, mayChange } = props;
     const problem = api.data?.problem ?? null;
@@ -240,6 +243,7 @@ function GamePage(props: {
                 <FilesAgainAsk game={game} files={props.files} />
             )}
             {usable && <RemoveButton game={game} api={api} />}
+            <ExactDetails game={game} plugins={props.plugins} />
         </div>
     );
 }
@@ -251,6 +255,8 @@ export function PermissionsPage(props: {
     mayChange: boolean | undefined;
     /** the plugin's files, for a game that must agree to them again: none until the PC says */
     filesOf?: (pluginId: string) => FilesAgain | null;
+    /** what `GET /api/plugins` sent, for the game's Exact details (SETTINGS-592) */
+    plugins?: PluginsResponse | null;
     onGo: (gameId: string | null) => void;
 }) {
     const { api, gameId } = props;
@@ -258,7 +264,14 @@ export function PermissionsPage(props: {
     const game = games?.find(g => g.gameId === gameId);
     /* a screen that may not change anything is not sent the list (it is paired-only): it is told
      * how to add the device instead (SETTINGS-397) */
-    if (props.mayChange === false) return <p className="plugin-row-line">{UNPAIRED_NOTE}</p>;
+    if (props.mayChange === false)
+        return (
+            <>
+                <p className="plugin-row-line">{UNPAIRED_NOTE}</p>
+                {/* the core's fixed words, nothing of this PC (SETTINGS-106, 592) */}
+                <NeverRead />
+            </>
+        );
     if (api.data === null && api.error === null)
         return <p className="plugin-row-line">Reading what GameSlate may do…</p>;
     return (
@@ -273,6 +286,7 @@ export function PermissionsPage(props: {
                     api={api}
                     mayChange={props.mayChange === true}
                     files={props.filesOf?.(game.plugin.id) ?? null}
+                    plugins={props.plugins ?? null}
                 />
             ) : (
                 <section className="settings-group">

@@ -1661,8 +1661,8 @@ still reachable (the table in the commit that built this).
   pinned release may read and the files it reads); Install is solid red and Cancel outlined; a
   refusal is shown at the plugin.
 - **SETTINGS-319** The first thing on the Plugins list is still the first-time question of
-  SETTINGS-107 (SETTINGS-174 holds); under the lists come the games being read now, what the player
-  blocked, the answers with Forget, "Never read", presets hidden, plugins not loaded and Add a
+  SETTINGS-107 (SETTINGS-174 holds); under the lists come what the player
+  blocked, the answers with Forget, presets hidden, plugins not loaded and Add a
   plugin from a link, each as before.
 - **SETTINGS-320** On the Plugins pages every button is words only and solid red, outlined or red
   outlined as SETTINGS-163 says, no element has a `title`, and what is tapped is 44 px high at least.
@@ -2181,3 +2181,33 @@ Settings' busy row goes to the game (#842, #865).
   a key it doesn't know is ignored, so a page opened before GameSlate was updated still shows
   Uninstall; and when the answer can't be read at all, the page says so and suggests reloading it.
   The choice the page sends (`POST /api/uninstall`) is still read strictly by the PC.
+
+### One place changes a permission: a plugin's page is links (#895 item 7)
+
+The approved design (#546): a permission is changed on one page, the game's page under Permissions
+(SETTINGS-392). A plugin's page says what the plugin is and links to each game's permissions; it
+changes none. What a plugin page used to hold moves, nothing is dropped: the switches and the folder
+blocks are on the game's permissions page, the build is on the game's page under Games
+(SETTINGS-376), and the information moves to "Exact details" below.
+
+- **SETTINGS-590** An installed plugin's page holds no switch and no button that changes a permission
+  or starts or stops a build: not "Read the live game", not "Build maps from your game files", not
+  Block reading or Allow reading, not a folder's Block, Allow or Build, not Review files, not a
+  build's Cancel. What it holds is its name and state, what a build of its games is doing (words and
+  a bar, no button), its version, where it was added from, who made it, its games, what it may read,
+  its Credits row, the update controls and Remove or Hide (SETTINGS-316, 317, 328). The update
+  controls and "Allow and update" stay as the update screens (#547) have them.
+- **SETTINGS-591** Under "Game" or "N games" the plugin's page has one row for each game of the
+  plugin: the game's title, with a link to that game's permissions, `#settings/permissions/<game id>`
+  (a game the PC doesn't list there opens the Permissions list, SETTINGS-392). The row is a link, not
+  a button, 44 px high at least, and says no state of its own.
+- **SETTINGS-592** A game's permissions page ends with "Exact details", a section a screen that may
+  change things sees (the page isn't shown to any other, SETTINGS-397). It holds what the plugin's page
+  and the Plugins list held and no more: what GameSlate is reading now (SETTINGS-71), the exact files
+  the plugin reads and the folders this game's maps are built from, each blocked folder said to be
+  blocked, why a folder found on the PC isn't offered (SETTINGS-43), and Never read (SETTINGS-106).
+  It has no switch and no button: the switches above it change what it describes. The paths it names
+  are the ones `GET /api/plugins` already sends this screen; no new request is made.
+- **SETTINGS-593** The Plugins list no longer carries "Reading now" and "Never read": they are under
+  Exact details (SETTINGS-592). The rest of its lower half is as SETTINGS-319 says.
+

@@ -224,6 +224,7 @@ export function SettingsPage(props: SettingsPageProps) {
                 api={permissions.api}
                 gameId={permissions.place.gameId}
                 filesOf={pluginId => filesAgainOf(props.plugins, pluginId)}
+                plugins={props.plugins.data}
                 mayChange={mayChangeOf(props.pairing.view)}
                 onGo={permissions.place.go}
             />

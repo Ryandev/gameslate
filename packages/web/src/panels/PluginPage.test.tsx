@@ -5,8 +5,6 @@ import type {
     PluginsResponse,
     PluginView,
 } from '@gameslate/sdk';
-import fs from 'node:fs';
-import path from 'node:path';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PluginsApi } from '../hooks/usePlugins.js';
@@ -1537,113 +1535,8 @@ describe('what GameSlate reads (#25)', () => {
         return item;
     };
 
-    it("SETTINGS-71: says GameSlate isn't reading a game, or lists each game with its program, build, way and plugin", () => {
-        expect(render(<OnPluginPage at={null} mayChange api={api()} />).text()).toContain(
-            'Reading now' + "GameSlate isn't reading a game.",
-        );
-        const reading = [
-            {
-                gameId: 'doom',
-                game: 'Doom',
-                known: true,
-                program: 'dsda-doom',
-                pid: 4123,
-                build: '1.1.2',
-                how: 'launch wrapper' as const,
-                plugin: { name: 'idTech 1', version: '0.1.0' },
-                since: '2026-12-20T14:02:00.000Z',
-            },
-        ];
-        const text = render(
-            <OnPluginPage at={null} mayChange api={api({ data: data({ reading }) })} />,
-        ).text();
-        expect(text).toContain(
-            'Doom · dsda-doom (process 4123) · build 1.1.2 · launch wrapper · idTech 1 0.1.0 · since',
-        );
-        expect(text).not.toContain("isn't reading a game");
-    });
-
-    it('SETTINGS-71: a game read with no reader record shows as reading, program unknown', () => {
-        const reading = [
-            {
-                gameId: 'doom',
-                game: 'Doom',
-                known: false,
-                program: null,
-                pid: null,
-                build: null,
-                how: null,
-                plugin: null,
-                since: null,
-            },
-        ];
-        const text = render(
-            <OnPluginPage at={null} mayChange api={api({ data: data({ reading }) })} />,
-        ).text();
-        expect(text).toContain('Doom · reading, program unknown');
-        expect(text).not.toContain("isn't reading a game");
-    });
-
-    it("SETTINGS-106: Never read lists the core's fixed programs by kind, on a device that may not change anything too", () => {
-        for (const mayChange of [true, false]) {
-            const text = render(
-                <OnPluginPage at={null} mayChange={mayChange} api={api()} />,
-            ).text();
-            expect(text).toContain('Never read');
-            expect(text).toContain(
-                'Browsers: Firefox, Chrome, Chromium, Edge, Brave, Opera, Vivaldi, Safari, LibreWolf, Waterfox, Floorp',
-            );
-            expect(text).toContain(
-                'Password managers, keyrings and key agents: KeePass, KeePassXC, Bitwarden, 1Password',
-            );
-            expect(text).toContain(
-                "Steam's client: steam, steamwebhelper, steam.exe, steamservice.exe",
-            );
-            expect(text).toContain(
-                'Chat apps: Discord, Vesktop, Slack, Telegram, Signal, Element, Teams, Zoom',
-            );
-            expect(text).toContain('Mail: Thunderbird');
-            expect(text).toContain('GameSlate itself: GameSlate');
-        }
-    });
-
-    it('SETTINGS-106: Never read sits in a plugin card (dark plate), never bare on the gold page', () => {
-        const s = render(<OnPluginPage at={null} mayChange api={api()} />);
-        const list = s.container.querySelector('.never-read');
-        expect(list?.textContent).toContain('Never read');
-        expect(list?.classList.contains('plugin-block')).toBe(true);
-        const css = fs
-            .readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8')
-            .replace(/\/\*[\s\S]*?\*\//g, '');
-        const card = [...css.matchAll(/([^{}]*)\{([^}]*)\}/g)].find(
-            ([, sel]) => sel?.trim() === '.settings-page .plugin-block',
-        );
-        expect(card?.[2]).toMatch(/background:\s*var\(--surface\)/);
-    });
-
-    it('SETTINGS-106: it has no control, and holds no plugin or process text', () => {
-        const p: PluginView = { ...plugin, mayRead: ['Read doom.exe'] };
-        const reading = [
-            {
-                gameId: 'doom',
-                game: 'Doom',
-                known: true,
-                program: 'dsda-doom',
-                pid: 4123,
-                build: null,
-                how: 'launch wrapper' as const,
-                plugin: { name: 'idTech 1', version: '0.1.0' },
-                since: null,
-            },
-        ];
-        const r = render(
-            <OnPluginPage at={null} mayChange api={api({ data: data({ reading }, p) })} />,
-        );
-        const block = r.container.querySelector('.never-read');
-        expect(block).not.toBeNull();
-        expect(block?.querySelector('button, input')).toBeNull();
-        expect(block?.textContent).not.toMatch(/dsda-doom|4123|idTech|doom\.exe/);
-    });
+    /* SETTINGS-71 and SETTINGS-106 (Reading now, Never read) moved to a game's Exact details:
+     * PermissionDetails.test.tsx (SETTINGS-592) */
 
     it("SETTINGS-72: lists what the plugin may read in the core's lines, as text", () => {
         const p: PluginView = { ...plugin, mayRead: ['Read <b>the memory</b> of doom.exe'] };
@@ -1778,8 +1671,8 @@ describe('what GameSlate reads (#25)', () => {
         expect(r.container.querySelectorAll('.plugin-block .consent-dialog')).toHaveLength(0);
         const dialogs = [...r.container.querySelectorAll('.consent-dialog')];
         expect(dialogs).toHaveLength(2);
-        /* before the first card in the page's order */
-        const card = r.container.querySelector('.plugin-block');
+        /* before the first plugin's row in the page's order */
+        const card = r.container.querySelector('a.settings-row');
         for (const d of dialogs)
             expect(
                 d.compareDocumentPosition(card as Node) & Node.DOCUMENT_POSITION_FOLLOWING,

@@ -13,7 +13,7 @@ import { useBuildStarts } from './PluginBuilds.js';
 import { HiddenRow, MayChange } from './PluginFiles.js';
 import { AddPlugin } from './PluginInstall.js';
 import { InstalledPluginPage, PluginCreditsPage } from './PluginPage.js';
-import { BlocksNotOffered, NeverRead, ReadingNow } from './PluginReading.js';
+import { BlocksNotOffered } from './PluginReading.js';
 import { InstalledRow, KnownRow, RowGroup } from './PluginRows.js';
 import { SectionNotes } from './SectionNotes.js';
 import { playingFirst, playsGame } from '../settings/plugin-state.js';
@@ -100,15 +100,13 @@ function useLeaveGone(
     }, [data, place, go]);
 }
 
-/** What follows the two lists: what is being read, the player's answers and blocks, presets
+/** What follows the two lists: the player's blocks, presets
  * hidden, plugins not loaded, and Add a plugin from a link (SETTINGS-319). */
 function Others(props: { data: PluginsResponse; api: PluginsApi; mayChange: boolean }) {
     const { data, api } = props;
     return (
         <>
-            <ReadingNow reading={data.reading} />
             <BlocksNotOffered blocks={data.blocks} api={api} />
-            <NeverRead />
             {data.hidden.map(h => (
                 <HiddenRow key={h.id} hidden={h} api={api} />
             ))}

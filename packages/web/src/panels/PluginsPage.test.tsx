@@ -111,6 +111,14 @@ describe('SETTINGS-322: the plugin of the game being played comes first, marked 
     });
 });
 
+describe('SETTINGS-593: the list keeps no Reading now and no Never read', () => {
+    it('draws neither', () => {
+        const r = render(<PluginsPage api={pluginsApi({ reading: [] })} mayChange gameId={null} />);
+        expect(r.text()).not.toContain('Reading now');
+        expect(r.container.querySelector('.never-read, .reading-now')).toBeNull();
+    });
+});
+
 describe('SETTINGS-323: arriving from the game shows the list, and opens nothing', () => {
     const base = () => pluginsApi({ plugins: [pluginView(), other] });
 
@@ -522,7 +530,9 @@ describe('SETTINGS-319: what the old section held is still reachable from the li
             reading: [],
         });
         const r = page(api);
-        expect(r.text()).toContain('Never read');
+        /* SETTINGS-593: Reading now and Never read moved to a game's Exact details */
+        expect(r.text()).not.toContain('Never read');
+        expect(r.text()).not.toContain('Reading now');
         expect(r.text()).toContain('PlayStation');
         expect(r.text()).toContain('Not loaded: broken 0.1.0: bad manifest');
         expect(r.container.querySelector('input[aria-label="Plugin manifest URL"]')).not.toBeNull();
