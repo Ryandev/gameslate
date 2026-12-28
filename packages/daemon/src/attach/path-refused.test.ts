@@ -47,7 +47,8 @@ vi.mock('@gameslate/sources', async importOriginal => {
                         fake.exe === 'EPERM' ||
                         fake.exe === 'ENOENT' ||
                         fake.exe === 'ESRCH' ||
-                        fake.exe === 'EIO'
+                        fake.exe === 'EIO' ||
+                        fake.exe === 'EMFILE'
                     )
                         throw errorWith(fake.exe);
                     return fake.exe;
@@ -157,6 +158,44 @@ describe('a process whose path the system refuses', () => {
         expect(line).not.toContain('secret-name');
         expect(line).not.toContain('retroarch /');
         expect(line).not.toContain('/proc/7');
+    });
+});
+
+describe('a process whose read fails with another system code', () => {
+    it('SETTINGS-530: the journal hears of each code once, by the code only, however many processes and looks', async () => {
+        vi.resetModules();
+        const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const fresh = await import('./process-match.js');
+        table.set(7, { exe: 'EIO', args: ['retroarch', '/home/user/secret-name/game.z64'] });
+        table.set(8, { exe: 'EIO', args: ['retroarch', ROM] });
+        table.set(9, { exe: 'EMFILE', args: ['retroarch', ROM] });
+        for (const pid of [7, 8, 7, 9, 9, 8]) {
+            expect(fresh.matchPluginForPid(pid, [game], hashes, platforms)).toEqual({
+                kind: 'unreadable',
+            });
+        }
+        expect(said).toHaveBeenCalledTimes(2);
+        const lines = said.mock.calls.map(call => String(call[0]));
+        expect(lines[0]).toContain('EIO');
+        expect(lines[1]).toContain('EMFILE');
+        for (const line of lines) {
+            expect(line).not.toContain('secret-name');
+            expect(line).not.toContain('/proc/1/x');
+        }
+        expect(memoryOpened).toEqual([]);
+    });
+});
+
+describe('the launch wrapper walk over a process that fails with a system code', () => {
+    it('SETTINGS-530, 531: EIO leaves the process out of the walk unopened, and the next one is still matched', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const walk = await import('./process-walk.js');
+        table.set(1, { exe: '/usr/bin/wrapper', args: ['wrapper'] });
+        table.set(7, { exe: 'EIO', parent: 1, args: ['retroarch', ROM] });
+        table.set(8, { exe: '/usr/bin/retroarch', parent: 1, args: ['retroarch', ROM] });
+        const pids = [...walk.matchedWalk(1, [game], hashes)].map(found => found.pid);
+        expect(pids).toEqual([1, 8]);
+        expect(memoryOpened).not.toContain(7);
     });
 });
 

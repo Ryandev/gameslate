@@ -18,6 +18,8 @@ const table = vi.hoisted(() => ({
     matches: new Map<number, unknown>(),
     /* processes whose path the system refuses (SETTINGS-530) */
     refused: new Set<number>(),
+    /* processes whose read failed with another system code (EIO, EMFILE) */
+    unreadable: new Set<number>(),
     opened: [] as number[],
 }));
 
@@ -45,9 +47,11 @@ vi.mock('@gameslate/sources', async importOriginal => {
 vi.mock('./process-match.js', async importOriginal => ({
     ...(await importOriginal<typeof ProcessMatch>()),
     matchPluginForPid: (pid: number) =>
-        table.refused.has(pid)
-            ? { kind: 'path-refused', code: 'EACCES' }
-            : { kind: 'matched', match: table.matches.get(pid) ?? {} },
+        table.unreadable.has(pid)
+            ? { kind: 'unreadable' }
+            : table.refused.has(pid)
+              ? { kind: 'path-refused', code: 'EACCES' }
+              : { kind: 'matched', match: table.matches.get(pid) ?? {} },
     buildIdOf: () => 'abc',
 }));
 
@@ -77,7 +81,20 @@ describe('WrappedGame.scan', () => {
         table.children = new Map([[1, [11, 12]]]);
         table.matches = new Map();
         table.refused = new Set();
+        table.unreadable = new Set();
         table.opened = [];
+    });
+
+    it('SETTINGS-530, 531: a process unreadable for another system code is skipped like a refused one: not looked at by the unclaimed-console check, never opened, and the walk goes on', () => {
+        const check = vi.spyOn(UnclaimedConsoles.prototype, 'check').mockImplementation(() => {});
+        table.unreadable.add(11);
+        table.matches.set(12, { plugin: PLUGIN });
+        const { game, types } = wrapped();
+        game.tick(1);
+        expect(check.mock.calls.map(([pid]) => pid)).not.toContain(11);
+        expect(table.opened).toEqual([12]);
+        expect(types()).toEqual(['bridge:reading']);
+        check.mockRestore();
     });
 
     it('SETTINGS-531: a process whose path is refused is not looked at by the unclaimed-console check, which opens memory; an unmatched one is', () => {
