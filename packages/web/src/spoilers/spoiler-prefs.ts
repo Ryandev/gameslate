@@ -105,6 +105,12 @@ export function withReveal(prefs: SpoilerPrefs, gameId: string, key: string): Sp
     };
 }
 
+/** The level a game starts at on this device until one is chosen for it (SETTINGS-661); games
+ * already chosen for keep their own (SETTINGS-662). */
+export function withStartLevel(prefs: SpoilerPrefs, level: SpoilerLevel): SpoilerPrefs {
+    return { ...prefs, startLevel: level };
+}
+
 /** "Hide revealed again" (SPOILERS-14). */
 export function withoutReveals(prefs: SpoilerPrefs, gameId: string): SpoilerPrefs {
     return {
