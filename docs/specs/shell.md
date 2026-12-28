@@ -277,6 +277,10 @@
 - **SHELL-61** Only the first-time question and the waiting line hold the no-game words back
   (SHELL-60): a plugin update's question can wait with no game running, and the page's body is
   not left empty until it is answered. _(the lead's review of #748, #764)_
+- **SHELL-69** A text button a question holds back for its quiet time (SETTINGS-176, FIRSTRUN-10:
+  "Not now", "Never", and the like) looks off while it is: dimmed and with no pointer, as the
+  filled buttons beside it are, so a tap in that moment reads as waited on and not as ignored.
+  _(the lead's review of #748, #764)_
 - **SHELL-57** With no game live (and no known game in an unchecked version to say, SHELL-32), the
   page's body under the banner's message is not empty: "Nothing to show yet" and three short
   steps: "On your PC, start a game through GameSlate" (", such as <last played>" where there is

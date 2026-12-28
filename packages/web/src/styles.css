@@ -4710,6 +4710,11 @@ select {
     font-weight: 600;
     cursor: pointer;
 }
+/* a question's quiet time (SHELL-69): the tap is waited on, not ignored */
+.text-link-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
 
 .fm-input {
     width: 100%;
