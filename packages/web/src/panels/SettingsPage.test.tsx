@@ -1012,14 +1012,55 @@ describe('Settings → Permissions, through the page (SETTINGS-390, 392, 394, 39
         const read = [
             ...r.container.querySelectorAll<HTMLButtonElement>('button[role="switch"]'),
         ].find(b => b.textContent?.includes('Let GameSlate read this game'));
-        expect(read?.textContent).toContain('● On');
+        expect(read?.getAttribute('aria-checked')).toBe('true');
         r.click(read);
         await settle();
         const post = fetched.mock.calls.find(([, init]) => init?.method === 'POST');
         expect(post?.[0]).toBe('/api/permissions/read');
         expect(post?.[1]?.body).toBe(JSON.stringify({ gameId: 'oot', on: false }));
         expect(r.text()).toContain('● Blocked');
-        expect(read?.textContent).toContain('○ Off');
+        expect(read?.getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('SETTINGS-460, 461: a game’s page through the page is titled once, and its crumbs are in the one-line wrapper', async () => {
+        stub(() => ({ problem: null, games: [game('allowed', true)] }));
+        window.location.hash = '#settings/permissions/oot';
+        const r = settings();
+        await settle();
+        const titles = [...r.container.querySelectorAll('h2, h3')].map(h => h.textContent);
+        expect(titles.filter(t => t === 'Permissions' || t === 'Ocarina of Time')).toEqual([
+            'Ocarina of Time',
+        ]);
+        expect(r.container.querySelector('.permission-crumbs .settings-crumbs')).not.toBeNull();
+    });
+
+    it('SETTINGS-461: another page’s crumbs are not in the one-line wrapper', async () => {
+        window.location.hash = '#settings/plugins';
+        const r = settings();
+        await settle();
+        expect(r.container.querySelector('.settings-crumbs')).not.toBeNull();
+        expect(r.container.querySelector('.permission-crumbs')).toBeNull();
+    });
+
+    it('SETTINGS-463: the list through the page puts a blocked game before an allowed one', async () => {
+        const blocked = { ...game('blocked', false), gameId: 'b', title: 'B Blocked' };
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(
+                    new Response(
+                        JSON.stringify({ problem: null, games: [game('allowed', true), blocked] }),
+                    ),
+                ),
+            ),
+        );
+        window.location.hash = '#settings/permissions';
+        const r = settings();
+        await settle();
+        const titles = [...r.container.querySelectorAll('a.settings-row .settings-row-title')].map(
+            t => t.textContent,
+        );
+        expect(titles).toEqual(['B Blocked', 'Ocarina of Time']);
     });
 
     it('SETTINGS-397: a screen that is not paired is told how to add the device and the PC is never asked', async () => {

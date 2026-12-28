@@ -1715,7 +1715,8 @@ the Games page's link from "A game" to its permissions waits for that page to la
 - **SETTINGS-392** A game has its own page at `#settings/permissions/<game id>`, with breadcrumbs
   Settings, Permissions, the game's title (a step returns to the list). It shows "Let GameSlate read
   this game", then under "While you play" "Follow the game live", then under "Files, to build maps"
-  one switch per folder the payload lists, each as a mark and a word (On, Off), never by colour alone.
+  one switch per folder the payload lists, each drawn as This screen's switches are (SETTINGS-462: a
+  mark that is there only when on, and `aria-checked` for the rest), never by colour alone.
   An address naming no game the PC lists shows the list.
 - **SETTINGS-393** A folder switch that is shared names the other games on its row, in the game's
   titles as text, before it is pressed (SETTINGS-291).
@@ -1750,3 +1751,23 @@ the Games page's link from "A game" to its permissions waits for that page to la
   "Review the files…" words and do not ask; the question is here, on the game's page.)_
 - SETTINGS-399 On a phone (390 px) and an iPad the page is one column, every tap is at least 44 px,
   and nothing has a `title`: the Thinkpad's pictures (`tools/ui-check-nav.mjs` lists the page).
+
+Fixes to the Permissions pages toward the approved `3-game.png` and `4-permissions.png` (SETTINGS-460
+to 479 are reserved for them). **Left out, with the reason:** the line under a game's title is the
+game's system in the mock-up, but neither `GET /api/permissions` nor the plugin list carries one, so
+no system is written (the daemon is not widened); the breadcrumb's chevron is the shared
+breadcrumb's styling, changed elsewhere.
+
+- **SETTINGS-460** A game's permissions page has one title, the game's own name: the page's own
+  "Permissions" heading is not drawn above it. The one line under it is the game's status as a mark
+  and a word (SETTINGS-391), and its plugin's name only when that differs from the game's name.
+- **SETTINGS-461** On the Permissions pages the breadcrumbs ("Settings", "Permissions", the game)
+  are kept on one line, the last step cut short with an ellipsis rather than wrapped. Only a
+  wrapper of the Permissions page does this; the shared breadcrumb component is unchanged.
+- **SETTINGS-462** "Let GameSlate read this game", "Follow the game live" and each folder switch
+  are the same row as "Keep the screen awake" on This screen (`OptionToggle`), the words on the
+  left and the mark on the right, and are announced as switches (`role="switch"`, `aria-checked`).
+- **SETTINGS-463** The list of games puts every game that is not Allowed (Blocked, Asks first,
+  Partly allowed) first, then the Allowed ones, each group in the PC's order.
+- **SETTINGS-464** A game row says its plugin's name only when it differs from the game's name:
+  "Blasphemous" by "Blasphemous" is printed once.

@@ -93,6 +93,10 @@ export function OptionToggle(props: {
     onToggle: () => void;
     /** shown as it is, but can't be changed here (PAIRING-17) */
     disabled?: boolean;
+    /** a line of help under the label */
+    line?: string;
+    /** announced as a switch (Settings → Permissions' rows), not a button */
+    asSwitch?: boolean;
 }) {
     const inWords = useContext(SwitchInWords);
     return (
@@ -101,8 +105,16 @@ export function OptionToggle(props: {
             className="opt-row-btn"
             onClick={props.onToggle}
             disabled={props.disabled}
+            {...(props.asSwitch ? { role: 'switch', 'aria-checked': props.checked } : {})}
         >
-            <span>{props.label}</span>
+            {props.line === undefined ? (
+                <span>{props.label}</span>
+            ) : (
+                <span className="plugin-row-text">
+                    <span>{props.label}</span>
+                    <span className="plugin-row-line">{props.line}</span>
+                </span>
+            )}
             {inWords ? (
                 <span className="opt-word">{props.checked ? '● On' : '○ Off'}</span>
             ) : (

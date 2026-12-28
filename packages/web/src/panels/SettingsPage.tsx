@@ -181,6 +181,31 @@ function laterCrumbs(
     return place === 'plugins' ? pluginCrumbs(plugin.place, data, plugin.go) : [];
 }
 
+/* a game's permissions page carries its own title, the game's name (SETTINGS-460) */
+const ownTitled = (place: SettingsPlace, later: readonly unknown[]): boolean =>
+    place === 'permissions' && later.length > 0;
+
+/* Settings, the page, then its later steps; Permissions' stay on one line (SETTINGS-461) */
+function PageCrumbs(props: {
+    place: NonNullable<SettingsPlace>;
+    title: string;
+    later: ReturnType<typeof pluginCrumbs>;
+    go: (place: SettingsPlace) => void;
+}) {
+    const { place, go } = props;
+    return (
+        <div className={place === 'permissions' ? 'permission-crumbs' : undefined}>
+            <SettingsBreadcrumbs
+                steps={[
+                    { label: 'Settings', href: hashOfPlace(null), onGo: () => go(null) },
+                    { label: props.title, href: hashOfPlace(place), onGo: () => go(place) },
+                    ...props.later,
+                ]}
+            />
+        </div>
+    );
+}
+
 /* What waits on the player, as the home, the page and the cog's number all list it. Where the page
  * may not change things "waiting on you" is untrue: nothing is listed (SETTINGS-204). */
 function useSettingsNeeds(props: SettingsPageProps, updates: UpdatesResponse | null) {
@@ -237,6 +262,10 @@ export function SettingsPage(props: SettingsPageProps) {
     const page = useRef<HTMLDivElement>(null);
     useKeptPlace(place, page);
     const row = place === null ? undefined : rows.get(place);
+    const later = laterCrumbs(place, plugin, props.plugins.data, {
+        place: permissionPlace,
+        api: permissions,
+    });
     return (
         <div className="settings-page settings-own" ref={page}>
             {props.titleStrip}
@@ -249,20 +278,14 @@ export function SettingsPage(props: SettingsPageProps) {
             )}
             {/* the home is titled once, by the shell's heading (SETTINGS-300): crumbs lead back to it */}
             {place !== null && row && (
-                <SettingsBreadcrumbs
-                    steps={[
-                        { label: 'Settings', href: hashOfPlace(null), onGo: () => go(null) },
-                        { label: row.title, href: hashOfPlace(place), onGo: () => go(place) },
-                        ...laterCrumbs(place, plugin, props.plugins.data, {
-                            place: permissionPlace,
-                            api: permissions,
-                        }),
-                    ]}
-                />
+                <PageCrumbs place={place} title={row.title} later={later} go={go} />
             )}
             {place !== null && row ? (
                 <section className="settings-card is-open" id={`settings-${place}`}>
-                    <h2 className="settings-page-title">{row.title}</h2>
+                    {/* a game's permissions page is titled by the game alone (SETTINGS-460) */}
+                    {!ownTitled(place, later) && (
+                        <h2 className="settings-page-title">{row.title}</h2>
+                    )}
                     <div className="settings-card-body">{row.body}</div>
                 </section>
             ) : (

@@ -73,14 +73,14 @@ const switchOf = (r: ReturnType<typeof render>, name: string) =>
 
 describe('SETTINGS-390: the list of games', () => {
     it('shows each game with its plugin and its status as a mark and a word, and opens one by a tap', () => {
-        const { r, onGo } = setup(listing([game(), mm]));
+        const { r, onGo } = setup(listing([mm, game()]));
         const rows = [...r.container.querySelectorAll<HTMLAnchorElement>('a.settings-row')];
         expect(rows).toHaveLength(2);
-        expect(rows[0]?.textContent).toContain('Ocarina of Time');
-        expect(rows[0]?.textContent).toContain('Ship of Harkinian');
-        expect(rows[0]?.textContent).toContain('● Allowed');
-        expect(rows[0]?.querySelector('[aria-hidden="true"]')?.textContent).toContain('●');
-        r.click(rows[1]);
+        expect(rows[1]?.textContent).toContain('Ocarina of Time');
+        expect(rows[1]?.textContent).toContain('Ship of Harkinian');
+        expect(rows[1]?.textContent).toContain('● Allowed');
+        expect(rows[1]?.querySelector('[aria-hidden="true"]')?.textContent).toContain('●');
+        r.click(rows[0]);
         expect(onGo).toHaveBeenCalledWith('mm');
     });
 });
@@ -113,8 +113,10 @@ describe('SETTINGS-392: a game’s page', () => {
                 gameId: 'oot',
             },
         );
-        expect(switchOf(r, 'Let GameSlate read this game')?.textContent).toContain('● On');
-        expect(switchOf(r, 'Follow the game live')?.textContent).toContain('○ Off');
+        expect(switchOf(r, 'Let GameSlate read this game')?.getAttribute('aria-checked')).toBe(
+            'true',
+        );
+        expect(switchOf(r, 'Follow the game live')?.getAttribute('aria-checked')).toBe('false');
         expect(r.text()).toContain('While you play');
         expect(r.text()).toContain('Files, to build maps');
         expect(switchOf(r, '~/Games/Ship')?.getAttribute('aria-checked')).toBe('true');
@@ -163,7 +165,9 @@ describe('SETTINGS-394: a press asks the PC for the opposite and shows what it a
             { route: 'folder', gameId: 'oot', folder: '~/Games/Ship', on: false },
         ]);
         /* nothing moved on the screen: the PC's list is what shows */
-        expect(switchOf(r, 'Let GameSlate read this game')?.textContent).toContain('● On');
+        expect(switchOf(r, 'Let GameSlate read this game')?.getAttribute('aria-checked')).toBe(
+            'true',
+        );
     });
 
     it('through the hook: posts to the route, shows the PC’s list, and writes a refusal’s reason', async () => {
@@ -451,5 +455,55 @@ describe('SETTINGS-415: a game Remove marked agrees to its plugin’s files agai
             filesOf: () => files(agree),
         });
         expect(marked.r.button('Agree to these files')).toBeUndefined();
+    });
+});
+
+describe('SETTINGS-460: a game’s page has one title', () => {
+    it('is titled by the game, with its status under it, and the plugin only when it is named differently', () => {
+        const { r } = setup(listing([game()]), { gameId: 'oot' });
+        expect(r.container.querySelector('h2')?.textContent).toBe('Ocarina of Time');
+        expect(r.container.querySelectorAll('h2')).toHaveLength(1);
+        const line = r.container.querySelector('.plugin-page-state')?.textContent ?? '';
+        expect(line).toContain('● Allowed');
+        expect(line).toContain('Ship of Harkinian');
+        const same = game({ title: 'Blasphemous', plugin: { id: 'b', name: 'Blasphemous' } });
+        const again = setup(listing([same]), { gameId: 'oot' }).r;
+        expect(again.container.querySelector('.plugin-page-state')?.textContent).toBe('● Allowed');
+    });
+});
+
+describe('SETTINGS-462: the switches are This screen’s row', () => {
+    it('draws each as an OptionToggle row with its words on the left, not a settings-row button', () => {
+        const { r } = setup(listing([game()]), { gameId: 'oot' });
+        const read = switchOf(r, 'Let GameSlate read this game');
+        expect(read?.classList.contains('opt-row-btn')).toBe(true);
+        expect(read?.classList.contains('settings-row')).toBe(false);
+        expect(read?.querySelector('.chk.on')).not.toBeNull();
+        expect(switchOf(r, 'Follow the game live')?.textContent).toContain(
+            'Where you are, your items and progress',
+        );
+    });
+});
+
+describe('SETTINGS-463 and SETTINGS-464: the list is ordered and prints a name once', () => {
+    it('puts the games that are not Allowed first, each group in the PC’s order', () => {
+        const a = game({ gameId: 'a', title: 'A' });
+        const b = game({ gameId: 'b', title: 'B', status: 'blocked' });
+        const c = game({ gameId: 'c', title: 'C' });
+        const d = game({ gameId: 'd', title: 'D', status: 'asks-first' });
+        const { r } = setup(listing([a, b, c, d]));
+        const titles = [...r.container.querySelectorAll('a.settings-row .settings-row-title')].map(
+            t => t.textContent,
+        );
+        expect(titles).toEqual(['B', 'D', 'A', 'C']);
+    });
+
+    it('says the plugin’s name on a row only when it differs from the game’s', () => {
+        const same = game({ title: 'Doom', plugin: { id: 'doom', name: 'Doom' } });
+        const { r } = setup(listing([same, game({ gameId: 'z' })]));
+        const rows = [...r.container.querySelectorAll('a.settings-row')];
+        expect(rows[0]?.querySelectorAll('.plugin-row-line')).toHaveLength(0);
+        expect(rows[1]?.querySelectorAll('.plugin-row-line')).toHaveLength(1);
+        expect(rows[0]?.textContent?.match(/Doom/g)).toHaveLength(1);
     });
 });

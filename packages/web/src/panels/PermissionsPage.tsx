@@ -11,6 +11,7 @@ import type { FileGrant, FileLine } from '@gameslate/sdk';
 import { SettingsButton } from './SettingsButton.js';
 import { SettingsIcon } from './SettingsIcons.js';
 import { SettingsPopup } from './SettingsPopup.js';
+import { OptionToggle } from './PanelChrome.js';
 
 /* Settings → Permissions (SETTINGS-390 to 398): every game's state, and one game's switches with
  * Remove permissions. Everything shown is the PC's: no status or switch is worked out here. */
@@ -26,6 +27,17 @@ function StateWord({ status }: { status: GamePermissions['status'] }) {
     );
 }
 
+/* a game and its plugin that share a name say it once (SETTINGS-464) */
+const pluginNameOf = (game: GamePermissions): string | null =>
+    game.plugin.name === game.title ? null : game.plugin.name;
+
+/* what is not Allowed (blocked, new, partly) comes first, each group in the PC's order
+ * (SETTINGS-463) */
+const needsFirst = (games: readonly GamePermissions[]): GamePermissions[] => [
+    ...games.filter(g => g.status !== 'allowed'),
+    ...games.filter(g => g.status === 'allowed'),
+];
+
 function GameRow(props: { game: GamePermissions; onGo: (gameId: string) => void }) {
     const { game } = props;
     return (
@@ -40,7 +52,9 @@ function GameRow(props: { game: GamePermissions; onGo: (gameId: string) => void 
             >
                 <span className="plugin-row-text">
                     <span className="settings-row-title">{game.title}</span>
-                    <span className="plugin-row-line">{game.plugin.name}</span>
+                    {pluginNameOf(game) !== null && (
+                        <span className="plugin-row-line">{game.plugin.name}</span>
+                    )}
                 </span>
                 <StateWord status={game.status} />
                 <span className="settings-chevron">
@@ -59,28 +73,17 @@ function SwitchRow(props: {
     usable: boolean;
     onPress: () => void;
 }) {
+    /* the row "Keep the screen awake" is, so the two look alike wherever that row changes
+     * (SETTINGS-462) */
     return (
-        <li>
-            <button
-                type="button"
-                role="switch"
-                aria-checked={props.on}
-                className="settings-row permission-switch"
-                disabled={!props.usable}
-                onClick={props.onPress}
-            >
-                <span className="plugin-row-text">
-                    <span className="settings-row-title">{props.label}</span>
-                    {props.line !== undefined && (
-                        <span className="plugin-row-line">{props.line}</span>
-                    )}
-                </span>
-                <span className="opt-word">
-                    <span aria-hidden="true">{props.on ? '● ' : '○ '}</span>
-                    {props.on ? 'On' : 'Off'}
-                </span>
-            </button>
-        </li>
+        <OptionToggle
+            label={props.label}
+            checked={props.on}
+            disabled={!props.usable}
+            onToggle={props.onPress}
+            asSwitch
+            {...(props.line === undefined ? {} : { line: props.line })}
+        />
     );
 }
 
@@ -95,17 +98,17 @@ function GameSwitches(props: { game: GamePermissions; usable: boolean; api: Perm
     const usable = (s: { usable: boolean }) => s.usable && props.usable;
     return (
         <>
-            <ul className="settings-list">
+            <div className="settings-section">
                 <SwitchRow
                     label="Let GameSlate read this game"
                     on={read.on}
                     usable={usable(read)}
                     onPress={() => api.change({ route: 'read', gameId, on: !read.on })}
                 />
-            </ul>
+            </div>
             <section className="settings-group">
                 <h3 className="settings-group-title">While you play</h3>
-                <ul className="settings-list">
+                <div className="settings-section">
                     <SwitchRow
                         label="Follow the game live"
                         line={
@@ -117,12 +120,12 @@ function GameSwitches(props: { game: GamePermissions; usable: boolean; api: Perm
                         usable={usable(live)}
                         onPress={() => api.change({ route: 'live', gameId, on: !live.on })}
                     />
-                </ul>
+                </div>
             </section>
             {folders.length > 0 && (
                 <section className="settings-group">
                     <h3 className="settings-group-title">Files, to build maps</h3>
-                    <ul className="settings-list">
+                    <div className="settings-section">
                         {folders.map(f => (
                             <SwitchRow
                                 key={f.folder}
@@ -140,7 +143,7 @@ function GameSwitches(props: { game: GamePermissions; usable: boolean; api: Perm
                                 }
                             />
                         ))}
-                    </ul>
+                    </div>
                 </section>
             )}
         </>
@@ -223,9 +226,10 @@ function GamePage(props: {
     const usable = mayChange && problem === null && !api.stale;
     return (
         <div className="plugin-page">
-            <h3 className="plugin-page-title">{game.title}</h3>
+            <h2 className="settings-page-title">{game.title}</h2>
             <p className="plugin-page-state">
-                {game.plugin.name} · <StateWord status={game.status} />
+                {pluginNameOf(game) !== null && <>{game.plugin.name} · </>}
+                <StateWord status={game.status} />
             </p>
             <GameSwitches game={game} usable={usable} api={api} />
             {usable && game.filesAgain && props.files && (
@@ -269,7 +273,7 @@ export function PermissionsPage(props: {
             ) : (
                 <section className="settings-group">
                     <ul className="settings-list">
-                        {(games ?? []).map(g => (
+                        {needsFirst(games ?? []).map(g => (
                             <GameRow key={g.gameId} game={g} onGo={props.onGo} />
                         ))}
                     </ul>
