@@ -287,6 +287,14 @@ describe('TopBar', () => {
         expect(reduced).toMatch(/prefers-reduced-motion: reduce\) \{[^@]*\.fm-cog-bar\.is-unknown/);
     });
 
+    it('NOTICE-04, DEMO-37: a bar with no count yet carries no count, as the old toast showed none (the demo page starts its build at 0 parts, and its check reads any count as the map built)', () => {
+        const bar = cogBar(busyOf(null))?.querySelector('.fm-cog-bar');
+        expect(bar).not.toBeNull();
+        expect(bar?.hasAttribute('data-testid')).toBe(false);
+        expect(bar?.hasAttribute('data-done')).toBe(false);
+        expect(bar?.hasAttribute('data-total')).toBe(false);
+    });
+
     it('NOTICE-03: the number reads 9+ above nine, and is never in the bar', () => {
         expect(cogBar(busyOf(0.4), 9)?.querySelector('.fm-cog-badge')?.textContent).toBe('9');
         expect(cogBar(busyOf(0.4), 10)?.querySelector('.fm-cog-badge')?.textContent).toBe('9+');

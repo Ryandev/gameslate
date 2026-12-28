@@ -127,13 +127,20 @@ function TabIcon(props: { panel: PanelId; gameIconSrc: string | null }) {
 function CogBar({ busy }: { busy: Busy | null }) {
     if (!busy) return null;
     const unknown = busy.fraction === null;
+    /* no count until the parts are listed: the demo's check reads any count as the map built
+     * (DEMO-37), and the old toast showed none at 0 parts either (MAP-53) */
+    const counted = unknown
+        ? {}
+        : {
+              'data-testid': 'map-build-progress',
+              'data-done': busy.job.done,
+              'data-total': busy.job.total,
+          };
     return (
         <span
             className={`fm-cog-bar${unknown ? ' is-unknown' : ''}`}
             aria-hidden="true"
-            data-testid="map-build-progress"
-            data-done={busy.job.done}
-            data-total={busy.job.total}
+            {...counted}
         >
             <span
                 style={
