@@ -74,6 +74,7 @@ export function usePermissions(open: boolean): PermissionsApi {
             );
         /* tick() answers its own failure (readError), so its result is not kept */
         void tick();
+        /* each poll answers its own failure too (readError) */
         const timer = window.setInterval(() => void tick(), POLL_MS);
         /* as the first read: tick() answers its own failure */
         const onChanged = () => void tick();
