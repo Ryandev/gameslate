@@ -821,24 +821,24 @@ change what is read.
   answer replaces the earlier one for that plugin and game, and the earlier Allow covers nothing
   new until then (SETTINGS-113). A Windows program is narrowed out of this: SETTINGS-610. _(decision 9,
   2026-12-22)_
-- _SETTINGS-610 (not built: the spec comes first) A Windows program (a program build named `*.exe`,
+- **SETTINGS-610** A Windows program (a program build named `*.exe`,
   WINGAME-12) that a plugin update adds does not count as added, for the pause (SETTINGS-113) and
   for the question (SETTINGS-112), until it is started: an update that only adds one leaves a
   player who allowed the game's other builds read, with no question. Everything else an update
   adds (another Linux build, a game in an emulator) pauses and asks as SETTINGS-112 says. Why: the
   Allow that question takes already leaves the Windows program out (WINGAME-12), so it asked for
   what the answer doesn't give. Narrows decision 9 of 2026-12-22. Decided (the maintainer,
-  2026-12-28): "only flag differences in permissions that concern the player" (#876)._
-- _SETTINGS-611 (not built: the spec comes first) A Linux player who allowed a game and gets an
-  update that only adds its `.exe` build goes on being read, and no pause or toast says otherwise._
-- _SETTINGS-612 (not built: the spec comes first) The same player starting that `.exe` (under
+  2026-12-28): "only flag differences in permissions that concern the player" (#876).
+- **SETTINGS-611** A Linux player who allowed a game and gets an
+  update that only adds its `.exe` build goes on being read, and no pause or toast says otherwise.
+- **SETTINGS-612** The same player starting that `.exe` (under
   Proton too) is asked at its own first start, and nothing of it is read before the answer. An
-  Allow for another build never covers it._
-- _SETTINGS-613 (not built: the spec comes first) An update that adds a Linux build as well as a
+  Allow for another build never covers it.
+- **SETTINGS-613** An update that adds a Linux build as well as a
   Windows program still pauses and asks, and the question lists everything, the Windows program
-  too._
-- _SETTINGS-614 (not built: the spec comes first) A player who answered Never for the game stays
-  refused after an update that adds a Windows program._
+  too.
+- **SETTINGS-614** A player who answered Never for the game stays
+  refused after an update that adds a Windows program.
 - **SETTINGS-113** Until that dialog is answered the plugin reads nothing for the game:
   no reader attaches, no state is taken from a program already attached (a launch wrapper stops
   sending, as SETTINGS-74 does for a block), and no map build for the game starts. Answering
@@ -1007,6 +1007,11 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-544 | an unknown kind draws the reload sentence and nothing else of what was sent |
 | SETTINGS-368 | a refused path shows the fixed sentence, no File line, no OS text, and Allow still works; a gone process shows none; a code-less or `OsUnsupportedError` failure through the real desk (attach and refresh) is the same sentence; a refused read is journaled once per pid; an unknown warning kind reads as a generic sentence |
 | SETTINGS-112 | an update adding a program re-asks and lists all of them with the new marked; Allow replaces the old answer |
+| SETTINGS-610 | a Windows program (`*.exe` program build) an update adds is not counted as added; a Linux build or an image still is |
+| SETTINGS-611 | an update that only adds the `.exe` leaves an allowed game read, with no pause and no question |
+| SETTINGS-612 | the `.exe` asks at its own first start, nothing of it is read before the answer, an Allow for another build never covers it |
+| SETTINGS-613 | an update adding a Linux build as well pauses, whichever build runs, and the question lists every build with only the new one marked |
+| SETTINGS-614 | Never stays refused after an update that adds the `.exe`, with no pause or question |
 | SETTINGS-113 | while unanswered a wrapper sends no state, a reader attaches nothing, a map build for the game is refused; another game of the plugin still reads; Allow resumes |
 | SETTINGS-114 | the toast text and link on a pause, once per pause, on a screen connecting later |
 | SETTINGS-115 | the banner shows on every page, has no close button, its link opens the plugin's card, and it goes when the dialog is answered |

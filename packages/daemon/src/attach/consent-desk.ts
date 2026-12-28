@@ -352,7 +352,7 @@ export class ConsentDesk {
                 consents.kind === 'problem' ||
                 blocks.games.has(gameId),
             buildId,
-            listed: (found.game.builds ?? []).map(b => b.id),
+            builds: found.game.builds ?? [],
             entries: this.entriesFor(found.owner, gameId),
             answeredNoBuild: session.answeredNoBuild,
             notNowFirst: session.notNowFirst,

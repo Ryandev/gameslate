@@ -62,7 +62,7 @@ function rig() {
         runFolder: (gameId, exe) => folders.push(`seen ${gameId} ${exe}`),
         programGone: gameId => folders.push(`gone ${gameId}`),
     });
-    return { desk, consents, seen, read, stopped, exeLooked, folders, said };
+    return { desk, consents, plugins, seen, read, stopped, exeLooked, folders, said };
 }
 const RUN = { startTime: '133000000000000000', path: '/home/user/Games/soh/soh.exe' };
 const program = (over: Partial<Parameters<ConsentDesk['fromProgram']>[0]> = {}) => ({
@@ -78,6 +78,83 @@ const firstPrompt = (desk: ConsentDesk) => {
     if (!p) throw new Error('no prompt');
     return p;
 };
+
+/* a player who allowed the game's N64 image before the plugin listed its Windows program */
+const allowedForImage = () => {
+    const r = rig();
+    r.consents.record(
+        { pluginId: 'a', gameId: 'g', builds: ['n64rom'], listed: ['n64rom'], answer: 'allow' },
+        false,
+    );
+    return r;
+};
+const IMAGE: Attach = {
+    gameId: 'g',
+    program: 'zelda.z64',
+    pid: 50,
+    buildId: 'n64rom',
+    started: 'through-gameslate',
+};
+const withLinux = (): PluginManifest =>
+    manifestOf({
+        id: 'a',
+        name: 'Plugin A',
+        version: '1.1.0',
+        builds: [PC_BUILD, EMU_BUILD, { id: 'elf', name: 'soh.elf' }],
+    });
+
+describe('SETTINGS-610 to SETTINGS-614: a Windows program an update adds', () => {
+    it('SETTINGS-610, SETTINGS-611: an update that only adds the .exe pauses nothing and asks nothing, and the game goes on being read', () => {
+        const r = allowedForImage();
+        expect(r.desk.attached(IMAGE)).toEqual({ kind: 'read' });
+        expect(r.desk.stateFor({ canChange: true }).paused).toEqual([]);
+        expect(r.desk.stateFor({ canChange: true }).prompts).toEqual([]);
+        expect(r.stopped).toEqual([]);
+    });
+
+    it('SETTINGS-612: the .exe asks at its own first start, and nothing of it is read before the answer', () => {
+        const r = allowedForImage();
+        r.desk.fromProgram(program());
+        expect(firstPrompt(r.desk).kind).toBe('first');
+        const run = { gameId: 'g', pid: 700, buildId: 'pcbuild', ...RUN };
+        expect(r.desk.mayReadRun(run)).toBe(false);
+        expect(r.read).toEqual([]);
+        r.desk.answer(firstPrompt(r.desk).promptId, 'allow');
+        expect(r.desk.mayReadRun(run)).toBe(true);
+    });
+
+    it('SETTINGS-612: a .exe started after an update asks again at its own start even with the image allowed, under Proton too', () => {
+        /* Proton runs the same .exe: the program arrives as a Windows program with its own run */
+        const r = allowedForImage();
+        r.desk.fromProgram(program({ program: 'SoH.exe', pid: 900 }));
+        expect(firstPrompt(r.desk).kind).toBe('first');
+        expect(r.desk.mayReadRun({ gameId: 'g', pid: 900, buildId: 'pcbuild', ...RUN })).toBe(
+            false,
+        );
+    });
+
+    it('SETTINGS-613: an update that adds a Linux build as well still pauses, and the question lists everything', () => {
+        const r = allowedForImage();
+        r.plugins[0] = { manifest: withLinux() };
+        expect(r.desk.attached(IMAGE)).toMatchObject({ kind: 'paused' });
+        expect(r.desk.mayRead('g')).toBe(false);
+        const [update] = r.desk.stateFor({ canChange: true }).prompts;
+        expect(update?.kind).toBe('update');
+        expect(update?.builds.map(b => b.id)).toEqual(['pcbuild', 'n64rom', 'elf']);
+        expect(update?.builds.filter(b => b.isNew).map(b => b.id)).toEqual(['elf']);
+    });
+
+    it('SETTINGS-614: a player who answered Never stays refused, with no question for an update that adds the .exe', () => {
+        const r = rig();
+        r.consents.record(
+            { pluginId: 'a', gameId: 'g', builds: ['n64rom'], listed: ['n64rom'], answer: 'never' },
+            false,
+        );
+        expect(r.desk.attached(IMAGE)).toEqual({ kind: 'refused', reason: 'never' });
+        expect(r.desk.stateFor({ canChange: true }).paused).toEqual([]);
+        expect(r.desk.stateFor({ canChange: true }).prompts).toEqual([]);
+    });
+});
 
 describe('WINGAME-10, WINGAME-11: the question for a program that was found running', () => {
     it('WINGAME-11: it says it was found running, shows the checked path, and never looks the process up', () => {
@@ -183,18 +260,16 @@ describe('WINGAME-12: a question belongs to one run', () => {
     });
 
     it('WINGAME-12: an update’s Allow does not cover a Windows program the player was never shown, though the core lists no entry for it yet', () => {
-        const r = rig();
-        /* an earlier Allow for the N64 image, then an update that lists more: Allow to the update */
-        r.consents.record(
-            { pluginId: 'a', gameId: 'g', builds: ['n64rom'], listed: ['n64rom'], answer: 'allow' },
-            false,
-        );
+        const r = allowedForImage();
+        /* an update that also lists a Linux build: it asks, and the Allow to it leaves the .exe out */
+        r.plugins[0] = { manifest: withLinux() };
+        r.desk.refresh();
         const [update] = r.desk.stateFor({ canChange: true }).prompts;
         expect(update?.kind).toBe('update');
         expect(r.desk.answer(update?.promptId ?? '', 'allow')).toBeNull();
         const entry = r.consents.now().entries.find(e => e.gameId === 'g');
-        expect(entry?.builds).toEqual(['n64rom']);
-        expect(entry?.listed).toEqual(['pcbuild', 'n64rom']);
+        expect(entry?.builds).toEqual(['n64rom', 'elf']);
+        expect(entry?.listed).toEqual(['pcbuild', 'n64rom', 'elf']);
         /* soh.exe asks at its first start */
         r.desk.fromProgram(program());
         expect(firstPrompt(r.desk).kind).toBe('first');
