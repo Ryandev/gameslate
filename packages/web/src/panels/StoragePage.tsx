@@ -29,6 +29,11 @@ export function StorageBody(props: {
     const rows = storageRows(data.maps, props.plugins);
     return (
         <div className="storage-page">
+            {error !== null && (
+                <p className="settings-plate update-warning" role="alert">
+                    {error} The sizes below are from before.
+                </p>
+            )}
             <p className="storage-total">
                 GameSlate uses {formatBytes(data.totalBytes)} on your PC. Your own games aren’t
                 counted.

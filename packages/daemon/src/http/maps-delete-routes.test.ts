@@ -34,7 +34,7 @@ afterEach(() => {
 
 const deps = (over: Partial<MapsDeleteRouteDeps> = {}): MapsDeleteRouteDeps => ({
     mapsDir,
-    buildingGame: () => null,
+    begin: () => () => {},
     installedCode: () => null,
     onDeleted: id => {
         deleted.push(id);
@@ -129,7 +129,7 @@ describe('POST /api/maps/delete', () => {
 
     it('SETTINGS-693: a game being built is 409 and keeps its maps', async () => {
         put(path.join(mapsDir, 'zelda', 'a.bin'), 100);
-        const r = await post(deps({ buildingGame: () => 'zelda' }), asked('zelda'));
+        const r = await post(deps({ begin: () => 'building' }), asked('zelda'));
         expect(r.status).toBe(409);
         expect(fs.existsSync(path.join(mapsDir, 'zelda', 'a.bin'))).toBe(true);
         expect(deleted).toEqual([]);

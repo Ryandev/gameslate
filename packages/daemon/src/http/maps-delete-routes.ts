@@ -13,8 +13,6 @@ import { forgetStorage } from './storage-routes.js';
  */
 
 export interface MapsDeleteRouteDeps extends DeleteMapsDeps {
-    /** the delete worked: screens reload the maps, and Storage forgets its kept answer */
-    onDeleted: (gameId: string) => void;
     log: (line: string) => void;
 }
 
@@ -23,10 +21,7 @@ export interface MapsDeleteRouteDeps extends DeleteMapsDeps {
 export function mapsDeleteDepsOf(control: PluginControl): MapsDeleteRouteDeps {
     return {
         mapsDir: control.opts.localAssetsDir,
-        buildingGame: () => {
-            const job = control.currentJob();
-            return job?.state === 'running' ? job.gameId : null;
-        },
+        begin: gameId => control.deleting.claim(gameId, control.currentJob()),
         installedCode: gameId => control.loadedPlugins().assets.get(gameId)?.assetCode ?? null,
         onDeleted: gameId => {
             forgetStorage();
@@ -43,6 +38,7 @@ const REFUSALS = {
     'not-an-id': [400, 'that is not a game id'],
     'nothing-built': [404, 'no maps are built for that game'],
     building: [409, 'the maps for that game are being built'],
+    deleting: [409, 'the maps for that game are already being deleted'],
     'not-a-folder': [409, "that game's maps folder isn't a plain folder, so GameSlate leaves it"],
 } as const;
 
@@ -75,7 +71,6 @@ async function answer(
             const [status, error] = REFUSALS[done.kind];
             return reply(res, status, { error });
         }
-        deps.onDeleted(asked.gameId);
         reply(res, 200, { freedBytes: done.freedBytes });
     } catch (e) {
         /* Reported: answers 500 in fixed words (the error's text holds paths) and logs it */

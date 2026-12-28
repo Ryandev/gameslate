@@ -4,7 +4,7 @@ import type { MapsBuilt } from '@gameslate/sdk';
 
 export const DELETE_STAYS = 'Your game’s files and saves, and your notes and pins.';
 const BUILD_AGAIN =
-    'Build makes the maps again. GameSlate won’t build them by itself while you play.';
+    'Build makes the maps again. GameSlate won’t build them by itself while you play, until its plugin is updated.';
 
 /** Why the maps can't be built again, for a leftover whose plugin isn't installed or is hidden. */
 export const PLUGIN_GONE = 'Its plugin isn’t installed or is hidden.';
@@ -20,9 +20,9 @@ export function rebuildWords(why: string | null): string {
         : `${why} GameSlate can’t build them again until that changes.`;
 }
 
-/** Whether a game's page offers Delete: maps built, or the PC can't tell and they may be there. */
+/** Whether a game's page offers Delete: maps built, a stopped build's parts there (`someBuilt`), or the PC can't tell and they may be there. */
 export const mayDelete = (maps: MapsBuilt, button: string | null): boolean =>
-    maps.state !== 'none' && button !== 'Stop';
+    (maps.state !== 'none' || maps.someBuilt === true) && button !== 'Stop';
 
 /** Why a game's maps can't be built again now, or null when Build would: the page's own headline
  * when there is no button, else that no installed plugin can build them. */

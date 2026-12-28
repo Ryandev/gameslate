@@ -18,6 +18,7 @@ import type { AssetJob, JobEvent } from '../assets/job.js';
 import { announcesAssets, hasMaps } from '../assets/job-format.js';
 import { applyJobEvent, endStatus, jobFailureWords } from './job-status.js';
 import { startAssetJob } from '../assets/job-worker.js';
+import { DeleteClaims } from './delete-claims.js';
 import type { ActiveJob } from './active-job.js';
 import { startingAt, tellGameStopped, tellPlace } from '../assets/job-priority.js';
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
@@ -140,6 +141,8 @@ export class PluginControl {
     /* games whose cancelled or failed end could not be written to disk (a read-only maps folder),
      * by asset code: still the player's no until GameSlate next runs (MAP-105) */
     private readonly unkeptOutcomes = new Set<string>();
+    /** the games whose maps are being deleted: `startJob` refuses them (SETTINGS-711) */
+    readonly deleting = new DeleteClaims();
     /* what the disk said about each game's folders, for the lists a busy page asks for
      * (SETTINGS-642); forgotten at each change that could alter it (SETTINGS-643) */
     private readonly folderChecks: FolderChecks;
@@ -273,6 +276,7 @@ export class PluginControl {
      * `how` 'launch': the PC's own start (MAP-80). */
     startJob(gameId: string, folder: string, how: 'player' | 'launch' = 'player'): string | null {
         if (this.job?.status.state === 'running') return 'a job is already running';
+        if (this.deleting.has(gameId)) return 'the maps for that game are being deleted';
         const assets = this.loaded.assets.get(gameId);
         const owner = this.ownerOf(gameId);
         if (!assets || !owner) return `nothing extracts assets for ${gameId}`;

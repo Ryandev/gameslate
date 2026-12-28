@@ -8,6 +8,7 @@ import { formatBytes } from './UninstallSection.js';
 /* The popup that deletes a game's built maps (SETTINGS-697, 699): from the game's page and from a
  * Storage row. It asks the PC for the size once, as Storage does, and is the only confirmation. */
 
+const ignore = () => undefined;
 const reasonOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function MapsDeletePopup(props: {
@@ -53,7 +54,8 @@ export function MapsDeletePopup(props: {
             confirm={deleting ? 'Deleting…' : 'Delete'}
             busy={deleting}
             kind="danger"
-            onCancel={close}
+            /* not while the PC answers: closing would lose its answer, a failure included */
+            onCancel={deleting ? ignore : close}
             onConfirm={confirm}
             extra={
                 <>

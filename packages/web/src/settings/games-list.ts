@@ -162,8 +162,12 @@ function mapsHeadlineOf(game: PluginGame, job: JobStatus | null): MapsHeadline {
                 buttonWords: REBUILD_WORDS,
             };
         case 'none':
+            /* after a cancel or a delete the PC builds nothing by itself (MAP-81, SETTINGS-695) */
             return {
-                headline: 'Maps are built as you play',
+                headline:
+                    game.maps.cancelled === true
+                        ? 'Maps aren’t built'
+                        : 'Maps are built as you play',
                 button: 'Build',
                 folder,
                 now: BUILD_NOW,

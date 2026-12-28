@@ -7,6 +7,7 @@ import {
     assetCodeHash,
     lastRunOf,
     readMapsBuilt,
+    recordEnded,
     recordRun,
     recordStarted,
     type AssetCode,
@@ -47,14 +48,28 @@ describe('recordRun and readMapsBuilt', () => {
         fs.mkdirSync(dir);
         fs.writeFileSync(path.join(dir, 'manifest.json'), '{}');
         recordRun(dir, { outcome: 'failed', built: 3, replacedAll: true }, NEW, at(GOOD));
-        expect(readMapsBuilt(dir, NEW)).toStrictEqual({ state: 'none', lastBuildFailed: true });
+        expect(readMapsBuilt(dir, NEW)).toStrictEqual({
+            state: 'none',
+            lastBuildFailed: true,
+            someBuilt: true,
+        });
     });
 
-    it('reads none after a cancelled first run, which is not a failure (SETTINGS-140)', () => {
+    it('reads none, some built and cancelled after a cancelled first run, which is not a failure (SETTINGS-140, SETTINGS-713)', () => {
         fs.mkdirSync(dir);
         fs.writeFileSync(path.join(dir, 'manifest.json'), '{}');
         recordRun(dir, { outcome: 'cancelled', built: 3, replacedAll: true }, NEW, at(GOOD));
-        expect(readMapsBuilt(dir, NEW)).toStrictEqual({ state: 'none' });
+        expect(readMapsBuilt(dir, NEW)).toStrictEqual({
+            state: 'none',
+            someBuilt: true,
+            cancelled: true,
+        });
+    });
+
+    it('SETTINGS-713: reads none, cancelled and with no maps left after a delete, so nothing is offered to delete', () => {
+        fs.mkdirSync(dir);
+        recordEnded(dir, 'cancelled', NEW);
+        expect(readMapsBuilt(dir, NEW)).toStrictEqual({ state: 'none', cancelled: true });
     });
 
     it("keeps a good build's time after a failed run, and says it failed (SETTINGS-140)", () => {

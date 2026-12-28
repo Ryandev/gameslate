@@ -203,6 +203,50 @@ describe('the Delete popup', () => {
         expect(dialog(r)?.textContent).not.toContain('didn’t delete');
     });
 
+    it('SETTINGS-696: a first build that was stopped leaves parts, so Delete is offered, and not when the PC says none is there', () => {
+        stubPc({ status: 200, body: { freedBytes: 1 } });
+        const stopped: MapsBuilt = { state: 'none', someBuilt: true, cancelled: true };
+        expect(page(entryOf({ maps: stopped })).button('Delete')).toBeDefined();
+        const gone: MapsBuilt = { state: 'none', cancelled: true };
+        expect(page(entryOf({ maps: gone })).button('Delete')).toBeUndefined();
+    });
+
+    it('SETTINGS-697: says the maps stay unbuilt until the plugin is updated', async () => {
+        stubPc({ status: 200, body: { freedBytes: 1 } });
+        const r = page(entryOf({ maps: BUILT }));
+        r.click(r.button('Delete'));
+        await settle();
+        expect(dialog(r)?.textContent).toContain('while you play, until its plugin is updated.');
+    });
+
+    it('SETTINGS-699: while the PC answers, Cancel, Escape and the backdrop do nothing, and a failure is then still shown', async () => {
+        stubPc('down');
+        const r = page(entryOf({ maps: BUILT }));
+        r.click(r.button('Delete'));
+        await settle();
+        let fail: (e: Error) => void = () => undefined;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(
+                () =>
+                    new Promise<Response>((_resolve, reject) => {
+                        fail = reject;
+                    }),
+            ),
+        );
+        r.click(dialog(r)?.querySelectorAll('button')[1]);
+        r.click(r.button('Cancel'));
+        act(() => {
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        });
+        r.click(r.container.querySelector<HTMLElement>('.settings-popup-backdrop') ?? undefined);
+        expect(dialog(r)).not.toBeNull();
+        expect(popupButtons(r)).toEqual(['Cancel', 'Deleting…']);
+        fail(new Error('offline'));
+        await settle();
+        expect(dialog(r)?.textContent).toContain('The PC didn’t delete: offline.');
+    });
+
     it('SETTINGS-699: a PC that can’t be reached is said, never a freed size', async () => {
         stubPc('down');
         const r = page(entryOf({ maps: BUILT }));

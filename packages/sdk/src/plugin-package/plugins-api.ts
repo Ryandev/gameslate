@@ -90,7 +90,14 @@ export const MapsBuiltSchema = z.discriminatedUnion('state', [
         code: MapsCodeSchema,
         lastBuildFailed: z.literal(true).optional(),
     }),
-    z.object({ state: z.literal('none'), lastBuildFailed: z.literal(true).optional() }),
+    /* `someBuilt`: a run that stopped left maps on the PC, so Delete is offered (SETTINGS-696) */
+    z.object({
+        state: z.literal('none'),
+        lastBuildFailed: z.literal(true).optional(),
+        someBuilt: z.literal(true).optional(),
+        /* the last run was cancelled (the player's no, or a delete): the PC builds nothing by itself */
+        cancelled: z.literal(true).optional(),
+    }),
     /** `code`: null when the build record can't be read */
     z.object({
         state: z.literal('unknown'),
