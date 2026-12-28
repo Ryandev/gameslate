@@ -28,6 +28,10 @@ export function flatShare(
 ): Promise<number>;
 export function hideOverMap(): null;
 export function showOverMap(): null;
+export function withOverMapHidden<T>(
+    page: { evaluate: (fn: unknown, arg?: unknown) => Promise<unknown> },
+    work: () => Promise<T>,
+): Promise<T>;
 export function sample(page: {
     evaluate: (fn: unknown, arg?: unknown) => Promise<unknown>;
     screenshot: (o: unknown) => Promise<Buffer>;

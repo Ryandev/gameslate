@@ -1673,7 +1673,10 @@ map, MAP-518), never from a game's name.
   MAP-569) fails in a full demo run when, in either engine, no game's Map had a picture of the
   ground that the pinch zoomed: a floor drawn as an outline or from its mesh has none, and the
   check would pass on nothing. A run over some games only is excused. Where the first floor has
-  no picture it looks at the last floor. _(#841 follow-up, the lead, 2026-12-27)_
+  no picture it looks at the last floor. A picture that is already flat at rest (the biggest
+  share of one colour at `FLAT_SHARE` or more, before any pinch) fails with a message of its own,
+  so no blank frame is excused; and what hides the things over the map for a sample is put back
+  even when the screenshot throws. _(#841 follow-up, the lead, 2026-12-27; #884)_
 - **MAP-571** The demo's Woodfall Temple (Majora's Mask, made-up floors) has a Render picture on its
   last floor: a 64 x 64 PNG of a made-up pattern written by `tools/make-demo-render.mjs`, checked in
   with the demo's other made-up maps, listed in its `assets-manifest.json` with `imageExt` png, and
