@@ -97,8 +97,13 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.52.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.53.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.53.0** (#741, #879): what the daemon answers may carry more, all of it optional: whether a plugin reads
+  games on Windows, the files an agreement to a found folder would add, and that none of a plugin's files
+  were found on this PC. The uninstall answers are read leniently. A plugin needs none of it. The template's
+  checks no longer fail a fork's pull request for its author's name, and the skills carry the lessons from
+  the Zelda maps and the PlayStation walkthroughs.
 - **0.52.0** (MAP-553 to MAP-557, #832): a pin of kind `exit` may carry `backTo: 'came-from'`, for the
   exit of a place shared by several doors (a shop, a fairy fountain, a grotto) that the game only
   knows from where the player came in. It names no place (no `opensPlace`, no `area`). On a place
