@@ -3,6 +3,7 @@ import type { Decision } from './audit-deps.mjs';
 export const TITLE_PREFIX: string;
 export const COULDNT_RUN_TITLE: string;
 export const MAX_ACTIONS: number;
+export const SKILL: string;
 export function isBot(author: unknown): boolean;
 
 export type AuditReport = Decision & { severity: string; devSeverity: string };
@@ -23,6 +24,7 @@ export type AuditAction =
 export function planActions(input: {
     run: AuditRun;
     openIssues: readonly OpenIssue[];
+    hasSkill?: boolean;
 }): AuditAction[];
 export function writePlan(
     actions: readonly AuditAction[],

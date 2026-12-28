@@ -153,10 +153,12 @@ describe('SPOILERS-12: the map at a spoiler level', () => {
         expect(opens('all')).toContain('vault');
     });
 
-    it('a pin the player routed to is drawn by name, at every level', () => {
+    /* SPOILERS-60 replaces "drawn by name": the route goes there, the pin keeps its "?" */
+    it('a pin the player routed to keeps its "?" below Everything', () => {
         const m = mapAt('found', { spotlit: boss });
-        expect(m.pinNamed('boss door')).toBeDefined();
-        expect(m.pinNamed('?')).toBeUndefined();
+        expect(m.pinNamed('boss door')).toBeUndefined();
+        expect(m.pinNamed('?')).toBeDefined();
+        expect(mapAt('all', { spotlit: boss }).pinNamed('boss door')).toBeDefined();
     });
 
     it('a revealed pin is drawn by name', () => {
@@ -275,4 +277,19 @@ describe('SPOILERS-12: the map at a spoiler level', () => {
             }
         },
     );
+
+    it('MAP-517: a numbered pin kept back as a "?" has no square and no number', () => {
+        const secret = { ...boss, requiresObjective: 'o' };
+        const panel = {
+            mapConfig: oneLayerMap([secret, lever]),
+            activeObjectiveIds: new Set(['o']),
+            activeObjectives: [{ id: 'o', label: 'Secret 3 of 4' }],
+        };
+        const kept = mapAt('left', { panel });
+        expect(kept.pinNamed('?')).toBeDefined();
+        expect(kept.container.querySelector('.number-square')).toBeNull();
+        expect(kept.container.innerHTML).not.toContain('Secret 3');
+        const shown = mapAt('all', { panel });
+        expect(shown.container.querySelector('.number-square')?.textContent).toBe('3');
+    });
 });

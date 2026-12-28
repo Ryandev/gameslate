@@ -1,5 +1,6 @@
 /*
- * A controller drawn as data (PADREF-15): our own drawings, nothing traced, no logo and no maker's
+ * A controller drawn as data (PADREF-15): our own drawings (the N64's outline is
+ * traced from a credited scan: PADREF-11), no logo and no maker's
  * name or colours (PADREF-11). Units are 400 across; `viewBox` is the box to draw them in. The
  * drawing component is the web's; the core holds only what it needs.
  */

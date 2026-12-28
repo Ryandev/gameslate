@@ -188,6 +188,14 @@
   the counter row and in chip text (`{counter:id}`); the milliseconds are left off, since they
   are noise at that length. Under an hour keeps 1'23"456 (ITEMS-38), and a time below zero keeps
   its sign (ITEMS-40: -2h 00m 00s). _(#565, item 7: "449'03\"200" for about 7.5 hours)_
+- **ITEMS-99** A counter of format `playtime` (whole milliseconds of time played) reads without
+  the milliseconds, on the Items card, the counter row and in chip text (`{counter:id}`): "42s"
+  under a minute, "8m 31s" under an hour, "2h 24m 58s" from an hour, the parts after the first two
+  digits, cut and never rounded up (59 999 ms is "59s"), a time below zero keeping its sign. A
+  value that isn't whole milliseconds is a "Pack error", as for `duration`; a `playtime` opens no
+  checklist. `duration` is unchanged: race times keep their milliseconds. A core older than the sdk
+  that names `playtime` refuses the pack, as for any format it doesn't know, so a plugin using it
+  declares `minSdk`. _(#786: Castlevania's Play Time read 8'31"983 in its first hour)_
 - **ITEMS-39** The counter row's "Pack error" is drawn as the Items card draws it: in the error
   colour, readable on the game's own surface (4.5:1), smaller than a count, with the pack's fault
   (which counter, which value) on hover and on a line under it (ITEMS-46).
@@ -330,9 +338,65 @@
   name stays in the "Not found yet" block at the bottom, with no place named for it. _(#655)_
 - **ITEMS-84** A set that lists only what is left (`rows: 'left'`) keeps its per-count form at level 2:
   no "?" row is drawn for it, under a place or apart. _(#655, ITEMS-44)_
-
+- **ITEMS-85** A checklist row may say which other list it opens (`opens: { checklist }`, as a
+  counter does, ITEMS-41), so Hearts' "Thirteen from Pieces of Heart" leads to the Pieces of
+  Heart list. An `opens` naming no set fails the pack contract. Needs the sdk release that
+  carries it: a plugin using it requires that version in `minSdk`. _(#619, from #614)_
+- **ITEMS-86** A row with `opens` shows an arrow, and tapping it replaces the sheet with that
+  list; a row without `opens` behaves as it did. A row that also has facts (Where, Needs,
+  Reward) opens them as any row does, with the list among its actions. _(#619)_
+- **ITEMS-87** The opened list has a Back control that returns to the list it came from with its
+  Missing / All filter and scroll as they were (the scroll is saved as it moves and put back on
+  Back, as a hidden list loses it); Close shuts every list at once. _(#619)_
+- **ITEMS-88** Two lists that open each other (A opens B, B opens A) work: opening A from B goes
+  back to the A already there, so the lists never pile up. _(#619)_
+- **ITEMS-89** A row opens a list only where the player may see that list: a set with a
+  `revealWhen` is opened from a row only once its reveal holds (or, with a counter, where its
+  counter card is shown, SPOILERS-18), or at level 3; otherwise the row is a plain row with no
+  arrow and no title, noun or count of the set. A row that opens a list and is a map place keeps
+  its map action beside the arrow. An `opens` naming a list that isn't loaded, from a pack or an
+  extractor's file, leaves a plain row. _(#619, review)_
+- **ITEMS-91** An item guide or Ref entry may carry `pins`, the list a mission's row takes
+  (MISSIONS-55), in place of its one `pinId`: its "Show on map" opens the first whose `when` holds
+  (one with no `when` only when every one before it reads unmet, as there), so a thing had in two places can point at the one still there. None holds: no button. The item
+  being held doesn't take the button away, since another may be left to find; the pack's `when` says.
+  An entry giving both `pins` and `pinId` or `locationId` is refused, and one with `pinId` alone is
+  drawn as before. _(#744 item 4)_
 - **ITEMS-55** Where the pack names its level progress (MAP-116), the vitals strip on Items shows
   the same bar and text as the Map (MAP-123), including "Ready for level 14" (full bar) when 0 is left and the step is still reported, and "Top level" at the cap, after the health and magic meters, as its own
   meter labelled "Level progress". Where its text would run out of the strip (a phone), the strip
   wraps and the bar takes a line of its own; nothing leaves the strip. _(#458, review: "174 to
   level 12" ran off a phone's screen)_
+
+- **ITEMS-92** A slot's count ("×1") sits on a plate of the slot's own colour on a game's page, in every
+  theme: it runs over a round slot's edge, and light figures on the pale page could not be read. _(found
+  on Castlevania's rings, 2026-12-27)_
+
+- **ITEMS-93** An item's card has a labelled **Dropped by** line, after Where and before Needs, naming
+  the enemies that drop it, from the enemy notes built on the player's PC: the actors with a `name`
+  whose drops hold that item's id (QUEST-100), in the file's order, each name once, at most four and
+  then "+N more", N counting only those that may be named. Below the Everything spoiler level only
+  an actor the game says was met is named (the rule of the Ref list, QUEST-10); the unmet are neither
+  named nor counted. With none left to name, the line is the entry's `droppedBy` sentence (QUEST-101),
+  and with no sentence there is no line. _(#766, the maintainer's design: the names are on the
+  player's disc, so the pack can't commit them)_
+- **ITEMS-94** A name in the line opens that enemy's entry in the pack's enemy list (the Ref page's
+  `actorNotes.reference` section, or the manual's bestiary page): the page goes to Ref, the section
+  opens and the entry opens in it. _(#766)_
+- **ITEMS-95** A notes file that can't be read, or isn't built yet, is the entry's `droppedBy` sentence
+  too, never "nothing drops it". The line and the names in it go nowhere but the screen: the chat
+  prompt holds none of it. _(#766)_
+- **ITEMS-96** The Dropped by line reads as a tidy wrapped list at any width from 320 px, with no
+  commas: each name is a chip drawn as the Needs chips on the same card are (the `guide-need` look,
+  the same height), a button where it opens its enemy, with the 44 px touch area invisible around
+  it (THEME-05); "+N more" is plain text after them; the chips wrap with 10 px between rows and never
+  overlap one another; their invisible touch areas may reach a neighbour's, as the Needs line's do, but a tap
+  on a chip's middle or its drawn edges is always that chip; nothing overflows sideways. _(#766 tidy, the lead's
+  pick; this also changed ITEMS-93's "and N more" to "+N more"; tools/ui-check-dropped-by.mjs)_
+- **ITEMS-97** A name in the Dropped by line opens its enemy whatever area the player stands in: the
+  ask holds the explicit "All" chip, so a filter that starts on the player's own area (QUEST-23)
+  does not hide an enemy of another area behind "No enemies match". _(#780)_
+- **ITEMS-98** With the Dropped by line last of an entry's facts and something after them (a place's
+  divider, what it is for, notes), at least 10 px lie between the line and what follows it; a facts
+  list that ends in Needs, or with nothing after it, gets no extra room. _(#780;
+  tools/ui-check-dropped-by.mjs)_

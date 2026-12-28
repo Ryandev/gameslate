@@ -77,6 +77,10 @@
     position: relative;
     margin-inline: auto;
 }
+/* the visually hidden live region is placed against this, not the page (SHELL-10) */
+.pad-set {
+    position: relative;
+}
 .pad-set.is-narrow .pad-figure {
     margin-inline: -12px;
 }
@@ -92,6 +96,9 @@
     stroke: currentColor;
     stroke-width: 2.2;
     stroke-linejoin: round;
+}
+.pad-body.is-edge {
+    fill: none;
 }
 .pad-k-outline {
     fill: var(--surface);
@@ -226,7 +233,12 @@
     font-weight: 700;
     color: var(--pad-name);
 }
+.pad-label-pictures {
+    display: flex;
+    gap: 4px;
+}
 .pad-label-text {
+    font-weight: 600;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -291,7 +303,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    min-width: 44px;
+    gap: 4px;
+    min-width: 50px;
     min-height: 36px;
     border-radius: var(--radius-xs);
     background: var(--surface);
@@ -315,6 +328,11 @@
     border-radius: var(--radius-sm);
     scroll-margin: 8px;
     color: var(--ink);
+}
+/* a manual's bar is sticky over the page: a box brought to its heading stops below it. No variable
+ * holds the bar's height, so: its entries' 44px, its 1px rule, and 8px of room (manual.css) */
+.ref-manual .pad-box {
+    scroll-margin-top: 53px;
 }
 .pad-box:focus-visible {
     outline: 3px solid var(--accent-text);

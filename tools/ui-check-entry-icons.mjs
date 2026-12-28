@@ -5,7 +5,7 @@
  */
 
 import { openAllSections } from './ui-check-facts.mjs';
-import { openPanel } from './ui-check-nav.mjs';
+import { forEachSubtab, openPanel } from './ui-check-nav.mjs';
 import { placeholderPng } from './ui-check-slots.mjs';
 
 /* QUEST-08: the picture the check's copy gives every Ref entry, served as a placeholder square */
@@ -14,7 +14,9 @@ const CHECK_ICON_PX = 64;
 
 /* The row's own small icon. An opened entry draws the same picture large (QUEST-18, an
  * `.actor-picture` in its body): that one is judged by checkRefPictureWidth, not as a row icon. */
-const ROW_ICON = `img[src*="/icons/${CHECK_ICON}.webp"]:not(.actor-picture)`;
+/* in the game's own image format (its assets-manifest says `webp` or `png`, ITEMS-47), so a demo
+ * game that has built pictures in png is judged as one in webp */
+export const ROW_ICON = `img[src*="/icons/${CHECK_ICON}."]:not(.actor-picture)`;
 
 /** The Ref entries with no item, which show the check's picture: [] for a pack without one. */
 export function refEntriesWithoutItem(pack) {
@@ -47,7 +49,7 @@ export async function serveCheckIcon(page, game) {
         const actors = [...(built.actors ?? []), CHECK_ACTOR];
         await route.fulfill({ json: { ...built, icons, actors } });
     });
-    await page.route(`**/local-assets/${game}/icons/${CHECK_ICON}.webp*`, r =>
+    await page.route(`**/local-assets/${game}/icons/${CHECK_ICON}.*`, r =>
         r.fulfill({ body: placeholderPng(CHECK_ICON_PX), contentType: 'image/png' }),
     );
     await page.route(`**/local-assets/${game}/${CHECK_ACTORS_FILE}*`, r =>
@@ -89,6 +91,9 @@ export async function checkRefPictureWidth(page, { game, expect, at }) {
     if (!(await page.locator('[data-panel-tab="reference"]').count())) return 0;
     await openPanel(page, 'Ref');
     await page.waitForTimeout(250);
+    /* a manual has no opened entry beside an Enemies one: its tiles open words alone (REFMAN-31). The
+     * demo games whose Ref folds hold this, and the run fails if none of them reached it */
+    if (await page.locator('.ref-bar').count()) return 0;
     await openAllSections(page);
     const foes = page.locator(
         '.actor-entry .guide-entry-head:visible, .actor-entry .actor-tile-btn:visible',
@@ -109,14 +114,8 @@ export async function checkRefPictureWidth(page, { game, expect, at }) {
     return 1;
 }
 
-/*
- * QUEST-08: a Ref entry with no item shows its own picture where an item's is drawn, before its
- * title on its row; a slot shows it in the slot. Returns how many entries showed it.
- */
-export async function checkRefIcons(page, { game, expect, withoutItem }) {
-    if (!(await page.locator('[data-panel-tab="reference"]').count())) return 0;
-    await openPanel(page, 'Ref');
-    await page.waitForTimeout(250);
+/* each of the check's row pictures on the page shown, loaded and measured */
+async function measureRowIcons(page) {
     await openAllSections(page);
     /* The pictures load lazily (GuideBits' IconImg): one far below the fold isn't fetched until
      * the page nears it, so "didn't draw" would only say where the page stood. Bring each into
@@ -130,23 +129,35 @@ export async function checkRefIcons(page, { game, expect, withoutItem }) {
         }
     });
     await page.evaluate(() => window.scrollTo(0, 0));
-    const shown = await page.$$eval(ROW_ICON, imgs =>
+    return page.$$eval(ROW_ICON, imgs =>
         imgs
             .filter(i => i.getClientRects().length > 0)
             .map(i => {
                 const r = i.getBoundingClientRect();
-                const row = i.closest('.guide-entry-head, .mm-song-title-wrap');
+                const row = i.closest('.guide-entry-head, .mm-song-title-wrap, .person-card');
                 const title = row
-                    ?.querySelector('.guide-entry-title, .mm-song-name')
+                    ?.querySelector('.guide-entry-title, .mm-song-name, .ref-note-title')
                     ?.getBoundingClientRect();
                 return {
                     loaded: i.complete && i.naturalWidth > 0 && r.width > 0 && r.height > 0,
                     beside: title
                         ? r.right <= title.left + 1 && r.bottom > title.top && r.top < title.bottom
-                        : i.closest('.mm-mask-slot') !== null,
+                        : i.closest('.mm-mask-slot, .actor-tile') !== null,
                 };
             }),
     );
+}
+
+/*
+ * QUEST-08: a Ref entry with no item shows its own picture where an item's is drawn, before its
+ * title on its row; a slot shows it in the slot, a manual's tile in the tile. Returns how many entries showed it.
+ */
+export async function checkRefIcons(page, { game, expect, withoutItem }) {
+    if (!(await page.locator('[data-panel-tab="reference"]').count())) return 0;
+    await openPanel(page, 'Ref');
+    await page.waitForTimeout(250);
+    const shown = [];
+    await forEachSubtab(page, async () => shown.push(...(await measureRowIcons(page))));
     const at = 'Ref:';
     expect(
         game,
@@ -163,7 +174,7 @@ export async function checkRefIcons(page, { game, expect, withoutItem }) {
         expect(
             game,
             s.beside,
-            `${at} entry picture ${i + 1} isn't before its title on its row, nor in a slot`,
+            `${at} entry picture ${i + 1} isn't before its title on its row, nor in a slot or tile`,
         ); /* QUEST-08 */
     });
     return shown.length > 0 ? 1 : 0;

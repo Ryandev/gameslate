@@ -9,18 +9,18 @@ import { measureCentres } from '../tools/ui-check-pad-box.mjs';
 const haveBrowser = fs.existsSync(chromium.executablePath());
 
 /** A pad whose body spans y 20 to 80 (centre 50) in a group scaled by 2; Select's centre is at `y`. */
-const page = (y: number) => `<!doctype html><body style="margin:0">
+const page = (y: number, more = '') => `<!doctype html><body style="margin:0">
 <div class="pad-board"><svg class="pad-svg" width="400" height="300">
 <g transform="translate(10 10) scale(2)">
 <path class="pad-body" d="M0 20H100V80H0Z"/>
-<g data-button="select"><rect class="pad-k-outline" x="40" y="${y - 5}" width="20" height="10"/></g>
+<g data-button="select"><rect class="pad-k-outline" x="40" y="${y - 5}" width="20" height="10"/></g>${more}
 </g></svg></div></body>`;
 
-async function centres(y: number) {
+async function centres(y: number, more = '') {
     const browser = await chromium.launch();
     try {
         const p = await browser.newPage();
-        await p.setContent(page(y));
+        await p.setContent(page(y, more));
         return await p.evaluate(measureCentres);
     } finally {
         await browser.close();
@@ -38,6 +38,13 @@ describe.skipIf(!haveBrowser)('PADREF-76: measureCentres, in a page', () => {
         const [select] = await centres(49.4);
         expect(select?.off).toBeGreaterThan(1.1);
         expect(select?.off).toBeLessThan(1.3);
+    });
+
+    it('measures against Square on a pad that has one, not the middle of the band', async () => {
+        const square =
+            '<g data-button="Square"><circle class="pad-k-outline" cx="80" cy="40" r="8"/></g>';
+        expect(await centres(40, square)).toEqual([{ id: 'select', off: 0, against: 'Square' }]);
+        expect((await centres(50, square))[0]?.off).toBeCloseTo(-20, 1);
     });
 
     it('reports nothing for a page with no body', async () => {

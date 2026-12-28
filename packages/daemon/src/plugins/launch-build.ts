@@ -1,13 +1,8 @@
 import path from 'node:path';
-import type { PluginManifest } from '@gameslate/sdk';
-import { gameFolderChoices } from '../game-folders/agreed-folders.js';
-import { readableInputs } from '../game-folders/input-folders.js';
-import { resolvedFolder } from '../game-folders/game-folders.js';
+import { buildFolder, endedOf } from './game-build.js';
 import { lastRunOf } from '../assets/build-record.js';
-import { REVIEW_FIRST } from './file-grants.js';
+import { isReviewQuestion } from './file-grants.js';
 import type { PluginControl } from './control.js';
-
-type Game = PluginManifest['games'][number];
 
 /*
  * A game's maps build by themselves when it launches (docs/specs/map.md, MAP-80..86): the PC sees
@@ -87,53 +82,49 @@ async function start(control: PluginControl, w: Watch, gameId: string): Promise<
     const owner = control.ownerOf(gameId);
     const installed = control.loadedPlugins().assets.get(gameId)?.assetCode;
     if (!owner || !installed) return;
-    if (!opts.settings.isOn(owner.id, 'assets') || opts.blocks.gameRefused(gameId)) return;
+    if (control.mapsHeld(owner.id) || control.gameBlocked(gameId)) return;
     if (control.mapsBuilt(gameId).state !== 'none') return;
     const said = (why: string) => {
         if (w.said.get(gameId) === why) return;
         w.said.set(gameId, why);
         opts.log(`[maps] not building ${gameId} on launch: ${why}`);
     };
-    if (declined(control, gameId, installed.sha256, said)) return;
-    const files = control.filesProblem(owner);
+    if (declined(control, { gameId, pluginId: owner.id }, installed.sha256, said)) return;
+    const files = control.filesProblem(owner, gameId);
     /* not agreed yet: nothing is read, and the Map asks (MAP-82) */
-    if (files === REVIEW_FIRST) return;
+    if (files !== null && isReviewQuestion(files)) return;
     if (files !== null) return said(files);
     await opts.refreshFolders();
     /* blocked while the folders were looked up (MAP-83) */
-    if (opts.blocks.gameRefused(gameId)) return;
+    if (control.gameBlocked(gameId)) return;
     const game = owner.games.find(g => g.id === gameId);
     if (!game) return;
-    const folder = buildFolder(control, game, owner.id);
+    const folder = buildFolder(control, game, {
+        pluginId: owner.id,
+        pc: opts.gameFolders(),
+        paired: false,
+    });
     if (folder === undefined) return said('no folder to build from');
     const refused = control.startJob(gameId, folder, 'launch');
     if (refused !== null) said(refused);
-}
-
-/* the first offered folder that builds all of the game's maps, is not blocked and holds files */
-function buildFolder(control: PluginControl, game: Game, pluginId: string): string | undefined {
-    const { opts } = control;
-    const pc = opts.gameFolders();
-    return gameFolderChoices(game, pc, { pluginId, paired: false }).sources.find(s => {
-        const location = game.inputs.find(i => i.folders.includes(s.folder));
-        /* a source that builds only some of the maps (an N64 ROM "for icons") builds none of
-         * the rest, and would record the game as built (MAP-88) */
-        if (!location || location.partial === true) return false;
-        if (opts.blocks.folderProblem(s.folder, f => resolvedFolder(f, pc)) !== null) return false;
-        const readable = readableInputs(s.folder, location, pc);
-        return typeof readable !== 'string' && readable.inputs.length > 0;
-    })?.folder;
 }
 
 /* A cancel or a failure of this very asset code is the player's no, kept on disk: only a run cut
  * short, or a new asset code, builds again by itself (MAP-81, MAP-85) */
 function declined(
     control: PluginControl,
-    gameId: string,
+    game: { gameId: string; pluginId: string },
     sha256: string,
     said: (why: string) => void,
 ): boolean {
-    if (control.outcomeUnkept(gameId, sha256)) return true;
+    const { gameId } = game;
+    /* the player's Not now to this very game keeps it (FIRSTRUN-12, 14); another game of the plugin
+     * asked or said yes to changes nothing here */
+    if (control.opts.buildQuestion?.isDeclined(gameId, game.pluginId)) {
+        said('the player said Not now');
+        return true;
+    }
+    if (endedOf(control, gameId, sha256) !== null) return true;
     const last = lastRunOf(path.join(control.opts.localAssetsDir, gameId));
     /* a run of another process (`extract-assets` in a terminal) is on: two would write one folder
      * (MAP-106); said, since a reused pid holds a build back the same way */

@@ -19,11 +19,13 @@ Read before you shade a map's ground by height, relative to the player.
     walls that run down a hill.
   - Mark the flat drawing's fills **and its outlines** `ground: true`, and its wall lines
     `walls: true`: they are what an older app, or a device without WebGL, still shows.
-  - Draw one quiet outline before the first marked layer, in an ink the app keeps for fills
-    (`#13263e`, a room's): it goes under the ground and keeps the darkest ground apart from the page.
-    In any other ink Hybrid takes it for a line and draws it at every height (MAP-240), so a temple
-    shows every storey's edges at once (Zelda, 2026-12-25). Take it from the triangles' own edges; a
-    grid's outline is a staircase that doesn't match the smooth ground.
+  - Draw one quiet outline before the first marked layer, in a fill's ink (`#13263e`, a room's),
+    or Hybrid draws it at every height (MAP-240): any other ink reads as a line, so a temple shows
+    every storey's edges at once (Zelda, 2026-12-25). It goes under the ground and keeps the
+    darkest ground apart from the page. Take it from the triangles' own edges; a grid's outline is
+    a staircase that doesn't match the smooth ground. Test the drawing with the sdk's
+    `strokesAtEveryHeight(drawing)`, which lists the layers Hybrid would draw at every height
+    (expect none).
   - A line marked `walls: true` promises that the heights file holds it: the app draws the file's
     walls in its place, so one missing there is lost. Test that each is in both (floors under water,
     left out of the shaded ground, are easily left out of its lines too).

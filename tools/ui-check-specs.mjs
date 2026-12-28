@@ -9,7 +9,14 @@ import { checkNetworkSwitch } from './ui-check-network.mjs';
 import { checkNoAiNote } from './ui-check-chat.mjs';
 import { luminance } from './css-colour.mjs';
 import { detailSqueezed } from './ui-check-missions.mjs';
-import { forEachSubtab, openPanel, panelTabs } from './ui-check-nav.mjs';
+import {
+    forEachSubtab,
+    openFolds,
+    openPanel,
+    openSettingsHome,
+    openPluginsList,
+    panelTabs,
+} from './ui-check-nav.mjs';
 import { checkBar } from './ui-check-bar.mjs';
 import { checkGuides } from './ui-check-guides.mjs';
 import { checkLayout } from './ui-check-layout.mjs';
@@ -30,9 +37,7 @@ const TOUCH_PX = 44;
 
 /** Opens every closed section on the page shown, so its whole content is measured. */
 async function openAllSections(page) {
-    const closed = page.locator('.ref-acc-head[aria-expanded="false"]:visible');
-    for (let guard = 0; guard < 60 && (await closed.count()) > 0; guard++)
-        await closed.first().click();
+    await openFolds(page);
     await page.waitForTimeout(200);
 }
 
@@ -76,7 +81,8 @@ function measureTouch() {
     )) {
         /* map pins keep their drawn size: close ones group into a "zoom in" cluster instead */
         if (!el.getClientRects().length || el.closest('.map-landmark, .map-cluster')) continue;
-        el.scrollIntoView({ block: 'center', inline: 'center' });
+        /* at once: a manual's bar glides, and a probe mid-glide lands on another entry */
+        el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
         /* A stretched link (an absolute ::after over its row, SETTINGS-53's credits) is touched
          * over the row: probe around the row's centre, not the text's. */
         const after = window.getComputedStyle(el, '::after');
@@ -117,6 +123,19 @@ function measureMono(shown) {
         .map(el => el.textContent.trim().slice(0, 40));
 }
 
+/** Why a picked button is not marked as THEME-04 wants, or null. The open Settings cog is the one
+ * exception: it keeps Settings' own red whatever the game (SETTINGS-171), so it is held to that. */
+export function pickedMissed(s) {
+    if (s.cog) {
+        return s.ownRed && !s.green
+            ? null
+            : `"${s.name}" is the open Settings cog and is not in Settings' own red`;
+    }
+    return s.accent && !s.green
+        ? null
+        : `"${s.name}" is picked without the selection colours${s.green ? ' (green)' : ''}`;
+}
+
 /** What's picked or current, and whether it's in the selection colours or the green (THEME-04). */
 function measurePicked(shown) {
     const rgb = v => {
@@ -133,20 +152,40 @@ function measurePicked(shown) {
     );
     const picked =
         '[aria-current="page"], [aria-selected="true"], [aria-pressed="true"], .active, .is-selected';
-    return shown
-        .filter(el => el.matches(picked))
-        .map(el => {
-            const s = window.getComputedStyle(el);
-            const paints = [s.color, s.backgroundColor, s.borderTopColor, s.outlineColor];
-            return {
-                name: (el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 30),
-                accent:
-                    paints.includes(accent) ||
-                    paints.includes(active) ||
-                    s.boxShadow.includes(accent),
-                green: paints.includes(green),
-            };
-        });
+    /* on a manual's paper a picked one takes the paper's colours, not the accent (REFMAN-38): it
+     * must still stand out from the ones beside it that aren't picked */
+    const fill = el => window.getComputedStyle(el).backgroundColor;
+    const standsOut = el => {
+        const others = [...el.parentElement.children].filter(
+            o => o.tagName === el.tagName && !o.matches(picked),
+        );
+        return others.length > 0 && others.every(o => fill(o) !== fill(el));
+    };
+    return (
+        shown
+            /* the last breadcrumb says where you are (aria-current), it is not a choice made (SETTINGS-157) */
+            .filter(el => el.matches(picked) && !el.closest('.settings-crumbs'))
+            .map(el => {
+                const s = window.getComputedStyle(el);
+                const paints = [s.color, s.backgroundColor, s.borderTopColor, s.outlineColor];
+                /* a manual's bar underlines the page shown (REFMAN-20) */
+                if (parseFloat(s.borderBottomWidth) > 0) paints.push(s.borderBottomColor);
+                /* the open Settings cog keeps Settings' own red whatever the game (SETTINGS-171): it
+                 * is held to that red (--brand-red, panels/settings-shell.css), not to the accent */
+                const cog = el.matches('.fm-topbar-cog');
+                return {
+                    name: (el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 30),
+                    cog,
+                    ownRed: paints.includes('rgb(200, 62, 43)'),
+                    accent:
+                        (el.closest('.ref-page') !== null && standsOut(el)) ||
+                        paints.includes(accent) ||
+                        paints.includes(active) ||
+                        s.boxShadow.includes(accent),
+                    green: paints.includes(green),
+                };
+            })
+    );
 }
 
 /** The "not tracked" labels left in words, and each unknown mark's size, ink and dimming, against
@@ -320,12 +359,10 @@ function checkDrawing(m, { game, label, at, expect }) {
     /* THEME-06 */
     for (const text of m.mono) expect(game, MONO_OK.test(text), `${at} "${text}" is in monospace`);
     /* THEME-04, MAP-03: what's picked is marked in the accent, never in the theme's green */
-    for (const s of m.picked)
-        expect(
-            game,
-            s.accent && !s.green,
-            `${at} "${s.name}" is picked without the selection colours${s.green ? ' (green)' : ''}`,
-        );
+    for (const s of m.picked) {
+        const missed = pickedMissed(s);
+        expect(game, missed === null, `${at} ${missed}`);
+    }
     /* ITEMS-30: not tracked is the unknown mark, never the words, and the mark says its name */
     for (const text of m.untracked.words)
         expect(game, false, `${at} "${text}" says not tracked in words, not with the unknown mark`);
@@ -367,7 +404,7 @@ async function checkPage(page, { game, label, expect, where = label }) {
     await checkRebuildStrip(page, { game, at, expect });
 }
 
-/* A page with sub-tabs (Missions' Main and Side Quests) is checked on each (forEachSubtab). */
+/* A page with sub-tabs (Missions' Main and Side Quests, a manual's pages) is checked on each (forEachSubtab). */
 function checkEachSubtab(page, game, label, expect) {
     return forEachSubtab(page, name =>
         checkPage(page, { game, label, expect, where: name ? `${label} (${name})` : undefined }),
@@ -382,7 +419,7 @@ export async function checkSpecs(page, game, expect) {
         await checkEachSubtab(page, game, label, expect);
         if (label === 'Chat') await checkNoAiNote(page, game, expect);
     }
-    await page.locator('[data-panel-tab="settings"]').first().click();
+    await openSettingsHome(page);
     await checkPage(page, { game, label: 'Settings', expect });
     await checkSettingsLevels(page, game, expect);
     await checkQrButton(page, game, expect);
@@ -415,34 +452,31 @@ async function checkDark(page, game, expect) {
     expect(game, s.frame === 'page', `the page frame is "${s.frame}", not the default page`);
 }
 
-/** SETTINGS-02: two levels: sections titled on the gold, items on dark cards, no sub-pages. */
+/** SETTINGS-157: Settings opens at a list of pages; a page (Plugins) shows alone, its items on dark cards. */
 async function checkSettingsLevels(page, game, expect) {
-    const s = await page.evaluate(() => {
-        const clear = c => c === 'rgba(0, 0, 0, 0)' || c === 'transparent';
-        return {
-            nested: document.querySelectorAll('.settings-card .settings-card').length,
-            heads: [...document.querySelectorAll('.settings-card > .ref-acc-head')].map(h =>
-                clear(window.getComputedStyle(h).backgroundColor),
-            ),
-            items: [...document.querySelectorAll('.settings-card .plugin-block')].map(
-                el => window.getComputedStyle(el).backgroundColor,
-            ),
-        };
-    });
-    expect(game, s.nested === 0, 'a Settings section holds another section');
     expect(
         game,
-        s.heads.length > 0 && s.heads.every(Boolean),
-        'a section title sits on its own panel, not the gold',
+        (await page.locator('.settings-row').count()) >= 9,
+        'Settings does not open at its list of pages',
     );
+    await openPluginsList(page);
+    const s = await page.evaluate(() => ({
+        nested: document.querySelectorAll('.settings-card .settings-card').length,
+        crumbs: [...document.querySelectorAll('.settings-crumbs li')].map(li => li.textContent),
+        items: [...document.querySelectorAll('.settings-card .settings-list')].map(
+            el => window.getComputedStyle(el).backgroundColor,
+        ),
+    }));
+    expect(game, s.nested === 0, 'a Settings page holds another page');
+    expect(game, s.crumbs.join('/') === 'Settings/Plugins', `breadcrumbs read ${s.crumbs}`);
     for (const bg of s.items)
         expect(
             game,
             !bg.startsWith('rgba(0, 0, 0, 0)') && luminance(bg) < 0.1,
             `a Settings item isn't on a dark card (${bg})`,
         );
-    /* tapping a plugin opens it in place: no dialog, no new page */
-    const plugin = page.locator('.plugin-block:not([open]) > summary').first();
+    /* tapping a plugin opens its page in place: no dialog, no new window */
+    const plugin = page.locator('a.plugin-row').first();
     if (await plugin.count()) {
         await plugin.click();
         expect(

@@ -2,25 +2,32 @@
   "//": "Preset plugins built in their own repositories: yarn build fetches each release, checks its sha256 and unpacks it into dist/plugins/<id>/.",
   "plugins": [
     {
+      "id": "blasphemous",
+      "repo": "Ryandev/gameslate-blasphemous",
+      "version": "0.3.0",
+      "url": "https://github.com/Ryandev/gameslate-blasphemous/releases/download/v0.3.0/blasphemous-0.3.0.zip",
+      "sha256": "758bb773e2d830f322254a0b0de93bc4f256b00ea1e13c1dcb2ff4e3d3e57ae5"
+    },
+    {
       "id": "dreamcast",
       "repo": "Ryandev/gameslate-dreamcast",
-      "version": "0.3.1",
-      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.3.1/dreamcast-0.3.1.zip",
-      "sha256": "45c63d6f4234c7b7f748481165ead2d6abd3d985ddb07c0de6c4cb7c3adc6647"
+      "version": "0.3.2",
+      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.3.2/dreamcast-0.3.2.zip",
+      "sha256": "91f377a1de4c35202f17b85ef2d9a891764383e5fd10294dc0e6c0944c146a5b"
     },
     {
       "id": "gamecube",
       "repo": "Ryandev/gameslate-gamecube",
-      "version": "0.8.32",
-      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.32/gamecube-0.8.32.zip",
-      "sha256": "8ae136697cf26141d06e4cd3ab265cdab00db33626885d901435f199dab33b14"
+      "version": "0.8.34",
+      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.34/gamecube-0.8.34.zip",
+      "sha256": "937193e45e53dec53b9b1704882af05f5fedb9e956292edbc71dcbbadaf0d6d7"
     },
     {
       "id": "idtech1",
       "repo": "Ryandev/gameslate-idtech1",
-      "version": "0.10.20",
-      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.20/idtech1-0.10.20.zip",
-      "sha256": "c66c8c730c750e6675d4d3219696ed859aeafff3ca5999006e1d4c9edf632987"
+      "version": "0.10.21",
+      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.21/idtech1-0.10.21.zip",
+      "sha256": "e705c4fcf79f5f17f76e62a006ac32cbb550ad1ff9378084f3a8a7d9d5f1f043"
     },
     {
       "id": "n64",
@@ -32,44 +39,44 @@
     {
       "id": "perfect-dark",
       "repo": "Ryandev/gameslate-perfectdark",
-      "version": "0.5.14",
-      "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.14/perfect-dark-0.5.14.zip",
-      "sha256": "16b745d2f09570bbb4e1160c29c71a0ea117c396a5e2cbbd03593f55469ae325"
+      "version": "0.5.15",
+      "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.15/perfect-dark-0.5.15.zip",
+      "sha256": "434faa2f4804600ed79c23ce3cd8e90ba42082a67dedf94836ab42f180ecb99c"
     },
     {
       "id": "ps1",
       "repo": "Ryandev/gameslate-ps1",
-      "version": "0.4.55",
-      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.55/ps1-0.4.55.zip",
-      "sha256": "685a0b249ce15ff2a2d0d1453b184d19ff2b017ccb4a288216310949ef0b3145"
+      "version": "0.4.68",
+      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.68/ps1-0.4.68.zip",
+      "sha256": "4ee761ca4758bb347ed950470d6a11ffd07e94691492094f476cb8da212d6dd2"
     },
     {
       "id": "ps3",
       "repo": "Ryandev/gameslate-ps3",
-      "version": "0.2.21",
-      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.21/ps3-0.2.21.zip",
-      "sha256": "4dcad42f306db012d7d1e91e1e08505465cdee268c9dcaf948cf61da931cefc4"
+      "version": "0.3.2",
+      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.3.2/ps3-0.3.2.zip",
+      "sha256": "31eadbfb585104ccff2f033c177d19d70ed4cb5a5cc941046740330db8fe6461"
     },
     {
       "id": "shipofharkinian",
       "repo": "Ryandev/gameslate-shipofharkinian",
-      "version": "0.8.29",
-      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.29/shipofharkinian-0.8.29.zip",
-      "sha256": "822637e92e7cfa465d496c08241b82b54c5c0b3bbee4a1ff2421560206dcb44a"
+      "version": "0.8.44",
+      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.44/shipofharkinian-0.8.44.zip",
+      "sha256": "8b05f2572f3933515f3f597a640fb471607782fd82ed9d9659a05906571606cd"
     },
     {
       "id": "timesplitters-2",
       "repo": "Ryandev/gameslate-timesplitters2",
-      "version": "0.4.12",
-      "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.4.12/timesplitters-2-0.4.12.zip",
-      "sha256": "e9d34147ac30fb63d5b4ee721f00dcaba530c85f43f929aab288a7ca7e386b4e"
+      "version": "0.4.13",
+      "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.4.13/timesplitters-2-0.4.13.zip",
+      "sha256": "4025046abcb108166920a317fab5986d7869bd2d7ad9d800761ca64e0785c3d6"
     },
     {
       "id": "xbox360",
       "repo": "Ryandev/gameslate-xbox360",
-      "version": "0.2.27",
-      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.27/xbox360-0.2.27.zip",
-      "sha256": "dcef83f2c43f02ac657ce15972bd442c32f06a8eda268a1dec29a57c2982acc9"
+      "version": "0.3.0",
+      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.3.0/xbox360-0.3.0.zip",
+      "sha256": "05edcaa4e04bb5d3b07faba9bd762d729f9d2d4ee83e13ec096def3bf4465676"
     }
   ]
 }

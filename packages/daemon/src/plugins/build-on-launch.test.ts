@@ -1,3 +1,4 @@
+import { builderCount } from '../assets/builder-worker.js';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -8,11 +9,11 @@ import { guardNotNull } from '@gameslate/sdk';
 import type { AssetJob, JobResult } from '../assets/job.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
+import { folderAlias, RunningFolders } from '../game-folders/running-folders.js';
 import { ASSET_CODE, grantsFor, loaded } from '../testing/plugin-control.js';
 import { PluginControl } from './control.js';
 import { buildOnLaunch } from './launch-build.js';
 import { FileGrants } from './file-grants.js';
-import { PluginSettings } from './settings.js';
 
 /* A game's maps build by themselves when it launches, once the player has agreed (MAP-80..84). */
 
@@ -63,6 +64,8 @@ function rig(
         refreshed?: () => void;
         /* where the player is now, for a game being read */
         live?: string;
+        /* a folder outside the manifest's that the player agreed to for the game */
+        agreedFolder?: string;
     } = {},
 ) {
     const configDir = path.join(home, '.config');
@@ -72,6 +75,8 @@ function rig(
     const ends: Array<() => void> = [];
     /* the places the running build was told of (MAP-332) */
     const entered: Array<string | null> = [];
+    /* how often the running build was told its game quit (MAP-480) */
+    const hurries: boolean[] = [];
     const world = loaded();
     const game = world.plugins[0]?.manifest.games[0];
     if (game && opts.inputs) game.inputs = opts.inputs as typeof game.inputs;
@@ -79,8 +84,21 @@ function rig(
         world.plugins[0]?.manifest.games.push({ ...game, id: 'h' });
         world.assets.set('h', world.assets.get('g') as never);
     }
+    if (opts.agreedFolder !== undefined) {
+        fs.mkdirSync(configDir, { recursive: true });
+        fs.writeFileSync(
+            path.join(configDir, 'game-folders.json'),
+            JSON.stringify({ agreed: { 'demo/g': [opts.agreedFolder] }, declined: {} }),
+        );
+    }
+    const running = new RunningFolders(
+        configDir,
+        () => {},
+        () => ({ exePath: () => '/nowhere/none', environment: () => '' }),
+    );
     let refreshes = 0;
     const control = new PluginControl({
+        buildsWithoutDesk: true,
         loaded: world,
         fileGrants:
             opts.agreed === false
@@ -94,10 +112,14 @@ function rig(
             const done = opts.hold
                 ? new Promise<JobResult>(resolve => ends.push(() => resolve(result)))
                 : Promise.resolve(result);
-            return { done, cancel: () => {}, enterPlace: place => entered.push(place) };
+            return {
+                done,
+                cancel: () => {},
+                enterPlace: place => entered.push(place),
+                hurry: () => void hurries.push(job.gentle === true),
+            };
         },
         downloads: { fileFor: () => Promise.reject(new Error('no downloads')) },
-        settings: new PluginSettings(configDir),
         blocks: new ReadingBlocks(configDir, () => {}),
         reading: () => ({ records: [], activeGame: null }),
         coreVersion: '2.0.0',
@@ -107,14 +129,14 @@ function rig(
         onLiveSources: () => {},
         onAssetsUpdated: () => {},
         log: line => lines.push(line),
-        gameFolders: () => gameFolderRoots(home, () => {}),
+        gameFolders: () => gameFolderRoots(home, () => {}, undefined, running),
         refreshFolders: () => {
             refreshes++;
             opts.refreshed?.();
             return Promise.resolve();
         },
     });
-    return { control, lines, starts, specs, ends, entered, refreshes: () => refreshes };
+    return { control, lines, starts, specs, ends, entered, hurries, refreshes: () => refreshes };
 }
 
 describe('building a game by itself when it launches', () => {
@@ -157,7 +179,7 @@ describe('building a game by itself when it launches', () => {
         await settle();
         expect(control.currentJob()).toBeNull();
         expect(starts).toEqual([]);
-        expect(lines).toEqual([]);
+        expect(lines.filter(l => !l.startsWith('[permissions]'))).toEqual([]);
     });
 
     it('MAP-82: once the files are allowed the next sight of the game builds', async () => {
@@ -175,7 +197,9 @@ describe('building a game by itself when it launches', () => {
         control.setFeature('demo', 'assets', false);
         await buildOnLaunch(control, 'g');
         expect(control.currentJob()).toBeNull();
-        expect(lines).toEqual([]);
+        /* the old maps switch off stands as a hold (SETTINGS-286): nothing is started, and the
+         * launch says nothing, as it does for any held plugin */
+        expect(lines.filter(l => !l.startsWith('[permissions]'))).toEqual([]);
     });
 
     it('MAP-83: a blocked game or a blocked folder starts nothing', async () => {
@@ -192,7 +216,7 @@ describe('building a game by itself when it launches', () => {
         expect(holder.rig.control.currentJob()).toBeNull();
         expect(holder.rig.starts).toEqual([]);
         /* stopped by its own check, not refused by the start: nothing is logged */
-        expect(holder.rig.lines).toEqual([]);
+        expect(holder.rig.lines.filter(l => !l.startsWith('[permissions]'))).toEqual([]);
         expect(holder.rig.control.startJob('g', '~/Games/g')).toMatch(/blocked/);
     });
 
@@ -208,6 +232,50 @@ describe('building a game by itself when it launches', () => {
         await buildOnLaunch(all.control, 'g');
         expect(all.control.currentJob()).toBeNull();
         expect(all.lines.join('\n')).toMatch(/no folder to build from/);
+    });
+
+    describe('GAMEDIR-08: a folder the player agreed to', () => {
+        let dir = '';
+        beforeEach(() => {
+            dir = path.join(fs.realpathSync(home), 'Apps', 'game');
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(path.join(dir, 'g.bin'), 'x');
+            /* only the agreed folder has the game */
+            fs.rmSync(path.join(home, 'Games', 'g', 'g.bin'));
+        });
+        const inputs = (partial = false) => [
+            {
+                label: 'Copy',
+                folders: ['~/Games/g'],
+                files: ['*.bin'],
+                ...(partial && { partial }),
+            },
+        ];
+
+        it('is built from when the game starts', async () => {
+            const { control, starts, lines } = rig({ agreedFolder: dir, inputs: inputs() });
+            await buildOnLaunch(control, 'g');
+            await settle();
+            expect(lines.filter(l => !l.startsWith('[permissions]'))).toEqual([]);
+            expect(starts).toEqual([dir]);
+            expect(control.currentJob()?.folder).toBe(folderAlias(dir));
+        });
+
+        it('is not built from while it is blocked, once its files are gone, or when it is for some of the maps', async () => {
+            const blocked = rig({ agreedFolder: dir, inputs: inputs() });
+            blocked.control.setFolderBlocked(folderAlias(dir), true);
+            await buildOnLaunch(blocked.control, 'g');
+            const partial = rig({ agreedFolder: dir, inputs: inputs(true) });
+            await buildOnLaunch(partial.control, 'g');
+            fs.rmSync(path.join(dir, 'g.bin'));
+            const gone = rig({ agreedFolder: dir, inputs: inputs() });
+            await buildOnLaunch(gone.control, 'g');
+            await settle();
+            for (const r of [blocked, partial, gone]) {
+                expect(r.starts).toEqual([]);
+                expect(r.lines.join('\n')).toMatch(/no folder to build from/);
+            }
+        });
     });
 
     it('MAP-81: a build that failed is not started again when the game is seen again', async () => {
@@ -445,7 +513,7 @@ describe('building a game by itself when it launches', () => {
             await buildOnLaunch(control, 'g');
         }
         expect(refreshes()).toBe(before);
-        expect(lines).toEqual([]);
+        expect(lines.filter(l => !l.startsWith('[permissions]'))).toEqual([]);
         expect(control.currentJob()?.gameId).toBe('g');
         ends[0]?.();
         await settle();
@@ -505,5 +573,47 @@ describe('the player entering a place while a build runs', () => {
         await settle();
         control.placeEntered('g', 'after');
         expect(entered).toEqual(['temple', 'town']);
+    });
+});
+
+describe('the game a gentle build is for quitting', () => {
+    it("MAP-480: the build is told, and reads as an ordinary one; another game's quit, or one after it ended, tells nothing", async () => {
+        const { control, hurries, ends } = rig({ hold: true });
+        control.gameStopped('g');
+        await buildOnLaunch(control, 'g');
+        await settle();
+        await settle();
+        expect(control.currentJob()).toMatchObject({ gentle: true });
+        control.gameStopped('h');
+        expect(hurries).toEqual([]);
+        control.gameStopped('g');
+        expect(hurries).toEqual([true]);
+        expect(control.currentJob()).toMatchObject({ gentle: false, resting: false });
+        control.gameStopped('g');
+        expect(hurries).toEqual([true]);
+        for (const end of ends) end();
+        await settle();
+        control.gameStopped('g');
+        expect(hurries).toEqual([true]);
+    });
+
+    it("MAP-480: a build that is not gentle (the player's press before the game) is told nothing", async () => {
+        const { control, hurries } = rig({ hold: true });
+        expect(control.startJob('g', '~/Games/g')).toBeNull();
+        await settle();
+        control.gameStopped('g');
+        expect(hurries).toEqual([]);
+    });
+
+    it('MAP-481: a game that quits while the worker is not yet started gets an ordinary build', async () => {
+        const { control, specs } = rig({ hold: true, live: 'somewhere' });
+        expect(control.startJob('g', '~/Games/g')).toBeNull();
+        control.gameStopped('g');
+        await settle();
+        await settle();
+        expect(specs[0]?.gentle).toBeFalsy();
+        /* every builder thread, and the cog reads an ordinary build */
+        expect(builderCount(specs[0]?.gentle === true)).toBe(builderCount(false));
+        expect(control.currentJob()?.gentle).toBe(false);
     });
 });

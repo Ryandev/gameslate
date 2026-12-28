@@ -58,7 +58,8 @@
   a game as being played when it isn't. _(the maintainer, 2026-12-06; the screen it sits on is
   SHELL-23, which replaces 2026-12-06's keeping the last game's state readable)_
 - **SHELL-23** With no game live the app uses the default (stock) theme, never the last game's
-  skin, logo, tab icons or tab names, and the body shows only the current message (SHELL-25):
+  skin, logo, tab icons or tab names, and the body shows only the current message (SHELL-25)
+  and the next steps (SHELL-57):
   none of the last game's pages, state or pack problems. The core keeps no game's state across
   visits (only its id, for "Last played"). _(the maintainer, 2026-12-19, #74: "the app uses the
   default (stock) theme, not the last game's skin", "the body shows only the current message";
@@ -107,9 +108,36 @@
   `state:patch` and `heartbeat`: the daemon sends those once, so the page would stay wrong), or the
   third rejected message of the page's life arrives (non-JSON, unknown types and patches count
   towards that), the page says "This page doesn't understand the PC's GameSlate (updated?).
-  Reload the page." until it is reloaded, and the link no longer shows as connected. It never
-  reloads itself (`gaming-pc.md`: no reload bar, decided 2026-12-12), and one stray patch,
-  heartbeat, non-JSON or unknown message alone shows nothing. _(#30, 2026-12-18)_
+  Reload the page." until it is reloaded, and the link no longer shows as connected. This message
+  itself never reloads the page (no bar and no button to press: the page only becomes the new one
+  as SHELL-62 to SHELL-68 say), and one stray patch, heartbeat, non-JSON or unknown message alone
+  shows nothing. _(#30, 2026-12-18; the reload clause replaced 2026-12-27, #825)_
+- **SHELL-62** A page that comes back from the background (it becomes visible again) asks the PC
+  which web app it serves now, and reloads itself once if that isn't the one it runs. There is
+  no bar and nothing to press. This replaces the 2026-12-12 decision that a page never reloads
+  by itself. _(the maintainer, 2026-12-27, #825: "why can we not detect a new version on window
+  being active again (from background) and reload the page if there is a new version?")_
+- **SHELL-63** A page that stays in front (left open beside the TV) does the same when its link
+  to the PC comes back after it dropped, which is what an install of GameSlate on the PC does
+  (it restarts). The first connection of a page asks nothing. _(#825)_
+- **SHELL-64** The reloaded page opens where it was: on the same tab, on Settings if it was
+  open, and on the same place and floor of the Map when the Map was showing a place the player
+  isn't in (Show on map). _(#825)_
+- **SHELL-65** The page never takes away something half done: while text is typed and not sent
+  or saved (the chat's box, a field being edited, a map note still open) or a chat answer is arriving, it waits, and
+  reloads when that is finished. _(#825)_
+- **SHELL-66** It can't loop: a tab reloads at most once to get from the web app it runs to the
+  one the PC serves (it remembers that move), so a different one, or the PC going back to an
+  earlier one, reloads again. When the PC
+  can't be asked, or its answer isn't one, nothing happens. _(#825)_
+- **SHELL-67** What is compared is the web app itself, not GameSlate's version number, since a
+  deploy to the PC changes the app and not the number: the PC answers `GET /api/app-build` with
+  the built page's own file names (`{ build }`, the `/assets/` files of its `index.html`, sorted),
+  and the page reads its own from the document it loaded. Nothing of the player is in the
+  answer. A page with no built files of its own (the dev server) never reloads. _(#825)_
+- **SHELL-68** The demo page, and a page that already runs the app the PC serves, never reload
+  themselves.
+  _(#825)_
 - **SHELL-28** A game's state is the player's progress only once its run has reached play. A run
   goes from the first state the PC reads of the game (it started, or GameSlate attached to it) to
   the game stopping. It reaches play at its first state in a stage (phase `in_stage`); after that,
@@ -195,12 +223,12 @@
   and the build id with nothing running off the side, the link and the build id's row at least 44 px
   tall to touch, in readable colours. _(#317; held by `tools/ui-check-unsupported-version.mjs`)_
 - **SHELL-42** The UI checks' `openPanel` returns only once the tab it clicked is the current one
-  (`aria-current="page"`), and throws "<name> tab didn't open" when that doesn't happen within 30 s, the message
+  (`aria-current="page"`), and throws "<name> tab didn't open" when that doesn't happen within its deadline, the message
   also naming the current tab (or none), the tabs shown and whether the pack had loaded
-  (`Inventory tab didn't open (current tab: map; tabs shown: map, inventory; pack loaded: yes)`),
+  (`Inventory tab didn't open (current tab: map; tabs shown: map, inventory; tab live: yes; pack loaded: yes)`),
   with the wait's error as its cause, so a check never measures the Map where Inventory should be. A
-  click that doesn't take (a bar redrawn under it, a tab not yet live) is made again inside the same
-  30 s, never after a fixed pause, and said on the console.
+  click that doesn't take (a bar redrawn under it) is made again inside the same deadline, only
+  once the tab is live again (DEMO-64), never after a fixed pause, and said on the console.
   _(#169; held by `tests/ui-check-nav.test.ts`)_
 - **SHELL-43** A plugin's `reason` for an executable it can't read is cleaned by the core before
   anything holds it: white space made one space, control, bidirectional and zero-width characters
@@ -222,8 +250,8 @@
   as MAP-101, not a second one). _(#535, the maintainer, 2026-12-25: "a dismissable
   toast/notification, telling the user that they need to rebuild the maps"; as a strip in the
   page flow, 2026-12-25: "covering buttons isn't acceptable, on any page")_
-- **SHELL-54** The strip goes while a build of the game is under way (the progress toast takes
-  its place, MAP-53) and once the maps are current; it never starts a build.
+- **SHELL-54** The strip goes while a build of the game is under way (the cog's bar and Settings' row
+  take its place, MAP-53) and once the maps are current; it never starts a build.
 - **SHELL-55** A dismissed strip stays dismissed for that game and that installed plugin version,
   on this device, a reload included (`gameslate.rebuildDismissed.<game>`); another game's is
   unaffected, and a plugin update that needs a rebuild shows it again. The quiet line (MAP-101)
@@ -233,3 +261,30 @@
   Settings shows it again while the maps are still older and it was not dismissed; opening
   Settings is not a dismissal (SHELL-55 holds), and on every other page it shows as SHELL-53
   says. _(the maintainer, 2026-12-25)_
+- **SHELL-58** On a PC that says it is Windows and whose core list holds a Windows game
+  (`/api/network`: `pcOs` and `windowsGames`, read by one hook), the no-game line says "No game
+  streaming. Start a game GameSlate supports. The first time, it asks to read it." and the first step
+  "On your PC, start a game GameSlate supports. The first time, it asks to read it." (", such as
+  <last played>" after "supports"). A Windows PC whose list is empty, any other system, a PC that
+  has not answered: both keep the words of SHELL-25 and SHELL-57, since "start a game and it asks"
+  is true only for a listed game, and an unknown PC is never taken for Windows. _(#741 item 1; the
+  lead's review)_
+- **SHELL-59** The page asks the PC what it is each time the link goes live, not once, so a page that
+  opened before the PC came up is not left on the old words. _(the lead's review of #741)_
+- **SHELL-60** While a game is running that the first-time question or its waiting line is about
+  (SETTINGS-175), the no-game line and the steps are not drawn: they would say there is no game.
+  _(the lead's review of #741)_
+- **SHELL-61** Only the first-time question and the waiting line hold the no-game words back
+  (SHELL-60): a plugin update's question can wait with no game running, and the page's body is
+  not left empty until it is answered. _(the lead's review of #748, #764)_
+- **SHELL-69** A text button a question holds back for its quiet time (SETTINGS-176, FIRSTRUN-10:
+  "Not now", "Never", and the like) looks off while it is: dimmed and with no pointer, as the
+  filled buttons beside it are, so a tap in that moment reads as waited on and not as ignored.
+  _(the lead's review of #748, #764)_
+- **SHELL-57** With no game live (and no known game in an unchecked version to say, SHELL-32), the
+  page's body under the banner's message is not empty: "Nothing to show yet" and three short
+  steps: "On your PC, start a game through GameSlate" (", such as <last played>" where there is
+  one, drawn as text), "Keep this page open: it switches to the game by itself.", and "The Map
+  then shows where you are, with the other pages beside it." No link, button or step beyond
+  these, except the Connect card on the PC's own page (FIRSTRUN-01), which the checks count apart
+  and allow once; a live game and Settings have none of it. _(#707)_

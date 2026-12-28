@@ -50,6 +50,41 @@ describe('PlayerStore', () => {
         expect(warn.mock.calls.flat().join('\n')).toContain('over-cap');
     });
 
+    it("NETWORK-41: a game's notes over 500 are cut to the newest 500 with a copy kept, and exactly 500 stay whole", () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        fresh();
+        const note = (i: number) => ({
+            id: `n${i}`,
+            locationId: 'town',
+            layerId: 'l0',
+            u: 0.5,
+            v: 0.5,
+            world: [0, 0, 0],
+            label: 'Note',
+            createdAt: 0,
+        });
+        const file = path.join(dir, 'custom-pins.json');
+        const exact = JSON.stringify({ g: Array.from({ length: 500 }, (_, i) => note(i)) });
+        fs.writeFileSync(file, exact);
+        expect(new PlayerStore(dir).customPins.g).toHaveLength(500);
+        expect(fs.existsSync(`${file}.over-cap`)).toBe(false);
+        const over = JSON.stringify({ g: Array.from({ length: 501 }, (_, i) => note(i)) });
+        fs.writeFileSync(file, over);
+        const cut = new PlayerStore(dir).customPins.g ?? [];
+        expect(cut).toHaveLength(500);
+        expect(cut[0]?.id).toBe('n1');
+        expect(fs.readFileSync(`${file}.over-cap`, 'utf8')).toBe(over);
+    });
+
+    it('NETWORK-40: a file holding an empty list for a game is read without making an .over-cap copy', () => {
+        fresh();
+        const file = path.join(dir, 'completed-pins.json');
+        fs.writeFileSync(file, JSON.stringify({ a: ['k1'], g: [] }));
+        const reread = new PlayerStore(dir);
+        expect(reread.completedPins).toEqual({ a: ['k1'] });
+        expect(fs.existsSync(`${file}.over-cap`)).toBe(false);
+    });
+
     it('NETWORK-40: marks a write left exactly at the limit come back whole after a restart, with no copy beside the file', () => {
         const store = fresh();
         const limit = PIN_LIMITS.completedChars;

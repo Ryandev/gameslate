@@ -19,7 +19,10 @@ import {
     type NetcmdSettings,
 } from './netcmd-attach.js';
 import type { ProblemLog } from '../problems/problem-log.js';
-import { ProcessAttach, osEmulators, runProcessAttach } from './process-attach.js';
+import { osPrograms } from './program-access.js';
+import { ProgramAttach } from './program-attach.js';
+import { ProcessAttach, osEmulators, runProcessAttach, type DiscAnswer } from './process-attach.js';
+import type { WindowsProgram } from './windows-programs.js';
 import type { GameSlateDaemon } from '../server.js';
 
 /*
@@ -48,6 +51,8 @@ export interface ReaderDeps {
     /** this PC's game folders, as the folder rule judges them */
     pc: () => PcGameFolders;
     now?: () => number;
+    /** the PC games to read (the developer build's own list); absent, the core's */
+    programs?: readonly WindowsProgram[];
 }
 
 /** What the daemon's own readers use: the loaded plugins' games and this PC's game folders for
@@ -55,7 +60,7 @@ export interface ReaderDeps {
 export function ownReaderDeps({
     control,
     ...rest
-}: Pick<ReaderDeps, 'hashes' | 'problems' | 'log'> & {
+}: Pick<ReaderDeps, 'hashes' | 'problems' | 'log' | 'programs'> & {
     control: () => { manifests(): ReadonlyArray<{ manifest: PluginManifest }> };
 }): ReaderDeps {
     /* the disc search judges the folders every DISC_SEARCH_MS: a folder left out is said when
@@ -81,7 +86,7 @@ export function ownReaderDeps({
 /** The disc the Windows reader reads, and its status for the screens (null while it can't say
  * yet: no plugins loaded). */
 export interface DiscSource {
-    disc(): { path: string } | { notice: string };
+    disc(): DiscAnswer;
     status(): DiscStatus | null;
     setPlugins(sources: readonly PinnedSource[]): void;
 }
@@ -103,6 +108,21 @@ export function namedDiscSource(named: NonNullable<ReturnType<typeof namedDisc>>
         status,
         setPlugins: () => {},
     };
+}
+
+/* No disc and nothing found that the player has: the notice that waits for an emulator (DISC-20).
+ * A disc found but unusable, or several, is said at once (DISC-21). */
+function noDiscYet(status: DiscStatus): boolean {
+    switch (status.kind) {
+        case 'none':
+            return status.unreadable.length === 0 && status.otherVersions.length === 0;
+        case 'cant-tell':
+            return true;
+        case 'found':
+        case 'named':
+        case 'several':
+            return false;
+    }
 }
 
 /* what the disc search's reader says until the plugins have loaded */
@@ -133,7 +153,9 @@ export function searchedDiscSource(deps: ReaderDeps, search: Pick<DiscSearch, 'l
         disc: () => {
             if (plugins === null) return { notice: LOADING };
             const { track, status } = current(plugins);
-            return track === null ? { notice: discMessage(status) } : { path: track };
+            if (track !== null) return { path: track };
+            const notice = discMessage(status);
+            return noDiscYet(status) ? { notice, whenEmulatorRuns: true } : { notice };
         },
         status: () => (plugins === null ? null : current(plugins).status),
         setPlugins: sources => {
@@ -174,6 +196,26 @@ function newProcessAttach(
     };
 }
 
+/* A listed PC game's memory, read only after the player's yes for that run (docs/specs/windows-games.md):
+ * none on a system that has no such reader. */
+function newProgramAttach(daemon: GameSlateDaemon, deps: ReaderDeps, os: Os): OwnReader[] {
+    const access = osPrograms(os, () => ({ pc: deps.pc(), ownNode: process.execPath }));
+    if (access === null) return [];
+    const attach = new ProgramAttach(daemon, daemon.consent, [], {
+        access,
+        programs: deps.programs,
+        ownPid: process.pid,
+        log: deps.log,
+    });
+    daemon.onUnread(gameId => attach.unread(gameId));
+    const stop = runProcessAttach(attach, DIRECT_POLL_MS, undefined, {
+        said: "a PC game's memory",
+        label: 'PC game memory read',
+    });
+    deps.log("  Reading a listed PC game's memory, once it is allowed");
+    return [{ setPlugins: sources => attach.setPlugins(sources), stop }];
+}
+
 /** How the daemon reads the named disc's game on a system (WINMEM-12). */
 export function ownReaderFor(os: Os): 'process-memory' | 'network-commands' {
     return os.ownReader;
@@ -211,7 +253,10 @@ export function startOwnReaders(daemon: GameSlateDaemon, deps: ReaderDeps, os: O
             const discs = named
                 ? namedDiscSource(named)
                 : searchedDiscSource(deps, new DiscSearch({ platforms: PLATFORMS, log: deps.log }));
-            return [newProcessAttach(daemon, discs, deps, os)];
+            return [
+                newProcessAttach(daemon, discs, deps, os),
+                ...newProgramAttach(daemon, deps, os),
+            ];
         }
         case 'network-commands': {
             const settings = netcmdSettings(process.env);

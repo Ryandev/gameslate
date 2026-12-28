@@ -10,6 +10,7 @@ const empty = {
     known: [],
     refused: [],
     installError: null,
+    switchesProblem: null,
     foldersError: null,
     blocks: { problem: null, games: [], folders: [] },
     reading: [],
@@ -175,6 +176,45 @@ describe('usePlugins', () => {
         });
         await act(async () => {
             await expect(api().acceptFiles('p', grants)).rejects.toThrow('This plugin changed');
+        });
+    });
+
+    it('FIRSTRUN-12: a Not now is posted for the game and plugin, and every reader of the PC’s plugins on the page reads it at once, not at its next poll', async () => {
+        const calls = stubFetch({ '/api/plugins': { status: 200, body: empty } });
+        const seen: Array<PluginsApi | null> = [null, null];
+        function Probe(props: { at: 0 | 1 }) {
+            seen[props.at] = usePlugins(true, false);
+            return null;
+        }
+        render(
+            <>
+                <Probe at={0} />
+                <Probe at={1} />
+            </>,
+        );
+        await act(async () => {});
+        const reads = () => calls.filter(c => c.url === '/api/plugins').length;
+        const before = reads();
+        await act(async () => {
+            await seen[0]?.buildAnswer('oot', 'soh', true);
+        });
+        expect(calls.filter(c => c.url === '/api/build-question').map(c => c.body)).toEqual([
+            { gameId: 'oot', pluginId: 'soh', declined: true },
+        ]);
+        /* one read for the reader that made the change, and one for the other, at once */
+        expect(reads() - before).toBeGreaterThanOrEqual(3);
+    });
+
+    it("FIRSTRUN-12: a refused Not now is thrown with the PC's reason", async () => {
+        stubFetch({
+            '/api/plugins': { status: 200, body: empty },
+            '/api/build-question': { status: 400, body: { error: 'no plugin offers that game' } },
+        });
+        const { api } = await mount(true);
+        await act(async () => {
+            await expect(api().buildAnswer('x', 'soh', true)).rejects.toThrow(
+                'no plugin offers that game',
+            );
         });
     });
 

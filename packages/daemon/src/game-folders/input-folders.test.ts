@@ -63,6 +63,28 @@ describe('a * folder part (FILES-24)', () => {
     });
 });
 
+describe('a * folder part over a folder that is not there (FIRSTRUN-30)', () => {
+    it('FIRSTRUN-30: holds no subfolders when missing or no folder, and still reports any other error', () => {
+        const missing = path.join(home, 'nowhere');
+        expect(folderInputs(missing, ['*/*.gdi'])).toEqual([]);
+        touch(home, 'afile');
+        expect(folderInputs(path.join(home, 'afile'), ['*/*.gdi'])).toEqual([]);
+        const dir = path.join(home, 'content');
+        touch(dir, 'g/disc.gdi');
+        const real = fs.readdirSync;
+        const denied = vi.spyOn(fs, 'readdirSync').mockImplementation((...args) => {
+            if (String(args[0]) === dir)
+                throw Object.assign(new Error('denied'), { code: 'EACCES' });
+            return Reflect.apply(real, fs, args);
+        });
+        try {
+            expect(() => folderInputs(dir, ['*/*.gdi'])).toThrow(/EACCES/);
+        } finally {
+            denied.mockRestore();
+        }
+    });
+});
+
 describe('a disc folder named for its release (FILES-27, FILES-28)', () => {
     it('FILES-27: "Sonic Adventure (USA)/disc.gdi" and its tracks are handed over', () => {
         const dir = path.join(home, 'content');

@@ -1,5 +1,5 @@
 import type { MapLandmark, PlacedActor } from '@gameslate/sdk';
-import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
+import { findProjectWorldToMap3D, type MapView3D } from './map-projection.js';
 
 /*
  * A boss's pin (MAP-364 to MAP-366). The plugins file a boss's pin under the category `bosses`, so
@@ -45,14 +45,16 @@ export function foughtBossPins(
     const fought = new Map<string, string[]>();
     if (live.length === 0) return fought;
     const at = (w: readonly [number, number, number]) =>
-        projectWorldToMap3D(view, { x: w[0], y: w[1], z: w[2], headingDeg: 0 });
+        findProjectWorldToMap3D(view, { x: w[0], y: w[1], z: w[2], headingDeg: 0 });
     for (const lm of landmarks) {
         if (!isBossPin(lm)) continue;
         const pin = at(lm.world);
+        /* a pin behind a camera floor's camera isn't drawn (MAP-549), so it steps back for no one */
+        if (!pin) continue;
         const here = live.filter(e => {
             if (nameIsInPin(e.label, lm.label)) return true;
             const p = at([e.x, e.y, e.z]);
-            return Math.hypot(p.u - pin.u, p.v - pin.v) <= FIGHT_NEAR_UNITS;
+            return p !== undefined && Math.hypot(p.u - pin.u, p.v - pin.v) <= FIGHT_NEAR_UNITS;
         });
         if (here.length > 0)
             fought.set(

@@ -49,6 +49,9 @@ export interface LiveSocketOptions {
     onIncompatible: () => void;
     /** The daemon's first-time read prompt, as it stands now (SETTINGS-107). */
     onConsent?: (state: ConsentState) => void;
+    /** The page woke, or its link came back after it dropped: the PC may serve another web app
+     * now (SHELL-62, 63). Absent on the demo page, which has no PC (SHELL-68). */
+    onAppMayHaveChanged?: () => void;
     /** Where a rejected message is logged (default: `debug('gameslate:live')`). */
     log?: (...args: unknown[]) => void;
 }
@@ -75,6 +78,24 @@ export function webSocketTransport(url: string = socketUrl()): LiveTransport {
     socket.onclose = () => line.onclose?.();
     socket.onmessage = ev => line.onmessage?.({ data: ev.data });
     return line;
+}
+
+/** Tells the page the link dropped, and that it opened again after dropping (an install restarts
+ * the PC's GameSlate: SHELL-63); a page's first opening is not a return. */
+function linkEvents(opts: Pick<LiveSocketOptions, 'onDisconnected' | 'onAppMayHaveChanged'>) {
+    let everOpened = false;
+    let dropped = false;
+    return {
+        opened: (): void => {
+            if (dropped) opts.onAppMayHaveChanged?.();
+            dropped = false;
+            everOpened = true;
+        },
+        closed: (): void => {
+            dropped = everOpened;
+            opts.onDisconnected();
+        },
+    };
 }
 
 type Parsed =
@@ -128,13 +149,14 @@ export function openLiveSocket(opts: LiveSocketOptions): () => void {
     let reconnectTimer: number | null = null;
     let lastMessageAt = Date.now();
     let connectingSince = 0;
+    const link = linkEvents(opts);
     const sink: LiveSink = { ...opts.sink, send: payload => ws?.send(JSON.stringify(payload)) };
 
     /* once per transport: its own `onclose` and the watchdog may both report it */
     const closed = (socket: LiveTransport): void => {
         if (disposed || ws !== socket) return;
         ws = null;
-        opts.onDisconnected();
+        link.closed();
         const delay = Math.min(
             MAX_BACKOFF_MS,
             cursor.backoffMs + Math.random() * RECONNECT_JITTER_MS,
@@ -155,6 +177,7 @@ export function openLiveSocket(opts: LiveSocketOptions): () => void {
         opts.onSocket(socket);
         socket.onopen = () => {
             lastMessageAt = Date.now();
+            link.opened();
         };
         socket.onmessage = ev => {
             lastMessageAt = Date.now();
@@ -176,6 +199,8 @@ export function openLiveSocket(opts: LiveSocketOptions): () => void {
         }
     }, WATCHDOG_INTERVAL_MS);
     const onWake = (): void => {
+        /* back from the background, with its link open or not, a page may be an old app (SHELL-62) */
+        if (document.visibilityState === 'visible') opts.onAppMayHaveChanged?.();
         if (document.visibilityState !== 'visible' || ws?.readyState === TRANSPORT_OPEN) return;
         /* a wake fires `visibilitychange` and `online` together: a second socket would be left
          * open beside the first, and both count against the daemon's limits (NETWORK-21). An

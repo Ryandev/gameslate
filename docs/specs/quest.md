@@ -103,9 +103,11 @@
 - **QUEST-22** A filter's choice may be held back by a condition (an area not reached), so below
   the "Everything" spoiler setting it is not offered before then; a condition naming something the
   pack doesn't declare is reported by the pack check. (QUEST-24 holds it back.) _(#458, the maintainer, 2026-12-24: "an area not reached isn't offered")_
-- **QUEST-23** Above a Ref list of enemies that names filters, a row of chips: "All", then each
-  filter's choices, one row for each kind of filter. Choosing one narrows the list to the enemies in it;
-  choices of different kinds combine (both must hold), and "All" in a row clears that kind. The
+- **QUEST-23** Above a Ref list of enemies that names filters, a row of chips: "All" once, then
+  every filter's choices in the same row, the places first and the other kinds (Bosses) after them. One
+  chip is held at a time: a tap narrows the list to the enemies in it and lets go of the one before,
+  and "All" lists everyone. _(the maintainer, 2026-12-26: "I just want 1 'All' … just All, Enemies by
+  location, Bossess"; it was a row for each kind, which combined)_ The
   choice is kept while the page is open, not after a reload. A filter whose area starts "here"
   (`startsOnHere`) starts on the choice naming the place the player is in, when there is one. A
   There is no search box: buttons only (#523, the maintainer). When nothing is left the
@@ -136,6 +138,12 @@
 - **QUEST-47** Inventory reads the same entries: a slot's detail takes the first item guide or Ref
   entry naming its item whose `when` is not unmet, and an entry a `when` leaves out takes no
   part in it (a `when` on an item guide entry holds as on a Ref entry). _(#243)_
+- **QUEST-97** Two item guide entries may name one item when every one of them has a `when`: the
+  slot's detail takes the first whose `when` is not unmet (QUEST-47), so a randomizer's pack keeps
+  one entry for each way the item can be had. The pack check still reports "duplicate item guide
+  item id" for two entries naming one item when any of them has no `when` (none, or one with and
+  one without), and for three where one lacks it. _(#642: a randomizer player's pack hid whole
+  entries because two entries for one item were refused)_
 
 ## Filters on a Ref section written in the catalogue (#490)
 
@@ -157,14 +165,13 @@
 
 ## Filters on a phone, and a place held on its own (#523)
 
-- **QUEST-64** On a phone (600 px wide or less) each filter's choices take one line: the row
+- **QUEST-64** On a phone (600 px wide or less) the chips take one line: the row
   scrolls sideways instead of wrapping, and the choice held is scrolled into view. Tablets and
   wider screens wrap as before. Both the enemy list and a Ref section with filters. _(#523)_
-- **QUEST-65** A pick of a choice in one filter lets go of a place another filter held only
-  because it "starts here" (the player's own place, never tapped); a place the player tapped stays,
-  and the pick of "All" lets go of nothing. So tapping "Bosses" in a place with no boss lists the
-  bosses, not "Nothing matches". The enemy list and a Ref section with filters read the same
-  rule. _(#523)_
+- **QUEST-65** The place held because its filter "starts here" (the player's own place, never tapped)
+  is held only until the first tap of any chip, "All" included. So tapping "Bosses" in a place with
+  no boss lists the bosses, not "Nothing matches". The enemy list and a Ref section with filters read
+  the same rule. _(#523; one chip at a time since 2026-12-26: QUEST-23)_
 - **QUEST-66** The enemy list and a Ref section with filters draw no search box, only the chips
   (#523, the maintainer). This replaces the search the criteria QUEST-23, 24, 62 and 63 once
   named. _(#523)_
@@ -208,11 +215,40 @@
   read by touch; a "?" tile's card names nobody (QUEST-89).
 - **QUEST-92** On a wide screen (an iPad) a tile is about 130px, six or seven across, as Blasphemous
   draws its enemies; a phone stays about four across. The details follow the columns drawn.
-- **QUEST-93** The tick or ring sits with the name, never over the picture's corner; the open tile
-  is outlined strongly, over its whole height.
+- **QUEST-102** In Ref's grid of enemies a picture never touches its tile's frame: the frame keeps
+  a margin of 7% of its width on all four sides, and the picture is fitted within what is left,
+  whatever the game, the picture's shape (wide, tall, square) and the screen. The margin belongs to
+  the grid's frame, so the small picture beside an enemy's row and the picture on the map's card are
+  drawn as before. The frame is as wide as its tile and no wider (it used to stick out by its own
+  padding and border). The picture itself is drawn smaller, about 51 px instead of 58 on a phone,
+  with no minimum: an accepted consequence of the 7%. _(#790: Castlevania's Warg and Dracula looked
+  cropped; tools/ui-check-actor-tiles.mjs)_
+- **QUEST-93** The tick or ring, and the unknown mark, sit on the picture's top right corner at
+  every width, never beside the name: full size and about 8px in from the tile's top right corner
+  on a wide tile, small on a phone (QUEST-95). The name is centred on its own line; the open tile
+  is outlined strongly, over its whole height. _(Changed 2026-12-26, the maintainer: "on the
+  enemies under ipad, I want that tick in the top right of the card, like on the phone variant";
+  it was "sits with the name, never over the picture's corner".)_
 - **QUEST-94** Where "?" tiles show what is kept back, "Not met yet: N" is not said again; "Not
   tracked: N" stays, as the tiles do not tell the two apart. The one-column list keeps both.
   With a chip held the "?" tiles stay out (QUEST-63), so an unmet enemy is not marked as in "Bosses".
-- **QUEST-95** On a phone (under 700 px) the tick or ring is small and on the picture's corner, out
-  of the name's line, so an ordinary name stays whole ("Merman" with its tick on one line); on a
-  wider screen it stays beside the name (QUEST-93).
+- **QUEST-95** On a phone (under 700 px) the tick or ring is small (70%) and 6px in on the picture's
+  corner, out of the name's line, so an ordinary name stays whole ("Merman" with its tick on one
+  line); on a wider screen it is full size and 8px in (QUEST-93).
+
+## A choice that stands for several places (#523)
+
+- **QUEST-98** An actor filter's choice may name `locationIds`, several of the state's
+  `locationId`s, besides the one `locationId`; the catalogue is refused when a choice names both,
+  or an empty list. A filter that `startsOnHere` is valid when any choice names either. _(#523; sdk,
+  with the drawing of QUEST-99 in the same version)_
+- **QUEST-99** The list opens on the choice whose `locationId` or any of whose `locationIds` is
+  where the player is, and Ref draws the filter among the places as it does a one-place choice.
+  _(#523)_
+- **QUEST-100** An actor note's drop may name the catalogue item it is (`itemId`, sdk 0.47.0), so the
+  core can match it: the drop's `item` text stays what the enemy's card draws ("Crissaegrim,
+  rarely") and is never matched by name. Absent, the drop names no item. _(#766)_
+- **QUEST-101** An item entry of the guide (`itemGuide`) may carry `droppedBy`, a sentence (sdk 0.47.0): the
+  words of its "Dropped by" line while no enemy can be named (ITEMS-93). Both fields are strict
+  additions: an older core refuses the file and the pack, so a plugin using either needs the sdk that
+  has them. Neither goes to the chat or off the PC. _(#766)_

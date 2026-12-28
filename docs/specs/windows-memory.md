@@ -55,6 +55,9 @@ and 0.2 ms for 2 MB, none failed in 400.
   (`retroarch.exe`, DuckStation's `duckstation-<frontend>-x64-Release[LTCG].exe`), never
   GameSlate's own process. The running processes are listed from a Toolhelp snapshot, which
   opens none; asked to open any other executable, the reader refuses before calling Windows.
+  This reader is the emulators' only. A PC game on the core's own list is opened by its own
+  reader, after the daemon has identified it and the player has said yes (asked for the exact run, and remembered for that game's exact
+  build: `windows-games.md`, WINGAME-05, 07, 10); a name alone never opens one.
 - **WINMEM-03** The reader's regions are the process's committed, readable pages (not guard or
   no-access pages), walked afresh each time it's asked, as an emulator maps and frees memory as
   it runs; a walk that doesn't move on fails rather than loop, and so does a query that fails
@@ -76,6 +79,25 @@ and 0.2 ms for 2 MB, none failed in 400.
   reads opens no emulator. An emulator whose memory holds none of the disc's code (its menu,
   another game) is quiet, even after the 60 s search that, on Linux, says the game's code wasn't
   found: the named disc is the player's choice, not what that emulator was started with.
+
+### Pages `/proc/<pid>/mem` won't read (#849)
+
+On Linux the search reads a process's memory file. A runtime on glibc 2.42 (RetroArch's Flatpak,
+so a Steam Deck) lists regions as readable that hold a page the kernel won't read (EIO), which
+used to fail the whole search. The cause is glibc's commit a6fbe36b7f31 ("nptl: Add support for
+setup guard pages with MADV_GUARD_INSTALL", glibc 2.42), which installs a thread's guard pages with
+`MADV_GUARD_INSTALL` instead of a `PROT_NONE` mapping; that needs Linux 6.13 or later. The mapping
+stays listed as readable, and the hole is as large as the thread's guard: one page by default.
+
+- **WINMEM-14** When a 16 MB piece of a region fails to read or comes back short, the search reads
+  it again a page (4 KiB) at a time. A single unreadable page in a private anonymous mapping
+  (`p`, inode 0, no name) is skipped: the bytes on both sides of it are searched, and a needle
+  that would cross it is not found.
+- **WINMEM-15** Nothing larger is skipped: two or more unreadable pages in a row, an unreadable
+  page in a shared (`s`) or file-backed or named mapping, and any error but an unreadable page
+  still fail the search, as skipping could hide a second copy of the game's RAM.
+- **WINMEM-16** A search that skipped pages says so once, in a `gameslate:sources:ram-search`
+  debug line with how many.
 
 ### The daemon (`packages/daemon/src/attach/process-attach.ts`)
 
@@ -130,11 +152,13 @@ and 0.2 ms for 2 MB, none failed in 400.
 
 ## Security design (`.claude/rules/security-design.md`)
 
-Nothing leaves the PC. What crosses a boundary:
+Decoded state reaches any device on the home network, paired or not (PAIRING-16), and the AI when
+Chat is on. The memory itself stays on the PC: the emulator's (and a listed PC game's, whose own rules are in
+`windows-games.md` and whose design and review are in #719) bytes go to the plugin's sandbox only. What crosses a boundary:
 
 | What | Controlled by | Goes to, through |
 |---|---|---|
-| Which processes are opened | the core (a fixed list of executable names, WINMEM-02) | Windows, `OpenProcess` |
+| Which processes are opened | the core (a fixed list of executable names, WINMEM-02; for a PC game, the core's own list and the player's yes, WINGAME-01, 10) | Windows, `OpenProcess` |
 | The rights asked for | the core (`PROCESS_VM_READ` and `PROCESS_QUERY_INFORMATION`, WINMEM-01) | Windows |
 | The addresses read during the search | the core (the regions Windows lists) | the emulator's process, `ReadProcessMemory` |
 | The addresses read while streaming | the plugin chooses them; the platform bounds them to the console's RAM (`PsxMemory`: 2 MB from the base the search found) | same |
@@ -147,11 +171,13 @@ Nothing leaves the PC. What crosses a boundary:
   outside it, so a plugin can't name an emulator address: not RetroArch's settings (its
   RetroAchievements token), not Steam's client library in the process, not another region. It
   can't choose which process is opened, nor the rights. What it reads goes where every state
-  goes: to the screens and, with chat on, the AI prompt.
+  goes: to the screens, any device on the home network (paired or not, PAIRING-16) and, with Chat
+  on, the AI prompt.
 - **The receiver may be the plugin's author**: no report or link leaves in this slice.
 - **The reach, compared with Linux.** On Linux the wrapper reads only the game it launched (ptrace
   rights from being the parent). On Windows any process of the player's own account can open
-  another of that account with these rights; GameSlate keeps to its list of emulators by name. A
+  another of that account with these rights; GameSlate keeps to its list of emulators by name, and
+  to the PC games on its own list that the player has said yes to. A
   program named `retroarch.exe` that isn't RetroArch is opened and searched for the disc's code;
   the search's bytes go nowhere but the search, and only the 2 MB found to hold the game reach a
   plugin. It reads; it never writes, so it can't change the game or the emulator (unlike the GDB

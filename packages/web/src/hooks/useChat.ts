@@ -7,6 +7,7 @@ import type { CompletionRequest, CompletionResult } from '../chat/completion.js'
 import { errorText } from '../chat/completion.js';
 import { cleanPersistedTurns } from '../ai/llm.js';
 import { useChatOff } from '../chat/chatOff.js';
+import { useReloadHold } from '../session/reloadHold.js';
 
 export interface ChatDeps {
     gameId: string | null;
@@ -47,6 +48,8 @@ function useChatLog(gameId: string | null, activePanel: PanelId) {
     );
     const [inputDraft, setInputDraft] = useState('');
     const [streaming, setStreaming] = useState(false);
+    /* a reload for a new web app waits for an answer arriving or a question not yet sent (SHELL-65) */
+    useReloadHold(streaming || inputDraft.trim() !== '');
     const chatLogRef = useRef<HTMLDivElement | null>(null);
     const composerInputRef = useRef<HTMLInputElement | null>(null);
     useEffect(() => setChatTurns(loadTurns(gameId)), [gameId]);
@@ -70,7 +73,7 @@ const replyTurn = (result: CompletionResult, tier: DisplayTurn['tier']): Display
     content: result.cleanText,
     tier,
     metaNote: result.metaNote,
-    trailLabel: result.trail?.label,
+    trailLabel: result.trailChip ?? result.trail?.label,
     actions: result.actions,
 });
 

@@ -1,6 +1,8 @@
 import {
     evaluate,
+    goalPinVisible,
     namesMatcher,
+    placeLayers,
     type GameManifest,
     type GameState,
     type MapLandmark,
@@ -45,8 +47,11 @@ export function replyNamesKept(ctx: SpoilerContext, state: GameState): (text: st
     const kept =
         ctx.spoilers.level === 'all'
             ? []
-            : (ctx.manifest?.locations[state.locationId]?.map?.layers ?? []).flatMap(layer =>
-                  layer.landmarks.filter(lm => !shown(lm, layer)).map(lm => lm.label),
+            : (ctx.manifest ? placeLayers(ctx.manifest, state.locationId) : []).flatMap(layer =>
+                  layer.landmarks
+                      /* MAP-441: a goal pin Next does not name is no name of the Map to keep back */
+                      .filter(lm => goalPinVisible(lm, ctx.spoilers.nextGoal) && !shown(lm, layer))
+                      .map(lm => lm.label),
               );
     const keptPins = namesMatcher(kept);
     return text => ctx.spoilers.namesUnseen(text) || keptPins(text);

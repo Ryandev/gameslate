@@ -7,6 +7,7 @@ import { LiveTransportContext } from '../session/liveTransportContext.js';
 import { renderHook } from '../testing/renderHook.js';
 import { STORAGE_KEYS } from '../settings/appConfig.js';
 import { LINK_GRACE_MS } from '../banners/NoGameBanner.js';
+import { prompt, consentState } from '../testing/consent.js';
 import { useLiveSession } from './useLiveSession.js';
 
 class FakeSocket {
@@ -41,6 +42,79 @@ describe('useLiveSession stale page', () => {
         act(() => FakeSocket.last.onmessage?.({ data: JSON.stringify({ type: 'state:patch' }) }));
         expect(hook.result.current.pageIsStale).toBe(false);
         hook.unmount();
+    });
+});
+
+describe('useLiveSession and a new web app on the PC', () => {
+    it('SHELL-62, SHELL-68: a page back from the background asks the PC for its app, but the demo page, which brings its own line, asks nothing', () => {
+        document.head.innerHTML = '<script type="module" src="/assets/index-1.js"></script>';
+        const ask = vi.fn(() =>
+            Promise.resolve(new Response(JSON.stringify({ build: '/assets/index-1.js' }))),
+        );
+        vi.stubGlobal('fetch', ask);
+        const quiet: LiveTransport = {
+            readyState: 1,
+            send: () => undefined,
+            close: () => undefined,
+            onopen: null,
+            onclose: null,
+            onmessage: null,
+        };
+        function Probe() {
+            useLiveSession();
+            return null;
+        }
+        const demo = createRoot(document.createElement('div'));
+        act(() =>
+            demo.render(
+                <LiveTransportContext.Provider value={() => quiet}>
+                    <Probe />
+                </LiveTransportContext.Provider>,
+            ),
+        );
+        document.dispatchEvent(new Event('visibilitychange'));
+        expect(ask).not.toHaveBeenCalled();
+        act(() => demo.unmount());
+
+        const page = renderHook(() => useLiveSession());
+        document.dispatchEvent(new Event('visibilitychange'));
+        expect(ask).toHaveBeenCalledTimes(1);
+        expect(ask).toHaveBeenCalledWith('/api/app-build', { cache: 'no-store' });
+        page.unmount();
+        document.head.innerHTML = '';
+    });
+});
+
+describe('useLiveSession and the first-time question over a dropped link', () => {
+    const HELLO = {
+        type: 'hello',
+        protocolVersion: 1,
+        sessionId: 's',
+        seq: 1,
+        hostname: 'pc',
+        activeGameId: 'g',
+        stateSchemaVersion: 2,
+    };
+    const say = (msg: object) =>
+        act(() => FakeSocket.last.onmessage?.({ data: JSON.stringify(msg) }));
+
+    it('FIRSTRUN-16: a question the PC answered while the link was down is not back when the link is: the desk sends nothing to say it is gone', () => {
+        vi.useFakeTimers();
+        const hook = renderHook(() => useLiveSession());
+        say(HELLO);
+        say({ ...consentState({ prompts: [prompt()] }) });
+        expect(hook.result.current.consent?.prompts).toHaveLength(1);
+        const first = FakeSocket.last;
+        act(() => first.onclose?.());
+        act(() => {
+            vi.advanceTimersByTime(60_000);
+        });
+        expect(FakeSocket.last).not.toBe(first);
+        say(HELLO);
+        expect(hook.result.current.connStatus).toBe('live');
+        expect(hook.result.current.consent).toBeNull();
+        hook.unmount();
+        vi.useRealTimers();
     });
 });
 

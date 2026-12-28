@@ -7,6 +7,7 @@ import {
     type Catalogue,
     type GameManifest,
     type GameState,
+    type NextGoal,
     type SpoilerFacts,
     type SpoilerLevel,
     type SpoilerView,
@@ -30,6 +31,11 @@ export function playerPlaceOf(
 
 export interface SpoilerScope {
     level: SpoilerLevel;
+    /**
+     * What Next names for the goal pins (MAP-440); null when it shows nothing, and none for a scope
+     * nobody asked it of (a test's), which reads as null. A pin with a `goal` waits for it (MAP-441).
+     */
+    nextGoal?: NextGoal | null;
     /** location ids this device has seen the player in (SPOILERS-12) */
     visited: ReadonlySet<string>;
     /** the place the player is in now (`playerPlaceOf`), always visited */

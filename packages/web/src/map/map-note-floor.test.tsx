@@ -81,6 +81,9 @@ function floorsOf(saved: CustomMapPin) {
         positionRef: { current: null },
         locMap: map,
         customPinsForLocation: [saved],
+        pinName: () => undefined,
+        landmarkName: lm => lm.label,
+        next: null,
         send: () => undefined,
         showSpotlight: () => undefined,
         broadcastTrail: t => trails.push(t),
@@ -125,7 +128,8 @@ function floorsOf(saved: CustomMapPin) {
     ).find(l => l.id === saved.id)?.floor;
     return {
         map: layers.filter(drawnOn).map(l => l.id),
-        goingTo: spotlightFocus({ landmarkId: saved.id }, lower, layers, [saved])?.layer.id,
+        goingTo: spotlightFocus({ landmarkId: saved.id }, lower, layers, { customPins: [saved] })
+            ?.layer.id,
         route: trails.at(-1)?.waypoints.at(-1)?.layerId,
         prompt: named,
     };
@@ -168,6 +172,9 @@ describe('noteLayer', () => {
             positionRef: { current: null },
             locMap: { ...map, layers: [] },
             customPinsForLocation: [note('n', 'gone', 40)],
+            pinName: () => undefined,
+            landmarkName: lm => lm.label,
+            next: null,
             send: () => undefined,
             showSpotlight: () => undefined,
             broadcastTrail: t => trails.push(t),

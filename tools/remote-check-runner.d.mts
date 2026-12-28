@@ -56,6 +56,7 @@ export interface RunnerLayout {
     runsPresets: string;
     runPresets(runId: string): string;
     shots(runId: string): string;
+    hangs(repo: string): string;
 }
 export function runnerLayout(root: string): RunnerLayout;
 export function prepareMirror(layout: RunnerLayout, repo: string): void;

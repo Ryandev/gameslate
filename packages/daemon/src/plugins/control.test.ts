@@ -6,6 +6,7 @@ import {
     GRANTS_UNWRITABLE,
     PLUGIN_CHANGED,
     REVIEW_FIRST,
+    reviewAgain,
 } from './file-grants.js';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,6 +20,7 @@ import {
 import type { PinnedSource } from '../config/build-pins.js';
 import { recordRun } from '../assets/build-record.js';
 import type { JobResult } from '../assets/job.js';
+import { errorFromWorker, LISTING_FAILED, LISTING_FAILED_CODE } from '../assets/job-listing.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     assetJobFor,
@@ -41,10 +43,12 @@ import {
     offeredInputs,
     readableInputs,
 } from '../game-folders/input-folders.js';
-import { PluginSettings } from './settings.js';
+import { SWITCHES_UNUSABLE } from './settings.js';
 import { ASSET_CODE, grantsFor, loaded, PIN_CATEGORIES } from '../testing/plugin-control.js';
 import { routeServer } from '../testing/route-server.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
+import type { InstallRoutes } from '../install/install-routes.js';
+import type { PluginInstaller } from '../install/installer.js';
 
 let home = '';
 const pcFolders = () => gameFolderRoots(home, () => {});
@@ -75,6 +79,9 @@ function control(
         gameFolders?: () => PcGameFolders;
         refreshFolders?: () => Promise<void>;
         reading?: PluginControlOptions['reading'];
+        /* the job ends with this error instead of a result */
+        fails?: Error;
+        install?: PluginControlOptions['install'];
     } = {},
 ) {
     const configDir = path.join(home, '.config');
@@ -96,10 +103,12 @@ function control(
                 fs.mkdirSync(job.outDir, { recursive: true });
                 fs.writeFileSync(path.join(job.outDir, name), text);
             }
-            return { done: Promise.resolve(result), cancel: () => {} };
+            return {
+                done: opts.fails ? Promise.reject(opts.fails) : Promise.resolve(result),
+                cancel: () => {},
+            };
         },
         downloads: noDownloads,
-        settings: new PluginSettings(configDir),
         blocks: new ReadingBlocks(configDir, () => {}),
         reading: opts.reading ?? (() => ({ records: [], activeGame: null })),
         coreVersion: '2.0.0',
@@ -110,6 +119,7 @@ function control(
         log: opts.log ?? (() => {}),
         gameFolders: opts.gameFolders ?? (() => pcFolders()),
         refreshFolders: opts.refreshFolders ?? (() => Promise.resolve()),
+        ...(opts.install ? { install: opts.install } : {}),
     });
 }
 
@@ -136,13 +146,70 @@ describe('PluginControl', () => {
         const [view] = control().list();
         expect(view).toMatchObject({
             id: 'demo',
-            untested: true,
+            /* tested with 1.0.0 only, the core is 2.0.0: older, so nothing for the player to do */
+            untested: false,
             features: {
                 live: { available: true, on: true },
                 assets: { available: true, on: true },
             },
             games: [{ id: 'g', sources: [{ label: 'Steam copy', folder: '~/Games/g' }] }],
         });
+    });
+
+    it('FIRSTRUN-32: a plugin with no emulated game and no listed Windows program says it reads nothing on Windows', () => {
+        expect(control().list()[0]?.readsOnWindows).toBe(false);
+    });
+
+    it('SETTINGS-150: the card is marked not tested only when a newer core is listed that the player can update to', () => {
+        const markedFor = (testedWith: string[]) =>
+            control({ manifest: { testedWith } }).list()[0]?.untested;
+        expect(markedFor(['3.0.0'])).toBe(true);
+        expect(markedFor(['1.0.0'])).toBe(false);
+        expect(markedFor([])).toBe(false);
+        expect(markedFor(['2.0.0', '3.0.0'])).toBe(false);
+    });
+
+    it('FILES-32: lists the files and folders the manifest looks in for a game that can build maps, even when none exists', () => {
+        const [view] = control().list();
+        const lines = view?.games[0]?.lookedFor;
+        expect(lines?.map(l => l.folder).sort()).toEqual(
+            ['~/Games/g', '~/ROMs/g', '~/roms/missing'].sort(),
+        );
+        expect(lines?.every(l => l.files.length > 0)).toBe(true);
+        expect(view?.games[0]?.sources).toEqual([]);
+    });
+
+    it('SETTINGS-148: a build that listed nothing to build ends Failed saying so, never Done with 0 built', async () => {
+        const nothing = {
+            built: 0,
+            upToDate: 0,
+            failed: 0,
+            cancelled: false,
+            undeclaredPinCategories: [],
+        };
+        const job = await finishedJob(control({ result: nothing }));
+        expect(job).toMatchObject({
+            state: 'failed',
+            error: 'Nothing in that folder is a Game file.',
+        });
+        /* a run that kept everything up to date is not this */
+        const kept = await finishedJob(control({ result: { ...nothing, upToDate: 3 } }));
+        expect(kept?.state).toBe('done');
+    });
+
+    it("SETTINGS-149: a listing that couldn't read the file says it isn't one of the game's, and never the plugin's own words", async () => {
+        const job = await finishedJob(
+            control({
+                fails: errorFromWorker({ message: LISTING_FAILED, code: LISTING_FAILED_CODE }),
+            }),
+        );
+        expect(job).toMatchObject({ state: 'failed', error: "This isn't a Game file." });
+        /* the same words with no code are only words: any other failure keeps its own */
+        const said = await finishedJob(control({ fails: new Error(LISTING_FAILED) }));
+        expect(said).toMatchObject({ state: 'failed', error: LISTING_FAILED });
+        /* any other failure keeps its own words */
+        const other = await finishedJob(control({ fails: new Error('the disk is full') }));
+        expect(other).toMatchObject({ state: 'failed', error: 'the disk is full' });
     });
 
     it("SETTINGS-53: lists the manifest's author and credits, and none for a manifest without them", () => {
@@ -250,6 +317,27 @@ describe('PluginControl', () => {
         expect(c.setFeature('nope', 'live', false)).toMatch(/no plugin/);
     });
 
+    it('SETTINGS-177: a damaged plugins.json is sent as switchesProblem, reads every switch off and refuses a change', () => {
+        expect(control().listing().switchesProblem).toBeNull();
+        fs.writeFileSync(path.join(home, '.config', 'plugins.json'), '{nope');
+        const c = control();
+        expect(c.listing().switchesProblem).toBe(SWITCHES_UNUSABLE);
+        expect(c.list()[0]?.features.live.on).toBe(false);
+        expect(c.list()[0]?.features.assets.on).toBe(false);
+        expect(c.setFeature('demo', 'live', true)).toBe(SWITCHES_UNUSABLE);
+        expect(fs.readFileSync(path.join(home, '.config', 'plugins.json'), 'utf8')).toBe('{nope');
+    });
+
+    it('SETTINGS-177, 266: once the store exists a damaged plugins.json is moot: no banner, and the store decides', () => {
+        expect(control().setFeature('demo', 'live', false)).toBeNull();
+        fs.writeFileSync(path.join(home, '.config', 'plugins.json'), '{nope');
+        const c = control();
+        expect(c.listing().switchesProblem).toBeNull();
+        expect(c.list()[0]?.features.live.on).toBe(false);
+        expect(c.setFeature('demo', 'live', true)).toBeNull();
+        expect(c.list()[0]?.features.live.on).toBe(true);
+    });
+
     it("SETTINGS-73: blocking a game drops its memory source for every reader, and only that game's", () => {
         const seen: PinnedSource[][] = [];
         const c = control({ onLiveSources: s => seen.push(s) });
@@ -264,6 +352,36 @@ describe('PluginControl', () => {
         expect(c.setGameBlocked('g', false)).toBeNull();
         expect(seen.at(-1)?.map(s => s.gameId)).toEqual(['g']);
         expect(control().list()[0]?.games[0]?.blocked).toBe(false);
+    });
+
+    it("SETTINGS-267: a game's live switch takes only its source out, and the old plugin switch writes each game's", () => {
+        const seen: PinnedSource[][] = [];
+        const c = control({ onLiveSources: s => seen.push(s) });
+        expect(c.permissions.setLive('g', false)).toBeNull();
+        expect(seen.at(-1)).toEqual([]);
+        /* the plugin's old switch reads off while every game of it is, and a restart keeps it */
+        expect(control().list()[0]?.features.live.on).toBe(false);
+        expect(control().liveSources()).toEqual([]);
+        expect(c.setFeature('demo', 'live', true)).toBeNull();
+        expect(seen.at(-1)?.map(s => s.gameId)).toEqual(['g']);
+        expect(control().list()[0]?.features.live.on).toBe(true);
+    });
+
+    it('SETTINGS-270: a plugin switched off in the old file reads nothing from the start, as each game', () => {
+        fs.mkdirSync(path.join(home, '.config'), { recursive: true });
+        fs.writeFileSync(
+            path.join(home, '.config', 'plugins.json'),
+            JSON.stringify({ off: { demo: ['live'] } }),
+        );
+        const c = control();
+        expect(c.liveSources()).toEqual([]);
+        expect(c.list()[0]?.features.live.on).toBe(false);
+        const store = JSON.parse(
+            fs.readFileSync(path.join(home, '.config', 'permissions.json'), 'utf8'),
+        );
+        expect(store.games.g).toEqual({ read: true, live: false, filesAgain: false });
+        /* the hold stays, so a game a later version adds is off too (SETTINGS-298) */
+        expect(store.held).toEqual({ demo: ['live'] });
     });
 
     it('SETTINGS-77: blocking a game no plugin offers is refused', () => {
@@ -331,10 +449,15 @@ describe('PluginControl', () => {
         const c = control();
         c.setGameBlocked('g', true);
         c.setFolderBlocked('~/Games/g', true);
-        const config = path.join(home, '.config', 'reading-blocks.json');
+        /* a hand edit: a game blocked that no plugin offers, and a folder (games are per game now) */
+        const off = { read: false, live: true, filesAgain: false };
         fs.writeFileSync(
-            config,
-            JSON.stringify({ games: ['g', 'gone'], folders: ['~/Games/g', '~/Games/gone'] }),
+            path.join(home, '.config', 'permissions.json'),
+            JSON.stringify({ version: 1, games: { g: off, gone: off }, held: {} }),
+        );
+        fs.writeFileSync(
+            path.join(home, '.config', 'reading-blocks.json'),
+            JSON.stringify({ games: [], folders: ['~/Games/g', '~/Games/gone'] }),
         );
         const view = routeBlocks(c);
         expect(view).toEqual({ problem: null, games: ['gone'], folders: ['~/Games/gone'] });
@@ -425,7 +548,8 @@ describe('PluginControl', () => {
         expect(c.startJob('g', '~/roms/missing')).toMatch(/not offered/);
         expect(c.startJob('other', '~/Games/g')).toMatch(/nothing extracts/);
         c.setFeature('demo', 'assets', false);
-        expect(c.startJob('g', '~/Games/g')).toMatch(/switched off/);
+        /* the old switch off also stands as a hold, so the refusal is the hold's (SETTINGS-286, 287) */
+        expect(c.startJob('g', '~/Games/g')).toMatch(/map building is switched off/);
     });
 
     it('SETTINGS-43: re-checks the folder as a job starts: one now linked to ~/.ssh is refused', () => {
@@ -526,6 +650,56 @@ describe('PluginControl', () => {
     });
 });
 
+describe('PluginControl: the address a plugin was added from', () => {
+    const ADDRESS = 'https://example.test/m.json?token=SECRET123';
+    const installed = {
+        url: ADDRESS,
+        updates: true,
+        autoUpdate: false,
+        previous: null,
+        update: null,
+        checkError: `${ADDRESS}: HTTP 404`,
+        index: null,
+    };
+    const withLink = () =>
+        control({
+            install: {
+                installer: {
+                    info: () => installed,
+                    knownList: () => [],
+                    damaged: null,
+                } as unknown as PluginInstaller,
+                routes: { routes: () => [] } as unknown as InstallRoutes,
+            },
+        });
+    const answer = async (paired: boolean) => {
+        const server = routeServer(withLink().routes(() => paired));
+        await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+        try {
+            const port = (server.address() as { port: number }).port;
+            return await (await fetch(`http://127.0.0.1:${port}/api/plugins`)).text();
+        } finally {
+            await new Promise(r => server.close(r));
+        }
+    };
+
+    it('SETTINGS-360: a device that is not paired is told neither the address nor a word made from it, only that it was added by link and a check failed', async () => {
+        const text = await answer(false);
+        expect(text).not.toContain('SECRET123');
+        expect(text).not.toContain('example.test');
+        const [plugin] = PluginsResponseSchema.parse(JSON.parse(text)).plugins;
+        expect(plugin?.installed).toMatchObject({ url: '', updates: true });
+        expect(plugin?.installed?.checkError).toBe('The last update check failed');
+    });
+
+    it("SETTINGS-360: a paired device, and the PC itself, are told the address and the check's own words", async () => {
+        const text = await answer(true);
+        const [plugin] = PluginsResponseSchema.parse(JSON.parse(text)).plugins;
+        expect(plugin?.installed?.url).toBe(ADDRESS);
+        expect(plugin?.installed?.checkError).toBe(`${ADDRESS}: HTTP 404`);
+    });
+});
+
 describe('PluginControl: the files a plugin reads', () => {
     const GRANTS = [
         { folder: '~/roms/missing', pattern: '*' },
@@ -567,6 +741,18 @@ describe('PluginControl: the files a plugin reads', () => {
         fs.writeFileSync(path.join(home, 'local-assets', 'g', 'manifest.json'), '{}');
         const second = await finishedJob(control());
         expect(second?.earlierMaps).toBe(true);
+    });
+
+    it('SETTINGS-276: after Remove permissions the next build asks for the files again, until they are agreed', () => {
+        fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
+        const c = control();
+        expect(c.permissions.remove('g')).toBeNull();
+        /* the question is worded for the game, and answered for that game only (SETTINGS-292) */
+        expect(c.startJob('g', '~/Games/g')).toBe(reviewAgain('Game'));
+        expect(c.acceptFiles('demo', GRANTS)).toBeNull();
+        expect(c.startJob('g', '~/Games/g')).toBe(reviewAgain('Game'));
+        expect(c.acceptFiles('demo', GRANTS, 'g')).toBeNull();
+        expect(c.startJob('g', '~/Games/g')).toBeNull();
     });
 
     it('FILES-09: a grant left out of the yes still holds the build', () => {
@@ -978,7 +1164,6 @@ describe('PluginControl jobs', () => {
             loaded: loaded(),
             fileGrants: grantsFor(path.join(home, '.config'), loaded()),
             downloads: noDownloads,
-            settings: new PluginSettings(path.join(home, '.config')),
             blocks: new ReadingBlocks(path.join(home, '.config'), () => {}),
             reading: () => ({ records: [], activeGame: null }),
             coreVersion: '2.0.0',
@@ -1014,7 +1199,6 @@ describe('PluginControl jobs', () => {
             loaded: loaded(),
             fileGrants: grantsFor(path.join(home, '.config'), loaded()),
             downloads: noDownloads,
-            settings: new PluginSettings(path.join(home, '.config')),
             blocks: new ReadingBlocks(path.join(home, '.config'), () => {}),
             reading: () => ({ records: [], activeGame: null }),
             coreVersion: '2.0.0',
@@ -1067,7 +1251,6 @@ describe('PluginControl jobs', () => {
             loaded: loaded(),
             fileGrants: grantsFor(path.join(home, '.config'), loaded()),
             downloads: noDownloads,
-            settings: new PluginSettings(path.join(home, '.config')),
             blocks: new ReadingBlocks(path.join(home, '.config'), () => {}),
             reading: () => ({ records: [], activeGame: null }),
             coreVersion: '2.0.0',
@@ -1268,7 +1451,9 @@ describe('PluginControl pin categories', () => {
         };
         const c = control({ result, log: line => lines.push(line) });
         expect(await finishedJob(c)).toMatchObject({ state: 'done' });
-        expect(lines).toEqual(['pin category: g: 1 pin in category "x"']);
+        expect(lines.filter(l => !l.startsWith('[permissions]'))).toEqual([
+            'pin category: g: 1 pin in category "x"',
+        ]);
     });
 });
 
@@ -1291,7 +1476,6 @@ describe('PluginControl jobs with downloads', () => {
                     return fileFor(d);
                 },
             },
-            settings: new PluginSettings(path.join(home, '.config')),
             blocks: new ReadingBlocks(path.join(home, '.config'), () => {}),
             reading: () => ({ records: [], activeGame: null }),
             coreVersion: '2.0.0',

@@ -1,17 +1,72 @@
 {
     "plugins": [
         {
+            "id": "blasphemous",
+            "repo": "Ryandev/gameslate-blasphemous",
+            "version": "0.3.0",
+            "url": "https://github.com/Ryandev/gameslate-blasphemous/releases/download/v0.3.0/blasphemous-0.3.0.zip",
+            "sha256": "758bb773e2d830f322254a0b0de93bc4f256b00ea1e13c1dcb2ff4e3d3e57ae5",
+            "manifest": {
+                "id": "blasphemous",
+                "name": "Blasphemous",
+                "version": "0.3.0",
+                "sdkApi": 5,
+                "minSdk": "0.48.0",
+                "credits": [],
+                "games": [
+                    {
+                        "id": "blasphemous",
+                        "mapsSince": "0.3.0",
+                        "title": "Blasphemous",
+                        "inputs": [
+                            {
+                                "label": "Blasphemous install folder",
+                                "folders": [
+                                    "~/.local/share/Steam/steamapps/common/Blasphemous",
+                                    "~/.steam/steam/steamapps/common/Blasphemous"
+                                ],
+                                "files": [
+                                    "Blasphemous_Data/data.unity3d"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "c25a070b81b5c2cfe297457cf768cd9f8ee1862e",
+                                "name": "Blasphemous.x86_64",
+                                "kind": "program",
+                                "gameCodeSha1": [
+                                    "2c38b4d5dad48e3d0ff69502f8f76914508df017"
+                                ]
+                            }
+                        ]
+                    }
+                ],
+                "testedWith": [
+                    "2.4.2"
+                ],
+                "code": {
+                    "file": "live.js",
+                    "sha256": "3e3aeb92a705c27647ad2e99f1db1768d6cb3d5899ac57fb8ab81a4796566c6f"
+                },
+                "assets": {
+                    "file": "assets.js",
+                    "sha256": "bbda6fb570f517b4fe276592176d45ce20b81238b292e8cbc026682a2a4f4d80"
+                }
+            }
+        },
+        {
             "id": "dreamcast",
             "repo": "Ryandev/gameslate-dreamcast",
-            "version": "0.3.1",
-            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.3.1/dreamcast-0.3.1.zip",
-            "sha256": "45c63d6f4234c7b7f748481165ead2d6abd3d985ddb07c0de6c4cb7c3adc6647",
+            "version": "0.3.2",
+            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.3.2/dreamcast-0.3.2.zip",
+            "sha256": "91f377a1de4c35202f17b85ef2d9a891764383e5fd10294dc0e6c0944c146a5b",
             "manifest": {
                 "id": "dreamcast",
                 "name": "Dreamcast",
-                "version": "0.3.1",
+                "version": "0.3.2",
                 "sdkApi": 5,
-                "minSdk": "0.33.0",
+                "minSdk": "0.36.0",
                 "credits": [
                     {
                         "name": "reshaped/sonic-adventure",
@@ -44,7 +99,25 @@
                         ],
                         "inputs": [
                             {
-                                "label": "Sonic Adventure (US disc, MK-51000 V1.005) as a .gdi with its track files beside it",
+                                "label": "Sonic Adventure (US disc, MK-51000 V1.005): .gdi and tracks, in a folder named Sonic Adventure",
+                                "folders": [
+                                    "~/.local/share/chimera/content/dreamcast/Sonic Adventure",
+                                    "~/Emulation/roms/dreamcast/Sonic Adventure",
+                                    "~/Emulation/roms/dc/Sonic Adventure",
+                                    "~/ROMs/dreamcast/Sonic Adventure",
+                                    "~/ROMs/dc/Sonic Adventure",
+                                    "~/roms/dreamcast/Sonic Adventure",
+                                    "~/roms/dc/Sonic Adventure",
+                                    "~/retrodeck/roms/dreamcast/Sonic Adventure"
+                                ],
+                                "files": [
+                                    "*.gdi",
+                                    "*.bin",
+                                    "*.raw"
+                                ]
+                            },
+                            {
+                                "label": "Sonic Adventure (US disc, MK-51000 V1.005): .gdi and tracks, there or in a folder inside",
                                 "folders": [
                                     "~/.local/share/chimera/content/dreamcast",
                                     "~/Emulation/roms/dreamcast",
@@ -55,10 +128,13 @@
                                     "~/roms/dc",
                                     "~/retrodeck/roms/dreamcast"
                                 ],
-                                "extensions": [
-                                    ".gdi",
-                                    ".bin",
-                                    ".raw"
+                                "files": [
+                                    "*.gdi",
+                                    "*.bin",
+                                    "*.raw",
+                                    "*/*.gdi",
+                                    "*/*.bin",
+                                    "*/*.raw"
                                 ]
                             }
                         ],
@@ -77,25 +153,25 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "2cfc3ebb296af2d4a5246b9875fef0a5c7528f3f935068bef1bfffee806478f4"
+                    "sha256": "14b936f3719df3efe511c32fc9e0a01bf99f34d7713cc9076a0eae52dc18bbe0"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "9c43942e92bf48e5c66099476a027f92133ac6329f1f813ac7cf894fa04e15cf"
+                    "sha256": "0c8431e3e0e19eed6eeb0229f3f3db58cdb00540029fa5d306c6e8fb382dfafe"
                 }
             }
         },
         {
             "id": "gamecube",
             "repo": "Ryandev/gameslate-gamecube",
-            "version": "0.8.32",
-            "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.32/gamecube-0.8.32.zip",
-            "sha256": "8ae136697cf26141d06e4cd3ab265cdab00db33626885d901435f199dab33b14",
+            "version": "0.8.34",
+            "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.34/gamecube-0.8.34.zip",
+            "sha256": "937193e45e53dec53b9b1704882af05f5fedb9e956292edbc71dcbbadaf0d6d7",
             "manifest": {
                 "id": "gamecube",
                 "name": "GameCube",
-                "version": "0.8.32",
-                "minSdk": "0.35.0",
+                "version": "0.8.34",
+                "minSdk": "0.46.0",
                 "sdkApi": 5,
                 "credits": [
                     {
@@ -122,6 +198,7 @@
                 "games": [
                     {
                         "id": "wind-waker",
+                        "mapsSince": "0.8.34",
                         "title": "The Legend of Zelda: The Wind Waker",
                         "aliases": [
                             "tww",
@@ -158,30 +235,31 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "d1db5fbe240abb8432cf7172c5e3720e88969c6b5b335b849b083081ecfdcbd4"
+                    "sha256": "3e77b6612c6bd098d3174b448a93ed629f4fc8eda2a2abfc648a6c525868bcf3"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "0d90f65844347cc3223ae8980253ddc744db7ec44b2fbc5e96a25961a38cb127"
+                    "sha256": "1818cbf73faabb515f8dd3ce7df0ca7a31fd3799bc5179cf9b05f5730ff0fbbf"
                 }
             }
         },
         {
             "id": "idtech1",
             "repo": "Ryandev/gameslate-idtech1",
-            "version": "0.10.20",
-            "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.20/idtech1-0.10.20.zip",
-            "sha256": "c66c8c730c750e6675d4d3219696ed859aeafff3ca5999006e1d4c9edf632987",
+            "version": "0.10.21",
+            "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.21/idtech1-0.10.21.zip",
+            "sha256": "e705c4fcf79f5f17f76e62a006ac32cbb550ad1ff9378084f3a8a7d9d5f1f043",
             "manifest": {
                 "id": "idtech1",
                 "name": "Doom",
                 "author": "Ryandev",
-                "version": "0.10.20",
+                "version": "0.10.21",
                 "sdkApi": 5,
-                "minSdk": "0.34.0",
+                "minSdk": "0.44.0",
                 "games": [
                     {
                         "id": "doom",
+                        "mapsSince": "0.10.21",
                         "title": "Doom",
                         "inputs": [
                             {
@@ -234,11 +312,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "45d31de30a2fcf335cf23bf95cadefc75c50639e71300badcb413cc473960e01"
+                    "sha256": "f27d300c1065e48ad2a4538b7f07bd7a9004448306ab7db2199177dce4db1488"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "7384e029eeeae7ebe4b96001b612f19fa8477cc456fc73740c681e7aa68222f1"
+                    "sha256": "2c9a3ba463dfab218570803c5c5e1fc57eaa3fc3a1b4670bc85c8b8b2d397baf"
                 }
             }
         },
@@ -1228,15 +1306,16 @@
         {
             "id": "perfect-dark",
             "repo": "Ryandev/gameslate-perfectdark",
-            "version": "0.5.14",
-            "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.14/perfect-dark-0.5.14.zip",
-            "sha256": "16b745d2f09570bbb4e1160c29c71a0ea117c396a5e2cbbd03593f55469ae325",
+            "version": "0.5.15",
+            "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.15/perfect-dark-0.5.15.zip",
+            "sha256": "434faa2f4804600ed79c23ce3cd8e90ba42082a67dedf94836ab42f180ecb99c",
             "manifest": {
                 "id": "perfect-dark",
                 "name": "Perfect Dark",
                 "author": "Ryandev",
-                "version": "0.5.14",
+                "version": "0.5.15",
                 "sdkApi": 5,
+                "minSdk": "0.36.0",
                 "games": [
                     {
                         "id": "perfect-dark",
@@ -1300,27 +1379,27 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "339faebcc3787fac7d1e4e9ae6346d38a3fc6eb657ec8a346c06cb576cbba67c"
+                    "sha256": "cc0193397c04fabc09acc64fabcf98daa5e12786b6c2b83c3a713efcc3494d1f"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "97c0a5425b67458241bac00177fbc75d14caa8672c649edcb92a1053e47bdb8e"
+                    "sha256": "c9c4a4492d51e105a866e7955182105725f56baf3fcac7376362dc907786acc5"
                 }
             }
         },
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.4.55",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.55/ps1-0.4.55.zip",
-            "sha256": "685a0b249ce15ff2a2d0d1453b184d19ff2b017ccb4a288216310949ef0b3145",
+            "version": "0.4.68",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.68/ps1-0.4.68.zip",
+            "sha256": "4ee761ca4758bb347ed950470d6a11ffd07e94691492094f476cb8da212d6dd2",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.4.55",
+                "version": "0.4.68",
                 "sdkApi": 5,
-                "minSdk": "0.39.0",
+                "minSdk": "0.51.0",
                 "games": [
                     {
                         "id": "chrono-cross",
@@ -1328,6 +1407,7 @@
                         "aliases": [
                             "cc"
                         ],
+                        "mapsSince": "0.4.68",
                         "inputs": [
                             {
                                 "label": "Chrono Cross (US Disc 1 & Disc 2)",
@@ -1366,6 +1446,7 @@
                         "aliases": [
                             "vs"
                         ],
+                        "mapsSince": "0.4.50",
                         "inputs": [
                             {
                                 "label": "Vagrant Story (US Disc, SLUS-01040)",
@@ -1398,6 +1479,7 @@
                         "aliases": [
                             "lom"
                         ],
+                        "mapsSince": "0.4.46",
                         "inputs": [
                             {
                                 "label": "Legend of Mana (US Disc, SLUS-01013)",
@@ -1430,6 +1512,7 @@
                         "aliases": [
                             "sotn"
                         ],
+                        "mapsSince": "0.4.67",
                         "inputs": [
                             {
                                 "label": "Castlevania: Symphony of the Night (US Disc, SLUS-00067)",
@@ -1462,6 +1545,7 @@
                         "aliases": [
                             "fft"
                         ],
+                        "mapsSince": "0.4.50",
                         "inputs": [
                             {
                                 "label": "Final Fantasy Tactics (US Disc, SCUS-94221)",
@@ -1494,6 +1578,7 @@
                         "aliases": [
                             "ct"
                         ],
+                        "mapsSince": "0.4.46",
                         "inputs": [
                             {
                                 "label": "Chrono Trigger (US Disc, SLUS-01363 / Final Fantasy Chronicles)",
@@ -1526,6 +1611,7 @@
                         "aliases": [
                             "xg"
                         ],
+                        "mapsSince": "0.4.50",
                         "inputs": [
                             {
                                 "label": "Xenogears (US Disc 1 & Disc 2, SLUS-00664 / SLUS-00669)",
@@ -1631,26 +1717,26 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "4bb959d678694eaa0ec83f5193a1dcac447abefa52cdbe25c6ae391794c1fea8"
+                    "sha256": "3a0ed5d1fe084daeaf7c563ced2b8a98983337d4c17d59c473c0a8ce1ba55dd8"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "6861a24ab423bfa014e71bd2619a25993774f6c812770c10b25af95e2d8ee3b7"
+                    "sha256": "df0b46ad1d7a2f3c6445b439e215c313eeae19a708e326ff5a88fbea613a525b"
                 }
             }
         },
         {
             "id": "ps3",
             "repo": "Ryandev/gameslate-ps3",
-            "version": "0.2.21",
-            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.21/ps3-0.2.21.zip",
-            "sha256": "4dcad42f306db012d7d1e91e1e08505465cdee268c9dcaf948cf61da931cefc4",
+            "version": "0.3.2",
+            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.3.2/ps3-0.3.2.zip",
+            "sha256": "31eadbfb585104ccff2f033c177d19d70ed4cb5a5cc941046740330db8fe6461",
             "manifest": {
                 "id": "ps3",
                 "name": "PlayStation 3",
-                "version": "0.2.21",
+                "version": "0.3.2",
                 "sdkApi": 5,
-                "minSdk": "0.35.0",
+                "minSdk": "0.49.0",
                 "credits": [
                     {
                         "name": "Soulbrandt (JonathanDC64)",
@@ -1691,6 +1777,7 @@
                 "games": [
                     {
                         "id": "demons-souls",
+                        "mapsSince": "0.3.2",
                         "title": "Demon's Souls",
                         "aliases": [
                             "des"
@@ -1722,7 +1809,9 @@
                                 "files": [
                                     "mapstudio/*.msb",
                                     "*/*.nvmbnd",
-                                    "*/*.hkxfilebnd"
+                                    "*/*.hkxfilebnd",
+                                    "*/*.flver",
+                                    "*/*.tpf"
                                 ]
                             },
                             {
@@ -1761,7 +1850,7 @@
                                 ]
                             },
                             {
-                                "label": "Demon's Souls' menu folder (the same disc): pictures of the people, for Ref and the Map",
+                                "label": "Demon's Souls' menu folder (the same disc): pictures of the people and the game's screen, for Ref",
                                 "folders": [
                                     "~/.local/share/chimera/content/ps3/Demon's Souls/PS3_GAME/USRDIR/menu",
                                     "~/Emulation/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/menu",
@@ -1787,7 +1876,8 @@
                                     "13.tpf",
                                     "14.tpf",
                                     "15.tpf",
-                                    "16.tpf"
+                                    "16.tpf",
+                                    "menu.tpf"
                                 ]
                             },
                             {
@@ -1819,45 +1909,46 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "ec30e99c0ff9736d539ed7c46c37e7ae285ee025ef8d6c2a5622f08ae999488b"
+                    "sha256": "5b302f0faab94aee9e35975e459d46ace67ce50d8733e0c56f4aed61789b6707"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "0bb730d952b33a5467a4ddedfee2a8fb64f5a8b56793c636a503fbbd51e80362"
+                    "sha256": "f10d014d9386701899c23866c3abd7ebc382997eac93888e72ee6a36437e210c"
                 }
             }
         },
         {
             "id": "shipofharkinian",
             "repo": "Ryandev/gameslate-shipofharkinian",
-            "version": "0.8.29",
-            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.29/shipofharkinian-0.8.29.zip",
-            "sha256": "822637e92e7cfa465d496c08241b82b54c5c0b3bbee4a1ff2421560206dcb44a",
+            "version": "0.8.44",
+            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.44/shipofharkinian-0.8.44.zip",
+            "sha256": "8b05f2572f3933515f3f597a640fb471607782fd82ed9d9659a05906571606cd",
             "manifest": {
                 "id": "shipofharkinian",
                 "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
                 "author": "Ryandev",
-                "version": "0.8.29",
+                "version": "0.8.44",
                 "sdkApi": 5,
-                "minSdk": "0.36.0",
+                "minSdk": "0.49.0",
                 "games": [
                     {
                         "id": "ship-of-harkinian",
+                        "mapsSince": "0.8.44",
                         "title": "The Legend of Zelda: Ocarina of Time (Ship of Harkinian)",
                         "inputs": [
                             {
                                 "label": "Ship of Harkinian's oot.o2r",
                                 "folders": [
                                     "~/Games/ShipOfHarkinan",
-                                    "~/Games/ShipOfHarkinian"
+                                    "~/Games/ShipOfHarkinian",
+                                    "~/.local/share/soh"
                                 ],
-                                "subfolders": [
-                                    "mods"
-                                ],
-                                "extensions": [
-                                    ".o2r",
-                                    ".otr",
-                                    ".json"
+                                "files": [
+                                    "*.o2r",
+                                    "*.otr",
+                                    "shipofharkinian.json",
+                                    "mods/*.o2r",
+                                    "mods/*.otr"
                                 ]
                             },
                             {
@@ -1890,11 +1981,13 @@
                         "builds": [
                             {
                                 "id": "0cd3fd52dd8834afa2fee593e555cb3ea893fab2",
+                                "version": "9.1.2",
                                 "name": "soh.elf",
                                 "kind": "program"
                             },
                             {
                                 "id": "1bef0c52c153f99b32de4776051d3c9a59beb19b",
+                                "version": "9.3.3",
                                 "name": "soh.elf",
                                 "kind": "program"
                             },
@@ -1908,6 +2001,7 @@
                     },
                     {
                         "id": "2ship2harkinian",
+                        "mapsSince": "0.8.44",
                         "title": "The Legend of Zelda: Majora's Mask (2 Ship 2 Harkinian)",
                         "inputs": [
                             {
@@ -1916,13 +2010,12 @@
                                     "~/Games/2Ship2Harkinan",
                                     "~/Games/2Ship2Harkinian"
                                 ],
-                                "subfolders": [
-                                    "mods"
-                                ],
-                                "extensions": [
-                                    ".o2r",
-                                    ".otr",
-                                    ".json"
+                                "files": [
+                                    "*.o2r",
+                                    "*.otr",
+                                    "2ship2harkinian.json",
+                                    "mods/*.o2r",
+                                    "mods/*.otr"
                                 ]
                             },
                             {
@@ -1955,6 +2048,13 @@
                         "builds": [
                             {
                                 "id": "6d7eb1038a1eab8e024a0fa78c02b9ac4ccdff86",
+                                "version": "4.0.2",
+                                "name": "2s2h.elf",
+                                "kind": "program"
+                            },
+                            {
+                                "id": "647eaa9b4de93af76a18450edb66256679dd949a",
+                                "version": "5.0.1",
                                 "name": "2s2h.elf",
                                 "kind": "program"
                             },
@@ -2028,26 +2128,33 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "d23db536e1a87453a6864c5c154b9c8c0fa9824ac876c13e7927ec2330dfd2b4"
+                    "sha256": "86b4df1804d55b4e229207b80741b105f3c82aa4a6fb659d30e57c0a4b6b5adb"
                 },
+                "wasm": [
+                    {
+                        "file": "pack-texture.wasm",
+                        "sha256": "eb7f384ec8f7aa6723b93806e385851d3f59ea4ee7c77b2d300474d908f06d73"
+                    }
+                ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "141366295aa43f5c799a5506db0b4dcff51ec3ea13f2baf4242e329ceaccd2f9"
+                    "sha256": "085a7790c403f151b127ae05169a413b575ecccb873657fc65cd0fb7e8f6670a"
                 }
             }
         },
         {
             "id": "timesplitters-2",
             "repo": "Ryandev/gameslate-timesplitters2",
-            "version": "0.4.12",
-            "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.4.12/timesplitters-2-0.4.12.zip",
-            "sha256": "e9d34147ac30fb63d5b4ee721f00dcaba530c85f43f929aab288a7ca7e386b4e",
+            "version": "0.4.13",
+            "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.4.13/timesplitters-2-0.4.13.zip",
+            "sha256": "4025046abcb108166920a317fab5986d7869bd2d7ad9d800761ca64e0785c3d6",
             "manifest": {
                 "id": "timesplitters-2",
                 "name": "TimeSplitters 2",
                 "author": "Ryandev",
-                "version": "0.4.12",
+                "version": "0.4.13",
                 "sdkApi": 5,
+                "minSdk": "0.36.0",
                 "games": [
                     {
                         "id": "timesplitters-2",
@@ -2084,7 +2191,7 @@
                     },
                     {
                         "name": "CPython",
-                        "for": "math.hypot's algorithm, followed so the map geometry matches the Python builder",
+                        "for": "math.hypot, whose code the map builder follows so its geometry matches the Python builder it was ported from",
                         "url": "https://github.com/python/cpython"
                     },
                     {
@@ -2098,25 +2205,26 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "3a0b8da4e65b936fe40f9c6f2211bb3a7045c0ab08b0a5dde2dd2291b6715c2f"
+                    "sha256": "a335e0f0fbd85442d7c6e253e85723ca59305d6d8a336b48a115c8d0ce587bf0"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "790440c48ac51b45a936d7e8e493a535b2b7d42e32b822ab7bb18adc287507de"
+                    "sha256": "85359ca0396d1b7ddad7deda3696e7e0f0ab4eafdd3e7193665c4d4ded0811ae"
                 }
             }
         },
         {
             "id": "xbox360",
             "repo": "Ryandev/gameslate-xbox360",
-            "version": "0.2.27",
-            "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.27/xbox360-0.2.27.zip",
-            "sha256": "dcef83f2c43f02ac657ce15972bd442c32f06a8eda268a1dec29a57c2982acc9",
+            "version": "0.3.0",
+            "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.3.0/xbox360-0.3.0.zip",
+            "sha256": "05edcaa4e04bb5d3b07faba9bd762d729f9d2d4ee83e13ec096def3bf4465676",
             "manifest": {
                 "id": "xbox360",
                 "name": "Xbox 360",
-                "version": "0.2.27",
+                "version": "0.3.0",
                 "sdkApi": 5,
+                "minSdk": "0.44.0",
                 "credits": [
                     {
                         "name": "hedge-dev/SWA",
@@ -2132,6 +2240,7 @@
                 "games": [
                     {
                         "id": "sonic-unleashed",
+                        "mapsSince": "0.3.0",
                         "title": "Sonic Unleashed",
                         "aliases": [
                             "swa",
@@ -2167,11 +2276,17 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "6f36a77fe6d50dde6c576f4aaefa4512849a17ee95b4d0f989a64bd8781f6832"
+                    "sha256": "e14084626662887ba9509fd902dbeee0955293737769acfba11b5d3d78d24a82"
                 },
+                "wasm": [
+                    {
+                        "file": "painter.wasm",
+                        "sha256": "75fb2021e321f2e9ede7e9e33a72bc950c3844622313763be633ee6a22e63615"
+                    }
+                ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "cc205bf86160e85f207009e0c4f3122535a54b9d16ccc9244bef1bbe4ec8a340"
+                    "sha256": "92b4553f4d847468f6ff0dd24e7791278da0d423412c9fde5178e49996581fb6"
                 }
             }
         }

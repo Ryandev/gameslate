@@ -14,6 +14,10 @@ import {
 const TOOLS = path.resolve(import.meta.dirname, '../tools');
 const read = (f: string) => fs.readFileSync(path.join(TOOLS, f), 'utf8');
 
+/* a statement at column 0 that pushes the gate's result, however it is wrapped or the list is named */
+const callsGateAtTopLevel = (source: string) =>
+    /^\w+\.push\(\s*\.\.\.\s*standaloneFailures\(\s*\)\s*,?\s*\);/m.test(source);
+
 describe('which scripts run themselves (DEMO-59)', () => {
     it.each([
         ['await main();', true],
@@ -21,6 +25,14 @@ describe('which scripts run themselves (DEMO-59)', () => {
         ['main();', true],
         ['main().catch(e => { process.exitCode = 1; });', true],
         ['await main()', true],
+        ['main(); // note', true],
+        ['main() // note', true],
+        ['main().then(() => undefined);', true],
+        ['main().finally(() => undefined);', true],
+        ['main().then(a).catch(b);', true],
+        ['process.exit(failures.length === 0 ? 0 : 1);', true],
+        ['    process.exit(1);', false],
+        ['main().other();', false],
         ['  await main();', false],
         ['// await main();', false],
         ['export async function main() {}', false],
@@ -39,6 +51,13 @@ describe('the checks that are a script of their own (DEMO-58)', () => {
         expect(scripts.filter(f => !STANDALONE_CHECKS.includes(f))).toEqual([]);
     });
 
+    it('DEMO-58: the place plate check (MAP-210) is in the list, runs itself, and draws through the shared page', () => {
+        expect(STANDALONE_CHECKS).toContain('ui-check-place-plate.mjs');
+        expect(runsItself(read('ui-check-place-plate.mjs'))).toBe(true);
+        expect(read('ui-check-place-plate.mjs')).toMatch(/from '\.\/place-plate\.mjs'/);
+        expect(read('place-plate.mjs')).toMatch(/from '\.\/ui-check-map-bars-entry\.mjs'/);
+    });
+
     it('DEMO-58: every file in the list exists', () => {
         for (const f of STANDALONE_CHECKS) expect(fs.existsSync(path.join(TOOLS, f))).toBe(true);
     });
@@ -55,27 +74,43 @@ describe('the checks that are a script of their own (DEMO-58)', () => {
         expect(ran).toEqual(['ran']);
     });
 
+    it.each([
+        ['failures.push(...standaloneFailures());', true],
+        ['failures.push(\n    ...standaloneFailures(),\n);', true],
+        ['issues.push( ...standaloneFailures() );', true],
+        ['    failures.push(...standaloneFailures());', false],
+        ['if (!only)\n    failures.push(...standaloneFailures());', false],
+        ['// failures.push(...standaloneFailures());', false],
+        ['const f = standaloneFailures;', false],
+    ])('DEMO-63: the gate call at the top level of %j -> %s', (source, expected) => {
+        expect(callsGateAtTopLevel(source)).toBe(expected);
+    });
+
     it('DEMO-63: ui-check-demo.mjs calls the gate once, at the top level, not inside a condition', () => {
-        const calls = read('ui-check-demo.mjs').match(/standaloneFailures\(/g) ?? [];
-        expect(calls).toHaveLength(1);
-        expect(read('ui-check-demo.mjs')).toMatch(
-            /^failures\.push\(\.\.\.standaloneFailures\(\)\);$/m,
-        );
+        const source = read('ui-check-demo.mjs');
+        expect(source.match(/standaloneFailures\(/g) ?? []).toHaveLength(1);
+        expect(callsGateAtTopLevel(source)).toBe(true);
     });
 });
 
 describe('a standalone check that hangs does not hang the run (DEMO-60)', () => {
-    it('DEMO-60: a script past its limit is killed and named, one that exits 0 passes, one that exits 1 fails', () => {
+    it('DEMO-60: a script past its limit is killed and named', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'standalone-'));
         fs.writeFileSync(path.join(dir, 'hang.mjs'), 'setInterval(() => undefined, 1000);\n');
+        expect(runStandaloneChecks(['hang.mjs'], { dir, timeoutMs: 1500 })).toEqual([
+            'hang.mjs timed out after 1500 ms',
+        ]);
+    }, 30_000);
+
+    /* only the hanging script gets a tight limit: node's start under load is not what this is about */
+    it('DEMO-60: a script that exits 0 passes and one that exits 1 fails, under a limit with room', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'standalone-'));
         fs.writeFileSync(path.join(dir, 'ok.mjs'), 'process.exitCode = 0;\n');
         fs.writeFileSync(path.join(dir, 'bad.mjs'), 'process.exitCode = 1;\n');
-        const failures = runStandaloneChecks(['ok.mjs', 'hang.mjs', 'bad.mjs'], {
-            dir,
-            timeoutMs: 1500,
-        });
-        expect(failures).toEqual(['hang.mjs timed out after 1500 ms', 'bad.mjs exited 1']);
-    }, 30_000);
+        expect(runStandaloneChecks(['ok.mjs', 'bad.mjs'], { dir, timeoutMs: 60_000 })).toEqual([
+            'bad.mjs exited 1',
+        ]);
+    }, 90_000);
 });
 
 describe('the built stylesheet the checks measure (DEMO-62)', () => {
@@ -113,9 +148,13 @@ describe('the built stylesheet the checks measure (DEMO-62)', () => {
         expect(() => builtStylesheet(assets, src)).toThrow(/no built stylesheet/);
     });
 
-    it('DEMO-62: both scripts take it from the shared helper', () => {
-        for (const f of ['ui-check-map-bars.mjs', 'ui-check-pad-phone.mjs'])
-            expect(read(f)).toMatch(/builtStylesheet\(ASSETS, SRC_CSS\)/);
+    it('DEMO-62: the scripts take it from the shared helper', () => {
+        for (const f of ['ui-check-map-bars.mjs', 'ui-check-pad-phone.mjs', 'place-plate.mjs']) {
+            expect(read(f)).toMatch(
+                /import \{[^}]*\bbuiltStylesheet\b[^}]*\} from '\.\/ui-check-built-css\.mjs'/,
+            );
+            expect(read(f)).toMatch(/\bbuiltStylesheet\(/);
+        }
     });
 });
 
@@ -140,15 +179,14 @@ describe('the Map bars check draws its page offline (#499)', () => {
 
     it('DEMO-61: each call bundles into a file of its own and leaves none behind', async () => {
         const harness = path.resolve(import.meta.dirname, '../.harness');
-        const bundles = () =>
-            fs.existsSync(harness)
-                ? fs.readdirSync(harness).filter(f => f.startsWith('map-bars-entry'))
-                : [];
-        const before = bundles();
-        const [a, b] = await Promise.all([drawn(), drawn()]);
+        /* a folder of its own, so a ui:demo running beside this test cannot change what is listed */
+        fs.mkdirSync(harness, { recursive: true });
+        const scratch = path.join(fs.mkdtempSync(path.join(harness, 'bundle-test-')), 'bundles');
+        const [a, b] = await Promise.all([drawn(scratch), drawn(scratch)]);
         expect(a.strip()).toContain('vitals-strip');
         expect(b.strip()).toContain('vitals-strip');
-        expect(bundles()).toEqual(before);
-        expect(fs.existsSync(path.join(harness, 'map-bars-entry.cjs'))).toBe(false);
+        expect(fs.existsSync(scratch)).toBe(true);
+        expect(fs.readdirSync(scratch)).toEqual([]);
+        fs.rmSync(path.dirname(scratch), { recursive: true, force: true });
     }, 60_000);
 });

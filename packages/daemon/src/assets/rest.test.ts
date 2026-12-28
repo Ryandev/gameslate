@@ -98,7 +98,8 @@ describe('the rests between the parts of a build (drain)', () => {
     const parts = (gentle: boolean) => partsTaking([PART_MS, PART_MS, PART_MS], gentle);
 
     /* one part per entry, each taking that long of the fake clock */
-    async function partsTaking(tooks: number[], gentle = true) {
+    async function partsTaking(tooks: number[], gentle = true, isHurried?: () => boolean) {
+        const events: Array<{ kind: string; at: number }> = [];
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-rest-'));
         try {
             const input = path.join(dir, 'input.bin');
@@ -134,12 +135,17 @@ describe('the rests between the parts of a build (drain)', () => {
                     outDir: path.join(dir, 'out'),
                     gentle,
                 },
-                { onEvent: () => undefined, isCancelled: () => false, log: () => undefined },
+                {
+                    onEvent: e => events.push({ kind: e.kind, at: performance.now() }),
+                    isCancelled: () => false,
+                    isHurried,
+                    log: () => undefined,
+                },
                 { parallel: { count: 1, spawn } },
             );
             await vi.runAllTimersAsync();
             await job;
-            return { starts, endedAt: performance.now() };
+            return { starts, events, endedAt: performance.now() };
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }
@@ -161,6 +167,28 @@ describe('the rests between the parts of a build (drain)', () => {
             180_000 + 5_000,
             180_000 + 5_000 + 40 + 5_000,
         ]);
+    });
+
+    it('MAP-480: a rest under way ends within a slice of the game quitting, and no later part rests', async () => {
+        const quitAt = 180_000 + 2_000;
+        let quit = false;
+        setTimeout(() => (quit = true), quitAt);
+        const { starts, events } = await partsTaking([180_000, 40, 40], true, () => quit);
+        const first = starts[0] ?? NaN;
+        const rel = starts.map(t => t - first);
+        /* nothing says it is resting after the quit: the bar reads as an ordinary build */
+        expect(events.filter(e => e.kind === 'resting' && e.at - first > quitAt)).toEqual([]);
+        expect(events.some(e => e.kind === 'resting')).toBe(true);
+        expect(rel[1]).toBeGreaterThanOrEqual(quitAt);
+        expect(rel[1]).toBeLessThanOrEqual(quitAt + 100);
+        /* the owed rests are dropped: the third part follows the second at once */
+        expect((rel[2] ?? NaN) - (rel[1] ?? NaN)).toBe(40);
+    });
+
+    it('MAP-480: a build never hurried keeps resting', async () => {
+        const { starts } = await partsTaking([180_000, 40, 40], true, () => false);
+        const first = starts[0] ?? NaN;
+        expect(starts[1] === undefined ? NaN : starts[1] - first).toBe(185_000);
     });
 
     it('MAP-86: an ordinary build does not rest', async () => {

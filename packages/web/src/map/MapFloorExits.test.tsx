@@ -188,6 +188,7 @@ describe('FloorExitTags', () => {
                     pivotY: 0,
                 }}
                 onShowFloor={shown}
+                lit={null}
             />,
         );
         const tag = r.container.querySelector<HTMLElement>('.map-floor-exit');
@@ -323,6 +324,22 @@ describe('MapPanel tags centre the floor they show (MAP-315)', () => {
         expect(focus.layer.id).toBe('f2');
         expect(focus.world).toEqual([90, expect.any(Number), 50]);
         expect(zoom).toBe(2.05);
+    });
+
+    it('MAP-315: floors that fade into each other keep the view: the tag centres nothing at once', async () => {
+        serve(GRAPHS);
+        const drawn = twoFloors();
+        const framed = {
+            ...drawn,
+            layers: drawn.layers.map(l => ({
+                ...l,
+                affine: [1, 0, 0, 0, 1, 0] as typeof l.affine,
+            })),
+        };
+        const r = await openOn(0, { mapConfig: framed });
+        await tapped(r, '.map-floor-exit');
+        expect(shownFloor(r)).toBe('Floor 2');
+        expect(centred).not.toHaveBeenCalled();
     });
 
     it("MAP-315: a route's arrival tag centres the floor it came from, where the route left it", async () => {
@@ -600,6 +617,7 @@ describe('a way that needs nothing has no lock (MAP-352)', () => {
                     pivotY: 0,
                 }}
                 onShowFloor={vi.fn()}
+                lit={null}
             />,
         );
         expect(r.container.querySelector('.map-floor-exit-lock')).toBeNull();

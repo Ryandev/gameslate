@@ -128,6 +128,25 @@ describe('remoteCheck', () => {
         },
     );
 
+    it('REMOTE-29: says "stopped: no output" and to run it again, not a failing check, after a silence stop', () => {
+        const { deps, local } = laptop({
+            'ssh run': { status: 143 },
+            'ssh result': {
+                status: 0,
+                stdout: JSON.stringify({ tree: TREE, status: 143, ended: 'silence' }),
+            },
+        });
+        const verdict = remoteCheck(deps)(target);
+        expect(verdict.passed).toBe(false);
+        const reason = verdict.passed === false ? verdict.reason : '';
+        expect(reason).toContain('stopped: no output');
+        expect(reason).toContain('not a test failure');
+        expect(reason).toContain('run it again');
+        expect(reason).toContain('nothing committed');
+        expect(reason).not.toContain('exit 143');
+        expect(local).toEqual([]);
+    });
+
     it('REMOTE-27: a failed run whose record says nothing of a lease reads as before', () => {
         const { deps } = laptop({
             'ssh run': { status: 143 },

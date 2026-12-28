@@ -21,6 +21,7 @@ export const WarningSchema = z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('build-not-listed') }),
     z.object({ kind: z.literal('outside-game-folders') }),
     z.object({ kind: z.literal('hidden-in-home') }),
+    z.object({ kind: z.literal('path-unseen') }),
     z.object({ kind: z.literal('also-wanted'), pluginId: z.string(), plugin: z.string() }),
     z.object({ kind: z.literal('found-running') }),
 ]);
@@ -56,6 +57,10 @@ export const ConsentStateSchema = z.object({
     paused: z.array(GamePluginSchema.extend({ pauseId: z.string(), notNow: z.boolean() })),
     /** blocked, though the plugin's Allow is remembered (SETTINGS-117) */
     blockedAllowed: z.array(GamePluginSchema),
+    /** answered Not now: the game runs and waits to be read (SETTINGS-175) */
+    waiting: z.array(GamePluginSchema),
+    /** allowed and being read: the page says it waits for the game's first data (FIRSTRUN-22) */
+    reading: z.array(GamePluginSchema),
 });
 export type ConsentState = z.infer<typeof ConsentStateSchema>;
 export type ConsentPrompt = z.infer<typeof PromptSchema>;

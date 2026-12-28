@@ -15,7 +15,9 @@ export const MAX_COMPLETED_PINS_PER_GAME = 2500;
 export const MAX_CUSTOM_PINS_PER_GAME = 500;
 /* Any device may write these and every screen is sent them all in its welcome (NETWORK-25), so
  * they are bounded in all: by count, and by their JSON length, which a count can't bound (a control
- * character is six characters in JSON). Together a welcome stays near 3 MiB, below a screen's queue
+ * character is six characters in JSON). The length is counted in UTF-16 code units (what
+ * `String.length` gives), not bytes: a non-ASCII character is up to three bytes on disk and on the
+ * wire, so the byte size can exceed the cap. Together a welcome stays near 3 MiB, below a screen's queue
  * line (pin-store.test.ts). Unpaired devices may use only part of that, as they may of the sockets
  * (NETWORK-21), so the PC's and the paired devices' notes always have room. */
 export interface PinLimits {

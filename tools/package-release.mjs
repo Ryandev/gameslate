@@ -4,11 +4,11 @@
  * daemon, the web app, the preset plugins, the gameslate command and the console launch wrappers, the user
  * service, the Linux installer (deploy/linux), and the licences of everything bundled. The release workflow runs it after `yarn verify`.
  */
-import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { packReproducibleTarGz } from './reproducible-tar.mjs';
 
 /** What goes in the archive: repo-relative source → path inside `gameslate-<version>/`. */
 export const RELEASE_FILES = [
@@ -32,6 +32,7 @@ export const RELEASE_FILES = [
     ['deploy/linux/install-release.sh', 'install-release.sh'],
     ['deploy/linux/print-address.mjs', 'print-address.mjs'],
     ['LICENSE', 'LICENSE'],
+    ['PLUGIN-EXCEPTION.md', 'PLUGIN-EXCEPTION.md'],
     ['THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'],
     ['README.md', 'README.md'],
 ];
@@ -59,11 +60,10 @@ function main() {
     fs.rmSync(outDir, { recursive: true, force: true });
     stageRelease(repoRoot, path.join(outDir, name));
     const archive = `${name}.tar.gz`;
-    execFileSync('tar', ['-czf', archive, name], { cwd: outDir });
-    const sha = crypto
-        .createHash('sha256')
-        .update(fs.readFileSync(path.join(outDir, archive)))
-        .digest('hex');
+    /* the same bytes on any machine that runs the same Node (LINUXINSTALL-39) */
+    const bytes = packReproducibleTarGz(outDir, name);
+    fs.writeFileSync(path.join(outDir, archive), bytes);
+    const sha = crypto.createHash('sha256').update(bytes).digest('hex');
     fs.writeFileSync(path.join(outDir, `${archive}.sha256`), `${sha}  ${archive}\n`);
     console.log(`release/${archive} ${sha}`);
 }

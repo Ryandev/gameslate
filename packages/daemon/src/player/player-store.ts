@@ -185,7 +185,11 @@ export class PlayerStore {
         }
         const read = saved;
         const bounded = bound(read);
-        if (JSON.stringify(bounded) === JSON.stringify(read)) return read;
+        /* an empty list holds nothing, and the cut drops it: that alone is no loss to keep a copy for */
+        const withoutEmpty = Object.fromEntries(
+            Object.entries(read).filter(([, list]) => list.length > 0),
+        );
+        if (JSON.stringify(bounded) === JSON.stringify(withoutEmpty)) return bounded;
         const kept = this.keepBeside(file, '.over-cap');
         console.warn(
             kept === null

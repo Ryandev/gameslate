@@ -1,9 +1,19 @@
 import type { GamePhase, JobStatus } from '@gameslate/sdk';
 import type { Guide } from '../guides/guides.js';
 import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import type { Busy } from '../settings/busy.js';
+import type { BusySaid } from '../hooks/useBusy.js';
 import type { PanelId } from '../settings/appConfig.js';
 import { render } from '../testing/render.js';
-import { MapPlaceholder, mapBuildFor, TopBar, type MapBuild, type Page } from './ShellChrome.js';
+import {
+    MapPlaceholder,
+    mapBuildFor,
+    pageTitle,
+    TopBar,
+    type MapBuild,
+    type Page,
+} from './ShellChrome.js';
 
 describe('MapPlaceholder', () => {
     const show = (
@@ -98,9 +108,30 @@ describe('MapPlaceholder', () => {
 
     /* Review fix: games whose maps are built on the PC said "No floorplan is registered" before
      * the player had built any, as if the game had no map */
-    it('says the maps are not built yet, and where to build them', () => {
-        expect(text('not-built')).toMatch(/none are built yet.*cog.*Build maps/);
-        expect(text('not-built')).not.toMatch(/registered/);
+    it('FIRSTRUN-25: says the maps are not built yet, and points only at a button that is on the page', () => {
+        const words = (buildButton: 'below' | 'elsewhere' | 'none') => {
+            const t = render(
+                <MapPlaceholder
+                    locationTitle="Forest"
+                    locationLabel="Forest"
+                    hasGame
+                    phase="in_stage"
+                    mapStatus="ready"
+                    mapBuild="not-built"
+                    mapsJob={null}
+                    nudgeCard={null}
+                    onNudge={() => undefined}
+                    buildButton={buildButton}
+                />,
+            );
+            return t.container.querySelector('p')?.textContent ?? '';
+        };
+        expect(words('below')).toMatch(/none are built yet: press "Build maps" below\.$/);
+        expect(words('below')).not.toMatch(/cog/);
+        expect(words('none')).toMatch(/none are built yet\.$/);
+        expect(words('none')).not.toMatch(/cog|Build maps/);
+        expect(words('elsewhere')).toBe('Answer on the PC or a paired device.');
+        expect(text('not-built')).not.toMatch(/registered|cog/);
     });
 
     it('says no map was built for this place once some are', () => {
@@ -132,6 +163,12 @@ describe('MapPlaceholder', () => {
     });
 });
 
+describe('pageTitle', () => {
+    it('SETTINGS-300: Settings is titled in the mock-up’s words', () => {
+        expect(pageTitle('settings', {})).toBe('GameSlate settings');
+    });
+});
+
 describe('mapBuildFor', () => {
     it.each([
         [undefined, 'built', 'unknown'],
@@ -154,6 +191,9 @@ describe('TopBar', () => {
             titles?: Partial<Record<PanelId, string>>;
             guides?: Guide[];
             disabled?: boolean;
+            needsCount?: number;
+            busy?: Busy | null;
+            said?: BusySaid;
         } = {},
     ) => {
         const picked: string[] = [];
@@ -169,10 +209,109 @@ describe('TopBar', () => {
                 tabsDisabled={opts.disabled ?? false}
                 onSelect={p => picked.push(p)}
                 onOpenSettings={() => picked.push('cog')}
+                needsCount={opts.needsCount ?? 0}
+                busy={opts.busy ?? null}
+                said={opts.said ?? ''}
             />,
         );
         return { r, picked, b: r.container };
     };
+
+    it('SETTINGS-200: the cog carries the number of things waiting, and with none there is no badge, not a 0', () => {
+        const cogOf = (needsCount: number) =>
+            bar('map', { needsCount }).b.querySelector('[data-panel-tab=settings]');
+        expect(cogOf(2)?.querySelector('.fm-cog-badge')?.textContent).toBe('2');
+        expect(cogOf(0)?.querySelector('.fm-cog-badge')).toBeNull();
+        expect(cogOf(0)?.textContent).not.toContain('0');
+    });
+
+    it('SETTINGS-201: the number is a word to a screen reader, and the cog is just Settings with nothing waiting', () => {
+        const cogOf = (needsCount: number) =>
+            bar('map', { needsCount }).b.querySelector('[data-panel-tab=settings]');
+        expect(cogOf(1)?.getAttribute('aria-label')).toBe('Settings, 1 waiting on you');
+        expect(cogOf(3)?.getAttribute('aria-label')).toBe('Settings, 3 waiting on you');
+        expect(cogOf(0)?.getAttribute('aria-label')).toBe('Settings');
+        expect(cogOf(3)?.querySelector('.fm-cog-badge')?.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    const busyOf = (fraction: number | null): Busy => ({
+        job: {
+            id: 1,
+            gameId: 'g',
+            folder: 'f',
+            state: 'running',
+            total: 10,
+            done: 4,
+            built: 4,
+            upToDate: 0,
+            failed: 0,
+            notes: [],
+            failures: [],
+        },
+        gameTitle: 'Game',
+        pluginId: 'p',
+        fraction,
+    });
+    const cogBar = (busy: Busy | null, needsCount = 0) =>
+        bar('map', { busy, needsCount }).b.querySelector('.fm-topbar-cog');
+
+    it('NOTICE-01: a running job puts a bar inside the cog as full as it is done; no job, no bar', () => {
+        const cog = cogBar(busyOf(0.4));
+        const fill = cog?.querySelector<HTMLElement>('.fm-cog-bar > span');
+        expect(fill?.style.width).toBe('40%');
+        expect(cog?.classList.contains('is-busy')).toBe(true);
+        /* the demo's checks read the count from the bar (tools/ui-check-demo-islands.mjs) */
+        const bar = cog?.querySelector('.fm-cog-bar');
+        expect(bar?.getAttribute('data-done')).toBe('4');
+        expect(bar?.getAttribute('data-total')).toBe('10');
+        expect(cogBar(null)?.querySelector('.fm-cog-bar')).toBeNull();
+        expect(cogBar(null)?.classList.contains('is-busy')).toBe(false);
+    });
+
+    it("NOTICE-01: the bar is the button's own and says nothing itself (the Settings row is the progressbar)", () => {
+        const cog = cogBar(busyOf(0.4));
+        expect(cog?.querySelector('.fm-cog-bar')?.getAttribute('aria-hidden')).toBe('true');
+        expect(cog?.querySelector('[role=progressbar]')).toBeNull();
+        expect(cog?.textContent).toBe('');
+    });
+
+    it('NOTICE-04: before the parts are counted the bar is marked unknown, which slides, or stripes under reduced motion', () => {
+        expect(cogBar(busyOf(null))?.querySelector('.fm-cog-bar')?.classList).toContain(
+            'is-unknown',
+        );
+        expect(cogBar(busyOf(0.4))?.querySelector('.fm-cog-bar')?.classList).not.toContain(
+            'is-unknown',
+        );
+        const css = fs.readFileSync('packages/web/src/styles.css', 'utf8');
+        const reduced = css.slice(css.indexOf('/* NOTICE-04'));
+        expect(reduced).toMatch(/prefers-reduced-motion: reduce\) \{[^@]*\.fm-cog-bar\.is-unknown/);
+    });
+
+    it('NOTICE-04, DEMO-37: a bar with no count yet carries no count, as the old toast showed none (the demo page starts its build at 0 parts, and its check reads any count as the map built)', () => {
+        const bar = cogBar(busyOf(null))?.querySelector('.fm-cog-bar');
+        expect(bar).not.toBeNull();
+        expect(bar?.hasAttribute('data-testid')).toBe(false);
+        expect(bar?.hasAttribute('data-done')).toBe(false);
+        expect(bar?.hasAttribute('data-total')).toBe(false);
+    });
+
+    it('NOTICE-03: the number reads 9+ above nine, and is never in the bar', () => {
+        expect(cogBar(busyOf(0.4), 9)?.querySelector('.fm-cog-badge')?.textContent).toBe('9');
+        expect(cogBar(busyOf(0.4), 10)?.querySelector('.fm-cog-badge')?.textContent).toBe('9+');
+        expect(cogBar(busyOf(0.4), 3)?.querySelector('.fm-cog-bar .fm-cog-badge')).toBeNull();
+    });
+
+    it('NOTICE-10: the cog is named busy beside how many wait, and a hidden status says the start and the end', () => {
+        expect(cogBar(busyOf(0.4), 2)?.getAttribute('aria-label')).toBe(
+            'Settings, busy, 2 waiting on you',
+        );
+        expect(cogBar(busyOf(0.4))?.getAttribute('aria-label')).toBe('Settings, busy');
+        const { b } = bar('map', { busy: busyOf(0.4), said: 'GameSlate is busy' });
+        const status = b.querySelector('[role=status]');
+        expect(status?.textContent).toBe('GameSlate is busy');
+        expect(status?.classList).toContain('visually-hidden');
+        expect(b.querySelector('.fm-topbar-cog')?.contains(status ?? null)).toBe(false);
+    });
 
     it("SHELL-02: lays out the logo, the tabs and the cog, and keeps the logo's place without one", () => {
         const { b } = bar('map', { logo: { src: '/icons/game_logo.webp', alt: 'The Game' } });
@@ -256,7 +395,7 @@ describe('TopBar', () => {
         );
         expect(tabs.slice(-2)).toEqual(['guide:g1', 'guide:g2']);
         expect(tabs).not.toContain('add');
-        const end = [...(b.querySelector('.fm-topbar-end')?.children ?? [])].map(
+        const end = [...(b.querySelectorAll('.fm-topbar-end > button') ?? [])].map(
             e => e.getAttribute('data-panel-tab') ?? 'add',
         );
         expect(end).toEqual(['add', 'settings']);

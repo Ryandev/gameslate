@@ -20,7 +20,8 @@ import type { GuideContext } from '../prompt/guide-context.js';
 import { entryIconSrc } from '../prompt/guide-context.js';
 import { ActorPicture } from './ActorFactsCard.js';
 import { EntryDetails, Sequence } from './EntryDetails.js';
-import { AskAction, EntryIcon, PinAction, StatusMark } from './GuideBits.js';
+import { AskAction, EntryIcon, StatusMark } from './GuideBits.js';
+import { EntryPinAction } from './RowPinAction.js';
 import { ActorFilterChips } from './ActorFilterChips.js';
 import {
     NO_FILTERS,
@@ -77,11 +78,7 @@ function GuideEntryCard({ entry, hidden, state, ctx, guide }: EntryProps) {
                     {picture && <ActorPicture src={picture} />}
                     <EntryDetails entry={entry} state={state} ctx={ctx} guide={guide} />
                     <div className="guide-acts">
-                        <PinAction
-                            guide={guide}
-                            pinId={entry.pinId}
-                            locationId={entry.locationId}
-                        />
+                        <EntryPinAction guide={guide} entry={entry} state={state} ctx={ctx} />
                         <AskAction
                             guide={guide}
                             prompt={`Tell me about ${entry.title}: what it is for, and how I get it from where I am now. Keep it short.`}
@@ -137,13 +134,13 @@ function entryView(
     );
 }
 
-interface EntryView {
+export interface EntryView {
     entry: ReferenceEntry;
     locked: boolean;
     view: SpoilerView;
 }
 
-function sectionViews(
+export function sectionViews(
     scope: SpoilerScope,
     section: ReferenceSection,
     state: GameState | null,
@@ -158,7 +155,7 @@ function sectionViews(
 }
 
 /* a slot grid keeps every slot in its place, one left out blank (QUEST-06) */
-const listedViews = (section: ReferenceSection, views: EntryView[]) =>
+export const listedViews = (section: ReferenceSection, views: EntryView[]) =>
     section.slots ? views : views.filter(v => v.view !== 'withheld');
 
 /* with no state read, nothing is known to be locked: say nothing (fail-loud) */

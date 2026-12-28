@@ -1,8 +1,7 @@
 import type { PluginView } from '@gameslate/sdk';
-import { act } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { render } from '../testing/render.js';
-import { CreditLink, CreditsDropdown } from './PluginCredits.js';
+import { CreditLink, hasCredits, PluginCreditList } from './PluginCredits.js';
 
 const plugin = (over: Partial<PluginView> = {}): PluginView => ({
     id: 'n64',
@@ -69,10 +68,12 @@ describe('a credit link', () => {
     });
 });
 
-describe("a plugin card's Credits dropdown", () => {
+/* what the plugin's Credits page shows (SETTINGS-315); the card's dropdown is gone, with its
+ * scroll-into-view on open: a page has nothing to open */
+describe("a plugin's credit list", () => {
     it('SETTINGS-53: holds the author, each credit with what it is for, and the notices link', () => {
         const r = render(
-            <CreditsDropdown
+            <PluginCreditList
                 plugin={plugin({
                     author: 'Someone',
                     notices: true,
@@ -86,57 +87,30 @@ describe("a plugin card's Credits dropdown", () => {
                 })}
             />,
         );
-        const details = r.container.querySelector('details.plugin-credits');
-        expect(details?.hasAttribute('open')).toBe(false);
-        expect(details?.querySelector('summary')?.textContent).toBe('Credits');
-        expect(details?.querySelector('.credit-author')?.textContent).toBe('By Someone');
-        expect(details?.querySelector('.credit-for')?.textContent).toBe('symbol addresses');
-        const notices = details?.querySelector('a.credit-notices');
+        expect(r.container.querySelector('.credit-author')?.textContent).toBe('By Someone');
+        expect(r.container.querySelector('.credit-for')?.textContent).toBe('symbol addresses');
+        const notices = r.container.querySelector('a.credit-notices');
         expect(notices?.textContent).toBe('Third-party notices');
         expect(notices?.getAttribute('href')).toBe('/api/plugin-notices/n64');
     });
 
     it('SETTINGS-53: holds only the notices link for a plugin with notices and no credits', () => {
-        const r = render(<CreditsDropdown plugin={plugin({ notices: true })} />);
-        expect([...r.container.querySelectorAll('details a')].map(a => a.textContent)).toEqual([
+        const r = render(<PluginCreditList plugin={plugin({ notices: true })} />);
+        expect([...r.container.querySelectorAll('a')].map(a => a.textContent)).toEqual([
             'Third-party notices',
         ]);
     });
 
     it('SETTINGS-53: holds only the author line for a plugin with an author and nothing else', () => {
-        const r = render(<CreditsDropdown plugin={plugin({ author: 'Someone' })} />);
-        const list = r.container.querySelector('details.plugin-credits .plugin-credits-list');
+        const r = render(<PluginCreditList plugin={plugin({ author: 'Someone' })} />);
+        const list = r.container.querySelector('.plugin-credits-list');
         expect(list?.textContent).toBe('By Someone');
         expect(list?.querySelectorAll('a, li')).toHaveLength(0);
     });
 
-    it('SETTINGS-53: brings what it reveals into view when opened, and not when closed', () => {
-        const scroll = vi.fn();
-        /* jsdom has no scrollIntoView: put back whatever was there */
-        const was = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
-        Element.prototype.scrollIntoView = scroll;
-        try {
-            const r = render(<CreditsDropdown plugin={plugin({ author: 'Someone' })} />);
-            const details = r.container.querySelector('details');
-            if (!details) throw new Error('no dropdown');
-            const toggle = (open: boolean) =>
-                act(() => {
-                    details.open = open;
-                    details.dispatchEvent(new Event('toggle'));
-                });
-            toggle(true);
-            expect(scroll).toHaveBeenCalledWith({ block: 'nearest', behavior: 'smooth' });
-            scroll.mockClear();
-            toggle(false);
-            expect(scroll).not.toHaveBeenCalled();
-        } finally {
-            if (was) Object.defineProperty(Element.prototype, 'scrollIntoView', was);
-            else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
-        }
-    });
-
-    it('SETTINGS-53: is left out for a plugin with nothing to credit', () => {
-        const r = render(<CreditsDropdown plugin={plugin()} />);
-        expect(r.container.innerHTML).toBe('');
+    it('SETTINGS-53: a plugin with nothing to credit has nothing to open', () => {
+        expect(hasCredits(plugin())).toBe(false);
+        expect(hasCredits(plugin({ author: 'Someone' }))).toBe(true);
+        expect(hasCredits(plugin({ notices: true }))).toBe(true);
     });
 });

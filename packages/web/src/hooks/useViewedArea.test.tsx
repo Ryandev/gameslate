@@ -2,7 +2,12 @@ import type { GameManifest } from '@gameslate/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { oneLayerMap, pin, pos, state } from '../testing/fixtures.js';
 import { renderHook } from '../testing/renderHook.js';
-import { showAreaPin, useViewedArea, type ViewedAreaDeps } from './useViewedArea.js';
+import {
+    showAreaPin,
+    useViewedArea,
+    useViewedAreaOf,
+    type ViewedAreaDeps,
+} from './useViewedArea.js';
 
 const lab = pin('lab_chest');
 const manifest: GameManifest = {
@@ -120,7 +125,50 @@ describe('showAreaPin', () => {
             wasFollowing: true,
             layerId: 'f1',
         });
-        expect(showSpotlight).toHaveBeenCalledWith({ landmarkId: 'lab_chest', label: 'lab chest' });
+        /* no label: the Map names the pin as its level does (SPOILERS-76) */
+        expect(showSpotlight).toHaveBeenCalledWith({ landmarkId: 'lab_chest' });
         expect(setActivePanel).toHaveBeenCalledWith('map');
+    });
+});
+
+describe('MAP-310, MAP-501: the tabs of a visited place', () => {
+    it("hold the player's own place's floors and the shared ones, the Whole map among them", () => {
+        const base = oneLayerMap([]).layers[0];
+        if (!base) throw new Error('no layer');
+        const withShared: GameManifest = {
+            ...manifest,
+            locations: {
+                ...manifest.locations,
+                save_room: {
+                    name: 'Save Room',
+                    map: { ...oneLayerMap([]), layers: [base, { ...base, id: 'f2' }] },
+                },
+            },
+            sharedLayers: [{ ...base, id: 'whole', name: 'Whole map' }],
+        };
+        const { d } = deps({ manifest: withShared });
+        const m = {
+            gameId: d.gameId,
+            gameState: d.gameState,
+            manifest: withShared,
+            loc: { placeTitle: 'Save Room' },
+            shell: {
+                viewedArea: d.viewedArea,
+                setViewedArea: d.setViewedArea,
+                followMemo: {
+                    resume: d.resumeFollow,
+                    layer: d.resumeLayer,
+                    now: { current: false },
+                },
+            },
+            live: { showSpotlight: d.showSpotlight },
+            locMap: withShared.locations['save_room']?.map,
+        } as never;
+        const { result } = renderHook(() => useViewedAreaOf(m));
+        expect(result.current?.place?.viewed?.tabs.map(t => t.id)).toEqual([
+            base.id,
+            'f2',
+            'whole',
+        ]);
     });
 });

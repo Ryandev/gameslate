@@ -3,7 +3,7 @@ import path from 'node:path';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
-import { MapsBuildToastSlot } from './MapsBuildToast.js';
+import { RebuildWhileIdle } from './RebuildWhileIdle.js';
 import { RebuildStrip, RebuildStripSlot } from './RebuildStrip.js';
 
 type SlotModel = Parameters<typeof RebuildStripSlot>[0]['m'];
@@ -204,6 +204,7 @@ describe('the toast that says a game needs its maps rebuilt', () => {
                             known: [],
                             refused: [],
                             installError: null,
+                            switchesProblem: null,
                             foldersError: null,
                             blocks: { problem: null, games: [], folders: [] },
                             reading: [],
@@ -212,11 +213,12 @@ describe('the toast that says a game needs its maps rebuilt', () => {
                 ),
             ),
         );
-        const t = render(<MapsBuildToastSlot m={model().m} mayChange />);
+        const t = render(<RebuildWhileIdle m={model().m} mayChange />);
         await act(async () => {
             await new Promise(resolve => setTimeout(resolve, 0));
         });
-        expect(t.text()).toContain('Building maps: 1 of 4');
+        /* the count is the cog's bar and Settings' row now (NOTICE-01, 07, 11) */
+        expect(t.text()).not.toContain('Building maps');
         expect(t.text()).not.toContain('has an update');
     });
 });

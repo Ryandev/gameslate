@@ -18,7 +18,8 @@ export function useBoxInView(box: RefObject<HTMLElement | null>, isOpen: boolean
         const tall = bottom - top > room;
         if (top < 0 || top > room - HEAD_ROOM || (!tall && bottom > room))
             el.scrollIntoView({
-                block: 'nearest',
+                /* "nearest" leaves a box bigger than the screen where it is, heading off it (PADREF-92) */
+                block: tall ? 'start' : 'nearest',
                 behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
                     ? 'auto'
                     : 'smooth',

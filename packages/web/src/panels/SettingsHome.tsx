@@ -1,0 +1,196 @@
+import { hashOfPlace, type SettingsPageId } from '../settings/settings-route.js';
+import type { NeedItem } from '../settings/settings-needs.js';
+import { SettingsIcon } from './SettingsIcons.js';
+import { BusyRow } from './BusyRow.js';
+import type { Busy } from '../settings/busy.js';
+
+/** A page's row in the home list: a word beside the title, with a mark when it is a state
+ * (SETTINGS-165, 170). */
+export interface HomeRow {
+    title: string;
+    badge?: string;
+    isState?: boolean;
+}
+
+/** The home list's groups, in order (SETTINGS-157): the page ids each holds. */
+export const GROUPS: readonly { name: string; ids: readonly SettingsPageId[]; danger?: true }[] = [
+    { name: 'This device', ids: ['screen', 'spoilers', 'ai'] },
+    { name: 'Your PC', ids: ['connection', 'plugins', 'share', 'updates'] },
+    { name: 'Help', ids: ['reading', 'about'] },
+    { name: 'Danger zone', ids: ['uninstall'], danger: true },
+];
+
+function HeaderCard(props: { playing: string | null; devices: number; onAdd: () => void }) {
+    return (
+        <section className="settings-head" aria-label="Now">
+            <p className="settings-head-line">
+                {props.playing === null ? (
+                    'No game playing'
+                ) : (
+                    <>
+                        <span className="settings-head-dot" aria-hidden="true" />
+                        Playing {props.playing}
+                    </>
+                )}
+            </p>
+            <p className="settings-head-sub">
+                {props.devices === 1 ? '1 device connected' : `${props.devices} devices connected`}
+            </p>
+            <button
+                type="button"
+                className="settings-btn settings-btn-next settings-lead"
+                onClick={props.onAdd}
+            >
+                <SettingsIcon name="phone" size={20} />
+                Add a phone or tablet
+            </button>
+        </section>
+    );
+}
+
+function NeedsYou(props: {
+    items: readonly NeedItem[];
+    onOpen: (page: SettingsPageId) => void;
+    onDismiss: (key: string) => void;
+}) {
+    if (props.items.length === 0) return null;
+    return (
+        <section className="settings-needs" aria-labelledby="settings-needs-title">
+            <h2 className="settings-group-title" id="settings-needs-title">
+                Needs you
+            </h2>
+            <ul className="settings-needs-list">
+                {props.items.map(n => (
+                    <li key={n.key} className="settings-need">
+                        <a
+                            className="settings-need-open"
+                            href={hashOfPlace(n.page)}
+                            onClick={e => {
+                                e.preventDefault();
+                                props.onOpen(n.page);
+                            }}
+                        >
+                            <span className="settings-need-title">{n.title}</span>
+                            <span className="settings-need-why">{n.why}</span>
+                        </a>
+                        <button
+                            type="button"
+                            className="settings-need-dismiss"
+                            aria-label={`Dismiss: ${n.title}`}
+                            onClick={() => props.onDismiss(n.key)}
+                        >
+                            Dismiss
+                        </button>
+                    </li>
+                ))}
+            </ul>
+            <a
+                className="settings-need-all"
+                href={hashOfPlace('needs')}
+                onClick={e => {
+                    e.preventDefault();
+                    props.onOpen('needs');
+                }}
+            >
+                Everything that needs you
+            </a>
+            <p className="settings-need-note">
+                Dismissed items come back only when there’s something new.
+            </p>
+        </section>
+    );
+}
+
+function Row(props: {
+    id: SettingsPageId;
+    row: HomeRow;
+    dot: boolean;
+    onGo: (id: SettingsPageId) => void;
+}) {
+    const { id, row, dot } = props;
+    return (
+        <li>
+            <a
+                className="settings-row"
+                data-page={id}
+                href={hashOfPlace(id)}
+                onClick={e => {
+                    e.preventDefault();
+                    props.onGo(id);
+                }}
+            >
+                <span className="settings-row-icon">
+                    <SettingsIcon name={id} />
+                </span>
+                <span className="settings-row-title">{row.title}</span>
+                {dot && (
+                    <span className="settings-dot">
+                        <span aria-hidden="true">●</span>
+                        <span className="visually-hidden">Needs you</span>
+                    </span>
+                )}
+                {row.badge && (
+                    <span className="settings-state">
+                        {row.isState && <span aria-hidden="true">● </span>}
+                        {row.badge}
+                    </span>
+                )}
+                <span className="settings-chevron">
+                    <SettingsIcon name="chevron" size={16} />
+                </span>
+            </a>
+        </li>
+    );
+}
+
+/** Settings' home: the header card, "Needs you" and the grouped rows (SETTINGS-167 to 170). */
+export function SettingsHome(props: {
+    rows: ReadonlyMap<SettingsPageId, HomeRow>;
+    playing: string | null;
+    devices: number;
+    needs: { rows: readonly NeedItem[]; dismiss: (key: string) => void };
+    /** what GameSlate is busy with: the first row (NOTICE-07) */
+    busy?: Busy | null;
+    onOpenBusy?: (busy: Busy) => void;
+    onGo: (id: SettingsPageId) => void;
+}) {
+    const { rows: items, dismiss } = props.needs;
+    const dotted = new Set<string>(items.map(n => n.page));
+    return (
+        <>
+            {props.busy && <BusyRow busy={props.busy} onOpen={b => props.onOpenBusy?.(b)} />}
+            <HeaderCard
+                playing={props.playing}
+                devices={props.devices}
+                onAdd={() => props.onGo('share')}
+            />
+            <NeedsYou items={items} onOpen={props.onGo} onDismiss={dismiss} />
+            {GROUPS.map(g => {
+                const rows = g.ids.flatMap(id => {
+                    const row = props.rows.get(id);
+                    return row ? [{ id, row }] : [];
+                });
+                if (rows.length === 0) return null;
+                return (
+                    <section
+                        key={g.name}
+                        className={`settings-group${g.danger ? ' is-danger' : ''}`}
+                    >
+                        <h2 className="settings-group-title">{g.name}</h2>
+                        <ul className="settings-list">
+                            {rows.map(r => (
+                                <Row
+                                    key={r.id}
+                                    id={r.id}
+                                    row={r.row}
+                                    dot={dotted.has(r.id)}
+                                    onGo={props.onGo}
+                                />
+                            ))}
+                        </ul>
+                    </section>
+                );
+            })}
+        </>
+    );
+}

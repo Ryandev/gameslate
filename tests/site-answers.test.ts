@@ -165,9 +165,13 @@ describe("the front page's table, 'Does it work for me?'", () => {
 });
 
 describe('the support data the table is made of', () => {
-    it('SITE-12: is the release the package names, for the plugins the core pins', () => {
+    it('SITE-12: is the release the package names, for plugins the core still pins', () => {
         expect(support.release).toBe(`v${pkg.version}`);
-        expect(support.plugins.map(p => p.id)).toEqual(lock.plugins.map(p => p.id));
+        /* a plugin first pinned after that release waits for the next one: a visitor's download
+         * doesn't have it */
+        const listed = support.plugins.map(p => p.id);
+        expect(listed.length).toBeGreaterThan(0);
+        expect(lock.plugins.map(p => p.id).filter(id => listed.includes(id))).toEqual(listed);
     });
 
     it.skipIf(!tagExists)('SITE-12: holds each plugin at the version the release tag pins', () => {
@@ -349,6 +353,9 @@ describe('the safety section', () => {
 
     it('SITE-15: says it only reads the game, as the code does it', () => {
         expect(safe).toMatch(/It only reads the game you play/);
+        expect(safe).toMatch(
+            /on Windows only RetroArch and DuckStation, and the PC games on GameSlate’s own list once you’ve said yes to that game/,
+        );
         expect(safe).toMatch(
             /gameslate drive, which, to test a plugin, can press keys into a window, send RetroArch a command, pause a program, write to the memory of an emulator it starts itself, and put a save into an emulator’s own profile/,
         );

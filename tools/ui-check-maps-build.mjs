@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { DEMO_OLDER_MAPS } from './demo-games.mjs';
-import { openPanel, openSettings } from './ui-check-nav.mjs';
+import { openPanel, openSettingsPage } from './ui-check-nav.mjs';
 
 /*
  * Maps built by other asset code than the installed plugin's (tools/demo-session.mjs writes the
@@ -35,11 +35,12 @@ export async function checkMapsBuild(page, game, expect, outDir) {
         const about = lines.filter(t => ABOUT_BUILD.test(t));
         expect(game, about.length === 0, `the Map says of maps built now: ${about}`);
     }
-    await openSettings(page, 'Plugins');
+    await openSettingsPage(page, 'plugins');
+    /* arriving at Plugins opens the playing game's plugin page by itself (SETTINGS-323) */
+    await page.locator('.plugin-page').waitFor({ timeout: 5000 });
     await page.waitForTimeout(300);
-    const problems = await page.$$eval(
-        '.plugin-block[open] .plugin-game .plugin-job-note.is-error',
-        els => els.map(e => e.textContent ?? ''),
+    const problems = await page.$$eval('.plugin-page .plugin-game .plugin-job-note.is-error', els =>
+        els.map(e => e.textContent ?? ''),
     );
     const inCog = problems.filter(t => t.startsWith(COG_NOTICE));
     /* SETTINGS-45 */

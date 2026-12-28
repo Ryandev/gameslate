@@ -28,6 +28,8 @@ import { clearUnsupported, setUnsupported, unsupportedFrame } from './live-unsup
 import type { FoundVersion } from './unsupported-version.js';
 import { daemonNetwork, type NetworkAccess } from './network/network-access.js';
 import { daemonPairing, MIGRATED_NOTICE, type Pairing } from './pairing/pairing.js';
+import { daemonConnect, type ConnectPhone } from './pairing/connect-phone.js';
+import type { BuildQuestion } from './plugins/build-question.js';
 import { NO_MISSION_LABELS } from './pack/mission-labels.js';
 import { PackCatalog } from './pack/pack-views.js';
 import type { PluginControl } from './plugins/control.js';
@@ -81,9 +83,15 @@ export class GameSlateDaemon {
     private readonly network: NetworkAccess;
     /** the devices that may change what the PC runs or reads (docs/specs/pairing.md) */
     readonly pairing: Pairing;
+    /** the PC's ask for the Connect a phone or tablet card: the tray's choice, `gameslate connect` (FIRSTRUN-04) */
+    readonly connect: ConnectPhone;
+    /** whom the player said not now to "Build the maps for <game>?" (FIRSTRUN-12): the plugin
+     * control's own, so the route that writes an answer and what reads it are one */
+    private buildQuestion: BuildQuestion | undefined;
     private readonly ipc: LaunchWrapperIpc;
     private bridgeStateEnricher: ((gameId: string, state: GameState) => GameState) | null = null;
     private wrapperListener: (() => void) | null = null;
+    private unreadListener: ((gameId: string) => void) | null = null;
     private packs = new PackCatalog([], [], NO_MISSION_LABELS, new Map());
     private keptUnder: KeptUnder = { notKept: 'no game has streamed' };
     private registry: ReadonlyMap<string, string> = new Map();
@@ -146,10 +154,14 @@ export class GameSlateDaemon {
     private readonly blocks: Pick<ReadingBlocks, 'gameRefused'>;
     /** the first-time read prompt: nothing a wrapper sends is taken until it says so (SETTINGS-107) */
     readonly consent: ConsentDesk;
-    private gameBlocked = (gameId: string) => this.blocks.gameRefused(gameId);
+    /* the plugin control's question once it is wired in: main switch, live switch, held switch and
+     * every damaged file (SETTINGS-296); before it, the block file alone */
+    private gameBlocked = (gameId: string) =>
+        this.pluginControl?.liveRefused(gameId) ?? this.blocks.gameRefused(gameId);
 
     setPluginControl(control: PluginControl): void {
         this.pluginControl = answeringAt(this.consent, control);
+        this.buildQuestion = control.opts.buildQuestion;
     }
 
     /** Where /api/disc reads the game disc's status (DISC-02..05). */
@@ -191,6 +203,12 @@ export class GameSlateDaemon {
         this.wrapperListener = fn;
     }
 
+    /** Told when the consent desk takes a game's answer away, in that step (WINGAME-08): a reader
+     * that holds a handle on the program closes it then, not at its next sample. */
+    onUnread(fn: ((gameId: string) => void) | null): void {
+        this.unreadListener = fn;
+    }
+
     setBridgeStateEnricher(fn: ((gameId: string, state: GameState) => GameState) | null): void {
         this.bridgeStateEnricher = fn;
     }
@@ -202,7 +220,10 @@ export class GameSlateDaemon {
             control: () => this.pluginControl,
             say: (notice, onlyIf) => this.reportUnsupported(notice, onlyIf),
             reading: this.readingNow,
-            unread: gameId => this.endLiveSession(gameId),
+            unread: gameId => {
+                this.endLiveSession(gameId);
+                this.unreadListener?.(gameId);
+            },
         });
         this.policy = accessPolicy(os.hostname(), opts.extraHosts, () => this.network.httpsName);
         this.store = new PlayerStore(opts.configDir);
@@ -222,6 +243,7 @@ export class GameSlateDaemon {
             packs: () => this.packs,
             broadcast: msg => this.broadcast(msg),
             consent: this.consent,
+            networkOn: () => this.network.isOn,
             sockets: new SocketCounts(),
         };
         this.viewsTarget = {
@@ -230,10 +252,15 @@ export class GameSlateDaemon {
             broadcast: msg => this.broadcast(msg),
         };
         this.pairing = daemonPairing(opts.configDir, () => this.network);
+        this.connect = daemonConnect(this.pairing, () => this.network);
         const serving = { network: () => this.network, wss: this.wss, ws: this.wsHost };
         this.network = daemonNetwork(opts, {
             serve: server => serveOn(server, { ...serving, context: () => this.httpContext() }),
             mdnsFqdn: this.policy.mdnsFqdn,
+            hasMain: () => {
+                const view = this.pairing.viewFor({ kind: 'pc' });
+                return view.asker === 'pc' && view.main !== 'none';
+            },
         });
     }
 
@@ -296,6 +323,8 @@ export class GameSlateDaemon {
             network: this.network,
             https: this.network.httpsFacts(this.policy.hostname),
             pairing: this.pairing,
+            connect: this.connect,
+            buildQuestion: this.buildQuestion,
         };
     }
 
@@ -449,6 +478,7 @@ export class GameSlateDaemon {
         this.reading.clear(gameId);
         this.readingNow.end(gameId);
         this.consent.gameStopped(gameId);
+        this.pluginControl?.gameStopped(gameId);
         this.endLiveSession(gameId);
     }
 

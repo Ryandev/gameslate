@@ -20,7 +20,8 @@ import { RETROARCH_PROGRAM } from '../common/emulator-programs.js';
  * its header's game id and revision. Its memory: gamecube-memory.ts. Only whole images are read
  * (`.iso`, `.gcm`): Dolphin's compressed forms (`.rvz`, `.gcz`, `.ciso`) would need their own
  * readers for the header and the sha1. Standalone Dolphin (the Flatpak) names its memory object
- * the same way, but inside its own /dev/shm, and isn't handled yet.
+ * the same way, but inside its own /dev/shm; it is read through the launch wrapper (#193,
+ * 2026-12-27).
  */
 
 const log = createDebug('gameslate:gamecube');

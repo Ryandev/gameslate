@@ -1,5 +1,5 @@
 /*
- * The nightly audit's issue sync (docs/specs/audit.md): from what `yarn audit:deps --json` said
+ * The nightly audit's issue sync (docs/specs/audit.md (in the core repo)): from what `yarn audit:deps --json` said
  * and the audit issues that are open, the list of things to do to the issues. Pure: no gh, no
  * clock, no files; `tools/audit-sync.mjs` writes them as files. Everything the registry or yarn
  * printed is written into a body inside a fenced block (no mention, link or markup survives as
@@ -10,7 +10,8 @@ export const TITLE_PREFIX = 'audit: ';
 export const COULDNT_RUN_TITLE = `${TITLE_PREFIX}the audit couldn't run`;
 /* The most actions one night plans or applies: more means something is wrong, so it is loud. */
 export const MAX_ACTIONS = 100;
-const SKILL = '.claude/skills/audit-deps/SKILL.md';
+/* the triage steps' file; only the core repo has it, so a repo without it is pointed there (`hasSkill`) */
+export const SKILL = '.claude/skills/audit-deps/SKILL.md';
 const MAX_ERROR_CHARS = 2000;
 const MAX_FIELD_CHARS = 2000;
 const MAX_TITLE_PART = 80;
@@ -68,9 +69,10 @@ function fenced(lines) {
     return `${fence}text\n${text}\n${fence}`;
 }
 
-const triage = `How to triage it: the audit-deps skill (${SKILL}): reachable? who could trigger it? fixable inside the range? Then fix it, or accept it in audit-allowlist.json with a reason and an expiry.`;
+const triageText = hasSkill =>
+    `How to triage it: ${hasSkill ? `the audit-deps skill (${SKILL})` : 'the audit-deps triage steps are in the core repo (Ryandev/gameslate, .claude/skills/audit-deps)'}: reachable? who could trigger it? fixable inside the range? Then fix it, or accept it in audit-allowlist.json with a reason and an expiry.`;
 
-function advisoryIssue(a) {
+function advisoryIssue(a, triage = triageText(true)) {
     const pkg = packageName(a.package);
     const id = advisoryId(a.id);
     return {
@@ -94,7 +96,7 @@ function advisoryIssue(a) {
 }
 
 /* One issue per package and final title, the versions and licences in its body. */
-function licenceIssue(group) {
+function licenceIssue(group, triage = triageText(true)) {
     const name = packageName(group.name);
     return {
         key: `licence ${name} ${group.licenceTitle}`,
@@ -111,7 +113,7 @@ function licenceIssue(group) {
     };
 }
 
-function expiredIssue(e) {
+function expiredIssue(e, triage = triageText(true)) {
     const what = e.id ?? e.licence;
     return {
         key: `expired ${e.package} ${what}`,
@@ -161,11 +163,11 @@ function licenceGroups(rows) {
 }
 
 /** The issues that should be open for one run's JSON report. */
-function wanted(report) {
+function wanted(report, triage) {
     return [
-        ...report.failing.map(advisoryIssue),
-        ...licenceGroups(report.licences).map(licenceIssue),
-        ...report.expired.map(expiredIssue),
+        ...report.failing.map(a => advisoryIssue(a, triage)),
+        ...licenceGroups(report.licences).map(g => licenceIssue(g, triage)),
+        ...report.expired.map(e => expiredIssue(e, triage)),
     ];
 }
 
@@ -209,9 +211,10 @@ function capped(actions) {
  * `audit: `, are ours (a stranger's `audit: ...` issue is never edited or closed). Returns
  * `{ kind: 'open', title, body }`, `{ kind: 'update', number, title, body }` or
  * `{ kind: 'close', number, title, comment }`. Exit 2 never closes an advisory's issue: it
- * couldn't tell.
+ * couldn't tell. `hasSkill`: the repo has the audit-deps skill file (`SKILL`); without it the
+ * issue text points to the core repo for the triage steps.
  */
-export function planActions({ run, openIssues }) {
+export function planActions({ run, openIssues, hasSkill = true }) {
     const ours = openIssues.filter(i => i.title.startsWith(TITLE_PREFIX) && isBot(i.author));
     const byTitle = new Map(ours.map(i => [i.title, i]));
     const actions = [];
@@ -233,7 +236,7 @@ export function planActions({ run, openIssues }) {
     if (run.exit !== 0 && run.exit !== 1)
         throw new Error(`the audit exited ${run.exit}, which it never does`);
     if (!run.report) throw new Error(`the audit exited ${run.exit} with no report`);
-    const issues = wanted(run.report);
+    const issues = wanted(run.report, triageText(hasSkill));
     const titles = new Set(issues.map(i => i.title));
     for (const issue of issues) settle(issue);
     for (const open of ours) {

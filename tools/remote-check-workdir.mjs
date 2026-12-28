@@ -289,3 +289,18 @@ export function removeWorkdir(layout, args, env = process.env) {
     if (findObject(mirror, RUN_REF(args.runId), env) !== undefined)
         git(mirror, ['update-ref', '-d', RUN_REF(args.runId)], env);
 }
+
+/* cleanup that can't change the result: a failure is said, and the next run's orphan sweep
+ * removes what it left */
+export function cleanUp(layout, args, env, say) {
+    try {
+        removeWorkdir(layout, args, env);
+        fs.rmSync(layout.home(args.runId), { recursive: true, force: true });
+        fs.rmSync(layout.tmp(args.runId), { recursive: true, force: true });
+        fs.rmSync(layout.socket(args.runId), { force: true });
+        fs.rmSync(layout.runPresets(args.runId), { recursive: true, force: true });
+    } catch (e) {
+        /* Reported: said in the run's log; the run's result stands */
+        say(`remote check: cleaning up failed (${e.message}); the next run removes what is left`);
+    }
+}

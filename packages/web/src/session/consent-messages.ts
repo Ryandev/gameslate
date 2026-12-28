@@ -12,13 +12,19 @@ export const CONSENT_MESSAGE_TYPE = 'consent:state';
 const Named = z.object({ id: z.string(), name: z.string() });
 const PluginSlot = z.object({ id: z.string(), name: z.string(), version: z.string() });
 
-export const WarningSchema = z.discriminatedUnion('kind', [
+/** The warnings this page has a sentence for: the daemon's own list. */
+export const KnownWarningSchema = z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('build-not-listed') }),
     z.object({ kind: z.literal('outside-game-folders') }),
     z.object({ kind: z.literal('hidden-in-home') }),
+    z.object({ kind: z.literal('path-unseen') }),
     z.object({ kind: z.literal('also-wanted'), pluginId: z.string(), plugin: z.string() }),
     z.object({ kind: z.literal('found-running') }),
 ]);
+
+/** A newer daemon's warning kind is kept as its kind alone (nothing else it carries is read), so an
+ * older page still draws the question, with a generic sentence, rather than dropping the whole state. */
+export const WarningSchema = z.union([KnownWarningSchema, z.object({ kind: z.string() })]);
 
 const PromptSchema = z.object({
     /** the id an answer names */
@@ -51,6 +57,10 @@ export const ConsentStateSchema = z.object({
     paused: z.array(GamePluginSchema.extend({ pauseId: z.string(), notNow: z.boolean() })),
     /** blocked, though the plugin's Allow is remembered (SETTINGS-117) */
     blockedAllowed: z.array(GamePluginSchema),
+    /** answered Not now: the game runs and waits to be read (SETTINGS-175) */
+    waiting: z.array(GamePluginSchema).default([]),
+    /** allowed and being read: the game runs and its first data is on its way (FIRSTRUN-22) */
+    reading: z.array(GamePluginSchema).default([]),
 });
 export type ConsentState = z.infer<typeof ConsentStateSchema>;
 export type ConsentPrompt = z.infer<typeof PromptSchema>;

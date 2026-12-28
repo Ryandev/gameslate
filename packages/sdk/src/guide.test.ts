@@ -12,6 +12,7 @@ import {
     ReferenceSectionSchema,
     referenceNow,
     WalkthroughChapterSchema,
+    WalkthroughStepSchema,
 } from './guide.js';
 import type { GameState } from './types.js';
 
@@ -488,6 +489,17 @@ describe('checkCatalogue: the guide', () => {
         expect(checkCatalogue(cat)).toEqual([]);
     });
 
+    it('QUEST-97: accepts two item guide entries for one item when each has a when', () => {
+        const cat: Catalogue = {
+            ...base,
+            itemGuide: [
+                { id: 'a', title: 'A', item: 'slingshot', when: { has: 'slingshot' } },
+                { id: 'b', title: 'B', item: 'slingshot', when: { not: { has: 'slingshot' } } },
+            ],
+        };
+        expect(checkCatalogue(cat)).toEqual([]);
+    });
+
     it.each<[string, Partial<Catalogue>, string]>([
         [
             "a reference row's unknown item",
@@ -541,6 +553,27 @@ describe('checkCatalogue: the guide', () => {
             'itemGuide n: names no item (a slot shows it by its item)',
         ],
         [
+            'two item guide entries for one item, one with a when and one without (QUEST-97)',
+            {
+                itemGuide: [
+                    { id: 'a', title: 'A', item: 'slingshot', when: { has: 'slingshot' } },
+                    { id: 'b', title: 'B', item: 'slingshot' },
+                ],
+            },
+            'duplicate item guide item id "slingshot"',
+        ],
+        [
+            'three item guide entries for one item, the third without a when (QUEST-97)',
+            {
+                itemGuide: [
+                    { id: 'a', title: 'A', item: 'slingshot', when: { has: 'slingshot' } },
+                    { id: 'b', title: 'B', item: 'slingshot', when: { has: 'slingshot' } },
+                    { id: 'c', title: 'C', item: 'slingshot' },
+                ],
+            },
+            'duplicate item guide item id "slingshot"',
+        ],
+        [
             'two item guide entries for one item',
             {
                 itemGuide: [
@@ -584,5 +617,99 @@ describe('checkCatalogue: the guide', () => {
         ],
     ])('refuses %s', (_, extra, problem) => {
         expect(checkCatalogue({ ...base, ...extra })).toEqual([problem]);
+    });
+});
+
+describe('a walkthrough step shows (MISSIONS-43)', () => {
+    const parse = (shows: unknown) =>
+        WalkthroughStepSchema.safeParse({ id: 's', title: 'S', text: 't', shows }).success;
+    const cat = (shows: unknown): unknown => ({
+        items: [{ id: 'slingshot', label: 'Slingshot' }],
+        counters: [],
+        flagSets: [],
+        inventoryLayouts: [],
+        missions: [],
+        collectibles: [],
+        reference: [],
+        chips: [],
+        pinRules: [],
+        walkthrough: {
+            chapters: [{ ...chapter('c', step('s')), steps: [{ ...step('s'), shows }] }],
+        },
+    });
+
+    it('MISSIONS-43: takes one or two entries, each an actor, an item or an icon', () => {
+        expect(parse([{ actor: 'dracula' }])).toBe(true);
+        expect(parse([{ actor: 'dracula' }, { item: 'slingshot' }])).toBe(true);
+        expect(parse([{ icon: 'maria' }])).toBe(true);
+        expect(WalkthroughStepSchema.safeParse({ id: 's', title: 'S', text: 't' }).success).toBe(
+            true,
+        );
+    });
+
+    it.each([
+        ['an empty list', []],
+        ['three entries', [{ actor: 'a' }, { actor: 'b' }, { actor: 'c' }]],
+        ['an entry naming two kinds', [{ actor: 'a', icon: 'b' }]],
+        ['an entry naming neither', [{}]],
+        ['a key it does not know', [{ pin: 'a' }]],
+    ])('MISSIONS-43: refuses %s', (_why, shows) => {
+        expect(parse(shows)).toBe(false);
+    });
+
+    it('MISSIONS-43: refuses an item the catalogue does not list, and accepts one it does', () => {
+        expect(checkCatalogue(cat([{ item: 'slingshot' }]))).toEqual([]);
+        expect(checkCatalogue(cat([{ item: 'ghost' }]))).toEqual([
+            'walkthrough c/s.shows: unknown item "ghost"',
+        ]);
+    });
+});
+
+describe('a mission shows (MISSIONS-59)', () => {
+    const cat = (shows: unknown): unknown => ({
+        items: [{ id: 'slingshot', label: 'Slingshot' }],
+        counters: [],
+        flagSets: [],
+        inventoryLayouts: [],
+        missions: [{ id: 'm', title: 'M', group: 'side', done: { has: 'slingshot' }, shows }],
+        collectibles: [],
+        reference: [],
+        chips: [],
+        pinRules: [],
+    });
+
+    it('MISSIONS-59: takes one or two entries, and refuses an item the catalogue does not list', () => {
+        expect(checkCatalogue(cat([{ item: 'slingshot' }, { icon: 'maria' }]))).toEqual([]);
+        expect(checkCatalogue(cat([{ actor: 'x' }, { item: 'ghost' }]))).toEqual([
+            'mission m.shows: unknown item "ghost"',
+        ]);
+    });
+
+    it.each([
+        ['an empty list', []],
+        ['three entries', [{ actor: 'a' }, { actor: 'b' }, { actor: 'c' }]],
+        ['an entry naming two kinds', [{ actor: 'a', icon: 'b' }]],
+    ])('MISSIONS-59: refuses %s', (_why, shows) => {
+        expect(checkCatalogue(cat(shows))).not.toEqual([]);
+    });
+});
+
+describe('QUEST-101: an item entry says what drops it in a sentence', () => {
+    it('takes droppedBy, a non-empty sentence', () => {
+        const e = ReferenceEntrySchema.parse({
+            id: 'a',
+            title: 'A',
+            item: 'a',
+            droppedBy: 'Some enemies in the keep',
+        });
+        expect(e.droppedBy).toBe('Some enemies in the keep');
+        for (const droppedBy of ['', 'x'.repeat(201)])
+            expect(ReferenceEntrySchema.safeParse({ id: 'a', title: 'A', droppedBy }).success).toBe(
+                false,
+            );
+        expect(
+            ReferenceEntrySchema.safeParse({ id: 'a', title: 'A', droppedBy: 'x'.repeat(200) })
+                .success,
+        ).toBe(true);
     });
 });

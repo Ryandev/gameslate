@@ -1,6 +1,6 @@
 # gameslate-{{id}}
 
-[![CI](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/ci.yml?query=branch%3Amain) [![Release](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/release.yml/badge.svg)](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/release.yml)
+[![CI](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/ci.yml?query=branch%3Amain) [![Release](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/release.yml/badge.svg)](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/release.yml) [![Audit](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/audit.yml/badge.svg?branch=main)](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/audit.yml?query=branch%3Amain)
 A [GameSlate](https://www.npmjs.com/package/@gameslate/sdk) plugin for {{name}}.
 
 ```bash
@@ -28,7 +28,7 @@ date; `yarn gameslate-plugin support plugin --built dist/{{id}} --write` rewrite
 
 | Game | Builds | Map & Layers | Camera | Live on Map | Pins & Wayfind | Inventory & Missions | Ref & AI |
 |---|---|---|---|---|---|---|---|
-| [{{name}}](plugin/README.md) | `00000000…` (unit) | _open_ | — | — | — | counters+game icons; no missions | — |
+| [{{name}}](plugin/README.md) | `00000000…` (unit) | _open_ | pan/zoom | — | notes | game icons; no missions | — |
 
 <!-- gameslate:support-table:end -->
 

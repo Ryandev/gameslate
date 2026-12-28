@@ -5,8 +5,8 @@ import type {
     GameState,
     SpoilerView,
 } from '@gameslate/sdk';
-import { useState } from 'react';
 import type { ActorNotes, ActorPictureSrc } from '../notes/actorNotes.js';
+import { useActorListState, type EnemyFocus } from '../hooks/useEnemyFocus.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { actorMet, ActorFactsCard } from './ActorFactsCard.js';
 import { actorNameView } from './actorNameView.js';
@@ -17,7 +17,6 @@ import {
     heldChoices,
     passesFilters,
     pickChoice,
-    type FilterPicks,
 } from './actorFilters.js';
 import { ActorGrid, type GridTile } from './ActorGrid.js';
 import { StatusMark, UnknownMark } from './GuideBits.js';
@@ -40,6 +39,12 @@ export interface ActorSectionProps {
     onToggle: (open: boolean) => void;
     /** each actor's picture, once built (QUEST-11) */
     pictureSrc: ActorPictureSrc;
+    /** the manual's bestiary page (REFMAN-33): the grid and its chips alone, no fold-out head */
+    bare?: boolean;
+    /** the enemy an item's "Dropped by" name asked to open; each ask opens it again (ITEMS-94) */
+    focus?: EnemyFocus | null;
+    /** the ask is applied: the app drops it, so Ref drawn again later forces nothing */
+    onFocusApplied?: () => void;
 }
 
 interface ActorRow {
@@ -149,6 +154,19 @@ function badgeText(rows: readonly ActorRow[], foundOnly: boolean): string | null
     return foundOnly ? `${met}` : `${met}/${read.length}`;
 }
 
+/* the head's badge, and whether any entry has a record of being met (none: one mark by the title) */
+function headFacts(rows: readonly ActorRow[], foundOnly: boolean) {
+    return { badge: badgeText(rows, foundOnly), noRecords: rows.every(r => !r.facts.seenWhen) };
+}
+
+/* the manual's page has its intro large and in italics, as the other pages do (REFMAN-44) */
+function Intro({ text, bare }: { text: string | undefined; bare: boolean }) {
+    if (!text) return null;
+    return <p className={bare ? 'ref-lede' : 'guide-intro'}>{text}</p>;
+}
+
+const hasChips = (section: ActorNotesReference) => (section.filters?.length ?? 0) > 0;
+
 /* on the Ref page's own plate, as its other notes are: a bare kicker sits on the page's colour */
 function KeptCount({
     label,
@@ -239,18 +257,10 @@ function ActorRows({
     );
 }
 
-export function ActorSection({
-    section,
-    notes,
-    state,
-    open,
-    onToggle,
-    pictureSrc,
-}: ActorSectionProps) {
+export function ActorSection(props: ActorSectionProps) {
+    const { section, notes, state, open, onToggle, pictureSrc, bare } = props;
     const { scope } = useSpoilers();
-    const [openKey, setOpenKey] = useState<string | null>(null);
-    /* kept while the page is open, not after a reload (QUEST-23) */
-    const [picks, setPicks] = useState<FilterPicks>({});
+    const { openKey, setOpenKey, picks, setPicks } = useActorListState(props);
     const rows = useActorRows(notes, state, section.namesSafe === true);
     if (rows.length === 0) return null;
     const filters = drawnFilters(
@@ -267,9 +277,36 @@ export function ActorSection({
     /* QUEST-87: a held-back one is a "?" tile in its place, until a chip or word narrows the list */
     const drawn = inFilters.filter(r => shown.includes(r) || (r.view === 'masked' && !filtered));
     const nothingLeft = filtered && shown.length === 0;
-    const badge = badgeText(rows, scope.level === 'found');
     /* no entry has a record of being met: one mark by the title, not the same "?" on every row */
-    const noRecords = rows.every(r => !r.facts.seenWhen);
+    const { badge, noRecords } = headFacts(rows, scope.level === 'found');
+    const body = (
+        <>
+            <Intro text={section.intro} bare={bare === true} />
+            {hasChips(section) && (
+                <ActorFilterChips
+                    filters={filters}
+                    held={held}
+                    state={state}
+                    onPick={pick => setPicks(pickChoice(filters, pick))}
+                />
+            )}
+            {nothingLeft && (
+                <p className="empty-note actor-none">No enemies match {activeWords.join(', ')}.</p>
+            )}
+            <ActorRows
+                rows={drawn}
+                pictureSrc={pictureSrc}
+                state={state}
+                openKey={openKey}
+                onOpen={setOpenKey}
+                showMark={!noRecords}
+                kept={filtered ? null : rows}
+            />
+
+            {withheld && <p className="empty-note">More not met yet</p>}
+        </>
+    );
+    if (bare) return body;
     return (
         <section className={`ref-acc ${open ? 'is-open' : ''}`}>
             <button
@@ -286,33 +323,7 @@ export function ActorSection({
             </button>
             {open && (
                 <div id={`ref-acc-${section.id}`} className="ref-acc-body">
-                    {section.intro && <p className="guide-intro">{section.intro}</p>}
-                    {(section.filters?.length ?? 0) > 0 && (
-                        <ActorFilterChips
-                            filters={filters}
-                            held={held}
-                            state={state}
-                            onPick={(id, choice) =>
-                                setPicks(pickChoice({ filters, picks, held }, id, choice))
-                            }
-                        />
-                    )}
-                    {nothingLeft && (
-                        <p className="empty-note actor-none">
-                            No enemies match {activeWords.join(', ')}.
-                        </p>
-                    )}
-                    <ActorRows
-                        rows={drawn}
-                        pictureSrc={pictureSrc}
-                        state={state}
-                        openKey={openKey}
-                        onOpen={setOpenKey}
-                        showMark={!noRecords}
-                        kept={filtered ? null : rows}
-                    />
-
-                    {withheld && <p className="empty-note">More not met yet</p>}
+                    {body}
                 </div>
             )}
         </section>

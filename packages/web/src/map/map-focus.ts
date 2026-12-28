@@ -36,9 +36,16 @@ export function spotlightFocus(
     target: SpotlightTarget,
     activeLayer: MapLayer,
     layers: readonly MapLayer[],
-    customPins: readonly CustomMapPin[],
+    {
+        customPins,
+        held = () => false,
+    }: {
+        customPins: readonly CustomMapPin[];
+        /** a pin the map leaves out is none to centre on (a goal pin NEXT does not name, MAP-441) */
+        held?: (lm: MapLandmark) => boolean;
+    },
 ): FocusPoint | null {
-    const matches = (lm: MapLandmark) => !isCalibration(lm) && isTarget(lm, target);
+    const matches = (lm: MapLandmark) => !isCalibration(lm) && !held(lm) && isTarget(lm, target);
     for (const layer of [activeLayer, ...layers]) {
         const pin = layer.landmarks.find(matches);
         if (pin) return { world: pin.world, layer };

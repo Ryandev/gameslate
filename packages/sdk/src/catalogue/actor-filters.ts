@@ -25,9 +25,22 @@ export const ActorFilterChoiceSchema = z
         /** the state's `locationId` this choice stands for, so a filter that `startsOnHere` opens
          * on the area the player is in */
         locationId: z.string().min(1).optional(),
+        /** several `locationId`s one choice stands for (a boss room and the floors around it);
+         * never together with `locationId` (QUEST-98) */
+        locationIds: z.array(z.string().min(1)).min(1).optional(),
     })
-    .strict();
+    .strict()
+    .refine(c => c.locationId === undefined || c.locationIds === undefined, {
+        message: 'a choice names locationId or locationIds, not both',
+    });
 export type ActorFilterChoice = z.infer<typeof ActorFilterChoiceSchema>;
+
+/** The places a choice stands for: its `locationIds`, its `locationId`, or none (QUEST-98). */
+export function choicePlaces(
+    choice: Pick<ActorFilterChoice, 'locationId' | 'locationIds'>,
+): string[] {
+    return choice.locationIds ?? (choice.locationId === undefined ? [] : [choice.locationId]);
+}
 
 export const ActorFilterSchema = z
     .object({
@@ -67,7 +80,7 @@ export function actorFilterDeclarationProblems(
             ...duplicates(f.choices.map(c => c.id)).map(
                 d => `actor filter ${f.id}: duplicate choice id "${d}"`,
             ),
-            ...(f.startsOnHere && !f.choices.some(c => c.locationId !== undefined)
+            ...(f.startsOnHere && !f.choices.some(c => choicePlaces(c).length > 0)
                 ? [`actor filter ${f.id}: starts on here but no choice names a locationId`]
                 : []),
         ]),

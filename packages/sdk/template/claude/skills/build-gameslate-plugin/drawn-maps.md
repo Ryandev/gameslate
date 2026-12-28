@@ -9,6 +9,8 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
 
 - **Settle texture formats from a snapshot's video memory or draw list,** at once, not by trying
   formats until one looks right.
+- **Copy the file that identifies the game along with its map files,** and run the real build on the copy the
+  same day: without that file the build doesn't know the game (Sonic Unleashed, 2026-12-27).
 - **Ask which ground the recorded players stand on before drawing all of it:** the rest may be scenery.
 - **Pick a map's files by the state they are for** (the story, the time of day), never the first
   listed: that one can be another visit's.
@@ -17,6 +19,12 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
   there. Lay that picture over the room through the camera it was painted from (Ocarina of Time's
   Link's House, `room-paint.ts` in gameslate-shipofharkinian).
 - **Before leaving out a floor, look for it in the boss's and other objects' files,** not only the room's.
+
+- **Try one place of each kind on the Map before painting them all.** Where the route line is the map, a
+  picture that opens without lines hides it: Sonic Unleashed's day stages kept their outline.
+- **A room painted from an angle needs its camera on the floor,** not positions turned into picture
+  pixels: maps built before the update then put the player in the wrong place, and every distance is
+  wrong (Chrono Cross, core #829).
 
 ## Painting
 
@@ -35,3 +43,14 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
   missing, untextured, black or plain grey. A contact sheet hides a room that is half missing. Write
   the test with the game's first drawn map, gated on the player's files, and have it list the rooms
   over the limit (`plugin/zelda/tools/scenery-archive.test.ts`, gameslate-shipofharkinian).
+- **Check the height painted, not only that something is.** At every pin, path point and enemy, compare
+  the painted ground's height with the floor it stands on: the highest ground that faces up is often a
+  roof, and every test passed while roofs and snow covered rooms people walk through
+  (TimeSplitters 2, Sonic Unleashed). Paint the floors that can be stepped to from known places; one
+  never reached is painted only where it is the only one (`plugin/sonic-unleashed/tools/drawn/stood.ts`,
+  gameslate-xbox360).
+- **Put every pin through the layer's own `affine` and look for paint there, on every map.** Compare the
+  maps where many miss with their Outline: a miss on both is an old fault or something in the air, a
+  miss on the picture alone means it is out of line.
+- **Mark the path points on the picture before calling a map right:** covered rooms show at once.
+- **A change that widens which files are read tests an unreadable neighbour** beside the real one.

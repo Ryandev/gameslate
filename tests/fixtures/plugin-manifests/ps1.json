@@ -2,9 +2,9 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.4.55",
+    "version": "0.4.68",
     "sdkApi": 5,
-    "minSdk": "0.39.0",
+    "minSdk": "0.51.0",
     "games": [
         {
             "id": "chrono-cross",
@@ -12,6 +12,7 @@
             "aliases": [
                 "cc"
             ],
+            "mapsSince": "0.4.68",
             "inputs": [
                 {
                     "label": "Chrono Cross (US Disc 1 & Disc 2)",
@@ -50,6 +51,7 @@
             "aliases": [
                 "vs"
             ],
+            "mapsSince": "0.4.50",
             "inputs": [
                 {
                     "label": "Vagrant Story (US Disc, SLUS-01040)",
@@ -82,6 +84,7 @@
             "aliases": [
                 "lom"
             ],
+            "mapsSince": "0.4.46",
             "inputs": [
                 {
                     "label": "Legend of Mana (US Disc, SLUS-01013)",
@@ -114,6 +117,7 @@
             "aliases": [
                 "sotn"
             ],
+            "mapsSince": "0.4.67",
             "inputs": [
                 {
                     "label": "Castlevania: Symphony of the Night (US Disc, SLUS-00067)",
@@ -146,6 +150,7 @@
             "aliases": [
                 "fft"
             ],
+            "mapsSince": "0.4.50",
             "inputs": [
                 {
                     "label": "Final Fantasy Tactics (US Disc, SCUS-94221)",
@@ -178,6 +183,7 @@
             "aliases": [
                 "ct"
             ],
+            "mapsSince": "0.4.46",
             "inputs": [
                 {
                     "label": "Chrono Trigger (US Disc, SLUS-01363 / Final Fantasy Chronicles)",
@@ -210,6 +216,7 @@
             "aliases": [
                 "xg"
             ],
+            "mapsSince": "0.4.50",
             "inputs": [
                 {
                     "label": "Xenogears (US Disc 1 & Disc 2, SLUS-00664 / SLUS-00669)",
@@ -315,10 +322,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "4bb959d678694eaa0ec83f5193a1dcac447abefa52cdbe25c6ae391794c1fea8"
+        "sha256": "3a0ed5d1fe084daeaf7c563ced2b8a98983337d4c17d59c473c0a8ce1ba55dd8"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "6861a24ab423bfa014e71bd2619a25993774f6c812770c10b25af95e2d8ee3b7"
+        "sha256": "df0b46ad1d7a2f3c6445b439e215c313eeae19a708e326ff5a88fbea613a525b"
     }
 }

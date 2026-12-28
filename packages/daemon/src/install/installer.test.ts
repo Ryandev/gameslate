@@ -1,3 +1,4 @@
+import { pcIsWindows } from '../config/build-pins.js';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { FileGrants, GRANTS_DAMAGED, GRANTS_UNWRITABLE } from '../plugins/file-grants.js';
@@ -392,7 +393,7 @@ describe('PluginInstaller: updates', () => {
         expect(versionOn()).toBe('1.0.0');
         const update = installer.info('demo', path.join(root, 'plugins/demo'))?.update;
         expect(update?.wants.map(p => p.label)).toEqual([
-            'Read the memory of game.exe (Game new-game, build aaaa), when you launch it through GameSlate',
+            `Read the memory of game.exe (Game new-game, build aaaa), ${pcIsWindows() ? 'when you start it, and GameSlate asks' : 'when you launch it through GameSlate'}`,
         ]);
         expect(update?.waitingForGame).toBe(false);
         expect(update?.automatic).toBe(false);
@@ -1216,7 +1217,7 @@ describe("PluginInstaller: the player's Allow to read a game goes with the plugi
             blocks: new ReadingBlocks(config(), () => {}),
             plugins: () => [],
             pc: () => null,
-            exePathOf: () => null,
+            exePathOf: () => ({ kind: 'gone' }),
             log: () => {},
             say: () => {},
             readable: () => {},

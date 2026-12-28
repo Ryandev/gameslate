@@ -726,7 +726,13 @@ at every screenshot before claiming what a run showed (2026-12-23).
 
 A probe of your own on the app must answer the first-visit spoiler question (seed it as the core's
 `tools/demo-spoilers.mjs` does), or its taps land on the pop-up and the page looks stuck; take a
-screenshot before believing a "stuck" page. When a browser check fails on a loaded machine, time
+screenshot before believing a "stuck" page. Save the script that takes a set of pictures, and the
+maps it draws, beside the pictures under `~/.local/share/gameslate-dev/`, with its command on its
+first line: Doom's sat in one session's scratchpad, and finding it took longer than reusing it
+(2026-12-27). Look at a change to the Map on a second real game, on a phone: Doom's number squares
+looked right, and only Perfect Dark's phone picture showed a way out reading as a bare "5"
+(2026-12-27). The core's `yarn ui:demo --remote` still queues behind a demo running on the laptop, so
+start it early and don't take the wait for a hang (8 and 15 minutes, 2026-12-27). When a browser check fails on a loaded machine, time
 the same step on the old release and the new before blaming either (2026-12-23).
 
 To measure what a background job costs a game when no frame counter attaches (RPCS3, Xenia
@@ -748,7 +754,8 @@ not deployed yet comes with the plugin build (`GAMESLATE_PLUGINS_DIR` pointing a
 2. Open every tab on a phone (390 by 844) and an iPad. Tap a pin, a list's count, "Show on map", Next.
 3. Ask of each: is it true, does it tell what's ahead, can I read it, does it say what to do now? A
    finished save shows what never ticks and what Next still asks for.
-4. Number at most 15 faults, worst first, a cropped picture each. Fix the top ones, then the next.
+4. Number at most 5 faults, worst first, a cropped picture each: only what stops a player or sends them
+   wrong. Fix those and stop; no taste, no polish, no "could be misread".
 5. Have a fresh agent read the fixes: that day every such read found a real fault in one.
 
 What made its pictures wrong on 2026-12-26:

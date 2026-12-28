@@ -7,6 +7,7 @@
  *     slot not found, level 3 every slot by its picture or name
  *   - SPOILERS-13: a "?" slot's Reveal draws that one thing, and only that
  *   - SPOILERS-47: a "?" row on the gold page stands on a plate and reads at 4.5:1
+ *   - SPOILERS-11, 13: Ref's songs, stones and medallions below level 3 (ui-check-ref.mjs)
  *   - MAP-19: the map's unexplored cell at each level (ui-check-fog.mjs)
  * Screenshots of each level land in the out folder as demo-<game>-spoilers-*.png, for the
  * design-call sheet.
@@ -14,7 +15,9 @@
 
 import path from 'node:path';
 import { SPOILERS_KEY, seedSpoilers, spoilerPrefs } from './demo-spoilers.mjs';
-import { openPanel } from './ui-check-nav.mjs';
+import { forEachSubtab, openPanel } from './ui-check-nav.mjs';
+import { checkRefHeldBack } from './ui-check-ref.mjs';
+import { servePlaceholderIcons } from './ui-check-slots.mjs';
 import { checkFog } from './ui-check-fog.mjs';
 import { contrast } from './css-colour.mjs';
 
@@ -23,12 +26,19 @@ export const SPOILER_GAMES = new Set(['ship-of-harkinian']);
 
 const LEVELS = ['found', 'left', 'all'];
 
-async function openGame(browser, { game, port }, prefs, viewport = { width: 360, height: 780 }) {
+async function openGame(
+    browser,
+    { game, port, icons },
+    prefs,
+    viewport = { width: 360, height: 780 },
+) {
     const ctx = await browser.newContext({
         viewport,
         deviceScaleFactor: 2,
     });
     if (prefs) await seedSpoilers(ctx, prefs);
+    /* a list with its pictures built draws each thing's mark, held or not */
+    if (icons) await servePlaceholderIcons(ctx, `http://localhost:${port}`, game);
     const page = await ctx.newPage();
     await page.goto(`http://localhost:${port}/`);
     await page.waitForFunction(gid => localStorage.getItem('gameslate.lastGameId') === gid, game, {
@@ -71,7 +81,7 @@ async function popupLayout(page) {
             barCovered: hit === backdrop,
             dim: window.getComputedStyle(backdrop).backgroundColor,
             inShell: dialog.closest('.fm-shell') !== null,
-            rows: [...dialog.querySelectorAll('.spoiler-level-row')].map(tall),
+            rows: [...dialog.querySelectorAll('.choice-row')].map(tall),
             /* NaN with no Continue button: it fails the 44 px check */
             button: (b => (b ? tall(b) : NaN))(
                 [...dialog.querySelectorAll('button')].find(x => x.textContent === 'Continue'),
@@ -130,6 +140,32 @@ function expectPopupLayout(expect, game, where, n) {
     expect(game, n.focused, say(`the focus isn't in the pop-up (it's on ${n.focusAt})`));
 }
 
+/* The first-run questions come first (FIRSTRUN-17: read, then build, then this one), and the demo's
+ * page asks them like any: each is put away with Not now, then the spoiler question must come and
+ * stay (three polls running). Polls to a timeout; null once it is up, else the pop-ups that are. */
+export async function reachSpoilerQuestion(page, timeoutMs = 20000) {
+    const spoiler = page.locator('[role="dialog"].spoiler-ask');
+    const until = Date.now() + timeoutMs;
+    let steady = 0;
+    while (Date.now() < until) {
+        steady = (await spoiler.count()) === 1 ? steady + 1 : 0;
+        if (steady >= 3) return null;
+        for (const asking of ['.read-question', '.build-question']) {
+            const notNow = page.locator(`${asking} button`, { hasText: 'Not now' }).first();
+            /* off for the first 600 ms after it appears: tried again at the next poll */
+            if ((await notNow.count()) === 1 && (await notNow.isEnabled())) {
+                await notNow.click();
+                steady = 0;
+            }
+        }
+        await page.waitForTimeout(200);
+    }
+    const up = await page.evaluate(() =>
+        [...document.querySelectorAll('[role="dialog"]')].map(d => d.className).join(' | '),
+    );
+    return up || 'no pop-up';
+}
+
 /* SPOILERS-03 on one screen: nothing saved, the pop-up asks over the app; a tap outside and
  * Escape leave it; a row's line picks its level; Continue saves it and shows the pages */
 async function checkFirstOpenOn(browser, opts, screen) {
@@ -137,11 +173,11 @@ async function checkFirstOpenOn(browser, opts, screen) {
     const { ctx, page } = await openGame(browser, opts, null, screen.viewport);
     try {
         const dialog = page.locator('[role="dialog"].spoiler-ask');
-        await dialog.waitFor({ timeout: 5000 }).catch(() => undefined);
+        const stuck = await reachSpoilerQuestion(page);
         expect(
             game,
-            (await dialog.count()) === 1,
-            `SPOILERS-03 (${screen.name}): no first-open pop-up`,
+            stuck === null && (await dialog.count()) === 1,
+            `SPOILERS-03 (${screen.name}): no first-open pop-up; what is up: ${stuck}`,
         );
         if ((await dialog.count()) === 0) return;
         /* asked before the page under it is drawn: no panel names anything behind it */
@@ -165,7 +201,7 @@ async function checkFirstOpenOn(browser, opts, screen) {
             (await dialog.count()) === 1,
             `SPOILERS-03 (${screen.name}): a tap outside or Escape closed the pop-up`,
         );
-        await dialog.locator('.spoiler-level-row .spoiler-level-desc').nth(2).click();
+        await dialog.locator('.choice-row .choice-row-desc').nth(2).click();
         expect(
             game,
             await dialog.locator('input[value="all"]').isChecked(),
@@ -262,6 +298,13 @@ async function checkReveal(browser, opts) {
     }
 }
 
+/* every "?" row of the page shown, read by `read` in the page: a manual's on each of its pages */
+async function unseenRows(page, read) {
+    const rows = [];
+    await forEachSubtab(page, async () => rows.push(...(await page.$$eval('.unseen-row', read))));
+    return rows;
+}
+
 /* SPOILERS-47: a "?" row's words and mark stand on a plate, not on the page's gold gradient, and
  * read at 4.5:1 against it. A row that is also a card (a chapter under "Still ahead") is the case
  * that went pale on gold. */
@@ -273,7 +316,7 @@ async function checkUnseenRows(browser, opts) {
         for (const label of ['Missions', 'Ref']) {
             await openPanel(page, label);
             await page.waitForTimeout(300);
-            const read = await page.$$eval('.unseen-row', els =>
+            const read = await unseenRows(page, els =>
                 els
                     .filter(el => el.getClientRects().length > 0)
                     .map(el => {
@@ -324,4 +367,9 @@ export async function checkSpoilers(browser, opts) {
     );
     await checkReveal(browser, opts);
     await checkUnseenRows(browser, opts);
+    const pictured = { ...opts, icons: true };
+    await checkRefHeldBack(
+        level => openGame(browser, pictured, spoilerPrefs([opts.game], level)),
+        opts,
+    );
 }

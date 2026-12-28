@@ -19,6 +19,8 @@ export function runGroup(
         watchFor(signalGroup: (signal: NodeJS.Signals) => void): GameWatch;
         abandoned(): boolean;
         budgetMs: number;
+        silenceMs?: number;
+        onSilence?(reported: ReadonlySet<string>): string[];
     },
     deps?: {
         spawn?: (cmd: string, args: readonly string[], options: SpawnOptions) => ChildProcess;

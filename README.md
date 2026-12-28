@@ -16,61 +16,21 @@ You can try the app in your browser, with nothing to install, at the
 
 ## Supported games and systems
 
-Each system is a plugin in its own repository. A plugin lists the games it can read; this table is
-made from the plugin releases this version of GameSlate bundles, so it names only games a plugin
-exists for. A plugin existing is not a promise that every part of a game is tracked: each plugin's
-README says what it shows and what it does not.
-
-<!-- gameslate:games-table:start -->
-
-| Game | System | Read in | Plugin |
-|---|---|---|---|
-| Doom | Doom | dsda-doom | [gameslate-idtech1](https://github.com/Ryandev/gameslate-idtech1) 0.10.20 |
-| Sonic Adventure | Dreamcast | RetroArch (Flycast core) | [gameslate-dreamcast](https://github.com/Ryandev/gameslate-dreamcast) 0.3.1 |
-| The Legend of Zelda: The Wind Waker | GameCube | RetroArch (Dolphin core) | [gameslate-gamecube](https://github.com/Ryandev/gameslate-gamecube) 0.8.32 |
-| Banjo-Kazooie | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Body Harvest | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Bomberman Hero | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Castlevania: Legacy of Darkness | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Conker's Bad Fur Day | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Diddy Kong Racing | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Donkey Kong 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Doom 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Dr. Mario 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| F-Zero X | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| GoldenEye 007 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Harvest Moon 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Kirby 64: The Crystal Shards | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Mario Golf | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Mario Kart 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Mario Party | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Mario Party 3 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Mario Tennis | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Paper Mario | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Pokémon Puzzle League | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Pokémon Stadium | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Quest 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Space Station Silicon Valley | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Star Fox 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Super Mario 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Super Smash Bros. | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Wave Race 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Yoshi's Story | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
-| Perfect Dark | Perfect Dark | the Perfect Dark PC port | [gameslate-perfectdark](https://github.com/Ryandev/gameslate-perfectdark) 0.5.14 |
-| Castlevania: Symphony of the Night | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.55 |
-| Chrono Cross | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.55 |
-| Chrono Trigger | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.55 |
-| Final Fantasy Tactics | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.55 |
-| Legend of Mana | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.55 |
-| Vagrant Story | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.55 |
-| Xenogears | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.55 |
-| Demon's Souls | PlayStation 3 | RPCS3 | [gameslate-ps3](https://github.com/Ryandev/gameslate-ps3) 0.2.21 |
-| The Legend of Zelda: Majora's Mask (2 Ship 2 Harkinian) | Ship of Harkinian & 2 Ship 2 Harkinian | Ship of Harkinian and 2 Ship 2 Harkinian | [gameslate-shipofharkinian](https://github.com/Ryandev/gameslate-shipofharkinian) 0.8.29 |
-| The Legend of Zelda: Ocarina of Time (Ship of Harkinian) | Ship of Harkinian & 2 Ship 2 Harkinian | Ship of Harkinian and 2 Ship 2 Harkinian | [gameslate-shipofharkinian](https://github.com/Ryandev/gameslate-shipofharkinian) 0.8.29 |
-| TimeSplitters 2 | TimeSplitters 2 | TS2 Redux, under Proton | [gameslate-timesplitters2](https://github.com/Ryandev/gameslate-timesplitters2) 0.4.12 |
-| Sonic Unleashed | Xbox 360 | Xenia Canary, under Proton | [gameslate-xbox360](https://github.com/Ryandev/gameslate-xbox360) 0.2.27 |
-
-<!-- gameslate:games-table:end -->
+Each system is a plugin in its own repository, and a plugin lists the games it can read:
+[gameslate-blasphemous](https://github.com/Ryandev/gameslate-blasphemous),
+[gameslate-dreamcast](https://github.com/Ryandev/gameslate-dreamcast),
+[gameslate-gamecube](https://github.com/Ryandev/gameslate-gamecube),
+[gameslate-idtech1](https://github.com/Ryandev/gameslate-idtech1),
+[gameslate-n64](https://github.com/Ryandev/gameslate-n64),
+[gameslate-perfectdark](https://github.com/Ryandev/gameslate-perfectdark),
+[gameslate-ps1](https://github.com/Ryandev/gameslate-ps1),
+[gameslate-ps3](https://github.com/Ryandev/gameslate-ps3),
+[gameslate-shipofharkinian](https://github.com/Ryandev/gameslate-shipofharkinian),
+[gameslate-timesplitters2](https://github.com/Ryandev/gameslate-timesplitters2) and
+[gameslate-xbox360](https://github.com/Ryandev/gameslate-xbox360). Each repository's README names
+its games and says what is shown for each and what is not: a plugin existing for a game is not a
+promise that every part of it is tracked. The app's Settings lists the plugins installed, with their
+versions.
 
 You need your own copy of each game. GameSlate does not come with any game and cannot get one for
 you: its maps and icons are built on your PC from your own files, using the build button in the
@@ -85,7 +45,9 @@ Both Linux and Windows are supported. The phone or tablet must be on the same ne
 you alone, with no administrator prompt, puts GameSlate in the tray and opens it in your browser.
 The installer is not code-signed, so Windows shows "Windows protected your PC"; check the
 `.sha256` file beside the download, then choose "More info" and "Run anyway". On Windows,
-GameSlate reads PlayStation games in RetroArch or DuckStation so far.
+GameSlate reads PlayStation games in RetroArch or DuckStation so far, and only Castlevania:
+Symphony of the Night has been tried there. Ship of Harkinian (and 2 Ship 2 Harkinian) and the
+other PC ports don't work on Windows yet: they are read on Linux only.
 
 **Linux.** Download `gameslate-<version>.tar.gz` from the
 [latest release](https://github.com/Ryandev/gameslate/releases/latest) and follow the
@@ -93,8 +55,9 @@ GameSlate reads PlayStation games in RetroArch or DuckStation so far.
 `gameslate daemon`, and launch your games through `gameslate run`. A one-step installer is being
 built (#23) and is not finished.
 
-Then, on either system, open GameSlate in a browser on the PC, turn on "Let other devices on this
-network connect" in Settings, Share with another device, and open the link it shows on your phone.
+Then, on either system, open GameSlate in a browser on the PC, press "Connect a phone or tablet"
+(on Linux without a tray, `gameslate connect` opens the same page), or turn on "Let other devices on
+this network connect" in Settings, Share with another device, and open the link it shows on your phone.
 
 ## Is it safe?
 
@@ -118,8 +81,8 @@ network connect" in Settings, Share with another device, and open the link it sh
 - Out of the box only the PC itself can reach GameSlate. Once you turn sharing on, anyone on your
   network can see what GameSlate shows; only a device you pair on the PC can install plugins or
   build maps.
-- It is free and open source (MIT): the code is in this repository. What it promises, and what
-  holds each promise, is in [PRINCIPLES.md](PRINCIPLES.md).
+- It is free and open source ([GNU GPL](#licence)): the code is in this repository. What it promises,
+  and what holds each promise, is in [PRINCIPLES.md](PRINCIPLES.md).
 
 ## Something wrong? Report a problem
 
@@ -195,5 +158,12 @@ will be looked at promptly.
 
 ## Licence
 
-MIT (see `LICENSE`). Release archives include the licences of the packages they bundle
-(`THIRD_PARTY_LICENSES.txt`).
+GameSlate is free software under the GNU General Public License, version 3 or later (`LICENSE`),
+with one added permission ([PLUGIN-EXCEPTION.md](PLUGIN-EXCEPTION.md)): **a plugin may carry any
+licence, closed ones included,** and may be distributed together with GameSlate. The plugin kit,
+[`@gameslate/sdk`](packages/sdk) and the template a new plugin starts from, is MIT.
+
+Releases up to 2.4.2 stay under the MIT licence they came with. Release archives include the
+licences of the packages they bundle (`THIRD_PARTY_LICENSES.txt`).
+
+Copyright (C) 2026 Ryan Powell. GameSlate comes with no warranty, to the extent the law allows.

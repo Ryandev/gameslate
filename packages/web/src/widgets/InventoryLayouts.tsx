@@ -8,6 +8,8 @@ import type {
     GameState,
     ReferenceEntry,
 } from '@gameslate/sdk';
+import { AskOnly } from '../chat/canAsk.js';
+import { AskGuideButton } from './AskGuideButton.js';
 import {
     belongsNow,
     createEvaluationContext,
@@ -34,7 +36,8 @@ import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { IconClose } from '../icons.js';
 import type { GuideContext } from '../prompt/guide-context.js';
 import type { AskGuide, IconUrl } from './common.js';
-import { DoneMark, InlineUnknownCount, PinAction, UnknownMark } from './GuideBits.js';
+import { DoneMark, InlineUnknownCount, UnknownMark } from './GuideBits.js';
+import { EntryPinAction } from './RowPinAction.js';
 import { EntryDetails } from './EntryDetails.js';
 import { slotGridColumns } from './slot-columns.js';
 import { CounterIcon, CounterLabelRow, CounterPackReason, packErrorIds } from './CounterIcon.js';
@@ -224,29 +227,23 @@ function SlotDetail({
                     )}
                     <EntryDetails entry={entry} state={state} ctx={ctx} guide={guide} />
                     <div className="guide-acts">
-                        <PinAction
-                            guide={guide}
-                            pinId={entry.pinId}
-                            locationId={entry.locationId}
-                        />
+                        <EntryPinAction guide={guide} entry={entry} state={state} ctx={ctx} />
                     </div>
                 </div>
             )}
             {item.source && <div className="bomber-meta">{item.source}</div>}
             {status === 'missing' && (
-                <div className="bomber-actions">
-                    <button
-                        type="button"
-                        className="bomber-ask-btn"
-                        onClick={() =>
-                            onAsk(
-                                `How do I obtain ${item.label}${item.source ? ` (${item.source})` : ''} from my current progress?`,
-                            )
-                        }
-                    >
-                        Ask Guide
-                    </button>
-                </div>
+                <AskOnly>
+                    <div className="bomber-actions">
+                        <AskGuideButton
+                            onAsk={() =>
+                                onAsk(
+                                    `How do I obtain ${item.label}${item.source ? ` (${item.source})` : ''} from my current progress?`,
+                                )
+                            }
+                        />
+                    </div>
+                </AskOnly>
             )}
         </div>
     );

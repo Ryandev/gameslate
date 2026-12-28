@@ -12,7 +12,7 @@ import { useRef, useState } from 'react';
 import { useBoxInView } from './useBoxInView.js';
 import { PadDrawing } from './PadDrawing.js';
 import { PadLabelButton, PadRow } from './PadLabelButtons.js';
-import { PadUseBox } from './PadUseBox.js';
+import { PadUseBox, boxLabel } from './PadUseBox.js';
 import { padLabels } from './padLabels.js';
 import { figureWidth, padLayout } from './padLayout.js';
 import { useMeasuredWidth } from './useMeasuredWidth.js';
@@ -57,6 +57,8 @@ function SetView({
     const targets = padTapTargets(set.pad, byButton);
     /* a button whose uses went away (the level changed) is no longer tapped */
     const open = targets.find(t => t.id === picked && t.tappable);
+    /* the tap is forgotten with its uses, or the box opens again, untapped, when they return (PADREF-93) */
+    if (pick !== null && open === undefined) setPick(null);
     const labels = padLabels(set.pad, byButton);
     const layout = padLayout(set.pad, labels, width);
     const doing = new Set([...byButton].filter(([, u]) => u.length > 0).map(([id]) => id));
@@ -105,6 +107,7 @@ function SetView({
                     {labels.map(label => (
                         <PadRow
                             key={label.key}
+                            pad={set.pad}
                             label={label}
                             state={stateOf(label.target)}
                             onTap={() => tap(label.target, label.key)}
@@ -112,6 +115,10 @@ function SetView({
                     ))}
                 </div>
             )}
+            {/* always on the page, so a screen reader hears the box open (PADREF-94) */}
+            <div className="visually-hidden" aria-live="polite">
+                {open ? boxLabel(set.pad, open.buttons, byButton) : ''}
+            </div>
         </div>
     );
 }
@@ -120,16 +127,14 @@ function SetView({
 export function PadPanel({ pad, entries, view, rowView, needName, width }: PadPanelProps) {
     /* a set the level withholds (its own entry, or all its rows) is no set: no switch for it,
      * no title, and no pad drawn with every button faint (PADREF-07, PADREF-08) */
+    /* a held-back entry with a pad of its own is dropped before the sets are made, so the shared
+     * moves are still a set when it was the only one (PADREF-91) */
     const sets = padSets({
         id: 'pad',
         title: 'Pad',
         ...(pad ? { pad } : {}),
-        entries: [...entries],
-    }).filter(
-        s =>
-            padUses(s.pad, s.entries, view, rowView).uses.length > 0 &&
-            entries.every(e => e.id !== s.id || view(e) === 'shown'),
-    );
+        entries: entries.filter(e => e.pad === undefined || view(e) === 'shown'),
+    }).filter(s => padUses(s.pad, s.entries, view, rowView).uses.length > 0);
     const [setId, setSetId] = useState<string | null>(null);
     const [measureRef, measured] = useMeasuredWidth<HTMLDivElement>();
     const set = sets.find(s => s.id === setId) ?? sets[0];

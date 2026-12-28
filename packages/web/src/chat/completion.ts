@@ -83,6 +83,8 @@ export interface CompletionRequest {
 export interface CompletionResult {
     cleanText: string;
     trail: MapTrail | null;
+    /** the chip's words for a one-pin route (SPOILERS-63) */
+    trailChip?: string;
     actions: ReplyAction[];
     metaNote?: string;
 }
@@ -137,11 +139,20 @@ function resolveReply(ctx: CompletionContext, req: CompletionRequest, replyText:
 function shapeResult(
     ctx: CompletionContext,
     req: CompletionRequest,
-    reply: { trail: MapTrail | null; actions: ReplyAction[]; cleanText: string; metaNote?: string },
+    reply: {
+        trail: MapTrail | null;
+        trailChip?: string;
+        actions: ReplyAction[];
+        cleanText: string;
+        metaNote?: string;
+    },
 ): CompletionResult {
     return {
         cleanText: reply.cleanText,
         trail: ctx.chatOptions.drawMapTrails ? reply.trail : null,
+        ...(reply.trailChip !== undefined && ctx.chatOptions.drawMapTrails
+            ? { trailChip: reply.trailChip }
+            : {}),
         actions: req.skipActions ? [] : reply.actions,
         ...(reply.metaNote !== undefined ? { metaNote: reply.metaNote } : {}),
     };

@@ -4,10 +4,17 @@ export interface Release {
     id: string;
     note: string;
 }
+/* whether a game's maps changed in this release (RELPLUG-03) */
+export interface MapsDeclaration {
+    id: string;
+    game: string;
+    changed: boolean;
+}
 export interface ReleaseArgs {
     releases: Release[];
     summary: string;
     trailers: string[];
+    maps?: MapsDeclaration[];
     /* the demo on the pins and the pin commit's check on the gaming PC */
     remote?: boolean;
 }
@@ -49,7 +56,7 @@ export function warnIfOutOfStep(
 export function releasePlugins(
     args: ReleaseArgs,
     deps: ReleaseDeps,
-): Promise<{ id: string; version: string }[]>;
+): Promise<{ id: string; version: string; raised: { game: string; was?: string }[] }[]>;
 export function waitForRelease(
     slug: string,
     tag: string,
@@ -60,4 +67,5 @@ export function waitForRelease(
         now(): number;
     },
 ): Promise<string>;
+export { withMapsSince, mapsDeclarationProblem } from './release-maps.mjs';
 export function mainCheckout(dir: string, env?: NodeJS.ProcessEnv): string;

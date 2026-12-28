@@ -10,6 +10,7 @@ import type { ConditionResult } from './condition.js';
 import { evaluate } from './condition.js';
 import type { GameState, ObjectiveStatus, Position3D } from './types.js';
 import { guard } from './guard.js';
+import { findWorldOnCamera, projectOnCamera } from './map/camera-floor.js';
 
 const DIFFICULTY_RANK: Record<string, number> = {
     easy: -1,
@@ -226,6 +227,8 @@ export function selectMapLayer(
 }
 
 export interface ProjectedPin {
+    /** a floor with a `camera`: the point is behind it, so it has no u, v (NaN) and is not drawn (MAP-549) */
+    behindCamera?: true;
     u: number;
     v: number;
     screenHeadingDeg: number;
@@ -235,6 +238,7 @@ export interface ProjectedPin {
  * Projects 3D world position + heading onto 2D SVG map space with handedness sign (H6, M5).
  */
 export function worldToMapPoint(layer: MapLayer, pos: Position3D): ProjectedPin {
+    if (layer.camera) return projectOnCamera(layer, layer.camera, pos);
     const [a, b, tx, c, d, ty] = layer.affine;
     const u = a * pos.x + b * pos.z + tx;
     const v = c * pos.x + d * pos.z + ty;
@@ -252,6 +256,7 @@ export function mapPointToWorld(
     v: number,
     fallbackY = 0,
 ): [number, number, number] {
+    guard(!layer.camera, 'a floor with a camera may miss the plane: ask findMapPointToWorld');
     const [a, b, tx, c, d, ty] = layer.affine;
     const det = a * d - b * c;
     const y = layer.yRange ? 0.5 * (layer.yRange[0] + layer.yRange[1]) : fallbackY;
@@ -263,6 +268,21 @@ export function mapPointToWorld(
     const x = (d * du - b * dv) / det;
     const z = (-c * du + a * dv) / det;
     return [Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(z * 10) / 10];
+}
+
+/**
+ * `mapPointToWorld` for any floor: on one with a `camera`, the point where the line through the
+ * pixel meets the plane `y = fallbackY`, and none where it doesn't in front of the camera
+ * (MAP-546). The player's own height is the plane there; a floor's `yRange` doesn't set it.
+ */
+export function findMapPointToWorld(
+    layer: MapLayer,
+    u: number,
+    v: number,
+    fallbackY = 0,
+): [number, number, number] | undefined {
+    if (!layer.camera) return mapPointToWorld(layer, u, v, fallbackY);
+    return findWorldOnCamera(layer.camera, u, v, fallbackY);
 }
 
 /**

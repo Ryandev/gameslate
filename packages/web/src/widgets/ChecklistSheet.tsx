@@ -41,6 +41,12 @@ export interface ChecklistSheetProps {
     onShowCells: (cells: readonly string[]) => void;
     /** where a row's `pinId` is on the map the player is on, and the route to it (ITEMS-48) */
     guide: GuideContext;
+    /** a row's `opens`: replaces this list with that one (ITEMS-85); a row opens only a list
+     * `canOpenList` says is loaded. Given by the ChecklistStack */
+    onOpenList?: (setId: string) => void;
+    canOpenList?: (setId: string) => boolean;
+    /** goes back to the list this one was opened from; absent on the first list (ITEMS-87) */
+    onBack?: () => void;
 }
 
 /**
@@ -75,9 +81,15 @@ function ChecklistHeader(p: {
     total: CounterView | null;
     foundOnly: boolean;
     onClose: () => void;
+    onBack: (() => void) | undefined;
 }) {
     return (
         <div className="modal-header">
+            {p.onBack && (
+                <button type="button" className="tool-btn" onClick={p.onBack}>
+                    Back
+                </button>
+            )}
             <div>
                 <h2>{p.title}</h2>
                 <div className="collect-sub">
@@ -237,6 +249,7 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
                     total={props.total ?? null}
                     foundOnly={foundOnly}
                     onClose={props.onClose}
+                    onBack={props.onBack}
                 />
                 {/* below level 3, or with an Items option on, they decide (SPOILERS-09, ITEMS-22) */}
                 {scope.level === 'all' && !hideFound && (

@@ -41,12 +41,13 @@ describe('REFMAN-01: manual is optional and strict', () => {
         expect(manualProblems(refs)).toEqual([]);
         expect(listedManualSections(undefined, reference, shownAll)).toEqual([]);
     });
-    it('takes logo and sections only, 1 to 12 sections', () => {
+    it('REFMAN-01: takes logo and sections only, 1 to 16 sections', () => {
         expect(parses({ sections: [story] })).toBe(true);
         expect(parses({ sections: [story], extra: 1 })).toBe(false);
         expect(parses({ sections: [] })).toBe(false);
-        const many = Array.from({ length: 13 }, (_, i) => ({ ...story, id: `s${i}` }));
+        const many = Array.from({ length: 17 }, (_, i) => ({ ...story, id: `s${i}` }));
         expect(parses({ sections: many })).toBe(false);
+        expect(parses({ sections: many.slice(1) })).toBe(true);
     });
     it('a catalogue without it checks as before', () => {
         expect(checkCatalogue(full)).toEqual([]);
@@ -243,7 +244,9 @@ describe('REFMAN-10: onScreen: a picture and callouts placed on it', () => {
     it('a callout has its place on the picture, inside it', () => {
         const at = (v: unknown) => parses({ sections: [os([callout({ at: v })])] });
         expect(at([0, 1])).toBe(true);
-        expect(at(undefined)).toBe(false);
+        /* a callout may have no place: it is listed under the picture with no number */
+        expect(at(undefined)).toBe(true);
+        expect(at(null)).toBe(false);
         expect(at([0.5])).toBe(false);
         expect(at([0.5, 0.5, 0.5])).toBe(false);
         expect(at([-0.01, 0.5])).toBe(false);
@@ -256,6 +259,17 @@ describe('REFMAN-10: onScreen: a picture and callouts placed on it', () => {
         expect(two([0.1, 0.1], [0.1, 0.1])).toBe(false);
         expect(two([0.1, 0.1], [0.11, 0.1])).toBe(false);
         expect(two([0.1, 0.1], [0.5, 0.1])).toBe(true);
+    });
+    it('callouts with no place are never "on one spot", and any number of them is fine', () => {
+        const none = (n: number) =>
+            parses({ sections: [os(Array.from({ length: n }, () => callout({ at: undefined })))] });
+        expect(none(3)).toBe(true);
+        const mixed = [
+            callout({ at: [0.1, 0.1] }),
+            callout({ at: undefined }),
+            callout({ at: undefined }),
+        ];
+        expect(parses({ sections: [os(mixed)] })).toBe(true);
     });
 });
 

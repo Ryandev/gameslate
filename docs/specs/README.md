@@ -21,6 +21,9 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
   can hold ("the gold reads as a page") is named there, with the screen that shows it.
 - **A criterion changes only when the maintainer changes it.** Replace its text and say when; retire
   an id by deleting it with its tests, never by reusing it.
+- **Take a new id from `yarn spec:next-id ITEMS`** (its own prefix), after `git fetch`: it skips those open pull requests
+  took. A new prefix also goes into `SPEC_PREFIXES`
+  (`packages/sdk/src/game-support/support-text.ts`), or SUPPORT-27 fails.
 - **A promise not built yet** is recorded in italics, not bold, with "(not built: why)" after
   its id: `- _SETTINGS-44 (not built: …) …_`. The trace reads only bold ids, so it asks no test
   of it; building it makes it bold, with its test, in the same change. Why: on 2026-12-12 "a
@@ -41,6 +44,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [chat.md](chat.md) | `CHAT-`: the chat page and its suggested questions |
 | [guides.md](guides.md) | `GUIDES-`: the player's own guide tab |
 | [settings.md](settings.md) | `SETTINGS-`: Settings and plugins |
+| [notices.md](notices.md) | `NOTICE-`: where GameSlate says it is busy, what waits on the player, and what it says over a page (#818) |
 | [spoilers.md](spoilers.md) | `SPOILERS-`: the per-game spoiler level, every page's "?" and Reveal, the chat's filter |
 | [netcmd.md](netcmd.md) | `NETCMD-`: reading a game through RetroArch's network commands (macOS's route; not started on Windows) |
 | [windows-memory.md](windows-memory.md) | `WINMEM-`: reading an emulator's memory on Windows, through koffi |
@@ -60,14 +64,16 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [uninstall.md](uninstall.md) | `UNINSTALL-`: uninstalling GameSlate from its own page in Settings |
 | [spec-trace.md](spec-trace.md) | `TRACE-`: the trace of criteria to tests reads ids of three or more digits |
 | [updates.md](updates.md) | `UPDATES-`: signed tester builds, and the updater that checks them |
+| [first-run.md](first-run.md) | `FIRSTRUN-`: the first run: one button to connect a phone, two questions to play (#727; spec only, not built) |
 | [theme.md](theme.md) | `THEME-`: game skins, colours and contrast |
-| [readme-players.md](readme-players.md) | `README-`: the README for players, its generated games table, AI statement and credits (#313) |
+| [readme-players.md](readme-players.md) | `README-`: the README for players, where its games are listed, AI statement and credits (#313) |
 | [site.md](site.md) | `SITE-`: the Pages site's front page, which sells GameSlate (#86) |
 | [demo-page.md](demo-page.md) | `DEMO-`: the live demo page on GitHub Pages (#24; seam, static build and page shell built; engine not) |
 | [reports.md](reports.md) | `REPORTS-`: the problems the PC records, and the report the tester sends |
 | [audit.md](audit.md) | `AUDIT-`: the nightly dependency audit and its issues (#225) |
 | [mutation.md](mutation.md) | `MUTATION-`: the nightly mutation run and its score floor (#178) |
 | [check-and-commit.md](check-and-commit.md) | `COMMIT-`: what `yarn check-and-commit` refuses before it runs the check (#207) |
+| [game-support.md](game-support.md) | `SUPPORT-`: a game's support record, `plugin/<game>/support.json` (#427 part A) |
 | [plugin-template.md](plugin-template.md) | `TEMPLATE-`: what a new plugin repo starts with (#179) |
 | [plugin-claude-sync.md](plugin-claude-sync.md) | `PCSYNC-`: `yarn plugins:claude --write --commit`, the synced agent files committed and pushed per plugin repo (#176); the core's own copies and the files that move with them (#658) |
 | [identity-check.md](identity-check.md) | `IDENT-`: `tools/identity-check.mjs`, the commit identities `.mailmap` declares (#224) |
@@ -82,6 +88,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [sdk-changes.md](sdk-changes.md) | `SDKCHG-`: an sdk change adds `packages/sdk/changes/<ticket>.md`, not a README bullet |
 | [ignored-result.md](ignored-result.md) | `IGNORED-`: the lint rule on a dropped call result, and what a `void` drop needs (#235) |
 | [sdk-reach-lint.md](sdk-reach-lint.md) | `SDKREACH-`: lint for a `debug` import or a spread argument in the sdk files a plugin bundle reaches |
+| [licence.md](licence.md) | `LICENCE-`: what is GPL, what is MIT, and the licence texts that ship |
 | [principles.md](principles.md) | `PRINCIPLES-`: `PRINCIPLES.md`, its links, the rule agents work to, and the scan for writes to another process (#318) |
 | [placeholders.md](placeholders.md) | `PLACEHOLDER-`: the check that fails on a placeholder left in docs, rules and skills (#270) |
 | [stray-merge.md](stray-merge.md) | `STRAY-`: the PR check that fails a merge of `main` that changed a file by hand outside a conflict (#321) |

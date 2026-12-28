@@ -8,6 +8,7 @@
  * needs no game).
  */
 
+import { checkMapPinch } from './ui-check-map-pinch.mjs';
 import path from 'node:path';
 import { checkBaselines } from './ui-baselines.mjs';
 import { checkSlotGeometry } from './ui-check-slots.mjs';
@@ -18,6 +19,9 @@ import { checkPluginWords, checkReportCopies } from './ui-check-reports.mjs';
 import { checkUninstallCovers } from './ui-check-uninstall.mjs';
 import { checkPairingRefused } from './ui-check-pairing-refused.mjs';
 import { checkLanding } from './ui-check-landing.mjs';
+import { tapFailures } from './missions-taps.mjs';
+import { plateFailures } from './place-plate.mjs';
+import { rowPinFailures } from './row-pins.mjs';
 import { checkReadingStopped } from './ui-check-reading-stopped.mjs';
 import { checkUnsupportedVersion } from './ui-check-unsupported-version.mjs';
 
@@ -67,6 +71,7 @@ async function checkHeldScreens({ browser, safari, game, port, expect, root, out
             await checkSlotGeometry({ browser: b, engine, game, url, ready, expect, outDir });
         await checkRefRows({ browser: b, engine, game, url, ready, expect });
         await checkPad({ browser: b, engine, game, url, ready, expect });
+        await checkMapPinch({ browser: b, engine, game, url, ready, expect });
         await checkFloorList({ browser: b, engine, game, url, ready, expect, outDir });
         await checkReportCopies({ browser: b, engine, game, url, expect });
     }
@@ -77,6 +82,13 @@ async function checkHeldScreens({ browser, safari, game, port, expect, root, out
         await checkUninstallCovers({ chrome: browser, webkit: safari }, port, expect);
         await checkPairingRefused({ chrome: browser, webkit: safari }, port, expect);
         await checkLanding({ chrome: browser.raw, webkit: safari.raw }, { expect, outDir });
+        /* Chromium's half runs by itself; a remote demo reaches WebKit only through this browser */
+        const plate = await plateFailures(safari.raw, 'webkit');
+        expect("a long place name's plate, webkit", plate.length === 0, plate.join('; '));
+        const taps = await tapFailures(safari.raw, 'webkit');
+        expect('taps on Missions, webkit', taps.length === 0, taps.join('; '));
+        const rows = await rowPinFailures(safari.raw, 'webkit');
+        expect("a row's Show on map, webkit", rows.length === 0, rows.join('; '));
         for (const [engine, b] of [
             ['chrome', browser],
             ['webkit', safari],

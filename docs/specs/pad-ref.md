@@ -33,11 +33,13 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (PADREF-01 to 11 
   entries under a section's `pad` merge onto one pad; an entry naming its own `pad` is a set of its
   own, plus the shared ones, and two such sets are switched between, never merged.
 - **PADREF-09** A button underneath (the N64's Z) is dashed, its line too, and says
-  "underneath"; second-row shoulder buttons show behind the first. (The pads say which: PADREF-16.)
+  "Underneath"; second-row shoulder buttons show behind the first. (The pads say which: PADREF-16.)
 - **PADREF-10** A screen reader gets the same list of buttons and uses, and the keyboard reaches
   each button: each label (or, on a phone, row) is a button named by its button, plain use and
   count, the drawing is hidden from it, and the box is a polite live region.
-- **PADREF-11** The drawings are ours: nothing traced, no logo, no maker's name or colours (the
+- **PADREF-11** The drawings are ours or, for the N64's outline and where its buttons
+  sit, traced from a scan whose licence allows it, credited in `THIRD_PARTY_NOTICES.md` (the
+  maintainer, 2026-12-26; it was "nothing traced"): no logo, no maker's name or colours (the
   drawing's colours are the app's tokens, none of its own; its text is only button letters). The
   four PlayStation shapes only label buttons, never decorate.
 ## The contract (an sdk minor)
@@ -115,7 +117,7 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (PADREF-01 to 11 
 - **PADREF-37** A row takes `sequence`: 1 to 8 steps of the motion before the press in `buttons`,
   drawn as an entry's `sequence` is. A row's step is one of `a`, `up`, `down`, `left`, `right`,
   `forward`, `back`, `up-forward`, `down-forward`, `up-back`, `down-back` (the last six relative to
-  the way the player faces; case ignored), the one vocabulary the web draws as arrows, handed to it lowercased (`Down-Forward` comes out
+  the way the player faces; case ignored; and the four C buttons, PADREF-97), the one vocabulary the web draws as arrows, handed to it lowercased (`Down-Forward` comes out
   `down-forward`); another
   word is refused for a row. An entry's `sequence` is left as it was (any word: a pack may name
   a note the web prints as text). The pack check refuses a row with `sequence` and no `buttons`.
@@ -236,9 +238,11 @@ views), so a manual's Controls page embeds it as it is.
   _(the lead, #540, Wing Smash)_
 - **PADREF-69** The "+" stays with the press before it, so a wrapped line never starts with it.
 - **PADREF-70** A use whose second line only repeats its picture ("Jump" over "Cross") leaves the line out.
-- **PADREF-71** Up, down, left and right are drawn as the same tailed arrow as the other six.
+- **PADREF-71** Up, down, left and right are drawn as the same tailed arrow as the other six. A
+  direction is a direction: they are named "Up", "Down", "Left" and "Right" (the C buttons are
+  PADREF-97).
 - **PADREF-72** Tapping a button does not switch the other labels off: they keep their ink, their
-  bold name and the pill on "+N more"; the tapped one is told apart by its frame.
+  bold use and the pill on "+N more"; the tapped one is told apart by its frame.
 - **PADREF-73** The tapped label's frame is round its words, not round the whole box its words sit
   in (which was twice their width on an iPad).
 - **PADREF-74** A box that opens past the end of the screen is scrolled into view, as an item's
@@ -246,8 +250,10 @@ views), so a manual's Controls page embeds it as it is.
   box taller than the screen is left with its top where it is. No smooth scroll for a player who
   asks for reduced motion. _(the lead, #540: iPad on its side)_
 - **PADREF-80** Buttons a use needs held together (`with`) are drawn with "+" between them, after
-  the press, and said "and"; "/" is only between a row's `buttons`, any one of which does it. _(the
-  lead's review of #605: "Back to the title screen" drew `Start + L2 / R2 / L1 / R1 / Select`)_
+  the press, and said "and"; "/" is only between a row's `buttons`, any one of which does it. A held
+  D-pad drawn as the arrow of its `withDirection` has its "+" as well as every other held button
+  (`Cross + arrow + R1`). _(the
+  lead's review of #605: "Back to the title screen" drew `Start + L2 / R2 / L1 / R1 / Select`; ticket #639)_
 - **PADREF-81** Moving a stick has no "single tap" under it on the PlayStation and Xbox pads
   either, where the sticks are L3 and R3; a click of the stick (`pressed in`) is a tap and keeps
   it. _(the lead's review of #605: Legend of Mana, Vagrant Story)_
@@ -275,10 +281,13 @@ views), so a manual's Controls page embeds it as it is.
   band (the body between the two sides), found from the body's own shape, not a fixed offset: the
   offline check measures each one's centre against the body's fill at its x, within a pixel, on a
   phone and an iPad. The tap areas stay 56 units across and clear of each other and of the sticks'. _(the maintainer, 2026-12-26)_
+  **On the PlayStation pad they are level with Square instead,** and closer to each other than one
+  of them is wide; the check measures them against Square's centre. _(the maintainer, later that day,
+  on the PC)_
 - **PADREF-77** The D-pad's cross has a touch of corner radius on its eight outer corners, an eighth
   of the arm's width, the four joins where the arms meet kept sharp. _(the maintainer, 2026-12-26)_
 - **PADREF-78** On the PlayStation pad, L2 and R2 are centred horizontally on L1 and R1 (the same
-  centre x), nothing else about them changed: an experiment the maintainer asked for. _(the maintainer, 2026-12-26)_
+  centre x), and each of the four's letters is on that centre too, nothing else about them changed: an experiment the maintainer asked for. _(the maintainer, 2026-12-26)_
 - **PADREF-79** The offline check's set about a console is titled with that console's name, derived
   from the pad it draws ("On the PlayStation", "On the N64"), never another's.
 - **PADREF-84** A label's line ends at its words: the last point is no more than a pixel or two
@@ -290,3 +299,29 @@ views), so a manual's Controls page embeds it as it is.
   with it is one group that never wraps, so on a phone no line ends with a "+" and its picture
   starts the next (nor does one start with it; this amends PADREF-69). The offline check names a
   line that ends or starts with "+". _(the lead's pictures of #641, ticket #639, 2026-12-26: "Throw your sub-weapon")_
+- **PADREF-88** A label's line leaves the controller's outline whole where it crosses it: the halo
+  (PADREF-64) is drawn only over the body, and the body's edge again over the halo. _(the maintainer,
+  2026-12-26: "missing the stroke in the center part around the controller")_
+- **PADREF-89** In a small button picture (the moves list), a shoulder button's letter (L1, L2, R1,
+  R2) is in the middle of its shape, across and down: on the whole pad it sits higher, where the
+  button in front leaves room. _(the maintainer, 2026-12-26)_
+- **PADREF-90** A button's name isn't written where its picture or its line already says which it is:
+  not on the labels beside the pad, nor in the phone's list, which reads picture, then use ("(X)
+  Jump", not "(X) Cross Jump"). The use is bold in its place. The list keeps the name where the
+  picture can't say (a plain round button, a stick on a pad with two), a label two buttons share
+  shows both pictures, and a screen reader is still told the name. _(the maintainer, 2026-12-26:
+  "keep the icon, but drop the text")_
+- **PADREF-91** When the only entry with a pad of its own is held back by the level, the moves the section's other entries share are still drawn, on the section's pad, as a set of their own: a withheld entry takes its own set with it and nothing else. _(ticket #753, from #605's first review)_
+- **PADREF-92** A box taller than the screen whose top is off the screen (above it, or past its foot) is scrolled so its heading is at the top; one already showing its top is left where it is (this amends PADREF-74). Tested with a mocked layout, which proves the call and its alignment, not where a real browser lands the box. _(ticket #753)_
+- **PADREF-93** A box whose uses go away (the level withholds them) is closed for good: when its rows come back it stays shut until the player taps again. _(ticket #753)_
+- **PADREF-94** The polite live region that tells a screen reader a box opened is on the page before the box is, and stays: it is never the box itself, which arrives with its content and so is not announced. Each label and phone row says whether its box is open (`aria-expanded`) as well as pressed. _(ticket #753)_
+- **PADREF-95** A row with a motion made while a button is held, and another button held with the press, draws the press and what is held with it first (together, as one group), then the arrows, as it says it: "Cross plus L1, hold, then down, up" (this completes PADREF-68). _(ticket #753)_
+- **PADREF-97** A step of a `sequence` may be `c-up`, `c-down`, `c-left` or `c-right` (the N64 C buttons):
+  drawn as the same tailed arrow as up, down, left and right, and named "C-Up", "C-Down", "C-Left" and
+  "C-Right" (the name a screen reader gets and the hover title), wherever a sequence is drawn: a moves
+  page, a Reference song entry, a pad row. A pad row's `sequence` accepts the four words; they are no
+  D-pad direction, so `withDirection` still refuses them. In a Reference entry's or a moves page's
+  `sequence` an older core prints the words as text; in a pad row's `sequence` it refuses the pack
+  (the schemas are strict). Either way a plugin using them sets `minSdk` to the version that holds
+  them. _(the lead's review of #817: both Zeldas' ocarina
+  songs showed "Up" for the C buttons)_

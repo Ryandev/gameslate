@@ -4,7 +4,8 @@
  * ancestor with its own scroll), so what the player was pointing at is still there.
  */
 
-function scroller(el: Element): Element | null {
+/** What scrolls `el`: an ancestor with its own scroll, or null for the page. */
+export function scroller(el: Element): Element | null {
     for (let p = el.parentElement; p; p = p.parentElement) {
         const { overflowY } = getComputedStyle(p);
         if ((overflowY === 'auto' || overflowY === 'scroll') && p.scrollHeight > p.clientHeight)

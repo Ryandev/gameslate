@@ -30,3 +30,16 @@ describe('PADREF-86: a D-pad direction is said when a button is held with it', (
         expect(c.getAttribute('aria-label')).toBe('D-pad down plus R1');
     });
 });
+
+describe('PADREF-80: a held D-pad direction and another held button each have their "+"', () => {
+    const rows = [row('Drop', ['Cross'], { with: ['dpad', 'R1'], withDirection: 'down' })];
+    it('draws "Cross + arrow + R1", not "Cross + arrow R1"', () => {
+        const c = when(cellOf('ps', 'Cross', rows, 'Drop'));
+        const parts = [...c.querySelectorAll('.pad-held-one')];
+        expect(parts).toHaveLength(2);
+        for (const p of parts) expect(p.querySelector('.pad-plus')).not.toBeNull();
+        expect(parts[0]?.querySelectorAll('.oca-note')).toHaveLength(1);
+        expect(parts[1]?.querySelectorAll('.pad-glyph')).toHaveLength(1);
+        expect(c.getAttribute('aria-label')).toBe('Cross plus D-pad down and R1');
+    });
+});
