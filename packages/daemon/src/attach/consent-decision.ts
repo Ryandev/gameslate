@@ -61,6 +61,12 @@ export function addedPrograms(
         .map(b => b.id);
 }
 
+/** Whether the Windows emulator reader or RetroArch's commands can ask the first-time question
+ * yet (SETTINGS-120): not until they do, whatever was answered. `readerMayRead` answers from it,
+ * and so does the Allowed status: an image nothing on this PC can ask about is not one an Allow
+ * must cover (SETTINGS-667), and counts again the day this is true. */
+export const emulatorReadersAsk = (): boolean => false;
+
 /** The program a wrapper last said it opened (`bridge:reading`) is the one a session asks about. */
 export const isOpenedProgram = (
     asked: { pid: number | null; buildId: string | null },
