@@ -33,23 +33,6 @@
     font-size: 19px;
     color: var(--ink-strong);
 }
-/* Permissions' breadcrumbs stay on one line; the last step is cut short with an ellipsis
- * (SETTINGS-461). Only this wrapper does it: the shared crumbs are not restyled here. */
-.permission-crumbs .settings-crumbs ol {
-    flex-wrap: nowrap;
-}
-.permission-crumbs .settings-crumbs li {
-    flex: 0 0 auto;
-}
-.permission-crumbs .settings-crumbs li:last-child {
-    flex: 0 1 auto;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: block;
-    line-height: 44px;
-}
 .plugin-page-state {
     margin: 0;
     color: var(--muted);

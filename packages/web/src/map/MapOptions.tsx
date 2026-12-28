@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { IconClose } from '../icons.js';
+import { OptionToggle } from '../panels/PanelChrome.js';
 import { GROUP_BELOW_ZOOM } from './map-clusters.js';
 import { MAP_MODE_LABEL, modeShown, withMapMode, type MapMode } from './map-mode.js';
 import type { MapOptions, MapPanelProps } from './map-types.js';
@@ -101,15 +102,6 @@ function ResetMarkedPinsRow(props: { count: number; onReset: () => void }) {
     );
 }
 
-function OptionSwitch(props: { label: string; on: boolean; onToggle: () => void }) {
-    return (
-        <button type="button" className="opt-row-btn" onClick={props.onToggle}>
-            <span className="opt-row-label">{props.label}</span>
-            <span className={`switch ${props.on ? 'on' : ''}`} aria-hidden="true" />
-        </button>
-    );
-}
-
 function OptionRows(props: {
     rows: readonly OptionRow[];
     options: MapOptions;
@@ -119,10 +111,10 @@ function OptionRows(props: {
     return props.rows.map(([key, label]) => {
         const checked = DEFAULT_ON.has(key) ? options[key] !== false : Boolean(options[key]);
         return (
-            <OptionSwitch
+            <OptionToggle
                 key={key}
                 label={label}
-                on={checked}
+                checked={checked}
                 onToggle={() =>
                     props.onChange({
                         ...options,
@@ -156,10 +148,10 @@ function MapModeRows(props: {
 }) {
     const shown = modeShown(props.modes, props.options.mapMode);
     return props.modes.map(mode => (
-        <OptionSwitch
+        <OptionToggle
             key={mode}
             label={MAP_MODE_LABEL[mode]}
-            on={shown === mode}
+            checked={shown === mode}
             onToggle={() => props.onChange(withMapMode(props.options, mode))}
         />
     ));
@@ -218,10 +210,10 @@ export function MapOptionsPopover(props: MapOptionsPopoverProps) {
                 )}
                 <OptionRows rows={drawing} options={options} onChange={onChange} />
                 {props.cellLists.map(l => (
-                    <OptionSwitch
+                    <OptionToggle
                         key={l.id}
                         label={cellListLabel(l.title, props.cellLists.length)}
-                        on={l.shown}
+                        checked={l.shown}
                         onToggle={() => props.onToggleCellList(l.id, !l.shown)}
                     />
                 ))}
@@ -241,10 +233,10 @@ export function MapOptionsPopover(props: MapOptionsPopoverProps) {
             >
                 <OptionRows rows={POI_ROWS} options={options} onChange={onChange} />
                 {props.categories.map(c => (
-                    <OptionSwitch
+                    <OptionToggle
                         key={c.id}
                         label={c.label}
-                        on={c.shown}
+                        checked={c.shown}
                         onToggle={() => props.onToggleCategory(c.id, !c.shown)}
                     />
                 ))}

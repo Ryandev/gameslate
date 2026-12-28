@@ -1302,7 +1302,7 @@ describe('Settings → Permissions, through the page (SETTINGS-390, 392, 394, 39
         expect(read?.getAttribute('aria-checked')).toBe('false');
     });
 
-    it('SETTINGS-460, 461: a game’s page through the page is titled once, and its crumbs are in the one-line wrapper', async () => {
+    it('SETTINGS-460: a game’s page through the page is titled once', async () => {
         stub(() => ({ problem: null, games: [game('allowed', true)] }));
         window.location.hash = '#settings/permissions/oot';
         const r = settings();
@@ -1311,15 +1311,6 @@ describe('Settings → Permissions, through the page (SETTINGS-390, 392, 394, 39
         expect(titles.filter(t => t === 'Permissions' || t === 'Ocarina of Time')).toEqual([
             'Ocarina of Time',
         ]);
-        expect(r.container.querySelector('.permission-crumbs .settings-crumbs')).not.toBeNull();
-    });
-
-    it('SETTINGS-461: another page’s crumbs are not in the one-line wrapper', async () => {
-        window.location.hash = '#settings/plugins';
-        const r = settings();
-        await settle();
-        expect(r.container.querySelector('.settings-crumbs')).not.toBeNull();
-        expect(r.container.querySelector('.permission-crumbs')).toBeNull();
     });
 
     it('SETTINGS-463: the list through the page puts a blocked game before an allowed one', async () => {
@@ -1407,6 +1398,44 @@ describe('Settings → Permissions, through the page (SETTINGS-390, 392, 394, 39
         const r = settings({ pairing: unpaired });
         await settle();
         expect(r.text()).toContain('Add this device from GameSlate on the PC');
+        expect(fetched.mock.calls.some(c => String(c[0]).startsWith('/api/permissions'))).toBe(
+            false,
+        );
+    });
+
+    it('SETTINGS-480, 481: a game’s page in Games shows its state from the PC’s list, read for a paired screen, and links to its permissions', async () => {
+        window.location.hash = '#settings/games/oot';
+        const fetched = stub(() => ({ problem: null, games: [] }));
+        const base = pluginView().games[0];
+        if (!base) throw new Error('the fixture has a game');
+        const soh = pluginView({
+            id: 'soh',
+            name: 'Ship of Harkinian',
+            games: [{ ...base, id: 'oot', title: 'Ocarina of Time' }],
+        });
+        const r = settings({ plugins: pluginsApi({ plugins: [soh] }) });
+        await settle();
+        const row = [...r.container.querySelectorAll<HTMLAnchorElement>('a.settings-row')].find(a =>
+            a.textContent?.includes('Permissions'),
+        );
+        expect(row?.textContent).toContain('● Allowed');
+        expect(row?.getAttribute('href')).toBe('#settings/permissions/oot');
+        expect(fetched.mock.calls.some(c => c[0] === '/api/permissions')).toBe(true);
+    });
+
+    it('SETTINGS-481: an unpaired screen has no such row and asks the PC for no list', async () => {
+        window.location.hash = '#settings/games/oot';
+        const fetched = stub(() => ({ problem: null, games: [] }));
+        const base = pluginView().games[0];
+        if (!base) throw new Error('the fixture has a game');
+        const soh = pluginView({
+            id: 'soh',
+            games: [{ ...base, id: 'oot', title: 'Ocarina of Time' }],
+        });
+        const unpaired = pairingApi({ view: { asker: 'unpaired', hasMain: true } });
+        const r = settings({ plugins: pluginsApi({ plugins: [soh] }), pairing: unpaired });
+        await settle();
+        expect(r.text()).not.toContain('● Allowed');
         expect(fetched.mock.calls.some(c => String(c[0]).startsWith('/api/permissions'))).toBe(
             false,
         );

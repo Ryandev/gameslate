@@ -5,6 +5,8 @@ import { pluginsApi, pluginView } from '../testing/plugins.js';
 import { render } from '../testing/render.js';
 import { gameCrumbs } from '../settings/game-crumbs.js';
 import { GamesPage } from './GamesPage.js';
+import { PermissionStates } from './GamePermissionRow.js';
+import { PermissionsListingSchema } from '../settings/permissions-state.js';
 
 const baseGame = pluginView().games[0];
 if (baseGame === undefined) throw new Error('the fixture has a game');
@@ -279,5 +281,50 @@ describe('SETTINGS-376, 377, 378: the Maps block', () => {
                 /^[A-Za-z …]+$/.test(b.textContent ?? ''),
             ),
         ).toBe(true);
+    });
+});
+
+describe('SETTINGS-480, 481: a game’s Permissions row', () => {
+    const listing = PermissionsListingSchema.parse({
+        problem: null,
+        games: [
+            {
+                gameId: 'mk',
+                title: 'Mario Kart',
+                plugin: { id: 'n64', name: 'Nintendo 64' },
+                status: 'asks-first',
+                problem: null,
+                filesAgain: false,
+                switches: {
+                    read: { on: true, usable: true },
+                    live: { on: true, usable: true },
+                    folders: [],
+                },
+            },
+        ],
+    });
+    const open = async (list: typeof listing | null, id: string) => {
+        await at(`#settings/games/${id}`);
+        return render(
+            <PermissionStates.Provider value={list}>
+                <GamesPage api={pluginsApi({ plugins })} playingId={null} mayChange />
+            </PermissionStates.Provider>,
+        );
+    };
+
+    it('SETTINGS-480: sits above Provided by, says the game’s state, and links to its permissions', async () => {
+        const r = await open(listing, 'mk');
+        const rows = [...r.container.querySelectorAll<HTMLAnchorElement>('a.settings-row')];
+        const at0 = rows.findIndex(a => a.textContent?.includes('Permissions'));
+        const by = rows.findIndex(a => a.textContent?.includes('Provided by'));
+        expect(at0).toBeGreaterThanOrEqual(0);
+        expect(at0).toBeLessThan(by);
+        expect(rows[at0]?.textContent).toContain('● Asks first');
+        expect(rows[at0]?.getAttribute('href')).toBe('#settings/permissions/mk');
+    });
+
+    it('SETTINGS-481: no row where the PC sent no list, or none for this game', async () => {
+        expect((await open(null, 'mk')).text()).not.toContain('Permissions');
+        expect((await open(listing, 'ys')).text()).not.toContain('Permissions');
     });
 });

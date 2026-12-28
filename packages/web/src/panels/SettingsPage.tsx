@@ -21,16 +21,20 @@ import {
 } from '../settings/settings-route.js';
 import { PluginsPage } from './PluginsPage.js';
 import { usePluginPlace } from '../hooks/usePluginPlace.js';
-import { pluginCrumbs } from '../settings/plugin-crumbs.js';
+import type { pluginCrumbs } from '../settings/plugin-crumbs.js';
 import { useGamePlace } from '../hooks/useGamePlace.js';
-import { gameCrumbs } from '../settings/game-crumbs.js';
 import { GamesPage } from './GamesPage.js';
 import { gamesOf } from '../settings/games-list.js';
-import { permissionCrumbs } from '../settings/permission-crumbs.js';
-import { usePermissions } from '../hooks/usePermissions.js';
-import { usePermissionPlace } from '../hooks/usePermissionPlace.js';
-import { useKeptGameRow } from '../hooks/useKeptGameRow.js';
 import { PermissionsPage } from './PermissionsPage.js';
+import { useKeptGameRow } from '../hooks/useKeptGameRow.js';
+import { PermissionStates } from './GamePermissionRow.js';
+import {
+    filesAgainOf,
+    headingOf,
+    laterCrumbs,
+    ownTitled,
+    useSettingsPermissions,
+} from './settingsLater.js';
 import { AboutSection } from './AboutSection.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
 import { ShareSheet } from './ShareSheet.js';
@@ -153,46 +157,7 @@ function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | nul
     }, [place, page]);
 }
 
-/* the plugin's files and how a yes for one game is sent, for the question Remove leaves (SETTINGS-415) */
-function filesAgainOf(plugins: SettingsPageProps['plugins'], pluginId: string) {
-    const files = plugins.data?.plugins.find(p => p.id === pluginId)?.files;
-    if (!files) return null;
-    return {
-        lines: files.lines,
-        grants: files.grants,
-        problem: files.problem,
-        agree: (grants: Parameters<typeof plugins.acceptFiles>[1], gameId: string) =>
-            plugins.acceptFiles(pluginId, grants, gameId),
-    };
-}
-
-/* a plugin's own page adds its steps after "Plugins" (SETTINGS-313), a game's after "Permissions"
- * (SETTINGS-392) */
-function laterCrumbs(
-    place: SettingsPlace,
-    plugin: ReturnType<typeof usePluginPlace>,
-    game: ReturnType<typeof useGamePlace>,
-    data: Parameters<typeof pluginCrumbs>[1],
-    permissions: {
-        place: ReturnType<typeof usePermissionPlace>;
-        api: ReturnType<typeof usePermissions>;
-    },
-): ReturnType<typeof pluginCrumbs> {
-    if (place === 'games') return gameCrumbs(game.place, data, game.go);
-    if (place === 'permissions')
-        return permissionCrumbs(
-            permissions.place.gameId,
-            permissions.api.data,
-            permissions.place.go,
-        );
-    return place === 'plugins' ? pluginCrumbs(plugin.place, data, plugin.go) : [];
-}
-
-/* a game's permissions page carries its own title, the game's name (SETTINGS-460) */
-const ownTitled = (place: SettingsPlace, later: readonly unknown[]): boolean =>
-    place === 'permissions' && later.length > 0;
-
-/* Settings, the page, then its later steps; Permissions' stay on one line (SETTINGS-461) */
+/* Settings, the page, then its later steps, on the shared breadcrumbs (one line, SETTINGS-444) */
 function PageCrumbs(props: {
     place: NonNullable<SettingsPlace>;
     title: string;
@@ -201,15 +166,13 @@ function PageCrumbs(props: {
 }) {
     const { place, go } = props;
     return (
-        <div className={place === 'permissions' ? 'permission-crumbs' : undefined}>
-            <SettingsBreadcrumbs
-                steps={[
-                    { label: 'Settings', href: hashOfPlace(null), onGo: () => go(null) },
-                    { label: props.title, href: hashOfPlace(place), onGo: () => go(place) },
-                    ...props.later,
-                ]}
-            />
-        </div>
+        <SettingsBreadcrumbs
+            steps={[
+                { label: 'Settings', href: hashOfPlace(null), onGo: () => go(null) },
+                { label: props.title, href: hashOfPlace(place), onGo: () => go(place) },
+                ...props.later,
+            ]}
+        />
     );
 }
 
@@ -222,16 +185,6 @@ function useSettingsNeeds(props: SettingsPageProps, updates: UpdatesResponse | n
         consent: acts ? props.consent : null,
         updates: acts ? updates : null,
     });
-}
-
-/** A page's heading: its row's title, but a game's page, and a system's, is titled once, by its
- * own name, which is its last crumb (SETTINGS-443). */
-function headingOf(
-    place: SettingsPlace,
-    later: ReturnType<typeof pluginCrumbs>,
-    row: { title: string } | undefined,
-): string | undefined {
-    return place === 'games' ? (later[0]?.label ?? row?.title) : row?.title;
 }
 
 /** Settings, behind the bar's cog: a list of pages (connection, plugins, sharing, this screen,
@@ -249,20 +202,16 @@ export function SettingsPage(props: SettingsPageProps) {
     const share = useShare();
     const updates = useUpdates();
     const needs = useSettingsNeeds(props, updates.data);
-    const permissionPlace = usePermissionPlace();
-    /* the list is paired-only: a screen that may not change anything is not sent to ask for it */
-    const permissions = usePermissions(
-        place === 'permissions' && mayChangeOf(props.pairing.view) === true,
-    );
+    const permissions = useSettingsPermissions(place, game.place.game, props.pairing.view);
     const { rows, settled } = useSettingsRows(props, share, updates, {
         needs: <NeedsYouPage rows={needs.rows} onGo={go} onDismiss={needs.dismiss} />,
         permissions: (
             <PermissionsPage
-                api={permissions}
-                gameId={permissionPlace.gameId}
+                api={permissions.api}
+                gameId={permissions.place.gameId}
                 filesOf={pluginId => filesAgainOf(props.plugins, pluginId)}
                 mayChange={mayChangeOf(props.pairing.view)}
-                onGo={permissionPlace.go}
+                onGo={permissions.place.go}
             />
         ),
     });
@@ -279,43 +228,44 @@ export function SettingsPage(props: SettingsPageProps) {
     }, [settled, place, rows, correct]);
     const page = useRef<HTMLDivElement>(null);
     useKeptPlace(place, page);
-    useKeptGameRow(permissionPlace.gameId, place === 'permissions', page);
+    useKeptGameRow(permissions.place.gameId, place === 'permissions', page);
     const row = place === null ? undefined : rows.get(place);
-    const later = laterCrumbs(place, plugin, game, props.plugins.data, {
-        place: permissionPlace,
-        api: permissions,
-    });
+    const later = laterCrumbs(place, { plugin, game, permissions, data: props.plugins.data });
     const heading = headingOf(place, later, row);
     return (
-        <div className="settings-page settings-own" ref={page}>
-            {props.titleStrip}
-            {share.showQr && share.link !== null && (
-                <ShareSheet
-                    url={share.link}
-                    addressLink={share.addressLink}
-                    onClose={() => share.setShowQr(false)}
-                />
-            )}
-            {/* the home is titled once, by the shell's heading (SETTINGS-300): crumbs lead back to it */}
-            {place !== null && row && (
-                <PageCrumbs place={place} title={row.title} later={later} go={go} />
-            )}
-            {place !== null && row ? (
-                <section className="settings-card is-open" id={`settings-${place}`}>
-                    {/* a game's permissions page is titled by the game alone (SETTINGS-460) */}
-                    {!ownTitled(place, later) && <h2 className="settings-page-title">{heading}</h2>}
-                    <div className="settings-card-body">{row.body}</div>
-                </section>
-            ) : (
-                <SettingsHome
-                    rows={rows}
-                    playing={props.isGameRunning ? (props.gameTitle ?? props.gameId) : null}
-                    devices={props.connStatus === 'live' ? props.connectedClients : 0}
-                    needs={needs}
-                    onGo={go}
-                />
-            )}
-        </div>
+        <PermissionStates.Provider value={permissions.api.data}>
+            <div className="settings-page settings-own" ref={page}>
+                {props.titleStrip}
+                {share.showQr && share.link !== null && (
+                    <ShareSheet
+                        url={share.link}
+                        addressLink={share.addressLink}
+                        onClose={() => share.setShowQr(false)}
+                    />
+                )}
+                {/* the home is titled once, by the shell's heading (SETTINGS-300): crumbs lead back to it */}
+                {place !== null && row && (
+                    <PageCrumbs place={place} title={row.title} later={later} go={go} />
+                )}
+                {place !== null && row ? (
+                    <section className="settings-card is-open" id={`settings-${place}`}>
+                        {/* a game's permissions page is titled by the game alone (SETTINGS-460) */}
+                        {!ownTitled(place, later) && (
+                            <h2 className="settings-page-title">{heading}</h2>
+                        )}
+                        <div className="settings-card-body">{row.body}</div>
+                    </section>
+                ) : (
+                    <SettingsHome
+                        rows={rows}
+                        playing={props.isGameRunning ? (props.gameTitle ?? props.gameId) : null}
+                        devices={props.connStatus === 'live' ? props.connectedClients : 0}
+                        needs={needs}
+                        onGo={go}
+                    />
+                )}
+            </div>
+        </PermissionStates.Provider>
     );
 }
 

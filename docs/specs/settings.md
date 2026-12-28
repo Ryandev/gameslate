@@ -1857,9 +1857,6 @@ breadcrumb's styling, changed elsewhere.
 - **SETTINGS-460** A game's permissions page has one title, the game's own name: the page's own
   "Permissions" heading is not drawn above it. The one line under it is the game's status as a mark
   and a word (SETTINGS-391), and its plugin's name only when that differs from the game's name.
-- **SETTINGS-461** On the Permissions pages the breadcrumbs ("Settings", "Permissions", the game)
-  are kept on one line, the last step cut short with an ellipsis rather than wrapped. Only a
-  wrapper of the Permissions page does this; the shared breadcrumb component is unchanged.
 - **SETTINGS-462** "Let GameSlate read this game", "Follow the game live" and each folder switch
   are the same row as "Keep the screen awake" on This screen (`OptionToggle`), the words on the
   left and the mark on the right, and are announced as switches (`role="switch"`, `aria-checked`).
@@ -1881,6 +1878,22 @@ Follow-ups from the lead's re-review of the Permissions pages (SETTINGS-500 to 5
   list before it, takes no focus.
 - **SETTINGS-502** A row's words (a long folder path) break anywhere and shrink, so the switch is
   never pushed off the screen.
-- **SETTINGS-503** The Permissions breadcrumbs are kept on one line, the last step cut short with
-  an ellipsis (SETTINGS-461), and a test of the stylesheet fails when they may wrap again.
+- **SETTINGS-503** The Permissions breadcrumbs are kept on one line, a step too long cut short with
+  an ellipsis, by the shared breadcrumbs (SETTINGS-444, there is no wrapper of Permissions' own),
+  and a test of the stylesheet fails when they may wrap again.
 - **SETTINGS-504** A row's label is at least as large as the help line under it.
+
+A game's page links to its permissions (#546, the mock-up's `3-game.png`; SETTINGS-480, 481).
+
+- **SETTINGS-480** A game's page in Games has, above "Provided by", a row "Permissions" that says the
+  game's state as Settings → Permissions does (a mark and one of its four words, SETTINGS-391) and
+  opens that game's permissions page (`#settings/permissions/<id>`).
+- **SETTINGS-481** The state is the PC's own permissions list, read (and kept current, SETTINGS-398)
+  while a game's page is open, for a paired screen only: a screen that is not paired asks the PC for
+  no list and the page has no such row, and neither has a game the PC's list does not name.
+- _SETTINGS-465 (not built: it would need the list read while the home list is open, one more
+  request on every visit) The home list's "Permissions" row says a value ("All allowed", "2 need
+  you"). Until then the row carries no value._
+- **SETTINGS-482** Every on/off option row in the app is the one switch: the Map's option rows
+  (Map view, POIs, areas, categories) are drawn by the shared `OptionToggle` (the green switch of
+  SETTINGS-500), not a copy of it, so a change to the switch reaches them all.
