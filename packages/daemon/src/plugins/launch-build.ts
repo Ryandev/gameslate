@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { renewedOfferUp } from '../game-folders/agreed-folders.js';
 import { buildFolder, endedOf } from './game-build.js';
 import { lastRunOf } from '../assets/build-record.js';
 import { isReviewQuestion } from './file-grants.js';
@@ -99,14 +100,27 @@ async function start(control: PluginControl, w: Watch, gameId: string): Promise<
     if (control.gameBlocked(gameId)) return;
     const game = owner.games.find(g => g.id === gameId);
     if (!game) return;
-    const folder = buildFolder(control, game, {
-        pluginId: owner.id,
-        pc: opts.gameFolders(),
-        paired: false,
-    });
-    if (folder === undefined) return said('no folder to build from');
+    const folder = launchFolder(control, game, owner.id);
+    if (typeof folder !== 'string') return said(folder.why);
     const refused = control.startJob(gameId, folder, 'launch');
     if (refused !== null) said(refused);
+}
+
+/* the folder a launch builds from, or why none: the question about a renewed offer is the
+ * player's first, and a build from the old files now would end it (SETTINGS-711) */
+function launchFolder(
+    control: PluginControl,
+    game: Parameters<typeof buildFolder>[1],
+    pluginId: string,
+): string | { why: string } {
+    const pc = control.opts.gameFolders();
+    if (renewedOfferUp(game, pc, pluginId))
+        return { why: 'a folder agreed to waits for a yes again' };
+    return (
+        buildFolder(control, game, { pluginId, pc, paired: false }) ?? {
+            why: 'no folder to build from',
+        }
+    );
 }
 
 /* A cancel or a failure of this very asset code is the player's no, kept on disk: only a run cut

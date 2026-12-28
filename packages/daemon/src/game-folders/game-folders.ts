@@ -57,6 +57,9 @@ export interface RunningFolderSource {
     /** the files an agreed folder was agreed for, for a plugin's game (GAMEDIR-45): none for one
      * agreed before they were kept */
     agreedFiles(pluginId: string, gameId: string, dir: string): string[];
+    /** the real folders the player said no to for a plugin's game; none while the record can't be
+     * read (SETTINGS-710) */
+    declined(pluginId: string, gameId: string): string[];
     /** the real folders agreed for any game of a plugin (the file review names them, GAMEDIR-15) */
     agreedBy(pluginId: string): string[];
     /** the name the page and the blocks know a folder by: it carries no path (GAMEDIR-07) */

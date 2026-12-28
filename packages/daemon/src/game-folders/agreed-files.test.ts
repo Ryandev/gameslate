@@ -265,6 +265,34 @@ describe('GAMEDIR-49: an older record asks for a yes again, in its own words', (
     });
 });
 
+describe('SETTINGS-710: the words that say the yes is needed are never a dead end', () => {
+    it('SETTINGS-710: after a no to the renewed offer the folder says how to be asked again', () => {
+        const data = dataFolder();
+        const game = gameIn(manifestOf({ g: ['a.bin'] }), 'g');
+        oldRecord(data);
+        const r = runFrom(game, data);
+        expect(answer(r, game, false)).toBeNull();
+        r.running.gone('g');
+        const reasons = gameFolderChoices(game, r.pc(), owner).unoffered.map(u => u.reason);
+        expect(reasons).toEqual([
+            `${PRODUCT_NAME} reads nothing from ~/Apps/data: you said no; Remove permissions on the game's page asks again`,
+        ]);
+    });
+
+    it('SETTINGS-710: a folder the manifest itself offers is not said to need a yes', () => {
+        /* the manifest's own folder for the game, agreed to as well by an older build */
+        const data = path.join(home, 'Games', 'g');
+        touch(path.join(data, 'a.bin'));
+        const game = gameIn(manifestOf({ g: ['a.bin'] }), 'g');
+        oldRecord(data);
+        const r = runFrom(game, data);
+        r.running.gone('g');
+        const choices = gameFolderChoices(game, r.pc(), owner);
+        expect(choices.sources).toHaveLength(1);
+        expect(choices.unoffered).toEqual([]);
+    });
+});
+
 describe('GAMEDIR-45: the record is read once for a listing, whatever the game declares', () => {
     it('GAMEDIR-45: a game with three locations reads the record as often as one with a single one', () => {
         const data = dataFolder();

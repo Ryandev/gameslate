@@ -225,6 +225,18 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
 - **GAMEDIR-52** A no records the files it was answered for: the folder is offered again when the
   game declares a file beyond them, and not before. A no recorded without files (an older build's)
   is not asked again.
+- **SETTINGS-710** The words of GAMEDIR-49 (`needs your yes again … start the game, then answer`)
+  are said only while the answer can still be given by starting the game (#953, from the review of
+  #945). After a no to the renewed offer, the agreement with no files recorded says instead
+  `<the product> reads nothing from <folder>: you said no; Remove permissions on the game's page
+  asks again`, and it is left out, with the offer, while the offer is up. A folder the manifest
+  itself offers for the game says nothing of the kind: the manifest's copy of it is the one listed.
+- **SETTINGS-711** A game's maps are not built by themselves at its launch (MAP-80) while the folder
+  it is found running from is one already agreed to and its offer is up again (GAMEDIR-46, 49): the
+  build would start from the old files, the maps would then exist, and the question about the
+  renewed offer (GAMEDIR-50) would be gone before it was answered. The build starts as before once
+  the player has answered it (a yes or a no), and for a game found running from a folder not yet
+  agreed.
 
 ### A PC game running on Windows (#720, with `windows-games.md`)
 
