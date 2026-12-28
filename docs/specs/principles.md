@@ -52,3 +52,18 @@ reviewed by the maintainer).
   `gameslate drive` says it is a developer tool, is not part of this build, and exits 1.
 - **PRINCIPLES-15** A drive file that loads but does not export `runDrive` fails loudly instead
   of being treated as absent.
+
+## Resource use (principle 9, #339)
+
+- **PRINCIPLES-20** `yarn usage-sample --pid <pid> --seconds <n>` measures a running process on
+  Linux (the gaming PC) and prints its mean and peak CPU, as a share of one core, and its mean and
+  peak resident memory in megabytes, together with how it was taken: the process id, the number of
+  samples, the interval and the date. CPU comes from the change in the process's own CPU time
+  between two samples, never from `ps`'s average over the process's whole life. A run with fewer
+  than two samples, or a process that has gone, fails in one line (no stack trace) and a non-zero
+  exit, and names which: no Linux `/proc`, or a process that ended. A process that ends after two
+  or more samples prints the summary of those, says it ended early and exits 2. `--seconds` is
+  2 to 3600. It runs from any path, including one with spaces.
+- _PRINCIPLES-21 (not built: waits on the gaming PC and the maintainer) The daemon's CPU and
+  memory are measured idle, while a game is played and while a map is built, written in
+  `PRINCIPLES.md` with the command that took them, and a limit the maintainer chooses is checked._
