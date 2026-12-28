@@ -35,7 +35,10 @@ function Warnings({
     return (
         <>
             {prompt.warnings.filter(only).map(w => (
-                <p key={JSON.stringify(w)} className="plugin-job-note is-error consent-warning">
+                <p
+                    key={JSON.stringify(w)}
+                    className={`plugin-job-note consent-warning${w.kind === 'outside-game-folders' ? '' : ' is-error'}`}
+                >
                     {WORDS.warning(w, prompt.plugin.name, prompt.game.name)}
                 </p>
             ))}
@@ -71,7 +74,7 @@ function Facts({ prompt }: { prompt: ConsentPrompt }) {
             <Warnings prompt={prompt} only={ABOUT_FILE} />
             {prompt.build && (
                 <Line label={WORDS.labelBuild}>
-                    {prompt.build.name}
+                    {prompt.build.version ?? prompt.build.name}
                     {matched !== null && ` (${matched})`}
                 </Line>
             )}

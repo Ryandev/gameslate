@@ -2142,3 +2142,16 @@ Settings' busy row goes to the game (#842, #865).
   own name stays its label alone.
 - **SETTINGS-559** An address that names no page (`#settings/screen`, typed while Settings is open)
   shows the front page and is corrected in the address bar too, as at the start (SETTINGS-158).
+
+- **SETTINGS-620** The offer of a folder the PC found for a game ("Use this folder", GAMEDIR-07) lists
+  only the files that game's maps are built from, under the found folder: no other game's folders,
+  and none of the plugin's other folders (the maintainer, 2026-12-27, #741).
+- **SETTINGS-621** The Build line of the first-time read question names the build by its version
+  when the plugin gives one ("9.3.3"), and by its name only when it gives none, so a Windows program
+  isn't named by its file ("soh.exe"). The daemon sends the version beside the name.
+- **SETTINGS-622** A Windows program found running (a build whose file is a `.exe`) carries no
+  "This program was already running; GameSlate didn't start it." warning, which is always so there;
+  the Started line still says "found running". Any other build found running keeps the warning.
+- **SETTINGS-623** "This file is outside your game folders." is plain text, not drawn as a warning:
+  most programs are, and it asks nothing of the player. The hidden-folder and unseen-path
+  sentences stay warnings.

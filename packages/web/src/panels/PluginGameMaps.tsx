@@ -172,7 +172,6 @@ export function GameMaps(props: {
                 <FoundFolder
                     game={game}
                     found={game.found}
-                    files={files}
                     answer={(id, use) => api.answerFolder(game.id, id, use)}
                 />
             )}

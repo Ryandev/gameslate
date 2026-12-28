@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
-import type { FileGrant, PluginView } from '@gameslate/sdk';
+import type { FileGrant, FileLine, PluginView } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { FileLines, FilesAsk, MayChange } from './PluginFiles.js';
 
@@ -147,16 +147,23 @@ export function SourceRow(props: {
     );
 }
 
+/** The files read from a folder found for this game: the game's own files, under that folder alone
+ * (SETTINGS-620). Not the plugin's other folders or games'. None named: no line, no claim. */
+function foundFolderLines(game: Game, folder: string): FileLine[] {
+    const files = [...new Set((game.lookedFor ?? []).map(l => l.files))];
+    return files.length > 0 ? [{ folder, files: files.join('; ') }] : [];
+}
+
 /** A folder the PC found for a game (where it runs, or its data variable), shown before
  * anything is read from it: the player's yes makes it a place to build from, their no leaves
  * it be (GAMEDIR-07, 08, 31). */
 export function FoundFolder(props: {
     game: Game;
     found: { id: string; folder: string };
-    files: PluginView['files'];
     answer: (id: string, use: boolean) => Promise<void>;
 }) {
-    const { game, found, files } = props;
+    const { game, found } = props;
+    const lines = foundFolderLines(game, found.folder);
     const [problem, setProblem] = useState<string | null>(null);
     /* the answer's failure is caught below and shown: nothing is left to await at a click */
     const send = (use: boolean) =>
@@ -171,7 +178,7 @@ export function FoundFolder(props: {
                 <span className="plugin-source-folder">{found.folder}</span>. Build maps from it?
             </p>
             <p className="plugin-job-note">GameSlate remembers this folder for {game.title}.</p>
-            <FileLines lines={files.lines} />
+            {lines.length > 0 && <FileLines lines={lines} />}
             <div className="plugin-source">
                 <button
                     type="button"

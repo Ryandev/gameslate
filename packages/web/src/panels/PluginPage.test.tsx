@@ -1274,11 +1274,28 @@ describe('a plugin page: plugins added by URL', () => {
 
     describe('the folder the game runs from', () => {
         const found = { id: 'offer-1', folder: '~/Apps/doom-port' };
+        const lookedFor = [{ folder: '~/Steam/rerelease', files: 'every .wad file' }];
         const withFound = (over: Partial<PluginView['games'][number]> = {}) =>
             plugin.games.map(g => ({ ...g, found, ...over }));
 
+        it("SETTINGS-620: the offer lists only the found folder's files, never the plugin's other folders", () => {
+            const other = { folder: '~/Games/mm', files: 'every .z64 file' };
+            const wide = {
+                ...plugin,
+                files: { ...plugin.files, lines: [...plugin.files.lines, other] },
+                games: withFound({ lookedFor }),
+            };
+            const r = render(<OnPluginPage api={api({ data: data([wide]) })} mayChange />);
+            const offer = r.button('Use this folder')?.closest('.plugin-source-row');
+            expect(offer?.textContent).toContain('~/Apps/doom-port: every .wad file');
+            expect(offer?.textContent).not.toContain('~/Games/mm');
+            expect(offer?.textContent).not.toContain('~/Steam/rerelease');
+            expect(offer?.querySelectorAll('li')).toHaveLength(1);
+        });
+
         it('GAMEDIR-07, GAMEDIR-31: shows the folder and the files read before anything is read, and posts nothing', () => {
-            const a = api({ data: data([{ ...plugin, games: withFound() }]) });
+            const games = withFound({ lookedFor });
+            const a = api({ data: data([{ ...plugin, games }]) });
             const r = render(<OnPluginPage api={a} mayChange />);
             expect(r.text()).toContain('Found a folder for Doom: ~/Apps/doom-port');
             expect(r.text()).toContain('every .wad file');

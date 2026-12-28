@@ -85,7 +85,8 @@ describe('WINGAME-10, WINGAME-11: the question for a program that was found runn
         r.desk.fromProgram(program());
         const p = firstPrompt(r.desk);
         expect(p.started).toBe('found-running');
-        expect(p.warnings.map(w => w.kind)).toContain('found-running');
+        /* SETTINGS-622: always so for a Windows program, so not said */
+        expect(p.warnings.map(w => w.kind)).not.toContain('found-running');
         expect(p.file).toContain('soh.exe');
         expect(r.exeLooked).toEqual([]);
     });

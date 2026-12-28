@@ -37,6 +37,8 @@ const PromptSchema = z.object({
     /** the path as `~/…`: only for a screen that may change settings */
     file: z.string().nullable(),
     build: Named.extend({
+        /** the game's version this build is, when the plugin gives one (SETTINGS-621) */
+        version: z.string().optional(),
         matchedBy: z.enum(['build-id', 'image', 'header']).nullable(),
     }).nullable(),
     started: z.enum(['through-gameslate', 'found-running']),

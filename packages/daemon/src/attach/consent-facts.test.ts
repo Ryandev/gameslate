@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { posixHost } from '../game-folders/folder-host.js';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
 import { manifestOf } from '../testing/consent.js';
+import { firstPrompt } from './consent-view.js';
 import { factsOf, shownText, type FactsInput } from './consent-facts.js';
 
 let home = '';
@@ -123,5 +124,52 @@ describe('the warnings the daemon writes from what it saw', () => {
 
     it('SETTINGS-30: a manifest name is plain text', () => {
         expect(shownText('A‮B\nC')).toBe('AB C');
+    });
+});
+
+describe('SETTINGS-622: a program found running', () => {
+    const windows = manifestOf({ id: 'w', builds: [{ id: 'pc', name: 'soh.exe' }] });
+    const windowsGame = windows.games[0];
+    guardNotNull(windowsGame, 'the test manifest has no game');
+
+    it('a Windows program is not warned that GameSlate did not start it', () => {
+        const found = base({
+            owner: windows,
+            game: windowsGame,
+            buildId: 'pc',
+            started: 'found-running',
+        });
+        expect(factsOf(found).warnings.map(w => w.kind)).not.toContain('found-running');
+    });
+
+    it('any other build found running keeps the warning (Linux)', () => {
+        expect(kinds({ started: 'found-running' })).toEqual(['found-running']);
+    });
+});
+
+describe('SETTINGS-621: the build a question names', () => {
+    const attach = {
+        gameId: 'g',
+        program: 'soh.exe',
+        pid: 1,
+        buildId: 'pc',
+        started: 'through-gameslate',
+    } as const;
+    const question = (builds: { id: string; name: string; version?: string }[]) => {
+        const m = manifestOf({ id: 'w', builds });
+        const game = m.games[0];
+        guardNotNull(game, 'the test manifest has no game');
+        return firstPrompt({ attach, facts: null }, { owner: m, game }, 'p1', { canChange: true });
+    };
+
+    it('carries the version beside the name when the plugin gives one', () => {
+        expect(question([{ id: 'pc', name: 'soh.exe', version: '9.3.3' }]).build).toMatchObject({
+            name: 'soh.exe',
+            version: '9.3.3',
+        });
+    });
+
+    it('carries none when the plugin gives none', () => {
+        expect(question([{ id: 'pc', name: 'soh.exe' }]).build).not.toHaveProperty('version');
     });
 });
