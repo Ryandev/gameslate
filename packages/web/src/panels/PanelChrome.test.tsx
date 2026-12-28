@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import type { PanelId } from '../settings/appConfig.js';
-import { OptionTogglesPopover, PageTitleStrip } from './PanelChrome.js';
+import { OptionToggle, OptionTogglesPopover, PageTitleStrip } from './PanelChrome.js';
 
 describe('PageTitleStrip', () => {
     it("SHELL-08: names the page and puts its options button at the strip's end", () => {
@@ -70,8 +70,25 @@ describe("a page's options", () => {
         expect(onChange).toHaveBeenLastCalledWith({ a: true, b: true });
         r.click(r.button('Hide completed side quests'));
         expect(onChange).toHaveBeenLastCalledWith({ a: false, b: false });
-        expect(r.container.querySelectorAll('.chk.on')).toHaveLength(1);
+        expect(r.container.querySelectorAll('.switch.on')).toHaveLength(1);
         r.click(r.container.querySelector<HTMLButtonElement>('[aria-label="Close"]') ?? undefined);
         expect(onClose).toHaveBeenCalledOnce();
+    });
+});
+
+describe('OptionToggle', () => {
+    it('SETTINGS-500: draws a switch, not a tick, hidden from a screen reader, with the state on the button', () => {
+        const r = render(
+            <>
+                <OptionToggle label="Keep awake" checked onToggle={() => undefined} asSwitch />
+                <OptionToggle label="Other" checked={false} onToggle={() => undefined} />
+            </>,
+        );
+        const [on, off] = [...r.container.querySelectorAll('button')];
+        expect(on?.getAttribute('aria-checked')).toBe('true');
+        expect(on?.querySelector('.switch.on')?.getAttribute('aria-hidden')).toBe('true');
+        expect(on?.querySelector('svg')).toBeNull();
+        expect(off?.querySelector('.switch')).not.toBeNull();
+        expect(off?.querySelector('.switch.on')).toBeNull();
     });
 });

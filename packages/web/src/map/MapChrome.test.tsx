@@ -154,7 +154,7 @@ describe('the Render / Outline / Hybrid switch (MAP-211)', () => {
         expect(ui.text()).toContain('RenderOutlineHybrid');
         expect(ui.text()).not.toMatch(/Drawn|Illustrated 3D map/);
         const ticked = [...ui.container.querySelectorAll('.opt-row-btn')]
-            .filter(b => b.querySelector('.chk.on'))
+            .filter(b => b.querySelector('.switch.on'))
             .map(b => b.textContent);
         expect(ticked).toContain('Render');
     });
@@ -180,7 +180,7 @@ describe('MAP-29: a list of map cells is a Map Options switch', () => {
         );
         const row = ui.button('Areas not explored');
         if (!row) throw new Error('no "Areas not explored" row');
-        expect(row.querySelector('.chk.on')).toBeNull();
+        expect(row.querySelector('.switch.on')).toBeNull();
         row.click();
         expect(turned).toEqual([['rooms', true]]);
     });
@@ -263,7 +263,7 @@ describe('MAP-33: Map Options in two groups, "Map view" and "POIs"', () => {
         const { ui, changes } = popoverWith();
         const row = ui.button('Area names');
         if (!row) throw new Error('no "Area names" row');
-        expect(row.querySelector('.chk.on')).not.toBeNull();
+        expect(row.querySelector('.switch.on')).not.toBeNull();
         ui.click(row);
         expect(changes.map(c => c.showPlaceNames)).toEqual([false]);
     });

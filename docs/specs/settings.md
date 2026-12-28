@@ -1771,3 +1771,20 @@ breadcrumb's styling, changed elsewhere.
   Partly allowed) first, then the Allowed ones, each group in the PC's order.
 - **SETTINGS-464** A game row says its plugin's name only when it differs from the game's name:
   "Blasphemous" by "Blasphemous" is printed once.
+
+Follow-ups from the lead's re-review of the Permissions pages (SETTINGS-500 to 519 are reserved).
+
+- **SETTINGS-500** The shared on/off row (`OptionToggle`, and the Map's option rows) draws the
+  approved mock-up's switch, not a tick box: a 52 by 30 px pill with a white 22 px knob that sits
+  on the right when on, green when on (the one token `--switch-on`, the mock-up's green). Changed once,
+  so every page that uses the row has it. The row stays a button of 44 px at least, works from the
+  keyboard and keeps its focus ring, and a row announced as a switch keeps `aria-checked`.
+  (Under Plugins' pages the row still says "On" or "Off" in words, SETTINGS-163.)
+- **SETTINGS-501** Back from a game's page returns to the Permissions list where it was left:
+  scrolled as before, with the game that was opened focused. A game opened by its address, with no
+  list before it, takes no focus.
+- **SETTINGS-502** A row's words (a long folder path) break anywhere and shrink, so the switch is
+  never pushed off the screen.
+- **SETTINGS-503** The Permissions breadcrumbs are kept on one line, the last step cut short with
+  an ellipsis (SETTINGS-461), and a test of the stylesheet fails when they may wrap again.
+- **SETTINGS-504** A row's label is at least as large as the help line under it.

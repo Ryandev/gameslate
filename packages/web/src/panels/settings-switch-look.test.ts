@@ -1,0 +1,70 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const here = import.meta.dirname;
+const styles = fs.readFileSync(path.join(here, '../styles.css'), 'utf8');
+const plugins = fs.readFileSync(path.join(here, 'settings-plugins.css'), 'utf8');
+
+/** The declarations of the rule whose selector is exactly `selector`, in `source`. */
+function rule(source: string, selector: string): string {
+    const start = source.indexOf(`\n${selector} {`);
+    if (start < 0) throw new Error(`no rule for ${selector}`);
+    return source.slice(start, source.indexOf('}', start));
+}
+
+const px = (declarations: string, property: string): number => {
+    const found = new RegExp(`(?:^|[\\s;])${property}:\\s*([0-9.]+)px`).exec(declarations);
+    if (found === null) throw new Error(`no ${property} in ${declarations}`);
+    return Number(found[1]);
+};
+
+describe('SETTINGS-500: an option row draws the approved green switch', () => {
+    it('is a 52 by 30 px pill with a 22 px knob that moves right when on', () => {
+        const pill = rule(styles, '.switch');
+        expect(px(pill, 'width')).toBe(52);
+        expect(px(pill, 'height')).toBe(30);
+        expect(px(pill, 'border-radius')).toBe(15);
+        const knob = rule(styles, '.switch::after');
+        expect(px(knob, 'width')).toBe(22);
+        expect(px(rule(styles, '.switch.on::after'), 'left')).toBeGreaterThan(px(knob, 'left'));
+    });
+
+    it('is green when on, from the one token that names the mock-up’s green', () => {
+        expect(rule(styles, '.switch.on')).toContain('background: var(--switch-on)');
+        expect(styles).toMatch(/--switch-on:\s*#58b875/i);
+    });
+
+    it('is no longer the square tick box', () => {
+        expect(styles).not.toMatch(/\.chk\b/);
+    });
+});
+
+describe('SETTINGS-502: a long word in a row never pushes the switch off the screen', () => {
+    it('lets the row’s words break anywhere, and shrink, while the switch keeps its size', () => {
+        const words = rule(styles, '.opt-row-label');
+        expect(words).toContain('overflow-wrap: anywhere');
+        expect(words).toMatch(/min-width:\s*0/);
+        expect(rule(styles, '.switch')).toMatch(/flex:\s*none/);
+    });
+});
+
+describe('SETTINGS-503: Permissions’ breadcrumbs stay on one line', () => {
+    it('keeps the steps unwrapped and cuts the last one short with an ellipsis', () => {
+        expect(rule(plugins, '.permission-crumbs .settings-crumbs ol')).toMatch(
+            /flex-wrap:\s*nowrap/,
+        );
+        const last = rule(plugins, '.permission-crumbs .settings-crumbs li:last-child');
+        expect(last).toContain('text-overflow: ellipsis');
+        expect(last).toContain('white-space: nowrap');
+        expect(last).toContain('overflow: hidden');
+    });
+});
+
+describe('SETTINGS-504: a row’s label is at least as large as its help line', () => {
+    it('is the help line’s size or more', () => {
+        const label = px(rule(styles, '.opt-row-label.has-line'), 'font-size');
+        const help = px(rule(plugins, '.plugin-row-line'), 'font-size');
+        expect(label).toBeGreaterThanOrEqual(help);
+    });
+});

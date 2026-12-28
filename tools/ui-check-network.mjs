@@ -20,7 +20,7 @@ async function measureShare(share) {
         const shown = n => n !== null && n.getClientRects().length > 0;
         return {
             switchHeight: sw ? sw.getBoundingClientRect().height : 0,
-            switchOn: sw?.querySelector('.chk.on') !== null && sw !== undefined,
+            switchOn: sw?.querySelector('.switch.on') !== null && sw !== undefined,
             noteText: shown(note) ? (note?.textContent ?? '') : '',
             noteBg: noteStyle?.backgroundColor ?? '',
             noteInk: noteStyle?.color ?? '',

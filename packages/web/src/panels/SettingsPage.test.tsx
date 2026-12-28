@@ -1063,6 +1063,61 @@ describe('Settings → Permissions, through the page (SETTINGS-390, 392, 394, 39
         expect(titles).toEqual(['B Blocked', 'Ocarina of Time']);
     });
 
+    it('SETTINGS-501: Back from a game returns to the same place in the Permissions list: scrolled, with the opened game’s row focused', async () => {
+        const second = { ...game('allowed', true), gameId: 'mm', title: 'Majora’s Mask' };
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(
+                    new Response(
+                        JSON.stringify({ problem: null, games: [game('allowed', true), second] }),
+                    ),
+                ),
+            ),
+        );
+        window.location.hash = '#settings/permissions';
+        const r = settings();
+        document.body.append(r.container);
+        await settle();
+        const page = r.container.querySelector<HTMLElement>('.settings-page');
+        if (page === null) throw new Error('no settings page');
+        page.scrollTop = 90;
+        r.click(
+            [...r.container.querySelectorAll<HTMLAnchorElement>('a.settings-row')].find(a =>
+                a.textContent?.includes('Majora'),
+            ),
+        );
+        await settle();
+        expect(window.location.hash).toBe('#settings/permissions/mm');
+        expect(page.scrollTop).toBe(0);
+        r.click(
+            [...r.container.querySelectorAll<HTMLAnchorElement>('.settings-crumbs a')].find(
+                a => a.textContent === 'Permissions',
+            ),
+        );
+        await settle();
+        expect(window.location.hash).toBe('#settings/permissions');
+        expect(page.scrollTop).toBe(90);
+        expect(document.activeElement?.getAttribute('data-game')).toBe('mm');
+        r.container.remove();
+    });
+
+    it('SETTINGS-501: a game opened by its address, with no list before it, takes no focus when the list returns', async () => {
+        stub(() => ({ problem: null, games: [game('allowed', true)] }));
+        window.location.hash = '#settings/permissions/oot';
+        const r = settings();
+        document.body.append(r.container);
+        await settle();
+        r.click(
+            [...r.container.querySelectorAll<HTMLAnchorElement>('.settings-crumbs a')].find(
+                a => a.textContent === 'Permissions',
+            ),
+        );
+        await settle();
+        expect(document.activeElement?.getAttribute('data-game')).toBeNull();
+        r.container.remove();
+    });
+
     it('SETTINGS-397: a screen that is not paired is told how to add the device and the PC is never asked', async () => {
         const fetched = stub(() => ({ problem: null, games: [] }));
         const unpaired = pairingApi({

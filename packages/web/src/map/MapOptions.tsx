@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { IconCheck, IconClose } from '../icons.js';
+import { IconClose } from '../icons.js';
 import { GROUP_BELOW_ZOOM } from './map-clusters.js';
 import { MAP_MODE_LABEL, modeShown, withMapMode, type MapMode } from './map-mode.js';
 import type { MapOptions, MapPanelProps } from './map-types.js';
@@ -104,8 +104,8 @@ function ResetMarkedPinsRow(props: { count: number; onReset: () => void }) {
 function OptionSwitch(props: { label: string; on: boolean; onToggle: () => void }) {
     return (
         <button type="button" className="opt-row-btn" onClick={props.onToggle}>
-            <span>{props.label}</span>
-            <span className={`chk ${props.on ? 'on' : ''}`}>{props.on ? <IconCheck /> : null}</span>
+            <span className="opt-row-label">{props.label}</span>
+            <span className={`switch ${props.on ? 'on' : ''}`} aria-hidden="true" />
         </button>
     );
 }

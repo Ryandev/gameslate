@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { PanelId } from '../settings/appConfig.js';
-import { IconCheck, IconClose, IconSliders } from '../icons.js';
+import { IconClose, IconSliders } from '../icons.js';
 
 /** Which panel's inline options are open, shared by every page's title strip. */
 export interface PanelOptionsState {
@@ -86,7 +86,7 @@ export function InlineOptions(props: { title: string; onClose: () => void; child
  * (SETTINGS-163, 165, 320); everywhere else it is the check box it was. */
 export const SwitchInWords = createContext(false);
 
-/** A labelled on/off row with a check box. */
+/** A labelled on/off row with a green switch (SETTINGS-500). */
 export function OptionToggle(props: {
     label: string;
     checked: boolean;
@@ -108,19 +108,17 @@ export function OptionToggle(props: {
             {...(props.asSwitch ? { role: 'switch', 'aria-checked': props.checked } : {})}
         >
             {props.line === undefined ? (
-                <span>{props.label}</span>
+                <span className="opt-row-label">{props.label}</span>
             ) : (
                 <span className="plugin-row-text">
-                    <span>{props.label}</span>
+                    <span className="opt-row-label has-line">{props.label}</span>
                     <span className="plugin-row-line">{props.line}</span>
                 </span>
             )}
             {inWords ? (
                 <span className="opt-word">{props.checked ? '● On' : '○ Off'}</span>
             ) : (
-                <span className={`chk ${props.checked ? 'on' : ''}`}>
-                    {props.checked ? <IconCheck /> : null}
-                </span>
+                <span className={`switch ${props.checked ? 'on' : ''}`} aria-hidden="true" />
             )}
         </button>
     );

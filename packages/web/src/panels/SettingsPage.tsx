@@ -25,6 +25,7 @@ import { pluginCrumbs } from '../settings/plugin-crumbs.js';
 import { permissionCrumbs } from '../settings/permission-crumbs.js';
 import { usePermissions } from '../hooks/usePermissions.js';
 import { usePermissionPlace } from '../hooks/usePermissionPlace.js';
+import { useKeptGameRow } from '../hooks/useKeptGameRow.js';
 import { PermissionsPage } from './PermissionsPage.js';
 import { AboutSection } from './AboutSection.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
@@ -261,6 +262,7 @@ export function SettingsPage(props: SettingsPageProps) {
     }, [settled, place, rows, correct]);
     const page = useRef<HTMLDivElement>(null);
     useKeptPlace(place, page);
+    useKeptGameRow(permissionPlace.gameId, place === 'permissions', page);
     const row = place === null ? undefined : rows.get(place);
     const later = laterCrumbs(place, plugin, props.plugins.data, {
         place: permissionPlace,

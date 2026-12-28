@@ -44,6 +44,7 @@ function GameRow(props: { game: GamePermissions; onGo: (gameId: string) => void 
         <li>
             <a
                 className="settings-row plugin-row"
+                data-game={game.gameId}
                 href={hashOfPermissionGame(game.gameId)}
                 onClick={e => {
                     e.preventDefault();

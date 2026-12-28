@@ -478,7 +478,7 @@ describe('SETTINGS-462: the switches are This screen’s row', () => {
         const read = switchOf(r, 'Let GameSlate read this game');
         expect(read?.classList.contains('opt-row-btn')).toBe(true);
         expect(read?.classList.contains('settings-row')).toBe(false);
-        expect(read?.querySelector('.chk.on')).not.toBeNull();
+        expect(read?.querySelector('.switch.on')).not.toBeNull();
         expect(switchOf(r, 'Follow the game live')?.textContent).toContain(
             'Where you are, your items and progress',
         );
