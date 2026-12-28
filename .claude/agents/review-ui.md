@@ -44,6 +44,12 @@ judging it: "Show how" was right for a quest's method and hid Mario Kart 64's li
 change hides text, name what else that text carried: with the method went the only word of where to go.
 _(#840, 2026-12-27)_
 
+**Look before you pass it.** A change to how a screen looks is `ready` only after its built screen has been
+looked at, on a phone and an iPad, in each of its states. A new Settings row was passed from its code with
+its icon and switch against the card's edges (#874, 2026-12-28). Measure a colour on the plate the words
+really sit on, across the packs' themes: an ink measured on the page made finished steps dark on dark in
+41 of 45 games (#862).
+
 Check the change against `PRINCIPLES.md` too: an unspoiled screen that shows more than the player chose, a tick drawn for something GameSlate can't read (principle 11, "not tracked"), or a message that doesn't say what happened and what to do next (principle 12).
 
 ## Output
