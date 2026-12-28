@@ -241,7 +241,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
     "The typed code was used up: scan the code instead" when `typedUsedUp` is true, and offers a new
     one. Slice C builds it, with the code on the Add a device page and the field on the unpaired
     page (PAIRING-75)._
-- _PAIRING-78 (not built: #929's build PR) After an update, a device that only ever viewed lands on
+- **PAIRING-78** After an update, a device that only ever viewed lands on
   PAIRING-72's page, and the release notes say so. Such a device holds no record (a viewer was
   never paired: no cookie, nothing in `pairing.json`), so nothing is migrated and nothing is
   removed: it is unpaired by the new rule, and its next request is refused. The line the build adds
@@ -250,11 +250,12 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   only looked, with no pairing, now shows 'This device isn't paired': on the PC choose Settings,
   Share with another device, Add a device, and scan the code or type its short code." An installed
   copy that updates through `updates.md` shows the same line in what it says about the build.
-  Proved by: a daemon test with a `pairing.json` from the previous version (devices, a main device)
-  in which the paired devices still work and a request with no cookie does not; and either a test
-  in `tools/release-manifest.mjs`'s own test that a release's tag message must hold the line (the
-  tool reads the tag's message, UPDATES-05), or, if the build chooses not to add that check, the
-  line is named a step done by hand in the release's checklist and this criterion says so._
+  Proved by: a daemon test with a `pairing.json` from the previous version (a device, a main
+  device) in which the paired device still works and a request with no cookie does not
+  (`http/only-paired-update.test.ts`). **The line is a step done by hand**: the person who cuts the
+  first release that holds this rule puts it in the tag's message. No check in
+  `tools/release-manifest.mjs` requires it, because a check on every tag message would hold every
+  later release to a line that is only true of this one.
 - **PAIRING-79** The main device can be moved to another paired device
   from the PC itself, without a factory reset (the pick, with the lead's findings 5 and 7). Today
   losing the main device leaves only the reset (PAIRING-60, 62). The PC's own page (Settings →
@@ -316,7 +317,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
 
 ## Where the old words are
 
-- _PAIRING-80 (not built: #929's build PR) Every place that says an unpaired device may view, or
+- **PAIRING-80** Every place that says an unpaired device may view, or
   that "any device on the network can see" what GameSlate shows, says the new rule: nothing without
   pairing. The places found by `grep -rnIi` on 2026-12-28 (the build PR re-runs it and removes this
   list's last line only when each is fixed):
@@ -362,7 +363,10 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
     counts all addresses together.
   Proved by: a test that greps the files above for the retired sentences ("may view", "can see what
   GameSlate shows", "Any device on your network can look", "paired or not (PAIRING-16)") and finds
-  none outside this spec's own history lines._
+  none outside this spec's own history lines (`tests/only-paired-words.test.ts`). Not covered by
+  that test, because they are the maintainer's: the `.claude/` files in the last-but-one item, and
+  PAIRING-16's and PAIRING-17's own text, which stay as decided and are replaced by this spec's
+  ids.
 
 ## What goes out and to whom
 
@@ -436,6 +440,8 @@ later one rebases on the earlier.
   `.claude/` files only as a proposal. Depends on A to C having decided the words. **Conflicts:**
   `sdk/src/pairing.ts` with B and C; the specs (`pairing.md`, `windows-memory.md`) with nobody
   building code.
+  _Built: the words changed in every place PAIRING-80 lists but `.claude/`; the release line is a
+  hand step (PAIRING-78)._
 
 Order: A and B and D can start together (they conflict only in `pairing/pairing.ts`, so one owner
 of that file merges first); C starts against the current answers; E last.
