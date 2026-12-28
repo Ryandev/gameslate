@@ -1,6 +1,11 @@
 import { monotonicMs } from '@gameslate/sources';
 import type { PluginManifest } from '@gameslate/sdk';
-import { gameFolderChoices, inputLocationFor, type Owner } from './agreed-folders.js';
+import {
+    existingOfGame,
+    gameFolderChoices,
+    inputLocationFor,
+    type Owner,
+} from './agreed-folders.js';
 import type { PcGameFolders } from './game-folders.js';
 import { readableInputs } from './input-folders.js';
 
@@ -28,6 +33,8 @@ export interface FolderChecked {
     /** the offered folders a build could read all the maps from, as the disk holds them, in the
      * order they are offered; the ones the player blocked are not taken out here */
     buildable: string[];
+    /** the folders of the game's locations that exist, whatever they hold (FIRSTRUN-95) */
+    existing: string[];
 }
 
 /** One look at a game's folders. A folder the player agreed to is named by an id the manifest
@@ -41,7 +48,7 @@ export function lookAtFolders(game: Game, pc: PcGameFolders, owner: Owner): Fold
         const readable = readableInputs(s.folder, location, pc);
         return typeof readable !== 'string' && readable.inputs.length > 0 ? [s.folder] : [];
     });
-    return { choices, buildable };
+    return { choices, buildable, existing: existingOfGame(game, pc) };
 }
 
 /** What the folder checks of one request ask: kept or looked at. */

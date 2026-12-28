@@ -130,7 +130,10 @@ export function pluginViewOf(
             },
         },
         readsOnWindows: readsOnWindows(manifest),
-        files: agreedLines(ctx.fileGrants.view(manifest), manifest, pc, paired),
+        files: agreedLines(ctx.fileGrants.view(manifest), manifest, pc, {
+            paired,
+            existingOf: game => checks.of(game, { pluginId: manifest.id, paired }).existing,
+        }),
         games: manifest.games.map(g => {
             const choices = loaded.assets.has(g.id)
                 ? checks.of(g, { pluginId: manifest.id, paired }).choices

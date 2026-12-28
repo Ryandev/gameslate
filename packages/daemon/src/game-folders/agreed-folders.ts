@@ -221,8 +221,9 @@ export function agreedLines(
     files: PluginFiles,
     manifest: PluginManifest,
     pc: PcGameFolders,
-    paired: boolean,
+    toDevice: { paired: boolean; existingOf?: (game: Game) => readonly string[] },
 ): PluginFiles {
+    const { paired, existingOf = (game: Game) => existingOfGame(game, pc) } = toDevice;
     const grants: FileGrant[] = [];
     for (const game of manifest.games) {
         for (const dir of pc.running?.agreed(manifest.id, game.id) ?? []) {
@@ -233,7 +234,11 @@ export function agreedLines(
     }
     const withAgreed =
         grants.length === 0 ? files : { ...files, lines: [...files.lines, ...fileLines(grants)] };
-    const notHere = foldersNotHere(withAgreed.lines, manifest, pc, grants);
+    const here = new Set([
+        ...grants.map(g => g.folder),
+        ...manifest.games.flatMap(game => existingOf(game)),
+    ]);
+    const notHere = foldersNotHere(withAgreed.lines, here, pc);
     /* which folders exist is told to a paired screen only, as the folders themselves are (FIRSTRUN-92) */
     return notHere === undefined || !paired ? withAgreed : { ...withAgreed, notHere };
 }
@@ -243,14 +248,14 @@ export function agreedLines(
  * Undefined while the PC cannot say where it looks (FILES-19): unknown is not missing. */
 function foldersNotHere(
     lines: PluginFiles['lines'],
-    manifest: PluginManifest,
+    here: ReadonlySet<string>,
     pc: PcGameFolders,
-    agreed: readonly FileGrant[],
 ): string[] | undefined {
     if (pc.buildFoldersProblem !== null) return undefined;
-    const here = new Set([
-        ...agreed.map(g => g.folder),
-        ...manifest.games.flatMap(game => game.inputs.flatMap(input => existingFolders(input, pc))),
-    ]);
     return lines.map(l => l.folder).filter(folder => !here.has(folder));
 }
+
+/** The folders of a game's locations that exist on this PC, looked at now (kept by the folder
+ * checks where a request has them). */
+export const existingOfGame = (game: Game, pc: PcGameFolders): string[] =>
+    game.inputs.flatMap(input => existingFolders(input, pc));
