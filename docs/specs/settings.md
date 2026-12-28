@@ -875,13 +875,13 @@ change what is read.
   it; so does a PC that is not Windows for an update that adds a Windows program and anything
   else, which lists what is read there (the Linux build, or a game in an emulator even when its file
   is named `*.exe`), not the Windows program.
-- **SETTINGS-665** On a Windows PC, a Linux build (a `kind: "program"` build not named `*.exe`)
+- **SETTINGS-667** On a Windows PC, a Linux build (a `kind: "program"` build not named `*.exe`)
   cannot run there, so it is not one of the builds an Allow must cover: a game whose Windows
   program was allowed is Allowed, not Partly allowed, though the Linux build was never answered.
   The reverse of SETTINGS-255's rule for a Windows program off Windows. A build with no written
   kind (an image) is still counted. Why: #920, a Windows run of Ship of Harkinian showed "Partly
   allowed" straight after a full Allow.
-- **SETTINGS-666** In Settings → Plugins, the list of answers (SETTINGS-119) says "Blocked, so
+- **SETTINGS-668** In Settings → Plugins, the list of answers (SETTINGS-119) says "Blocked, so
   nothing is read (you allowed it before)" for a game that is blocked and whose answer is Allow
   (or Allow for some versions), in place of "Allowed to read": a block wins over an Allow
   (SETTINGS-253), and the page must not say the game is read. A Never row is unchanged. Why:
@@ -1059,8 +1059,8 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-612 | the `.exe` asks at its own first start, nothing of it is kept or shown before the answer, an Allow for another build never covers it |
 | SETTINGS-613 | an update adding a Linux build as well pauses, whichever build runs, and the question lists every build with only the new one marked, the `.exe` saying it asks when started |
 | SETTINGS-650 | on Linux an update adding only a `*.exe` program build installs itself with nothing wanted; an added Linux build, image, second game, file or download, or an `.exe` with no written kind or with a `gameCodeSha1` (also one keeping an allowed id, over two updates), still holds it |
-| SETTINGS-665 | on a Windows PC a game whose `.exe` was allowed is Allowed with its Linux build unanswered; on another PC the same answers are Partly allowed; an image with no answer is still counted |
-| SETTINGS-666 | the Plugins page's answers list says Blocked, not "Allowed to read", for a blocked game with an Allow; a game not blocked, and a Never, read as before |
+| SETTINGS-667 | on a Windows PC a game whose `.exe` was allowed is Allowed with its Linux build unanswered; on another PC the same answers are Partly allowed; an image with no answer is still counted |
+| SETTINGS-668 | the Plugins page's answers list says Blocked, not "Allowed to read", for a blocked game with an Allow; a game not blocked, and a Never, read as before |
 | SETTINGS-651 | the Plugins list's answer for such an update carries no wants, so no "Update wants a new permission" (and the index pin's) |
 | SETTINGS-652 | Settings lists no "Review" item for it |
 | SETTINGS-653 | the GameSlate update's ask for a plugin leaves it out; an index pin adding only the `.exe` adds nothing |

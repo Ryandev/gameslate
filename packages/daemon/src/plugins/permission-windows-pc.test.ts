@@ -11,7 +11,7 @@ import { grantsFor, loaded } from '../testing/plugin-control.js';
 import { PluginControl } from './control.js';
 import { permissionListing } from './permission-host.js';
 
-/* SETTINGS-665 through the real caller (`permissionListing`, which the Permissions page's route
+/* SETTINGS-667 through the real caller (`permissionListing`, which the Permissions page's route
  * serves): which builds an Allow must cover depends on the PC the daemon runs on. */
 
 const linux = osFor('linux');
@@ -103,7 +103,7 @@ const LINUX: Build = { id: 'b1', name: 'soh.elf', kind: 'program' };
 const EXE: Build = { id: 'b2', name: 'soh.exe', kind: 'program' };
 const IMAGE: Build = { id: 'b3', name: 'Game image', kind: 'image' };
 
-describe('SETTINGS-665: a build that cannot run on this PC is nothing to answer', () => {
+describe('SETTINGS-667: a build that cannot run on this PC is nothing to answer', () => {
     it('a Windows PC: the .exe allowed, the Linux build unanswered, is Allowed', () => {
         windows = true;
         expect(statusWith([LINUX, EXE], ['b2'])).toBe('allowed');

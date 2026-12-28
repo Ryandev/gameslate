@@ -282,7 +282,7 @@ const noApi = (): PluginsApi => ({
     buildAnswer: vi.fn(async () => {}),
 });
 
-describe('the Plugins page with a blocked game (SETTINGS-666)', () => {
+describe('the Plugins page with a blocked game (SETTINGS-668)', () => {
     const pageWith = async (blocked: boolean, answer: 'allow' | 'never') => {
         vi.stubGlobal(
             'fetch',
@@ -307,13 +307,13 @@ describe('the Plugins page with a blocked game (SETTINGS-666)', () => {
         return r.text();
     };
 
-    it('SETTINGS-666: a blocked game with an Allow says Blocked, not Allowed to read', async () => {
+    it('SETTINGS-668: a blocked game with an Allow says Blocked, not Allowed to read', async () => {
         const text = await pageWith(true, 'allow');
         expect(text).toContain('Majora with idtech1: Blocked, so nothing is read');
         expect(text).not.toContain('Allowed to read');
     });
 
-    it('SETTINGS-666: a game that is not blocked, and a Never, read as before', async () => {
+    it('SETTINGS-668: a game that is not blocked, and a Never, read as before', async () => {
         expect(await pageWith(false, 'allow')).toContain('Majora with idtech1: Allowed to read');
         expect(await pageWith(true, 'never')).toContain('Majora with idtech1: Never read');
     });

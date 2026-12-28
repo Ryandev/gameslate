@@ -28,7 +28,7 @@ export const blockedGamesOf = (data: PluginsResponse | null): BlockedGames =>
         ),
     );
 
-/* a block is said in place of an Allow, which the block overrides (SETTINGS-666) */
+/* a block is said in place of an Allow, which the block overrides (SETTINGS-668) */
 const BLOCKED_WORDS = 'Blocked, so nothing is read (you allowed it before)';
 
 function Rows({

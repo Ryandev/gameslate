@@ -154,7 +154,7 @@ function allowCoversAll(control: PluginControl, pluginId: string, gameId: string
      * asks when it is started (SETTINGS-610), and until then there is nothing to press */
     const answered = new Set(entries.flatMap(e => e.builds));
     const windowsPc = pcIsWindows();
-    /* and on a Windows PC a Linux build can't run, so there is nothing to answer for it (SETTINGS-665) */
+    /* and on a Windows PC a Linux build can't run, so there is nothing to answer for it (SETTINGS-667) */
     return (game?.builds ?? [])
         .filter(b => !(windowsPc && isLinuxProgram(b)))
         .filter(b => answered.has(b.id) || !isWindowsProgram(b))
