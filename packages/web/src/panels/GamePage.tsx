@@ -1,10 +1,12 @@
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import type { JobStatus } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { mapsHeadline, systemLineOf, type GameEntry } from '../settings/games-list.js';
 import { hashOfPluginPlace } from '../settings/plugin-hash.js';
 import { FilesAsk, MayChange } from './PluginFiles.js';
 import { GamePermissionRow } from './GamePermissionRow.js';
+import { GameFilesNote } from './GameFilesNote.js';
+import { GameMapNotes } from './GameMapNotes.js';
 import { PlayingTag } from './PluginRows.js';
 import { SettingsButton, SettingsButtons } from './SettingsButton.js';
 import { SettingsIcon } from './SettingsIcons.js';
@@ -12,31 +14,71 @@ import { SettingsIcon } from './SettingsIcons.js';
 /* A game's page in Settings → Games (SETTINGS-374 to 378): its maps, and the plugin that provides
  * it. Build and Stop send what the Plugins page sends. */
 
-/** The Maps block: how maps are made now, its one button, and what the button would change. */
-function MapsBlock(props: {
+const reasonOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/* What the Maps button does: Stop cancels, Review files asks first, Build starts. It waits while a
+ * start is pending or another game builds, and a refusal goes when that build does (SETTINGS-377). */
+function useBuildPress(p: {
     entry: GameEntry;
     job: JobStatus | null;
     api: Pick<PluginsApi, 'startJob' | 'cancelJob' | 'acceptFiles'>;
+    button: string | null;
+    folder: string | null;
 }) {
-    const { entry, job, api } = props;
-    const mayChange = useContext(MayChange);
+    const { entry, job, api, button, folder } = p;
     const [reviewing, setReviewing] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
-    const { headline, button, folder, now, buttonWords } = mapsHeadline(entry.game, job);
-    const files = entry.plugin.files;
+    const [starting, setStarting] = useState(false);
+    const otherBuilds = job?.state === 'running' && job.gameId !== entry.game.id;
+    const runningId = job?.state === 'running' ? job.id : null;
+    useEffect(() => setProblem(null), [runningId]);
     const start = async () => {
-        if (folder !== null) await api.startJob(entry.game.id, folder);
+        if (folder === null) return;
+        setStarting(true);
+        try {
+            await api.startJob(entry.game.id, folder);
+        } finally {
+            setStarting(false);
+        }
     };
     const press = () => {
         setProblem(null);
         if (button === 'Stop') {
             api.cancelJob().catch((e: unknown) => setProblem(reasonOf(e)));
-        } else if (!files.accepted) {
+        } else if (!entry.plugin.files.accepted) {
             setReviewing(true);
         } else {
             start().catch((e: unknown) => setProblem(reasonOf(e)));
         }
     };
+    return {
+        reviewing,
+        setReviewing,
+        problem,
+        press,
+        start,
+        canPress: button === 'Stop' || !(starting || otherBuilds),
+    };
+}
+
+/** The Maps block: how maps are made now, its one button, and what the button would change. */
+function MapsBlock(props: {
+    entry: GameEntry;
+    job: JobStatus | null;
+    api: Pick<PluginsApi, 'startJob' | 'cancelJob' | 'acceptFiles'>;
+    foldersError: string | null;
+}) {
+    const { entry, job, api } = props;
+    const mayChange = useContext(MayChange);
+    const { headline, button, folder, now, buttonWords } = mapsHeadline(entry.game, job);
+    const files = entry.plugin.files;
+    const { reviewing, setReviewing, problem, press, start, canPress } = useBuildPress({
+        entry,
+        job,
+        api,
+        button,
+        folder,
+    });
     const reviews = button !== 'Stop' && !files.accepted;
     return (
         <section className="settings-group" aria-labelledby="game-maps-title">
@@ -45,15 +87,29 @@ function MapsBlock(props: {
             </h3>
             <div className="settings-list game-maps">
                 <div className="game-maps-head">
-                    <p className="game-maps-headline">{headline}</p>
+                    <p
+                        className={`game-maps-headline${entry.game.maps.state === 'unknown' ? ' is-error' : ''}`}
+                    >
+                        {headline}
+                    </p>
                     {mayChange && button !== null && (
                         <SettingsButtons>
-                            <SettingsButton kind="plain" onClick={press}>
+                            <SettingsButton kind="plain" onClick={press} disabled={!canPress}>
                                 {reviews ? 'Review files' : button}
                             </SettingsButton>
                         </SettingsButtons>
                     )}
                 </div>
+                <GameMapNotes
+                    game={entry.game}
+                    installed={{
+                        pluginId: entry.plugin.id,
+                        name: entry.plugin.name,
+                        version: entry.plugin.version,
+                    }}
+                    job={job}
+                />
+                <GameFilesNote game={entry.game} foldersError={props.foldersError} />
                 {problem && (
                     <p className="plugin-job-note is-error" role="alert">
                         {problem}
@@ -94,13 +150,12 @@ function MapsBlock(props: {
     );
 }
 
-const reasonOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
 export function GamePage(props: {
     entry: GameEntry;
     playing: boolean;
     job: JobStatus | null;
     api: Pick<PluginsApi, 'startJob' | 'cancelJob' | 'acceptFiles'>;
+    foldersError: string | null;
 }) {
     const { entry } = props;
     const { plugin } = entry;
@@ -115,7 +170,12 @@ export function GamePage(props: {
                     {props.playing && <PlayingTag />}
                 </p>
             )}
-            <MapsBlock entry={entry} job={props.job} api={props.api} />
+            <MapsBlock
+                entry={entry}
+                job={props.job}
+                api={props.api}
+                foldersError={props.foldersError}
+            />
             <ul className="settings-list">
                 <GamePermissionRow gameId={entry.game.id} />
                 <li>

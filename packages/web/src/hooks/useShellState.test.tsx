@@ -33,6 +33,19 @@ describe('SHELL-64: the place the Map was opened on survives a reload of the tab
     });
 });
 
+describe('SETTINGS-374: a link from the app to a game opens its page in Settings', () => {
+    afterEach(() => {
+        window.location.hash = '';
+    });
+
+    it("openGame opens Settings at the game's page", () => {
+        const hook = renderHook(() => useShellState());
+        act(() => hook.result.current.openGame('mm'));
+        expect(window.location.hash).toBe('#settings/games/mm');
+        expect(hook.result.current.showGlobalSettings).toBe(true);
+    });
+});
+
 describe('MAP-30: the cells a list opened the map on', () => {
     it('MAP-30: each tap is a new focus, marked centred only by its own number', () => {
         const hook = renderHook(() => useShellState());

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PairingView } from '@gameslate/sdk';
 import { renderHook } from '../testing/renderHook.js';
 import type { ConnStatus } from '../session/liveMessages.js';
-import { mayChangeOf, usePairing } from './usePairing.js';
+import { mayChangeOf, RESET_NO_ANSWER, usePairing } from './usePairing.js';
 
 const CODE = {
     id: 'c1',
@@ -106,7 +106,7 @@ describe('usePairing', () => {
         });
         const h = renderHook(() => usePairing('live', 0));
         await settle();
-        act(() => h.result.current.reset());
+        act(() => void h.result.current.reset());
         await settle();
         expect(h.result.current.view).toEqual(after);
         expect(calls).not.toContain('POST /api/pairing/claim');
@@ -134,7 +134,7 @@ describe('usePairing', () => {
         let conn: ConnStatus = 'live';
         const h = renderHook(() => usePairing(conn, 0));
         await settle();
-        act(() => h.result.current.reset());
+        act(() => void h.result.current.reset());
         await settle();
         /* the daemon closed this page's connection with the answer, and it reopens */
         conn = 'connecting';
@@ -162,9 +162,78 @@ describe('usePairing', () => {
         act(() => h.result.current.add());
         await settle();
         expect(h.result.current.code).not.toBeNull();
-        act(() => h.result.current.reset());
+        act(() => void h.result.current.reset());
         await settle();
         expect(h.result.current.code).toBeNull();
+        h.unmount();
+    });
+
+    it('SETTINGS-432: reset says null once the PC has reset, and the PC’s own words when it refused', async () => {
+        stubPc(
+            () => pcWith([]),
+            { '/api/pairing/reset': () => ({ error: 'the PC could not save' }) },
+            { '/api/pairing/reset': 500 },
+        );
+        const h = renderHook(() => usePairing('live', 0));
+        await settle();
+        let said: string | null = null;
+        await act(async () => {
+            said = await h.result.current.reset();
+        });
+        expect(said).toBe('the PC could not save');
+        expect(h.result.current.error).toBe('the PC could not save');
+        stubPc(() => pcWith([]), { '/api/pairing/reset': () => pcWith([]) });
+        await act(async () => {
+            said = await h.result.current.reset();
+        });
+        expect(said).toBeNull();
+        h.unmount();
+    });
+
+    it('SETTINGS-587: reset says the PC gave no answer, in words, when the connection was lost', async () => {
+        stubPc(() => pcWith([]));
+        const h = renderHook(() => usePairing('live', 0));
+        await settle();
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
+        );
+        let said: string | null = null;
+        await act(async () => {
+            said = await h.result.current.reset();
+        });
+        expect(said).toBe(RESET_NO_ANSWER);
+        expect(said).not.toContain('Failed to fetch');
+        h.unmount();
+    });
+
+    it('SETTINGS-587: a TypeError thrown by reading the PC’s answer is not taken for a lost connection', async () => {
+        stubPc(() => pcWith([]), { '/api/pairing/reset': () => pcWith([]) });
+        const h = renderHook(() => usePairing('live', 0));
+        await settle();
+        /* an answer the page cannot read throws inside the page's own code, not at the fetch */
+        const answer = new Response(JSON.stringify(null), { status: 200 });
+        vi.spyOn(answer, 'json').mockImplementation(() => {
+            throw new TypeError('a bug of ours');
+        });
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(answer)),
+        );
+        let said: unknown = 'unset';
+        await act(async () => {
+            said = await h.result.current.reset().catch((e: unknown) => e);
+        });
+        /* said in its own words, never as a lost connection */
+        expect(said).toBe('a bug of ours');
+        /* and what the page makes of an answer it did get surfaces: it is not reported as a reset's result */
+        stubPc(() => pcWith([]), { '/api/pairing/reset': () => ({ not: 'a view' }) });
+        let thrown: unknown = null;
+        await act(async () => {
+            thrown = await h.result.current.reset().catch((e: unknown) => e);
+        });
+        expect(thrown).toBeInstanceOf(Error);
+        expect(thrown).not.toBe(RESET_NO_ANSWER);
         h.unmount();
     });
 

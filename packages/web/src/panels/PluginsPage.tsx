@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import type { PluginsResponse } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { usePluginPlace } from '../hooks/usePluginPlace.js';
@@ -9,11 +9,10 @@ import { ConsentDialogs, promptsOf } from './ConsentDialog.js';
 import { KnownPluginPage } from './KnownPluginPage.js';
 import { SwitchInWords } from './PanelChrome.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
-import { useBuildStarts } from './PluginBuilds.js';
 import { HiddenRow, MayChange } from './PluginFiles.js';
 import { AddPlugin } from './PluginInstall.js';
 import { InstalledPluginPage, PluginCreditsPage } from './PluginPage.js';
-import { BlocksNotOffered, NeverRead, ReadingNow } from './PluginReading.js';
+import { BlocksNotOffered } from './PluginReading.js';
 import { InstalledRow, KnownRow, RowGroup } from './PluginRows.js';
 import { SectionNotes } from './SectionNotes.js';
 import { playingFirst, playsGame } from '../settings/plugin-state.js';
@@ -61,26 +60,6 @@ function useKeptListScroll(onList: boolean, root: RefObject<HTMLElement | null>)
     };
 }
 
-/** Arriving at the list while a game is played opens that game's plugin, once and in place of the
- * list's address, so Back leaves Plugins (SETTINGS-323). An address naming a plugin is left alone.
- * True from when the list has arrived until that is done, so the list is never drawn for a moment
- * only to be taken away under a tap. */
-function useOpenPlaying(
-    props: Pick<PluginsPageProps, 'gameId'> & { data: PluginsResponse | null; skip: boolean },
-    place: PluginPlace | null,
-    go: (to: PluginPlace, how: 'replace') => void,
-): boolean {
-    const [decided, setDecided] = useState(false);
-    const { data, gameId, skip } = props;
-    const playing = data?.plugins.find(p => playsGame(p, gameId));
-    useEffect(() => {
-        if (decided || data === null) return;
-        setDecided(true);
-        if (place === null && !skip && playing) go({ id: playing.id, credits: false }, 'replace');
-    }, [decided, data, skip, place, playing, go]);
-    return !decided && data !== null && place === null && !skip && playing !== undefined;
-}
-
 /** A pause's link opens that plugin's page, from wherever Plugins is (SETTINGS-115, 324): on each
  * tap, and once the list has loaded if it hadn't. Where the player is now is read, not watched, so
  * going back to the list afterwards isn't undone. */
@@ -120,15 +99,13 @@ function useLeaveGone(
     }, [data, place, go]);
 }
 
-/** What follows the two lists: what is being read, the player's answers and blocks, presets
+/** What follows the two lists: the player's blocks, presets
  * hidden, plugins not loaded, and Add a plugin from a link (SETTINGS-319). */
 function Others(props: { data: PluginsResponse; api: PluginsApi; mayChange: boolean }) {
     const { data, api } = props;
     return (
         <>
-            <ReadingNow reading={data.reading} />
             <BlocksNotOffered blocks={data.blocks} api={api} />
-            <NeverRead />
             {data.hidden.map(h => (
                 <HiddenRow key={h.id} hidden={h} api={api} />
             ))}
@@ -189,7 +166,6 @@ function Body(props: {
     onLeaveList: () => void;
 }) {
     const { data, place } = props;
-    const builds = useBuildStarts(props.api);
     const installed = place && data.plugins.find(p => p.id === place.id);
     const known = place && data.known.find(k => k.id === place.id);
     const open = (to: PluginPlace) => {
@@ -204,7 +180,6 @@ function Body(props: {
                 playing={playsGame(installed, props.gameId)}
                 api={props.api}
                 job={data.job}
-                builds={builds}
                 installError={data.installError}
                 onGo={props.onGo}
             />
@@ -232,11 +207,6 @@ export function PluginsPage(props: PluginsPageProps) {
             !data.plugins.some(p => p.id === place.id) &&
             !data.known.some(k => k.id === place.id));
     const leaveList = useKeptListScroll(onList, root);
-    const opening = useOpenPlaying(
-        { data, gameId: props.gameId, skip: props.focusPluginId != null },
-        place,
-        go,
-    );
     useOpenFocused(props, data, place, go);
     useLeaveGone(data, place, go);
     /* SETTINGS-174: each press of a banner's link brings that plugin's question into view */
@@ -259,7 +229,7 @@ export function PluginsPage(props: PluginsPageProps) {
                         onAnswer={props.onAnswerConsent}
                     />
                     <SectionNotes data={data} error={error} />
-                    {data && !opening && (
+                    {data && (
                         <Body
                             data={data}
                             place={place}

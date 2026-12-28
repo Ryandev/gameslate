@@ -2,6 +2,7 @@ import {
     FACTORY_RESET_NAME,
     FACTORY_RESET_QUESTION as QUESTION_TEXT,
 } from '../pairing/factory-reset-words.js';
+import { PRODUCT_NAME } from '../brand.js';
 
 /*
  * What the Windows tray icon offers (docs/specs/windows-tray.md): the right-click menu, its status
@@ -33,7 +34,7 @@ export const FACTORY_RESET_QUESTION = {
  * only, as the error's may carry anything; why it failed is in GameSlate.log. */
 export const FACTORY_RESET_FAILED = {
     caption: FACTORY_RESET_NAME,
-    text: "GameSlate couldn't be reset: see its log.",
+    text: `${PRODUCT_NAME} couldn't be reset: see its log.`,
 } as const;
 
 /** What a command came to: done, refused as GameSlate stops, or a Factory reset that failed,
@@ -61,11 +62,11 @@ export function trayMenu(status: string): TrayMenuItem[] {
     return [
         { kind: 'status', label: status },
         { kind: 'separator' },
-        { kind: 'command', command: 'open', label: 'Open GameSlate', isDefault: true },
+        { kind: 'command', command: 'open', label: `Open ${PRODUCT_NAME}`, isDefault: true },
         { kind: 'command', command: 'connect', label: CONNECT_LABEL, isDefault: false },
-        { kind: 'command', command: 'restart', label: 'Restart GameSlate', isDefault: false },
+        { kind: 'command', command: 'restart', label: `Restart ${PRODUCT_NAME}`, isDefault: false },
         { kind: 'command', command: 'factory-reset', label: 'Factory reset…', isDefault: false },
-        { kind: 'command', command: 'quit', label: 'Quit GameSlate', isDefault: false },
+        { kind: 'command', command: 'quit', label: `Quit ${PRODUCT_NAME}`, isDefault: false },
     ];
 }
 
@@ -125,7 +126,7 @@ export class TrayCommands {
 
     run(command: TrayCommand): TrayOutcome {
         if (this.stopping) {
-            this.actions.log(`[tray] ${command}: GameSlate is already stopping`);
+            this.actions.log(`[tray] ${command}: ${PRODUCT_NAME} is already stopping`);
             return 'stopping';
         }
         switch (command) {
@@ -140,12 +141,12 @@ export class TrayCommands {
                 return this.factoryReset();
             case 'restart':
                 this.stopping = true;
-                this.actions.log('[tray] Restart GameSlate');
+                this.actions.log(`[tray] Restart ${PRODUCT_NAME}`);
                 this.actions.restart();
                 return 'done';
             case 'quit':
                 this.stopping = true;
-                this.actions.log('[tray] Quit GameSlate');
+                this.actions.log(`[tray] Quit ${PRODUCT_NAME}`);
                 this.actions.quit();
                 return 'done';
         }

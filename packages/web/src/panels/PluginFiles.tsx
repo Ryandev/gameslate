@@ -4,10 +4,8 @@ import {
     type FileGrant,
     type FileLine,
     type PluginsResponse,
-    type PluginView,
 } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
-import { OptionToggle } from './PanelChrome.js';
 
 /*
  * The files a plugin reads, in GameSlate's words (docs/specs/plugin-files.md, FILES-06): one line
@@ -20,7 +18,12 @@ import { OptionToggle } from './PanelChrome.js';
  * is offered no button the PC would refuse, the asks included. */
 export const MayChange = createContext(false);
 
-export function FileLines(props: { lines: readonly FileLine[]; problem?: string | null }) {
+export function FileLines(props: {
+    lines: readonly FileLine[];
+    problem?: string | null;
+    /** the sentence above the lines; left out where lines continue a list that has it */
+    intro?: boolean;
+}) {
     return (
         <div className="plugin-files">
             {/* FILES-07: the record of what was allowed can't be read: said, never asked again */}
@@ -29,7 +32,7 @@ export function FileLines(props: { lines: readonly FileLine[]; problem?: string 
                     {props.problem}
                 </p>
             )}
-            <p className="plugin-job-note">{FILE_LINES_INTRO}</p>
+            {props.intro !== false && <p className="plugin-job-note">{FILE_LINES_INTRO}</p>}
             <ul className="plugin-permissions">
                 {props.lines.map(l => (
                     <li key={l.folder} className="plugin-job-note">
@@ -89,46 +92,6 @@ export function FilesAsk(props: {
                 </button>
             </div>
         </div>
-    );
-}
-
-/** The card's "Build maps" switch with the plugin's lines under it; turning it on asks first
- * while any isn't accepted (FILES-11). */
-export function AssetsSwitch(props: { plugin: PluginView; api: PluginsApi }) {
-    const { plugin, api } = props;
-    const { assets } = plugin.features;
-    const [askingOn, setAskingOn] = useState(false);
-    const mayChange = useContext(MayChange);
-    return (
-        <>
-            <OptionToggle
-                label="Build maps from your game files"
-                checked={assets.on}
-                disabled={!mayChange}
-                onToggle={() =>
-                    !assets.on && !plugin.files.accepted
-                        ? setAskingOn(true)
-                        : void api.setFeature(plugin.id, 'assets', !assets.on)
-                }
-            />
-            {/* FILES-11: what it reads, under its switch, any time */}
-            {askingOn && !assets.on ? (
-                <FilesAsk
-                    lines={plugin.files.lines}
-                    grants={plugin.files.grants}
-                    problem={plugin.files.problem}
-                    allowLabel="Allow"
-                    onAllow={async grants => {
-                        await api.acceptFiles(plugin.id, grants);
-                        setAskingOn(false);
-                        await api.setFeature(plugin.id, 'assets', true);
-                    }}
-                    onCancel={() => setAskingOn(false)}
-                />
-            ) : (
-                <FileLines lines={plugin.files.lines} problem={plugin.files.problem} />
-            )}
-        </>
     );
 }
 

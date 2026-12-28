@@ -214,7 +214,6 @@ export class UninstallRoutes {
             install: (await this.deps.findInstall()).install,
             dataFolders: roots.map(dir => shown(home, dir, sep)),
             movedFolders: moved,
-            mapBuildsBytes: localAssetsDir === undefined ? null : await folderBytes(localAssetsDir),
             certificates: isThere(path.join(this.deps.configDir, 'tls')),
             started: this.startedAt !== null,
         };

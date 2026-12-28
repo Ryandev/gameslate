@@ -98,8 +98,14 @@ describe('SETTINGS-376: the maps headline and its button', () => {
         );
     });
     it('no folder: says so and offers no button; unknown says so and offers Build', () => {
-        expect(head({ sources: [] })).toMatchObject({ button: null });
-        expect(head({ sources: [] }).headline).toMatch(/No game files/);
+        expect(head({ sources: [], lookedFor: [] })).toMatchObject({ button: null });
+        expect(head({ sources: [], lookedFor: [] }).headline).toMatch(/No game files/);
+        /* FILES-33: a game the PC can't build maps for says that, and a found folder waits */
+        expect(head({ sources: [] }).headline).toBe('GameSlate builds no maps for this game');
+        const found = { id: 'o', folder: '~/x', lines: [] };
+        expect(head({ sources: [], lookedFor: [], found }).headline).toBe(
+            'A folder was found for G: it waits for your answer',
+        );
         const unknown = head({ maps: { state: 'unknown', reason: 'no record', code: null } });
         expect(unknown.headline).toMatch(/Can’t tell whether maps are built/);
         expect(unknown.button).toBe('Build');

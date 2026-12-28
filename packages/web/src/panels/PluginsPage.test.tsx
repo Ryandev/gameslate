@@ -60,7 +60,7 @@ describe('SETTINGS-310: the installed plugins, one row each', () => {
         r.click(rowOf(r, 'idTech 1'));
         expect(window.location.hash).toBe('#settings/plugins/idtech1');
         expect(r.text()).toContain('Version');
-        expect(r.container.querySelectorAll('a.settings-row').length).toBeLessThan(2);
+        expect(r.container.querySelector('.plugin-page')).not.toBeNull();
     });
 
     it('leaves nothing out of the count when none is installed', () => {
@@ -86,10 +86,8 @@ describe('SETTINGS-322: the plugin of the game being played comes first, marked 
             n => n.textContent,
         );
 
-    it('lists it first and the rest by name, with a mark and the word Playing on its row only', async () => {
+    it('lists it first and the rest by name, with a mark and the word Playing on its row only', () => {
         const r = render(<PluginsPage api={listed()} mayChange gameId="game-a" />);
-        /* arriving opened its page (SETTINGS-323): the list is one step back */
-        await at('#settings/plugins');
         expect(names(r)).toEqual(['idTech 1', 'Alpha', 'GameCube']);
         const row = rowOf(r, 'idTech 1');
         const tag = row?.querySelector('.plugin-playing');
@@ -113,45 +111,39 @@ describe('SETTINGS-322: the plugin of the game being played comes first, marked 
     });
 });
 
-describe('SETTINGS-323: arriving from the game opens the playing plugin, once', () => {
+describe('SETTINGS-593: the list keeps no Reading now and no Never read', () => {
+    it('draws neither', () => {
+        const r = render(<PluginsPage api={pluginsApi({ reading: [] })} mayChange gameId={null} />);
+        expect(r.text()).not.toContain('Reading now');
+        expect(r.container.querySelector('.never-read, .reading-now')).toBeNull();
+    });
+});
+
+describe('SETTINGS-323: arriving from the game shows the list, and opens nothing', () => {
     const base = () => pluginsApi({ plugins: [pluginView(), other] });
 
-    it('opens its page, replacing the list entry so Back leaves Plugins', () => {
+    it('stays on the list while a game is played, with its plugin first and marked', () => {
         window.location.hash = '#settings/plugins';
         const before = window.history.length;
         const r = render(<PluginsPage api={base()} mayChange gameId="game-a" />);
-        expect(window.location.hash).toBe('#settings/plugins/idtech1');
-        expect(r.text()).toContain('Version');
-        expect(window.history.length).toBe(before);
-    });
-
-    it('does not open again after the player returns to the list', async () => {
-        window.location.hash = '#settings/plugins';
-        const r = render(<PluginsPage api={base()} mayChange gameId="game-a" />);
-        await at('#settings/plugins');
-        expect(r.text()).toContain('2 installed');
-        r.rerender(<PluginsPage api={base()} mayChange gameId="game-a" />);
         expect(window.location.hash).toBe('#settings/plugins');
+        expect(window.history.length).toBe(before);
+        expect(r.container.querySelector('.plugin-page')).toBeNull();
+        expect(r.text()).toContain('2 installed');
+        expect(r.container.querySelectorAll('a.plugin-row .plugin-playing')).toHaveLength(1);
     });
 
-    it('opens when the list arrives after the page, and leaves a plugin the address names alone', () => {
+    it('stays on the list when it arrives after the page, and leaves a plugin the address names alone', () => {
         window.location.hash = '#settings/plugins';
         const loading = render(
             <PluginsPage api={{ ...base(), data: null }} mayChange gameId="game-a" />,
         );
         loading.rerender(<PluginsPage api={base()} mayChange gameId="game-a" />);
-        expect(window.location.hash).toBe('#settings/plugins/idtech1');
+        expect(window.location.hash).toBe('#settings/plugins');
         loading.unmount();
         window.location.hash = '#settings/plugins/gc';
         render(<PluginsPage api={base()} mayChange gameId="game-a" />);
         expect(window.location.hash).toBe('#settings/plugins/gc');
-    });
-
-    it('opens nothing when no game is played, or the plugin of the game is not installed', () => {
-        window.location.hash = '#settings/plugins';
-        render(<PluginsPage api={base()} mayChange gameId={null} />);
-        render(<PluginsPage api={base()} mayChange gameId="elsewhere" />);
-        expect(window.location.hash).toBe('#settings/plugins');
     });
 });
 
@@ -291,7 +283,7 @@ describe('SETTINGS-313: a plugin page has an address, matched against the PC lis
 });
 
 describe('SETTINGS-314: an installed plugin page', () => {
-    it("says its version, its source, who made it, its games and what it may read, with no links that aren't there", () => {
+    it('says its version, its source, who made it, its games (as links) and what it may read', () => {
         window.location.hash = '#settings/plugins/idtech1';
         const r = page();
         const text = r.text();
@@ -301,8 +293,8 @@ describe('SETTINGS-314: an installed plugin page', () => {
         expect(text).toContain('Doom');
         expect(text).toContain('Read Doom while it runs');
         expect(text).toContain('Credits');
-        /* the games' permissions page isn't built: a game is a plain row, not a link */
-        expect(r.container.querySelector('a[href*="permissions"]')).toBeNull();
+        /* each game is a link to its permissions (SETTINGS-591) */
+        expect(r.container.querySelector('a[href="#settings/permissions/game-a"]')).not.toBeNull();
     });
 
     it('says "Author not given" for an installed plugin that names none, on its row and its page', () => {
@@ -396,14 +388,6 @@ describe('SETTINGS-316: the old card is still all there, on the plugin page', ()
         await act(async () => {});
         r.click(r.button('Go back to 0.0.9'));
         expect(r.api.rollback).toHaveBeenCalledWith('idtech1');
-    });
-
-    it('has the switches and the maps build', () => {
-        const r = open(pluginView());
-        r.click(r.button(/Read the live game/));
-        expect(r.api.setFeature).toHaveBeenCalledWith('idtech1', 'live', false);
-        r.click(r.button('Build maps'));
-        expect(r.api.startJob).toHaveBeenCalledWith('game-a', '~/Steam/rerelease');
     });
 
     it('hides a built-in plugin, and says what it does', () => {
@@ -538,7 +522,9 @@ describe('SETTINGS-319: what the old section held is still reachable from the li
             reading: [],
         });
         const r = page(api);
-        expect(r.text()).toContain('Never read');
+        /* SETTINGS-593: Reading now and Never read moved to a game's Exact details */
+        expect(r.text()).not.toContain('Never read');
+        expect(r.text()).not.toContain('Reading now');
         expect(r.text()).toContain('PlayStation');
         expect(r.text()).toContain('Not loaded: broken 0.1.0: bad manifest');
         expect(r.container.querySelector('input[aria-label="Plugin manifest URL"]')).not.toBeNull();

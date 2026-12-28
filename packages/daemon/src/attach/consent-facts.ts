@@ -15,6 +15,7 @@ export type Warning =
     | { kind: 'outside-game-folders' }
     | { kind: 'hidden-in-home' }
     | { kind: 'path-unseen' }
+    | { kind: 'folder-unchecked' }
     | { kind: 'also-wanted'; pluginId: string; plugin: string }
     | { kind: 'found-running' };
 
@@ -64,9 +65,10 @@ function fileWarning(exePath: string, pc: PcGameFolders): Warning | null {
     try {
         dir = pc.host.realFolder(path.dirname(exePath));
     } catch (e) {
-        /* Recovered: a folder that can't be resolved can't be shown to be a game folder, so it is warned about */
+        /* Recovered: a folder that can't be resolved can't be shown to be a game folder or a hidden
+         * one, so it is said as its own warning, never as the plain "outside" sentence (SETTINGS-624) */
         void e;
-        return { kind: 'outside-game-folders' };
+        return { kind: 'folder-unchecked' };
     }
     if (judgeFolder(pc.host.ruleForm(dir), pc).verdict === 'game') return null;
     const home = pc.homePath;
@@ -79,6 +81,12 @@ function fileWarning(exePath: string, pc: PcGameFolders): Warning | null {
     return { kind: hidden ? 'hidden-in-home' : 'outside-game-folders' };
 }
 
+/** Whether "found running" is worth a warning: a Windows run is always found running, never
+ * started by GameSlate, so there it tells the player nothing (SETTINGS-622). The run itself
+ * decides, not the build's name. */
+const isFoundRunningNews = (started: Started, windowsRun: boolean): boolean =>
+    started === 'found-running' && !windowsRun;
+
 export interface FactsInput {
     owner: PluginManifest;
     game: Game;
@@ -88,6 +96,8 @@ export interface FactsInput {
     /** the OS refused the path (not: the process is gone), so where the file is can't be decided (SETTINGS-368) */
     pathRefused?: true;
     started: Started;
+    /** the program is a Windows run the daemon found and checked (WINGAME-10), not a name */
+    windowsRun?: true;
     others: readonly PluginManifest[];
     pc: PcGameFolders;
 }
@@ -102,6 +112,7 @@ export interface Facts {
 /** The warnings of SETTINGS-111 and 368, from what the daemon saw. */
 export function factsOf(input: FactsInput): Facts {
     const { owner, game, buildId, exePath, pathRefused, started, others, pc } = input;
+    const windowsRun = input.windowsRun === true;
     const warnings: Warning[] = [];
     if (buildId === null || !(game.builds ?? []).some(b => b.id === buildId))
         warnings.push({ kind: 'build-not-listed' });
@@ -124,7 +135,7 @@ export function factsOf(input: FactsInput): Facts {
                 plugin: shownText(other.name),
             });
     }
-    if (started === 'found-running') warnings.push({ kind: 'found-running' });
+    if (isFoundRunningNews(started, windowsRun)) warnings.push({ kind: 'found-running' });
     return {
         file: exePath === null ? null : shownFile(exePath, pc),
         matchedBy: matchedBy(game, buildId),

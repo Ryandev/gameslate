@@ -56,9 +56,10 @@ Before writing code, decide how it will be tested. If a function is hard to test
   shipofharkinian 0.8.7 renamed Quest's "Sage Medallions" to "Medallions" (the word names the
   twist); the pin went in through `check-and-commit`, which runs no demo, and `yarn ui:demo`
   failed on main until `75918c9`.
-  **A plugin change to what a page lists is demoed before its tag too**: `GAMESLATE_LOCAL_PLUGINS=<its
-  dist/<id>> sh -c 'yarn build && yarn ui:demo'` (on the laptop: a demo over local builds never goes
-  to the PC). Why: Zelda 0.8.30 was released, then the demo on its
+  **A plugin change to what a page lists is demoed before its tag too**: build the plugin, then
+  `GAMESLATE_LOCAL_PLUGINS=<its dist/<id>> yarn ui:demo --remote` from a core checkout (up to three at
+  once on the PC; it never writes the pins' stamp). On the laptop, or for idtech1, run `yarn build`
+  with the same variable first. Why: Zelda 0.8.30 was released, then the demo on its
   pin showed every medallion twice where a state lacks a flag; all its pictures had come from real
   saves, which have it (2026-12-26).
 - **A pin commit holds only its own pins, each with its manifest copy and the index they make.**
@@ -209,6 +210,14 @@ see if the code were wrong.
 - **A process is matched by a name recorded from the real program.** The notice for a console game
   started without GameSlate passed its tests and never showed for RPCS3, whose process is `rpcs3.AppImage`
   (#888, 2026-12-28).
+- **What a browser does is read in that browser's source, or seen on the device,** never taken from a fake
+  that agrees with the code. Keep the screen awake passed its tests and failed twice on the maintainer's iPad:
+  the fake let a silent video hold the screen on, and Safari doesn't (2026-12-28).
+- **A report that could mean several things gets each of them looked at** before it's closed: list every
+  outline, button or link on that screen that differs from what was asked (2026-12-28).
+- **A fault on someone's device starts with its system's version,** and the fix is read against that version's own
+  source. Keep awake was fixed three times for the newest Safari; the iPad was on 16.7, where a Home Screen page is
+  granted the lock and sleeps all the same (#838, 2026-12-28).
 - **Omitted means omitted with everything on.** A test of what a decoder leaves out decodes with
   every source or group on; one that decodes the shipped set passes while that set is empty.
 - **A gated test sweeps the run.** A test on a real run's snapshots decodes every snapshot, not

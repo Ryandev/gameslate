@@ -228,6 +228,7 @@ function modelFor(link: Link): AppModel {
             openProblem: vi.fn(),
             pluginFocus: null,
             openPlugin: vi.fn(),
+            openGame: vi.fn(),
             collectSheet: link.sheetOpen ? 'set1' : null,
             missionsSubTab: 'main',
             setMissionsSubTab: vi.fn(),
@@ -633,7 +634,7 @@ describe('the rebuild notice on Inventory and Ref (MAP-101)', () => {
                 (b.textContent ?? '').includes('Rebuild in the cog'),
             );
             r.click(link);
-            expect(m.shell.openPlugin).toHaveBeenCalledExactlyOnceWith('plugin-a');
+            expect(m.shell.openGame).toHaveBeenCalledExactlyOnceWith('zelda-ish');
             r.unmount();
         },
     );

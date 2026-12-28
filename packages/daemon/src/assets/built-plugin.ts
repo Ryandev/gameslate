@@ -8,9 +8,10 @@ const Lock = z.object({ plugins: z.array(IdVersion) });
 
 /**
  * A message when `dist/plugins/<id>` is not the version `plugins.lock.json` pins (a checkout that
- * pulled a new pin and has not run `yarn build`), else null.
+ * pulled a new pin and has not run `yarn build`), else null. With `unreleased`, the version of the
+ * unreleased build being tried (`yarn ui:demo` has checked it is the one installed), it is that.
  */
-export function stalePluginBuild(root: string, id: string): string | null {
+export function stalePluginBuild(root: string, id: string, unreleased?: string): string | null {
     const lock = Lock.parse(
         JSON.parse(fs.readFileSync(path.join(root, 'plugins.lock.json'), 'utf8')),
     );
@@ -19,6 +20,10 @@ export function stalePluginBuild(root: string, id: string): string | null {
     const built = IdVersion.parse(
         JSON.parse(fs.readFileSync(path.join(root, 'dist/plugins', id, 'manifest.json'), 'utf8')),
     );
+    if (unreleased !== undefined)
+        return built.version === unreleased
+            ? null
+            : `dist/plugins/${id} is ${built.version}, not the unreleased ${unreleased}: run yarn build first`;
     return built.version === pinned.version
         ? null
         : `dist/plugins/${id} is ${built.version} but plugins.lock.json pins ${pinned.version}: run yarn build first (or, if GAMESLATE_LOCAL_PLUGINS points at an unreleased build, run this test with that build's version pinned or leave it unset)`;

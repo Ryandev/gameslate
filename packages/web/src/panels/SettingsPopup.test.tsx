@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, StrictMode } from 'react';
+import { act, StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { render } from '../testing/render.js';
 import { SettingsButton } from './SettingsButton.js';
-import { SettingsPopup, type SettingsPopupProps } from './SettingsPopup.js';
+import { SettingsPopup, type AskingPopupProps } from './SettingsPopup.js';
 
 const attached: HTMLElement[] = [];
 afterEach(() => {
@@ -11,7 +11,7 @@ afterEach(() => {
     document.documentElement.className = '';
 });
 
-function popup(over: Partial<SettingsPopupProps> = {}) {
+function popup(over: Partial<AskingPopupProps> = {}) {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();
     const r = render(
@@ -174,6 +174,56 @@ describe('SettingsPopup', () => {
     });
 });
 
+describe('SettingsPopup: a notice and extra content', () => {
+    function notice(extra?: ReactNode) {
+        const onCancel = vi.fn();
+        const r = render(
+            <SettingsPopup
+                kind="notice"
+                title="Uninstall GameSlate"
+                says="Do it on the PC itself."
+                onCancel={onCancel}
+                extra={extra}
+            />,
+        );
+        document.body.append(r.container);
+        attached.push(r.container);
+        return { r, onCancel };
+    }
+
+    it('SETTINGS-430: a notice says one thing, has no Goes and Stays, no confirm, and Close has the focus', () => {
+        const focused = vi.spyOn(HTMLElement.prototype, 'focus');
+        const { r, onCancel } = notice();
+        expect(focused.mock.contexts[0]).toBe(r.button('Close'));
+        focused.mockRestore();
+        expect(r.text()).toContain('Do it on the PC itself.');
+        expect(r.container.querySelector('dl')).toBeNull();
+        expect([...r.container.querySelectorAll('button')].map(b => b.textContent)).toEqual([
+            'Close',
+        ]);
+        r.click(r.button('Close'));
+        expect(onCancel).toHaveBeenCalledOnce();
+        press('Escape');
+        expect(onCancel).toHaveBeenCalledTimes(2);
+    });
+
+    it('SETTINGS-430: extra content sits between what it says and the buttons, inside Tab’s ring', () => {
+        const { r } = popup({ extra: <input aria-label="Keep it" /> });
+        const field = r.container.querySelector('input');
+        const html = r.container.innerHTML;
+        expect(html.indexOf('Your saves')).toBeLessThan(html.indexOf('<input'));
+        expect(html.indexOf('<input')).toBeLessThan(html.indexOf('Cancel'));
+        const last = r.button('Delete maps');
+        last?.focus();
+        const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+        act(() => {
+            last?.dispatchEvent(tab);
+        });
+        /* the input is the first thing the ring holds */
+        expect(document.activeElement).toBe(field);
+    });
+});
+
 describe('SettingsButton', () => {
     it.each([
         ['next', 'settings-btn settings-btn-next'],
@@ -194,9 +244,10 @@ describe('SettingsButton', () => {
         },
     );
 
-    it('SETTINGS-163: the popup stacks its two buttons together in one group', () => {
+    it('SETTINGS-163, SETTINGS-585: the popup holds its two buttons together in one popup group, Cancel first', () => {
         const { r } = popup();
         const group = r.container.querySelector('.settings-btns');
+        expect(group?.classList.contains('settings-btns-popup')).toBe(true);
         expect([...(group?.querySelectorAll('button') ?? [])].map(b => b.textContent)).toEqual([
             'Cancel',
             'Delete maps',

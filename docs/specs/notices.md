@@ -42,13 +42,14 @@ notices that follow come in a second change.
 - **NOTICE-07** Settings starts with the job: the home page's first row, above the header card, is
   "Building maps for <game>", "41 of 68, slowly while you play" when it is gentle, and a bar; it is
   the real `progressbar`. _(#818)_
-- **NOTICE-08** The row opens the page of the plugin that is working. There the job is the first
+- **NOTICE-08** The row opens the page of the game being built, in Games (SETTINGS-550; it was the
+  plugin's page, and the plugin's page still shows the job the same way). There the job is the first
   thing under the plugin's name and state, in view at 390 × 844 with no scroll, with Cancel only
   for a screen that may change plugins. It replaces that page's lower bar, its "Building…" button
   and its "Working…". _(#818)_
 - **NOTICE-09** When a job ends: done, the bar fills and goes after a second, with no message;
-  failed, the bar goes and Needs you has "The maps for <game> didn't build" with Try again (the
-  reason is on the plugin's page); cancelled, the bar goes and nothing is said. _(#818)_
+  failed, the bar goes and Needs you has "The maps for <game> didn't build" with Try again, which opens the game's page in Settings, where its Build is (the
+  reason is on that page); cancelled, the bar goes and nothing is said. _(#818)_
 - **NOTICE-10** The cog's name says "busy" beside how many wait. A screen reader hears the start
   and the end once each and never the count. A screen that isn't paired sees the bar and the row,
   and no number. The demo website's own build uses the same bar. _(#818)_

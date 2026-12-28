@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { PluginManifest } from '@gameslate/sdk';
 import type { ConsentPrompt } from './consent-messages.js';
 import { shownText, type Facts, type Started } from './consent-facts.js';
-import type { Decision } from './consent-decision.js';
+import { isWindowsProgram, type Decision } from './consent-decision.js';
 import { shownProgramName } from './reading-now.js';
 import type { ConsentAnswer, ConsentEntry } from './reading-consents.js';
 
@@ -131,7 +131,12 @@ export function firstPrompt(
         /* the path goes only to a screen that may change settings (SETTINGS-110) */
         file: screen.canChange ? (facts?.file ?? null) : null,
         build: build
-            ? { id: build.id, name: shownText(build.name), matchedBy: facts?.matchedBy ?? null }
+            ? {
+                  id: build.id,
+                  name: shownText(build.name),
+                  ...(build.version === undefined ? {} : { version: shownText(build.version) }),
+                  matchedBy: facts?.matchedBy ?? null,
+              }
             : null,
         started: attach.started,
         warnings: facts?.warnings ?? [{ kind: 'build-not-listed' }],
@@ -144,8 +149,10 @@ export function updatePrompt(
     found: Found | null,
     pause: { added: string[]; pauseId: string },
     screen: Level,
+    entries: readonly ConsentEntry[] = [],
 ): ConsentPrompt {
     const slots = found ? slotsOf(found) : null;
+    const covered = new Set(entries.filter(e => e.answer === 'allow').flatMap(e => e.builds));
     return {
         promptId: `update:${pause.pauseId}`,
         kind: 'update',
@@ -160,6 +167,8 @@ export function updatePrompt(
             id: b.id,
             name: shownText(b.name),
             isNew: pause.added.includes(b.id),
+            /* this Allow doesn't cover a Windows program no answer held: it asks when started */
+            asksAtStart: isWindowsProgram(b) && !covered.has(b.id),
         })),
         canAnswer: screen.canChange,
     };

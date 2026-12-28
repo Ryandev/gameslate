@@ -85,7 +85,7 @@ describe('what waits on the player', () => {
             expect.objectContaining({
                 key: 'build:soh@1.0.0:mm',
                 action: 'Try again',
-                page: 'plugins',
+                page: 'games',
             }),
         ]);
         const next = needsYouOf({
@@ -101,6 +101,9 @@ describe('what waits on the player', () => {
         expect(rows[0]).toMatchObject({
             title: 'The maps for Game mm didn’t build',
             action: 'Try again',
+            /* the game's own page has the build button, not the plugin's */
+            page: 'games',
+            game: 'mm',
         });
         for (const state of ['cancelled', 'done']) {
             const ok = game('mm', { maps: { state: 'none' } });

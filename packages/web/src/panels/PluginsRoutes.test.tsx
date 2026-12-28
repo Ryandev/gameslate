@@ -52,18 +52,6 @@ async function open() {
 }
 
 describe('SETTINGS-316: the page sends what the card sent, to the same routes', () => {
-    it('a switch posts to /api/plugins/feature with the plugin, the feature and the new state', async () => {
-        const r = await open();
-        r.click(r.button(/Read the live game/));
-        await settled();
-        expect(posts()).toEqual([
-            {
-                url: '/api/plugins/feature',
-                body: { pluginId: 'idtech1', feature: 'live', on: false },
-            },
-        ]);
-    });
-
     it('Update automatically and Go back post to their own routes', async () => {
         const r = await open();
         r.click(r.button(/Update automatically/));

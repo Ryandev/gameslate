@@ -88,10 +88,12 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [strict-typescript.md](strict-typescript.md) | `STRICT-`: every package compiles with `tsconfig.strict.json` (#235) |
 | [sdk-changes.md](sdk-changes.md) | `SDKCHG-`: an sdk change adds `packages/sdk/changes/<ticket>.md`, not a README bullet |
 | [ignored-result.md](ignored-result.md) | `IGNORED-`: the lint rule on a dropped call result, and what a `void` drop needs (#235) |
+| [assets.md](assets.md) | `ASSETS-`: replacing a file the daemon is also sending, on Windows (#918) |
 | [sdk-reach-lint.md](sdk-reach-lint.md) | `SDKREACH-`: lint for a `debug` import or a spread argument in the sdk files a plugin bundle reaches |
 | [licence.md](licence.md) | `LICENCE-`: what is GPL, what is MIT, and the licence texts that ship |
 | [principles.md](principles.md) | `PRINCIPLES-`: `PRINCIPLES.md`, its links, the rule agents work to, and the scan for writes to another process (#318) |
 | [placeholders.md](placeholders.md) | `PLACEHOLDER-`: the check that fails on a placeholder left in docs, rules and skills (#270) |
 | [stray-merge.md](stray-merge.md) | `STRAY-`: the PR check that fails a merge of `main` that changed a file by hand outside a conflict (#321) |
 | [review-gate.md](review-gate.md) | `GATE-`: the `review-gate` commit status: a PR's head has the owner's `ready` review (#182) |
+| [display-name.md](display-name.md) | `BRAND-`: the product's display name, written once per package and held by a test (#904) |
 | [spec-next-id.md](spec-next-id.md) | `SPECID-`: `yarn spec:next-id`, the next free criterion id across open branches, and its `--check` for ids two branches took |

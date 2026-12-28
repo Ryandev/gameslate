@@ -19,4 +19,13 @@ describe('yarn verify', () => {
         expect(LOCAL_FILE_TESTS.filter(f => !fs.existsSync(f))).toEqual([]);
         expect(stepsFor([])).toEqual(STEPS.map(s => [s]));
     });
+
+    it('REMOTE-34: over unreleased plugin builds the demo runs here, the check still on the PC', () => {
+        const local = ['/home/user/x/dist/ps3'];
+        const remote = stepsFor(['--remote'], local);
+        expect(remote.at(-1)).toEqual(['ui:demo', '--here']);
+        expect(remote[0]).toEqual(['node', 'tools/check-remote.mjs']);
+        /* without --remote too: GAMESLATE_CHECK_REMOTE=1 would send it otherwise */
+        expect(stepsFor([], local).at(-1)).toEqual(['ui:demo', '--here']);
+    });
 });

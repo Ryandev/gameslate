@@ -4,15 +4,76 @@ import { openPanel, openSettingsPage } from './ui-check-nav.mjs';
 
 /*
  * Maps built by other asset code than the installed plugin's (tools/demo-session.mjs writes the
- * build record): the Map says so once (MAP-17) and the game's row in the cog says so in the
- * attention colour (SETTINGS-45); maps the installed code built say nothing.
+ * build record): the Map says so once (MAP-17) and the game's page in Settings says so in its Maps block, in the
+ * attention colour (SETTINGS-45, SETTINGS-597); maps the installed code built say nothing.
  */
 
 const MAP_NOTICE = "This game's maps were built with";
-const COG_NOTICE = 'Maps built with';
+const PAGE_NOTICE = 'Maps built with';
 /* any line about which code built the maps, the "can't tell" ones included: a broken route or a
  * record out of step with the daemon's shows those on maps built now */
 const ABOUT_BUILD = /maps were built|built this game's maps/;
+
+/* what the run met: the games whose Maps block was read, and those where the older-maps line was seen */
+const measured = [];
+const sawOlder = [];
+
+/** The run's failures when the check met no Maps block, or no game that has older maps showed its
+ * line (a run over some games is excused), and the one line that says what it met. */
+export function mapsBuildUnreached(onlyGames) {
+    console.log(
+        `ui-check-maps-build: ${measured.length} games measured, the older-maps line seen for ${sawOlder.length === 0 ? 'none' : sawOlder.join(', ')}`,
+    );
+    if (onlyGames) return [];
+    const missed = Object.keys(DEMO_OLDER_MAPS).filter(g => !sawOlder.includes(g));
+    return [
+        ...(measured.length === 0
+            ? ['ui-check-maps-build read no Maps block in any demo game']
+            : []),
+        ...missed.map(g => `ui-check-maps-build never saw the older-maps line for ${g}`),
+    ];
+}
+
+/** The game's own page, where its Maps block says which code built the maps (SETTINGS-45,
+ * SETTINGS-597): the plugin's page holds none of it. Fails when the block never appears. */
+export async function checkGamePageMaps(page, game, expect, outDir) {
+    const older = DEMO_OLDER_MAPS[game];
+    await page.evaluate(h => (window.location.hash = h), `#settings/games/${game}`);
+    const block = page.locator('.game-maps');
+    const met = await block
+        .first()
+        .waitFor({ timeout: 5000 })
+        .then(
+            () => true,
+            () => false,
+        );
+    /* SETTINGS-597: a check that never met its subject fails, and says so */
+    expect(game, met, `the game's page showed no Maps block (.game-maps) to read the notice from`);
+    if (!met) return;
+    measured.push(game);
+    await page.waitForTimeout(300);
+    const problems = await block.locator('.plugin-job-note.is-error').allTextContents();
+    const headline = (await block.locator('.game-maps-headline').first().textContent()) ?? '';
+    const inPage = problems.filter(t => t.startsWith(PAGE_NOTICE));
+    /* SETTINGS-45 */
+    expect(
+        game,
+        older ? inPage.length === 1 && inPage[0].includes(older) : problems.length === 0,
+        `the game's page said ${JSON.stringify(problems)} of maps ${older ? `${older} built` : 'built now'}`,
+    );
+    /* SETTINGS-45: older maps never read "Every map is built" beside the rebuild */
+    expect(
+        game,
+        !older || !headline.includes('Every map is built'),
+        `the Maps headline said "${headline}" of older maps`,
+    );
+    if (older && inPage.length === 1) sawOlder.push(game);
+    if (older)
+        await page.screenshot({
+            path: path.join(outDir, `demo-${game}-maps-build-page.png`),
+            fullPage: true,
+        });
+}
 
 export async function checkMapsBuild(page, game, expect, outDir) {
     const older = DEMO_OLDER_MAPS[game];
@@ -35,24 +96,7 @@ export async function checkMapsBuild(page, game, expect, outDir) {
         const about = lines.filter(t => ABOUT_BUILD.test(t));
         expect(game, about.length === 0, `the Map says of maps built now: ${about}`);
     }
-    await openSettingsPage(page, 'plugins');
-    /* arriving at Plugins opens the playing game's plugin page by itself (SETTINGS-323) */
-    await page.locator('.plugin-page').waitFor({ timeout: 5000 });
-    await page.waitForTimeout(300);
-    const problems = await page.$$eval('.plugin-page .plugin-game .plugin-job-note.is-error', els =>
-        els.map(e => e.textContent ?? ''),
-    );
-    const inCog = problems.filter(t => t.startsWith(COG_NOTICE));
-    /* SETTINGS-45 */
-    expect(
-        game,
-        older ? inCog.length === 1 && inCog[0].includes(older) : problems.length === 0,
-        `the cog said ${JSON.stringify(problems)} of maps ${older ? `${older} built` : 'built now'}`,
-    );
-    if (older)
-        await page.screenshot({
-            path: path.join(outDir, `demo-${game}-maps-build-cog.png`),
-            fullPage: true,
-        });
+    await openSettingsPage(page, 'games');
+    await checkGamePageMaps(page, game, expect, outDir);
     await openPanel(page, 'Map');
 }

@@ -35,7 +35,10 @@ function Warnings({
     return (
         <>
             {prompt.warnings.filter(only).map(w => (
-                <p key={JSON.stringify(w)} className="plugin-job-note is-error consent-warning">
+                <p
+                    key={JSON.stringify(w)}
+                    className={`plugin-job-note consent-warning${w.kind === 'outside-game-folders' ? '' : ' is-error'}`}
+                >
                     {WORDS.warning(w, prompt.plugin.name, prompt.game.name)}
                 </p>
             ))}
@@ -45,7 +48,10 @@ function Warnings({
 
 /* a warning sits under the line it is about: where the file is, how it started, which build */
 const ABOUT_FILE = (w: ConsentPrompt['warnings'][number]) =>
-    w.kind === 'outside-game-folders' || w.kind === 'hidden-in-home' || w.kind === 'path-unseen';
+    w.kind === 'outside-game-folders' ||
+    w.kind === 'hidden-in-home' ||
+    w.kind === 'path-unseen' ||
+    w.kind === 'folder-unchecked';
 const ABOUT_STARTED = (w: ConsentPrompt['warnings'][number]) => w.kind === 'found-running';
 const ABOUT_BUILD = (w: ConsentPrompt['warnings'][number]) => w.kind === 'build-not-listed';
 const ABOUT_PROGRAM = (w: ConsentPrompt['warnings'][number]) => w.kind === 'also-wanted';
@@ -71,7 +77,7 @@ function Facts({ prompt }: { prompt: ConsentPrompt }) {
             <Warnings prompt={prompt} only={ABOUT_FILE} />
             {prompt.build && (
                 <Line label={WORDS.labelBuild}>
-                    {prompt.build.name}
+                    {prompt.build.version ?? prompt.build.name}
                     {matched !== null && ` (${matched})`}
                 </Line>
             )}
@@ -92,7 +98,11 @@ function Everything({ prompt }: { prompt: ConsentPrompt }) {
             <ul className="consent-builds">
                 {prompt.builds.map(b => (
                     <li key={b.id}>
-                        {b.isNew ? <strong>{WORDS.listed(b.name)}</strong> : WORDS.listed(b.name)}
+                        {b.isNew ? (
+                            <strong>{WORDS.listed(b.name)}</strong>
+                        ) : (
+                            WORDS.listed(b.name, b.asksAtStart === true)
+                        )}
                     </li>
                 ))}
             </ul>

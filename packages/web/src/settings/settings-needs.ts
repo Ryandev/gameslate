@@ -10,7 +10,9 @@ export interface NeedItem {
     title: string;
     why: string;
     /** the page that fixes it */
-    page: 'plugins' | 'updates';
+    page: 'plugins' | 'updates' | 'games';
+    /** a game's own page, when the fix is on it (its build button, SETTINGS-374) */
+    game?: string;
     /** the next step's own words, the one solid red button (SETTINGS-344) */
     action: string;
 }

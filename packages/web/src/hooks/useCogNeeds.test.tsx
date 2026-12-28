@@ -5,6 +5,7 @@ import { questionPlugin } from '../testing/buildQuestion.js';
 import { SettingsHome } from '../panels/SettingsHome.js';
 import { consentState, prompt } from '../testing/consent.js';
 import { render } from '../testing/render.js';
+import { pairingApi } from '../testing/pairing.js';
 import type { ConsentState } from '../session/consent-messages.js';
 import { useNeedsYou } from './useNeedsYou.js';
 import { useCogNeeds } from './useCogNeeds.js';
@@ -113,6 +114,7 @@ function CogAndList() {
                 playing={null}
                 devices={0}
                 needs={needs}
+                pairing={pairingApi()}
                 onGo={() => undefined}
             />
         </>

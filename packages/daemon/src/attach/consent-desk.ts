@@ -158,6 +158,7 @@ export class ConsentDesk {
             exePath: exe.kind === 'path' ? exe.path : null,
             ...(exe.kind === 'refused' ? { pathRefused: true as const } : {}),
             started: attach.started,
+            ...(attach.run !== undefined ? { windowsRun: true as const } : {}),
             others: (this.deps.plugins() ?? []).map(p => p.manifest),
             pc,
         });
@@ -352,7 +353,7 @@ export class ConsentDesk {
                 consents.kind === 'problem' ||
                 blocks.games.has(gameId),
             buildId,
-            listed: (found.game.builds ?? []).map(b => b.id),
+            builds: found.game.builds ?? [],
             entries: this.entriesFor(found.owner, gameId),
             answeredNoBuild: session.answeredNoBuild,
             notNowFirst: session.notNowFirst,
@@ -526,7 +527,10 @@ export class ConsentDesk {
             const notNow = this.pauses.get(p.owner.id, p.gameId)?.notNow ?? false;
             pausedOut.push({ pauseId: p.pauseId, notNow, ...namedOf(slotsOf(found)) });
             /* after Not now the question waits in Settings; the banner still says it is paused */
-            if (!notNow) prompts.push(updatePrompt(found, p, screen));
+            if (!notNow)
+                prompts.push(
+                    updatePrompt(found, p, screen, this.entriesFor(found.owner, p.gameId)),
+                );
         }
         return {
             type: CONSENT_MESSAGE_TYPE,

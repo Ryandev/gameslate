@@ -18,7 +18,6 @@ import {
 } from './ShareSheet.js';
 import { authorityOf, NetworkSwitch, type NetworkRead } from './NetworkSwitch.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
-import { OptionToggle } from './PanelChrome.js';
 import type { SpoilerSettings } from './SpoilerSection.js';
 
 export type ConnStatus = 'connecting' | 'live' | 'offline';
@@ -119,25 +118,8 @@ export function ShareSection(props: {
     );
 }
 
+/** What the row says while nothing is held (SETTINGS-363). */
 export const STAY_AWAKE_REFUSED =
     "The browser isn't letting this screen stay awake. Tap anywhere to try again.";
-
-/** This screen's own settings: what applies to this device only. */
-export function ScreenSection(
-    props: Pick<SettingsPageProps, 'stayAwakeOn' | 'stayAwakeHeld' | 'onToggleStayAwake'>,
-) {
-    return (
-        <div className="settings-section">
-            <OptionToggle
-                label="Keep the screen awake"
-                checked={props.stayAwakeOn}
-                onToggle={props.onToggleStayAwake}
-            />
-            {props.stayAwakeOn && !props.stayAwakeHeld && (
-                <p className="qr-help">{STAY_AWAKE_REFUSED}</p>
-            )}
-        </div>
-    );
-}
 
 export { AiSection } from './AiSection.js';

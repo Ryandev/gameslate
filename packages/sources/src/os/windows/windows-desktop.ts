@@ -45,6 +45,7 @@ export function windowsDesktopReading(
         platformName: 'win32',
         pageOpener: windowsExplorerPath,
         directAttach: false,
+        waitsForFileInUse: true,
         tray: true,
         uninstallsFromPage: true,
         installFolderOf: windowsInstallFolder,

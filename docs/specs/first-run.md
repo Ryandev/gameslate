@@ -73,7 +73,7 @@ the PC's own disk.
 | SETTINGS-107, 108 (the read question: Allow, Not now, Never) | The read question stays first and unchanged (FIRSTRUN-11). Its "Not now" is forgotten at a restart (SETTINGS-108); the build question's "Not now" is remembered per game (FIRSTRUN-12): two different answers to two different questions, said so on each. |
 | MAP-80..82, 84 (a build by itself; the Map's "Allow and build"; no route starts a build by itself) | MAP-84 holds: the question is a prompt for a press, never a build started by asking. Where this question applies (FIRSTRUN-10) it is shown in place of MAP-82's ask; MAP-82's ask stays for a plugin whose update asks for more (FILES-10), and its "Cancel" (hidden until the Map is opened again) is not "Not now". The lead answered this below. |
 | FILES-06, 08, 09 | Reused as they are: the lines are FILES-06's words, the press records FILES-08's grants, and the daemon still refuses a build while a grant is not accepted (FILES-09). |
-| GAMEDIR-07, 08 (a running game's own folder, "Use this folder") | Unchanged. A folder offered by GAMEDIR is still shown and agreed on its own; this question lists only the files of the folders the manifest names, and says where a game's files are not found (FIRSTRUN-15). |
+| GAMEDIR-07, 08 (a running game's own folder, "Use this folder") | Changed (the lead, #741, 27 Dec): the build question also asks for the folder the PC found the running game in, naming it, and one press agrees to it and starts the build (FIRSTRUN-90 to 94). The folder rules do not change: which folder may be offered is still GAMEDIR-03 to 06, 40 to 43 and FILES-27, and the answer is still the one POST of GAMEDIR-08, never a path. "Use this folder" in Settings stays as it is. |
 
 ### What must change when it is built (the sweep)
 
@@ -215,7 +215,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   by itself, after a restart too, and the PC does not build that game by itself on launch either (a
   yes to another game of the plugin does not undo it). The empty Map then
   shows the build's own ask as today (MAP-82's "Allow and build", or a Build maps button where
-  that has nothing to ask), and Settings → Plugins, under the game, says "You chose Not now" with
+  that has nothing to ask), and the game's permissions page (Settings → Permissions, SETTINGS-595) says "You chose Not now" with
   **Ask again**. Pressing Build maps on the Map forgets the Not now once the build started (a refusal
   keeps it); so does Allow and build on the Map, and Ask again. A cancelled or failed build leaves the
   Map its own words and button, and the question is not asked again by itself. A damaged
@@ -234,11 +234,86 @@ Linux the launch option is the player's yes to it, and the build question then f
   no maps (they were deleted, say), until the plugin asks for more (FILES-10) or the player turns map building off.
 - **FIRSTRUN-15** If the game's files are not found, the empty Map says so, in the core's words
   and naming nothing the plugin wrote (#707), instead of a build that would find nothing, with a way
-  to the plugin's card in Settings (FILES-32). It is a line on the page, never a pop-up that blocks
+  to the game's own page in Settings (FILES-32, SETTINGS-596). It is a line on the page, never a pop-up that blocks
   the way to what it points at, and nothing is remembered for it. Folders that exist but are
-  blocked, empty, or waiting for their own yes (GAMEDIR-07; the PC says "not found" by what a paired
-  screen would be offered), and an unreadable list of folders (FILES-19), are not "not found":
-  nothing is said for them.
+  blocked or empty (the PC says "not found" by what a paired screen would be offered), and an
+  unreadable list of folders (FILES-19), are not "not found": nothing is said for them. A folder
+  waiting for its own yes (GAMEDIR-07: the one the running game was found in) is not "not found"
+  either: the build question asks for it (FIRSTRUN-90).
+
+### The running game's own folder, asked in the question (#741)
+
+- **FIRSTRUN-90** Where the PC has found a folder for a game it is reading, which may be the
+  program's own or the one the plugin's data variable names, and offers it to this
+  screen (GAMEDIR-07, 40; a paired screen or the PC's page only, GAMEDIR-16), and no other folder
+  builds, the build question (FIRSTRUN-10) is asked for that folder, under the same conditions as
+  FIRSTRUN-10, 11, 12 and 14 and in the same pop-up, with the same buttons and words. It names the
+  folder as the PC names it to a screen that may be told (`~/…`, else its last part, GAMEDIR-07),
+  in GAMEDIR-31's words, "Found a folder for <game>: <folder>" (never "is running from": the
+  folder may be the data variable's), and adds the line of the files the plugin reads there, built by the PC from the manifest's
+  declaration as an agreement adds it (FILES-06's words for that folder), so what is shown is
+  what is allowed. It is asked even where the plugin's files are already allowed, since the PC
+  builds by itself only from folders it already offers (MAP-80). A folder the manifest already
+  offers is asked about as FIRSTRUN-10 says, never twice.
+- **FIRSTRUN-91** One press of **Build maps** for it does, in this order, stopping at the first
+  refusal and saying it: the player's yes to that folder (the one POST of GAMEDIR-08, naming the
+  offer's id the PC listed, never a path); then the plugin's file grants the screen showed
+  (FILES-08: the folder's line is what its agreement adds, so the grants are the manifest's as
+  before), the map-building switch, and the build, from the name the PC gives the folder when
+  asked again after the yes (`/api/jobs/start`, FILES-09; none offered now means nothing starts and
+  the question says so). Nothing is read by the first step (GAMEDIR-07). A refusal after the first
+  leaves the folder agreed, as "Use this folder" would. The Map's own Build maps (FIRSTRUN-12)
+  asks with the folder's line before it does any of this. Each yes changes what the PC lists (the
+  folder is agreed, the files are allowed), so the question pressed stays up, busy, until the press
+  settles, and after a refusal at any step it stays with the PC's reason and live buttons, drawn
+  from what the PC offers then (FIRSTRUN-97), until Close. The Map's own ask keeps the same way.
+  (The lead's review of #915, 28 Dec: a refusal after the first step was lost.)
+- **FIRSTRUN-97** A press sends exactly what the screen shows, never a newer fact: the offer id of
+  the folder drawn and the lines of the files drawn right now. While a press goes, what is drawn
+  is the question pressed. After a refusal what is drawn is what the PC offers now, with the
+  reason still said and, in the pop-up, the buttons waiting out the quiet time of any new question
+  (FIRSTRUN-10), so when the PC's list changed under the screen ("that folder is no longer the one
+  offered", "This plugin changed: look at its files again") the new folder or lines are shown first
+  and the next press agrees to those, never to ones the player has not seen. A PC that refuses a
+  second yes to a folder it already holds is met by a retry that does not send it again. The
+  Map's own ask draws and sends the same way. (The lead's round 2 review of #915, 28 Dec.)
+- **FIRSTRUN-98** After a refused press the buttons work on what the PC offers now: a retry after
+  a refused start, when the folder and the files are agreed by then, builds without sending the
+  folder's yes again (the PC refuses a second one, and its reason would hide the real one); and one
+  press of Close puts the question away, whatever the PC offered when it was refused. (The lead's
+  round 2 review of #915, 28 Dec.)
+- **FIRSTRUN-99** A refusal belongs to its moment: it is said only under the game it was said of,
+  and is let go once the question it was said under is gone (the game closed, or another screen
+  started the build), so it is not said again under a later question, in the pop-up and on the Map.
+  (The lead's round 2 review of #915, 28 Dec.)
+- **FIRSTRUN-92** No new route, no path and no text a plugin wrote: the question's folder is the
+  `found` of `GET /api/plugins` as today, with its lines in the core's words. To a screen that is
+  not paired the answer carries no `found` (GAMEDIR-16), so no folder or line for it leaves the PC
+  for that screen; the whole-answer test (GAMEDIR-44's style) covers the new field.
+- **FIRSTRUN-93** The question draws in full the lines of the folders that are on this PC, and the
+  running game's own. The lines of folders the PC marks as not there (FIRSTRUN-95) are not dropped,
+  because FILES-09 asks for all of them to be allowed: they sit under one closed line, "N more
+  folders it looks in, none found on this PC; allowed too if they appear later", that opens to the
+  same lines, so what the yes covers is still all on the screen. A line of every file is never put
+  under it. A PC that does not say which are missing leaves every line open.
+- **FIRSTRUN-95** The PC says which folders of the plugin's lines are not on it (`notHere`, with
+  `files` in `GET /api/plugins`, no path beyond the lines already sent), over all the plugin's
+  games, not only the one asked about: a folder is there when it exists, empty or not, or is
+  agreed. It leaves `notHere` out while it cannot say where it looks (FILES-19), which is not
+  "none are missing", and to a screen that is not paired (FIRSTRUN-92), to which it would tell
+  which of the plugin's folders exist on the PC. So "none found on this PC" is never said of a folder another of the plugin's
+  games has, or of one that is there but holds nothing. (The lead's review of #915, 28 Dec.)
+- **FIRSTRUN-94** With the folders that are not on this PC under the closed line (FIRSTRUN-93),
+  a plugin that names eleven folders draws only the lines of the ones that are there open, so the
+  buttons are in view without scrolling in a 1366 by 680 window; the dialog still scrolls inside
+  itself when the folders that are there are many (FIRSTRUN-10). A unit test holds what is drawn
+  open. _Not built: the run in a 1366 by 680 window in `tools/ui-check-build-question.mjs`, which
+  needs a browser (the lead's, on a machine with one)._
+- **FIRSTRUN-96** Whenever the file lines are on the screen, **Build maps** sends the yes to them
+  with the game's id, even where the list says the files are allowed: Remove permissions leaves
+  them allowed and the PC asks again for that game only (SETTINGS-415), which the list does not
+  say, so skipping the yes made every start be refused. Where the lines are not on the screen
+  nothing is agreed to. (The lead's review of #915, 28 Dec.)
 
 ### The two pop-ups, one after the other
 
@@ -341,11 +416,10 @@ Linux the launch option is the player's yes to it, and the build question then f
   it." instead of asking to start a game through GameSlate. When programs are listed the wording
   of FIRSTRUN-01's steps takes over (#870).
 - **FIRSTRUN-32** On Windows, a plugin that has no game read inside an emulator and no program in
-  the core's list of Windows programs says "Not read on Windows yet." in Settings → Plugins, in
-  place of the switch's on-state and launch words. The PC says it per plugin (`readsOnWindows` in
+  the core's list of Windows programs says "Not read on Windows yet." on each of its games'
+  permissions pages (Settings → Permissions), in place of "Follow the game live" and its on-state. The PC says it per plugin (`readsOnWindows` in
   `GET /api/plugins`); the page never decides it from the plugin's id (#870).
-- **FIRSTRUN-33** On Windows the game's maps section doesn't offer `gameslate extract-assets …`,
-  a command that install doesn't have (#870).
+- **FIRSTRUN-33** On Windows the game's page, where it says no folder was found, doesn't offer `gameslate extract-assets …`, a command that install doesn't have (#870).
 
 ## Questions for the lead, answered (the lead's review of 204d06a1, #728)
 

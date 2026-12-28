@@ -5,9 +5,17 @@ import {
     STATUS_WORD,
     type GamePermissions,
 } from '../settings/permissions-state.js';
+import { usePcOs } from '../hooks/usePcOs.js';
+import { hashOfGamePlace } from '../settings/game-hash.js';
 import { FilesAsk } from './PluginFiles.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
-import type { FileGrant, FileLine } from '@gameslate/sdk';
+import type { PluginsApi } from '../hooks/usePlugins.js';
+import type { FileGrant, FileLine, PluginsResponse } from '@gameslate/sdk';
+import { ExactDetails } from './PermissionDetails.js';
+import { AskAgain } from './AskAgain.js';
+import { FoundFolder } from './PluginBuilds.js';
+import { MayChange } from './PluginFiles.js';
+import { NeverRead } from './PluginReading.js';
 import { SettingsButton } from './SettingsButton.js';
 import { SettingsIcon } from './SettingsIcons.js';
 import { SettingsPopup } from './SettingsPopup.js';
@@ -16,11 +24,15 @@ import { OptionToggle } from './PanelChrome.js';
 /* Settings → Permissions (SETTINGS-390 to 398): every game's state, and one game's switches with
  * Remove permissions. Everything shown is the PC's: no status or switch is worked out here. */
 
-/** The word a game's state is shown as: a mark and a word, never a colour alone. Only "Asks
- * first" is waiting on the player, so only it is amber (docs/game-skins.md). */
-function StateWord({ status }: { status: GamePermissions['status'] }) {
+/** The word a game's state is shown as: a mark and a word, never a colour alone. Amber means only
+ * "waiting on you" (docs/game-skins.md): a game asking first is amber only while a question is
+ * waiting for the player (SETTINGS-583), not for every game not yet allowed. */
+function StateWord({ game }: { game: GamePermissions }) {
+    const { status } = game;
     return (
-        <span className={`settings-state${status === 'asks-first' ? ' is-waiting' : ''}`}>
+        <span
+            className={`settings-state${status === 'asks-first' && game.filesAgain ? ' is-waiting' : ''}`}
+        >
             <span aria-hidden="true">● </span>
             {STATUS_WORD[status]}
         </span>
@@ -57,7 +69,7 @@ function GameRow(props: { game: GamePermissions; onGo: (gameId: string) => void 
                         <span className="plugin-row-line">{game.plugin.name}</span>
                     )}
                 </span>
-                <StateWord status={game.status} />
+                <StateWord game={game} />
                 <span className="settings-chevron">
                     <SettingsIcon name="chevron" size={16} />
                 </span>
@@ -91,8 +103,19 @@ function SwitchRow(props: {
 const sharedLine = (titles: readonly string[]): string | undefined =>
     titles.length === 0 ? undefined : `Also used by ${titles.join(', ')}`;
 
-function GameSwitches(props: { game: GamePermissions; usable: boolean; api: PermissionsApi }) {
+function GameSwitches(props: {
+    game: GamePermissions;
+    usable: boolean;
+    api: PermissionsApi;
+    /** the folders this game's maps are built from, as the PC names them to a screen */
+    sources: readonly { folder: string; shown?: string | undefined }[];
+    /** the PC reads nothing of this plugin's games on Windows yet (FIRSTRUN-32) */
+    notOnWindows: boolean;
+}) {
     const { game, api } = props;
+    /* an agreed folder's own name is an `@` code that carries no path: the switch says it as shown (SETTINGS-598) */
+    const nameOf = (folder: string) =>
+        props.sources.find(s => s.folder === folder)?.shown ?? folder;
     const { gameId } = game;
     const { read, live, folders } = game.switches;
     const usable = (s: { usable: boolean }) => s.usable && props.usable;
@@ -109,17 +132,21 @@ function GameSwitches(props: { game: GamePermissions; usable: boolean; api: Perm
             <section className="settings-group">
                 <h3 className="settings-group-title">While you play</h3>
                 <div className="settings-section">
-                    <SwitchRow
-                        label="Follow the game live"
-                        line={
-                            game.status === 'blocked'
-                                ? 'Nothing is followed while this game is blocked'
-                                : 'Where you are, your items and progress'
-                        }
-                        on={live.on}
-                        usable={usable(live)}
-                        onPress={() => api.change({ route: 'live', gameId, on: !live.on })}
-                    />
+                    {props.notOnWindows ? (
+                        <p className="plugin-job-note">Not read on Windows yet.</p>
+                    ) : (
+                        <SwitchRow
+                            label="Follow the game live"
+                            line={
+                                game.status === 'blocked'
+                                    ? 'Nothing is followed while this game is blocked'
+                                    : 'Where you are, your items and progress'
+                            }
+                            on={live.on}
+                            usable={usable(live)}
+                            onPress={() => api.change({ route: 'live', gameId, on: !live.on })}
+                        />
+                    )}
                 </div>
             </section>
             {folders.length > 0 && (
@@ -129,7 +156,7 @@ function GameSwitches(props: { game: GamePermissions; usable: boolean; api: Perm
                         {folders.map(f => (
                             <SwitchRow
                                 key={f.folder}
-                                label={f.folder}
+                                label={nameOf(f.folder)}
                                 line={sharedLine(f.sharedWith.map(o => o.title))}
                                 on={f.on}
                                 usable={usable(f)}
@@ -179,6 +206,10 @@ function RemoveButton(props: { game: GamePermissions; api: PermissionsApi }) {
     );
 }
 
+/** The player's answer to the folder the PC found a game running from: the game, the offer and
+ * yes or no (GAMEDIR-08); throws the PC's reason. */
+export type FolderAnswer = (gameId: string, offerId: string, use: boolean) => Promise<void>;
+
 /** What the question about a plugin's files shows, and how its yes is sent (SETTINGS-415). */
 export interface FilesAgain {
     lines: readonly FileLine[];
@@ -218,9 +249,19 @@ function GamePage(props: {
     api: PermissionsApi;
     mayChange: boolean;
     files: FilesAgain | null;
+    plugins: PluginsResponse | null;
+    answerFolder: FolderAnswer | null;
+    buildApi: Pick<PluginsApi, 'buildAnswer'> | null;
 }) {
     const { game, api, mayChange } = props;
+    const plugin = props.plugins?.plugins.find(p => p.id === game.plugin.id);
+    const offered = plugin?.games.find(g => g.id === game.gameId);
+    const answer = props.answerFolder;
+    /* the PC says per plugin whether it reads on Windows; the page never decides it from an id (FIRSTRUN-32) */
+    const notOnWindows = usePcOs(true)?.pcOs === 'windows' && plugin?.readsOnWindows === false;
     const problem = api.data?.problem ?? null;
+    /* the yes to a found folder: where its maps are built is the game's page (GAMEDIR-07) */
+    const [usedFolder, setUsedFolder] = useState(false);
     /* looking only, a file the PC can't use, or a list that could not be read again: shown as
      * they are, not changeable */
     const usable = mayChange && problem === null && !api.stale;
@@ -229,13 +270,54 @@ function GamePage(props: {
             <h2 className="settings-page-title">{game.title}</h2>
             <p className="plugin-page-state">
                 {pluginNameOf(game) !== null && <>{game.plugin.name} · </>}
-                <StateWord status={game.status} />
+                <StateWord game={game} />
             </p>
-            <GameSwitches game={game} usable={usable} api={api} />
+            <GameSwitches
+                game={game}
+                usable={usable}
+                api={api}
+                sources={offered?.sources ?? []}
+                notOnWindows={notOnWindows}
+            />
             {usable && game.filesAgain && props.files && (
                 <FilesAgainAsk game={game} files={props.files} />
             )}
+            {usable && plugin && offered?.found && answer && (
+                /* GAMEDIR-07, 08 (SETTINGS-594): the folder the PC found, asked here, where a
+                 * permission is changed */
+                <section className="settings-group">
+                    <h3 className="settings-group-title">Folder found</h3>
+                    <FoundFolder
+                        game={offered}
+                        found={offered.found}
+                        answer={(id, use) =>
+                            answer(game.gameId, id, use).then(() => {
+                                if (use) setUsedFolder(true);
+                            })
+                        }
+                    />
+                </section>
+            )}
+            {usedFolder && (
+                <p className="plugin-job-note">
+                    <a className="text-link-btn" href={hashOfGamePlace(game.gameId)}>
+                        Build its maps on {game.title}&apos;s page
+                    </a>
+                </p>
+            )}
+            {offered?.build?.declined === true && props.buildApi && (
+                /* FIRSTRUN-12 (SETTINGS-595): a Not now, taken back where permissions are changed */
+                <MayChange.Provider value={usable}>
+                    <AskAgain
+                        gameId={game.gameId}
+                        pluginId={game.plugin.id}
+                        declined
+                        api={props.buildApi}
+                    />
+                </MayChange.Provider>
+            )}
             {usable && <RemoveButton game={game} api={api} />}
+            <ExactDetails game={game} plugins={props.plugins} />
         </div>
     );
 }
@@ -247,6 +329,10 @@ export function PermissionsPage(props: {
     mayChange: boolean | undefined;
     /** the plugin's files, for a game that must agree to them again: none until the PC says */
     filesOf?: (pluginId: string) => FilesAgain | null;
+    /** what `GET /api/plugins` sent, for the game's Exact details (SETTINGS-592) */
+    plugins?: PluginsResponse | null;
+    answerFolder?: FolderAnswer;
+    buildApi?: Pick<PluginsApi, 'buildAnswer'>;
     onGo: (gameId: string | null) => void;
 }) {
     const { api, gameId } = props;
@@ -254,7 +340,14 @@ export function PermissionsPage(props: {
     const game = games?.find(g => g.gameId === gameId);
     /* a screen that may not change anything is not sent the list (it is paired-only): it is told
      * how to add the device instead (SETTINGS-397) */
-    if (props.mayChange === false) return <p className="plugin-row-line">{UNPAIRED_NOTE}</p>;
+    if (props.mayChange === false)
+        return (
+            <>
+                <p className="plugin-row-line">{UNPAIRED_NOTE}</p>
+                {/* the core's fixed words, nothing of this PC (SETTINGS-106, 592) */}
+                <NeverRead />
+            </>
+        );
     if (api.data === null && api.error === null)
         return <p className="plugin-row-line">Reading what GameSlate may do…</p>;
     return (
@@ -269,6 +362,9 @@ export function PermissionsPage(props: {
                     api={api}
                     mayChange={props.mayChange === true}
                     files={props.filesOf?.(game.plugin.id) ?? null}
+                    plugins={props.plugins ?? null}
+                    answerFolder={props.answerFolder ?? null}
+                    buildApi={props.buildApi ?? null}
                 />
             ) : (
                 <section className="settings-group">

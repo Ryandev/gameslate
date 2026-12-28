@@ -2,7 +2,7 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.4.68",
+    "version": "0.4.69",
     "sdkApi": 5,
     "minSdk": "0.51.0",
     "games": [
@@ -12,7 +12,7 @@
             "aliases": [
                 "cc"
             ],
-            "mapsSince": "0.4.68",
+            "mapsSince": "0.4.69",
             "inputs": [
                 {
                     "label": "Chrono Cross (US Disc 1 & Disc 2)",
@@ -150,7 +150,7 @@
             "aliases": [
                 "fft"
             ],
-            "mapsSince": "0.4.50",
+            "mapsSince": "0.4.69",
             "inputs": [
                 {
                     "label": "Final Fantasy Tactics (US Disc, SCUS-94221)",
@@ -216,7 +216,7 @@
             "aliases": [
                 "xg"
             ],
-            "mapsSince": "0.4.50",
+            "mapsSince": "0.4.69",
             "inputs": [
                 {
                     "label": "Xenogears (US Disc 1 & Disc 2, SLUS-00664 / SLUS-00669)",
@@ -322,10 +322,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "3a0ed5d1fe084daeaf7c563ced2b8a98983337d4c17d59c473c0a8ce1ba55dd8"
+        "sha256": "39c8ad823cfd92e0c1d26e2f9a3da55bb962f8d38db3839262ed1f42e908bf71"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "df0b46ad1d7a2f3c6445b439e215c313eeae19a708e326ff5a88fbea613a525b"
+        "sha256": "fec4bedc24d842b9940183ca7faaf86fc81c1d7dfc69c9d7be623225821989d6"
     }
 }

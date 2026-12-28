@@ -9,14 +9,12 @@ export const SETTINGS_PAGES = [
     'plugins',
     'permissions',
     'share',
-    'screen',
     'spoilers',
     'ai',
     'reading',
     'storage',
     'updates',
     'about',
-    'uninstall',
 ] as const;
 
 export type SettingsPageId = (typeof SETTINGS_PAGES)[number];

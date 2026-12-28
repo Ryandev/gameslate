@@ -56,7 +56,7 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (PADREF-01 to 11 
 - **PADREF-13** A button's uses give their count and its plain use: the first use with no `when` and
   no `with`, or the first use when all have one.
 - **PADREF-14** The buttons that can be tapped are those with at least one shown use; the rest
-  are faint. The N64's four C buttons share one tap area, which opens all four.
+  are faint (their letter or symbol, never their outline: PADREF-98). The N64's four C buttons share one tap area, which opens all four.
 - **PADREF-15** The pads are core data: five of them (`n64`, `ps`, `xbox`, `gamecube`,
   `dreamcast`), each with its buttons' ids, its drawing, a route for each line and the side of
   its label. No pad or button carries a game's id.
@@ -325,3 +325,9 @@ views), so a manual's Controls page embeds it as it is.
   (the schemas are strict). Either way a plugin using them sets `minSdk` to the version that holds
   them. _(the lead's review of #817: both Zeldas' ocarina
   songs showed "Up" for the C buttons)_
+- **PADREF-98** Every outline of a controller is drawn in one ink, the body's, whether or not the game
+  uses the button: an unused one is told by its faint letter or symbol, and by having no line and no
+  label. A part that is no button (the Dreamcast's memory card window) is thinner, at 3:1 or more on
+  the body. Checked on all five pads, on every page colour and a manual's paper. _(the maintainer,
+  2026-12-28: "the controller has undrawn outline on playstation controller": Castlevania uses no L2
+  and neither stick, and their outlines were paler than the rest)_

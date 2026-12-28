@@ -21,6 +21,7 @@ import {
 } from '../settings/settings-route.js';
 import { PluginsPage } from './PluginsPage.js';
 import { busyHash } from './BusyRow.js';
+import type { Busy } from '../settings/busy.js';
 import { useBusy } from '../hooks/useBusy.js';
 import { usePluginPlace } from '../hooks/usePluginPlace.js';
 import type { pluginCrumbs } from '../settings/plugin-crumbs.js';
@@ -50,12 +51,11 @@ import { NeedsYouPage } from './NeedsYouPage.js';
 import { SpoilerSection } from './SpoilerSection.js';
 import { DiscLine, useDisc } from './DiscLine.js';
 import { UpdatesSection, UpdatesUnread, useUpdates } from './UpdatesSection.js';
-import { UninstallSection } from './UninstallSection.js';
+import { PRODUCT_NAME } from '../brand.js';
 import { mayChangeOf } from '../hooks/usePairing.js';
 import { updateBadge } from '../connection/updates.js';
 import {
     AiSection,
-    ScreenSection,
     ShareSection,
     StatusSummary,
     type ConnStatus,
@@ -190,6 +190,18 @@ function useSettingsNeeds(props: SettingsPageProps, updates: UpdatesResponse | n
     });
 }
 
+/* Keep the screen awake, as the front page's row takes it (SETTINGS-553) */
+const awakeOf = (props: SettingsPageProps) => ({
+    on: props.stayAwakeOn,
+    held: props.stayAwakeHeld,
+    onToggle: props.onToggleStayAwake,
+});
+
+/* the busy row is a link to the game's page: a tap goes there (SETTINGS-550) */
+const openBusy = (busy: Busy): void => {
+    window.location.hash = busyHash(busy);
+};
+
 /** Settings, behind the bar's cog: a list of pages (connection, plugins, sharing, this screen,
  * spoilers, the AI, how to read the marks, About ...) and the page opened from it, each with
  * breadcrumbs and its own `#` address (docs/game-skins.md). */
@@ -213,6 +225,9 @@ export function SettingsPage(props: SettingsPageProps) {
                 api={permissions.api}
                 gameId={permissions.place.gameId}
                 filesOf={pluginId => filesAgainOf(props.plugins, pluginId)}
+                plugins={props.plugins.data}
+                answerFolder={props.plugins.answerFolder}
+                buildApi={props.plugins}
                 mayChange={mayChangeOf(props.pairing.view)}
                 onGo={permissions.place.go}
             />
@@ -265,10 +280,10 @@ export function SettingsPage(props: SettingsPageProps) {
                         playing={props.isGameRunning ? (props.gameTitle ?? props.gameId) : null}
                         devices={props.connStatus === 'live' ? props.connectedClients : 0}
                         needs={needs}
+                        pairing={props.pairing}
+                        awake={awakeOf(props)}
                         busy={busy}
-                        onOpenBusy={b => {
-                            window.location.hash = busyHash(b);
-                        }}
+                        onOpenBusy={openBusy}
                         onGo={go}
                     />
                 )}
@@ -312,7 +327,7 @@ function firstRows(
     share: ReturnType<typeof useShare>,
     disc: ReturnType<typeof useDisc>,
     mayChange: boolean | undefined,
-): RowsOf<'connection' | 'games' | 'plugins' | 'share' | 'screen' | 'spoilers'> {
+): RowsOf<'connection' | 'games' | 'plugins' | 'share' | 'spoilers'> {
     const plugins = props.plugins.data?.plugins;
     return {
         games: {
@@ -361,12 +376,6 @@ function firstRows(
                 />
             ),
         },
-        screen: {
-            title: 'This screen',
-            badge: props.stayAwakeOn ? (props.stayAwakeHeld ? 'Awake' : 'Tap to retry') : undefined,
-            isState: true,
-            body: <ScreenSection {...props} />,
-        },
         spoilers: {
             title: 'Spoilers',
             badge: SPOILER_WORD[props.spoilers.level],
@@ -375,10 +384,8 @@ function firstRows(
     };
 }
 
-/** Chat AI to Uninstall (Updates is its own, last). */
-function lastRows(
-    props: SettingsPageProps,
-): RowsOf<'ai' | 'reading' | 'storage' | 'about' | 'uninstall'> {
+/** Chat AI to About (Updates is its own). */
+function lastRows(props: SettingsPageProps): RowsOf<'ai' | 'reading' | 'storage' | 'about'> {
     return {
         ai: {
             title: 'Chat AI',
@@ -386,7 +393,7 @@ function lastRows(
             isState: true,
             body: <AiSection {...props} />,
         },
-        reading: { title: 'How to read GameSlate', body: <ReadingKeySection /> },
+        reading: { title: `How to read ${PRODUCT_NAME}`, body: <ReadingKeySection /> },
         storage: {
             title: 'Storage',
             body: <StoragePage plugins={props.plugins.data?.plugins ?? null} />,
@@ -402,7 +409,6 @@ function lastRows(
                 />
             ),
         },
-        uninstall: { title: 'Uninstall GameSlate', body: <UninstallSection /> },
     };
 }
 

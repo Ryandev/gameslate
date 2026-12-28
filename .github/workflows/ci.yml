@@ -13,6 +13,10 @@ permissions:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    # the identity step looks up a pushed commit's pull request (IDENT-97): read access to pulls, no more
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - name: Checkout gameslate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,11 +52,20 @@ jobs:
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
+          # a pull request from another repository (#898): its author's name and address are not
+          # failed, ours still are. A push, or our own branch's pull request, is never a fork
+          PR_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+          # a push after a stranger's pull request merged (IDENT-97): their commits are in the range
+          PUSH_EVENT: ${{ github.event_name == 'push' }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -n "$PR_BASE" ]; then range="$PR_BASE..HEAD"
           elif git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then range="$PUSH_BEFORE..HEAD"
           else range=HEAD; fi
-          node tools/identity-check.mjs range "$range"
+          fork=""
+          if [ "$PR_FORK" = "true" ]; then fork="--fork"; fi
+          if [ "$PUSH_EVENT" = "true" ]; then fork="--merged-forks"; fi
+          node tools/identity-check.mjs range "$range" $fork
 
       # every workflow file read as GitHub reads it, before the PR can land one it would reject
       # (MUTATION-06). actionlint's release, pinned by version and by the sha256 of its tarball

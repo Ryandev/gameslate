@@ -241,7 +241,7 @@
   version number and no other plugin text. The strip is in the page flow, in the shell's banners
   above the page, on every tab where the build's own progress shows (MAP-53): it pushes the page
   down and is never fixed or floating, so at 360px it covers no control on any tab. Its
-  **Rebuild** opens the cog on the installed plugin's card, where the game's build button is, and
+  **Rebuild** opens the game's own page in Settings (`#settings/games/<id>`, SETTINGS-374), where its Build is, and
   builds nothing itself (MAP-80); its **×** dismisses it. Both are at least 44px square and
   reached by the keyboard, and the strip is a polite status notice. A page that may not change
   plugins (PAIRING-17) is shown it without Rebuild, saying the main device can do it. It shows

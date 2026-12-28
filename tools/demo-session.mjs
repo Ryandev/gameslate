@@ -30,6 +30,7 @@ import {
 } from './demo-games.mjs';
 import { doomFrame } from './demo-frame-doom.mjs';
 import { wwFrame } from './demo-frame-wind-waker.mjs';
+import { SOH_FLAG_SETS } from './demo-save-soh.mjs';
 
 /* SIGUSR2 holds the demo at one moment (HOLD_T: in the Water Temple the arrow stands clear of
  * every pin, so no label hides behind it) until the next SIGUSR2, so the approved
@@ -209,15 +210,7 @@ const SOH_SAVE = {
         bulletBagTier: 1,
         isAdult: 1,
     },
-    /* Collected, as the OoT decoder streams them: Gold Skulltulas in Deku Tree x4, Kokiri Forest
-     * x3, Water Temple Behind Gate + Central Pillar; Pieces of Heart from the Gerudo Fortress
-     * chest, Lake Hylia freestanding and the Skull Kid (itemGetInf 22). */
-    flagSets: {
-        gs: [0x0f, 0, 0, 0, 0, 0x05, 0, 0, 0, 0, 0, 0, 0x07, ...Array(11).fill(0)],
-        chests: Array.from({ length: 101 * 4 }, (_, i) => (i === 93 * 4 ? 0x01 : 0)),
-        collect: Array.from({ length: 101 * 4 }, (_, i) => (i === 87 * 4 + 3 ? 0x40 : 0)),
-        itemGetInf: [0, 0, 0x40, 0, 0, 0, 0, 0],
-    },
+    flagSets: SOH_FLAG_SETS,
     inventory: [
         'kokiri_sword',
         'slingshot',

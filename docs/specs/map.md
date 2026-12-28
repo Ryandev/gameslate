@@ -551,7 +551,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   (MAP-17), Inventory, Ref and the Map's message for a place without a map each say so in one quiet
   line above their content, in the muted note style, about the pictures as well as the maps: "This
   game's maps and pictures were built with an older version." with a link, "Rebuild in the cog
-  (⚙)", that opens the cog on the installed plugin's card, where the game's build button is. The
+  (⚙)", that opens the game's own page in Settings (`#settings/games/<id>`, SETTINGS-374), where its Build is. The
   Map's own line (MAP-17) stands where there is a map, so it gets no second one. _(#383, the
   maintainer, 2026-12-24: maps built on 20 December by plugin 0.2.8 left Inventory with "no
   graphics/icons", and nothing there said a rebuild would bring them)_
@@ -670,8 +670,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   builds in is built again with the rest, instead of failing the parts that follow or leaving
   the index pointing at files that are not there: a plugin that changed format for some parts
   (the others' stamps still match) ends with every picture in the new format. _(#461)_
-- **MAP-119** A build that ended failed is said so where the player looks, and logged. The cog's
-  line for the game names that the last build failed, why in one line (the first part's reason,
+- **MAP-119** A build that ended failed is said so where the player looks, and logged. The game's
+  page in Settings (its Maps block, SETTINGS-597) names that the last build failed, why in one line (the first part's reason,
   and how many others), and that the maps shown are the earlier ones only where that holds (an
   earlier build left maps and this one built none: not on a first build, nor after a build some of
   whose parts built); Needs you lists it (NOTICE-09). The daemon logs the same facts under
@@ -1454,6 +1454,10 @@ The web half.
   left lights for 1.5 s, as the far end of a floor's way does (MAP-450): none is nearer than
   another, for each place of a game has its own origin, so one is right and none is a lie. Only a
   pin the level draws counts, and it lights once, from when it is first drawn.
+- **MAP-572** A way out that leads to a place the player has reached (MAP-499) is not held back for a
+  name inside that place's own: "Exit to Impa's House" is drawn by name, and opens the house, though
+  Impa is not met. A label that names something else unseen stays a "?", as does a way out to a place not
+  reached. _(the maintainer, 2026-12-28, playing Majora's Mask: the town's map had no links to its buildings)_
 - **MAP-520** The way back to following the player from a place opened by an exit is the one the
   first place opened from Missions has (MAP-311): opening another place from it keeps that.
   In a real browser, tapping an exit shows the other place's map and its way back is lit
