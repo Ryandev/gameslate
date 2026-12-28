@@ -58,7 +58,7 @@ export interface RunningFolderSource {
      * agreed before they were kept */
     agreedFiles(pluginId: string, gameId: string, dir: string): string[];
     /** the real folders the player said no to for a plugin's game; none while the record can't be
-     * read (SETTINGS-710) */
+     * read (SETTINGS-712) */
     declined(pluginId: string, gameId: string): string[];
     /** the real folders agreed for any game of a plugin (the file review names them, GAMEDIR-15) */
     agreedBy(pluginId: string): string[];

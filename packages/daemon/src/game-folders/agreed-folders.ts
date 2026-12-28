@@ -101,7 +101,7 @@ function agreedChoices(game: Game, pc: PcGameFolders, owner: Owner) {
         const files = agreedFilesOf(pc, { pluginId: owner.pluginId, game, dir });
         const again = files.length === 0;
         /* starting the game only helps while the offer can still come: after a no it can't, and
-         * Remove permissions is how the player is asked again (SETTINGS-710) */
+         * Remove permissions is how the player is asked again (SETTINGS-712) */
         const askedAgain = saidNo.includes(dir)
             ? `${PRODUCT_NAME} reads nothing from ${name}: you said no; Remove permissions on the game's page asks again`
             : `${PRODUCT_NAME} needs your yes again for ${name}: start the game, then answer on its permissions page`;
@@ -180,7 +180,7 @@ export function gameFolderChoices(
             ...game.inputs.flatMap(input => unofferedFolders(input, pc)),
             ...agreed.unoffered
                 .filter(u => !(u.again && offer?.kind === 'offer' && offer.dir === u.dir))
-                /* the manifest's own copy of the folder is listed, so no yes is asked for it (SETTINGS-710) */
+                /* the manifest's own copy of the folder is listed, so no yes is asked for it (SETTINGS-712) */
                 .filter(u => !(u.again && theirs.includes(u.dir)))
                 .map(({ folder, reason }) => ({ folder, reason })),
             ...(problem ? [{ folder: 'Folders you agreed to', reason: problem }] : []),
@@ -197,7 +197,7 @@ export function gameFolderChoices(
 
 /** Whether the folder the game is found running from is one already agreed to and is offered again
  * (GAMEDIR-46, 49): the answer is the player's before anything is built from the old files
- * (SETTINGS-711). */
+ * (SETTINGS-713). */
 export function renewedOfferUp(game: Game, pc: PcGameFolders, pluginId: string): boolean {
     const offer = pc.running?.offer({ pluginId, game }, pc, askableFolder(game, pc));
     if (offer?.kind !== 'offer') return false;

@@ -265,8 +265,8 @@ describe('GAMEDIR-49: an older record asks for a yes again, in its own words', (
     });
 });
 
-describe('SETTINGS-710: the words that say the yes is needed are never a dead end', () => {
-    it('SETTINGS-710: after a no to the renewed offer the folder says how to be asked again', () => {
+describe('SETTINGS-712: the words that say the yes is needed are never a dead end', () => {
+    it('SETTINGS-712: after a no to the renewed offer the folder says how to be asked again', () => {
         const data = dataFolder();
         const game = gameIn(manifestOf({ g: ['a.bin'] }), 'g');
         oldRecord(data);
@@ -279,7 +279,7 @@ describe('SETTINGS-710: the words that say the yes is needed are never a dead en
         ]);
     });
 
-    it('SETTINGS-710: a folder the manifest itself offers is not said to need a yes', () => {
+    it('SETTINGS-712: a folder the manifest itself offers is not said to need a yes', () => {
         /* the manifest's own folder for the game, agreed to as well by an older build */
         const data = path.join(home, 'Games', 'g');
         touch(path.join(data, 'a.bin'));

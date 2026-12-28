@@ -7,7 +7,7 @@ import { launchRig, type RigOptions } from '../testing/launch-rig.js';
 import { buildOnLaunch } from './launch-build.js';
 
 /* A game found running from a folder agreed before its files were kept is asked again, and its
- * maps do not build from the old files meanwhile (SETTINGS-711, GAMEDIR-46, 49). */
+ * maps do not build from the old files meanwhile (SETTINGS-713, GAMEDIR-46, 49). */
 
 let home = '';
 let dir = '';
@@ -30,7 +30,7 @@ const renewed = (opts: RigOptions = {}) =>
     launchRig(home, { agreedFolder: dir, agreedFiles: ['g.bin'], runsFrom: dir, inputs, ...opts });
 
 describe('building a game by itself while its folder is asked again', () => {
-    it('SETTINGS-711: nothing starts while the renewed offer is up, though the old files would build', async () => {
+    it('SETTINGS-713: nothing starts while the renewed offer is up, though the old files would build', async () => {
         const { control, starts } = renewed();
         await buildOnLaunch(control, 'g');
         await settle();
@@ -38,7 +38,7 @@ describe('building a game by itself while its folder is asked again', () => {
         expect(control.currentJob()).toBeNull();
     });
 
-    it('SETTINGS-711: a no to the renewed offer lets the build start', async () => {
+    it('SETTINGS-713: a no to the renewed offer lets the build start', async () => {
         const { control, running, starts } = renewed();
         const game = control.ownerOf('g')?.games[0];
         if (!game) throw new Error('no game g');
@@ -57,7 +57,7 @@ describe('building a game by itself while its folder is asked again', () => {
         expect(starts).toHaveLength(1);
     });
 
-    it('SETTINGS-711: a game found running from a folder not agreed to builds as before', async () => {
+    it('SETTINGS-713: a game found running from a folder not agreed to builds as before', async () => {
         const { control, starts } = launchRig(home, { runsFrom: dir, inputs });
         fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
         fs.writeFileSync(path.join(home, 'Games', 'g', 'g.bin'), 'x');

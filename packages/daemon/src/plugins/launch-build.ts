@@ -107,7 +107,7 @@ async function start(control: PluginControl, w: Watch, gameId: string): Promise<
 }
 
 /* the folder a launch builds from, or why none: the question about a renewed offer is the
- * player's first, and a build from the old files now would end it (SETTINGS-711) */
+ * player's first, and a build from the old files now would end it (SETTINGS-713) */
 function launchFolder(
     control: PluginControl,
     game: Parameters<typeof buildFolder>[1],
