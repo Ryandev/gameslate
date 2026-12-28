@@ -16,6 +16,7 @@ import {
     type ConsoleMemory,
     type ProcessMemory,
 } from '../common/console-memory.js';
+import { readFileStart } from '../common/file-start.js';
 import { LiveCopyPicker } from '../common/live-copy.js';
 import { locateRam, RAM_NOT_FOUND_MS, type RamSearch } from '../common/ram-locator.js';
 import { MemorySearches } from '../common/ram-search.js';
@@ -29,20 +30,16 @@ import { guard } from '@gameslate/sdk';
 
 const ROM_FILE = /\.(z64|n64|v64)$/i;
 
-/** The start of a ROM file, or null when it can't be read. */
+/** The start of a ROM file, or null when it can't be read. A regular file only, opened without
+ * blocking: a FIFO named like a ROM on a command line would hang the daemon (SETTINGS-535).
+ * readN64Rom takes what's there: a file too short for the later anchor still has the header and
+ * entry code (and refuses one without them). */
 export function readRomHead(path: string): Uint8Array | null {
-    let fd: number | null = null;
     try {
-        fd = fs.openSync(path, 'r');
-        const head = new Uint8Array(ROM_HEAD_BYTES);
-        /* readN64Rom takes what's there: a file too short for the later anchor still has the
-         * header and entry code (and refuses one without them) */
-        return head.subarray(0, fs.readSync(fd, head, 0, ROM_HEAD_BYTES, 0));
+        return readFileStart(path, ROM_HEAD_BYTES);
     } catch {
         /* Recovered: a ROM-named argument that isn't a readable file is not the game */
         return null;
-    } finally {
-        if (fd !== null) fs.closeSync(fd);
     }
 }
 

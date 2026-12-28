@@ -46,6 +46,10 @@ export interface ConsentScreen {
     send(text: string): void;
 }
 
+/** What the daemon's own look at a process's file gave: the path, a refusal by the OS (a sandboxed
+ * service, SETTINGS-368) or a process that has gone. */
+export type ExeRead = { kind: 'path'; path: string } | { kind: 'refused' } | { kind: 'gone' };
+
 export interface ConsentDeskDeps extends FolderDeps {
     consents: Pick<ReadingConsents, 'now' | 'record' | 'forget' | 'forgetAllows' | 'forgetGame'>;
     blocks: Pick<ReadingBlocks, 'now'>;
@@ -53,7 +57,7 @@ export interface ConsentDeskDeps extends FolderDeps {
     plugins: () => readonly { manifest: PluginManifest }[] | null;
     pc: () => PcGameFolders | null;
     /** the program's real path, from the daemon's own look at the process */
-    exePathOf: (pid: number) => string | null;
+    exePathOf: (pid: number) => ExeRead;
     /** the PC's journal: never the problem log */
     log: (line: string) => void;
     /** says why a running game isn't read, where the screens show that (SETTINGS-75) */
@@ -132,16 +136,18 @@ export class ConsentDesk {
         const found = this.find(attach.gameId);
         const pc = this.deps.pc();
         if (!found || !pc) return null;
+        const exe: ExeRead =
+            attach.run !== undefined
+                ? { kind: 'path', path: attach.run.path }
+                : attach.pid === null
+                  ? { kind: 'gone' }
+                  : this.deps.exePathOf(attach.pid);
         return factsOf({
             owner: found.owner,
             game: found.game,
             buildId: attach.buildId,
-            exePath:
-                attach.run !== undefined
-                    ? attach.run.path
-                    : attach.pid === null
-                      ? null
-                      : this.deps.exePathOf(attach.pid),
+            exePath: exe.kind === 'path' ? exe.path : null,
+            ...(exe.kind === 'refused' ? { pathRefused: true as const } : {}),
             started: attach.started,
             others: (this.deps.plugins() ?? []).map(p => p.manifest),
             pc,

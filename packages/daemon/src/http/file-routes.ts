@@ -147,14 +147,26 @@ function serveFile(
 }
 
 /* Maps, icons and renders extracted from the player's own files (never committed). Re-extraction
- * overwrites them under the same URL, so devices always revalidate (a cheap 304 via ETag). */
+ * overwrites them under the same URL. */
 function serveLocalAsset(
     req: http.IncomingMessage,
     res: http.ServerResponse,
     root: string,
     rel: string,
 ): void {
-    const file = safeStaticFile(root, rel);
+    serveRevalidated(req, res, safeStaticFile(root, rel), {
+        'Content-Security-Policy': PLUGIN_FILES_CSP,
+    });
+}
+
+/** A file whose content can change under the same URL: devices always ask again (a cheap 304 via
+ * ETag). */
+function serveRevalidated(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    file: string | null,
+    headers: Record<string, string>,
+): void {
     const st = file === null ? null : statOrNull(file);
     if (file === null || st === null) {
         serveFile(req, res, null, {});
@@ -165,23 +177,20 @@ function serveLocalAsset(
         res.writeHead(304, {
             'Content-Type': mimeTypeFor(file),
             'Cache-Control': 'no-cache',
-            'Content-Security-Policy': PLUGIN_FILES_CSP,
+            ...headers,
             ETag: etag,
             ...(variesByEncoding(file, st.size) ? { Vary: 'Accept-Encoding' } : {}),
         });
         res.end();
         return;
     }
-    serveFile(req, res, file, {
-        'Cache-Control': 'no-cache',
-        'Content-Security-Policy': PLUGIN_FILES_CSP,
-        ETag: etag,
-    });
+    serveFile(req, res, file, { 'Cache-Control': 'no-cache', ...headers, ETag: etag });
 }
 
 /** What no route takes. The hash-routed SPA serves index.html only at `/`; unknown paths 404.
- * Built assets are content-hashed, so they cache forever; the HTML never does and carries the
- * CSP. */
+ * What the build puts in /assets/ is content-hashed, so it caches forever. The files with fixed
+ * names (the licences, the fonts, the icons) are asked for again each time, as an update can change
+ * them; so is the HTML, which carries the CSP. */
 export function serveWebApp(
     req: http.IncomingMessage,
     res: http.ServerResponse,
@@ -192,12 +201,11 @@ export function serveWebApp(
     const isIndex = pathname === '/' || pathname === '/index.html';
     const file = safeStaticFile(webDistDir, isIndex ? 'index.html' : pathname);
     const isHtml = file !== null && path.extname(file).toLowerCase() === '.html';
-    serveFile(
-        req,
-        res,
-        file,
-        isHtml
-            ? { 'Cache-Control': 'no-cache', 'Content-Security-Policy': csp }
-            : { 'Cache-Control': 'public, max-age=31536000, immutable' },
-    );
+    if (isHtml) {
+        serveFile(req, res, file, { 'Cache-Control': 'no-cache', 'Content-Security-Policy': csp });
+    } else if (file?.startsWith(path.resolve(webDistDir, 'assets') + path.sep)) {
+        serveFile(req, res, file, { 'Cache-Control': 'public, max-age=31536000, immutable' });
+    } else {
+        serveRevalidated(req, res, file, {});
+    }
 }

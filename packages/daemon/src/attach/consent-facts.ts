@@ -14,6 +14,7 @@ export type Warning =
     | { kind: 'build-not-listed' }
     | { kind: 'outside-game-folders' }
     | { kind: 'hidden-in-home' }
+    | { kind: 'path-unseen' }
     | { kind: 'also-wanted'; pluginId: string; plugin: string }
     | { kind: 'found-running' };
 
@@ -84,6 +85,8 @@ export interface FactsInput {
     buildId: string | null;
     /** the executable's real path as the OS gave it, or null when it couldn't be read */
     exePath: string | null;
+    /** the OS refused the path (not: the process is gone), so where the file is can't be decided (SETTINGS-368) */
+    pathRefused?: true;
     started: Started;
     others: readonly PluginManifest[];
     pc: PcGameFolders;
@@ -98,11 +101,17 @@ export interface Facts {
 
 /** The four warnings of SETTINGS-111, from what the daemon saw. */
 export function factsOf(input: FactsInput): Facts {
-    const { owner, game, buildId, exePath, started, others, pc } = input;
+    const { owner, game, buildId, exePath, pathRefused, started, others, pc } = input;
     const warnings: Warning[] = [];
     if (buildId === null || !(game.builds ?? []).some(b => b.id === buildId))
         warnings.push({ kind: 'build-not-listed' });
-    const where = exePath === null ? null : fileWarning(exePath, pc);
+    /* an unknown path is never taken as safe (SETTINGS-104, 368) */
+    const where =
+        exePath !== null
+            ? fileWarning(exePath, pc)
+            : pathRefused
+              ? ({ kind: 'path-unseen' } as const)
+              : null;
     if (where) warnings.push(where);
     for (const other of others) {
         if (other.id === owner.id) continue;

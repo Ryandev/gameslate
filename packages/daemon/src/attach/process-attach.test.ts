@@ -26,6 +26,7 @@ import {
     ProcessAttach,
     runProcessAttach,
     osEmulators,
+    type DiscAnswer,
     type EmulatorAccess,
     type OpenEmulator,
 } from './process-attach.js';
@@ -148,7 +149,7 @@ function attachWith(
     platform: Platform,
     emulators: EmulatorAccess,
     plugin = pluginPolling([state('a'), state('b')]),
-    disc: () => { path: string } | { notice: string } = () => ({ path: DISC }),
+    disc: () => DiscAnswer = () => ({ path: DISC }),
 ) {
     const daemon = fakeDaemon();
     let clock = 0;
@@ -203,6 +204,25 @@ describe('the process reader', () => {
         tick();
         expect(opened.map(e => [e.pid, e.closed])).toEqual([[40, false]]);
         expect(vi.mocked(daemon.ingestGameState).mock.calls.length).toBeGreaterThan(streamed);
+    });
+
+    it("DISC-20, DISC-21: a 'no disc' notice reaches the screens only while an emulator runs; one about a disc that was found does at once", () => {
+        const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
+        const entries: ProcessEntry[] = [];
+        const { access } = emulatorsOf(entries);
+        let answer: DiscAnswer = { notice: 'No disc here.', whenEmulatorRuns: true };
+        const { daemon, tick } = attachWith(platform, access, undefined, () => answer);
+        tick();
+        expect(daemon.reportUnsupported).not.toHaveBeenCalled();
+        entries.push(RETROARCH);
+        tick();
+        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith('No disc here.');
+        entries.length = 0;
+        tick();
+        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(null);
+        answer = { notice: 'Found a.cue: another version.' };
+        tick();
+        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith('Found a.cue: another version.');
     });
 
     it("WINMEM-05, 06: streams the named disc's game from the emulator that holds it", () => {

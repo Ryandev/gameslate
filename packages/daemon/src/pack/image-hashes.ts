@@ -76,6 +76,7 @@ export interface ImageHashesOptions {
 
 export class ImageHashes {
     private readonly known = new Map<string, ImageSha1>();
+    private readonly failureSaid = new Set<string>();
 
     constructor(private readonly opts: ImageHashesOptions) {}
 
@@ -114,9 +115,16 @@ export class ImageHashes {
         return saved;
     }
 
-    /* why `filePath` can't be hashed: in full to the journal, by its name on screens */
+    /* why `filePath` can't be hashed: said once per file to the journal, by its base name with
+     * control characters taken out (a file's name is not ours to write as it stands), and by
+     * its name on screens */
     private failed(filePath: string, detail: string): ImageSha1 {
-        this.opts.log(`[images] ${filePath} couldn't be hashed: ${detail}`);
+        if (!this.failureSaid.has(filePath)) {
+            this.failureSaid.add(filePath);
+            const base = path.basename(filePath);
+            const line = `[images] ${base} couldn't be hashed: ${detail.split(filePath).join(base)}`;
+            this.opts.log(line.replace(/\p{Cc}/gu, '?'));
+        }
         const shown = shownPath(filePath);
         return {
             state: 'failed',

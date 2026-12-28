@@ -39,6 +39,11 @@ accessibility tree (an empty one takes no room by dropping its padding, border a
 jsdom test sees the DOM node, not what the browser exposes, so the CSS needs a browser check.
 _(#175, 2026-12-21)_
 
+When a shared row or field changes, list what every pack puts in it (loop over `/api/packs/<id>`) before
+judging it: "Show how" was right for a quest's method and hid Mario Kart 64's list of tracks. When a
+change hides text, name what else that text carried: with the method went the only word of where to go.
+_(#840, 2026-12-27)_
+
 Check the change against `PRINCIPLES.md` too: an unspoiled screen that shows more than the player chose, a tick drawn for something GameSlate can't read (principle 11, "not tracked"), or a message that doesn't say what happened and what to do next (principle 12).
 
 ## Output

@@ -131,6 +131,8 @@ interface Link {
     consent?: ConsentState;
     /** the game's plugin failed a read (REPORTS-25) */
     readingStopped?: { gameId: string; plugin: string; game: string; problemId: number | null };
+    /** the PC's line for a running game it does not read: Never, blocked, unsupported */
+    unsupportedGame?: string;
     /** a known game in a version no plugin checked (SHELL-32) */
     unsupportedVersion?: {
         game: string | null;
@@ -192,7 +194,9 @@ function modelFor(link: Link): AppModel {
         live: {
             connStatus: link.conn,
             isGameRunning: link.running,
-            unsupportedGame: link.unsupportedVersion ? 'soh.elf (buildId abc …)' : null,
+            unsupportedGame:
+                link.unsupportedGame ??
+                (link.unsupportedVersion ? 'soh.elf (buildId abc …)' : null),
             unsupportedVersion: link.unsupportedVersion ?? null,
             readingStopped: link.readingStopped ?? null,
             consent: link.consent ?? null,
@@ -311,6 +315,25 @@ describe('the shell with no game live', () => {
         expect(steps()).not.toBeNull();
         expect(steps(consentState({ prompts: [prompt({ kind: 'update' })] }))).not.toBeNull();
     });
+
+    it.each([
+        ['Never', { unsupportedGame: 'Not read: you chose Never for The Game with P.' }],
+        ['a blocked game', { unsupportedGame: 'Not read: The Game is blocked in Settings.' }],
+        [
+            'a plugin whose read failed',
+            { readingStopped: { gameId: 'zelda-ish', plugin: 'P', game: 'G', problemId: 4 } },
+        ],
+    ] as const)(
+        'FIRSTRUN-27: with a game running that is not read (%s) the body does not list the steps to start a game',
+        (_why, link) => {
+            const s = shell({ ...NO_GAME, ...link });
+            expect(s.r.container.querySelector('main.no-game-steps ol')).toBeNull();
+            expect(s.text()).not.toContain('start a game');
+            expect(
+                shell(NO_GAME).r.container.querySelector('main.no-game-steps ol'),
+            ).not.toBeNull();
+        },
+    );
 
     it('SHELL-57: with no game live the Map is not an empty page: the body gives the next steps, and a streaming game or Settings has none', () => {
         const s = shell(NO_GAME);

@@ -369,7 +369,11 @@ export class PermissionWriter {
         return this.commit(
             `${gameId}: permissions removed`,
             () => {
-                const refused = this.forgetAnswers(gameId, 'all') ?? this.forgetFolders(gameId);
+                /* the plugin's old live hold ends with this game's choice; its other games stay off */
+                const refused =
+                    (offered ? this.releaseLiveHold(offered.pluginId, gameId) : null) ??
+                    this.forgetAnswers(gameId, 'all') ??
+                    this.forgetFolders(gameId);
                 if (refused !== null) return refused;
                 return this.host.blocks.setRecord(gameId, () => ({
                     read: true,
@@ -377,7 +381,11 @@ export class PermissionWriter {
                     filesAgain: offered?.hasMaps ?? false,
                 }));
             },
-            now => !now.games.has(gameId) && !now.liveOff.has(gameId) && this.answersOf(gameId, []),
+            now =>
+                !now.games.has(gameId) &&
+                !now.liveOff.has(gameId) &&
+                (offered === null || !now.heldLive.has(offered.pluginId)) &&
+                this.answersOf(gameId, []),
             () => this.host.desk?.forgotten(gameId, 'all'),
         );
     }

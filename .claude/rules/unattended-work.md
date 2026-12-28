@@ -92,6 +92,10 @@ backlog. Path finding (#315) was briefed on 2026-12-23, the day it was put there
 2026-12-23 two N64 batches and a set of new map pins were briefed against that decision, and the
 maintainer had to stop them.
 
+Search the pack's and the core's specs too, for `the maintainer,`: many decisions are recorded only beside the
+criterion they made. Why: a brief asked for new floor names that OOT-58 had ruled out two days before; the agent
+found it (2026-12-28).
+
 ## Draw a line
 
 A feature that is built, tested and released is done. An "untested in play" note, a small visual nit

@@ -32,6 +32,7 @@ export const RELEASE_FILES = [
     ['deploy/linux/install-release.sh', 'install-release.sh'],
     ['deploy/linux/print-address.mjs', 'print-address.mjs'],
     ['LICENSE', 'LICENSE'],
+    ['PLUGIN-EXCEPTION.md', 'PLUGIN-EXCEPTION.md'],
     ['THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'],
     ['README.md', 'README.md'],
 ];

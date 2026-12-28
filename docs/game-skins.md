@@ -247,7 +247,10 @@ SETTINGS-63.
     reveal, never a name, picture or place, unless the game's spoiler level allows it. One
     setting per game decides it for every page, the map and the chat: three rows in Settings →
     Spoilers (not a dropdown, 2026-12-27), "Only what I've found", "Where to go next" (the default)
-    and "Everything", asked once the first time a game is opened. Every "?" has a Reveal under
+    and "Everything", asked once the first time a game is opened. "Where to go next" shows the next
+    step's title, place and what it needs; how to do it is one tap away, on **Show how**
+    (SPOILERS-77, #840: the first version gave the directions at once, and the maintainer
+    asked "is that not a spoiler"). Every "?" has a Reveal under
     it, which shows that one thing, accepting the spoiler, remembered per game and thing, undone
     by "Hide revealed again" in Settings; the chat may then name it. A pack says when a thing is
     safe to show with `revealWhen`, and its always-shown text names places, not bosses or

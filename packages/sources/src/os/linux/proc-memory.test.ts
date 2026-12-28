@@ -37,7 +37,7 @@ describe('readableRegionsOf', () => {
 describe('sharedReadableRegionsOf', () => {
     it("names each rw-s file mapping's dev:inode, hex offset and file; private and GPU mappings have none", () => {
         expect(sharedReadableRegionsOf(parseProcMaps(`${MAPS}${MIRROR}\n`))).toEqual([
-            { start: 0x7e868cffb000n, end: 0x7e868d7fb000n },
+            { start: 0x7e868cffb000n, end: 0x7e868d7fb000n, privateAnonymous: true },
             {
                 start: 0x7e8674000000n,
                 end: 0x7e8678000000n,
@@ -58,6 +58,20 @@ describe('sharedReadableRegionsOf', () => {
                 },
             },
         ]);
+    });
+
+    it('WINMEM-15: marks only a private mapping with no file or name as private anonymous', () => {
+        const regions = sharedReadableRegionsOf(
+            parseProcMaps(
+                [
+                    '1000-2000 rw-p 00000000 00:00 0',
+                    '2000-3000 rw-p 00000000 00:00 0 [heap]',
+                    '3000-4000 rw-p 00001000 08:01 55 /usr/lib/libc.so.6',
+                    '4000-5000 rw-s 00000000 00:01 0',
+                ].join('\n'),
+            ),
+        );
+        expect(regions.map(r => r.privateAnonymous === true)).toEqual([true, false, false, false]);
     });
 
     it('gives a shared mapping without a name no path', () => {

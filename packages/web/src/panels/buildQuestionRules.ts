@@ -22,8 +22,19 @@ export type BuildQuestionFacts =
 export const FILES_NOT_FOUND =
     "GameSlate couldn't find this game's files on this PC, so there is nothing to build maps from yet. Settings → Plugins says where it looks.";
 
-export const BUILD_TIME_WORDS =
-    'This can take from a few minutes to about an hour. You can play meanwhile.';
+/** What the question says of the wait (FIRSTRUN-26): no number of minutes. */
+export const BUILD_MEANWHILE = "You can play meanwhile: each map shows as soon as it's built.";
+
+/** The folders' lines with the one the game was found in on top (FIRSTRUN-26). */
+export function foundFirst<T extends { folder: string }>(lines: readonly T[], found: string): T[] {
+    const bare = (f: string) => f.replace(/\/+$/, '');
+    const here = bare(found);
+    const is = (l: T) => {
+        const folder = bare(l.folder);
+        return here === folder || here.startsWith(`${folder}/`);
+    };
+    return [...lines.filter(is), ...lines.filter(l => !is(l))];
+}
 
 export const ANSWER_ELSEWHERE = 'Answer on the PC or a paired device.';
 

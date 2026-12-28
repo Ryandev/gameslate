@@ -6,6 +6,15 @@
 
 import { guard } from '@gameslate/sdk';
 import { labelBox, overlaps, type Box } from './label-box.js';
+import { inside, placeLabels, placedBox, type PinLabel, type PlacedLabel } from './label-place.js';
+import {
+    OPENS_MAP_CLASS,
+    OPENS_MAP_RANK,
+    exitLook,
+    exitMarks,
+    markExitOverlaps,
+} from './exit-pins.js';
+import { boxOf, isShown, pinMarkBoxes, playerBoxes } from './pin-boxes.js';
 import { layoutTags } from './floor-tag-layout.js';
 import {
     NEXT_BREAK_CLASS,
@@ -19,51 +28,14 @@ import {
     type NextForm,
 } from './next-pin.js';
 
-export type LabelSide = 'right' | 'left' | 'below' | 'above' | 'hidden';
-
-export interface PinLabel {
-    /** the pin the label hangs off */
-    anchor: Box;
-    width: number;
-    height: number;
-}
-
-const SIDES = ['right', 'left', 'below', 'above'] as const;
-
+export {
+    placeLabels,
+    placedBox,
+    type LabelSide,
+    type PinLabel,
+    type PlacedLabel,
+} from './label-place.js';
 export { labelBox, overlaps, type Box };
-
-const inside = (box: Box, bounds: Box): boolean =>
-    box.left >= bounds.left &&
-    box.top >= bounds.top &&
-    box.left + box.width <= bounds.left + bounds.width &&
-    box.top + box.height <= bounds.top + bounds.height;
-
-/**
- * Greedy placement, first label first (the caller puts the ones that matter most first): each
- * takes the first side, right then left, below, above, that stays inside `bounds` and clears the
- * labels already placed and every obstacle (pins, bubbles, the player); with none free it's
- * hidden, so the map shows fewer labels rather than a pile of them.
- */
-export function placeLabels<T extends PinLabel>(
-    labels: readonly T[],
-    obstacles: readonly Box[],
-    bounds: Box,
-): Array<{ label: T; side: LabelSide }> {
-    const placed: Box[] = [];
-    return labels.map(label => {
-        const side = SIDES.find(s => {
-            const box = labelBox(label.anchor, label, s);
-            return (
-                inside(box, bounds) &&
-                !placed.some(p => overlaps(box, p)) &&
-                !obstacles.some(o => overlaps(box, o))
-            );
-        });
-        if (!side) return { label, side: 'hidden' };
-        placed.push(labelBox(label.anchor, label, side));
-        return { label, side };
-    });
-}
 
 /* A place name's gap from its point when it steps aside: clear of a pin token (28 px) on it. */
 const NAME_GAP_PX = 15;
@@ -147,16 +119,8 @@ export function placeNames<T extends PlaceNameLabel>(
     });
 }
 
-const boxOf = (el: Element): Box => {
-    const r = el.getBoundingClientRect();
-    return { left: r.left, top: r.top, width: r.width, height: r.height };
-};
-
-const isShown = (el: Element) => el.getClientRects().length > 0;
-
 /* a kept boss name's rank: after every live boss's label (1), before the ordinary pins' (2) */
 const KEPT_RANK = 1.5;
-
 /**
  * Who places a label first: a spotlit pin, then a boss not yet beaten or live on the Map now
  * (MAP-365, MAP-374), then a pin not done, then the done ones (MAP-373). `is-done` is the pin's
@@ -170,16 +134,9 @@ export function labelPriority(pin: HTMLElement): number {
     if (pin.dataset.nameKept !== undefined) return KEPT_RANK;
     if (pin.classList.contains('is-live-boss')) return 1;
     if (pin.classList.contains('role-boss') && !done) return 1;
+    if (pin.classList.contains(OPENS_MAP_CLASS) && !done) return OPENS_MAP_RANK;
     return done ? 3 : 2;
 }
-
-/** Each drawn pin's marker; the Next pin's is its ring (MAP-395). */
-const pinMarkBoxes = (pins: readonly HTMLElement[]): Box[] =>
-    pins.flatMap(pin => {
-        const marker = pin.firstElementChild;
-        if (!marker || !isShown(marker)) return [];
-        return [pin.classList.contains(NEXT_PIN_CLASS) ? nextRingBox(boxOf(pin)) : boxOf(marker)];
-    });
 
 /** What every label keeps clear of: pin markers (the Next pin's is its ring, MAP-395) and group bubbles. */
 function markerBoxes(pinMarks: readonly Box[], viewport: HTMLElement): Box[] {
@@ -192,13 +149,6 @@ function markerBoxes(pinMarks: readonly Box[], viewport: HTMLElement): Box[] {
         .filter(isShown)
         .map(boxOf);
     return [...pinMarks, ...others];
-}
-
-/* The player as drawn: pin labels keep clear of it, and place names where they can (they lie
- * under it, MAP-31). */
-function playerBoxes(viewport: HTMLElement): Box[] {
-    const player = viewport.querySelector<HTMLElement>('.player-pin');
-    return player && player.style.opacity !== '0' && isShown(player) ? [boxOf(player)] : [];
 }
 
 /* A form of the Next label: its words, how big a box it takes. */
@@ -357,9 +307,18 @@ function arrangeFloorTags(
  */
 export function arrangeMapLabels(viewport: HTMLElement): void {
     const pins = [...viewport.querySelectorAll<HTMLElement>('.map-landmark')];
+    placeAllLabels(viewport, pins);
+    /* after the sides are written: whether a bar is shown depends on them (MAP-559) */
+    markExitOverlaps(viewport, pins);
+}
+
+function placeAllLabels(viewport: HTMLElement, pins: readonly HTMLElement[]): void {
     /* a name kept on the last run is not this run's to rely on: the first pass has none */
     for (const pin of pins) delete pin.dataset.nameKept;
+    /* measure the whole words, not the shorter name the last run left */
+    for (const pin of pins) delete pin.dataset.labelForm;
     const pinMarks = pinMarkBoxes(pins);
+    const marks = exitMarks(viewport, pins);
     const markers = markerBoxes(pinMarks, viewport);
     const player = playerBoxes(viewport);
     const next = arrangeNextLabels(pins, [...markers, ...player], boxOf(viewport));
@@ -381,7 +340,15 @@ export function arrangeMapLabels(viewport: HTMLElement): void {
                 const tag = pin.querySelector('.landmark-tag');
                 if (pin.classList.contains(NEXT_PIN_CLASS) || !tag || !isShown(tag)) return [];
                 const { width, height } = boxOf(tag);
-                return [{ anchor: boxOf(pin), width, height, pin }];
+                return [
+                    {
+                        anchor: boxOf(pin),
+                        width,
+                        height,
+                        pin,
+                        ...exitLook(pin, { width, height }, marks),
+                    },
+                ];
             });
     const tagBoxes = arrangeFloorTags(
         viewport,
@@ -391,11 +358,9 @@ export function arrangeMapLabels(viewport: HTMLElement): void {
     const obstacles = [...markers, ...player, ...names, ...next, ...tagBoxes];
     const bounds = boxOf(viewport);
     const first = placeLabels([...partners, ...labelsOf()], obstacles, bounds);
-    for (const { label, side } of first) {
-        label.pin.dataset.labelSide = side;
-    }
-    const taken = first.flatMap(({ label, side }) =>
-        side === 'hidden' ? [] : [labelBox(label.anchor, label, side)],
+    applyPlaced(first);
+    const taken = first.flatMap(({ label, side, form }) =>
+        side === 'hidden' ? [] : [placedBox(label, side, form)],
     );
     const unplaced = keepFoughtNames(pins, [...obstacles, ...taken], bounds);
     /* every side taken by the ordinary labels: the pin's name now ranks after the live bosses' and
@@ -403,8 +368,15 @@ export function arrangeMapLabels(viewport: HTMLElement): void {
      * (spotlit, Next, live bosses, partners) is placed as before, so only the kept pin's side and
      * those of the ordinary labels it took from can change (MAP-468) */
     if (!unplaced) return;
-    for (const { label, side } of placeLabels([...partners, ...labelsOf()], obstacles, bounds)) {
+    applyPlaced(placeLabels([...partners, ...labelsOf()], obstacles, bounds));
+}
+
+/* Marks each pin's side, and `data-label-form` `short` or `lines` where that form of its name is drawn. */
+function applyPlaced(placed: ReadonlyArray<PlacedLabel<{ pin: HTMLElement } & PinLabel>>): void {
+    for (const { label, side, form } of placed) {
         label.pin.dataset.labelSide = side;
+        if (form !== 'whole') label.pin.dataset.labelForm = form;
+        else delete label.pin.dataset.labelForm;
     }
 }
 

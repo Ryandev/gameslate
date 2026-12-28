@@ -185,8 +185,9 @@ commands (`netcmd.md`) still take a named disc.
   platform recognised but couldn't read, or a game folder it couldn't list, which then isn't
   suggested; each said in the log once while it stays so, and tried again at each search). More
   than one found: "GameSlate found more than one game disc: `<file>`, `<file>`. Keep one in the
-  game folders." The notice shows from the first start, on every page, until a game streams.
-  Settings says each thing once: a problem beside the QR code, the disc read in Connection.
+  game folders." The screens' notice shows when it applies (DISC-20, DISC-21), on every page,
+  until a game streams. Settings says it all the time, each thing once: a problem beside the QR
+  code, the disc read in Connection.
 - **DISC-04** The disc setting is `GAMESLATE_DISC`. Set, it names the disc and nothing is
   searched; a name that leads to no file is said ("`GAMESLATE_DISC` names `<file>`, which isn't
   there: GameSlate reads no disc."), not read. The old name, `GAMESLATE_NETCMD_DISC`, is still read when `GAMESLATE_DISC` isn't
@@ -205,6 +206,19 @@ commands (`netcmd.md`) still take a named disc.
   out, said in the log with its full path, and never opened past its own text: a `.cue` from a
   download naming `\\host\share\x.bin` would otherwise make Windows send the player's sign-in
   to that host, and one naming `..\..\AppData\…` would read outside the folder rule.
+
+- **DISC-20** The screens' "GameSlate didn't find a game disc…" notice (and "GameSlate has no game
+  folder to look for a disc in…") shows only while an emulator GameSlate reads (the programs
+  `Os.processes.emulators()` lists, WINMEM-02) is running and no usable disc was found: that is
+  when the player needs it. Until then the page keeps its other lines (FIRSTRUN-31's steps and the
+  "How to set up GameSlate" link). It goes again when the emulator closes. Settings goes on saying
+  it all the time (DISC-03): this changes the screens' notice only. _(the lead, 2026-12-28, #870;
+  replaces "from the first start")_
+- **DISC-21** What DISC-03 says about a disc GameSlate did find but can't use shows at once, with no
+  emulator running: more than one disc, a version of a game its plugin doesn't read yet, and a
+  file or folder it couldn't read (that player has a disc, and is told why it isn't read). So do a
+  disc the player named that isn't there (DISC-04) and "GameSlate is loading its plugins."
+  _(the lead, 2026-12-28, #870)_
 
 ## Security design (`.claude/rules/security-design.md`)
 

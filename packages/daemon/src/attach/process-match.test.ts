@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { BuildPin } from '@gameslate/sdk';
+import { guard, type BuildPin } from '@gameslate/sdk';
 import type * as sources from '@gameslate/sources';
 import { PLATFORMS, readElfBuildId, type GamePlugin, type Platform } from '@gameslate/sources';
 import {
@@ -19,9 +19,9 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
 import type { GameCode } from './game-code.js';
+import { isUnreadableProgram } from './unreadable-programs.js';
 import type * as neverRead from './never-read.js';
 import {
-    isUnreadableProgram,
     knownUnsupported,
     UNSUPPORTED_EXECUTABLE_SENTENCE,
     matchConsole,
@@ -614,6 +614,13 @@ describe('matchConsole', () => {
  * emulator started from the ROM's folder was never matched. */
 /* the stand-in emulator is node itself, started for each test: a loaded full check can take
  * seconds over it. Room, not a budget (testing.md, "Time under load"). */
+/* what matchPluginForPid found of a process these tests can read (a refusal is not one) */
+const matchOfPid = (...args: Parameters<typeof matchPluginForPid>) => {
+    const matched = matchPluginForPid(...args);
+    guard(matched.kind === 'matched', 'a process of this test run was refused');
+    return matched.match;
+};
+
 describe('matchPluginForPid', { timeout: 30_000 }, () => {
     /* 2026-12-19: each scan parsed every process's symbol tables on the event loop, for seconds
      * at a time, and a static file stalled mid-response (the security audit's 20 s at 393,216
@@ -627,9 +634,7 @@ describe('matchPluginForPid', { timeout: 30_000 }, () => {
             await new Promise(resolve => program.once('spawn', resolve));
             const reads = vi.spyOn(fs, 'readSync');
             try {
-                expect(matchPluginForPid(program.pid ?? 0, [native], memoryHashes()).plugin).toBe(
-                    native,
-                );
+                expect(matchOfPid(program.pid ?? 0, [native], memoryHashes()).plugin).toBe(native);
                 /* node's symbol tables are megabytes; its header, sections and notes kilobytes */
                 const bytesRead = reads.mock.results.reduce(
                     (sum, r) =>
@@ -665,7 +670,7 @@ describe('matchPluginForPid', { timeout: 30_000 }, () => {
         try {
             await new Promise(resolve => program.once('spawn', resolve));
             const hashes = memoryHashes();
-            const match = (p: PinnedSource) => matchPluginForPid(program.pid ?? 0, [p], hashes);
+            const match = (p: PinnedSource) => matchOfPid(program.pid ?? 0, [p], hashes);
             await vi.waitFor(() => expect(match(ours).plugin).toBe(ours), { timeout: 20_000 });
             expect(match(theirs)).toMatchObject({ unsupportedReason: 'image-refused' });
             expect(match(unsaid)).toMatchObject({ unsupportedReason: 'image-refused' });
@@ -689,7 +694,7 @@ describe('matchPluginForPid', { timeout: 30_000 }, () => {
         );
         try {
             await new Promise(resolve => emulator.once('spawn', resolve));
-            expect(matchPluginForPid(emulator.pid ?? 0, [n64], memoryHashes()).plugin).toBe(n64);
+            expect(matchOfPid(emulator.pid ?? 0, [n64], memoryHashes()).plugin).toBe(n64);
         } finally {
             emulator.kill();
         }
