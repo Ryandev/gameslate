@@ -97,4 +97,26 @@ describe('DangerZone', () => {
         expect(alert).not.toContain("didn't reset");
         expect(alert).not.toContain('Failed to fetch');
     });
+
+    it('SETTINGS-587: an answer that comes after Cancel is not shown, now or when the popup opens again', async () => {
+        let answer: (failure: string | null) => void = () => undefined;
+        const reset = vi.fn<() => Promise<string | null>>(
+            () =>
+                new Promise(resolve => {
+                    answer = resolve;
+                }),
+        );
+        const s = render(<DangerZone pairing={pairingApi({ reset })} />);
+        s.click(s.button('Factory reset'));
+        s.click(confirmOf(s));
+        await settle();
+        s.click(s.button('Cancel'));
+        expect(s.container.querySelector('[role="dialog"]')).toBeNull();
+        answer(RESET_NO_ANSWER);
+        await settle();
+        s.click(s.button('Factory reset'));
+        expect(s.container.querySelector('[role="alert"]')).toBeNull();
+        expect(confirmOf(s).textContent).toBe('Factory reset');
+        expect(confirmOf(s).disabled).toBe(false);
+    });
 });

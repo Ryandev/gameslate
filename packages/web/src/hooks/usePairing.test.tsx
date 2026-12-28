@@ -207,6 +207,36 @@ describe('usePairing', () => {
         h.unmount();
     });
 
+    it('SETTINGS-587: a TypeError thrown by reading the PC’s answer is not taken for a lost connection', async () => {
+        stubPc(() => pcWith([]), { '/api/pairing/reset': () => pcWith([]) });
+        const h = renderHook(() => usePairing('live', 0));
+        await settle();
+        /* an answer the page cannot read throws inside the page's own code, not at the fetch */
+        const answer = new Response(JSON.stringify(null), { status: 200 });
+        vi.spyOn(answer, 'json').mockImplementation(() => {
+            throw new TypeError('a bug of ours');
+        });
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(answer)),
+        );
+        let said: unknown = 'unset';
+        await act(async () => {
+            said = await h.result.current.reset().catch((e: unknown) => e);
+        });
+        /* said in its own words, never as a lost connection */
+        expect(said).toBe('a bug of ours');
+        /* and what the page makes of an answer it did get surfaces: it is not reported as a reset's result */
+        stubPc(() => pcWith([]), { '/api/pairing/reset': () => ({ not: 'a view' }) });
+        let thrown: unknown = null;
+        await act(async () => {
+            thrown = await h.result.current.reset().catch((e: unknown) => e);
+        });
+        expect(thrown).toBeInstanceOf(Error);
+        expect(thrown).not.toBe(RESET_NO_ANSWER);
+        h.unmount();
+    });
+
     /* the pairing review (2026-12-18): a removed device kept its buttons until Settings was
      * opened again, and the PC refused each one */
     it('PAIRING-40: a device removed while Settings is open asks again when its connection comes back, and may change nothing', async () => {
