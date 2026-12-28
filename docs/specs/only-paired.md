@@ -8,7 +8,7 @@ there.
 
 Until it is built, PAIRING-16 and the routes it lists stay as they are. Each criterion below is in
 italics with "(not built)" after its id, as [README.md](README.md) asks, so the trace asks no test of
-it; building it makes it bold, with its test, in the build PR. The ids are PAIRING-69 to PAIRING-80
+it; building it makes it bold, with its test, in the build PR. The ids are PAIRING-69 to PAIRING-81
 (the next free after PAIRING-68, checked 2026-12-28 with `yarn spec:next-id PAIRING`; take them
 again with it before the build PR).
 
@@ -56,8 +56,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
      (the ones the browser already used to reach it, the landing page already shows them), `{ ok:
      true }`, and a health answer that to anyone but the PC and a paired device is `{ ok: true }`
      with no `activeGameId` and no `seq` (today it answers both to anyone, `serveHealth`).
-  Not on the list, and so refused to an unpaired device: `POST /api/network` (PAIRING-70's question
-  3 below), `GET /api/disc`, `/api/problems*`, `/api/guides*` and its icons, `/api/plugins`,
+  Not on the list, and so refused to an unpaired device: `POST /api/network` (PAIRING-81), `GET /api/disc`, `/api/problems*`, `/api/guides*` and its icons, `/api/plugins`,
   `/api/maps-built/`, `/api/plugin-notices/`, `/api/updates`, `/api/uninstall`, `/api/packs/`,
   `/local-assets/`, `/registry/`, and every WebSocket message (`WS_MESSAGE_WHO`: resync, spotlight,
   trail, pin:done, pin:resetGame, pin:custom:upsert, pin:custom:delete).
@@ -78,8 +77,8 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   `/api/maps-built/`, `/api/plugin-notices/`), problem-routes.ts (`/api/problems`,
   `/api/problems/page`, `/api/problems/reported`), guide-routes.ts (`/api/guides`,
   `/api/guides/icon/`), update-routes.ts, uninstall.ts, pack-routes.ts, file-routes.ts
-  (`/local-assets/`, `/registry/`), network-access.ts (`GET /api/network`; `POST /api/network` per
-  the question), `GET /api/disc`, and the `WS_MESSAGE_WHO` rows. Proved by: that test, with a
+  (`/local-assets/`, `/registry/`), network-access.ts (`GET /api/network`; `POST /api/network` as
+  PAIRING-81 says), `GET /api/disc`, and the `WS_MESSAGE_WHO` rows. Proved by: that test, with a
   deliberate extra `who: 'anyone'` route in a temporary run failing it._
 
 ## What the unpaired device is shown
@@ -185,6 +184,29 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   old main device is refused `/api/pairing/add` after and the new one allowed, and the dialog's No
   sends nothing._
 
+- _PAIRING-81 (not built: #929's build PR) **Decided (the maintainer, 2026-12-28):** "if turned off,
+  only visible via localhost/127.0.0.1. The UI is currently read only without a pairing token,
+  which was not the goal: it should have no access without a pairing token, and this toggle
+  controls whether the UI is visible outside of the machine." So the network switch (Settings →
+  Share with another device, NETWORK-01 to 06) means exactly two things. **Off:** GameSlate is
+  reachable from this computer only (127.0.0.1 and ::1), as today. **On:** other devices can
+  connect, and only a paired device gets anything (PAIRING-69). The author's consequences:
+  1. `POST /api/network` is for a paired device or the PC, never an unpaired device: turning the
+     switch **off** is **paired** (or the PC), and turning it **on** stays the PC's alone by its
+     body (NETWORK-10: nothing else can reach it while the switch is off). NETWORK-04's "taken
+     from any device that can connect" is replaced.
+  2. The landing page's switch-off button is removed: that page is shown to unpaired devices on
+     plain http (PAIRING-03), and `networkHttpRoutes` no longer carries `POST /api/network`.
+     In its place the landing page says nothing about the switch; an unpaired device that wants
+     the sharing off is told by PAIRING-72's page: "To turn sharing off, use GameSlate on the PC or
+     a paired device (Settings → Share with another device)." A paired device's Settings keeps its
+     switch, and still says turning it off disconnects that device too (NETWORK-04's second half).
+  Proved by: `route-levels.test.ts` has `POST /api/network` as `paired` (an unpaired device with no
+  cookie is refused and the switch is not turned off; the PC and a paired device may), `{ lan: true
+  }` from a paired device still refused by its body; a landing-page test that finds no switch-off
+  button and no route for it over plain http; and a web test of PAIRING-72's page that finds the
+  sentence._
+
 ## Where the old words are
 
 - _PAIRING-80 (not built: #929's build PR) Every place that says an unpaired device may view, or
@@ -213,7 +235,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
     ("any screen on the network may change pins and overlays"), `routes.ts` (`Who`'s comment cites
     PAIRING-16), `tls/certificate-reset.ts:13`, `server-access.test.ts:17`.
   - **Specs** (this folder): pairing.md lines 6, 34, 205, 323, 582, 590, 654, 728, 1056, 1092 (PAIRING-16's
-    text, replaced), 1165, 1271; network-access.md:42; windows-memory.md:155, 174;
+    text, replaced), 1165, 1271; network-access.md:42 and NETWORK-04 (any device may turn it off, PAIRING-81); windows-memory.md:155, 174;
     windows-installer.md:230, 235; windows-games.md:193; reports.md:256; first-run.md as above.
   - **Docs and agent files**: `docs/architecture.md:69, 87-90`, `docs/install-linux-manual.md:32-35`,
     `docs/plugin-architecture.md:849`, `.claude/skills/security-audit/SKILL.md:115-121, 259-262` and
@@ -261,20 +283,15 @@ or error. What a plugin made (`/local-assets/`, `/registry/`) is refused to an u
    pending code (the player presses Add a device again). The cost is that anyone on the Wi-Fi can
    end a pending code by guessing wrong five times, which is a nuisance, not a way in; the link's
    own codes need no cap.
-3. **`POST /api/network` with `{ lan: false }`, from any device (NETWORK-04), and the landing page's
-   switch-off button.** Pick: **paired or the PC only**, and the landing page's button goes (an
-   unpaired device on plain http can't switch the network off). It is the only change an
-   unpaired device may make today that is not about its own page, and "no access at all" is the
-   maintainer's word; but it is NETWORK-04's own promise, so it is the maintainer's to confirm.
-4. **Who may move the main device, and what becomes of the old one (PAIRING-79).** Pick: the PC
+3. **Who may move the main device, and what becomes of the old one (PAIRING-79).** Pick: the PC
    alone (its page and `gameslate pairing main`), and the old main device **stays paired** without
    managing rights. The alternatives are the main device too (then a lost main device is not
    replaceable, which is the problem), or removing the old one (harsher than "move").
-5. **What `/healthz` tells an unpaired device (PAIRING-70, item 7).** Pick: `{ ok: true }` only
+4. **What `/healthz` tells an unpaired device (PAIRING-70, item 7).** Pick: `{ ok: true }` only
    (`install-open.ts`, `loop-watch.ts`, `tools/*` read `activeGameId` and `seq` on loopback, which
    is the PC). The alternative is dropping the route's open level altogether; `gameslate` tools and
    the install probe use it from the PC, so nothing needs it from the network.
-6. **The app's own files to an unpaired device (PAIRING-70, item 1).** Pick: serve them, and draw
+5. **The app's own files to an unpaired device (PAIRING-70, item 1).** Pick: serve them, and draw
    the unpaired page in the app, because an iPad's icon holds the bundle already and must end on
    the same page. The alternative is a separate small page served in place of the app to an
    unpaired device: it holds less, but an icon opened offline from its cache would still show the

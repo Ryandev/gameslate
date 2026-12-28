@@ -1089,7 +1089,7 @@ PAIRING-21):
 
 ### What needs a paired device
 
-- **PAIRING-16** _(Decided 2026-12-28, the maintainer, #929: "yes no pairing-token no access at all"; replaced by PAIRING-69 to PAIRING-80 in [only-paired.md](only-paired.md) when built. What follows is today's rule until then.)_ An unpaired device on https may view everything, and may change
+- **PAIRING-16** _(Decided 2026-12-28, the maintainer, #929: "yes no pairing-token no access at all"; replaced by PAIRING-69 to PAIRING-81 in [only-paired.md](only-paired.md) when built. What follows is today's rule until then.)_ An unpaired device on https may view everything, and may change
   pins, notes, the spotlight and what other screens show, report its own page's problems, and turn
   the network switch off (NETWORK-04). These are refused to it with "Only a paired device can do
   this" (no WebSocket message does any of them today, and a future one that does is refused the
