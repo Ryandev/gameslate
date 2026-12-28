@@ -774,7 +774,7 @@ describe('SettingsPage', () => {
             const r = settings();
             expect(shown(r)).toBeNull();
             expect(r.container.querySelector('img')).toBeNull();
-            expect(heads(r)).toHaveLength(10);
+            expect(heads(r)).toHaveLength(11);
         },
     );
 
