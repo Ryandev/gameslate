@@ -282,6 +282,10 @@ Linux the launch option is the player's yes to it, and the build question then f
   folder's yes again (the PC refuses a second one, and its reason would hide the real one); and one
   press of Close puts the question away, whatever the PC offered when it was refused. (The lead's
   round 2 review of #915, 28 Dec.)
+- **FIRSTRUN-99** A refusal belongs to its moment: it is said only under the game it was said of,
+  and is let go once the question it was said under is gone (the game closed, or another screen
+  started the build), so it is not said again under a later question, in the pop-up and on the Map.
+  (The lead's round 2 review of #915, 28 Dec.)
 - **FIRSTRUN-92** No new route, no path and no text a plugin wrote: the question's folder is the
   `found` of `GET /api/plugins` as today, with its lines in the core's words. To a screen that is
   not paired the answer carries no `found` (GAMEDIR-16), so no folder or line for it leaves the PC

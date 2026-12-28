@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import type { Place } from '../app-props.js';
 import type { MapLandmark } from '@gameslate/sdk';
 import { REGISTRY_URL, type WaypointAction } from '../settings/appConfig.js';
@@ -169,6 +169,12 @@ function useOwnPress(own: BuildQuestionFacts | null, askStands: boolean, gameId:
     const held = press.held?.facts.game.id === gameId ? press.held : null;
     const ownShown =
         held === null ? (askStands ? null : offered) : held.busy ? held.facts : offered;
+    /* a refusal is let go once its question is gone or is another game's (FIRSTRUN-99) */
+    const stale = press.held !== null && !press.held.busy && (held === null || offered === null);
+    const { clear } = press;
+    useEffect(() => {
+        if (stale) clear();
+    }, [stale, clear]);
     return { ownShown, ownPress: press, press };
 }
 

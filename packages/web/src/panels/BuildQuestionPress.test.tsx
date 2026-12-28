@@ -169,3 +169,36 @@ describe('FIRSTRUN-98: a retry after a refused start works, and Close puts the q
         expect(dialogs()).toHaveLength(0);
     });
 });
+
+describe('FIRSTRUN-99: a refusal belongs to its moment', () => {
+    it('the game closes after a refusal: the question goes with it, and does not come back with the old reason', async () => {
+        fake();
+        const pc = foundFolderPc({ refuse: 'files' });
+        vi.stubGlobal('fetch', pc.fetchFake);
+        const tree = (reading: boolean) => (
+            <BuildAskedProvider>
+                <BuildQuestionSlot
+                    m={{ ...model(), gameState: reading ? {} : null } as unknown as AppModel}
+                    mayChange
+                    streaming
+                    hold={false}
+                />
+            </BuildAskedProvider>
+        );
+        const r = render(tree(true));
+        await settle(6);
+        act(() => {
+            vi.advanceTimersByTime(QUIET_MS + 1);
+        });
+        act(() => named('Build maps')[0]?.click());
+        await settle(10);
+        expect(alertText()).toContain('the PC refused the files step');
+        r.rerender(tree(false));
+        await settle(4);
+        expect(dialogs()).toHaveLength(0);
+        r.rerender(tree(true));
+        await settle(6);
+        expect(dialogs()).toHaveLength(1);
+        expect(alertText()).toBe('');
+    });
+});
