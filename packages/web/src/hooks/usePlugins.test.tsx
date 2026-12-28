@@ -179,6 +179,20 @@ describe('usePlugins', () => {
         });
     });
 
+    it('SETTINGS-292, 415: a files answer for a game carries the game’s id, and one for the plugin alone carries none', async () => {
+        const grants = [{ folder: '~/Games/x', pattern: '*.wad' }];
+        const calls = stubFetch({ '/api/plugins': { status: 200, body: empty } });
+        const { api } = await mount(true);
+        await act(async () => {
+            await api().acceptFiles('p', grants, 'doom');
+            await api().acceptFiles('p', grants);
+        });
+        expect(calls.filter(c => c.url === '/api/plugins/files').map(c => c.body)).toEqual([
+            { pluginId: 'p', grants, gameId: 'doom' },
+            { pluginId: 'p', grants },
+        ]);
+    });
+
     it('FIRSTRUN-12: a Not now is posted for the game and plugin, and every reader of the PC’s plugins on the page reads it at once, not at its next poll', async () => {
         const calls = stubFetch({ '/api/plugins': { status: 200, body: empty } });
         const seen: Array<PluginsApi | null> = [null, null];

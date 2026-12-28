@@ -40,6 +40,9 @@ export interface PermissionViewDeps {
 }
 
 export interface GamePermissionView extends PermissionView {
+    /** Remove left this game to agree to its plugin's files again before a map build (SETTINGS-276,
+     * 415); only the paired listing carries it, never `GET /api/plugins` (SETTINGS-257) */
+    filesAgain: boolean;
     gameId: string;
     title: string;
     plugin: { id: string; name: string };
@@ -89,6 +92,7 @@ export function permissionsListing(deps: PermissionViewDeps): PermissionsListing
             gameId: g.gameId,
             title: shownText(g.title),
             plugin: { id: g.pluginId, name: shownText(g.pluginName) },
+            filesAgain: blocks.kind === 'ok' && blocks.filesAgain.has(g.gameId),
             ...permissionStatus(input),
         };
     });
