@@ -331,3 +331,7 @@ views), so a manual's Controls page embeds it as it is.
   the body. Checked on all five pads, on every page colour and a manual's paper. _(the maintainer,
   2026-12-28: "the controller has undrawn outline on playstation controller": Castlevania uses no L2
   and neither stick, and their outlines were paler than the rest)_
+- **PADREF-99** A straight edge of a controller is written as a line, never as a curve whose handles lie on it.
+  Why: the maintainer's iPad (iPadOS 16.7) showed the PlayStation and Xbox controllers without the
+  outline of their middle, where these two had flat curves and the N64's had none; no engine here
+  leaves it out (2026-12-28).
