@@ -443,7 +443,7 @@ the plugin repos) in the same change as the fix. The next game should not have t
   another section's "Derived from it:" hides the mutation (Conker review, 2026-12-05).
 - **A decomp's copy of a standard library is not the decomp's to license.** DK64's decomp
   (CC0) reconstructs gzip 1.2.4 (GPL) for its boot loader; a header reader written from it
-  carried gzip's flag names and step order into MIT code. Read standard formats from their
+  carried gzip's flag names and step order into our code. Read standard formats from their
   RFC, reuse the repo's licensed inflater, and when an agent has already read the GPL copy, have
   a fresh agent rewrite it from a prose spec. A census of the ROM keeps that spec small: every
   DK64 stream has FLG 0 or FNAME, so accept those and throw on the rest (DK64 review,
@@ -457,8 +457,8 @@ the plugin repos) in the same change as the fix. The next game should not have t
   and plain `yarn check` is its built-in lockfile check: CI stayed green while running no tests.
   Pin `packageManager` and run `yarn run check`.
 
-- **Read the decomp's licence before you port any of its code.** Plugins are MIT. An MIT or CC0
-  decomp may be ported, with its notice in `THIRD_PARTY_NOTICES.md` and a `/*! … */` header on
+- **Read the decomp's licence before you port any of its code.** The plugin has the licence in its
+  `LICENSE` (a new scaffold starts as MIT). An MIT or CC0 decomp may be ported, with its notice in `THIRD_PARTY_NOTICES.md` and a `/*! … */` header on
   each derived file (esbuild keeps `/*!` comments in the bundle; it drops plain ones). A GPL decomp
   (DOOM64-RE) may not be ported at all, however the comments are worded: its addresses and struct
   layouts are facts and may be used, but its code is off limits. For code you need from one, use a

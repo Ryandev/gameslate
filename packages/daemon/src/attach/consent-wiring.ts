@@ -1,22 +1,63 @@
 import { guard } from '@gameslate/sdk';
+import createDebug from 'debug';
 import { currentOs, processesOf } from '@gameslate/sources';
 import type { PluginControl } from '../plugins/control.js';
 import { programGone, seenProgram, seenRun } from '../plugins/found-folders.js';
-import { ConsentDesk, type ConsentDeskDeps } from './consent-desk.js';
+import { ConsentDesk, type ConsentDeskDeps, type ExeRead } from './consent-desk.js';
 import type { ReadingNow } from './reading-now.js';
 import { ReadingBlocks } from './reading-blocks.js';
 import { ReadingConsents } from './reading-consents.js';
 
-/* the program's real path, read by the daemon itself; null when the process is gone */
-function exePathOrNull(pid: number): string | null {
-    try {
-        return processesOf(currentOs()).exePath(pid);
-    } catch (e) {
-        /* Recovered: the process exited before its path was read, so the prompt names no file */
-        void e;
-        return null;
-    }
+const log = createDebug('gameslate:consent');
+const REFUSED = new Set(['EACCES', 'EPERM']);
+const GONE = new Set(['ENOENT', 'ESRCH']);
+
+/** How many process ids' refusals are remembered, so a long run can't grow the record without end. */
+const MAX_TOLD = 256;
+
+/** The program's real path, read by the daemon itself (SETTINGS-368): `gone` where the process has
+ * left (ENOENT, ESRCH), `refused` for every other failure (an installed service's sandbox, an OS
+ * layer that can't say, an I/O error). The question then says GameSlate can't see the file, the
+ * safe direction, and the consent desk never throws. A refusal is journaled once per process id,
+ * with no path and no OS text (an errno's own code at most). */
+export function exePathReader(exePath: (pid: number) => string): (pid: number) => ExeRead {
+    const told = new Set<number>();
+    const tell = (pid: number, say: () => void) => {
+        if (told.has(pid)) return;
+        /* a full record is emptied: a reused id may then be journaled twice, never missed */
+        if (told.size >= MAX_TOLD) told.clear();
+        told.add(pid);
+        say();
+    };
+    return pid => {
+        try {
+            const path = exePath(pid);
+            told.delete(pid);
+            return { kind: 'path', path };
+        } catch (e) {
+            const code = e instanceof Error && 'code' in e ? String(e.code) : '';
+            if (GONE.has(code)) {
+                /* Recovered: the process exited before its path was read, so the prompt names no file */
+                told.delete(pid);
+                return { kind: 'gone' };
+            }
+            /* Recovered: the daemon can't see which file this is, so the question says that instead of naming one */
+            if (REFUSED.has(code)) {
+                tell(pid, () =>
+                    log('the program file of process %d is refused to the daemon', pid),
+                );
+            } else {
+                const shown = /^E[A-Z0-9]{2,12}$/.test(code) ? code : 'no errno';
+                tell(pid, () =>
+                    log('the program file of process %d could not be read (%s)', pid, shown),
+                );
+            }
+            return { kind: 'refused' };
+        }
+    };
 }
+
+const exePathOrNull = exePathReader(pid => processesOf(currentOs()).exePath(pid));
 
 /** `control`, once sure its routes answer the prompts `desk` asks (SETTINGS-107): wired without
  * it, the daemon would wait for an answer nobody can give. */
@@ -57,15 +98,17 @@ export function daemonConsent(
         reading: ReadingNow;
         /** a game that was read is read no more while it runs (SETTINGS-121) */
         unread: (gameId: string) => void;
+        /** the look at a process's file; the OS's own unless a test gives one */
+        exePathOf?: (pid: number) => ExeRead;
     },
 ): ConsentDesk {
-    const { control, say, reading, unread } = hooks;
+    const { control, say, reading, unread, exePathOf = exePathOrNull } = hooks;
     return new ConsentDesk({
         consents: new ReadingConsents(configDir, line => console.error(line)),
         blocks: new ReadingBlocks(configDir, line => console.error(line)),
         plugins: () => control()?.manifests() ?? null,
         pc: () => control()?.pcFolders() ?? null,
-        exePathOf: exePathOrNull,
+        exePathOf,
         programSeen: (gameId, pid) => {
             const c = control();
             if (c) seenProgram(c, { gameId, pid }, line => console.error(line));

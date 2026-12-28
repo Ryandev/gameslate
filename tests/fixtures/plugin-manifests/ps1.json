@@ -2,9 +2,9 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.4.67",
+    "version": "0.4.68",
     "sdkApi": 5,
-    "minSdk": "0.49.0",
+    "minSdk": "0.51.0",
     "games": [
         {
             "id": "chrono-cross",
@@ -12,7 +12,7 @@
             "aliases": [
                 "cc"
             ],
-            "mapsSince": "0.4.47",
+            "mapsSince": "0.4.68",
             "inputs": [
                 {
                     "label": "Chrono Cross (US Disc 1 & Disc 2)",
@@ -322,10 +322,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "57f0fba9332faf21c178f1ee956393a427563d0a66570da15c54e575039dc0ed"
+        "sha256": "3a0ed5d1fe084daeaf7c563ced2b8a98983337d4c17d59c473c0a8ce1ba55dd8"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "8d0e505047222784bf76cadbf9d8a65a0f0297fe70ff716387a3b0d0fc48c10b"
+        "sha256": "df0b46ad1d7a2f3c6445b439e215c313eeae19a708e326ff5a88fbea613a525b"
     }
 }

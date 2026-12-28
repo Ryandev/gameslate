@@ -1,3 +1,4 @@
+import { DetailHow } from './DetailHow.js';
 import { FactLines } from './FactLines.js';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { entryArt, missionArt, RowPicture } from './RowPicture.js';
@@ -108,7 +109,7 @@ function MissionRow({
                     <AskGuideButton onAsk={() => onAsk(mission.ask ?? mission.title)} />
                 )}
             </div>
-            <MissionFacts mission={mission} />
+            <MissionFacts mission={mission} done={status === 'done'} />
             {progress && status === 'active' && progress.current > 0 && (
                 <div className="goal-prog-bar" aria-hidden="true">
                     <div className="goal-prog-fill" style={{ width: `${pct}%` }} />
@@ -133,15 +134,34 @@ function MissionRow({
  * and Reward lines, then its detail (MISSIONS-23), as a timeline entry draws them. `location`,
  * the older name of `where`, is its Where line: until sdk 0.5.18 it was drawn nowhere.
  */
-function MissionFacts({ mission }: { mission: CatalogueMission }) {
+function MissionFacts({ mission, done }: { mission: CatalogueMission; done: boolean }) {
     const where = findMissionWhere(mission);
     const { needsText, reward, detail } = mission;
-    if (!where && !needsText && !reward)
-        return detail ? <p className="sq-fairy-reward goal-item-detail">{detail}</p> : null;
+    /* SPOILERS-83: a main mission's detail is plain facts (a cup's tracks, a medal's hits), drawn at
+     * once; SPOILERS-81: a side quest's tells how, so it waits behind Show how */
+    const early = mission.group === 'main';
+    if (!where && !needsText && !reward) {
+        if (!detail) return null;
+        const line = <p className="sq-fairy-reward goal-item-detail">{detail}</p>;
+        return early ? (
+            line
+        ) : (
+            <DetailHow id={mission.id} done={done} wide>
+                {line}
+            </DetailHow>
+        );
+    }
     return (
         <div className="goal-item-detail goal-facts">
             <FactLines where={where} needsText={needsText} reward={reward} />
-            {detail && <p className="sq-fairy-reward">{detail}</p>}
+            {detail &&
+                (early ? (
+                    <p className="sq-fairy-reward">{detail}</p>
+                ) : (
+                    <DetailHow id={mission.id} done={done}>
+                        <p className="sq-fairy-reward">{detail}</p>
+                    </DetailHow>
+                ))}
         </div>
     );
 }
@@ -322,7 +342,12 @@ function TimelineEntryRow(
 ) {
     const { e, onAsk } = props;
     const hasFacts = Boolean(e.where ?? e.needsText ?? e.reward);
-    const detail = e.detail && <span className="sq-fairy-reward">{e.detail}</span>;
+    /* SPOILERS-81: the detail tells how, so it waits behind Show how */
+    const detail = e.detail && (
+        <DetailHow id={e.id} done={e.status === 'done'}>
+            <span className="sq-fairy-reward">{e.detail}</span>
+        </DetailHow>
+    );
     return (
         <div className={`goal-item ${e.status === 'done' ? 'is-done' : ''}`}>
             <RowPicture art={props.art} aligned={props.aligned} variant="time" />

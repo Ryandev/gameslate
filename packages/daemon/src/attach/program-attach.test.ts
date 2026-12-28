@@ -93,7 +93,7 @@ function rig(opts: RigOptions = {}) {
         },
         plugins: () => [loaded],
         pc: () => pc,
-        exePathOf: () => null,
+        exePathOf: () => ({ kind: 'gone' }),
         log: () => {},
         say: () => {},
         ...readingHooks(reading, gameId => {

@@ -45,7 +45,12 @@ const ART: StepArt = {
 };
 
 function draw(
-    opts: { art?: (id: string) => StepArt | null; level?: SpoilerLevel; visited?: string[] } = {},
+    opts: {
+        art?: (id: string) => StepArt | null;
+        level?: SpoilerLevel;
+        visited?: string[];
+        reveals?: string[];
+    } = {},
 ) {
     const asked: string[] = [];
     const guide: GuideContext = stubGuide({
@@ -63,7 +68,12 @@ function draw(
                 guide={guide}
                 shuffling="plain"
             />,
-            scopeAt(opts.level ?? 'all', { state: midway, visited: opts.visited, here: 'temple' }),
+            scopeAt(opts.level ?? 'all', {
+                state: midway,
+                visited: opts.visited,
+                reveals: opts.reveals,
+                here: 'temple',
+            }),
         ),
     );
     return { r, asked };
@@ -242,7 +252,7 @@ describe("MISSIONS-48: a finished chapter carries its last step's picture", () =
 
 describe('SPOILERS-53: a picture is a spoiler of its own', () => {
     it.each<[SpoilerLevel, string[]]>([
-        ['left', ['sling', 'sling', 'sword']],
+        ['left', ['sword']],
         ['all', ['sling', 'sling', 'sword', 'sling', 'gohma', 'plain']],
     ])('SPOILERS-53: at %s the art is asked only for the steps allowed', (level, expected) => {
         const { asked } = draw({ level });
@@ -259,16 +269,29 @@ describe('SPOILERS-53: a picture is a spoiler of its own', () => {
 });
 
 describe('SPOILERS-54: Next at the middle level, SPOILERS-55: its picture at the first', () => {
-    it('SPOILERS-54: the directions and the picture are open at once at the middle level, behind Hint at the first', () => {
+    it('SPOILERS-54, SPOILERS-79: the directions and the picture wait for Show how at the middle level, for Hint at the first', () => {
         const middle = draw({ level: 'left' }).r;
         expect(middle.button('Hint')).toBeUndefined();
-        expect(middle.container.querySelector('.guide-next .guide-step-text')?.textContent).toBe(
+        expect(middle.button('Show how')).toBeDefined();
+        expect(middle.container.querySelector('.guide-next .guide-step-text')).toBeNull();
+        expect(middle.container.querySelector('.guide-next.has-pic')).toBeNull();
+        const shown = draw({ level: 'left', reveals: ['how:sling'] }).r;
+        expect(shown.container.querySelector('.guide-next .guide-step-text')?.textContent).toBe(
             'Upstairs.',
         );
-        expect(middle.container.querySelector('.guide-next.has-pic')).not.toBeNull();
+        expect(shown.container.querySelector('.guide-next.has-pic')).not.toBeNull();
         const first = draw({ level: 'found' }).r;
         expect(first.button('Hint')).toBeDefined();
         expect(first.container.querySelector('.guide-next .guide-step-text')).toBeNull();
+    });
+
+    it('SPOILERS-79: before Show how the middle level draws the visited place alone, as the first does', () => {
+        const r = draw({ level: 'left', visited: ['deku_tree'] }).r;
+        const pic = r.container.querySelector<HTMLElement>('.guide-next .step-pic');
+        expect(pic?.classList.contains('is-whole')).toBe(true);
+        expect(pic?.querySelector('.step-pic-ring')).toBeNull();
+        expect(pic?.querySelector('.step-pic-subjects')).toBeNull();
+        expect(draw({ level: 'left' }).r.container.querySelector('.guide-next.has-pic')).toBeNull();
     });
 
     it('SPOILERS-55: before Hint the visited place alone: no spot, no ring, nobody', () => {
@@ -292,7 +315,7 @@ describe('SPOILERS-54: Next at the middle level, SPOILERS-55: its picture at the
 describe('SPOILERS-56: "?" cards and stops', () => {
     it('SPOILERS-56: a card is a "?" the size of the others, and opens to its Reveal', () => {
         screen(true);
-        const { r } = draw({ level: 'left' });
+        const { r } = draw({ level: 'left', reveals: ['how:sling'] });
         const tiles = [...r.container.querySelectorAll<HTMLElement>('.step-grid .actor-tile')];
         expect(tiles.length).toBe(3);
         expect(tiles[1]?.querySelector('.step-pic.is-card.is-unseen')).not.toBeNull();
@@ -303,7 +326,7 @@ describe('SPOILERS-56: "?" cards and stops', () => {
 
     it('SPOILERS-56: the phone trail has a "?" stop with its Reveal', () => {
         screen(false);
-        const { r } = draw({ level: 'left' });
+        const { r } = draw({ level: 'left', reveals: ['how:sling'] });
         const stop = r.container.querySelector('ol.step-trail > li[data-unseen="step:gohma"]');
         expect(stop?.querySelector('.step-pic.is-round.is-unseen')).not.toBeNull();
         expect(stop?.textContent).toContain('Reveal');
@@ -311,7 +334,7 @@ describe('SPOILERS-56: "?" cards and stops', () => {
     });
 
     it('SPOILERS-56: a list with no picture at all keeps its "?" rows', () => {
-        const { r } = draw({ level: 'left', art: () => null });
+        const { r } = draw({ level: 'left', art: () => null, reveals: ['how:sling'] });
         expect(r.container.querySelector('.step-pic')).toBeNull();
         expect(
             r.container.querySelector('ol.guide-steps [data-unseen="step:gohma"]'),
@@ -345,11 +368,12 @@ describe('SPOILERS-53: never an empty box', () => {
             );
         };
         /* the slingshot is next, Gohma is not tracked as done, "Leave" has no done condition */
-        expect(names('left')).toEqual(['picture', '?', '?']);
+        expect(names('left', ['how:sling'])).toEqual(['picture', '?', '?']);
+        expect(names('left')).toEqual(['?', '?', '?']);
         /* before Hint the next step's "?" stands where its picture goes, in the same cards */
         expect(names('found')).toEqual(['?', '?', '?']);
         expect(names('all')).toEqual(['picture', 'picture', 'picture']);
-        expect(names('left', ['step:gohma', 'step:plain'])).toEqual([
+        expect(names('left', ['how:sling', 'step:gohma', 'step:plain'])).toEqual([
             'picture',
             'picture',
             'picture',

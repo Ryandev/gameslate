@@ -60,12 +60,12 @@ export function sideQuests() {
 }
 
 /** the walkthrough as drawn on a wide or a narrow screen at a spoiler level; withArt false is a pack with no pictures */
-export function drawn({ wide, withArt, level = 'all' }) {
+export function drawn({ wide, withArt, level = 'all', reveals = [] }) {
     globalThis.matchMedia = () => ({ matches: wide, addEventListener: () => undefined, removeEventListener: () => undefined });
     const guide = stubGuide(withArt ? { stepArt: () => ART } : {});
     return renderToStaticMarkup(underSpoilers(
         <Walkthrough walkthrough={walkthrough} state={s} ctx={{}} guide={guide} shuffling="plain" />,
-        scopeAt(level, { state: s }),
+        scopeAt(level, { state: s, reveals }),
     ));
 }
 `;

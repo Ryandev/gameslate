@@ -17,6 +17,9 @@ export interface MemoryRegion {
     start: bigint;
     end: bigint;
     shared?: SharedMapping;
+    /** a private mapping with no file or name (`rw-p`, inode 0, nothing after it): the one kind
+     * a search may skip a single unreadable page of (ram-search.ts) */
+    privateAnonymous?: boolean;
 }
 
 /** What a console RAM search needs from a process: its readable regions and reads. */

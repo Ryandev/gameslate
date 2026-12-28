@@ -14,11 +14,12 @@ export class SourceGate {
     constructor(
         private readonly loaded: LoadedPlugins,
         private readonly blocks: Pick<ReadingBlocks, 'now'>,
-        /** why the answers file can't be used, or null: nothing is read while it can't (SETTINGS-290) */
+        /** why the answers file or the agreed-folders record can't be used, or null: nothing is
+         * read while one can't (SETTINGS-290, 367) */
         private readonly answersProblem: () => string | null = () => null,
     ) {}
 
-    /** Why a file can't be used (everything is then blocked), or null (SETTINGS-78, 290). */
+    /** Why a file can't be used (everything is then blocked), or null (SETTINGS-78, 290, 367). */
     problem(): string | null {
         const now = this.blocks.now();
         return now.kind === 'problem' ? now.reason : this.answersProblem();

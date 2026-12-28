@@ -26,8 +26,8 @@ export function hasArt(art: StepArt | null | undefined): art is StepArt {
 
 /**
  * SPOILERS-53: a picture is a spoiler of its own. Below "Everything" only a step done, or the
- * next one, may have its picture drawn or loaded; at "Only what I've found" the next one waits
- * for Hint.
+ * next one, may have its picture drawn or loaded; the next one waits for its directions to be
+ * open (`hinted`: Hint at "Only what I've found", Show how at "Where to go next", SPOILERS-79).
  */
 export function mayShowArt(
     level: SpoilerLevel,
@@ -37,7 +37,7 @@ export function mayShowArt(
     /* named: the level already draws the step itself (revealed, or its pack's reveal holds), so
      * its picture is as safe as its title */
     if (level === 'all' || step.done || step.named === true) return true;
-    return step.next && (level === 'left' || hinted);
+    return step.next && hinted;
 }
 
 /** A picture this tall or less is a game's small icon (Castlevania's items are 16 px): scaled up
@@ -51,8 +51,9 @@ export const isSmallArt = (naturalHeight: number): boolean =>
 export type ArtAllowance = 'full' | 'place' | 'none';
 
 /**
- * SPOILERS-53, SPOILERS-55: how much of a step's picture is drawn. Before Hint at "Only what I've
- * found" the next step's picture is its place alone, and only once the place has been visited.
+ * SPOILERS-53, SPOILERS-55, SPOILERS-79: how much of a step's picture is drawn. Below "Everything",
+ * before its directions are open, the next step's picture is its place alone, and only once the
+ * place has been visited.
  */
 export function artAllowance(
     level: SpoilerLevel,
@@ -61,5 +62,5 @@ export function artAllowance(
     placeVisited: boolean,
 ): ArtAllowance {
     if (mayShowArt(level, step, hinted)) return 'full';
-    return level === 'found' && step.next && placeVisited ? 'place' : 'none';
+    return step.next && placeVisited ? 'place' : 'none';
 }

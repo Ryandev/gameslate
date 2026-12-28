@@ -29,8 +29,8 @@ Read before you read the game's actor list, or put enemies or people on a map or
 - **Actor tokens from a game's own models** (OoT's `zelda/tools/token.ts` in
   gameslate-shipofharkinian, The Wind Waker's `wind-waker/tools/token.ts` in gameslate-gamecube):
   an image asset with `purpose: 'actor'` and the id the app makes from the pin's label
-  (`actorLabelToSlug` in the core's `packages/web/src/actorSlug.ts`; a plugin copies it and holds
-  the copy to the core's test rows). Draw the bind pose, framed to the model's bounds, lit as
+  (import `actorLabelToSlug` from `@gameslate/sdk`; never copy the app's code into a plugin: it is
+  GPL). Draw the bind pose, framed to the model's bounds, lit as
   the game lights an actor, and read the light from the game's code, not by eye:
   - TWW's actor palette is Pale's first six bytes (`mActor_C0`, `mActor_K0`), not a background
     model's. Its toon materials look up a ramp texture by the lit colour (GX_TG_SRTG from

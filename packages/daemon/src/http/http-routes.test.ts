@@ -79,6 +79,7 @@ beforeAll(async () => {
     write('web/index.html', '<!doctype html><p>app</p>');
     write('web/other.html', '<!doctype html><p>other</p>');
     write('web/assets/app.js', 'console.log(1)');
+    write('web/LICENSE.txt', 'the licence');
     write('secret.txt', 'outside every served root');
     write('local/g/icons/a.svg', '<svg/>');
     write('plugin/registry/games/g/manifest.json', '{"id":"g"}');
@@ -151,6 +152,18 @@ describe('the web app', () => {
         expect(res.body).toBe('console.log(1)');
         expect(res.headers['cache-control']).toBe('public, max-age=31536000, immutable');
         expect(res.headers['content-security-policy']).toBeUndefined();
+    });
+
+    it('LICENCE-04: serves the licence as text a browser shows, asked for again each time', async () => {
+        const res = await request('/LICENSE.txt');
+        expect(res.status).toBe(200);
+        expect(res.body).toBe('the licence');
+        expect(res.headers['content-type']).toBe('text/plain; charset=utf-8');
+        expect(res.headers['cache-control']).toBe('no-cache');
+        const etag = String(res.headers.etag);
+        const again = await request('/LICENSE.txt', { headers: { 'if-none-match': etag } });
+        expect(again.status).toBe(304);
+        expect(again.body).toBe('');
     });
 
     it.each([
