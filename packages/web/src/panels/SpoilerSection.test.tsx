@@ -54,10 +54,14 @@ describe('Settings → Spoilers', () => {
         expect(r.text()).not.toMatch(/Hide (items|quests) not/);
     });
 
-    it('SPOILERS-01: with no game open, says so and offers no rows', () => {
-        const { r } = section({ gameTitle: null });
-        expect(r.container.querySelector('input')).toBeNull();
-        expect(r.text()).toContain('Open a game');
+    it('SETTINGS-660, SETTINGS-661: with no game open, the three choices show with the starting level marked, and the page says what they apply to', () => {
+        const { r, heard } = section({ gameTitle: null, level: 'found' });
+        expect(rows(r.container).map(row => row[0])).toEqual(['found', 'left', 'all']);
+        expect(r.container.querySelector<HTMLInputElement>('input:checked')?.value).toBe('found');
+        expect(r.text()).toContain('Where a game starts, until you choose for it.');
+        expect(r.text()).not.toContain('Open a game');
+        tapRow(r.container, 'all');
+        expect(heard).toEqual(['all']);
     });
 
     it('SPOILERS-14: "Hide revealed again" shows only with something revealed, and says how many', () => {
