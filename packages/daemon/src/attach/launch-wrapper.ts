@@ -369,7 +369,7 @@ export class WrappedGame {
     }
 
     /* The processes of the walk whose path could be read, one at a time (the walk stops at the
-     * first game opened). One whose path the system refuses (SETTINGS-441) is left out: not opened,
+     * first game opened). One whose path the system refuses (SETTINGS-531) is left out: not opened,
      * not even by the unclaimed-console check, whatever its command line says. */
     private *matchedWalk(rootPid: number): Generator<{ pid: number; match: PluginMatch }> {
         for (const pid of [rootPid, ...descendantPids(rootPid, readChildrenMap())]) {

@@ -233,7 +233,7 @@ describe('a RAM anchor from the ROM file', () => {
 });
 
 describe('readRomHead', () => {
-    it('SETTINGS-445: a FIFO named like a ROM is not a ROM and does not block the read', () => {
+    it('SETTINGS-535: a FIFO named like a ROM is not a ROM and does not block the read', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-fifo-'));
         try {
             const fifo = path.join(dir, 'game.z64');
@@ -244,7 +244,7 @@ describe('readRomHead', () => {
         }
     });
 
-    it('SETTINGS-445: a regular file gives its first bytes, and a missing one gives null', () => {
+    it('SETTINGS-535: a regular file gives its first bytes, and a missing one gives null', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-rom-'));
         try {
             const file = path.join(dir, 'game.z64');

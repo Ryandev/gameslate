@@ -37,7 +37,7 @@ let failsToOpen = new Set<number>();
 
 /* a match per pid, where a test needs processes to differ */
 let matchOf: ((pid: number, plugins: readonly PinnedSource[]) => typeof match) | null = null;
-/* processes whose path the system refuses (SETTINGS-440), and what their command line names */
+/* processes whose path the system refuses (SETTINGS-530), and what their command line names */
 const pathRefused = new Set<number>();
 let commandLineGame:
     ((pid: number, plugins: readonly PinnedSource[]) => { plugin: PinnedSource } | null) | null =
@@ -358,13 +358,13 @@ describe('a game running outside a launch wrapper', () => {
     });
 });
 
-describe('a process whose path the system refuses (SETTINGS-440 to 443)', () => {
+describe('a process whose path the system refuses (SETTINGS-530 to 443)', () => {
     /* what it would match if its path could be read: a game that must still never be opened */
     beforeEach(() => {
         pathRefused.add(50);
     });
 
-    it('SETTINGS-442, 443: a game its command line names is told how to launch it, and never opened', () => {
+    it('SETTINGS-532, 443: a game its command line names is told how to launch it, and never opened', () => {
         commandLineGame = pid => (pid === 50 ? { plugin } : null);
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
         direct.pollTick();
@@ -374,7 +374,7 @@ describe('a process whose path the system refuses (SETTINGS-440 to 443)', () => 
         ]);
     });
 
-    it('SETTINGS-443: a blocked game is told it is blocked, not how to launch it', () => {
+    it('SETTINGS-533: a blocked game is told it is blocked, not how to launch it', () => {
         commandLineGame = (pid, plugins) =>
             pid === 50 && plugins.includes(plugin) ? { plugin } : null;
         const { direct, notices } = setup({
@@ -388,7 +388,7 @@ describe('a process whose path the system refuses (SETTINGS-440 to 443)', () => 
         expect(notices).toEqual(['Not read: Ocarina of Time is blocked in Settings.']);
     });
 
-    it('SETTINGS-440, 441: a refused process nothing names says nothing, and the scan goes on to the next', () => {
+    it('SETTINGS-530, 441: a refused process nothing names says nothing, and the scan goes on to the next', () => {
         commandLineGame = pid => (pid === 60 ? { plugin } : null);
         tree[60] = [1, 600];
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50', '60'] });
@@ -400,7 +400,7 @@ describe('a process whose path the system refuses (SETTINGS-440 to 443)', () => 
         expect(alone.notices).toEqual([]);
     });
 
-    it("SETTINGS-441: a refused process is never attached to, though it would match the wrapper's game", () => {
+    it("SETTINGS-531: a refused process is never attached to, though it would match the wrapper's game", () => {
         pathRefused.add(40);
         commandLineGame = () => ({ plugin });
         const { direct } = setup({ bridge: true, wrappers: [wrapper], pids: ['40'] });

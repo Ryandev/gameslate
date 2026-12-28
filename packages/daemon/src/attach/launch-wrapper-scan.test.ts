@@ -16,7 +16,7 @@ import type * as ProcessMatch from './process-match.js';
 const table = vi.hoisted(() => ({
     children: new Map<number, number[]>(),
     matches: new Map<number, unknown>(),
-    /* processes whose path the system refuses (SETTINGS-440) */
+    /* processes whose path the system refuses (SETTINGS-530) */
     refused: new Set<number>(),
     opened: [] as number[],
 }));
@@ -80,7 +80,7 @@ describe('WrappedGame.scan', () => {
         table.opened = [];
     });
 
-    it('SETTINGS-441: a process whose path is refused is not looked at by the unclaimed-console check, which opens memory; an unmatched one is', () => {
+    it('SETTINGS-531: a process whose path is refused is not looked at by the unclaimed-console check, which opens memory; an unmatched one is', () => {
         const check = vi.spyOn(UnclaimedConsoles.prototype, 'check').mockImplementation(() => {});
         table.matches.set(11, {});
         table.refused.add(12);
@@ -93,7 +93,7 @@ describe('WrappedGame.scan', () => {
         check.mockRestore();
     });
 
-    it("SETTINGS-441: a refused process is never opened, though the walk goes on to the rest of the wrapper's tree", () => {
+    it("SETTINGS-531: a refused process is never opened, though the walk goes on to the rest of the wrapper's tree", () => {
         table.refused.add(11);
         table.matches.set(12, { plugin: PLUGIN });
         const { game, types } = wrapped();

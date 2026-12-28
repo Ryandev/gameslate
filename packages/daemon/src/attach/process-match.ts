@@ -444,7 +444,7 @@ export interface NoticeGame {
 }
 
 /**
- * The game a process whose path was refused is running, for a notice only (SETTINGS-442): it
+ * The game a process whose path was refused is running, for a notice only (SETTINGS-532): it
  * never reads, attaches or says what the command line holds. Strict: the base name of `argv[0]` is
  * a known emulator's program, and one of the absolute arguments is a disc or ROM a plugin
  * supports. A later argument's name, an unpacked `sh -c`, a relative path, the working directory

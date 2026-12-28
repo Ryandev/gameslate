@@ -215,7 +215,7 @@ export class DirectAttach {
         for (const pid of this.ownProcessIds()) {
             if (wrapperOf(pid, wrappers, this.readStat) !== null) continue;
             const matched = matchPluginForPid(pid, this.plugins, this.host.hashes);
-            /* its path is refused (SETTINGS-440): a notice from its command line, never opened */
+            /* its path is refused (SETTINGS-530): a notice from its command line, never opened */
             if (matched.kind === 'path-refused') {
                 const notice = this.noticeFromCommandLine(pid);
                 if (notice) return notice;
@@ -275,7 +275,7 @@ export class DirectAttach {
         };
     }
 
-    /* A process whose path the system refuses (SETTINGS-440, 442, 443): only its command line says
+    /* A process whose path the system refuses (SETTINGS-530, 442, 443): only its command line says
      * what it runs, and only for a notice: a game a plugin reads, or a blocked one. Nothing of it
      * is opened or kept. */
     private noticeFromCommandLine(pid: number): UnreadGame | null {
@@ -354,7 +354,7 @@ export class DirectAttach {
     /** Whether it attached to `pid`, a descendant of a connected wrapper, as `gameId`. */
     private attachTo(pid: number, gameId: string): boolean {
         const matched = matchPluginForPid(pid, this.plugins, this.host.hashes);
-        /* its path is refused (SETTINGS-441): never opened */
+        /* its path is refused (SETTINGS-531): never opened */
         if (matched.kind === 'path-refused') return false;
         const { plugin, peExePath, console: emulated } = matched.match;
         if (plugin?.gameId !== gameId) return false;

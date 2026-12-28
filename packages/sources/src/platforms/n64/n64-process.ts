@@ -31,7 +31,7 @@ import { guard } from '@gameslate/sdk';
 const ROM_FILE = /\.(z64|n64|v64)$/i;
 
 /** The start of a ROM file, or null when it can't be read. A regular file only, opened without
- * blocking: a FIFO named like a ROM on a command line would hang the daemon (SETTINGS-445).
+ * blocking: a FIFO named like a ROM on a command line would hang the daemon (SETTINGS-535).
  * readN64Rom takes what's there: a file too short for the later anchor still has the header and
  * entry code (and refuses one without them). */
 export function readRomHead(path: string): Uint8Array | null {

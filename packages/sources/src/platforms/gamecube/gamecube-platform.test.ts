@@ -101,7 +101,7 @@ describe('the GameCube platform', () => {
 });
 
 describe('the GameCube platform file', () => {
-    it("SETTINGS-446: its note on Dolphin's Flatpak does not say it isn't handled (it is read through the wrapper, #193)", () => {
+    it("SETTINGS-536: its note on Dolphin's Flatpak does not say it isn't handled (it is read through the wrapper, #193)", () => {
         const source = fs.readFileSync(new URL('./gamecube-platform.ts', import.meta.url), 'utf8');
         expect(source).toContain('Flatpak');
         expect(source).not.toMatch(/isn't handled yet/);

@@ -1735,17 +1735,17 @@ security review, 2026-12-28):** the sandbox in `deploy/gameslate.service` stays 
 command line only ever gives the notice and is never a way to read. Native ports are out: their
 names come from plugins, so a plugin could choose when a notice appears.
 
-- **SETTINGS-440** A process whose program or mappings the system refuses (`EACCES`, `EPERM`: its
+- **SETTINGS-530** A process whose program or mappings the system refuses (`EACCES`, `EPERM`: its
   `exe`, `maps` or anything else the match reads, even when the `exe` itself was readable) is its
   own result, `path-refused`, never `{}` and never "not a game". `ENOENT` and `ESRCH` mean the
   process is gone and stay "not a game". The SETTINGS-104 never-read check needs the program's real
   path, so a refused path is never treated as readable.
-- **SETTINGS-441** A `path-refused` process is never opened or attached to, whatever its command
+- **SETTINGS-531** A `path-refused` process is never opened or attached to, whatever its command
   line says: the launch wrapper's scan goes on to the next process before its unclaimed-console
   check (which opens memory), direct attach only ever gives it a notice, and `attachTo` returns
   before `openMemory`. The SETTINGS-104 refusal of GameSlate itself and of the listed programs is
   unchanged.
-- **SETTINGS-442** For a `path-refused` process the notice is chosen from its command line, and
+- **SETTINGS-532** For a `path-refused` process the notice is chosen from its command line, and
   only so: the base name of `argv[0]` is a known emulator's program (a platform's
   `emulatorPrograms`) **and** one of the absolute arguments is a disc or ROM a loaded plugin
   supports. Never a later argument's name, never an unpacked `sh -c`, never a relative argument, a
@@ -1753,14 +1753,14 @@ names come from plugins, so a plugin could choose when a notice appears.
   `bwrap`. So Steam's `reaper` above a correctly launched game, KDE's file manager `dolphin` and an
   editor open on `retroarch.cfg` say nothing. The matcher is the one the process path uses
   (`matchConsole`), with no process id.
-- **SETTINGS-443** The notice for such a game is today's sentence for its game: "Launch <title>
+- **SETTINGS-533** The notice for such a game is today's sentence for its game: "Launch <title>
   through GameSlate" with its platform's launcher hint, or the blocked game's "Not read" sentence
   when the player blocked its plugin (SETTINGS-75). The title is the plugin's manifest text, as
   before; the command line's text is never shown, and a refused program's `unsupportedDetail`
   (it can hold a file name) is never passed on.
-- **SETTINGS-444** The first refusal of a run of the daemon is one ordinary line in its log: the
+- **SETTINGS-534** The first refusal of a run of the daemon is one ordinary line in its log: the
   error code and that `/proc` was refused, with no path and no command line; later ones add none.
-- **SETTINGS-445** An N64 ROM named on a command line is read through a non-blocking open of a
+- **SETTINGS-535** An N64 ROM named on a command line is read through a non-blocking open of a
   regular file, so a FIFO named like a ROM is not a ROM and does not hang the daemon.
-- **SETTINGS-446** A console platform's note on Dolphin's Flatpak no longer says it "isn't handled
+- **SETTINGS-536** A console platform's note on Dolphin's Flatpak no longer says it "isn't handled
   yet" (it is read through the launch wrapper, #193, 2026-12-27).

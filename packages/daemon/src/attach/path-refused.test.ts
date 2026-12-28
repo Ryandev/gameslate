@@ -7,7 +7,7 @@ import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
 
 /*
- * SETTINGS-440 to 445: under the installed service the system refuses `exe`, `cwd`, `maps` and
+ * SETTINGS-530 to 445: under the installed service the system refuses `exe`, `cwd`, `maps` and
  * `environ` of every process while `cmdline` stays readable (#850). A refusal is its own result,
  * never "not a game", and the command line alone only ever gives a notice.
  */
@@ -91,7 +91,7 @@ afterEach(() => {
 
 describe('a process whose path the system refuses', () => {
     it.each(['EACCES', 'EPERM'] as const)(
-        'SETTINGS-440: %s on the program is its own result, not "not a game"',
+        'SETTINGS-530: %s on the program is its own result, not "not a game"',
         code => {
             vi.spyOn(console, 'error').mockImplementation(() => {});
             table.set(7, { exe: code, args: ['retroarch', ROM] });
@@ -102,7 +102,7 @@ describe('a process whose path the system refuses', () => {
         },
     );
 
-    it('SETTINGS-440: a process that is gone (ENOENT) is still "not a game"', () => {
+    it('SETTINGS-530: a process that is gone (ENOENT) is still "not a game"', () => {
         table.set(7, { exe: 'ENOENT', args: ['retroarch', ROM] });
         expect(matchPluginForPid(7, [game], hashes, platforms)).toEqual({
             kind: 'matched',
@@ -110,13 +110,13 @@ describe('a process whose path the system refuses', () => {
         });
     });
 
-    it('SETTINGS-440: a refused `maps` counts as refused even when the program path was readable', () => {
+    it('SETTINGS-530: a refused `maps` counts as refused even when the program path was readable', () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         table.set(7, { exe: '/usr/bin/retroarch', mapsRefused: true, args: ['retroarch', ROM] });
         expect(matchPluginForPid(7, [game], hashes, platforms).kind).toBe('path-refused');
     });
 
-    it('SETTINGS-444: the first refusal is one line with the code and nothing of the process, and a later one adds none', async () => {
+    it('SETTINGS-534: the first refusal is one line with the code and nothing of the process, and a later one adds none', async () => {
         vi.resetModules();
         const said = vi.spyOn(console, 'error').mockImplementation(() => {});
         const fresh = await import('./process-match.js');
@@ -140,13 +140,13 @@ describe('gameOnCommandLine', () => {
         return gameOnCommandLine(7, among, hashes, platforms);
     };
 
-    it("SETTINGS-442, 443: an emulator's program with an absolute ROM a plugin supports names the plugin's game and its launcher hint", () => {
+    it("SETTINGS-532, 443: an emulator's program with an absolute ROM a plugin supports names the plugin's game and its launcher hint", () => {
         const found = named(['/usr/bin/retroarch', '-L', '/cores/mupen.so', ROM]);
         expect(found?.plugin).toBe(game);
         expect(found?.launcherHint).toBe(n64.launcherHint);
     });
 
-    it('SETTINGS-442: a Flatpak is matched by its inner emulator, not by bwrap', () => {
+    it('SETTINGS-532: a Flatpak is matched by its inner emulator, not by bwrap', () => {
         expect(named(['gopher64', ROM])?.plugin).toBe(game);
         expect(named(['bwrap', '--unshare-all', '/usr/bin/gopher64', ROM])).toBeNull();
     });
@@ -160,26 +160,26 @@ describe('gameOnCommandLine', () => {
         ['an emulator in a later argument', ['env', 'retroarch', ROM]],
         ['an emulator given a relative ROM', ['retroarch', 'game.z64']],
         ['an emulator with a ROM no plugin supports', ['retroarch', '/roms/other.z64']],
-    ])('SETTINGS-442: %s says nothing', (_, args) => {
+    ])('SETTINGS-532: %s says nothing', (_, args) => {
         expect(named(args)).toBeNull();
     });
 
-    it("SETTINGS-442: a game no loaded plugin supports says nothing, and a never-read program's name is not a way in", () => {
+    it("SETTINGS-532: a game no loaded plugin supports says nothing, and a never-read program's name is not a way in", () => {
         expect(named(['retroarch', ROM], [])).toBeNull();
         expect(named(['firefox', ROM])).toBeNull();
     });
 
-    it('SETTINGS-443: only the plugin and the platform hint are given, never the command line or a detail', () => {
+    it('SETTINGS-533: only the plugin and the platform hint are given, never the command line or a detail', () => {
         const found = named(['retroarch', ROM]);
         expect(Object.keys(found ?? {}).sort()).toEqual(['launcherHint', 'plugin']);
     });
 
-    it('SETTINGS-441: it opens no memory', () => {
+    it('SETTINGS-531: it opens no memory', () => {
         named(['retroarch', ROM]);
         expect(memoryOpened).toEqual([]);
     });
 
-    it('SETTINGS-442: the match is made with no process id (a platform may read settings by it)', () => {
+    it('SETTINGS-532: the match is made with no process id (a platform may read settings by it)', () => {
         const asked: Array<number | undefined> = [];
         const watching = {
             ...n64,

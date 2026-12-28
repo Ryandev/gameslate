@@ -1,5 +1,5 @@
 /*
- * A process whose program the system won't show (SETTINGS-440): under the installed service the
+ * A process whose program the system won't show (SETTINGS-530): under the installed service the
  * daemon runs in its own user namespace, where `exe`, `cwd`, `maps` and `environ` are refused.
  */
 
@@ -20,7 +20,7 @@ export function refusalCode(e: unknown): RefusalCode | null {
 
 let refusalSaid = false;
 /** One ordinary line for a run of the daemon (a debug line isn't shown by the installed service):
- * the code and nothing of the process, as every program is refused there (SETTINGS-444). */
+ * the code and nothing of the process, as every program is refused there (SETTINGS-534). */
 export function sayPathRefused(code: RefusalCode): void {
     if (refusalSaid) return;
     refusalSaid = true;
