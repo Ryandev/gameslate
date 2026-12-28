@@ -5,7 +5,8 @@ tools: Read, Bash, Grep, Glob
 ---
 
 You review **data licensing** in a GameSlate plugin repo. Read `.claude/rules/data-licensing.md`
-first; every finding cites it. The plugin is MIT and public: anything committed is published.
+first; every finding cites it. The plugin is public, under the licence in its
+`LICENSE`: anything committed is published.
 
 Look for, in code, catalogues, registry data (`plugin/registry/`), fixtures, tests, READMEs and
 comments alike:

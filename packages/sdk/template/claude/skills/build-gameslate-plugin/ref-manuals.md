@@ -280,6 +280,8 @@ Read when you write a walkthrough, a Ref manual or hint text.
   Why: Majora's Mask sent the maintainer to break ice "with bombs from West Clock Town" with only the
   bow under Needs and no step to buy a Bomb Bag; the same test then found 20 more
   (gameslate-shipofharkinian's `plugin/step-needs.test.ts`, 2026-12-27).
+  - Holding an item's slot isn't having any left: a step that uses bombs reads the count, not the bag.
+  - "Ticked by something later" needs proof that the later thing can't be reached without the item.
 - **For each step, ask who or what must already have happened for this person, door or fight to be
   there, and name the step that says so.** No item check sees it. Read the actor's create check and
   the room's story layers, or the part's script, and compare the step with the side quests, which

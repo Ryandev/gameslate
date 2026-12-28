@@ -5,8 +5,8 @@
   _(the maintainer, 2026-12-09)_
 - **MISSIONS-02** Chapters open and close (accordions). _(the maintainer, 2026-12-09)_
 - **MISSIONS-03** The next-step box is headed "Next", its title is the step itself, and a Hint
-  button opens the rest at "Only what I've found" only; at "Where to go next" and "Everything"
-  the rest is open at once (SPOILERS-54). _(the maintainer, 2026-12-09)_
+  button opens the rest at "Only what I've found"; at "Where to go next" a Show how button does
+  (SPOILERS-54, 77); at "Everything" the rest is open at once. _(the maintainer, 2026-12-09)_
 - **MISSIONS-04** There is no "You are here" label. _(the maintainer, 2026-12-09)_
 - **MISSIONS-05** A finished step or mission shows a tick and is struck through; a step still to
   do shows a solid ring (dashed means not tracked, and nothing else). A walkthrough's step is not

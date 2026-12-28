@@ -231,6 +231,7 @@ function pluginControl(
         log: line => console.error(line),
         gameFolders: () =>
             gameFolderRoots(os.homedir(), line => console.error(line), undefined, running),
+        runningFolders: running,
         refreshFolders: () => refreshKnownFolders(),
         ...hooks,
     });
