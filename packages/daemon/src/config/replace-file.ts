@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { currentOs } from '@gameslate/sources';
 import createDebug from 'debug';
 
 const debug = createDebug('gameslate:replace-file');
@@ -27,6 +28,9 @@ export class FileInUseError extends Error {
 export interface ReplaceIo {
     rename?: (from: string, to: string) => void;
     sleepMs?: (ms: number) => void;
+    /** whether this is Windows, the one OS where such a refusal means "in use for the moment";
+     * left out, the daemon's OS says (asked only when a refusal comes) */
+    windows?: boolean;
 }
 
 /* a synchronous wait that leaves the CPU idle; the callers are synchronous */
@@ -55,6 +59,8 @@ export function replaceFile(from: string, to: string, io: ReplaceIo = {}): void 
         } catch (error) {
             const code = codeOf(error);
             if (code === undefined || !IN_USE_CODES.has(code)) throw error;
+            /* elsewhere the same codes mean a real refusal (no right, a busy mount): as it was */
+            if (!(io.windows ?? currentOs().desktop.waitsForFileInUse)) throw error;
             const wait = REPLACE_WAITS_MS[attempt];
             if (wait === undefined) {
                 /* Reported: the words go to the page or the job's notes; the cause stays in the log */

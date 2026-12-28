@@ -1,9 +1,19 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type * as Sources from '@gameslate/sources';
 import { FsAssetStore } from '../assets/store.js';
 import { FileInUseError, REPLACE_WAITS_MS, replaceFile } from './replace-file.js';
+
+/* the daemon asks the current OS: Linux here, where there is none (a Mac, which GameSlate doesn't
+ * support) */
+vi.mock('@gameslate/sources', async importOriginal => {
+    const actual = await importOriginal<typeof Sources>();
+    return { ...actual, currentOs: () => actual.osFor(daemonOs.platform) };
+});
+
+const daemonOs = vi.hoisted<{ platform: 'linux' | 'win32' }>(() => ({ platform: 'linux' }));
 
 /* a synchronous wait stops the daemon's one thread, so the whole wait is kept short */
 const MAX_BLOCKED_MS = 200;
@@ -46,7 +56,11 @@ describe('replacing a file that is in use', () => {
         code => {
             const fake = busyFor(3, code);
             const time = clock();
-            replaceFile('a.tmp', 'a', { rename: fake.rename, sleepMs: time.sleepMs });
+            replaceFile('a.tmp', 'a', {
+                rename: fake.rename,
+                sleepMs: time.sleepMs,
+                windows: true,
+            });
             expect(fake.calls).toHaveLength(4);
             expect(time.waits).toEqual(REPLACE_WAITS_MS.slice(0, 3));
         },
@@ -60,7 +74,7 @@ describe('replacing a file that is in use', () => {
         const fake = busyFor(1);
         const first = REPLACE_WAITS_MS[0] ?? 0;
         const before = performance.now();
-        replaceFile('a.tmp', 'a', { rename: fake.rename });
+        replaceFile('a.tmp', 'a', { rename: fake.rename, windows: true });
         const waited = performance.now() - before;
         expect(fake.calls).toHaveLength(2);
         expect(waited).toBeGreaterThanOrEqual(first - 1);
@@ -72,7 +86,11 @@ describe('replacing a file that is in use', () => {
         const time = clock();
         let thrown: unknown;
         try {
-            replaceFile('a.tmp', 'a', { rename: fake.rename, sleepMs: time.sleepMs });
+            replaceFile('a.tmp', 'a', {
+                rename: fake.rename,
+                sleepMs: time.sleepMs,
+                windows: true,
+            });
         } catch (e) {
             thrown = e;
         }
@@ -103,11 +121,73 @@ describe('replacing a file that is in use', () => {
         }
     });
 
+    it.each(['EPERM', 'EACCES', 'EBUSY'])(
+        'ASSETS-66: off Windows, a %s refusal is a real one: no wait, and the original error',
+        code => {
+            const fake = busyFor(5, code);
+            const time = clock();
+            expect(() =>
+                replaceFile('a.tmp', 'a', {
+                    rename: fake.rename,
+                    sleepMs: time.sleepMs,
+                    windows: false,
+                }),
+            ).toThrow(new RegExp(`^${code}: operation refused`));
+            expect(fake.calls).toHaveLength(1);
+            expect(time.waits).toEqual([]);
+        },
+    );
+
+    /* one refused try on the OS the daemon is given; what was thrown, and the waits made */
+    function refusedOnce(platform: 'linux' | 'win32') {
+        daemonOs.platform = platform;
+        const fake = busyFor(1);
+        const time = clock();
+        try {
+            replaceFile('a.tmp', 'a', { rename: fake.rename, sleepMs: time.sleepMs });
+            return { thrown: undefined, waits: time.waits };
+        } catch (thrown) {
+            return { thrown, waits: time.waits };
+        } finally {
+            daemonOs.platform = 'linux';
+        }
+    }
+
+    it("ASSETS-66: with no flag given, on the daemon's Linux the refusal stands", () => {
+        const result = refusedOnce('linux');
+        expect(String(result.thrown)).toMatch(/EPERM/);
+        expect(result.waits).toEqual([]);
+    });
+
+    it("ASSETS-66: with no flag given, on the daemon's Windows the replace waits and goes through", () => {
+        const result = refusedOnce('win32');
+        expect(result.thrown).toBeUndefined();
+        expect(result.waits).toHaveLength(1);
+    });
+
+    it('ASSETS-62: a disk that is full is not tried again either', () => {
+        const fake = busyFor(5, 'ENOSPC');
+        const time = clock();
+        expect(() =>
+            replaceFile('a.tmp', 'a', {
+                rename: fake.rename,
+                sleepMs: time.sleepMs,
+                windows: true,
+            }),
+        ).toThrow(/ENOSPC/);
+        expect(fake.calls).toHaveLength(1);
+        expect(time.waits).toEqual([]);
+    });
+
     it('ASSETS-62: any other refusal is not tried again', () => {
         const fake = busyFor(5, 'ENOENT');
         const time = clock();
         expect(() =>
-            replaceFile('a.tmp', 'a', { rename: fake.rename, sleepMs: time.sleepMs }),
+            replaceFile('a.tmp', 'a', {
+                rename: fake.rename,
+                sleepMs: time.sleepMs,
+                windows: true,
+            }),
         ).toThrow(/ENOENT/);
         expect(fake.calls).toHaveLength(1);
         expect(time.waits).toEqual([]);
@@ -130,6 +210,7 @@ describe('the asset store replaces through it', () => {
                 fs.renameSync(from, to);
             },
             sleepMs: () => undefined,
+            windows: true,
         });
         store.writeAtomic('manifest.json', '{"a":1}\n');
         expect(store.readText('manifest.json')).toBe('{"a":1}\n');

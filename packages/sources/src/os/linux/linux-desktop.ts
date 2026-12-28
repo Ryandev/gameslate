@@ -10,6 +10,7 @@ export const linuxDesktop: OsDesktop = {
     platformName: 'linux',
     pageOpener: () => 'xdg-open',
     directAttach: true,
+    waitsForFileInUse: false,
     tray: false,
     uninstallsFromPage: false,
     installFolderOf: () => {

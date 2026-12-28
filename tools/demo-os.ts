@@ -53,6 +53,7 @@ const demoDesktop: OsDesktop = {
     platformName: process.platform,
     pageOpener: () => refuse('open a page'),
     directAttach: false,
+    waitsForFileInUse: false,
     tray: false,
     uninstallsFromPage: false,
     installFolderOf: () => refuse('find an installer'),

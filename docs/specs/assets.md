@@ -20,6 +20,9 @@ temporary file over it, once, with no retry.
   carry on meanwhile), so one replace waits at most a fifth of a second in all, and the wait really
   lasts the interval it is given. Making the callers wait without stopping GameSlate is a follow-up
   (#918).
+- **ASSETS-66** The wait is for Windows only. On any other system the same refusals mean a real
+  one (no right to the folder, say): the replace fails at once, as it did, with its own error and
+  not the words about Windows. (#918)
 - **ASSETS-62** A replace refused for any other reason (the file to move is missing, the disk is
   full) is not tried again and fails as it did, at once.
 - **ASSETS-63** The build's manifest files (`manifest.json` and the assets list) are written

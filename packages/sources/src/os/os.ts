@@ -146,6 +146,10 @@ export interface OsDesktop {
     /** whether the daemon scans for running games itself, by their command lines (NETCMD-16):
      * Linux's `/proc` only */
     directAttach: boolean;
+    /** whether a refusal to replace a file ("operation not permitted", "access denied", "busy")
+     * means it is open for the moment and free again soon (Windows, while a page is sent it);
+     * elsewhere it is a real refusal */
+    waitsForFileInUse: boolean;
     /** whether a tray icon can be shown (the tester's Windows build, TRAY-) */
     tray: boolean;
     /** whether the page can run GameSlate's uninstaller (Windows' Inno one, UNINSTALL-) */
