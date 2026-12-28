@@ -18,6 +18,7 @@
  */
 
 import { launchWebkit } from './demo-webkit.mjs';
+import { closeRouted } from './close-routed.mjs';
 import { checkMapTilt, unmeasured } from './ui-check-tilt.mjs';
 import { checkDoomPinTags } from './ui-check-doom-pins.mjs';
 import { checkMapTools } from './ui-check-map-tools.mjs';
@@ -165,7 +166,7 @@ async function checkGame(browser, game, demo) {
     await checkGameQuits(page, game, demo, expect);
 
     expect(game, errors.length === 0, `page errors: ${errors.join(' | ')}`);
-    await ctx.close();
+    await closeRouted(ctx);
 }
 
 /* Routes follow walkable ground (the extracted navigation graph), not a straight line through
