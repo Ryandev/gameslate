@@ -577,6 +577,29 @@ describe('SETTINGS-45, SETTINGS-141, SETTINGS-597, MAP-119: older maps and a fai
         );
     });
 
+    it('SETTINGS-670, 671, 672: a rebuild that ends with parts failed says so in the headline, tells the reason once, and ends in one full stop', async () => {
+        const maps = {
+            state: 'built',
+            at: '2026-12-01T00:00:00Z',
+            code: { state: 'current' },
+        } as const;
+        const reason = 'GameSlate could not save a file. Close other pages and try again.';
+        const failures = Array.from({ length: 20 }, (_, i) => ({
+            label: `part ${i}`,
+            error: reason,
+        }));
+        const r = await open({ maps }, failedJob({ built: 214, failed: 177, failures }));
+        const text = r.text();
+        expect(r.container.querySelector('.game-maps-headline')?.textContent).toBe(
+            'The last build ended with failures',
+        );
+        expect(text).not.toContain('Every map is built');
+        expect(text.split('Close other pages').length - 1).toBe(1);
+        expect(text).toContain('(stopped 20 parts, and 157 more)');
+        expect(text).toContain('The last build failed: ');
+        expect(text).not.toMatch(/\.\./);
+    });
+
     it('MAP-119: a failed build with a reason of its own shows that reason once, and its notes', async () => {
         const r = await open(
             { maps: { state: 'none' } },

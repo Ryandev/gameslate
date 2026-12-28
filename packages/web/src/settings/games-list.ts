@@ -91,6 +91,27 @@ export const buildsMaps = (game: PluginGame): boolean =>
     game.unoffered.length > 0 ||
     game.found != null;
 
+/** Whether the game's last build ended with failures: this session's job for it, or the build
+ * record's own word after a restart (SETTINGS-670). A cancelled build is not one. */
+function lastBuildEndedBadly(game: PluginGame, job: JobStatus | null): boolean {
+    if (job?.gameId === game.id && job.state !== 'running') {
+        return job.state === 'failed' || (job.state === 'done' && job.failed > 0);
+    }
+    return game.maps.state !== 'unknown' && game.maps.lastBuildFailed === true;
+}
+
+/** The headline of built maps, and what is true now under it (SETTINGS-45, SETTINGS-670). */
+function builtWords(
+    game: PluginGame,
+    job: JobStatus | null,
+): Pick<MapsHeadline, 'headline' | 'now'> {
+    if (mapsAreOlder(game.maps)) return { headline: 'Maps need rebuilding', now: null };
+    if (lastBuildEndedBadly(game, job)) {
+        return { headline: 'The last build ended with failures', now: null };
+    }
+    return { headline: 'Every map is built', now: 'Every map is already built.' };
+}
+
 /** How a game's maps are being made now, and the one button that follows (SETTINGS-376). */
 export function mapsHeadline(game: PluginGame, job: JobStatus | null): MapsHeadline {
     const folder = game.sources.find(s => !s.blocked)?.folder ?? null;
@@ -130,20 +151,10 @@ export function mapsHeadline(game: PluginGame, job: JobStatus | null): MapsHeadl
     switch (game.maps.state) {
         case 'built':
             /* other asset code built them: the page's note says so, and a rebuild is the fix (SETTINGS-45) */
-            if (mapsAreOlder(game.maps)) {
-                return {
-                    headline: 'Maps need rebuilding',
-                    button: 'Rebuild',
-                    folder,
-                    now: null,
-                    buttonWords: REBUILD_WORDS,
-                };
-            }
             return {
-                headline: 'Every map is built',
+                ...builtWords(game, job),
                 button: 'Rebuild',
                 folder,
-                now: 'Every map is already built.',
                 buttonWords: REBUILD_WORDS,
             };
         case 'none':

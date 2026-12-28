@@ -1,5 +1,10 @@
 import type { JobStatus, MapsBuilder, MapsBuilt } from '@gameslate/sdk';
-import { buildFailureWhy, failureAfterWhy } from '../banners/buildFailure.js';
+import {
+    buildFailureWhy,
+    failureAfterWhy,
+    failureLines,
+    failuresBeyondWhy,
+} from '../banners/buildFailure.js';
 import { olderMapsNote } from '../map/mapsCode.js';
 import type { PluginGame } from '../settings/games-list.js';
 import { jobSummary } from './PluginGameMaps.js';
@@ -31,7 +36,10 @@ function JobResult(props: { job: JobStatus }) {
             {job.error && job.state !== 'failed' && (
                 <p className="plugin-job-note is-error">{job.error}</p>
             )}
-            {[...job.notes, ...job.failures.map(f => `${f.label}: ${f.error}`)].map(note => (
+            {[
+                ...job.notes,
+                ...(job.state === 'failed' ? failuresBeyondWhy(job) : failureLines(job)),
+            ].map(note => (
                 <p key={note} className="plugin-job-note">
                     {note}
                 </p>
