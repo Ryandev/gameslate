@@ -1924,20 +1924,20 @@
         {
             "id": "shipofharkinian",
             "repo": "Ryandev/gameslate-shipofharkinian",
-            "version": "0.8.47",
-            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.47/shipofharkinian-0.8.47.zip",
-            "sha256": "512f9e9f953166d3b64b75afd81b0069e8a16ba411ae257448443988d087dd00",
+            "version": "0.8.48",
+            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.48/shipofharkinian-0.8.48.zip",
+            "sha256": "e2067b3bec69f35d0b1dd5fab1821ea540f88b1d3fae1721cde4ff3615d3d35a",
             "manifest": {
                 "id": "shipofharkinian",
                 "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
                 "author": "Ryandev",
-                "version": "0.8.47",
+                "version": "0.8.48",
                 "sdkApi": 5,
                 "minSdk": "0.49.0",
                 "games": [
                     {
                         "id": "ship-of-harkinian",
-                        "mapsSince": "0.8.44",
+                        "mapsSince": "0.8.48",
                         "title": "The Legend of Zelda: Ocarina of Time (Ship of Harkinian)",
                         "inputs": [
                             {
@@ -2132,7 +2132,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "62f8369e9264a8cdeb6ef72987859a031f7240a3d0ca0ab56dbeb4d2486113e6"
+                    "sha256": "2231a7c6c55597b0ff064bbe3f615132a683d12ad565ddfb4109c2f3d83b2963"
                 },
                 "wasm": [
                     {
@@ -2142,7 +2142,7 @@
                 ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "b67d32bc3e066846ad8ea33a4de3527c31b483d33008f63282a35b15533063ab"
+                    "sha256": "a5a61af2a5a52a00e818d365e2bea15541e707f21c752b851d38eb7557ca03b8"
                 }
             }
         },

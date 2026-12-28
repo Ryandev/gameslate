@@ -364,7 +364,7 @@ describe('MAP-520: the way back to following is the one a place opened from Miss
             showSpotlight: () => undefined,
             followNow: { current: false },
         };
-        openPlaceMap({ ...deps, wasFollowing: true }, 'cave', { placeId: 'a' });
+        openPlaceMap({ ...deps, wasFollowing: true }, 'cave', { cameFrom: { placeId: 'a' } });
         expect(seen[0]).toMatchObject({ locationId: 'cave', wasFollowing: true });
         openPlaceMap(deps, 'cave');
         expect(seen[1]).toMatchObject({ wasFollowing: false });

@@ -5,7 +5,8 @@ import { createN64Platform } from '@gameslate/sources/consoles';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
-import { platformsRunning } from './unreadable-programs.js';
+import { isUnreadableProgram, platformsRunning } from './unreadable-programs.js';
+import { isEmulatorName } from './windows-programs.js';
 
 /*
  * SETTINGS-530 to 535: under the installed service the system refuses `exe`, `cwd`, `maps` and
@@ -295,6 +296,9 @@ const EMULATOR_NAMES = [
     'gopher64',
     'mupen64plus',
     'rpcs3',
+    'rpcs3.AppImage',
+    'RPCS3.APPIMAGE',
+    'rpcs3-v0.0.34-17240-d5b1f54a_linux64.AppImage',
     'xenia.exe',
     'xenia_canary.exe',
 ];
@@ -317,5 +321,37 @@ describe('platformsRunning: an emulator is known by its base name on either sepa
         );
         guard(expected.length > 0, `a platform runs ${name}`);
         expect(platformsRunning(form, PLATFORMS).map(p => p.id)).toEqual(expected);
+    });
+});
+
+/* Names recorded on the gaming PC beside a running RPCS3 AppImage (#888): the wrappers an AppImage
+ * starts through, and names that only begin like RPCS3's. None is an emulator. */
+const NOT_EMULATOR_NAMES = [
+    'AppRun.wrapped',
+    'AppRun',
+    'rpcs3-something-else',
+    'rpcs3.AppImage.zsync',
+    'rpcs3-v0.0.34-17240-d5b1f54a_linux64.AppImage.sha256',
+    'myrpcs3.AppImage',
+];
+
+describe('an AppImage is an emulator by its name, and only by it (#888)', () => {
+    it.each(NOT_EMULATOR_NAMES)('SETTINGS-538: %s names no platform', name => {
+        expect(platformsRunning(`/tmp/.mount_x/${name}`, PLATFORMS)).toEqual([]);
+        expect(isUnreadableProgram(`/tmp/.mount_x/${name}`, PLATFORMS)).toBe(false);
+        expect(isEmulatorName(name)).toBe(false);
+    });
+
+    it.each(['rpcs3.AppImage', 'rpcs3-v0.0.34-17240-d5b1f54a_linux64.AppImage'])(
+        'SETTINGS-537: %s is RPCS3 to the notice, the plugin pin and the Windows list',
+        name => {
+            expect(platformsRunning(name, PLATFORMS).map(p => p.id)).toEqual(['ps3']);
+            expect(isUnreadableProgram(`/tmp/${name}`, PLATFORMS)).toBe(true);
+            expect(isEmulatorName(name)).toBe(true);
+        },
+    );
+
+    it('SETTINGS-539: the recorded emulator names and the non-emulator names share no row', () => {
+        expect(NOT_EMULATOR_NAMES.filter(n => EMULATOR_NAMES.includes(n))).toEqual([]);
     });
 });

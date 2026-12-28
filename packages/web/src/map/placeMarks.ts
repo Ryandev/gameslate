@@ -1,4 +1,9 @@
-import { pinStandsOn, placePinMarked, type MapLandmark } from '@gameslate/sdk';
+import {
+    effectiveLandmarkKind,
+    pinStandsOn,
+    placePinMarked,
+    type MapLandmark,
+} from '@gameslate/sdk';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import type { PlaceMarks } from './MapMarkers.js';
 
@@ -18,12 +23,16 @@ export const placeReached = (scope: SpoilerScope, placeId: string): boolean =>
 export const placeOpenable = (scope: SpoilerScope, placeId: string): boolean =>
     scope.level === 'all' || scope.visited.has(placeId) || scope.here === placeId;
 
-/** What the pins that open places mark: Next's step's place and the player's own place. */
-export function placeMarksOf(scope: SpoilerScope): PlaceMarks {
+/** What the pins that open places mark on the map of `shownId`: Next's step's place and the player's
+ * own place. Next's own way out leads to `shownId`: the ways out there only lead back from where Next
+ * sent the player, so none is marked (MAP-573); a pin of the Whole map, no way out, still is. */
+export function placeMarksOf(scope: SpoilerScope, shownId: string): PlaceMarks {
+    const wentThrough = scope.nextLeadsTo === shownId;
     return {
         reached: id => placeReached(scope, id),
         openable: id => placeOpenable(scope, id),
         next: (lm: MapLandmark) =>
+            !(wentThrough && effectiveLandmarkKind(lm) === 'exit') &&
             placePinMarked(lm, scope.nextGoal, id => placeReached(scope, id)),
         here: (lm: MapLandmark) => scope.here !== undefined && pinStandsOn(lm, scope.here),
     };
