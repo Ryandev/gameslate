@@ -199,6 +199,13 @@ async function mapDrawn(page) {
     return page.getByText('E1M1: OUTER PRISON').count();
 }
 
+/* the phone's rows, on an open page (its reels and its game too, where the engine is built) */
+async function phoneRows(phone) {
+    await checkPhone(phone);
+    if ((await mapDrawn(phone)) > 0) await checkPhoneMap(phone);
+    else expect(false, 'DEMO-13: at 390px the app did not draw the map');
+}
+
 const server = await serve();
 const siteBase = `http://127.0.0.1:${server.address().port}${SUBPATH}`;
 /* the demo, in its own folder (SITE-01) */
@@ -230,6 +237,8 @@ if (fs.existsSync(realIndex)) {
     );
 }
 const browser = await chromium.launch();
+/* the phone has a browser of its own: it runs beside the laptop's page */
+const phoneBrowser = await chromium.launch();
 try {
     const seen = { requests: [], errors: [] };
     /* DEMO-32, DEMO-34, DEMO-37, MAP-45: on a slowed network, in a page of its own; the islands
@@ -242,6 +251,13 @@ try {
         if (failures.length > before) await dumpPage(slow, 'islands');
         await slow.close();
     }
+    /* started now and read at the end: laptop and phone each wait minutes for the same co-op reel
+     * to come round (DEMO-39), so they wait together. What it throws is kept until then */
+    const phone = await openAt(phoneBrowser, base, { width: 390, height: 844 }, seen);
+    const phoneThrew = phoneRows(phone).then(
+        () => null,
+        e => ({ error: e }),
+    );
     const wide = await openAt(browser, base, { width: 1440, height: 900 }, seen);
     /* DEMO-28: the note is above the game (the header is drawn once the page has read its data) */
     await wide
@@ -400,10 +416,9 @@ try {
     /* DEMO-13 */
     expect(bezel === '6px', `DEMO-13: at 820px the device has the wide frame (padding ${bezel})`);
     await portrait.close();
-    const phone = await openAt(browser, base, { width: 390, height: 844 }, seen);
-    await checkPhone(phone);
-    if ((await mapDrawn(phone)) > 0) await checkPhoneMap(phone);
-    else expect(false, 'DEMO-13: at 390px the app did not draw the map');
+    lastPage = phone;
+    const threw = await phoneThrew;
+    if (threw) throw threw.error;
     const foreign = [...new Set(seen.requests.map(u => new URL(u)))]
         .filter(u => !['data:', 'blob:'].includes(u.protocol) && u.origin !== new URL(base).origin)
         .map(u => u.origin);
@@ -424,6 +439,7 @@ try {
         );
     }
     await browser.close();
+    await phoneBrowser.close();
     server.close();
 }
 if (failures.length > 0) {

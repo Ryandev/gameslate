@@ -15,7 +15,7 @@ interface Job {
     steps: { name?: string; run?: string; with?: Record<string, unknown> }[];
 }
 
-const { jobs }: { jobs: Record<string, Job> } = parse(
+const { jobs, concurrency }: { jobs: Record<string, Job>; concurrency: unknown } = parse(
     fs.readFileSync(path.resolve(import.meta.dirname, '../.github/workflows/ci.yml'), 'utf8'),
 );
 const job = (name: string): Job => {
@@ -51,6 +51,16 @@ describe('build-and-test, the last job of CI', () => {
 
     it('fails when it was told of no part', () => {
         expect(exitFor({})).toBe(1);
+    });
+});
+
+describe('a newer push', () => {
+    it("stops the older run of its own pull request, and never one of main's", () => {
+        /* main's runs have no pull request number: each is alone in a group named by its run */
+        expect(concurrency).toEqual({
+            group: 'ci-${{ github.event.pull_request.number || github.run_id }}',
+            'cancel-in-progress': "${{ github.event_name == 'pull_request' }}",
+        });
     });
 });
 

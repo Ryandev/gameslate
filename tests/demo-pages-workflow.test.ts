@@ -14,6 +14,10 @@ const MAIN_ONLY = "github.ref == 'refs/heads/main'";
 const MAIN_OR_MANUAL =
     "github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'";
 
+/* the text the page is not made from: a pull request that changes nothing else skips the run */
+const TEXT = ['docs/**', '.claude/**', 'AGENTS.md', 'CLAUDE.md', 'PRINCIPLES.md', 'README.md'];
+const ON_PULL_REQUEST = { branches: ['main'], 'paths-ignore': TEXT };
+
 interface Job {
     if?: string;
     permissions?: unknown;
@@ -74,8 +78,8 @@ function problems(source: string): string[] {
     for (const [name, job] of Object.entries(jobs)) found.push(...jobProblems(name, job));
     if (/\bsecrets\b/.test(source)) found.push('names a secret');
     if (/pull_request_target/.test(source)) found.push('names pull_request_target');
-    if (JSON.stringify(on?.pull_request && Object.keys(on.pull_request)) !== '["branches"]') {
-        found.push('pull_request is not main only with no paths filter');
+    if (JSON.stringify(on?.pull_request) !== JSON.stringify(ON_PULL_REQUEST)) {
+        found.push('pull_request is not main only, skipped for the text named here alone');
     }
     return found;
 }
@@ -194,7 +198,10 @@ describe('the demo page workflow', () => {
 
     it("DEMO-11: a run from another branch has a concurrency group of its own, and main's deploys wait, never cancel", () => {
         const wf = parse(text) as Workflow;
-        expect(wf.concurrency?.['cancel-in-progress']).toBe(false);
+        /* true on a pull request alone, whose newer push replaces the older one's run */
+        expect(wf.concurrency?.['cancel-in-progress']).toBe(
+            "${{ github.event_name == 'pull_request' }}",
+        );
         const group = String(wf.concurrency?.group);
         /* evaluated as GitHub would: main gets 'pages', any other ref its own */
         expect(group).toContain("github.ref == 'refs/heads/main' && 'pages'");
@@ -310,10 +317,7 @@ describe('the demo page workflow', () => {
     it('DEMO-49: a pull request builds and checks the page and deploys nothing, with a read-only token and no secret', () => {
         expect(problems(text)).toEqual([]);
         const wf = parse(text) as Workflow;
-        const on = wf.on as Record<string, { branches?: string[]; paths?: string[] }>;
-        expect(on.pull_request?.branches).toEqual(['main']);
-        /* no paths filter: every pull request runs it, as what the page depends on is most of the repo */
-        expect(on.pull_request?.paths).toBeUndefined();
+        expect(wf.on).toMatchObject({ pull_request: ON_PULL_REQUEST });
         expect(text).not.toMatch(/pull_request_target|workflow_run/);
         for (const name of ['engine', 'plugin', 'build', 'check']) {
             expect(wf.jobs?.[name]?.if).toContain("github.event_name == 'pull_request'");
@@ -335,6 +339,23 @@ describe('the demo page workflow', () => {
         );
         expect(deploys).not.toBe(text);
         expect(problems(deploys).length).toBeGreaterThan(0);
+    });
+
+    it('DEMO-49: the text a pull request may change without the run is gone before the page is built and checked, so a page that reads it fails', () => {
+        const wf = parse(text) as Workflow;
+        const gone = `rm -rf ${TEXT.map(name => name.replace('/**', '')).join(' ')}`;
+        for (const job of ['build', 'check']) {
+            const runs = (wf.jobs?.[job]?.steps ?? []).map(step => step.run ?? '');
+            expect(runs.indexOf(gone), job).toBe(1);
+            /* only the checkout is before it */
+            expect(wf.jobs?.[job]?.steps?.[0]?.uses).toMatch(/^actions\/checkout@/);
+        }
+    });
+
+    it('DEMO-49: a wider list of text is found', () => {
+        const wider = text.replace("['docs/**', ", "['docs/**', '**/*.md', ");
+        expect(wider).not.toBe(text);
+        expect(problems(wider).length).toBeGreaterThan(0);
     });
 
     it('DEMO-23: pull-request CI builds no engine, which the spec says (the page check of the live line is held in pages.yml only)', () => {

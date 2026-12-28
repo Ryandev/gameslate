@@ -10,11 +10,19 @@ on:
 permissions:
   contents: read
 
-# The parts run side by side, each on a machine of its own that installs for itself: an install takes
-# seconds, so no dependency cache, which a job that runs third-party code could write. The last job,
+# a newer push to a pull request stops the older push's run; a push to main has a group of its own,
+# so each commit there keeps its run
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The parts run side by side, few and of like length: GitHub runs a limited number of jobs at once,
+# so each more makes other pull requests wait. Each installs for itself: that takes seconds, so no
+# dependency cache, which a job that runs third-party code could write. The last job,
 # `build-and-test`, passes only when every part did.
 jobs:
-  static-checks:
+  # everything but the unit tests: the static checks, then the built pages in real browsers
+  checks:
     runs-on: ubuntu-latest
     # the identity step looks up a pushed commit's pull request (IDENT-97): read access to pulls, no more
     permissions:
@@ -114,30 +122,6 @@ jobs:
         working-directory: gameslate
         run: yarn format:check
 
-  # the built demo page and front page, in real browsers
-  page-checks:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout gameslate
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: gameslate
-          # the job's token stays out of .git/config, where any install script could read it
-          persist-credentials: false
-          # the whole history: the ui-checks step compares the pull request with its base
-          fetch-depth: 0
-
-      - name: Setup Node.js 24 & Corepack (Yarn 4)
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-
-      - name: Enable Corepack & install dependencies
-        working-directory: gameslate
-        run: |
-          corepack enable
-          yarn install --immutable
-
       - name: Build web SPA & daemon bundle
         working-directory: gameslate
         run: yarn build
@@ -178,7 +162,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout gameslate
@@ -378,7 +362,7 @@ jobs:
   # job whose `needs` failed is otherwise skipped, and GitHub takes a skipped check for a passed one
   build-and-test:
     if: ${{ always() }}
-    needs: [static-checks, page-checks, vitest, windows, windows-launcher]
+    needs: [checks, vitest, windows, windows-launcher]
     runs-on: ubuntu-latest
     permissions: {}
     steps:
