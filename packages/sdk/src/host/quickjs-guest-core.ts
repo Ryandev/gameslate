@@ -240,6 +240,11 @@ export class QuickJsGuest {
         return this.disabled !== null;
     }
 
+    /** the kind of limit that switched it off, or null while it runs */
+    get switchedOffBy(): PluginFaultKind | null {
+        return this.disabled === null ? null : this.disabledKind;
+    }
+
     dispose(): void {
         if (this.corrupted) {
             /* never freed (see `corrupted`); kept referenced so the library's finaliser doesn't

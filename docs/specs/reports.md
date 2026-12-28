@@ -303,6 +303,29 @@ Beside REPORTS-25, from its security review (#137):
   no wrapper (the player's Steam launch option does), so "introduced" is the strictest check there
   is, on a socket already owner-only (0600 in a 0700 folder). The hello's pid is the wrapper's own
   word, so this stops a stray connection, not a same-user process that lies.
+- **REPORTS-53** A game whose plugin the sandbox switched off (it broke a limit: a poll that stalled
+  past its time, too much memory, stack or game memory read) is read again without being relaunched.
+  The reader closes the dead session and opens a new one on the game it still holds, at its first
+  poll once the plugin may restart, and the line goes with the next state (REPORTS-25). All five
+  readers do so the same way (`sessionOn`): the launch wrapper, the direct attach, the emulator and
+  program readers on Windows, and RetroArch's network commands. The session itself says it is
+  dead (`switchedOff`), never a message read for its words, so a read that merely failed keeps its
+  session. _(2026-12-28: twice on the gaming PC a stalled poll under load froze the page until the
+  game was relaunched)_
+- **REPORTS-54** Until the plugin may restart, its reader opens, reads, logs and records nothing,
+  and never says the game stopped: the line stays up, and a daemon that restarts meanwhile is told of it
+  again. A game that exits meanwhile stops as usual. A plugin switched off as its first session
+  started is not opened again at every tick of the wrapper either.
+- **REPORTS-55** When a plugin may restart depends on what it broke. A **stall** restarts at once;
+  each further one within the hour waits from the last restart 30 seconds, then twice as long each
+  time, up to 15 minutes. **Any other limit** gets 3 restarts an hour, as before, and stalls don't
+  use those up. **Why:** the time budget (250 ms a call) is kept on a clock, not on the plugin's
+  own CPU time, so a busy PC alone can break it, and 3 an hour for everything could cost a player up to an
+  hour of reading. Now a stall costs 15 minutes at the very worst, and nothing after a spell of
+  good reads longer than its wait. A plugin that always stalls is run at most 8 times in any hour
+  (it was 3), so it still holds the daemon up only rarely; a busy PC can't make a plugin use too much
+  memory, so those limits keep the hard stop. _(decided by the lead's agent, 2026-12-28; not the
+  maintainer's ruling)_
 - **REPORTS-42** Settling the row into view (REPORTS-25) scrolls to it again whenever it is off
   screen, whether or not its top moved since the last frame: a scroll cut short while the page
   below was not laid out leaves the row off screen and still, and the page then grows below it

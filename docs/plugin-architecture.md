@@ -789,7 +789,8 @@ The boundary is made real inside this repo first, then repos are split:
    (`packages/daemon/src/sandbox.ts`): 32 MB cap (the real plugins use about 3.5 MB), 250 ms per
    call, 16 MB per read, and its only capabilities are memory reads on games the core attached
    to. States, views and the plugin's description are validated before use. A plugin that runs
-   out of memory, is interrupted or overruns its budget is switched off until restart. The real
+   out of memory, is interrupted or overruns its budget is switched off, and gets a fresh runtime
+   when it may restart (REPORTS-53 to 55). The real
    bundles decode identically to native (`tests/sandbox-plugins.test.ts`). Two gaps remain:
    - Calls run on the daemon's thread, not a worker (a poll is well under 1 ms). A crafted
      allocation pattern can stall the daemon for about 4 s before the cap stops it, once per

@@ -83,8 +83,8 @@ export class WrapperProblems {
     private readonly seen = new Set<string>();
     private readonly pending: IpcMessage[] = [];
     private send: ((message: IpcMessage) => boolean) | null = null;
-    /* told the daemon the reads stopped, and no state was read since */
-    private stopTold = false;
+    /* the failed read the daemon was told of, while no state was read since */
+    private stopped: Extract<IpcMessage, { type: 'bridge:reading-stopped' }> | null = null;
 
     /** `said` is the plugin's error's own words, sent beside the record, plain, for the PC's page
      * alone (REPORTS-26): the first a record was made with. */
@@ -99,21 +99,22 @@ export class WrapperProblems {
 
     /** The plugin's `poll` failed: the daemon says its game's reading stopped (REPORTS-25). */
     readingFailed(record: ProblemRecord): void {
-        if (this.stopTold) return;
-        this.stopTold = true;
-        this.pending.push({ type: 'bridge:reading-stopped', record });
+        if (this.stopped) return;
+        this.stopped = { type: 'bridge:reading-stopped', record };
+        this.pending.push(this.stopped);
         this.flush();
     }
 
     /** The next failed read is told again: a state was read and sent, or the game's session ended. */
     tellAgain(): void {
-        this.stopTold = false;
+        this.stopped = null;
     }
 
-    /** A connection to the daemon: a restarted daemon has no line up, so a failed read is told
-     * again, and what queued while it was away goes now. */
+    /** A connection to the daemon: a restarted daemon has no line up, so the failed read is told
+     * again (a plugin waiting for its restart fails no more reads: REPORTS-54), and what queued
+     * while it was away goes now. */
     relinked(): void {
-        this.tellAgain();
+        if (this.stopped && !this.pending.includes(this.stopped)) this.pending.push(this.stopped);
         this.flush();
     }
 
@@ -336,6 +337,24 @@ export class WrappedGame {
         if (this.link.send(found.message)) this.unsupportedSaid = found.detail;
     }
 
+    /* Whether a game found may be opened now. */
+    private mayOpen(plugin: PinnedSource): boolean {
+        /* blocked: named to the player, never opened (SETTINGS-74, 75) */
+        if (this.gate.refused(plugin.gameId)) {
+            const detail = notReadNotice(
+                this.gate.titleOf(plugin.gameId),
+                this.gate.problem?.() ?? null,
+            );
+            if (detail !== this.lastBlockedNotice)
+                this.link.send({ type: 'bridge:unsupported', detail });
+            this.lastBlockedNotice = detail;
+            return false;
+        }
+        this.lastBlockedNotice = null;
+        /* its plugin was switched off as it started: not opened again until it may restart */
+        return (plugin.switchedOff?.()?.retryInMs ?? 0) === 0;
+    }
+
     /* The walk itself: true once a game is opened; a game found but not read goes to `unsupported` */
     private scanWalk(
         rootPid: number,
@@ -365,18 +384,7 @@ export class WrappedGame {
             if (unsupportedDetail) unsupported(unsupportedDetail, unsupportedVersion);
             else if (!plugin) this.unclaimed.check(pid);
             if (!plugin) continue;
-            /* blocked: named to the player, never opened (SETTINGS-74, 75) */
-            if (this.gate.refused(plugin.gameId)) {
-                const detail = notReadNotice(
-                    this.gate.titleOf(plugin.gameId),
-                    this.gate.problem?.() ?? null,
-                );
-                if (detail !== this.lastBlockedNotice)
-                    this.link.send({ type: 'bridge:unsupported', detail });
-                this.lastBlockedNotice = detail;
-                continue;
-            }
-            this.lastBlockedNotice = null;
+            if (!this.mayOpen(plugin)) continue;
             const reader = processesOf(currentOs()).openMemory(pid, peExePath);
             if ('refused' in reader) continue;
             const created = this.open(plugin, reader, emulated);

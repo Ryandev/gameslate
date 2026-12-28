@@ -18,6 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { readerDaemon } from '../testing/consent.js';
+import { switchedOffSource } from '../testing/switched-off-source.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
 import { daemonLoop } from '../loop-watch.js';
@@ -255,6 +256,27 @@ describe('the process reader', () => {
             [40, true],
             [41, false],
         ]);
+    });
+
+    it('REPORTS-53, 54: a plugin switched off is read again once it may restart, on the open emulator, the game never said to have stopped', () => {
+        const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
+        const { access, opened } = emulatorsOf([RETROARCH]);
+        const off = switchedOffSource(pluginPolling([]), state('a'));
+        const { daemon, tick, log } = attachWith(platform, access, off.plugin);
+        tick();
+        tick();
+        off.switchOff(60_000);
+        const said = log.mock.calls.length;
+        for (let i = 0; i < 5; i++) tick();
+        expect(daemon.ingestGameState).toHaveBeenCalledTimes(1);
+        expect(off.counts).toEqual({ opened: 1, closed: 0, polled: 1 });
+        off.allow();
+        tick();
+        expect(daemon.ingestGameState).toHaveBeenCalledTimes(2);
+        expect(off.counts).toEqual({ opened: 2, closed: 1, polled: 2 });
+        expect(daemon.ingestGameStopped).not.toHaveBeenCalled();
+        expect(opened.map(e => e.closed)).toEqual([false]);
+        expect(log).toHaveBeenCalledTimes(said);
     });
 
     it('WINMEM-05: an emulator not running the named disc is quiet, even past the 60 s search', () => {

@@ -4,6 +4,7 @@ import {
     processesOf,
     processMemoryOf,
     RamNotFoundError,
+    sessionOn,
     type ConsoleImage,
     type ConsoleMemory,
     type Os,
@@ -234,7 +235,7 @@ export class ProcessAttach {
         if (!memory) return null;
         /* no answer is asked of these readers yet: they read nothing (SETTINGS-120) */
         if (!this.daemon.readerMayRead(plugin.gameId)) return null;
-        const session = plugin.createSession(memory);
+        const session = sessionOn(plugin, memory);
         if (!session) return null;
         this.streamingNow = { plugin, session, emulator, exeName: entry.exeName, failures: 0 };
         this.closeOpened(new Set([entry.pid]));

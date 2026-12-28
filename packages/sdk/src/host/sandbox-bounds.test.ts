@@ -2,7 +2,8 @@ import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Bytes, STATE_LIMITS } from '../index.js';
 import type { GameMemory } from '../plugin/index.js';
-import { commandLineForGuest, loadQuickJs, PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
+import { commandLineForGuest } from './guest-command-line.js';
+import { loadQuickJs, PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
 import { stillClock } from './testing/still-clock.js';
 
 /*

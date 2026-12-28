@@ -131,6 +131,38 @@ export function openGameSession(plugin: GamePlugin, reader: MemoryReader): Plugi
     return startSession(plugin, reader, () => gameMemoryOf(reader, []));
 }
 
+/**
+ * The plugin's session on `memory`, for every reader the core has (REPORTS-53, 54). When the
+ * sandbox switches the plugin off, the dead session is closed and a new one opened on the same
+ * memory, at the first poll a fresh runtime is allowed; until then a poll has no state and does
+ * nothing. The reader sees one session throughout, so its game is never said to have stopped.
+ */
+export function sessionOn(plugin: GamePlugin, memory: GameMemory): PluginSession | null {
+    let session = plugin.createSession(memory);
+    if (!session) return null;
+    const live = (): PluginSession | null => {
+        /* no session: the last try to open one again failed */
+        const off = session ? session.switchedOff?.() : plugin.switchedOff?.();
+        if (session && !off) return session;
+        if (off && off.retryInMs > 0) return null;
+        const ended = session;
+        session = null;
+        ended?.close();
+        try {
+            memory.refreshMappings();
+        } catch {
+            /* Recovered: the mappings of the last refresh stay; the plugin starts on those, or
+             * declines and is asked again at the next poll. */
+        }
+        session = plugin.createSession(memory);
+        return session;
+    };
+    return {
+        poll: () => live()?.poll() ?? null,
+        close: () => session?.close(),
+    };
+}
+
 function startSession(
     plugin: GamePlugin,
     reader: MemoryReader,
@@ -139,7 +171,7 @@ function startSession(
     let session: PluginSession | null = null;
     try {
         const memory = memoryOf();
-        session = memory ? plugin.createSession(memory) : null;
+        session = memory ? sessionOn(plugin, memory) : null;
     } finally {
         if (!session) reader.close();
     }
