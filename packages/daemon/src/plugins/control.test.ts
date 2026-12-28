@@ -1302,7 +1302,6 @@ describe('PluginControl jobs', () => {
             loaded: loaded(),
             fileGrants: grantsFor(path.join(home, '.config'), loaded()),
             downloads: noDownloads,
-            settings: new PluginSettings(path.join(home, '.config')),
             blocks: new ReadingBlocks(path.join(home, '.config'), () => {}),
             reading: () => ({ records: [], activeGame: null }),
             coreVersion: '2.0.0',

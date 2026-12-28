@@ -15,7 +15,7 @@ import type { PinnedSource } from '../config/build-pins.js';
 import { downloadInputs, type DownloadCache } from '../assets/downloads.js';
 import { mapsShown, readMapsBuilt } from '../assets/build-record.js';
 import type { AssetJob, JobEvent } from '../assets/job.js';
-import { hasMaps } from '../assets/job-format.js';
+import { announcesAssets, hasMaps } from '../assets/job-format.js';
 import { applyJobEvent, endStatus, jobFailureWords } from './job-status.js';
 import { startAssetJob } from '../assets/job-worker.js';
 import type { ActiveJob } from './active-job.js';
@@ -516,10 +516,8 @@ export class PluginControl {
 
     private onEvent(status: JobStatus, e: JobEvent): void {
         applyJobEvent(status, e);
-        /* a place's map or a part's pictures are in the index now: screens draw them while the
-         * rest build (MAP-52, MAP-140) */
-        if (e.kind === 'built' && e.locations.length + e.entries > 0)
-            this.opts.onAssetsUpdated(status.gameId);
+        /* a part's maps or pictures are in the index now: screens draw them (MAP-52, MAP-140) */
+        if (announcesAssets(e)) this.opts.onAssetsUpdated(status.gameId);
     }
 
     ownerOf(gameId: string): PluginManifest | undefined {

@@ -3,6 +3,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import type { JobEvent } from './job.js';
 import { ASSETS_MANIFEST, MANIFEST } from './writer.js';
 
 type ImageFormat = 'png' | 'webp';
@@ -89,4 +90,10 @@ export function builtEvent(
         locations: index.locations,
         entries: index.entries.length,
     };
+}
+
+/** Whether an event says a part put pictures or places in the index, so screens can draw them while
+ * the rest build (MAP-52, MAP-140). */
+export function announcesAssets(e: JobEvent): boolean {
+    return e.kind === 'built' && e.locations.length + e.entries > 0;
 }
