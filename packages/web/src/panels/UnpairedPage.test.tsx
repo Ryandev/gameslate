@@ -113,7 +113,7 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         expect(pc.calls).toEqual(['GET /api/pairing']);
     });
 
-    it('SETTINGS-690: the steps say a re-added icon is a new device and that Factory reset on the PC itself is the way when the main device is lost', async () => {
+    it('SETTINGS-700: the steps say a re-added icon is a new device and that Factory reset on the PC itself is the way when the main device is lost', async () => {
         stubPc(() => UNPAIRED);
         const r = door();
         await settle();

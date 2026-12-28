@@ -2426,7 +2426,7 @@ blocks are on the game's permissions page, the build is on the game's page under
   the same value the front page's Spoilers row shows.
 - **SETTINGS-662** A game that already has its own level keeps it when the starting level is changed with no game
   playing, and so do its reveals; only games not yet chosen for start at the new one.
-- **SETTINGS-690** The page an unpaired device is shown (PAIRING-72), with a main device existing, says in its steps
+- **SETTINGS-700** The page an unpaired device is shown (PAIRING-72), with a main device existing, says in its steps
   that a Home Screen icon deleted and added again is a new device that isn't paired, and what works when the main device
   was the lost one: "Factory reset" on the PC itself (open http://localhost:<port>/, Settings), after which the next
   device to open GameSlate becomes the main device. "Share with another device" needs a main device, so that step alone
