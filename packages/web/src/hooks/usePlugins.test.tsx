@@ -179,7 +179,7 @@ describe('usePlugins', () => {
         });
     });
 
-    it('SETTINGS-292, 415: a files answer for a game carries the game’s id, and one for the plugin alone carries none', async () => {
+    it('SETTINGS-292, 426: a files answer for a game carries the game’s id, and one for the plugin alone carries none', async () => {
         const grants = [{ folder: '~/Games/x', pattern: '*.wad' }];
         const calls = stubFetch({ '/api/plugins': { status: 200, body: empty } });
         const { api } = await mount(true);

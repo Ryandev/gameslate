@@ -14,7 +14,7 @@
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openSettingsPage } from './ui-check-nav.mjs';
+import { openSettingsHome } from './ui-check-nav.mjs';
 /* the stubs are made through the page's own schemas, so a schema change fails here, by name,
  * rather than as a card that never draws (Node strips the file's types) */
 import {
@@ -110,7 +110,9 @@ async function checkInWindow(browser, { win, url, label, engine, expect }) {
         const { posts, release } = await stubUninstall(page);
         await page.goto(url);
         await page.waitForSelector('[data-panel-tab]');
-        const card = await openSettingsPage(page, 'uninstall');
+        await openSettingsHome(page);
+        /* Uninstall is a Danger zone row on Settings' list, no page of its own (SETTINGS-420) */
+        const card = page.locator('.settings-page');
         /* the page shows the card alone, so it may not overflow: make it scroll, and scroll it a
          * little, so the cover is measured on a scrolled page (where a cover placed in the page's
          * flow would show) */
@@ -121,9 +123,9 @@ async function checkInWindow(browser, { win, url, label, engine, expect }) {
             scroller.append(room);
             scroller.scrollTop = 40;
         });
-        await card.getByRole('button', { name: 'Uninstall GameSlate…' }).click();
+        await card.getByRole('button', { name: 'Uninstall GameSlate', exact: true }).click();
         await card
-            .getByRole('alertdialog', { name: 'Uninstall GameSlate' })
+            .getByRole('dialog', { name: 'Uninstall GameSlate from this computer?' })
             .getByRole('button', { name: 'Uninstall', exact: true })
             .click();
         const cover = page.locator('.uninstall-cover');

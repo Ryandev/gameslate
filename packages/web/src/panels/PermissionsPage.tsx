@@ -176,7 +176,7 @@ function RemoveButton(props: { game: GamePermissions; api: PermissionsApi }) {
     );
 }
 
-/** What the question about a plugin's files shows, and how its yes is sent (SETTINGS-415). */
+/** What the question about a plugin's files shows, and how its yes is sent (SETTINGS-426). */
 export interface FilesAgain {
     lines: readonly FileLine[];
     grants: readonly FileGrant[];
@@ -186,7 +186,7 @@ export interface FilesAgain {
 }
 
 /* Remove left this game to agree to its plugin's files again: no map is built until it does, and
- * this is where the player is asked (SETTINGS-276, 415) */
+ * this is where the player is asked (SETTINGS-276, 426) */
 function FilesAgainAsk(props: { game: GamePermissions; files: FilesAgain }) {
     const [away, setAway] = useState(false);
     const { game, files } = props;

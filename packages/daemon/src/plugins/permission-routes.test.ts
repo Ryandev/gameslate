@@ -301,7 +301,7 @@ describe('the Permissions routes', () => {
         expect(control.filesProblem(manifest, 'g2')).toMatch(/files/);
     });
 
-    it('SETTINGS-415: the paired listing says, for each game, that it must agree to the files again: left by its Remove, cleared by its own files answer, and no sibling’s', async () => {
+    it('SETTINGS-426: the paired listing says, for each game, that it must agree to the files again: left by its Remove, cleared by its own files answer, and no sibling’s', async () => {
         const { control } = rig('desk', true);
         await served(control, async call => {
             const filesAgain = async () =>

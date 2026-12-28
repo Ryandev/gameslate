@@ -1796,7 +1796,7 @@ the Games page's link from "A game" to its permissions waits for that page to la
   last read failed the switches shown are unusable (they may not be the PC's now), and before the
   first answer the page says it is reading. On a Blocked game the live switch's line says nothing
   is followed while it is blocked.
-- **SETTINGS-415** After Remove, a game with maps must agree to its plugin's files again before a map
+- **SETTINGS-426** After Remove, a game with maps must agree to its plugin's files again before a map
   is built (SETTINGS-276, 292). Each game in the paired `GET /api/permissions` carries `filesAgain`
   (the PC's own mark, exact: true only while it holds that game's mark, false after its own files
   answer, never another game's; `GET /api/plugins` gains nothing, SETTINGS-257). A paired screen's
@@ -1836,3 +1836,46 @@ mock-up on 2026-12-25; the ticket wins where the two differ.
   that fails answers 500 in fixed words with no path. _(For the lead's security review: a new route, read-only.)_
 - **SETTINGS-414** The page reads the PC's answer once, through its schema, and says when it
   couldn't ("The PC's storage couldn't be read."), never a size it made up.
+
+## Settings: the Danger zone's rows and their popups (#546)
+
+The Danger zone is the last group on Settings' list. Its rows are buttons that open a popup, never
+links to a page (so no `#settings/…` address and no breadcrumbs). Uninstall is one of them and is
+no longer a page. _(Restart GameSlate is in the ticket's table but is **not built**: SETTINGS-421.)_
+
+- **SETTINGS-415** `SettingsPopup` has two more shapes. A **notice** (`kind: 'notice'`) says one
+  short thing, with no Goes and Stays and no confirm button, and one button, **Close**, which has
+  the focus first; every other rule of SETTINGS-160 to 162 holds. A popup may also carry **extra
+  content** between what it says and its buttons (a tickbox, a line of explanation); Tab stays
+  inside the popup over it, as for any control (SETTINGS-161).
+- **SETTINGS-420** The last group on Settings' list is **Danger zone**, marked red. Its rows are
+  buttons (`aria-haspopup="dialog"`), not links: tapping one opens a popup and changes neither the
+  address nor the page. Uninstall is not a page of Settings: there is no `#settings/uninstall` (an
+  old address reads as the list), and About doesn't carry it.
+- **SETTINGS-421** **Restart GameSlate is not built.** GameSlate on Linux has no way to start
+  itself again (exit 75 is the Windows launcher's convention, not a daemon feature), so the
+  Danger zone shows no Restart row and no Restart button. It is built when a restart exists on
+  every OS GameSlate runs on.
+- **SETTINGS-422** **Factory reset** is a row only where this device may reset (the main device or
+  the PC: PAIRING-60); anywhere else the row isn't drawn. Its popup says what goes ("Every device
+  is removed, the main one too. The next device to open GameSlate becomes the main device.", as
+  PAIRING-18 and 62 say) and what stays ("Your maps, notes, plugins and permissions. Your games and
+  saves are never touched."), then asks with **Factory reset** (a red outline) and **Cancel**,
+  which has the focus. The popup is the only confirmation: its button resets; Cancel and Escape
+  do nothing. The button on the main device's page (PAIRING-18) stays.
+- **SETTINGS-423** **Uninstall GameSlate**, on the PC's own browser with the installer's
+  GameSlate: its popup asks "Uninstall GameSlate from this computer?", says what goes (the
+  folder, the tray icon, the Start menu entry and the desktop icon, its entry in Windows' Apps
+  list, the certificates when it has them) and what stays, and carries **Keep my GameSlate
+  data**, ticked by default, saying what the choice means. It shows **no size** (Storage,
+  SETTINGS-410 to 414, says how much space there is). Its buttons are **Uninstall** and
+  **Cancel**; Uninstall sends the one POST of UNINSTALL-04 and 05 with the choice and covers the
+  page as UNINSTALL-08 says. The popup is the only confirmation.
+- **SETTINGS-424** Anywhere else the row opens a **notice** with nothing to tap but Close: another
+  device, or the PC's own browser on its network name, is told to do it on the PC itself
+  (Settings → Danger zone → Uninstall GameSlate); an unpacked folder is told how to remove it; a
+  computer where uninstalling isn't built (Linux: LINUXINSTALL-22) is told so; a page loaded after
+  an uninstall was started says so; an answer that couldn't be read says so.
+- **SETTINGS-425** A start the PC refused or lost reopens the Uninstall popup with the reason in
+  it (UNINSTALL-05) and the choice kept, so the player can try again or cancel; nothing is left
+  covering the page.

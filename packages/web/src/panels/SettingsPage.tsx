@@ -43,7 +43,6 @@ import { NeedsYouPage } from './NeedsYouPage.js';
 import { SpoilerSection } from './SpoilerSection.js';
 import { DiscLine, useDisc } from './DiscLine.js';
 import { UpdatesSection, UpdatesUnread, useUpdates } from './UpdatesSection.js';
-import { UninstallSection } from './UninstallSection.js';
 import { mayChangeOf } from '../hooks/usePairing.js';
 import { updateBadge } from '../connection/updates.js';
 import {
@@ -153,7 +152,7 @@ function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | nul
     }, [place, page]);
 }
 
-/* the plugin's files and how a yes for one game is sent, for the question Remove leaves (SETTINGS-415) */
+/* the plugin's files and how a yes for one game is sent, for the question Remove leaves (SETTINGS-426) */
 function filesAgainOf(plugins: SettingsPageProps['plugins'], pluginId: string) {
     const files = plugins.data?.plugins.find(p => p.id === pluginId)?.files;
     if (!files) return null;
@@ -279,6 +278,7 @@ export function SettingsPage(props: SettingsPageProps) {
                     playing={props.isGameRunning ? (props.gameTitle ?? props.gameId) : null}
                     devices={props.connStatus === 'live' ? props.connectedClients : 0}
                     needs={needs}
+                    pairing={props.pairing}
                     onGo={go}
                 />
             )}
@@ -384,10 +384,8 @@ function firstRows(
     };
 }
 
-/** Chat AI to Uninstall (Updates is its own, last). */
-function lastRows(
-    props: SettingsPageProps,
-): RowsOf<'ai' | 'reading' | 'storage' | 'about' | 'uninstall'> {
+/** Chat AI to About (Updates is its own). */
+function lastRows(props: SettingsPageProps): RowsOf<'ai' | 'reading' | 'storage' | 'about'> {
     return {
         ai: {
             title: 'Chat AI',
@@ -411,7 +409,6 @@ function lastRows(
                 />
             ),
         },
-        uninstall: { title: 'Uninstall GameSlate', body: <UninstallSection /> },
     };
 }
 

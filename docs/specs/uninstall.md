@@ -54,12 +54,20 @@ this file starts it.
   settings and logs, kept or deleted together, with the map builds' size beside it. #23's
   2026-12-17 "keep the built maps" became "keep my data" on 2026-12-18.
 
+> **Moved (2026-12-27, #546, SETTINGS-415 and 420 to 425):** Uninstall is no longer a page or a
+> card of its own. It is a row in Settings' **Danger zone** that opens a popup (`SettingsPopup`).
+> The popup is the one question, so there is no second "once more" ask; "Keep my GameSlate data"
+> is in the popup, ticked, and **no size** is shown (Storage shows sizes). Wherever the criteria
+> below say "card" or "the button Uninstall GameSlate…", read that row and its popup; the words
+> they list and the POST they send are unchanged. Restart GameSlate is **not built**
+> (SETTINGS-421).
+
 ## How it runs on Windows
 
-1. Settings → Uninstall GameSlate, on the PC's own page, lists what goes and what stays, with
-   "Keep my GameSlate data for next time" ticked, and an **Uninstall GameSlate…** button.
-2. The button asks once more on the page: "Uninstall GameSlate from this computer?" with
-   **Uninstall** and **Cancel**.
+1. Settings → Danger zone → Uninstall GameSlate, on the PC's own page, opens a popup that says
+   what goes and what stays, with "Keep my GameSlate data" ticked.
+2. The popup asks "Uninstall GameSlate from this computer?" with **Uninstall** and **Cancel**:
+   it is the only confirmation.
 3. Uninstall posts `POST /api/uninstall` `{ "keepData": true | false }`.
 4. The daemon finds GameSlate's uninstaller from Inno Setup's own record of the install, in
    the folder of the running `app\GameSlate.exe` (`process.execPath`): the `unins<NNN>.dat`

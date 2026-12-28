@@ -419,7 +419,7 @@ describe('SETTINGS-398: the page keeps up with the PC', () => {
     });
 });
 
-describe('SETTINGS-415: a game Remove marked agrees to its plugin’s files again, on its page', () => {
+describe('SETTINGS-426: a game Remove marked agrees to its plugin’s files again, on its page', () => {
     const files = (agree: FilesAgain['agree']): FilesAgain => ({
         lines: [{ folder: '~/Games/Ship', files: 'the .o2r file' }],
         grants: [{ folder: '~/Games/Ship', pattern: '*.o2r' }],

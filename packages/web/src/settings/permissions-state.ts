@@ -15,7 +15,7 @@ const GameSchema = z.object({
     plugin: z.object({ id: z.string(), name: z.string() }),
     status: z.enum(['allowed', 'partly-allowed', 'blocked', 'asks-first']),
     problem: z.string().nullable(),
-    /** Remove left it to agree to its plugin's files again before a map build (SETTINGS-415) */
+    /** Remove left it to agree to its plugin's files again before a map build (SETTINGS-426) */
     filesAgain: z.boolean(),
     switches: z.object({
         read: SwitchSchema,

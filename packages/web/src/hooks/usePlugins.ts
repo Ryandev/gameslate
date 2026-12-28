@@ -56,7 +56,7 @@ export interface PluginsApi {
     setHidden: (pluginId: string, hidden: boolean) => Promise<void>;
     setAutoUpdate: (pluginId: string, on: boolean) => Promise<void>;
     /** the player's yes to the files shown (FILES-08); throws the daemon's reason */
-    /** `gameId`: the game whose "agree to the files again" this answers (SETTINGS-292, 415) */
+    /** `gameId`: the game whose "agree to the files again" this answers (SETTINGS-292, 426) */
     acceptFiles: (pluginId: string, grants: readonly FileGrant[], gameId?: string) => Promise<void>;
     /** the player's yes or no to the folder the PC found a game running from (GAMEDIR-08);
      * throws the daemon's reason */

@@ -43,7 +43,6 @@ export const SETTINGS_PAGE_IDS = [
     'storage',
     'updates',
     'about',
-    'uninstall',
 ];
 
 /** Settings' list of pages, from wherever Settings is: the bar's cog, then the first breadcrumb
