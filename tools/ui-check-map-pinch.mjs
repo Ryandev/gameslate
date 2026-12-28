@@ -92,8 +92,12 @@ export function judgePinch(at, { rest, frames, after }, expect) {
             `${at}: the ground was blank at step ${i + 1} of the pinch (${(f.flat * 100).toFixed(0)}% one colour) (MAP-564)`,
         ),
     );
-    /* MAP-565: the stand-in is on while the size changes, until the sharp picture is drawn */
-    const zoomed = frames.filter(f => f.zoom > rest.zoom * 1.05);
+    /* MAP-565: the stand-in is on from the first frame the zoom changes, through every frame it
+     * still does; a frame where the zoom stopped (the camera is at its limit, the fingers still
+     * spreading) may have the sharp picture drawn already: the stand-in goes then, as it should */
+    const zoomed = frames.filter(
+        (f, i) => f.zoom > rest.zoom * 1.05 && f.zoom !== (frames[i - 1] ?? rest).zoom,
+    );
     expect(
         zoomed.length === 0 || zoomed.every(f => f.standIn),
         `${at}: the stand-in was missing during the pinch (MAP-565)`,

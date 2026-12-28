@@ -60,6 +60,20 @@ describe('the ground in a pinch (MAP-564, 565, 566)', () => {
         ).toMatch(/still on/);
     });
 
+    it('MAP-565: a frame where the zoom had stopped at the camera’s limit may have no stand-in, one where it still changed may not', () => {
+        const limit = [
+            at({ zoom: 2, standIn: true }),
+            at({ zoom: 6, standIn: true }),
+            at({ zoom: 6, standIn: false }),
+            at({ zoom: 6, standIn: false }),
+        ];
+        expect(said({ rest: at(), frames: limit, after: at() })).toEqual([]);
+        const dropped = [at({ zoom: 2, standIn: true }), at({ zoom: 4, standIn: false })];
+        expect(said({ rest: at(), frames: dropped, after: at() }).join()).toMatch(
+            /stand-in was missing/,
+        );
+    });
+
     it('MAP-566: fails a sharp picture that was not drawn, or a ground blank after', () => {
         expect(
             said({ rest: at(), frames: frames(3), after: at({ sharpDrawn: false }) }).join(),

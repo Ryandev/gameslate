@@ -3773,6 +3773,13 @@ select {
     color: var(--muted);
 }
 
+/* a mission's detail, drawn on the gold page itself (MISSIONS-23, SPOILERS-83): in the page's ink,
+ * as a section's title is, so it reads at 4.5:1 there (THEME-02); muted was 4.4 */
+[data-frame='page'] .goal-item-detail.sq-fairy-reward,
+[data-frame='page'] .goal-facts .sq-fairy-reward {
+    color: var(--page-ink);
+}
+
 .sq-prog-track {
     height: 4px;
     border-radius: 2px;

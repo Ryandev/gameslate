@@ -1711,7 +1711,9 @@ map, MAP-518), never from a game's name.
   its own drawing.
 - **MAP-565** The stand-in is seen from the first frame the zoom changes and stays through the whole
   pinch, and for as long after as the sharp picture takes to be drawn: it goes only when the ground
-  is loaded, decoded and two frames on, after a quiet moment (120 ms) with no new zoom. A sharp
+  is loaded, decoded and two frames on, after a quiet moment (120 ms) with no new zoom (so
+  at the camera's limit, where the zoom has stopped, it may go while the fingers still spread; the
+  pinch check holds it for every frame in which the zoom still changed). A sharp
   picture for a zoom the pinch has left changes nothing. Panning alone changes no size and shows
   none.
 - **MAP-566** The sharp picture takes the stand-in's place with no flash or jump: it is the same
