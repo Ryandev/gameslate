@@ -158,6 +158,14 @@ export const BuildAskSchema = z.object({
 });
 export type BuildAsk = z.infer<typeof BuildAskSchema>;
 
+/** The folder the PC found a game running from (GAMEDIR-07). `lines` is what an agreement adds
+ * (FIRSTRUN-90); an older daemon sends none, and the page still lists, so it defaults to empty. */
+export const FoundFolderSchema = z.object({
+    id: z.string(),
+    folder: z.string(),
+    lines: z.array(FileLineSchema).default([]),
+});
+
 export const PluginViewSchema = z.object({
     id: z.string(),
     /* the manifest's rule: About shows it as a heading */
@@ -212,7 +220,7 @@ export const PluginViewSchema = z.object({
             unoffered: z.array(z.object({ folder: z.string(), reason: z.string() })).default([]),
             /** the folder the PC found this game running from, shown before anything is read
              * from it (GAMEDIR-07): `id` is what an answer names, `folder` how a screen says it */
-            found: z.object({ id: z.string(), folder: z.string() }).nullable().optional(),
+            found: FoundFolderSchema.nullable().optional(),
             /** the files this game's maps are built from and the folders the manifest looks in,
              * one line per folder (FILES-32); absent for a game that can't build maps */
             lookedFor: z.array(FileLineSchema).optional(),

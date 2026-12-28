@@ -66,6 +66,9 @@ export interface PluginsApi {
     /** the player's yes or no to the folder the PC found a game running from (GAMEDIR-08);
      * throws the daemon's reason */
     answerFolder: (gameId: string, id: string, use: boolean) => Promise<void>;
+    /** what the PC says now, read afresh (the build question's press needs the name of the folder
+     * it just agreed to, FIRSTRUN-91); throws the daemon's reason */
+    listPlugins: () => Promise<PluginsResponse>;
 }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -81,6 +84,13 @@ async function readError(resp: Response): Promise<string> {
 async function okOrThrow(resp: Response): Promise<void> {
     const failure = resp.ok ? '' : await readError(resp);
     guard(resp.ok, () => failure);
+}
+
+/** What the PC says of its plugins now; throws the daemon's reason. */
+async function readPlugins(): Promise<PluginsResponse> {
+    const resp = await fetch('/api/plugins', { cache: 'no-store' });
+    await okOrThrow(resp);
+    return PluginsResponseSchema.parse(await resp.json());
 }
 
 /* the switches posted to the daemon: a plugin's auto-update, a game's and a folder's block
@@ -254,6 +264,7 @@ export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL
                 `feature:${pluginId}:${feature}`,
             ),
         ...throwing(send),
+        listPlugins: readPlugins,
         cancelJob: () => post('/api/jobs/cancel', {}),
         ...switches(post),
         preview: async url =>
