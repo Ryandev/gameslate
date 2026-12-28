@@ -15,6 +15,7 @@ import {
 import { ChatPanel } from './panels/ChatPanel.js';
 import { CollectibleSheetSlot } from './panels/CollectibleSheetSlot.js';
 import { mayChangeOf, usePairing, type PairingApi, type PairingDoor } from './hooks/usePairing.js';
+import { useReloadOnStrictPage } from './hooks/useReloadOnStrictPage.js';
 import { MayChange } from './panels/PluginFiles.js';
 import { SettingsSlot } from './panels/SettingsSlot.js';
 import { InventoryPanel } from './panels/InventoryPanel.js';
@@ -353,6 +354,7 @@ function Shell({ m, door }: { m: AppModel; door?: PairingDoor | undefined }) {
         shell.showGlobalSettings,
         door,
     );
+    useReloadOnStrictPage(pairing.view?.asker);
     const stream = m.live.stream;
     /* SHELL-23: the game's theme and tabs only while a game streams */
     const live = stream === 'streaming';

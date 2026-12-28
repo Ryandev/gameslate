@@ -10,8 +10,8 @@ import { PRODUCT_NAME } from '../brand.js';
 
 /*
  * What each way in answers (PAIRING-03, 05, 30, 33). Over TLS and on this computer's own
- * loopback, the whole app. Over plain http from the network, only the landing page, GameSlate's
- * certificate and turning the network switch off: any other path goes to the landing page, and
+ * loopback, the whole app. Over plain http from the network, only the landing page and GameSlate's
+ * certificate: any other path goes to the landing page, and
  * `/ws` is refused.
  */
 
@@ -74,9 +74,8 @@ export function certificateRoutes(facts: HttpsFacts): Route[] {
     ];
 }
 
-/** Network http's routes (PAIRING-03): the landing page at `/`, GameSlate's certificate, and
- * `switchOff` (POST /api/network, which takes `{ lan: false }` from any device). */
-export function landingRoutes(facts: HttpsFacts, switchOff: readonly Route[]): Route[] {
+/** Network http's routes (PAIRING-03): the landing page at `/` and GameSlate's certificate. */
+export function landingRoutes(facts: HttpsFacts): Route[] {
     return [
         {
             method: 'GET',
@@ -85,7 +84,6 @@ export function landingRoutes(facts: HttpsFacts, switchOff: readonly Route[]): R
             handle: (req, res) => serveLanding(facts, req, res),
         },
         ...certificateRoutes(facts).filter(r => r.path === CERTIFICATE_PATH),
-        ...switchOff,
     ];
 }
 

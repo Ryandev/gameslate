@@ -19,7 +19,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
 
 ## What an unpaired device may reach
 
-- _PAIRING-69 (not built: #929's build PR) An unpaired device gets nothing about the player: no
+- **PAIRING-69** An unpaired device gets nothing about the player: no
   game state, no map, note, pin, plugin, setting, update, permission, problem record, guide, storage
   figure, disc or device list, not which game is being played, and not the sites of the guides the
   player saved (PAIRING-70, item 1). This holds over HTTP and over the WebSocket, and by **every
@@ -35,8 +35,8 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   none of the route's own answer, in the status, the headers and the body; and a WebSocket test that
   opens `/ws` without a cookie by the same three ways and is refused at the upgrade, before any
   `hello` (`ws-session.ts` sends the live game's id, state and the player's pins and notes in it),
-  and with a paired device's cookie is let in._
-- _PAIRING-70 (not built: #929's build PR) What stays open to an unpaired device is this list and no
+  and with a paired device's cookie is let in.
+- **PAIRING-70** What stays open to an unpaired device is this list and no
   other, each with why. Everything else is refused.
   1. **The app's own files**: a GET of a path no route takes (`serveWebApp`: the page's HTML,
      scripts, styles, fonts, icons, `manifest.webmanifest`), because the unpaired page (PAIRING-72)
@@ -72,8 +72,8 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   `/api/plugin-notices/`, `/api/updates`, `/api/uninstall`, `/api/packs/`, `/local-assets/`,
   `/registry/`, `/healthz`, and every WebSocket message (`WS_MESSAGE_WHO`: resync, spotlight,
   trail, pin:done, pin:resetGame, pin:custom:upsert, pin:custom:delete).
-  Proved by: PAIRING-71's test, and item 1's test._
-- _PAIRING-71 (not built: #929's build PR) One test goes through every route and fails for any
+  Proved by: PAIRING-71's test, and item 1's test.
+- **PAIRING-71** One test goes through every route and fails for any
   nobody listed. `packages/daemon/src/route-levels.test.ts` already builds the daemon's whole
   table (`routesFor` over a context with every module present, plus `networkHttpRoutes`, plus
   `WS_MESSAGE_WHO`) and has a row for each route's level. It gains one list, `OPEN_TO_UNPAIRED`,
@@ -93,7 +93,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   update-routes.ts, uninstall.ts, pack-routes.ts, file-routes.ts (`/local-assets/`, `/registry/`),
   network-access.ts (`GET /api/network`; `POST /api/network` as PAIRING-82 says), `GET /api/disc`,
   `/healthz` (to `pc`), and the `WS_MESSAGE_WHO` rows. Proved by: that test, with a deliberate
-  extra `who: 'anyone'` route in a temporary run failing it._
+  extra `who: 'anyone'` route in a temporary run failing it.
 
 ## What the unpaired device is shown
 
@@ -142,7 +142,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   `panels/PairingGate.tsx` over `hooks/usePairingGate.ts`, tested in `panels/UnpairedPage.test.tsx`
   and, through the real `App`, in `App.test.tsx`; the app is not mounted for an unpaired device, so
   it has no socket.)
-- _PAIRING-73 (not built: #929's build PR) The PC's own browser is unchanged **at the PC's own
+- **PAIRING-73** The PC's own browser is unchanged **at the PC's own
   address**: a request from this computer, to `localhost` or `127.0.0.1`, is `pc` (PAIRING-10) and
   reaches everything as today, with no cookie and no pairing, including with no main device. It is
   not unchanged when the PC's browser opens GameSlate by its network name or address (the
@@ -158,11 +158,11 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   device in which an unpaired device's GET of `/api/plugins` and `/ws` are refused before and
   after another device's claim, while its own claim succeeds and the same two then work; and one
   test row in which a request from this computer to its own network name gets the unpaired
-  refusal while the same request to `localhost` is `pc`._
+  refusal while the same request to `localhost` is `pc`.
 
 ## Closing, and getting back in
 
-- _PAIRING-74 (not built: #929's build PR) Removing a device, and a factory reset, close the
+- **PAIRING-74** Removing a device, and a factory reset, close the
   device's open connections at once, and what it opens next is refused. PAIRING-14 and PAIRING-62
   already close its WebSocket and its kept HTTP connections (`closeSockets`); what is new is what
   follows: the page that reconnects at once (PAIRING-40) is no longer "unpaired, viewing only"
@@ -174,7 +174,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   connection, and (one test) remove its device and (another) factory-reset: the server's own
   record shows the socket destroyed before the response is written, the next `/ws` upgrade is
   refused, and `GET /api/plugins` with the old cookie is refused; and PAIRING-72's test of Remove
-  under an open page._
+  under an open page.
 - **PAIRING-75** A Home Screen icon can be paired from inside itself, by
   typing a short code. An iPad's icon has its own cookies and no address bar, so a link opened in
   Safari reaches the browser and not an icon that is already there. Add a device (the PC's page, the
@@ -275,7 +275,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   dialog's No sends nothing and its Yes offers Remove; and the command's list prints name, last
   seen, main and id._
 
-- _PAIRING-82 (not built: #929's build PR) **Decided (the maintainer, 2026-12-28):** "if turned off,
+- **PAIRING-82** **Decided (the maintainer, 2026-12-28):** "if turned off,
   only visible via localhost/127.0.0.1. The UI is currently read only without a pairing token,
   which was not the goal: it should have no access without a pairing token, and this toggle
   controls whether the UI is visible outside of the machine." So the network switch (Settings →
@@ -297,7 +297,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   cookie is refused and the switch is not turned off; the PC and a paired device may), `{ lan: true
   }` from a paired device still refused by its body; a test that `networkHttpRoutes` holds no
   `POST /api/network` and a plain-http POST of `{ lan: false }` from the network is the landing
-  page; and a web test of PAIRING-72's page that finds the sentence._
+  page; and a web test of PAIRING-72's page that finds the sentence.
 
 ## Where the old words are
 
