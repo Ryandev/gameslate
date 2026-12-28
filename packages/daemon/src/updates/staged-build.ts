@@ -17,6 +17,7 @@ import {
     type PluginPermission,
 } from '@gameslate/sdk';
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
+import { addedHere } from '../config/permissions-here.js';
 import { insideFolder, readZip, type ZipLimits } from '../install/zip.js';
 import { sha256Hex, UpdateRefused, type UpdateManifest } from './signed-files.js';
 
@@ -148,7 +149,12 @@ export function pluginsAsking(
             continue;
         }
         const wants = permissionsOf(plugin.manifest);
-        const added = had ? addedPermissions(had, wants) : wants;
+        const added = had
+            ? [
+                  ...addedHere(had, plugin.manifest),
+                  ...addedPermissions(had, fileGrantPermissions(pluginFileGrants(plugin.manifest))),
+              ]
+            : wants;
         if (!had || added.length > 0)
             asks.push(
                 askOf(

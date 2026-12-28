@@ -386,14 +386,16 @@ describe('PluginInstaller: updates', () => {
 
     it('holds a version asking for more permissions until the player confirms', async () => {
         const s = setup();
-        const installer = await installLatest(s);
-        s.latest({ version: '1.1.0', games: ['demo-game', 'new-game'] });
+        /* a Linux build: a Windows program alone would not be new here (SETTINGS-650) */
+        const builds = [{ id: 'aaaa', name: 'game', kind: 'program' as const }];
+        const installer = await installLatest(s, { builds });
+        s.latest({ version: '1.1.0', games: ['demo-game', 'new-game'], builds });
         await installer.checkForUpdates();
         await installer.applyWaitingUpdates();
         expect(versionOn()).toBe('1.0.0');
         const update = installer.info('demo', path.join(root, 'plugins/demo'))?.update;
         expect(update?.wants.map(p => p.label)).toEqual([
-            `Read the memory of game.exe (Game new-game, build aaaa), ${pcIsWindows() ? 'when you start it, and GameSlate asks' : 'when you launch it through GameSlate'}`,
+            `Read the memory of game (Game new-game, build aaaa), ${pcIsWindows() ? 'when you start it, and GameSlate asks' : 'when you launch it through GameSlate'}`,
         ]);
         expect(update?.waitingForGame).toBe(false);
         expect(update?.automatic).toBe(false);
@@ -928,6 +930,9 @@ describe('PluginInstaller: rollback, remove, hide', () => {
     });
 });
 
+/* a Linux build: an added Windows program alone isn't a new permission there (SETTINGS-650) */
+const LINUX_PIN_BUILD = [{ id: 'aaaa', name: 'game', kind: 'program' as const }];
+
 /* a plugin of the core's index: the release the pin names, served where the pin says */
 const pinOf = (o: ReleaseOptions = {}) => {
     const release = makeRelease({ id: 'demo', ...o });
@@ -1065,13 +1070,17 @@ describe('PluginInstaller: known plugins (#36)', () => {
     });
 
     it('SETTINGS-95: offers a newer pin with what it adds, installs it when confirmed, never an older one', async () => {
-        const first = pinOf();
+        const first = pinOf({ builds: LINUX_PIN_BUILD });
         const s = setup({ known: [first.entry] });
         s.routes.set(first.entry.url, first.release.zip);
         const installer = s.make();
         await installer.installKnown('demo', first.entry.sha256);
         const dir = path.join(root, 'plugins', 'demo');
-        const newer = pinOf({ version: '1.1.0', games: ['demo-game', 'extra'] });
+        const newer = pinOf({
+            version: '1.1.0',
+            games: ['demo-game', 'extra'],
+            builds: LINUX_PIN_BUILD,
+        });
         const ahead = setup({ known: [newer.entry] });
         ahead.routes.set(newer.entry.url, newer.release.zip);
         const again = ahead.make();
