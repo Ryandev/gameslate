@@ -14,7 +14,9 @@ const CHECK_ICON_PX = 64;
 
 /* The row's own small icon. An opened entry draws the same picture large (QUEST-18, an
  * `.actor-picture` in its body): that one is judged by checkRefPictureWidth, not as a row icon. */
-const ROW_ICON = `img[src*="/icons/${CHECK_ICON}.webp"]:not(.actor-picture)`;
+/* in the game's own image format (its assets-manifest says `webp` or `png`, ITEMS-47), so a demo
+ * game that has built pictures in png is judged as one in webp */
+export const ROW_ICON = `img[src*="/icons/${CHECK_ICON}."]:not(.actor-picture)`;
 
 /** The Ref entries with no item, which show the check's picture: [] for a pack without one. */
 export function refEntriesWithoutItem(pack) {
@@ -47,7 +49,7 @@ export async function serveCheckIcon(page, game) {
         const actors = [...(built.actors ?? []), CHECK_ACTOR];
         await route.fulfill({ json: { ...built, icons, actors } });
     });
-    await page.route(`**/local-assets/${game}/icons/${CHECK_ICON}.webp*`, r =>
+    await page.route(`**/local-assets/${game}/icons/${CHECK_ICON}.*`, r =>
         r.fulfill({ body: placeholderPng(CHECK_ICON_PX), contentType: 'image/png' }),
     );
     await page.route(`**/local-assets/${game}/${CHECK_ACTORS_FILE}*`, r =>

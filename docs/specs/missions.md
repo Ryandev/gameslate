@@ -273,8 +273,10 @@
   step it keeps back is a "?"). A later step's map piece is never loaded either
   (SPOILERS-53). Tinted by what is true of the picture: a small icon (a game's 16 px items) is
   scaled up without smoothing, a large model keeps its smoothing. On a game whose pages are
-  pale paper the trail's names take the page's ink, a finished step's too. _(#731; the lead's
-  look at the real games, 2026-12-26)_
+  pale paper the trail's names take the page's ink, a finished step's too, darkened where the page
+  needs it to stay at 4.5:1 or better on the darkest part of the page they are drawn on.
+  _(#731; the lead's look at the real games, 2026-12-26; the last sentence, the lead, 2026-12-28,
+  #841)_
 - **MISSIONS-45** On a wide screen (an iPad) a chapter's steps are picture cards, four across,
   all the same size: the picture, the name under it, the tick in the card's top right corner
   (a step still to do has none), the next step outlined in the theme's colour. A tap opens the

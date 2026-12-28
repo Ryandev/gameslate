@@ -17,3 +17,18 @@ export function judgePinch(
     expect: (ok: boolean, message: string) => void,
 ): void;
 export function checkMapPinch(where: Record<string, unknown>): Promise<void>;
+export function pinchReached(
+    rest: GroundSample | null | undefined,
+    frames: GroundSample[],
+): boolean;
+export function mapPinchUnreached(onlyGames?: string, reached?: Set<string>): string[];
+export function flatShare(
+    page: { evaluate: (fn: unknown, arg?: unknown) => Promise<unknown> },
+    png: Buffer,
+): Promise<number>;
+export function hideOverMap(): null;
+export function showOverMap(): null;
+export function sample(page: {
+    evaluate: (fn: unknown, arg?: unknown) => Promise<unknown>;
+    screenshot: (o: unknown) => Promise<Buffer>;
+}): Promise<GroundSample | null>;
