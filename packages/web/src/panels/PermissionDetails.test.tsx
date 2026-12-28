@@ -144,7 +144,7 @@ describe('SETTINGS-592: a game’s permissions page ends with Exact details', ()
 });
 
 describe('SETTINGS-594: the folder the PC found is asked on the game’s permissions page', () => {
-    const found = { id: 'offer-1', folder: '~/Apps/doom-port' };
+    const found = { id: 'offer-1', folder: '~/Apps/doom-port', lines: [] };
     const offered = () => {
         const p = pluginView();
         return pluginsData({
