@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
     SIZES,
+    checkBusy,
     judgeBusy,
     judgeIdle,
     judgeUnknown,
@@ -8,6 +9,9 @@ import {
     type CogBox,
     type CogMeasure,
 } from '../tools/ui-check-busy.mjs';
+
+/* the check's own click on the Map's tab is not what is tested here */
+vi.mock('../tools/ui-check-nav.mjs', () => ({ openPanel: () => Promise.resolve() }));
 
 const box = (left: number, top: number, w: number, h: number): CogBox => ({
     left,
@@ -132,5 +136,87 @@ describe('the cog and its bar (NOTICE-02, 03, 04)', () => {
         expect(
             run(e => judgeUnknown('x', { ...still, fillImage: 'none' }, true, e)).join(),
         ).toMatch(/not striped/);
+    });
+
+    /* The page asks the PC again once a second while a job runs, so a job that changes is not on the
+     * screen at once. This page shows the job as of its last ask, on a clock the test moves. */
+    it('NOTICE-04: waits for the page to ask again before judging a job whose parts are not counted', async () => {
+        type Job = { total: number };
+        type Handler = (route: unknown) => Promise<unknown>;
+        const POLL_MS = 1000;
+        const STEP_MS = 50;
+        let handler: Handler | null = null;
+        let clock = 0;
+        let shown: Job | null = null;
+        let reduced = false;
+        /* a slow machine answers late: what the PC said at the ask is on the screen LAG_MS after */
+        const LAG_MS = 700;
+        const answers: Array<{ at: number; job: Job | null }> = [];
+        const ask = async () => {
+            const answer = await handler?.({
+                request: () => ({ method: () => 'GET' }),
+                fetch: () => Promise.resolve({ json: () => Promise.resolve({}) }),
+                fallback: () => undefined,
+                fulfill: (o: { json: { job: Job | null } }) => o.json.job,
+            });
+            answers.push({ at: clock + LAG_MS, job: (answer as Job | null) ?? null });
+        };
+        const advance = async (ms: number) => {
+            for (let left = ms; left > 0; left -= STEP_MS) {
+                const before = Math.floor(clock / POLL_MS);
+                clock += Math.min(STEP_MS, left);
+                if (Math.floor(clock / POLL_MS) > before) await ask();
+                while (answers[0] && answers[0].at <= clock) shown = answers.shift()?.job ?? null;
+            }
+        };
+        const measure = (): CogMeasure => {
+            if (!shown) return idle();
+            if (shown.total > 0) return busy();
+            return reduced
+                ? {
+                      ...busy(),
+                      unknown: true,
+                      animation: 'none',
+                      fill: { w: 26, colour: 'rgb(240, 240, 240)' },
+                      fillImage: 'repeating-linear-gradient(red, blue)',
+                  }
+                : { ...busy(), unknown: true, animation: 'fm-cog-slide' };
+        };
+        const matches = (selector: string, want: boolean) => {
+            const present = selector.endsWith('.is-unknown')
+                ? shown !== null && shown.total === 0
+                : shown !== null;
+            return present === want;
+        };
+        const page = {
+            viewportSize: () => ({ width: 360, height: 780 }),
+            setViewportSize: () => Promise.resolve(),
+            route: (_pattern: string, h: Handler) => {
+                handler = h;
+                return Promise.resolve();
+            },
+            unroute: () => Promise.resolve(),
+            emulateMedia: (o: { reducedMotion: string }) => {
+                reduced = o.reducedMotion === 'reduce';
+                return Promise.resolve();
+            },
+            locator: () => ({ click: () => Promise.resolve() }),
+            evaluate: () => Promise.resolve(measure()),
+            waitForTimeout: (ms: number) => advance(ms),
+            waitForSelector: async (
+                selector: string,
+                o: { state: string; timeout: number },
+            ): Promise<void> => {
+                const want = o.state === 'attached';
+                for (let waited = 0; waited < o.timeout; waited += STEP_MS) {
+                    if (matches(selector, want)) return;
+                    await advance(STEP_MS);
+                }
+                throw new Error('timed out');
+            },
+        };
+        const said: string[] = [];
+        await checkBusy(page, 'game', (_game, ok, msg) => void (ok || said.push(msg)));
+        expect(said.filter(m => m.includes('parts not counted'))).toEqual([]);
     });
 });

@@ -201,9 +201,11 @@ async function holdJob(page, job) {
     return () => page.unroute('**/api/plugins', handler);
 }
 
-const settled = async (page, want) => {
+/* `selector` is the bar as it should be once the page has asked the PC again: the page polls once a
+ * second while a job runs, so a job that changes is not on the screen for up to that long */
+const settled = async (page, want, selector = '.fm-cog-bar') => {
     await page
-        .waitForSelector('.fm-cog-bar', {
+        .waitForSelector(selector, {
             state: want ? 'attached' : 'detached',
             timeout: SETTLE_MS,
         })
@@ -236,6 +238,7 @@ export async function checkBusy(page, game, expect) {
             );
             await openPanel(page, 'Map').catch(() => {});
             job.current = madeUpJob(false);
+            await settled(page, true, '.fm-cog-bar.is-unknown');
             for (const reduced of [false, true]) {
                 await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
                 await page.waitForTimeout(MOVE_MS);
