@@ -42,7 +42,9 @@ const pendingStillValid = (raw: unknown): unknown => {
 const AcceptedSchema = z.object({
     version: PluginVersionSchema,
     sha256: Sha256Schema,
-    /** permission keys and labels as the player accepted them */
+    /** permission keys and labels the plugin was installed with. It means "installed with", not
+     * "answered yes": a plain Windows program build is kept here though a PC that is not Windows
+     * never asked about it (SETTINGS-650), and nothing reads an entry as an Allow. */
     permissions: z.array(PluginPermissionSchema),
 });
 
