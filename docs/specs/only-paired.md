@@ -159,7 +159,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   record shows the socket destroyed before the response is written, the next `/ws` upgrade is
   refused, and `GET /api/plugins` with the old cookie is refused; and PAIRING-72's test of Remove
   under an open page._
-- _PAIRING-75 (not built: #929's build PR) A Home Screen icon can be paired from inside itself, by
+- **PAIRING-75** A Home Screen icon can be paired from inside itself, by
   typing a short code. An iPad's icon has its own cookies and no address bar, so a link opened in
   Safari reaches the browser and not an icon that is already there. Add a device (the PC's page, the
   main device's page, `gameslate pairing`: PAIRING-11, 60) shows, beside the QR code and link, a
@@ -176,16 +176,16 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   code from an address with no cookie and finds the device paired and the link's code dead (and the
   other way round), and that a code made 14 minutes ago works and one made 16 does not (on an
   injected clock); and a web test that types the digits into the unpaired page and finds the
-  paired page after the answer._
-- _PAIRING-76 (not built: #929's build PR) The short code is shown only where the link's code is
+  paired page after the answer.
+- **PAIRING-76** The short code is shown only where the link's code is
   already shown (the page that pressed Add a device, and `gameslate pairing`'s terminal), never in
   the Devices list, a log, `GET /api/pairing`, `gameslate status` or a report (PAIRING-22). The PC
   stores it hashed, as it stores the link's code, but that protects nothing for eight digits (ten
   to the eighth hashes can be tried in seconds by whoever reads the file): it is not offered as
   protection. What protects an eight-digit code is PAIRING-77's cap and the code's short life.
   Proved by: PAIRING-22's existing test of what logs and answers hold, run with a short code
-  made._
-- _PAIRING-77 (not built: #929's build PR) Guessing a short code is limited as the link's codes
+  made.
+- **PAIRING-77** Guessing a short code is limited as the link's codes
   are, and more tightly. The numbers are the code's (`packages/daemon/src/pairing/store.ts`,
   PAIRING-26): **`WRONG_CODES_ALLOWED` = 5** wrong codes from one address (the socket's remote
   address) in **`WRONG_CODE_WINDOW_MS` = 10 minutes** slow that address until the window ends,
@@ -205,7 +205,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   on its own, with the cap made large: the sixth wrong code from one address is slowed (429), the
   window ends it, **and a new code made after the five is still refused to that address**, so the
   test fails if the limit is removed; (c) a 429-refused try and a link-shaped wrong code leave the
-  cap's count where it was._
+  cap's count where it was.
 - _PAIRING-78 (not built: #929's build PR) After an update, a device that only ever viewed lands on
   PAIRING-72's page, and the release notes say so. Such a device holds no record (a viewer was
   never paired: no cookie, nothing in `pairing.json`), so nothing is migrated and nothing is

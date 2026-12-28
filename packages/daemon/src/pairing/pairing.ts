@@ -359,6 +359,7 @@ export class Pairing {
             pending: this.opts.store.pendingCodes().map(p => ({
                 id: p.id,
                 expiresInS: Math.ceil(p.expiresInMs / 1000),
+                typedUsedUp: p.typedUsedUp,
             })),
         };
     }
@@ -401,6 +402,11 @@ export class Pairing {
             id: made.id,
             /* in the fragment: a browser never sends it in a request (PAIRING-12) */
             link: `${links.secure}#pair=${made.code}`,
+            /* shown only to the page that pressed Add a device, and to `gameslate pairing`
+             * (PAIRING-76) */
+            shortCode: made.shortCode,
+            /* shown only to the page that pressed Add a device, and to `gameslate pairing`
+             * (PAIRING-76) */
             landingLink: links.landing,
             expiresInS: Math.ceil(made.expiresInMs / 1000),
         };
