@@ -30,10 +30,12 @@ export function filesWith(
     at: string,
     yes: { kept: readonly string[]; dir: string; patterns: string[] },
 ): RecordFile['files'] {
-    const folders = Object.fromEntries(
-        yes.kept.map(d => [d, d === yes.dir ? yes.patterns : (recordedFiles(all, at, d) ?? [])]),
-    );
-    return { ...all, [at]: folders };
+    const entries = yes.kept.flatMap((d): [string, string[]][] => {
+        const files = d === yes.dir ? yes.patterns : recordedFiles(all, at, d);
+        /* a folder with no entry stays without one: an older answer with no files is read as such */
+        return files === undefined ? [] : [[d, files]];
+    });
+    return { ...all, [at]: Object.fromEntries(entries) };
 }
 
 /** What an offer's id holds: the folder and every file it lists, so an answer is for those and for

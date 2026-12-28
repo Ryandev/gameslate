@@ -219,8 +219,9 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
   player's answer, and the build question asks about the found folder, in place of building from the
   files already agreed, when the found folder is the one agreed.
 - **GAMEDIR-51** A file the plugin declares is covered by an agreement when a pattern recorded
-  matches it, whatever its case (`*.bin` recorded covers `a.bin`; `*` never reaches into a
-  subfolder), so an update that asks for less keeps the folder with no new yes.
+  matches it, whatever the case of the file's name (`*.bin` recorded covers `A.BIN`; `*` never
+  reaches into a subfolder; the folder part is compared exactly, as on Linux `Mods/` and `mods/` are
+  two folders), so an update that asks for less keeps the folder with no new yes.
 - **GAMEDIR-52** A no records the files it was answered for: the folder is offered again when the
   game declares a file beyond them, and not before. A no recorded without files (an older build's)
   is not asked again.
