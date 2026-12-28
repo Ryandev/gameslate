@@ -858,7 +858,11 @@ change what is read.
   Windows run (WINGAME-10). With two copies of one game running at once, each under its own
   wrapper, the Allow given for one build never lets the other's state through, whichever opened
   last. A wrapper that never said what it opened (one from before `bridge:reading`) is asked
-  about as a program no one named, as before. _(#910)_
+  about as a program no one named, as before, and is not read at all while the game's question
+  already names a process (a second copy whose wrapper is older never rides on an allowed copy's
+  Allow). When a copy closes and takes the game's question with it, the other copy's next state
+  is asked about as the program its own wrapper opened. Two copies of one allowed build show only
+  the last one opened in the question and in Settings. _(#910)_
 - **SETTINGS-613** An update that adds a Linux build as well as a
   Windows program still pauses and asks, and the question lists everything, the Windows program
   too. The Windows program is not drawn as new, since this Allow doesn't cover it (SETTINGS-112): its
@@ -1056,7 +1060,7 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-368 | a refused path shows the fixed sentence, no File line, no OS text, and Allow still works; a gone process shows none; a code-less or `OsUnsupportedError` failure through the real desk (attach and refresh) is the same sentence; a refused read is journaled once per pid; an unknown warning kind reads as a generic sentence |
 | SETTINGS-112 | an update adding a program re-asks and lists all of them with the new marked; Allow replaces the old answer |
 | SETTINGS-665 | an update's Allow keeps a Never beside it: the Never build stays refused and stored, the rest is allowed; the update's own Never still replaces all |
-| SETTINGS-666 | two wrappers, one game, an Allow for one build: the other's state is kept by nothing, in either order of opening; a wrapper that said nothing is asked about as before |
+| SETTINGS-666 | two wrappers, one game, an Allow for one build: the other's state is kept by nothing, in either order of opening; a wrapper that said nothing is asked about as before, and not read while an allowed copy's question is open; the other copy is still read when the copy opened last closes |
 | SETTINGS-610 | a Windows program (`*.exe` program build) an update adds is not counted as added; a Linux build or an image still is |
 | SETTINGS-611 | an update that only adds the `.exe` leaves an allowed game read, with no pause and no question |
 | SETTINGS-612 | the `.exe` asks at its own first start, nothing of it is kept or shown before the answer, an Allow for another build never covers it |

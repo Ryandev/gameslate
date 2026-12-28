@@ -15,6 +15,7 @@ export type WrapperMessage = Exclude<IpcMessageParsed, { type: 'bridge:hello' }>
 
 /** The program a connection's wrapper last said it opened (`bridge:reading`), or null. */
 export interface OpenedProgram {
+    program: string;
     pid: number;
     buildId: string | null;
 }
@@ -160,7 +161,8 @@ export class LaunchWrapperIpc {
             }
             if (msg.type === 'bridge:state' || msg.type === 'bridge:reading')
                 streamedGameId = msg.gameId;
-            if (msg.type === 'bridge:reading') opened = { pid: msg.pid, buildId: msg.buildId };
+            if (msg.type === 'bridge:reading')
+                opened = { program: msg.program, pid: msg.pid, buildId: msg.buildId };
             if (msg.type === 'bridge:unsupported') unsupportedSaid = msg.detail;
             else if (msg.type === 'bridge:unsupported-gone' && msg.detail === unsupportedSaid)
                 unsupportedSaid = null;

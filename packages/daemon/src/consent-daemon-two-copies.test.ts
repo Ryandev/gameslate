@@ -114,4 +114,30 @@ describe('two copies of one game at once (SETTINGS-666)', () => {
         expect(daemon.activeGame()).toBeNull();
         expect(daemon.consent.stateFor({ canChange: true }).prompts).toHaveLength(1);
     });
+
+    it("SETTINGS-666: with an allowed copy's session open, a wrapper that said nothing is not read either", async () => {
+        const allowed = await wrapper();
+        const silent = await wrapper();
+        allowed(opened(ALLOWED, 4123));
+        await until(() => heard === 1);
+        silent(streamed);
+        await until(() => heard === 2);
+        expect(daemon.activeGame()).toBeNull();
+        allowed(streamed);
+        await until(() => daemon.activeGame() === 'g');
+    });
+
+    it('SETTINGS-666: when the copy opened last closes, the other copy is still read under its own Allow', async () => {
+        const allowed = await wrapper();
+        const unanswered = await wrapper();
+        allowed(opened(ALLOWED, 4123));
+        unanswered(opened(UNANSWERED, 4124));
+        await until(() => heard === 2);
+        wrappers[1]?.destroy();
+        await until(() => {
+            allowed(streamed);
+            return daemon.activeGame() === 'g';
+        });
+        expect(daemon.consent.stateFor({ canChange: true }).prompts).toEqual([]);
+    });
 });
