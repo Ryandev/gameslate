@@ -6,7 +6,8 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { DiscResponseSchema, type DiscStatus } from '@gameslate/sdk';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { daemonLoop } from '../loop-watch.js';
 import type { AccessPolicy } from '../network/access.js';
 import { handleHttp, handleUpgrade, routesFor, type HttpContext } from './http-routes.js';
 import { CROSS_ORIGIN } from '../network/access.js';
@@ -214,6 +215,16 @@ describe('/local-assets', () => {
         expect(again.headers['content-security-policy']).toBe(PLUGIN_FILES_CSP);
     });
 
+    it('PAIRING-89: sends same-origin Cross-Origin-Resource-Policy on the file and on its 304', async () => {
+        const first = await request('/local-assets/g/icons/a.svg');
+        expect(first.headers['cross-origin-resource-policy']).toBe('same-origin');
+        const again = await request('/local-assets/g/icons/a.svg', {
+            headers: { 'if-none-match': String(first.headers.etag) },
+        });
+        expect(again.status).toBe(304);
+        expect(again.headers['cross-origin-resource-policy']).toBe('same-origin');
+    });
+
     it.each([
         ['a missing file', '/local-assets/g/icons/none.svg'],
         ['.. out of the root', '/local-assets/../secret.txt'],
@@ -261,6 +272,12 @@ describe('/registry', () => {
         expect(res.body).toBe('{"id":"g"}');
         expect(res.headers['cache-control']).toBe('no-cache');
         expect(res.headers['content-security-policy']).toBe(PLUGIN_FILES_CSP);
+    });
+
+    it('PAIRING-89: sends same-origin Cross-Origin-Resource-Policy', async () => {
+        const res = await request('/registry/games/g/manifest.json');
+        expect(res.status).toBe(200);
+        expect(res.headers['cross-origin-resource-policy']).toBe('same-origin');
     });
 
     it.each([
@@ -554,6 +571,22 @@ describe('the disc (/api/disc)', () => {
             }
         } finally {
             ctx.disc = before;
+        }
+    });
+});
+
+describe('REPORTS-28: an answer that holds the event loop is named', () => {
+    it("REPORTS-28: a route runs under the table's own path, never the request's", async () => {
+        const run = vi.spyOn(daemonLoop, 'run');
+        try {
+            expect((await request('/api/permissions?secret=1')).status).toBe(200);
+            expect((await request('/registry/games/g/manifest.json')).status).toBe(200);
+            const names = run.mock.calls.map(([name]) => name);
+            expect(names[0]).toBe('the answer to /api/permissions');
+            expect(names).toHaveLength(2);
+            expect(names[1]).not.toContain('manifest.json');
+        } finally {
+            run.mockRestore();
         }
     });
 });

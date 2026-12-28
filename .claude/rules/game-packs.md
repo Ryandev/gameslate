@@ -65,7 +65,8 @@ files it lists) is the full how-to.
 Use `/add-game`. Checklist:
 1. Pick the **state source**: an open-source native port read via memory (preferred, offsets
    verified with `offsetof`), a console, a mod bridge, or saves. Never read memory of a process
-   protected by anti-cheat.
+   protected by anti-cheat. First check the game against `docs/which-games.md` (single player, no
+   anti-cheat, nothing for playing against people) and write down what you checked.
 2. Write the decoder against fixtures *before* touching the real game.
 3. Write the catalogue. Every condition must reference ids that exist; the pack contract test
    checks this.

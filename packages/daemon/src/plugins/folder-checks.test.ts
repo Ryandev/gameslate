@@ -8,6 +8,7 @@ import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { RunningFolders } from '../game-folders/running-folders.js';
 import { grantsFor, loaded } from '../testing/plugin-control.js';
 import { PluginControl } from './control.js';
+import { gameIsBlocked, permissionListing } from './permission-host.js';
 
 /* A busy PC is not asked to look at every game's folders for every request of the list
  * (docs/specs/settings.md, SETTINGS-642 to 644): the checks are kept a short while, and what a
@@ -145,6 +146,58 @@ describe('SETTINGS-642: the folder checks are not redone for every request', () 
         clock.mockReturnValue(10_000 + 60_000);
         control.listing(true);
         expect(looks()).toBe(one * 2);
+    });
+});
+
+describe("SETTINGS-701: one permissions answer finds the PC's folders once", () => {
+    /* two more games beside `g`, each with maps and a folder of its own */
+    function threeGames() {
+        const { control, world } = rig();
+        const plugin = world.plugins[0];
+        const [game] = plugin?.manifest.games ?? [];
+        const assets = world.assets.get('g');
+        if (!plugin || !game || !assets) throw new Error('no game');
+        for (const id of ['h', 'i']) {
+            plugin.manifest.games.push({
+                ...game,
+                id,
+                inputs: [{ label: 'Copy', folders: [`~/Games/${id}`], files: ['*.bin'] }],
+            });
+            world.assets.set(id, assets);
+            const dir = path.join(home, 'Games', id);
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(path.join(dir, `${id}.bin`), 'x');
+        }
+        return { control, made: vi.spyOn(control.opts, 'gameFolders') };
+    }
+
+    it('SETTINGS-701: the list of every game finds them once, and the next list again', () => {
+        const { control, made } = threeGames();
+        const list = permissionListing(control);
+        expect(list.games.map(g => g.gameId)).toEqual(['g', 'h', 'i']);
+        expect(made).toHaveBeenCalledTimes(1);
+        permissionListing(control);
+        expect(made).toHaveBeenCalledTimes(2);
+    });
+
+    it('SETTINGS-701: whether one game is blocked finds them once, and sees a block at once', () => {
+        const { control, made } = threeGames();
+        expect(gameIsBlocked(control, 'h')).toBe(false);
+        expect(made).toHaveBeenCalledTimes(1);
+        expect(control.setGameBlocked('h', true)).toBeNull();
+        expect(gameIsBlocked(control, 'h')).toBe(true);
+        expect(gameIsBlocked(control, 'i')).toBe(false);
+    });
+
+    it('SETTINGS-701: a folder agreed to between two lists is in the second', () => {
+        const { control } = threeGames();
+        const listed = () => JSON.stringify(permissionListing(control).games[0]).split('"folder"');
+        const before = listed().length;
+        const elsewhere = path.join(home, 'Apps', 'copy');
+        fs.mkdirSync(elsewhere, { recursive: true });
+        fs.writeFileSync(path.join(elsewhere, 'g.bin'), 'x');
+        agreeTo(elsewhere);
+        expect(listed()).toHaveLength(before + 1);
     });
 });
 

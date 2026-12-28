@@ -67,7 +67,8 @@ this network connect" in Settings, Share with another device, and open the link 
   resume a program, put a save into an emulator's own profile, and change memory in an emulator it
   starts itself, to test a plugin. It does nothing unless the developer types it.) On Linux it reads only games you start through its launch wrapper,
   which is your consent. As a project rule, GameSlate does not read the memory of games with
-  anti-cheat, and none of its plugins is for one.
+  anti-cheat, and none of its plugins is for one. It is for single-player games: nothing is built for
+  playing against other people ([which games we support](docs/which-games.md)).
 - Plugins run in a sandbox, read only the game they declare, and never reach the network.
 - It sends no data about you or your games, with one exception you control: if you use the hint
   chat, your progress, notes and questions go from your phone straight to the AI you chose, with
