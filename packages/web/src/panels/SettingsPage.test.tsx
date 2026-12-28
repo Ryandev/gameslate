@@ -1216,7 +1216,7 @@ describe('SettingsPage', () => {
         );
     });
 
-    it('SETTINGS-505, 506: Keep the screen awake is announced as a switch, named by its label, with its state', () => {
+    it('SETTINGS-505, SETTINGS-506: Keep the screen awake is announced as a switch, named by its label, with its state', () => {
         const off = settings({ stayAwakeOn: false });
         open(off, 'This screen');
         const row = off.button(/Keep the screen awake/);
@@ -1490,7 +1490,7 @@ describe('Settings → Permissions, through the page (SETTINGS-390, 392, 394, 39
         );
     });
 
-    it('SETTINGS-480, 481: a game’s page in Games shows its state from the PC’s list, read for a paired screen, and links to its permissions', async () => {
+    it('SETTINGS-480, SETTINGS-481: a game’s page in Games shows its state from the PC’s list, read for a paired screen, and links to its permissions', async () => {
         window.location.hash = '#settings/games/oot';
         const fetched = stub(() => ({ problem: null, games: [] }));
         const base = pluginView().games[0];

@@ -20,6 +20,7 @@ export function pluginFilesUnreached(onlyGames) {
         : ['ui-check-plugin-files reached no plugin with asset code in any demo game'];
 }
 
+/* an option row is a switch (SETTINGS-505), found by that role */
 const SWITCH = /Build maps from your game files/;
 
 const pluginsList = page => page.evaluate(() => fetch('/api/plugins').then(r => r.json()));
@@ -83,7 +84,7 @@ export async function checkPluginFiles(browser, { game, port, expect, outDir }) 
         );
         await checkReview(card, { page, fail, folders, pluginId: plugin.id });
         await ctx.unroute(offered.match, offered.handle);
-        const toggle = card.getByRole('button', { name: SWITCH });
+        const toggle = card.getByRole('switch', { name: SWITCH });
         if (plugin.features.assets.on) await toggle.click();
         await page.waitForTimeout(300);
         await toggle.click();
