@@ -24,19 +24,21 @@ import { abortedBody, readRequestBody } from '../config/boundaries.js';
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
 import type { RunningFolders } from '../game-folders/running-folders.js';
-import { agreedLines, jobInputsFor } from '../game-folders/agreed-folders.js';
+import { jobInputsFor } from '../game-folders/agreed-folders.js';
+import { pluginsListing } from './plugins-listing.js';
+import { FolderChecks, type FolderChecksAt } from '../game-folders/folder-checks.js';
 import { REVIEW_FIRST, type FileGrants } from './file-grants.js';
 import type { InstallRoutes } from '../install/install-routes.js';
 import type { PluginInstaller } from '../install/installer.js';
 import type { LoadedPlugins } from './loader.js';
-import { PluginFeatureSchema, SWITCHES_UNUSABLE, type PluginFeature } from './settings.js';
+import { PluginFeatureSchema, type PluginFeature } from './settings.js';
 import { PermissionWriter } from '../attach/permission-writes.js';
 import * as perm from './permission-host.js';
 import type { ReadingBlocks } from '../attach/reading-blocks.js';
 import { pluginViewOf } from './plugin-view.js';
 import { blockPosts } from '../attach/block-posts.js';
 import { SourceGate } from '../attach/source-gate.js';
-import { blocksSummary, readingEntries, type ReadingSource } from '../attach/reading-view.js';
+import type { ReadingSource } from '../attach/reading-view.js';
 import type { Route } from '../http/routes.js';
 import { sendNotices } from './notices.js';
 import type { ConsentDesk } from '../attach/consent-desk.js';
@@ -113,6 +115,8 @@ export interface PluginControlOptions {
     buildQuestion?: BuildQuestion;
     /** plugins added by URL, and their routes (absent: the cog can't add plugins) */
     install?: { installer: PluginInstaller; routes: InstallRoutes };
+    /** the kept folder checks (SETTINGS-642); tests pass one with a clock of their own */
+    folderChecks?: FolderChecks;
 }
 
 import type { BuildQuestion } from './build-question.js';
@@ -136,12 +140,16 @@ export class PluginControl {
     /* games whose cancelled or failed end could not be written to disk (a read-only maps folder),
      * by asset code: still the player's no until GameSlate next runs (MAP-105) */
     private readonly unkeptOutcomes = new Set<string>();
+    /* what the disk said about each game's folders, for the lists a busy page asks for
+     * (SETTINGS-642); forgotten at each change that could alter it (SETTINGS-643) */
+    private readonly folderChecks: FolderChecks;
 
     /** The one way a permission changes (SETTINGS-260): every route ends in it. */
     readonly permissions: PermissionWriter;
 
     constructor(readonly opts: PluginControlOptions) {
         this.loaded = opts.loaded;
+        this.folderChecks = opts.folderChecks ?? new FolderChecks();
         opts.buildQuestion?.offeredBy(e => this.ownerOf(e.gameId)?.id === e.pluginId);
         this.permissions = new PermissionWriter(perm.permissionHostOf(this));
         perm.reconcilePermissions(this);
@@ -153,6 +161,7 @@ export class PluginControl {
     /** The plugins loaded again (an install, update, rollback or removal). */
     setLoaded(loaded: LoadedPlugins): void {
         this.loaded = loaded;
+        this.folderChecks.invalidate();
         perm.reconcilePermissions(this);
         this.opts.consent?.refresh();
         this.opts.onLiveSources(this.liveSources(), this.blockedSources());
@@ -194,13 +203,18 @@ export class PluginControl {
         return new SourceGate(this.loaded, this.opts.blocks, () => perm.damagedFileOf(this));
     }
 
-    list(pc: PcGameFolders = this.opts.gameFolders(), paired = false): PluginView[] {
+    list(
+        pc: PcGameFolders = this.opts.gameFolders(),
+        paired = false,
+        checks: FolderChecksAt = this.folderChecks.at(pc),
+    ): PluginView[] {
         const view = {
             ...this.opts,
             loaded: this.loaded,
             blocks: this.opts.blocks.now(),
             mapsBuilt: (gameId: string) => this.mapsBuilt(gameId),
             control: this,
+            checks,
         };
         return this.loaded.plugins.map(entry => pluginViewOf(view, entry, pc, paired));
     }
@@ -457,27 +471,18 @@ export class PluginControl {
 
     /** The whole answer of GET /api/plugins. */
     listing(paired = false): PluginsResponse {
-        const pc = this.opts.gameFolders();
-        /* no answer yet, or a failed one: asked again, for the cog's next look (FILES-19) */
-        if (pc.buildFoldersProblem !== null) void this.opts.refreshFolders();
-        return {
-            plugins: this.list(pc, paired),
-            foldersError: pc.buildFoldersProblem,
-            job: this.currentJob(),
-            known: this.opts.install?.installer.knownList() ?? [],
-            hidden: this.loaded.hidden.map(({ manifest: m }) => ({
-                id: m.id,
-                name: m.name,
-                version: m.version,
-                files: agreedLines(this.opts.fileGrants.view(m), m, pc, paired),
-            })),
-            refused: this.loaded.refused,
-            installError: this.opts.install?.installer.damaged ?? null,
-            switchesProblem:
-                this.opts.blocks.problem() === SWITCHES_UNUSABLE ? SWITCHES_UNUSABLE : null,
-            blocks: blocksSummary(this.opts.blocks.now(), this.loaded, pc),
-            reading: readingEntries(this.opts.reading(), this.loaded),
-        };
+        const pc = this.folderChecks.pc(() => this.opts.gameFolders());
+        const checks = this.folderChecks.at(pc);
+        /* no answer yet, or a failed one: asked again, for the cog's next look (FILES-19); what
+         * was kept is forgotten once it has answered, so the next look sees it */
+        if (pc.buildFoldersProblem !== null) {
+            /* the refresh's own failure is its to say: the list is the same either way */
+            /* only the PC's own folders are made again: what was kept for the games stays while the
+             * problem lasts, since every request asks again and must not empty it (SETTINGS-642); a
+             * changed word shows in the stamp the kept checks are judged by */
+            void this.opts.refreshFolders().then(() => this.folderChecks.forgetRoots());
+        }
+        return pluginsListing(this, { pc, checks, paired });
     }
 
     private answerPost(

@@ -48,6 +48,7 @@ function page(
                 error: null,
                 stale: false,
                 change: () => undefined,
+                isSaving: () => false,
             }}
             gameId="game-a"
             mayChange={mayChange}
@@ -369,6 +370,7 @@ describe('SETTINGS-598: an agreed folder’s switch is named as shown, and posts
                     error: null,
                     stale: false,
                     change,
+                    isSaving: () => false,
                 }}
                 gameId="game-a"
                 mayChange

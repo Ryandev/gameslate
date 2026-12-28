@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { PermissionsApi } from '../hooks/usePermissions.js';
+import { savingKey, type PermissionsApi } from '../hooks/usePermissions.js';
 import {
     hashOfPermissionGame,
     STATUS_WORD,
@@ -84,17 +84,20 @@ function SwitchRow(props: {
     line?: string;
     on: boolean;
     usable: boolean;
+    /** the PC is saving this switch's answer (SETTINGS-645) */
+    saving: boolean;
     onPress: () => void;
 }) {
     /* the row "Keep the screen awake" is, so the two look alike wherever that row changes
-     * (SETTINGS-462) */
+     * (SETTINGS-462); while it is saved its line says so and it waits for the PC */
+    const line = props.saving ? 'Saving…' : props.line;
     return (
         <OptionToggle
             label={props.label}
             checked={props.on}
-            disabled={!props.usable}
+            disabled={!props.usable || props.saving}
             onToggle={props.onPress}
-            {...(props.line === undefined ? {} : { line: props.line })}
+            {...(line === undefined ? {} : { line })}
         />
     );
 }
@@ -126,6 +129,7 @@ function GameSwitches(props: {
                     label="Let GameSlate read this game"
                     on={read.on}
                     usable={usable(read)}
+                    saving={api.isSaving(savingKey({ route: 'read', gameId, on: !read.on }))}
                     onPress={() => api.change({ route: 'read', gameId, on: !read.on })}
                 />
             </div>
@@ -144,6 +148,9 @@ function GameSwitches(props: {
                             }
                             on={live.on}
                             usable={usable(live)}
+                            saving={api.isSaving(
+                                savingKey({ route: 'live', gameId, on: !live.on }),
+                            )}
                             onPress={() => api.change({ route: 'live', gameId, on: !live.on })}
                         />
                     )}
@@ -160,6 +167,14 @@ function GameSwitches(props: {
                                 line={sharedLine(f.sharedWith.map(o => o.title))}
                                 on={f.on}
                                 usable={usable(f)}
+                                saving={api.isSaving(
+                                    savingKey({
+                                        route: 'folder',
+                                        gameId,
+                                        folder: f.folder,
+                                        on: !f.on,
+                                    }),
+                                )}
                                 onPress={() =>
                                     api.change({
                                         route: 'folder',
@@ -182,8 +197,15 @@ function RemoveButton(props: { game: GamePermissions; api: PermissionsApi }) {
     const { game } = props;
     return (
         <>
-            <SettingsButton kind="danger" onClick={() => setAsking(true)}>
-                Remove permissions
+            {/* the PC is saving the Remove: it says so and waits (SETTINGS-649) */}
+            <SettingsButton
+                kind="danger"
+                disabled={props.api.isSaving(savingKey({ route: 'remove', gameId: game.gameId }))}
+                onClick={() => setAsking(true)}
+            >
+                {props.api.isSaving(savingKey({ route: 'remove', gameId: game.gameId }))
+                    ? 'Saving…'
+                    : 'Remove permissions'}
             </SettingsButton>
             <p className="plugin-row-line">
                 GameSlate stops reading this game, and asks you next time.

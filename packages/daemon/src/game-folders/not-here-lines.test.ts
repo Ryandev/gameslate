@@ -49,7 +49,7 @@ const linesOf = (paired: boolean) => {
         () => {},
     );
     const pc = gameFolderRoots(home, () => {}, undefined, undefined);
-    return agreedLines(grants.view(manifest), manifest, pc, paired);
+    return agreedLines(grants.view(manifest), manifest, pc, { paired });
 };
 
 describe('FIRSTRUN-95: the PC says which lines name a folder that is not on it', () => {
@@ -86,6 +86,8 @@ describe('FIRSTRUN-95: the PC says which lines name a folder that is not on it',
             ...gameFolderRoots(home, () => {}, undefined, undefined),
             buildFoldersProblem: 'the list of folders cannot be read',
         };
-        expect(agreedLines(grants.view(manifest), manifest, pc, true).notHere).toBeUndefined();
+        expect(
+            agreedLines(grants.view(manifest), manifest, pc, { paired: true }).notHere,
+        ).toBeUndefined();
     });
 });

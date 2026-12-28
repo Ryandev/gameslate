@@ -850,7 +850,7 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
         );
         grants.acceptAll(r.manifest);
         const lines = (paired: boolean) =>
-            agreedLines(grants.view(r.manifest), r.manifest, r.pc(), paired).lines;
+            agreedLines(grants.view(r.manifest), r.manifest, r.pc(), { paired }).lines;
         expect(lines(true)).toContainEqual({ folder: '~/Apps/soh', files: 'oot.o2r' });
         expect(JSON.stringify(lines(false))).not.toContain('Apps');
         expect(lines(false)).toContainEqual({ folder: 'soh', files: 'oot.o2r' });
@@ -871,9 +871,9 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
             () => {},
             () => {},
         );
-        const added = agreedLines(grants.view(r.manifest), r.manifest, r.pc(), true).lines.filter(
-            l => l.folder === offered.folder,
-        );
+        const added = agreedLines(grants.view(r.manifest), r.manifest, r.pc(), {
+            paired: true,
+        }).lines.filter(l => l.folder === offered.folder);
         expect(added).toEqual(offered.lines);
     });
 
