@@ -472,6 +472,10 @@ describe('SETTINGS-45, SETTINGS-141, SETTINGS-597, MAP-119: older maps and a fai
         [...(block(r)?.querySelectorAll('.plugin-job-note.is-error') ?? [])].map(
             n => n.textContent,
         );
+    const notes = (r: ReturnType<typeof render>) =>
+        [...(block(r)?.querySelectorAll('.plugin-job-note:not(.is-error)') ?? [])].map(
+            n => n.textContent,
+        );
 
     it.each([
         [
@@ -555,7 +559,7 @@ describe('SETTINGS-45, SETTINGS-141, SETTINGS-597, MAP-119: older maps and a fai
             }),
         );
         expect(r.text()).toContain(
-            'The last build failed: The Holy Line: picture: d01z01: a webp image (and 33 more). ' +
+            'The last build failed: The Holy Line: picture: d01z01: a webp image. ' +
                 'The maps shown are from the earlier build.',
         );
     });
@@ -565,7 +569,7 @@ describe('SETTINGS-45, SETTINGS-141, SETTINGS-597, MAP-119: older maps and a fai
         const text = async (over: Partial<JobStatus>) =>
             (await open({ maps: { state: 'none' } }, failedJob({ failures, ...over }))).text();
         expect(await text({ earlierMaps: false })).toContain(
-            'The last build failed: Picture: a webp image (and 33 more).',
+            'The last build failed: Picture: a webp image.',
         );
         expect(await text({ earlierMaps: false })).not.toContain('earlier build');
         expect(await text({})).not.toContain('earlier build');
@@ -577,7 +581,7 @@ describe('SETTINGS-45, SETTINGS-141, SETTINGS-597, MAP-119: older maps and a fai
         );
     });
 
-    it('SETTINGS-676, 671, 672: a rebuild that ends with parts failed says so in the headline, tells the reason once, and ends in one full stop', async () => {
+    it('SETTINGS-676, 677, 678: a rebuild that ends with parts failed says so in the headline, tells the reason once, and ends in one full stop', async () => {
         const maps = {
             state: 'built',
             at: '2026-12-01T00:00:00Z',
@@ -595,10 +599,31 @@ describe('SETTINGS-45, SETTINGS-141, SETTINGS-597, MAP-119: older maps and a fai
         );
         expect(text).not.toContain('Every map is built');
         expect(text.split('Close other pages').length - 1).toBe(1);
-        expect(text).toContain('(stopped 20 parts, and 157 more)');
-        expect(text).toContain('The last build failed: ');
-        expect(text).not.toMatch(/\.\./);
+        expect(warnings(r)).toEqual([
+            `The last build failed: ${reason.replace(/\.$/, '')} (stopped 20 parts).`,
+        ]);
+        expect(notes(r)).toEqual(['and 157 more parts it did not list']);
     });
+
+    it.each([
+        ['a full stop', 'could not read the disc.', 'could not read the disc.'],
+        ['two stops', 'could not read the disc..', 'could not read the disc.'],
+        ['a question mark', 'could not read the disc?', 'could not read the disc?'],
+        ['an exclamation mark', 'could not read the disc!', 'could not read the disc!'],
+        ['an ellipsis', 'could not read the disc…', 'could not read the disc…'],
+        ['nothing', 'could not read the disc', 'could not read the disc.'],
+    ])(
+        'SETTINGS-678: a build reason ending in %s ends the line exactly once',
+        async (_n, error, line) => {
+            const maps = {
+                state: 'built',
+                at: '2026-12-01T00:00:00Z',
+                code: { state: 'current' },
+            } as const;
+            const r = await open({ maps }, failedJob({ built: 3, error }));
+            expect(warnings(r)).toEqual([`The last build failed: ${line}`]);
+        },
+    );
 
     it('MAP-119: a failed build with a reason of its own shows that reason once, and its notes', async () => {
         const r = await open(
