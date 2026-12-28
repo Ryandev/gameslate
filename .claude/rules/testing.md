@@ -56,9 +56,10 @@ Before writing code, decide how it will be tested. If a function is hard to test
   shipofharkinian 0.8.7 renamed Quest's "Sage Medallions" to "Medallions" (the word names the
   twist); the pin went in through `check-and-commit`, which runs no demo, and `yarn ui:demo`
   failed on main until `75918c9`.
-  **A plugin change to what a page lists is demoed before its tag too**: `GAMESLATE_LOCAL_PLUGINS=<its
-  dist/<id>> sh -c 'yarn build && yarn ui:demo'` (on the laptop: a demo over local builds never goes
-  to the PC). Why: Zelda 0.8.30 was released, then the demo on its
+  **A plugin change to what a page lists is demoed before its tag too**: build the plugin, then
+  `GAMESLATE_LOCAL_PLUGINS=<its dist/<id>> yarn ui:demo --remote` from a core checkout (up to three at
+  once on the PC; it never writes the pins' stamp). On the laptop, or for idtech1, run `yarn build`
+  with the same variable first. Why: Zelda 0.8.30 was released, then the demo on its
   pin showed every medallion twice where a state lacks a flag; all its pictures had come from real
   saves, which have it (2026-12-26).
 - **A pin commit holds only its own pins, each with its manifest copy and the index they make.**
