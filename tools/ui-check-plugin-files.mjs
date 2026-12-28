@@ -28,15 +28,30 @@ const pluginsList = page => page.evaluate(() => fetch('/api/plugins').then(r => 
 /* the demo PC has no game folders: the list is given one, so the game's row has its button */
 async function offerAFolder(ctx, pluginId, gameId, folder) {
     const match = url => url.pathname === '/api/plugins';
-    const handle = async route => {
+    const answering = new Set();
+    const answer = async route => {
         const resp = await route.fetch();
         const body = await resp.json();
         const game = body.plugins.find(p => p.id === pluginId)?.games.find(g => g.id === gameId);
         if (game && folder) game.sources = [{ label: 'Demo folder', folder, blocked: false }];
         await route.fulfill({ response: resp, json: body });
     };
+    const handle = async route => {
+        const one = answer(route);
+        answering.add(one);
+        try {
+            await one;
+        } finally {
+            answering.delete(one);
+        }
+    };
     await ctx.route(match, handle);
-    return { match, handle };
+    /* waits for the answers still on their way before the route comes off, as holdJob does in
+     * ui-check-busy.mjs: a request let go when its last route goes, then answered again, ends the demo */
+    return async () => {
+        await Promise.allSettled([...answering]);
+        await ctx.unroute(match, handle);
+    };
 }
 
 /* FILES-09: with nothing accepted the build button reads "Review files"; it shows the lines and
@@ -83,10 +98,11 @@ export async function checkPluginFiles(browser, { game, port, expect, outDir }) 
             `the page lists folders ${JSON.stringify(folders)}`,
         );
         await checkReview(card, { page, fail, folders, pluginId: plugin.id });
-        await ctx.unroute(offered.match, offered.handle);
+        await offered();
         const toggle = card.getByRole('switch', { name: SWITCH });
         if (plugin.features.assets.on) await toggle.click();
-        await page.waitForTimeout(300);
+        /* the page's own answer, not a fixed wait: the switch reads off once the PC says so */
+        await card.getByRole('switch', { name: SWITCH, checked: false }).waitFor();
         await toggle.click();
         const ask = card.getByRole('group', { name: 'Files this plugin reads' });
         /* FILES-11 */
