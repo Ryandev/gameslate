@@ -325,14 +325,14 @@ first form left out. The pattern's text is unchanged; the folders it reaches are
 
 ### A first build that finds no game file says what it looked for (#707)
 
-- **FILES-32** A game that can build maps, with no folder offered to build from, says in
-  Settings → Plugins: "We couldn't find <the files>. Looked in <the folders>; put it in one of
+- **FILES-32** A game that can build maps, with no folder offered to build from, says on its own
+  page in Settings → Games (SETTINGS-596): "We couldn't find <the files>. Looked in <the folders>; put it in one of
   these." The files and folders are the manifest's own declarations for that game, as the lines
   of FILES-06 give them (`~/…` names, never a path found on this PC), each folder in an element
   of its own (not the one of the card's FILES-06 list, which is drawn once per folder); the file names and folders come from the plugin's data, never a game id in shared
   code. It is not said while the PC can't tell where it may look (FILES-19) or while a running
   game's folder is offered (GAMEDIR-07). The command line for building on the PC follows it.
-- _FILES-33 (not built any more: the plugin's page has no game rows with a Build button, SETTINGS-590; the game's page says when there is no folder to build from, SETTINGS-376) The game's row shows with no folder offered whenever the game can build maps (the daemon sends `lookedFor` for it), so that "Build maps" then "Allow" never ends on a screen with no button and no words. A game that can't build maps has no such row._
+- **FILES-33** The game's page says, when there is no folder to build from, that the game can build maps (the daemon sends `lookedFor` for it) and where it looked, so that "Build" then "Allow" never ends on a screen with no button and no words. A game that can't build maps says "GameSlate builds no maps for this game", not that no files were found (SETTINGS-596).
 
 ## Tests
 

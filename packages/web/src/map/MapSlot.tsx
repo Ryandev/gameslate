@@ -214,7 +214,7 @@ export function NoMap({
             {/* FIRSTRUN-12: after a Not now the empty Map keeps its own Build maps button */}
             {own?.kind === 'ask' && !ask && <MapsOwnButton facts={own} api={api} />}
             {/* FIRSTRUN-13, 15: said in the page, never in a pop-up */}
-            {said && <MapQuestionNote said={said} onOpenPlugin={m.shell.openPlugin} />}
+            {said && <MapQuestionNote said={said} onOpenGame={m.shell.openGame} />}
             {/* MAP-82: the player hasn't agreed to the files yet, so the PC builds nothing: ask here */}
             {ask && !declined && (
                 <div className="empty-panels-card">

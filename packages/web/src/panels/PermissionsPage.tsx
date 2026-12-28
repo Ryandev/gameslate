@@ -5,6 +5,7 @@ import {
     STATUS_WORD,
     type GamePermissions,
 } from '../settings/permissions-state.js';
+import { hashOfGamePlace } from '../settings/game-hash.js';
 import { FilesAsk } from './PluginFiles.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
@@ -241,6 +242,8 @@ function GamePage(props: {
     const offered = plugin?.games.find(g => g.id === game.gameId);
     const answer = props.answerFolder;
     const problem = api.data?.problem ?? null;
+    /* the yes to a found folder: where its maps are built is the game's page (GAMEDIR-07) */
+    const [usedFolder, setUsedFolder] = useState(false);
     /* looking only, a file the PC can't use, or a list that could not be read again: shown as
      * they are, not changeable */
     const usable = mayChange && problem === null && !api.stale;
@@ -264,9 +267,20 @@ function GamePage(props: {
                         game={offered}
                         found={offered.found}
                         files={plugin.files}
-                        answer={(id, use) => answer(game.gameId, id, use)}
+                        answer={(id, use) =>
+                            answer(game.gameId, id, use).then(() => {
+                                if (use) setUsedFolder(true);
+                            })
+                        }
                     />
                 </section>
+            )}
+            {usedFolder && (
+                <p className="plugin-job-note">
+                    <a className="text-link-btn" href={hashOfGamePlace(game.gameId)}>
+                        Build its maps on {game.title}&apos;s page
+                    </a>
+                </p>
             )}
             {offered?.build?.declined === true && props.buildApi && (
                 /* FIRSTRUN-12 (SETTINGS-595): a Not now, taken back where permissions are changed */

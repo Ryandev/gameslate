@@ -2225,4 +2225,12 @@ blocks are on the game's permissions page, the build is on the game's page under
 - **SETTINGS-595** A game the player said "Not now" to when GameSlate asked to build its maps
   (FIRSTRUN-12) says so on its permissions page, with "Ask again" (for a screen that may change
   things), and no longer on the plugin's page. It sends the same answer to the same route.
+- **SETTINGS-596** A game's page in Games, with no folder offered to build its maps from, says why in
+  its Maps block, in the core's words, from what `GET /api/plugins` already sends (`lookedFor`,
+  `foldersError`, `found`): the files it looked for and where (FILES-32); nothing of that while the PC
+  can't tell where it may look (FILES-19); where a folder was found for it, that one waits for the
+  player's answer, with a link to the game's permissions page (SETTINGS-594), and "No game files were
+  found" is not said then (GAMEDIR-07); and after the yes, a link back to the game's page, where its
+  build is. A game that builds no maps says "GameSlate builds no maps for this game". The Map's own
+  words for files not found point to this page, not the plugin's.
 

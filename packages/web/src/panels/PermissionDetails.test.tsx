@@ -182,6 +182,22 @@ describe('SETTINGS-594: the folder the PC found is asked on the game’s permiss
         expect(refused.text()).toContain('that folder is no longer the one offered');
     });
 
+    it('GAMEDIR-07: after the yes, a link leads back to the game page, where its maps are built; not after a no or a refusal', async () => {
+        const back = (r: ReturnType<typeof render>) =>
+            [...r.container.querySelectorAll('a')].find(a =>
+                a.textContent?.includes('Build its maps'),
+            );
+        const r = page(offered(), true, () => Promise.resolve());
+        expect(back(r)).toBeUndefined();
+        await click(r, 'Not this one');
+        expect(back(r)).toBeUndefined();
+        await click(r, 'Use this folder');
+        expect(back(r)?.getAttribute('href')).toBe('#settings/games/game-a');
+        const refused = page(offered(), true, () => Promise.reject(new Error('no longer offered')));
+        await click(refused, 'Use this folder');
+        expect(back(refused)).toBeUndefined();
+    });
+
     it('asks a screen that may not change things nothing', () => {
         const r = page(offered(), false, () => Promise.resolve());
         expect(r.text()).not.toContain('Use this folder');

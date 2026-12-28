@@ -20,7 +20,7 @@ export type BuildQuestionFacts =
 /** The core's words for a game whose files are not found: nothing the plugin wrote but the game's
  * name, and where to look (FIRSTRUN-15, FILES-32). */
 export const FILES_NOT_FOUND =
-    "GameSlate couldn't find this game's files on this PC, so there is nothing to build maps from yet. Settings → Plugins says where it looks.";
+    "GameSlate couldn't find this game's files on this PC, so there is nothing to build maps from yet. The game's page in Settings says where it looks.";
 
 /** What the question says of the wait (FIRSTRUN-26): no number of minutes. */
 export const BUILD_MEANWHILE = "You can play meanwhile: each map shows as soon as it's built.";

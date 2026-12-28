@@ -234,7 +234,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   no maps (they were deleted, say), until the plugin asks for more (FILES-10) or the player turns map building off.
 - **FIRSTRUN-15** If the game's files are not found, the empty Map says so, in the core's words
   and naming nothing the plugin wrote (#707), instead of a build that would find nothing, with a way
-  to the plugin's card in Settings (FILES-32). It is a line on the page, never a pop-up that blocks
+  to the game's own page in Settings (FILES-32, SETTINGS-596). It is a line on the page, never a pop-up that blocks
   the way to what it points at, and nothing is remembered for it. Folders that exist but are
   blocked, empty, or waiting for their own yes (GAMEDIR-07; the PC says "not found" by what a paired
   screen would be offered), and an unreadable list of folders (FILES-19), are not "not found":
@@ -344,7 +344,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   the core's list of Windows programs says "Not read on Windows yet." in Settings → Plugins, in
   place of the switch's on-state and launch words. The PC says it per plugin (`readsOnWindows` in
   `GET /api/plugins`); the page never decides it from the plugin's id (#870).
-- _FIRSTRUN-33 (not built any more: the plugin's page, which offered `gameslate extract-assets …` as a way to build maps, has no maps section, SETTINGS-590; the game's page doesn't offer the command, so nothing is offered a Windows install that it lacks) On Windows the game's maps section doesn't offer `gameslate extract-assets …`, a command that install doesn't have (#870)._
+- **FIRSTRUN-33** On Windows the game's page, where it says no folder was found, doesn't offer `gameslate extract-assets …`, a command that install doesn't have (#870).
 
 ## Questions for the lead, answered (the lead's review of 204d06a1, #728)
 

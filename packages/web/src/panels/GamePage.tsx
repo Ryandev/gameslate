@@ -5,6 +5,7 @@ import { mapsHeadline, systemLineOf, type GameEntry } from '../settings/games-li
 import { hashOfPluginPlace } from '../settings/plugin-hash.js';
 import { FilesAsk, MayChange } from './PluginFiles.js';
 import { GamePermissionRow } from './GamePermissionRow.js';
+import { GameFilesNote } from './GameFilesNote.js';
 import { PlayingTag } from './PluginRows.js';
 import { SettingsButton, SettingsButtons } from './SettingsButton.js';
 import { SettingsIcon } from './SettingsIcons.js';
@@ -17,6 +18,7 @@ function MapsBlock(props: {
     entry: GameEntry;
     job: JobStatus | null;
     api: Pick<PluginsApi, 'startJob' | 'cancelJob' | 'acceptFiles'>;
+    foldersError: string | null;
 }) {
     const { entry, job, api } = props;
     const mayChange = useContext(MayChange);
@@ -54,6 +56,7 @@ function MapsBlock(props: {
                         </SettingsButtons>
                     )}
                 </div>
+                <GameFilesNote game={entry.game} foldersError={props.foldersError} />
                 {problem && (
                     <p className="plugin-job-note is-error" role="alert">
                         {problem}
@@ -101,6 +104,7 @@ export function GamePage(props: {
     playing: boolean;
     job: JobStatus | null;
     api: Pick<PluginsApi, 'startJob' | 'cancelJob' | 'acceptFiles'>;
+    foldersError: string | null;
 }) {
     const { entry } = props;
     const { plugin } = entry;
@@ -115,7 +119,12 @@ export function GamePage(props: {
                     {props.playing && <PlayingTag />}
                 </p>
             )}
-            <MapsBlock entry={entry} job={props.job} api={props.api} />
+            <MapsBlock
+                entry={entry}
+                job={props.job}
+                api={props.api}
+                foldersError={props.foldersError}
+            />
             <ul className="settings-list">
                 <GamePermissionRow gameId={entry.game.id} />
                 <li>

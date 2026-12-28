@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JobStatus } from '@gameslate/sdk';
 import { pluginsApi, pluginView } from '../testing/plugins.js';
 import { render } from '../testing/render.js';
@@ -326,5 +326,83 @@ describe('SETTINGS-480, SETTINGS-481: a game’s Permissions row', () => {
     it('SETTINGS-481: no row where the PC sent no list, or none for this game', async () => {
         expect((await open(null, 'mk')).text()).not.toContain('Permissions');
         expect((await open(listing, 'ys')).text()).not.toContain('Permissions');
+    });
+});
+
+describe('FILES-32, FILES-33, GAMEDIR-07: a game with no folder offered says why, on its own page', () => {
+    const lookedFor = [
+        { folder: '~/Games/ShipOfHarkinian', files: 'oot.o2r' },
+        { folder: '~/Downloads/soh', files: 'oot.o2r' },
+    ];
+    const pageOf = async (
+        over: Partial<typeof baseGame>,
+        data: { foldersError?: string | null; mayChange?: boolean } = {},
+    ) => {
+        await at('#settings/games/soh');
+        const game = { ...baseGame, id: 'soh', title: 'Ship', sources: [], ...over };
+        const api = pluginsApi({
+            plugins: [pluginView({ id: 'soh-plugin', name: 'Ship plugin', games: [game] })],
+            foldersError: data.foldersError ?? null,
+        });
+        return page({ api, mayChange: data.mayChange ?? true });
+    };
+
+    it('FILES-32: says which files it looked for and where, each folder in an element of its own', async () => {
+        const r = await pageOf({ lookedFor });
+        const note = [...r.container.querySelectorAll('.plugin-job-note')].find(n =>
+            n.textContent?.startsWith("We couldn't find"),
+        );
+        expect(note?.textContent).toBe(
+            "We couldn't find oot.o2r. Looked in ~/Games/ShipOfHarkinian, ~/Downloads/soh; put it in one of these.",
+        );
+        expect(note?.querySelectorAll('.plugin-looked-folder')).toHaveLength(2);
+    });
+
+    it('FILES-19: not said while the PC cannot tell where it may look', async () => {
+        const r = await pageOf({ lookedFor }, { foldersError: 'Can’t tell' });
+        expect(r.text()).not.toContain("We couldn't find");
+    });
+
+    it('FILES-33: a game that builds no maps says that, not that no files were found', async () => {
+        const r = await pageOf({});
+        expect(r.text()).toContain('GameSlate builds no maps for this game');
+        expect(r.text()).not.toContain('No game files were found');
+        expect(r.text()).not.toContain("We couldn't find");
+    });
+
+    it('SETTINGS-596, GAMEDIR-07: "No game files were found" is not said above a found folder, only without one; the found one is linked to', async () => {
+        const r = await pageOf({ lookedFor, found: { id: 'o1', folder: '~/Apps/soh' } });
+        expect(r.text()).toContain('A folder was found for Ship: it waits for your answer');
+        expect(r.text()).not.toContain('No game files were found');
+        expect(r.text()).not.toContain("We couldn't find");
+        const link = [...r.container.querySelectorAll('a')].find(a =>
+            a.textContent?.includes('Answer on its permissions page'),
+        );
+        expect(link?.getAttribute('href')).toBe('#settings/permissions/soh');
+        r.unmount();
+        const without = await pageOf({ lookedFor: [] });
+        expect(without.text()).toContain('No game files were found to build maps from');
+        expect(without.text()).toContain('No game files found in the usual places.');
+    });
+
+    it('FIRSTRUN-33: leaves out the extract-assets command on Windows, and keeps it elsewhere', async () => {
+        const reply = (pcOs: string) =>
+            vi.stubGlobal(
+                'fetch',
+                vi.fn(() =>
+                    Promise.resolve(new Response(JSON.stringify({ pcOs, windowsGames: false }))),
+                ),
+            );
+        for (const [os, said] of [
+            ['windows', false],
+            ['other', true],
+        ] as const) {
+            reply(os);
+            const r = await pageOf({ lookedFor });
+            await act(async () => void (await new Promise(done => setTimeout(done, 0))));
+            expect(r.text().includes('gameslate extract-assets soh')).toBe(said);
+            r.unmount();
+        }
+        vi.unstubAllGlobals();
     });
 });
