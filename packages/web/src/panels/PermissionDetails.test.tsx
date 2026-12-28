@@ -39,6 +39,7 @@ function page(
     data: PluginsResponse | null,
     mayChange = true,
     answerFolder?: (gameId: string, id: string, use: boolean) => Promise<void>,
+    buildAnswer?: () => Promise<void>,
 ) {
     return render(
         <PermissionsPage
@@ -52,6 +53,7 @@ function page(
             mayChange={mayChange}
             plugins={data}
             {...(answerFolder ? { answerFolder } : {})}
+            {...(buildAnswer ? { buildApi: { buildAnswer } } : {})}
             onGo={vi.fn()}
         />,
     );
@@ -210,5 +212,40 @@ describe('SETTINGS-594: the folder the PC found is asked on the game’s permiss
         const text = details(page(named))?.textContent ?? '';
         expect(text).toContain('~/Apps/doom-port');
         expect(text).not.toContain('@0123456789abcdef');
+    });
+});
+
+describe('SETTINGS-595: a Not now to the build question is taken back on the game’s permissions page', () => {
+    const declined = () => {
+        const p = pluginView();
+        return pluginsData({
+            plugins: [
+                {
+                    ...p,
+                    games: p.games.map(g => ({
+                        ...g,
+                        id: 'game-a',
+                        build: { folder: null, missing: false, declined: true, ended: null },
+                    })),
+                },
+            ],
+        });
+    };
+
+    it('says it and asks again, sending the same answer', async () => {
+        const buildAnswer = vi.fn(() => Promise.resolve());
+        const r = page(declined(), true, undefined, buildAnswer);
+        expect(r.text()).toContain('You chose Not now');
+        await act(async () => {
+            r.click(r.button('Ask again'));
+            await Promise.resolve();
+        });
+        expect(buildAnswer).toHaveBeenCalledWith('game-a', 'idtech1', false);
+    });
+
+    it('says nothing for a game not said Not now to, or to a screen that may not change things', () => {
+        const buildAnswer = vi.fn(() => Promise.resolve());
+        expect(page(pluginsData(), true, undefined, buildAnswer).text()).not.toContain('Ask again');
+        expect(page(declined(), false, undefined, buildAnswer).text()).not.toContain('Ask again');
     });
 });

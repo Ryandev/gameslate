@@ -344,8 +344,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   the core's list of Windows programs says "Not read on Windows yet." in Settings → Plugins, in
   place of the switch's on-state and launch words. The PC says it per plugin (`readsOnWindows` in
   `GET /api/plugins`); the page never decides it from the plugin's id (#870).
-- **FIRSTRUN-33** On Windows the game's maps section doesn't offer `gameslate extract-assets …`,
-  a command that install doesn't have (#870).
+- _FIRSTRUN-33 (not built any more: the plugin's page, which offered `gameslate extract-assets …` as a way to build maps, has no maps section, SETTINGS-590; the game's page doesn't offer the command, so nothing is offered a Windows install that it lacks) On Windows the game's maps section doesn't offer `gameslate extract-assets …`, a command that install doesn't have (#870)._
 
 ## Questions for the lead, answered (the lead's review of 204d06a1, #728)
 

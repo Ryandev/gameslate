@@ -10,8 +10,7 @@
   stays unused: pairing came back on 2026-12-18 with its own criteria (`pairing.md`, PAIRING-17)._
 - **SETTINGS-05** Each plugin is its own dark card. The plugin of the game being played comes
   first, open, tagged "Playing"; one plugin is open at a time. _(the maintainer, 2026-12-09)_
-- **SETTINGS-06** A game's folder is shown only when the game has more than one.
-  _(the maintainer, 2026-12-09)_
+- _SETTINGS-06 (not built any more: the plugin's page lists no folders, SETTINGS-590; a game's folders are in its Exact details, SETTINGS-592) A game's folder is shown only when the game has more than one. (the maintainer, 2026-12-09)_
 - **SETTINGS-07** "Keep the screen awake" is a switch, on Settings' front page (SETTINGS-553; it
   was in its own "This screen" section, whose card said "Awake"). _(the maintainer, 2026-12-09)_
 - **SETTINGS-361** "Keep the screen awake" is remembered on the device, with the app's other
@@ -316,10 +315,7 @@
   otherwise, and leaves it out otherwise (a cancelled run is not a failure). Older daemons omit
   it, and the schema allows that. _(#478, from #465's review: after a restart the cog stopped
   saying the last build failed)_
-- **SETTINGS-141** With `lastBuildFailed` and no failed job on screen for the game, the game's row
-  in the cog says "The last build failed." in the attention colour under the maps line, and the
-  row is shown even with no folder found. A failed job on screen for the game keeps its own
-  line with the reason, and the row then adds no second one. _(#478)_
+- _SETTINGS-141 (not built any more: the plugin's page has no game rows, SETTINGS-590; the failure is said by the needs-you list and the game's page) With `lastBuildFailed` and no failed job on screen for the game, the game's row in the cog says "The last build failed." in the attention colour under the maps line, and the row is shown even with no folder found. A failed job on screen for the game keeps its own line with the reason, and the row then adds no second one. _(#478)__
 - **SETTINGS-103** A build from the command line never drops maps another source built, as the
   cog's doesn't: `extract-assets --input` names only some of the game's files, so it is partial;
   a folder build (`--input-dir`, or the folder the plugin offers) is partial when the manifest
@@ -2217,4 +2213,7 @@ blocks are on the game's permissions page, the build is on the game's page under
   plugin's page: it is a permission, so it is changed in the one place that changes them. It sends the
   same answer to the same route; a refusal is said under it; a screen that may not change things is
   asked nothing.
+- **SETTINGS-595** A game the player said "Not now" to when GameSlate asked to build its maps
+  (FIRSTRUN-12) says so on its permissions page, with "Ask again" (for a screen that may change
+  things), and no longer on the plugin's page. It sends the same answer to the same route.
 

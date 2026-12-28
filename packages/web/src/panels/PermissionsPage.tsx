@@ -7,9 +7,12 @@ import {
 } from '../settings/permissions-state.js';
 import { FilesAsk } from './PluginFiles.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
+import type { PluginsApi } from '../hooks/usePlugins.js';
 import type { FileGrant, FileLine, PluginsResponse } from '@gameslate/sdk';
 import { ExactDetails } from './PermissionDetails.js';
+import { AskAgain } from './AskAgain.js';
 import { FoundFolder } from './PluginBuilds.js';
+import { MayChange } from './PluginFiles.js';
 import { NeverRead } from './PluginReading.js';
 import { SettingsButton } from './SettingsButton.js';
 import { SettingsIcon } from './SettingsIcons.js';
@@ -231,6 +234,7 @@ function GamePage(props: {
     files: FilesAgain | null;
     plugins: PluginsResponse | null;
     answerFolder: FolderAnswer | null;
+    buildApi: Pick<PluginsApi, 'buildAnswer'> | null;
 }) {
     const { game, api, mayChange } = props;
     const plugin = props.plugins?.plugins.find(p => p.id === game.plugin.id);
@@ -264,6 +268,17 @@ function GamePage(props: {
                     />
                 </section>
             )}
+            {offered?.build?.declined === true && props.buildApi && (
+                /* FIRSTRUN-12 (SETTINGS-595): a Not now, taken back where permissions are changed */
+                <MayChange.Provider value={usable}>
+                    <AskAgain
+                        gameId={game.gameId}
+                        pluginId={game.plugin.id}
+                        declined
+                        api={props.buildApi}
+                    />
+                </MayChange.Provider>
+            )}
             {usable && <RemoveButton game={game} api={api} />}
             <ExactDetails game={game} plugins={props.plugins} />
         </div>
@@ -280,6 +295,7 @@ export function PermissionsPage(props: {
     /** what `GET /api/plugins` sent, for the game's Exact details (SETTINGS-592) */
     plugins?: PluginsResponse | null;
     answerFolder?: FolderAnswer;
+    buildApi?: Pick<PluginsApi, 'buildAnswer'>;
     onGo: (gameId: string | null) => void;
 }) {
     const { api, gameId } = props;
@@ -311,6 +327,7 @@ export function PermissionsPage(props: {
                     files={props.filesOf?.(game.plugin.id) ?? null}
                     plugins={props.plugins ?? null}
                     answerFolder={props.answerFolder ?? null}
+                    buildApi={props.buildApi ?? null}
                 />
             ) : (
                 <section className="settings-group">

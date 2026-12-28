@@ -226,6 +226,7 @@ export function SettingsPage(props: SettingsPageProps) {
                 filesOf={pluginId => filesAgainOf(props.plugins, pluginId)}
                 plugins={props.plugins.data}
                 answerFolder={props.plugins.answerFolder}
+                buildApi={props.plugins}
                 mayChange={mayChangeOf(props.pairing.view)}
                 onGo={permissions.place.go}
             />

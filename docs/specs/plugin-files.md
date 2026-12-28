@@ -332,9 +332,7 @@ first form left out. The pattern's text is unchanged; the folders it reaches are
   of its own (not the one of the card's FILES-06 list, which is drawn once per folder); the file names and folders come from the plugin's data, never a game id in shared
   code. It is not said while the PC can't tell where it may look (FILES-19) or while a running
   game's folder is offered (GAMEDIR-07). The command line for building on the PC follows it.
-- **FILES-33** The game's row shows with no folder offered whenever the game can build maps (the
-  daemon sends `lookedFor` for it), so that "Build maps" then "Allow" never ends on a screen
-  with no button and no words. A game that can't build maps has no such row.
+- _FILES-33 (not built any more: the plugin's page has no game rows with a Build button, SETTINGS-590; the game's page says when there is no folder to build from, SETTINGS-376) The game's row shows with no folder offered whenever the game can build maps (the daemon sends `lookedFor` for it), so that "Build maps" then "Allow" never ends on a screen with no button and no words. A game that can't build maps has no such row._
 
 ## Tests
 
