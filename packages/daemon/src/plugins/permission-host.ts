@@ -13,6 +13,7 @@ import {
     nameOnScreen,
     resolvedFolder,
     type FolderNameSource,
+    type PcGameFolders,
 } from '../game-folders/game-folders.js';
 import type { FileGrant, PluginManifest } from '@gameslate/sdk';
 import type { PluginFeature } from './settings.js';
@@ -42,18 +43,28 @@ export const PERMISSION_FILES = [
     'plugins.json',
 ];
 
+/* The PC's folders for one answer: looked up when first needed, then the same for every game and
+ * folder in it. Finding them follows some 200 paths, and the Permissions list did it again for each
+ * game, half a second at a time on a busy Windows PC (SETTINGS-701). Never held past the answer:
+ * the next one looks afresh (SETTINGS-642). */
+type PcOnce = () => PcGameFolders;
+function pcOnce(control: PluginControl): PcOnce {
+    let pc: PcGameFolders | null = null;
+    return () => (pc ??= control.opts.gameFolders());
+}
+
 /* the folders the cog offers this game's maps to be built from, as the page names them */
-function foldersOf(control: PluginControl, gameId: string): readonly string[] {
+function foldersOf(control: PluginControl, gameId: string, pc: PcOnce): readonly string[] {
     const owner = control.ownerOf(gameId);
     const game = owner?.games.find(g => g.id === gameId);
     if (!owner || !game || !control.loadedPlugins().assets.has(gameId)) return [];
-    return gameFolderChoices(game, control.opts.gameFolders(), {
+    return gameFolderChoices(game, pc(), {
         pluginId: owner.id,
         paired: false,
     }).sources.map(s => s.folder);
 }
 
-function offeredGames(control: PluginControl, only?: string): OfferedGame[] {
+function offeredGames(control: PluginControl, pc: PcOnce, only?: string): OfferedGame[] {
     return control.manifests().flatMap(({ manifest: m }) =>
         m.games
             .filter(g => only === undefined || g.id === only)
@@ -62,7 +73,7 @@ function offeredGames(control: PluginControl, only?: string): OfferedGame[] {
                 pluginName: m.name,
                 gameId: g.id,
                 title: g.title,
-                folders: foldersOf(control, g.id),
+                folders: foldersOf(control, g.id, pc),
             })),
     );
 }
@@ -90,10 +101,13 @@ export function answersProblemOf(control: PluginControl): string | null {
 }
 
 /** Why the agreed-folders record can't be used, or null: the page and the gate ask it here. */
-export function foldersProblemOf(control: PluginControl): string | null {
-    const { runningFolders, gameFolders } = control.opts;
+export function foldersProblemOf(
+    control: PluginControl,
+    pc: PcOnce = pcOnce(control),
+): string | null {
+    const { runningFolders } = control.opts;
     /* a control without the held record (a test's) asks through the lookup */
-    return (runningFolders ?? gameFolders().running)?.problem() ?? null;
+    return (runningFolders ?? pc().running)?.problem() ?? null;
 }
 
 /** Why a file the page reads besides the block file can't be used, or null: the gate asks it
@@ -112,18 +126,19 @@ export function damagedFileOf(control: PluginControl): string | null {
  * right now? A game no loaded plugin offers has no status: only its block or a damaged file
  * refuses it. */
 export function gameIsBlocked(control: PluginControl, gameId: string): boolean {
-    const offered = offeredGames(control, gameId);
+    const pc = pcOnce(control);
+    const offered = offeredGames(control, pc, gameId);
     if (offered.length === 0)
         return control.opts.blocks.gameRefused(gameId) || damagedFileOf(control) !== null;
-    return statusOf(control, offered)?.status === 'blocked';
-}
-
-function statusOf(control: PluginControl, offered: OfferedGame[]) {
-    return permissionsListing(viewDepsOf(control, offered)).games[0];
+    return permissionsListing(viewDepsOf(control, offered, pc)).games[0]?.status === 'blocked';
 }
 
 /* what the page's listing and the one-game status both read: the same stores, asked the same way */
-function viewDepsOf(control: PluginControl, offered: OfferedGame[]): PermissionViewDeps {
+function viewDepsOf(
+    control: PluginControl,
+    offered: OfferedGame[],
+    pc: PcOnce,
+): PermissionViewDeps {
     const { consent } = control.opts;
     return {
         blocks: control.opts.blocks,
@@ -131,8 +146,8 @@ function viewDepsOf(control: PluginControl, offered: OfferedGame[]): PermissionV
         paused: gameId => consent?.mapBuildPaused(gameId) ?? false,
         games: () => offered,
         coversAllBuilds: (pluginId, gameId) => allowCoversAll(control, pluginId, gameId),
-        resolveFolder: resolverOf(control),
-        foldersProblem: () => foldersProblemOf(control),
+        resolveFolder: resolverOf(pc),
+        foldersProblem: () => foldersProblemOf(control, pc),
     };
 }
 
@@ -175,8 +190,8 @@ const isLinuxProgram = (build: { name?: string; kind?: string }): boolean =>
     build.kind === 'program' && !isWindowsProgram(build);
 
 /* a folder's real path as the builds see it: a link beside the folder it leads to is one folder */
-const resolverOf = (control: PluginControl) => (folder: string, source?: FolderNameSource) =>
-    resolvedFolder(folder, control.opts.gameFolders(), source);
+const resolverOf = (pc: () => PcGameFolders) => (folder: string, source?: FolderNameSource) =>
+    resolvedFolder(folder, pc(), source);
 
 /** The files question for one game whose permissions were removed, worded for that game. */
 export const filesAgainQuestion = (manifest: PluginManifest, gameId: string): string =>
@@ -203,7 +218,8 @@ export function acceptFiles(
 /** What the Permissions page is sent: every game a loaded plugin offers, with its status. With no
  * desk nothing is answered, so a game asks first (never Allowed by default). */
 export function permissionListing(control: PluginControl): PermissionsListing {
-    return permissionsListing(viewDepsOf(control, offeredGames(control)));
+    const pc = pcOnce(control);
+    return permissionsListing(viewDepsOf(control, offeredGames(control, pc), pc));
 }
 
 /* a missing desk is a refusal (fail closed): only a test control that says so builds without one */
@@ -291,8 +307,9 @@ export function permissionHostOf(control: PluginControl): PermissionHost {
                 ? { pluginId: owner.id, hasMaps: control.loadedPlugins().assets.has(gameId) }
                 : null;
         },
-        foldersOf: gameId => foldersOf(control, gameId),
-        resolveFolder: resolverOf(control),
+        foldersOf: gameId => foldersOf(control, gameId, pcOnce(control)),
+        /* held for as long as the control: the folders are asked at each call */
+        resolveFolder: resolverOf(() => opts.gameFolders()),
         nameOnScreen: dir => nameOnScreen(dir, opts.gameFolders()),
         loadedGames: () =>
             control.manifests().map(p => ({
