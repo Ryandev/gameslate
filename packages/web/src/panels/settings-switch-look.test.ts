@@ -76,3 +76,26 @@ describe('SETTINGS-482: every option row in the app is the one switch', () => {
         expect(mapOptions).not.toContain('function OptionSwitch');
     });
 });
+
+describe('SETTINGS-553: the front page’s switch row is a row like its neighbours', () => {
+    const shell = fs.readFileSync(path.join(here, 'settings-shell.css'), 'utf8');
+    it('has the settings row’s height and padding, its text size, and no card border', () => {
+        const row = rule(shell, '.settings-row');
+        const mine = rule(shell, '.settings-list .opt-row-btn.settings-row');
+        expect(px(mine, 'min-height')).toBe(px(row, 'min-height'));
+        expect(mine).toContain('padding: 8px 16px');
+        expect(row).toContain('padding: 8px 16px');
+        expect(px(mine, 'gap')).toBe(px(row, 'gap'));
+        expect(mine).toContain('font-size: inherit');
+        expect(mine).toMatch(/border:\s*0/);
+    });
+});
+
+describe('SETTINGS-558: the refusal under the front page’s switch row has the row’s inset', () => {
+    const shell = fs.readFileSync(path.join(here, 'settings-shell.css'), 'utf8');
+    it('is 16 px in from each side and 8 px above the row’s bottom, like the row’s own padding', () => {
+        const note = rule(shell, '.settings-row-note');
+        expect(note).toContain('padding: 0 16px 8px');
+        expect(note).toMatch(/margin:\s*0/);
+    });
+});

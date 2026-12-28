@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { guard } from '@gameslate/sdk';
 import { SettingsButton, SettingsButtons } from './SettingsButton.js';
 
@@ -8,8 +8,18 @@ const SCROLL_LOCK_CLASS = 'settings-popup-open';
 const FOCUSABLE =
     'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** A notice: one short thing said, and a Close that has the focus first (SETTINGS-430). */
+export interface NoticePopupProps {
+    title: string;
+    kind: 'notice';
+    /** what it says */
+    says: string;
+    onCancel: () => void;
+    extra?: ReactNode;
+}
+
 /** What the popup says before it asks, what it asks, and what it does. */
-export interface SettingsPopupProps {
+export interface AskingPopupProps {
     title: string;
     /** what goes when the player says yes */
     goes: string;
@@ -21,6 +31,23 @@ export interface SettingsPopupProps {
     kind: 'next' | 'danger';
     onConfirm: () => void;
     onCancel: () => void;
+    /** a control or a line between what it says and its buttons (SETTINGS-430) */
+    extra?: ReactNode;
+}
+
+export type SettingsPopupProps = AskingPopupProps | NoticePopupProps;
+
+/* what the popup says: one line for a notice, else what goes and what stays (SETTINGS-162, 415) */
+function Says(props: SettingsPopupProps) {
+    if (props.kind === 'notice') return <p className="settings-popup-notice">{props.says}</p>;
+    return (
+        <dl className="settings-popup-says">
+            <dt>Goes</dt>
+            <dd>{props.goes}</dd>
+            <dt>Stays</dt>
+            <dd>{props.stays}</dd>
+        </dl>
+    );
 }
 
 /**
@@ -93,19 +120,17 @@ export function SettingsPopup(props: SettingsPopupProps) {
                 onKeyDown={keepFocusIn}
             >
                 <h2 id={titleId}>{props.title}</h2>
-                <dl className="settings-popup-says">
-                    <dt>Goes</dt>
-                    <dd>{props.goes}</dd>
-                    <dt>Stays</dt>
-                    <dd>{props.stays}</dd>
-                </dl>
+                <Says {...props} />
+                {props.extra}
                 <SettingsButtons>
                     <SettingsButton kind="plain" onClick={onCancel} autoFocus>
-                        Cancel
+                        {props.kind === 'notice' ? 'Close' : 'Cancel'}
                     </SettingsButton>
-                    <SettingsButton kind={props.kind} onClick={props.onConfirm}>
-                        {props.confirm}
-                    </SettingsButton>
+                    {props.kind !== 'notice' && (
+                        <SettingsButton kind={props.kind} onClick={props.onConfirm}>
+                            {props.confirm}
+                        </SettingsButton>
+                    )}
                 </SettingsButtons>
             </div>
         </div>

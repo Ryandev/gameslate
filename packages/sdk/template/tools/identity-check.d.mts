@@ -29,6 +29,7 @@ export function undeclaredParts(identity: Identity, declared: readonly Identity[
 export function commitProblems(
     commit: { author: Identity; committer: Identity; trailers: readonly Identity[] },
     declared: readonly Identity[],
+    options?: { ours?: readonly Identity[] },
 ): Problem[];
 export function parseTrailers(message: string): Identity[];
 export function parseLog(output: string): Array<{
@@ -43,6 +44,35 @@ export function checkRange(
     spawn?: Spawn,
     cwd?: string,
 ): Checked;
+export function checkForkRange(
+    range: string,
+    declared: readonly Identity[],
+    spawn?: Spawn,
+    cwd?: string,
+): Checked;
+export type PullRequest = {
+    merged_at?: string | null;
+    head?: { repo?: { full_name: string } | null };
+    base?: { ref?: string; repo?: { default_branch?: string } };
+};
+export function isMergedForkPull(pull: PullRequest, repository: string): boolean;
+export function githubPullsLookup(
+    env?: Record<string, string | undefined>,
+    fetchImpl?: (
+        url: string,
+        init: { headers: Record<string, string> },
+    ) => Promise<{ status: number; json(): Promise<unknown> }>,
+): (sha: string) => Promise<PullRequest[]>;
+export function checkMergedForkRange(
+    range: string,
+    declared: readonly Identity[],
+    options: {
+        lookup: (sha: string) => Promise<readonly PullRequest[]>;
+        repository: string;
+        spawn?: Spawn;
+        cwd?: string;
+    },
+): Promise<Checked>;
 export function checkPendingIdentity(
     declared: readonly Identity[],
     spawn?: Spawn,
@@ -51,3 +81,5 @@ export function checkPendingIdentity(
 export function checkMessageTrailers(message: string, declared: readonly Identity[]): Problem[];
 export function readDeclared(cwd?: string): Identity[];
 export function describeProblem(problem: Problem, reveal: boolean): string;
+export function parseMailmapAliases(text: string): Identity[];
+export function readOurs(cwd?: string): Identity[];

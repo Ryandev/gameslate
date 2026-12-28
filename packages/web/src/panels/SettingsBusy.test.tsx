@@ -1,3 +1,4 @@
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JobStatus } from '@gameslate/sdk';
 import { settingsForKind } from '../ai/ai-settings.js';
@@ -95,10 +96,27 @@ describe('Settings starts with the job (NOTICE-07, 08)', () => {
         expect(r.container.querySelector('.settings-busy [role=progressbar]')).not.toBeNull();
     });
 
-    it('NOTICE-08: the row opens the page of the plugin that is working', () => {
+    it('SETTINGS-550: the row opens the page of the game being built, in Games, where its maps are', async () => {
         const r = render(<SettingsPage {...props(job())} />);
-        r.click(r.container.querySelector<HTMLElement>('.settings-busy a') ?? undefined);
-        expect(window.location.hash).toBe('#settings/plugins/idtech1');
+        await act(async () => {
+            r.click(r.container.querySelector<HTMLElement>('.settings-busy a') ?? undefined);
+            await new Promise(done => setTimeout(done, 0));
+        });
+        expect(window.location.hash).toBe('#settings/games/game-a');
+        expect(r.container.querySelector('.game-page')).not.toBeNull();
+        expect(r.container.querySelector('#game-maps-title')?.textContent).toBe('Maps');
         vi.restoreAllMocks();
+    });
+
+    it('SETTINGS-551: the row is a real link to that address', () => {
+        const r = render(<SettingsPage {...props(job())} />);
+        const link = r.container.querySelector<HTMLAnchorElement>('.settings-busy a');
+        expect(link?.getAttribute('href')).toBe('#settings/games/game-a');
+    });
+
+    it('SETTINGS-552: a job for a game no plugin lists opens the Games list, not a page that is not there', () => {
+        const r = render(<SettingsPage {...props(job({ gameId: 'nobody-lists-me' }))} />);
+        const link = r.container.querySelector<HTMLAnchorElement>('.settings-busy a');
+        expect(link?.getAttribute('href')).toBe('#settings/games');
     });
 });

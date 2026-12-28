@@ -1,7 +1,8 @@
 {
     "id": "xbox360",
     "name": "Xbox 360",
-    "version": "0.3.0",
+    "author": "Ryandev",
+    "version": "0.3.2",
     "sdkApi": 5,
     "minSdk": "0.44.0",
     "credits": [
@@ -55,7 +56,7 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "e14084626662887ba9509fd902dbeee0955293737769acfba11b5d3d78d24a82"
+        "sha256": "e7b588d491dd52242768a3231d5770f707f30cc409e382d802f30b1477af3439"
     },
     "wasm": [
         {
@@ -65,6 +66,6 @@
     ],
     "assets": {
         "file": "assets.js",
-        "sha256": "92b4553f4d847468f6ff0dd24e7791278da0d423412c9fde5178e49996581fb6"
+        "sha256": "49f1884547d05a580aebc0dd0d360a9130f2b5c14d5d97bb06398f7171b3ff80"
     }
 }

@@ -156,11 +156,37 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   A check that is a script of its own (DEMO-58) can't be a second client: in a remote demo it leaves
   WebKit to the demo's own browser (the place plate, MAP-210, is measured there).
 - **REMOTE-13** The demo runs on the PC with `--remote` or `GAMESLATE_CHECK_REMOTE=1`, and here,
-  saying why, when it picks some games (`GAMESLATE_DEMO_GAMES`), builds local plugins
-  (`GAMESLATE_LOCAL_PLUGINS`) or approves screenshots (`GAMESLATE_APPROVE_BASELINES`, which
-  writes into this checkout): the PC runs only the full demo on the pins, and compares. When the PC can't be
+  saying why, when it picks some games (`GAMESLATE_DEMO_GAMES`) or approves screenshots
+  (`GAMESLATE_APPROVE_BASELINES`, which writes into this checkout), local plugin builds or not: the
+  PC runs only the full demo, and compares. When the PC can't be
   reached, before anything is sent, it runs here and says so. `verify --remote` and
   `release-plugins --remote` pass `--remote` to their demo.
+- **REMOTE-32** A remote demo over unreleased plugin builds (`GAMESLATE_LOCAL_PLUGINS`) sends, with
+  the tree, the files of each folder it names and nothing beside them. A folder is sent only when
+  it is a `dist/<id>` (its real path: the folder itself may be a link) whose manifest names that id
+  and it holds no symlink; a file or folder whose
+  name starts with a dot, or isn't plain (letters, digits, `.`, `_`, `-`), an id named twice, and builds over 64 MB
+  are refused; and the secret check reads the very bytes that go. Any refusal sends nothing. The files go on
+  the run's stdin after the WebKit path, never as an argument, in a form that can only say plain files.
+- **REMOTE-33** On the PC the builds are checked again by the same rules, held in the runner's
+  memory until the run's turn, and written into that run's own releases folder
+  (`run-presets/<run>/local/<id>`), which its sandbox already sees read-only and which goes with
+  the run; the sandbox gets no new path and no network. Only the demo step is told of them, by
+  `GAMESLATE_LOCAL_PLUGINS`, so the build installs them over the pins as on the laptop. Demos at
+  once see only their own (two first runs at once on a new runner make one mirror, and a half-made one is finished), and wait for games and slots like any other (REMOTE-05, 07, 14).
+- **REMOTE-34** A demo over unreleased builds is a job of its own (`demo-local`) and never writes
+  the pins' demo stamp, whatever the PC's record says it stamped; it says so. A record of a demo on
+  the pins doesn't pass it, nor does one that doesn't name every build sent, id and version, among
+  those the build on the PC says it installed. A runner from before this refuses the job rather than
+  demo the pins, and the laptop says first to run `yarn runner:setup`. It is no proof for a deploy,
+  which ships the `dist/` here: over unreleased builds `yarn verify` runs its demo here, whatever
+  `--remote` or `GAMESLATE_CHECK_REMOTE` says, and says why.
+- **REMOTE-35** Its screenshots come back into `.harness/local-<id>+<id>/`, so two at once from one
+  checkout keep apart. It doesn't wait for the laptop: the Doom extractor's check (DEMO-57), which
+  gates a pin, runs here first only when the extractor's plugin is among the builds, or when the demo
+  falls back to here; otherwise one line says it isn't run. A demo here over unreleased builds, a
+  fallback's too, and that check on one, fail unless `dist/plugins/<id>` here is each named build
+  file for file ("build here first"); the check then takes that build's own version, not the pin's.
 - **REMOTE-15** `verify --remote` runs its check on the PC too: on HEAD's own tree when nothing in
   the checkout differs from it, and here when anything does. The test files that need this
   machine's own files or settings (`LOCAL_FILE_TESTS`), whose tests the PC skips, run here after

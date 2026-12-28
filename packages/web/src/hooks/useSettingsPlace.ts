@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
     hashOfPlace,
+    isCanonicalHash,
+    isSettingsHash,
     placeFromHash,
     settingsChangeOf,
     type SettingsPlace,
@@ -21,7 +23,20 @@ export function useSettingsPlace(initial: SettingsPlace) {
          * to none) */
         const onHash = (ev: HashChangeEvent) => {
             /* the address as it is now: an event can arrive after a later change */
-            if (settingsChangeOf(ev) !== 'other') setPlace(placeFromHash(window.location.hash));
+            if (settingsChangeOf(ev) === 'other') return;
+            const next = placeFromHash(window.location.hash);
+            setPlace(next);
+            /* an address that names no page (the old #settings/screen) is put right, in place */
+            if (
+                isSettingsHash(window.location.hash) &&
+                !isCanonicalHash(window.location.hash, next)
+            ) {
+                history.replaceState(
+                    null,
+                    '',
+                    window.location.pathname + window.location.search + hashOfPlace(next),
+                );
+            }
             /* any other (a pairing link) is not Settings' to read: the page stays where it is */
         };
         window.addEventListener('hashchange', onHash);

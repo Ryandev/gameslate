@@ -42,7 +42,8 @@ notices that follow come in a second change.
 - **NOTICE-07** Settings starts with the job: the home page's first row, above the header card, is
   "Building maps for <game>", "41 of 68, slowly while you play" when it is gentle, and a bar; it is
   the real `progressbar`. _(#818)_
-- **NOTICE-08** The row opens the page of the plugin that is working. There the job is the first
+- **NOTICE-08** The row opens the page of the game being built, in Games (SETTINGS-550; it was the
+  plugin's page, and the plugin's page still shows the job the same way). There the job is the first
   thing under the plugin's name and state, in view at 390 × 844 with no scroll, with Cancel only
   for a screen that may change plugins. It replaces that page's lower bar, its "Building…" button
   and its "Working…". _(#818)_

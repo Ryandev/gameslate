@@ -39,3 +39,9 @@ export function cleanUp(
     say: (line: string) => void,
 ): void;
 export function removeWorkdir(layout: RunnerLayout, args: RunArgs, env?: NodeJS.ProcessEnv): void;
+export function prepareMirror(
+    layout: RunnerLayout,
+    repo: string,
+    init?: (dir: string) => void,
+): void;
+export const STALE_NEW_MIRROR_MS: number;

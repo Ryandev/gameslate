@@ -52,7 +52,7 @@ export const FACTORY_RESET_QUESTION =
 
 /** The button, and on a tap a confirmation dialog with Yes and No, No the default: a tap that
  * is dismissed or not confirmed changes nothing (PAIRING-62). */
-function FactoryReset(props: { onReset: () => void }) {
+function FactoryReset(props: { onReset: () => Promise<unknown> }) {
     const [asking, setAsking] = useState(false);
     if (!asking)
         return (
@@ -80,7 +80,8 @@ function FactoryReset(props: { onReset: () => void }) {
                     className="tool-btn"
                     onClick={() => {
                         close();
-                        props.onReset();
+                        /* a refused reset shows in the page's pairing error (the hook sets it) */
+                        void props.onReset();
                     }}
                 >
                     Yes
