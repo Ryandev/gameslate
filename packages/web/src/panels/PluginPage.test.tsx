@@ -8,7 +8,6 @@ import type {
 import fs from 'node:fs';
 import path from 'node:path';
 import { act } from 'react';
-import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { render } from '../testing/render.js';
@@ -293,31 +292,28 @@ describe('a plugin page', () => {
     /* Regression, from the card: it followed "a job is running", so it snapped shut, hiding the
      * result, the moment the job finished. On the page: the result is still there. */
     it('keeps the page and shows the result when the job finishes', () => {
-        const container = document.createElement('div');
-        const root = createRoot(container);
-        const show = (j: JobStatus) =>
-            act(() =>
-                root.render(
-                    <OnPluginPage
-                        mayChange
-                        api={api({
-                            data: {
-                                plugins: [plugin],
-                                job: j,
-                                hidden: [],
-                                known: [],
-                                refused: [],
-                                installError: null,
-                                switchesProblem: null,
-                                foldersError: null,
-                                blocks: { problem: null, games: [], folders: [] },
-                                reading: [],
-                            },
-                        })}
-                    />,
-                ),
-            );
-        show(job({}));
+        const withJob = (j: JobStatus) => (
+            <OnPluginPage
+                mayChange
+                api={api({
+                    data: {
+                        plugins: [plugin],
+                        job: j,
+                        hidden: [],
+                        known: [],
+                        refused: [],
+                        installError: null,
+                        switchesProblem: null,
+                        foldersError: null,
+                        blocks: { problem: null, games: [], folders: [] },
+                        reading: [],
+                    },
+                })}
+            />
+        );
+        const r = render(withJob(job({})));
+        const { container } = r;
+        const show = (j: JobStatus) => r.rerender(withJob(j));
         expect(container.querySelector('.plugin-page')).not.toBeNull();
         expect(container.textContent).toContain('Building maps for Doom');
         show(job({ state: 'done', done: 33, built: 33 }));
@@ -844,22 +840,19 @@ describe('a plugin page: building maps', () => {
     });
 
     it('drops a refusal once the job changes', async () => {
-        const container = document.createElement('div');
-        const root = createRoot(container);
         const startJob = vi.fn(() => Promise.reject(new Error('a job is already running')));
-        const show = (over: Partial<PluginsResponse>) =>
-            act(() =>
-                root.render(
-                    <OnPluginPage mayChange api={api({ ...withGames([alpha], over), startJob })} />,
-                ),
-            );
+        const page = (over: Partial<PluginsResponse>) => (
+            <OnPluginPage mayChange api={api({ ...withGames([alpha], over), startJob })} />
+        );
+        const r = render(page({}));
+        const { container } = r;
+        const show = (over: Partial<PluginsResponse>) => r.rerender(page(over));
         const refuse = async () => {
             await clickAsync(
                 container.querySelector<HTMLElement>('.plugin-source-row button') ?? undefined,
             );
             expect(container.querySelector('[role="alert"]')).not.toBeNull();
         };
-        show({});
         await refuse();
         show({ job: job({ gameId: 'other', state: 'done' }) });
         expect(container.querySelector('[role="alert"]')).toBeNull();
