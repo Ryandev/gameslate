@@ -106,7 +106,10 @@ describe("the running game's own folder (FIRSTRUN-90, 91, 93)", () => {
         const named = [...document.body.querySelectorAll('.connect-line .plugin-files-folder')];
         expect(named.map(e => e.textContent)).toEqual(['<b>Apps</b>']);
         expect(document.body.querySelector('.plugin-files b')).toBeNull();
-        expect(document.body.textContent).toContain('is running from');
+        /* GAMEDIR-31's words: the folder may come from the plugin's data variable, not from where the
+         * game runs, so it is never said to be running from it (FIRSTRUN-90) */
+        expect(document.body.textContent).toContain('Found a folder for');
+        expect(document.body.textContent).not.toContain('running from');
         expect(button('Build maps')).toBeDefined();
         expect(button('Not now')).toBeDefined();
     });

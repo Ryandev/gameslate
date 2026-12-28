@@ -82,7 +82,7 @@ function Question(props: {
                 /* the folder as the PC names it to a screen it may tell (GAMEDIR-07): text, in an
                  * element of its own, like the file lines' folders */
                 <p className="connect-line">
-                    {game.title} is running from{' '}
+                    Found a folder for {game.title}:{' '}
                     <span className="plugin-files-folder">{folder}</span>. Build maps agrees to read
                     the files below from it, and GameSlate remembers it for {game.title}.
                 </p>

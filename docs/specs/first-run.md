@@ -243,12 +243,14 @@ Linux the launch option is the player's yes to it, and the build question then f
 
 ### The running game's own folder, asked in the question (#741)
 
-- **FIRSTRUN-90** Where the PC has found the folder a game is running from and offers it to this
+- **FIRSTRUN-90** Where the PC has found a folder for a game it is reading, which may be the
+  program's own or the one the plugin's data variable names, and offers it to this
   screen (GAMEDIR-07, 40; a paired screen or the PC's page only, GAMEDIR-16), and no other folder
   builds, the build question (FIRSTRUN-10) is asked for that folder, under the same conditions as
   FIRSTRUN-10, 11, 12 and 14 and in the same pop-up, with the same buttons and words. It names the
   folder as the PC names it to a screen that may be told (`~/…`, else its last part, GAMEDIR-07),
-  and adds the line of the files the plugin reads there, built by the PC from the manifest's
+  in GAMEDIR-31's words, "Found a folder for <game>: <folder>" (never "is running from": the
+  folder may be the data variable's), and adds the line of the files the plugin reads there, built by the PC from the manifest's
   declaration as an agreement adds it (FILES-06's words for that folder), so what is shown is
   what is allowed. It is asked even where the plugin's files are already allowed, since the PC
   builds by itself only from folders it already offers (MAP-80). A folder the manifest already
