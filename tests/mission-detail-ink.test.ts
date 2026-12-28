@@ -15,4 +15,9 @@ describe('THEME-02: a main mission’s detail, drawn at once on the gold page (S
             );
         expect(rule?.[1]).toMatch(/color:\s*var\(--page-ink\)/);
     });
+
+    it('a finished step of a mission is in the page’s ink there too, struck out (SPOILERS-83)', () => {
+        const rule = /\[data-frame='page'\] \.mission-steps li\.is-done\s*\{([^}]*)\}/.exec(css);
+        expect(rule?.[1]).toMatch(/color:\s*var\(--page-ink\)/);
+    });
 });
