@@ -1367,7 +1367,10 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
 - **SETTINGS-254** The first tests of the function are rows 3, 7 and 9 of the matrix: Allow with live
   off is not Allowed; a block with an Allow is Blocked; a block with live off is Blocked.
 - **SETTINGS-255** Partly allowed: main on and an Allow held, with live off, or a folder off, or an
-  Allow that covers only some of the game's builds.
+  Allow that covers only some of the game's builds. A Windows program (a program build named
+  `*.exe`, WINGAME-12) that no answer holds yet is not one of the builds counted (SETTINGS-610): an
+  update that only adds one leaves an Allowed game Allowed, since there is nothing to press until it
+  is started. One that has an answer of its own is counted like any build.
 - **SETTINGS-256** Asks first: main on and no Allow held, or an update pause; with at least one switch
   that could read once the player says yes. A game answered Never reads nothing and is Blocked.
 - **SETTINGS-257** What `anyone` sees is unchanged: `GET /api/plugins` gains no field, a game's

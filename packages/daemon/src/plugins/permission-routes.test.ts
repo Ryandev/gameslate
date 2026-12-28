@@ -32,7 +32,7 @@ const configDir = () => path.join(home, '.config');
 function rig(
     withDesk: 'desk' | 'none' | 'none-for-tests' = 'desk',
     twoGames = false,
-    twoBuilds = false,
+    twoBuilds: boolean | ReadonlyArray<{ id: string; name: string }> = false,
 ) {
     fs.mkdirSync(configDir(), { recursive: true });
     const l = loaded();
@@ -44,10 +44,13 @@ function rig(
                 ...only.manifest,
                 games: only.manifest.games.map(g => ({
                     ...g,
-                    builds: [
-                        { id: 'b1', name: 'First' },
-                        { id: 'b2', name: 'Second' },
-                    ],
+                    builds:
+                        twoBuilds === true
+                            ? [
+                                  { id: 'b1', name: 'First' },
+                                  { id: 'b2', name: 'Second' },
+                              ]
+                            : [...twoBuilds],
                 })),
             },
         };
@@ -206,6 +209,57 @@ describe('the Permissions routes', () => {
             );
             const both = await listing(await call('GET', ''));
             expect(both.games[0]?.status).toBe('allowed');
+        });
+    });
+
+    describe('SETTINGS-255, SETTINGS-610: a Windows program an update adds', () => {
+        const entry = (builds: string[], listed: string[]) => ({
+            pluginId: 'demo',
+            gameId: 'g',
+            builds,
+            listed,
+            answer: 'allow',
+        });
+        const status = async (
+            builds: ReadonlyArray<{ id: string; name: string }>,
+            entries: unknown[],
+        ) => {
+            const { control } = rig('desk', false, builds);
+            fs.writeFileSync(
+                path.join(configDir(), 'reading-consents.json'),
+                JSON.stringify({ entries }),
+            );
+            let word: string | undefined;
+            await served(control, async call => {
+                word = (await listing(await call('GET', ''))).games[0]?.status;
+            });
+            return word;
+        };
+        const LINUX = { id: 'b1', name: 'First' };
+        const EXE = { id: 'b2', name: 'soh.exe' };
+
+        it('stays Allowed after an update that only adds the .exe', async () => {
+            expect(await status([LINUX, EXE], [entry(['b1'], ['b1'])])).toBe('allowed');
+        });
+
+        it('is Partly allowed when a Linux build was added as well', async () => {
+            const third = { id: 'b3', name: 'Third' };
+            expect(await status([LINUX, EXE, third], [entry(['b1'], ['b1', 'b3'])])).toBe(
+                'partly-allowed',
+            );
+        });
+
+        it('counts a .exe that has an answer of its own, like any build', async () => {
+            expect(
+                await status([LINUX, EXE], [entry(['b1'], ['b1']), entry(['b2'], ['b1', 'b2'])]),
+            ).toBe('allowed');
+            const third = { id: 'b3', name: 'Third' };
+            expect(
+                await status(
+                    [LINUX, EXE, third],
+                    [entry(['b1'], ['b1', 'b3']), entry(['b2'], ['b1', 'b2', 'b3'])],
+                ),
+            ).toBe('partly-allowed');
         });
     });
 
