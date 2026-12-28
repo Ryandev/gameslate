@@ -14,6 +14,26 @@ const PAGE_NOTICE = 'Maps built with';
  * record out of step with the daemon's shows those on maps built now */
 const ABOUT_BUILD = /maps were built|built this game's maps/;
 
+/* what the run met: the games whose Maps block was read, and those where the older-maps line was seen */
+const measured = [];
+const sawOlder = [];
+
+/** The run's failures when the check met no Maps block, or no game that has older maps showed its
+ * line (a run over some games is excused), and the one line that says what it met. */
+export function mapsBuildUnreached(onlyGames) {
+    console.log(
+        `ui-check-maps-build: ${measured.length} games measured, the older-maps line seen for ${sawOlder.length === 0 ? 'none' : sawOlder.join(', ')}`,
+    );
+    if (onlyGames) return [];
+    const missed = Object.keys(DEMO_OLDER_MAPS).filter(g => !sawOlder.includes(g));
+    return [
+        ...(measured.length === 0
+            ? ['ui-check-maps-build read no Maps block in any demo game']
+            : []),
+        ...missed.map(g => `ui-check-maps-build never saw the older-maps line for ${g}`),
+    ];
+}
+
 /** The game's own page, where its Maps block says which code built the maps (SETTINGS-45,
  * SETTINGS-597): the plugin's page holds none of it. Fails when the block never appears. */
 export async function checkGamePageMaps(page, game, expect, outDir) {
@@ -30,6 +50,7 @@ export async function checkGamePageMaps(page, game, expect, outDir) {
     /* SETTINGS-597: a check that never met its subject fails, and says so */
     expect(game, met, `the game's page showed no Maps block (.game-maps) to read the notice from`);
     if (!met) return;
+    measured.push(game);
     await page.waitForTimeout(300);
     const problems = await block.locator('.plugin-job-note.is-error').allTextContents();
     const headline = (await block.locator('.game-maps-headline').first().textContent()) ?? '';
@@ -46,6 +67,7 @@ export async function checkGamePageMaps(page, game, expect, outDir) {
         !older || !headline.includes('Every map is built'),
         `the Maps headline said "${headline}" of older maps`,
     );
+    if (older && inPage.length === 1) sawOlder.push(game);
     if (older)
         await page.screenshot({
             path: path.join(outDir, `demo-${game}-maps-build-page.png`),

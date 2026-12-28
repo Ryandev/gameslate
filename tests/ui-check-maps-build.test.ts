@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { checkGamePageMaps } from '../tools/ui-check-maps-build.mjs';
 
 /* SETTINGS-45, SETTINGS-597: the demo's check of the game's Maps block can fail. It is run in a
@@ -84,5 +84,33 @@ describe('SETTINGS-45, SETTINGS-597: the demo check of the game page’s Maps bl
         expect(
             await run('doom', { present: true, problems: [note], headline: 'Every map is built' }),
         ).toHaveLength(1);
+    });
+
+    it('says what it met, and a full run that met nothing fails', async () => {
+        /* a fresh module: what the other tests met is not counted */
+        vi.resetModules();
+        const fresh = await import('../tools/ui-check-maps-build.mjs');
+        const logged: string[] = [];
+        const spy = vi.spyOn(console, 'log').mockImplementation((line: string) => {
+            logged.push(line);
+        });
+        const meet = (game: string, block: FakeBlock) =>
+            fresh.checkGamePageMaps(fakePage(block).page, game, () => undefined, '/tmp/none');
+        try {
+            expect(fresh.mapsBuildUnreached(undefined)).toHaveLength(2);
+            expect(fresh.mapsBuildUnreached('doom')).toEqual([]);
+            await meet(OLDER, {
+                present: true,
+                problems: [note],
+                headline: 'Maps need rebuilding',
+            });
+            await meet('doom', { present: true, problems: [], headline: 'Every map is built' });
+            expect(fresh.mapsBuildUnreached(undefined)).toEqual([]);
+        } finally {
+            spy.mockRestore();
+        }
+        expect(logged.at(-1)).toBe(
+            'ui-check-maps-build: 2 games measured, the older-maps line seen for 2ship2harkinian',
+        );
     });
 });

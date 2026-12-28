@@ -1,3 +1,4 @@
+export function mapsBuildUnreached(onlyGames: string | undefined): string[];
 export function checkGamePageMaps(
     page: unknown,
     game: string,
