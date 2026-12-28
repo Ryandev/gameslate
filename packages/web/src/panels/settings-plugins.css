@@ -164,3 +164,63 @@
     color: var(--muted);
     white-space: nowrap;
 }
+/* The job (NOTICE-07, 08): a row at the top of Settings, and the same under a plugin's name. The bar
+ * is as full as the job is done; before the parts are counted a short piece slides, or with reduced
+ * motion the bar is still, striped and full width. */
+.settings-busy-row {
+    flex-wrap: wrap;
+    row-gap: 8px;
+}
+.busy-bar {
+    display: block;
+    flex: 0 0 100%;
+    height: 6px;
+    border-radius: 3px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--ink-strong) 25%, transparent);
+}
+.busy-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--ink-strong);
+    transition: width 0.4s ease;
+}
+.busy-bar.is-unknown > span {
+    width: 35%;
+    transition: none;
+    animation: busy-slide 1.2s ease-in-out infinite alternate;
+}
+@keyframes busy-slide {
+    from {
+        transform: translateX(0);
+    }
+    to {
+        transform: translateX(185%);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .busy-bar > span {
+        transition: none;
+    }
+    .busy-bar.is-unknown > span {
+        width: 100%;
+        animation: none;
+        background: repeating-linear-gradient(-45deg, var(--ink-strong) 0 4px, transparent 4px 8px);
+    }
+}
+.plugin-busy {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 16px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+}
+.plugin-busy-line {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+}

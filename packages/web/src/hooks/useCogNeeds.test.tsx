@@ -63,7 +63,7 @@ describe('SETTINGS-204: the cog counts only where the page may act', () => {
     async function count(mayChange: boolean, consent: ConsentState | null = null) {
         const out: { n?: number } = {};
         const Probe = () => {
-            out.n = useCogNeeds(true, mayChange, consent);
+            out.n = useCogNeeds(true, mayChange, consent).count;
             return null;
         };
         render(<Probe />);
@@ -81,9 +81,23 @@ describe('SETTINGS-204: the cog counts only where the page may act', () => {
         expect(await count(false, consent)).toBe(0);
     });
 
-    it('shows no number, and reads no plugins for it, where the page may not act', async () => {
+    it('shows no number, and reads no updates for it, where the page may not act', async () => {
         expect(await count(false)).toBe(0);
-        expect(asked.filter(u => u === '/api/plugins' || u === '/api/updates')).toEqual([]);
+        expect(asked.filter(u => u === '/api/updates')).toEqual([]);
+    });
+
+    it('NOTICE-10: that page still reads the plugins, for the bar, and is told the job', async () => {
+        const out: { busy?: unknown; n?: number } = {};
+        const Probe = () => {
+            const cog = useCogNeeds(true, false, null);
+            out.busy = cog.busy;
+            out.n = cog.count;
+            return null;
+        };
+        render(<Probe />);
+        await act(() => new Promise(resolve => setTimeout(resolve, 30)));
+        expect(asked).toContain('/api/plugins');
+        expect(out.n).toBe(0);
     });
 });
 

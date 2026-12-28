@@ -62,19 +62,12 @@ function BuildButton(props: {
     review: boolean;
     onBuild: () => void;
 }) {
-    if (props.working) {
-        return (
-            <button type="button" className="spot-action-btn primary" disabled aria-busy="true">
-                <span className="btn-spinner" aria-hidden="true" />
-                Building…
-            </button>
-        );
-    }
+    /* a build under way is the job at the top of the page: the button waits, with its own words */
     return (
         <button
             type="button"
             className="spot-action-btn primary"
-            disabled={props.blocked}
+            disabled={props.blocked || props.working}
             onClick={props.onBuild}
         >
             {props.review ? 'Review files' : BUILD_LABEL[props.game.maps.state]}

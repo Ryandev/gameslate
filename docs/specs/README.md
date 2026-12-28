@@ -44,6 +44,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [chat.md](chat.md) | `CHAT-`: the chat page and its suggested questions |
 | [guides.md](guides.md) | `GUIDES-`: the player's own guide tab |
 | [settings.md](settings.md) | `SETTINGS-`: Settings and plugins |
+| [notices.md](notices.md) | `NOTICE-`: where GameSlate says it is busy, what waits on the player, and what it says over a page (#818) |
 | [spoilers.md](spoilers.md) | `SPOILERS-`: the per-game spoiler level, every page's "?" and Reveal, the chat's filter |
 | [netcmd.md](netcmd.md) | `NETCMD-`: reading a game through RetroArch's network commands (macOS's route; not started on Windows) |
 | [windows-memory.md](windows-memory.md) | `WINMEM-`: reading an emulator's memory on Windows, through koffi |
