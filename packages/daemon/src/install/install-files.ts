@@ -1,8 +1,11 @@
 import fs from 'node:fs';
-import { replaceFile } from '../config/replace-file.js';
 import path from 'node:path';
-import { insideFolder, type ZipFile } from './zip.js';
 import { guard } from '@gameslate/sdk';
+import createDebug from 'debug';
+import { replaceFile, type ReplaceIo } from '../config/replace-file.js';
+import { insideFolder, type ZipFile } from './zip.js';
+
+const debug = createDebug('gameslate:install-files');
 
 /*
  * The folder moves behind installs, updates and rollbacks (layout in installer.ts). Each move that
@@ -52,28 +55,34 @@ export function unpackToStaging(
 
 /** Makes `staged` the version in use. With `keep`, the version it replaces moves to the kept
  * folder (replacing an older one); returns whether one was kept. */
-export function swapIn(root: string, staged: string, id: string, keep: boolean): boolean {
+export function swapIn(
+    root: string,
+    staged: string,
+    id: string,
+    how: { keep: boolean; io?: ReplaceIo },
+): boolean {
+    const { keep, io = {} } = how;
     const current = currentDir(root, id);
     const kept = keptDir(root, id);
     const keeping = keep && fs.existsSync(current);
     if (keeping) {
         fs.rmSync(kept, { recursive: true, force: true });
         fs.mkdirSync(path.dirname(kept), { recursive: true });
-        replaceFile(current, kept);
+        replaceFile(current, kept, io);
     } else fs.rmSync(current, { recursive: true, force: true });
     fs.mkdirSync(path.dirname(current), { recursive: true });
-    replaceFile(staged, current);
+    replaceFile(staged, current, io);
     return keeping;
 }
 
 /** Undoes `swapIn` after the new version failed to load: the kept version is in use again. */
-export function undoSwapIn(root: string, id: string, kept: boolean): void {
+export function undoSwapIn(root: string, id: string, kept: boolean, io: ReplaceIo = {}): void {
     fs.rmSync(currentDir(root, id), { recursive: true, force: true });
-    if (kept) replaceFile(keptDir(root, id), currentDir(root, id));
+    if (kept) replaceFile(keptDir(root, id), currentDir(root, id), io);
 }
 
 /** Swaps the version in use with the kept one; refuses when either folder is missing. */
-export function swapWithKept(root: string, id: string): void {
+export function swapWithKept(root: string, id: string, io: ReplaceIo = {}): void {
     const current = currentDir(root, id);
     const kept = keptDir(root, id);
     guard(
@@ -83,14 +92,19 @@ export function swapWithKept(root: string, id: string): void {
     const swap = path.join(root, STAGING_SUBDIR, `${id}-swap`);
     fs.mkdirSync(path.dirname(swap), { recursive: true });
     fs.rmSync(swap, { recursive: true, force: true });
-    replaceFile(current, swap);
+    replaceFile(current, swap, io);
     try {
-        replaceFile(kept, current);
+        replaceFile(kept, current, io);
     } catch (e) {
-        replaceFile(swap, current);
+        try {
+            replaceFile(swap, current, io);
+        } catch (rollback) {
+            /* Reported: the first failure is thrown next, which is the one to tell; this one is logged */
+            debug('putting the version in use back failed: %s', rollback);
+        }
         throw e;
     }
-    replaceFile(swap, kept);
+    replaceFile(swap, kept, io);
 }
 
 /** Deletes a plugin's folders: the version in use and the kept one. */

@@ -23,6 +23,9 @@ temporary file over it, once, with no retry.
 - **ASSETS-66** The wait is for Windows only. On any other system the same refusals mean a real
   one (no right to the folder, say): the replace fails at once, as it did, with its own error and
   not the words about Windows. (#918)
+- **ASSETS-67** A plugin's folder moves (an install, an update, a rollback, a swap with the kept
+  version) wait out a folder in use as a file does. When a swap fails part-way it puts the version
+  in use back, and what is reported is the first failure, even when putting back fails too. (#918)
 - **ASSETS-62** A replace refused for any other reason (the file to move is missing, the disk is
   full) is not tried again and fails as it did, at once.
 - **ASSETS-63** The build's manifest files (`manifest.json` and the assets list) are written
