@@ -1,7 +1,12 @@
 import { useRef, useState } from 'react';
 import { deleteGameMaps } from '../hooks/deleteGameMaps.js';
 import { useStorage } from '../hooks/useStorage.js';
-import { DELETE_STAYS, goesOf, rebuildWords } from '../settings/delete-maps-words.js';
+import {
+    DELETE_STAYS,
+    goesOf,
+    LEFTOVER_SAYS,
+    rebuildWords,
+} from '../settings/delete-maps-words.js';
 import { SettingsPopup } from './SettingsPopup.js';
 import { formatBytes } from './UninstallSection.js';
 
@@ -24,6 +29,7 @@ export function MapsDeletePopup(props: {
     const bytes = data?.maps.find(m => m.gameId === props.gameId)?.bytes;
     const [deleting, setDeleting] = useState(false);
     const [reason, setReason] = useState<string | null>(null);
+    const [leftover, setLeftover] = useState(false);
     /* which opening an answer belongs to: one after Cancel is shown nowhere (as SETTINGS-432) */
     const opening = useRef(0);
     const close = () => {
@@ -35,10 +41,13 @@ export function MapsDeletePopup(props: {
         setDeleting(true);
         setReason(null);
         deleteGameMaps(props.gameId).then(
-            () => {
+            ({ leftover }) => {
                 if (mine !== opening.current) return;
                 props.onDeleted();
-                close();
+                if (!leftover) return close();
+                /* the maps are gone: the popup stays only to say what is left to remove */
+                setDeleting(false);
+                setLeftover(true);
             },
             (e: unknown) => {
                 setDeleting(false);
@@ -46,6 +55,16 @@ export function MapsDeletePopup(props: {
             },
         );
     };
+    if (leftover) {
+        return (
+            <SettingsPopup
+                title="The maps are deleted"
+                kind="notice"
+                says={LEFTOVER_SAYS}
+                onCancel={close}
+            />
+        );
+    }
     return (
         <SettingsPopup
             title={props.title}

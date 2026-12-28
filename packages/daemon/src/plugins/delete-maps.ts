@@ -4,6 +4,7 @@ import { STORAGE_GAME_ID } from '@gameslate/sdk';
 import { folderBytes } from '../cli/uninstall.js';
 import { replaceFile, type ReplaceIo } from '../config/replace-file.js';
 import { lastRunOf, recordEnded, type AssetCode } from '../assets/build-record.js';
+import { codeOf, LEFTOVER_PREFIX, removeTree } from './delete-leftovers.js';
 
 /*
  * Delete a game's built maps (SETTINGS-690 to 695, 711, 712). The only thing removed is the folder
@@ -23,33 +24,15 @@ export interface DeleteMapsDeps {
     onDeleted: (gameId: string) => void;
     /** how the folder's rename waits out a file Windows holds open; the short waits when absent */
     renameIo?: ReplaceIo;
+    /** where a removal that stopped is said (no path in the line) */
+    log: (line: string) => void;
 }
 
-/** Why a delete didn't happen, or how much it freed. */
+/** Why a delete didn't happen, or how much it freed. `leftover`: the maps went, but the renamed
+ * folder couldn't be removed all the way yet (SETTINGS-722). */
 export type DeleteMapsAnswer =
-    | { kind: 'deleted'; freedBytes: number }
+    | { kind: 'deleted'; freedBytes: number; leftover?: true }
     | { kind: 'not-an-id' | 'nothing-built' | 'building' | 'deleting' | 'not-a-folder' };
-
-const codeOf = (e: unknown) => (typeof e === 'object' && e !== null && 'code' in e ? e.code : null);
-
-/* Removes `dir` and all under it. An entry that is a link (a file's or a folder's) is unlinked as a
- * link: what it points at is never read or removed, since `Dirent` says what the entry itself is. */
-async function removeTree(dir: string): Promise<void> {
-    for (const entry of await fs.promises.readdir(dir, { withFileTypes: true })) {
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-            await removeTree(full);
-            continue;
-        }
-        try {
-            await fs.promises.unlink(full);
-        } catch (e) {
-            /* Recovered: a file that is already gone is what was asked for */
-            if (codeOf(e) !== 'ENOENT') throw e;
-        }
-    }
-    await fs.promises.rmdir(dir);
-}
 
 /** The folder under `mapsDir` named `gameId`, as an entry the folder itself lists: undefined when
  * there is none. */
@@ -64,10 +47,6 @@ async function folderEntry(mapsDir: string, gameId: string): Promise<fs.Dirent |
     }
 }
 
-/* The folder a game's maps are moved to before they are removed: a name no game id can match (an id
- * starts with a letter or digit), so Storage and a build never take it for a game's own. */
-const LEFTOVER_PREFIX = '.deleting-';
-
 /* What an earlier delete left, if it stopped half way: a folder removed whole, anything else (it
  * isn't ours) as the entry it is. */
 async function clearLeftover(mapsDir: string, name: string): Promise<void> {
@@ -76,6 +55,23 @@ async function clearLeftover(mapsDir: string, name: string): Promise<void> {
     const full = path.join(mapsDir, name);
     if (entry.isDirectory()) await removeTree(full);
     else await fs.promises.unlink(full);
+}
+
+/* Removes the renamed folder; false when it couldn't be removed all the way (SETTINGS-722). */
+async function removeLeftover(
+    leftover: string,
+    gameId: string,
+    log: (line: string) => void,
+): Promise<boolean> {
+    try {
+        await removeTree(leftover);
+        return true;
+    } catch (e) {
+        /* Reported: the maps are gone, so the answer says `leftover` (the popup shows it) and this
+         * logs the code; the next delete or the next start (SETTINGS-721) clears the folder. */
+        log(`[maps] could not remove all of ${gameId}'s old maps yet: ${String(codeOf(e))}`);
+        return false;
+    }
 }
 
 export async function deleteMaps(deps: DeleteMapsDeps, gameId: string): Promise<DeleteMapsAnswer> {
@@ -91,7 +87,7 @@ export async function deleteMaps(deps: DeleteMapsDeps, gameId: string): Promise<
 
 /* In one step the maps leave the game's folder (a rename: refused whole, so a refusal changed
  * nothing), the player's no is written in the fresh folder, and only then are the parts removed. A stop
- * half way leaves the maps gone and a leftover the next delete clears, never maps half removed under
+ * half way leaves the maps gone and a leftover the next delete or start clears, never maps half removed under
  * a record that says they are built (SETTINGS-715). */
 async function deleteClaimed(deps: DeleteMapsDeps, gameId: string): Promise<DeleteMapsAnswer> {
     const entry = await folderEntry(deps.mapsDir, gameId);
@@ -107,11 +103,15 @@ async function deleteClaimed(deps: DeleteMapsDeps, gameId: string): Promise<Dele
     const code = deps.installedCode(gameId);
     const leftover = path.join(deps.mapsDir, leftoverName);
     replaceFile(dir, leftover, deps.renameIo);
+    let removed = false;
     try {
         if (code !== null) recordEnded(dir, 'cancelled', code);
-        await removeTree(leftover);
+        removed = await removeLeftover(leftover, gameId, deps.log);
     } finally {
         deps.onDeleted(gameId);
     }
-    return { kind: 'deleted', freedBytes: before - (await folderBytes(dir)) };
+    const freedBytes = before - (await folderBytes(dir)) - (await folderBytes(leftover));
+    return removed
+        ? { kind: 'deleted', freedBytes }
+        : { kind: 'deleted', freedBytes, leftover: true };
 }

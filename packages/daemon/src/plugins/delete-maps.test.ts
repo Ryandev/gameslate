@@ -45,6 +45,7 @@ const deps = (over: Partial<DeleteMapsDeps> = {}): DeleteMapsDeps => ({
     begin: () => () => {},
     onDeleted: id => deleted.push(id),
     installedCode: () => CODE,
+    log: () => undefined,
     ...over,
 });
 
@@ -237,7 +238,9 @@ describe('deleteMaps', () => {
             return real(file);
         });
         try {
-            await expect(deleteMaps(deps(), 'zelda')).rejects.toThrow('busy');
+            const answer = await deleteMaps(deps(), 'zelda');
+            /* SETTINGS-722: the maps went, so it is an answer with the leftover said, not a failure */
+            expect(answer).toMatchObject({ kind: 'deleted', leftover: true });
             expect(deleted).toEqual(['zelda']);
             expect(readMapsBuilt(dir, CODE)).toEqual({ state: 'none', cancelled: true });
             expect(lastRunOf(dir)).toMatchObject({ outcome: 'cancelled', sha256: SHA });

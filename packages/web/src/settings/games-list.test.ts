@@ -85,7 +85,7 @@ describe('SETTINGS-376: the maps headline and its button', () => {
         ],
         ['the last run failed', { folder: 'f', missing: false, declined: false, ended: 'failed' }],
     ] as const)(
-        'SETTINGS-488: %s: no promise that the PC builds them while you play',
+        'SETTINGS-488, SETTINGS-720: %s: no promise that the PC builds them while you play',
         (_why, build) => {
             const h = head({ maps: { state: 'none' }, build });
             expect(h.headline).not.toBe('Maps are built as you play');

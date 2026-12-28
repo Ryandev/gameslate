@@ -2574,7 +2574,7 @@ are one number, `freedBytes`, made by the core; the receiver is the page that as
   installed asset code in the game's `.last-build.json`, so the build on launch (MAP-80) leaves it,
   until the plugin's asset code changes. The maps are then "not built", and Build still builds them.
   A game whose plugin isn't installed keeps nothing: the folder goes whole. The page agrees: a
-  game whose last run was cancelled reads "Maps aren't built", never "Maps are built as you play"
+  game whose last run was cancelled reads "Maps are not built", never "Maps are built as you play"
   (SETTINGS-716). _(Not the per-game hold of the open #954: that hold means the game's files are
   switched off, so the page would say the maps are paused and offer no Build. The cancelled record
   stays this delete's own, and a game held by it still offers Delete and keeps its hold.)_
@@ -2617,5 +2617,19 @@ are one number, `freedBytes`, made by the core; the receiver is the page that as
   whenever anything went. _(Storage's total counts a leftover while it is there; it is not named as a game.)_
 - **SETTINGS-716** The PC says whether a stopped build left maps (`someBuilt` on `none`: a manifest is
   there while no run was whole) and whether the last run was cancelled (`cancelled`). A page offers
-  Delete for the first (SETTINGS-696) and, for the second, says "Maps aren't built" in place of "Maps
+  Delete for the first (SETTINGS-696) and, for the second, says "Maps are not built" in place of "Maps
   are built as you play" (SETTINGS-695), so the page and the popup agree.
+- **SETTINGS-720** A game whose last run was cancelled (the player's no, or a delete) says nothing on its
+  page about maps being built as you play: its headline is "Maps are not built" and the line
+  "Your PC builds them slowly while you play, starting with where you are." is not there (it says
+  "Your PC won't build them by itself."), since nothing is built by itself until Build is pressed (SETTINGS-695). A game that isn't cancelled keeps it.
+- **SETTINGS-721** GameSlate clears what an interrupted delete left (SETTINGS-715) when it starts: in its
+  own maps folder, every entry that is a real folder (as the folder itself lists it, so a link is never
+  followed) named exactly `.deleting-` and a game id is removed with all under it. A link, a file, or a
+  folder of any other name there is left as it is, and nothing outside the maps folder is read or
+  removed. A removal that fails (a file held open) is logged and the folder is kept for the next start:
+  GameSlate starts all the same.
+- **SETTINGS-722** A delete whose maps went but whose renamed folder couldn't be removed all the way
+  (SETTINGS-715) is not a failure: the PC answers 200 with `freedBytes` and `leftover: true`, the screens
+  are told, and the popup says "The maps are gone, but some files couldn't be removed yet. GameSlate
+  removes them when it next starts." with Close, in place of "The PC didn't delete".
