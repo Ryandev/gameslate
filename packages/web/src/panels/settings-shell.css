@@ -80,10 +80,12 @@
     display: flex;
     flex: 0 1 auto;
     align-items: center;
-    min-width: 0;
+    /* the floor: room for its chevron and about ten letters, so a short step ("Plugins",
+     * "Credits", "Games") is never cut and only a longer one gives way (SETTINGS-485) */
+    min-width: min(100%, calc(10ch + 24px));
     min-height: 44px;
 }
-/* "Settings" and the chevrons keep their room; every later step may give way (SETTINGS-485) */
+/* "Settings" and the chevrons keep their room; a long later step may give way (SETTINGS-485) */
 .settings-crumbs li:first-child {
     flex: 0 0 auto;
 }

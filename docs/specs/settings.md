@@ -1767,7 +1767,8 @@ Where the approved mock-up and an earlier line here differ, the mock-up wins (SE
 
 - **SETTINGS-485** The breadcrumbs of every page fit a phone's 390 px: a step too long for the line,
   the middle ones as well as the last, is cut short with an ellipsis, and the first ("Settings") and
-  the chevrons keep their room. `tools/ui-check-settings-shell.mjs` measures Settings → Plugins → a
+  the chevrons keep their room; a short step ("Plugins", "Credits", "Games") is never cut, on a phone
+  or an iPad, and only a long one gives way. `tools/ui-check-settings-shell.mjs` measures Settings → Plugins → a
   plugin with a long name → Credits at 390 px (written on a machine with no browser, so its first
   run is the Thinkpad's).
 - **SETTINGS-486** Back from a game to Games returns to the same place: what was typed in "Find a

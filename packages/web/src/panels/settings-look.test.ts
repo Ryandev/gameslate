@@ -94,7 +94,10 @@ describe("Settings' own look", () => {
     it('SETTINGS-485: every step after the first may shrink, the first and the chevrons keep their room', () => {
         const step = rule('.settings-crumbs li');
         expect(step).toMatch(/flex:\s*0 1 auto/);
-        expect(step).toMatch(/min-width:\s*0/);
+        /* a floor of a few letters and the chevron, never 0: with 0 every step shrinks by its
+         * share and "Credits" became "Cr…" */
+        expect(step).not.toMatch(/min-width:\s*0\s*;/);
+        expect(step).toMatch(/min-width:\s*min\(100%,\s*calc\(\d+ch \+ \d+px\)\)/);
         expect(rule('.settings-crumbs li:first-child')).toMatch(/flex:\s*0 0 auto/);
         expect(rule('.settings-crumbs li + li::before')).toMatch(/flex:\s*none/);
         /* a linked step cuts its words like the last one */
