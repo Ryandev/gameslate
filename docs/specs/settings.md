@@ -25,16 +25,19 @@
   the row says "The browser isn't letting this screen stay awake. Tap anywhere to try again."
   (the switch itself is the state otherwise; the "This screen" card's "Awake" and "Tap to retry"
   went with that page, SETTINGS-553). _(#838)_
-- **SETTINGS-630** On an iPhone or iPad with the page opened from its Home Screen icon, that sentence goes on: "If that
-  doesn't help, update this device to iOS or iPadOS 18.4 or later, or open this page in a Safari tab." Before 18.4 the
-  lock is refused there even after a tap; from 18.4 it works as in a tab. It is said only while nothing is held. _(#838, the maintainer, 2026-12-28)_
+- **SETTINGS-631** On an iPhone or iPad before iOS or iPadOS 18.4, from its Home Screen icon and in a Safari tab, a
+  silent video with a sound track keeps the screen on, started by the first tap and never reaching its end, and only
+  its playing counts as holding the screen. From an icon those versions grant the lock and let the screen sleep all the
+  same. It plays beside the player's own music. This replaces SETTINGS-630, which told them to update: an iPad on 16.7
+  can't. _(#838, the maintainer on an iPad with 16.7.16, 2026-12-28: "i still turns off, but its running in
+  fullscreen/pwa mode ... under the browser same result")_
 - **SETTINGS-364** Turned off, it stays off: after a reload, and on a page that shows only the
   Map. Before the player has chosen, a Map-only page turns it on. _(#838)_
 - **SETTINGS-365** Turning it off lets the lock go and stops the retries: later views of the page
   and taps take no lock. _(#838)_
 - **SETTINGS-366** A choice nobody can read (storage blocked, a saved value that isn't yes or
   no) counts as not yet chosen. _(#838)_
-- **SETTINGS-369** Where the browser has a screen lock to ask for, only that lock counts as holding the screen: the
+- **SETTINGS-369** Where the browser has a screen lock to ask for, but for SETTINGS-631's devices, only that lock counts as holding the screen: the
   silent video is for plain http pages, where there is none. Safari refuses the lock until a tap, plays a silent video
   without one, and lets the screen sleep all the same, so the app took itself for awake and no tap asked again.
   _(#838, the maintainer on an iPad, 2026-12-28: "keep awake fails")_
