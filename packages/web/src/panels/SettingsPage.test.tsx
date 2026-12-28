@@ -231,7 +231,8 @@ describe('SettingsPage', () => {
             expect(lead?.textContent).toBe('Add a phone or tablet');
             expect(lead?.classList.contains('settings-btn-next')).toBe(true);
             r.click(lead ?? undefined);
-            expect(shown(r)).toBe('Share with another device');
+            /* SETTINGS-605 */
+            expect(shown(r)).toBe('Devices');
         });
 
         it('SETTINGS-167: no game running says so', () => {
@@ -297,12 +298,10 @@ describe('SettingsPage', () => {
             expect(headOf(r, 'Plugins')).toEqual(['Plugins', '2']);
             /* SETTINGS-370: Games says how many games the plugins list */
             expect(headOf(r, 'Games')).toEqual(['Games', '0']);
-            expect(headOf(r, 'Share with another device')).toEqual([
-                'Share with another device',
-                '3',
-            ]);
+            expect(headOf(r, 'Devices')).toEqual(['Devices', '3']);
+            /* SETTINGS-604: not connected, the word is the state, not a count of nothing */
             const off = settings({ connStatus: 'offline' });
-            expect(headOf(off, 'Share with another device')?.[1]).toBeNull();
+            expect(headOf(off, 'Devices')).toEqual(['Devices', '● Offline']);
             expect(headOf(settings(), 'Plugins')?.[1]).toBeNull();
         });
 
@@ -419,11 +418,10 @@ describe('SettingsPage', () => {
         expect(heads(tester).map(h => h[0])).toEqual([
             'Spoilers',
             'Chat AI',
-            'Connection',
+            'Devices',
             'Games',
             'Plugins',
             'Permissions',
-            'Share with another device',
             'Updates',
             'How to read GameSlate',
             'Storage',
@@ -448,11 +446,10 @@ describe('SettingsPage', () => {
         expect(heads(settings())).toEqual([
             ['Spoilers', 'What’s left'],
             ['Chat AI', null],
-            ['Connection', '● Connected'],
+            ['Devices', '1'],
             ['Games', null],
             ['Plugins', null],
             ['Permissions', null],
-            ['Share with another device', '1'],
             ['How to read GameSlate', null],
             ['Storage', null],
             ['About', CORE_VERSION],
@@ -924,7 +921,7 @@ describe('SettingsPage', () => {
             const r = settings();
             expect(shown(r)).toBeNull();
             expect(r.container.querySelector('img')).toBeNull();
-            expect(heads(r)).toHaveLength(10);
+            expect(heads(r)).toHaveLength(9);
         },
     );
 
@@ -967,7 +964,7 @@ describe('SettingsPage', () => {
 
     it('SETTINGS-165: the state beside a row is a mark and a word, never colour alone', () => {
         const r = settings({ connStatus: 'offline' });
-        expect(headOf(r, 'Connection')).toEqual(['Connection', '● Offline']);
+        expect(headOf(r, 'Devices')).toEqual(['Devices', '● Offline']);
         expect(r.container.querySelector('.settings-state [aria-hidden="true"]')?.textContent).toBe(
             '● ',
         );
@@ -1088,20 +1085,53 @@ describe('SettingsPage', () => {
             'In Missions: 4 of 6 done, and under it 2 more not tracked.',
         ]);
     });
-    it('SETTINGS-157: says on the Connection row that the PC is not connected, as a mark and a word', () => {
-        expect(headOf(settings({ connStatus: 'offline' }), 'Connection')).toEqual([
-            'Connection',
+    it('SETTINGS-604: says on the Devices row that the PC is not connected, as a mark and a word', () => {
+        expect(headOf(settings({ connStatus: 'offline' }), 'Devices')).toEqual([
+            'Devices',
             '● Offline',
         ]);
-        expect(headOf(settings({ isGameRunning: false }), 'Connection')).toEqual([
-            'Connection',
-            '● Connected',
+        expect(headOf(settings({ connStatus: 'connecting' }), 'Devices')).toEqual([
+            'Devices',
+            '● Connecting',
         ]);
+        expect(headOf(settings({ isGameRunning: false }), 'Devices')).toEqual(['Devices', '1']);
+    });
+
+    it('SETTINGS-600: no Connection row and no Share with another device row, one Devices row with an icon', () => {
+        const r = settings();
+        const titles = heads(r).map(h => h[0]);
+        expect(titles).not.toContain('Connection');
+        expect(titles).not.toContain('Share with another device');
+        expect(titles.filter(t => t === 'Devices')).toHaveLength(1);
+        expect(row(r, 'Devices')?.querySelector('svg')).not.toBeNull();
+    });
+
+    it.each(['#settings/connection', '#settings/share'])(
+        'SETTINGS-603: the old address %s opens Devices, and the bar reads #settings/devices',
+        hash => {
+            window.location.hash = hash;
+            const r = settings();
+            expect(shown(r)).toBe('Devices');
+            expect(window.location.hash).toBe('#settings/devices');
+            leave(r);
+        },
+    );
+
+    it('SETTINGS-601, 602: Devices holds the switch, the status and the details; the details are closed until opened', () => {
+        const r = settings();
+        open(r, 'Devices');
+        expect(r.container.querySelector('.share-section')).not.toBeNull();
+        const details = r.container.querySelector('details.connection-details');
+        expect(details?.querySelector('summary')?.textContent).toBe('Connection details');
+        expect(details?.hasAttribute('open')).toBe(false);
+        expect(details?.querySelector('.status-summary-box')).not.toBeNull();
+        expect(r.container.querySelectorAll('.status-summary-box')).toHaveLength(1);
+        leave(r);
     });
 
     it('PAIRING-23: asks for no token, and the PC with the network off speaks of no pairing, offline or connected', () => {
         for (const connStatus of ['offline', 'live'] as const) {
-            for (const head of ['Connection', 'Plugins', 'Share']) {
+            for (const head of ['Devices', 'Plugins']) {
                 const r = settings({ connStatus });
                 open(r, head);
                 expect(r.container.querySelector('input[type="password"]')).toBeNull();
@@ -1234,7 +1264,7 @@ describe('SettingsPage', () => {
     it('SETTINGS-08: has no page switches, and shows the QR code in a pop-up that closes', async () => {
         const r = await sharing();
         expect(r.container.querySelector('.panel-toggle-row')).toBeNull();
-        open(r, 'Share');
+        open(r, 'Devices');
         expect(r.container.querySelector('.share-qr')).toBeNull();
         r.click(r.button('Show QR code'));
         const sheet = r.container.querySelector('[role="dialog"]');
@@ -1250,7 +1280,7 @@ describe('SettingsPage', () => {
 
     it('SETTINGS-08: offers Copy link, and closes the QR pop-up with Esc or a tap outside it', async () => {
         const r = await sharing();
-        open(r, 'Share');
+        open(r, 'Devices');
         expect(r.button('Copy link')).toBeDefined();
         r.click(r.button('Show QR code'));
         act(() => {
@@ -1268,8 +1298,8 @@ describe('SettingsPage', () => {
     it('PAIRING-21: says under the link, and under the QR code, what the connection protects and what it does not', async () => {
         const words = SECURITY_NOTICE;
         const r = await sharing();
-        open(r, 'Share');
-        const share = r.container.querySelector('#settings-share');
+        open(r, 'Devices');
+        const share = r.container.querySelector('#settings-devices');
         expect(share?.textContent?.replace(/\s+/g, ' ')).toContain(words);
         r.click(r.button('Show QR code'));
         const sheet = r.container.querySelector('[role="dialog"]');
@@ -1282,8 +1312,8 @@ describe('SettingsPage', () => {
     it("PAIRING-36: says under the link, and under the QR code, the PC's address for a device that can't open its name", async () => {
         const words = "If that doesn't open, use http://192.168.1.250:4310/";
         const r = await sharing();
-        open(r, 'Share');
-        const share = r.container.querySelector('#settings-share .share-section');
+        open(r, 'Devices');
+        const share = r.container.querySelector('#settings-devices .share-section');
         expect(share?.textContent).toContain(words);
         const parts = [...(share?.children ?? [])].map(c => c.className);
         /* right under the QR code and Copy link buttons */

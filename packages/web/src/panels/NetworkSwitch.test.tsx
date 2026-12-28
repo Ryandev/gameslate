@@ -10,7 +10,7 @@ import {
     useNetwork,
     type NetworkRead,
 } from './NetworkSwitch.js';
-import { ShareSection } from './SettingsSections.js';
+import { ConnectionDetails, ShareSection, type SettingsPageProps } from './SettingsSections.js';
 
 const OFF: NetworkAccessResponse = {
     lan: false,
@@ -162,14 +162,39 @@ describe('Share with another device, while other devices may connect', () => {
 describe("Share's check of GameSlate's certificate (PAIRING-20)", () => {
     const FINGERPRINT_LINE = `GameSlate’s certificate: SHA-256 ${AUTHORITY.fingerprint}, valid until 2046-12-13. Optional: compare this with the installed certificate’s details on your device.`;
 
+    /* the fingerprint is in Devices' Connection details now (SETTINGS-602), where the links are */
+    function details(network: NetworkRead, local: boolean) {
+        const view = network.view && { ...network.view, here: local };
+        return render(
+            <ConnectionDetails
+                page={
+                    {
+                        connStatus: 'live',
+                        isGameRunning: false,
+                        connectedClients: 1,
+                        gameId: null,
+                        gameTitle: undefined,
+                    } as SettingsPageProps
+                }
+                disc={null}
+                network={{ ...network, view }}
+                link={shareLink(view)}
+            />,
+        );
+    }
+
     it("PAIRING-20: the PC's own page shows the fingerprint, its end date and that it is optional", () => {
-        const r = share(read({ ...ON, authority: AUTHORITY }), true);
+        const r = details(read({ ...ON, authority: AUTHORITY }), true);
         expect(said(r)).toContain(FINGERPRINT_LINE);
     });
 
     it('PAIRING-20: a page the PC gave no fingerprint shows none, and none while off', () => {
-        expect(said(share(read(ON), false))).not.toContain('SHA-256');
-        expect(said(share(read(OFF), true))).not.toContain('SHA-256');
+        expect(said(details(read(ON), false))).not.toContain('SHA-256');
+        expect(said(details(read(OFF), true))).not.toContain('SHA-256');
+    });
+
+    it('PAIRING-20: the Share section itself no longer carries it', () => {
+        expect(said(share(read({ ...ON, authority: AUTHORITY }), true))).not.toContain('SHA-256');
     });
 });
 

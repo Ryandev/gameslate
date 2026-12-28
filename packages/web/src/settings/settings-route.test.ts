@@ -19,6 +19,15 @@ describe('Settings addresses', () => {
         },
     );
 
+    it.each(['connection', 'share'])(
+        'SETTINGS-603: the old address #settings/%s names the Devices page, which is not its address',
+        old => {
+            expect(placeFromHash(`#settings/${old}`)).toBe('devices');
+            expect(isCanonicalHash(`#settings/${old}`, 'devices')).toBe(false);
+            expect(SETTINGS_PAGES.some(id => id === old)).toBe(false);
+        },
+    );
+
     it('SETTINGS-158: the home list is `#settings`, and no page', () => {
         expect(hashOfPlace(null)).toBe('#settings');
         expect(placeFromHash('#settings')).toBeNull();

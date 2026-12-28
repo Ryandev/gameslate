@@ -49,14 +49,14 @@ import { CORE_VERSION } from '../connection/version.js';
 import { useNeedsYou } from '../hooks/useNeedsYou.js';
 import { NeedsYouPage } from './NeedsYouPage.js';
 import { SpoilerSection } from './SpoilerSection.js';
-import { DiscLine, useDisc } from './DiscLine.js';
+import { useDisc } from './DiscLine.js';
 import { UpdatesSection, UpdatesUnread, useUpdates } from './UpdatesSection.js';
 import { mayChangeOf } from '../hooks/usePairing.js';
 import { updateBadge } from '../connection/updates.js';
 import {
     AiSection,
+    ConnectionDetails,
     ShareSection,
-    StatusSummary,
     type ConnStatus,
     type SettingsPageProps,
 } from './SettingsSections.js';
@@ -323,7 +323,7 @@ function firstRows(
     share: ReturnType<typeof useShare>,
     disc: ReturnType<typeof useDisc>,
     mayChange: boolean | undefined,
-): RowsOf<'connection' | 'games' | 'plugins' | 'share' | 'spoilers'> {
+): RowsOf<'devices' | 'games' | 'plugins' | 'spoilers'> {
     const plugins = props.plugins.data?.plugins;
     return {
         games: {
@@ -337,14 +337,27 @@ function firstRows(
                 />
             ),
         },
-        connection: {
-            title: 'Connection',
-            badge: CONN_BADGE[props.connStatus],
-            isState: true,
+        devices: {
+            title: 'Devices',
+            badge:
+                props.connStatus === 'live'
+                    ? String(props.connectedClients)
+                    : CONN_BADGE[props.connStatus],
+            isState: props.connStatus !== 'live',
             body: (
                 <>
-                    <StatusSummary {...props} />
-                    <DiscLine disc={disc} show="read" live={props.connStatus === 'live'} />
+                    <ShareSection
+                        {...share}
+                        onShowQr={() => share.setShowQr(true)}
+                        disc={disc}
+                        pairing={props.pairing}
+                    />
+                    <ConnectionDetails
+                        page={props}
+                        disc={disc}
+                        network={share.network}
+                        link={share.link}
+                    />
                 </>
             ),
         },
@@ -357,18 +370,6 @@ function firstRows(
                     gameId={props.gameId}
                     mayChange={mayChange}
                     {...consentOf(props)}
-                />
-            ),
-        },
-        share: {
-            title: 'Share with another device',
-            badge: props.connStatus === 'live' ? String(props.connectedClients) : undefined,
-            body: (
-                <ShareSection
-                    {...share}
-                    onShowQr={() => share.setShowQr(true)}
-                    disc={disc}
-                    pairing={props.pairing}
                 />
             ),
         },

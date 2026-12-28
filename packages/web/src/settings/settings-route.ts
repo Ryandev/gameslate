@@ -4,11 +4,10 @@
  * address is read against. */
 export const SETTINGS_PAGES = [
     'needs',
-    'connection',
+    'devices',
     'games',
     'plugins',
     'permissions',
-    'share',
     'spoilers',
     'ai',
     'reading',
@@ -33,8 +32,13 @@ export function placeFromHash(hash: string): SettingsPlace {
     if (gamePlaceFromHash(hash) !== null || systemPlaceFromHash(hash) !== null) return 'games';
     if (permissionGameFromHash(hash) !== null) return 'permissions';
     const id = hash.slice(PREFIX.length);
+    if (OLD_DEVICES_PAGES.has(id)) return 'devices';
     return isPageId(id) ? id : null;
 }
+
+/* Connection and Share with another device became one page, Devices (SETTINGS-603): their old
+ * addresses still open it. Remove when no link in the wild names them. */
+const OLD_DEVICES_PAGES: ReadonlySet<string> = new Set(['connection', 'share']);
 
 /** A plugin's page under Plugins (SETTINGS-313), or its credits. */
 export interface PluginPlace {

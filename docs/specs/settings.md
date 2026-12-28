@@ -2181,3 +2181,22 @@ Settings' busy row goes to the game (#842, #865).
   a key it doesn't know is ignored, so a page opened before GameSlate was updated still shows
   Uninstall; and when the answer can't be read at all, the page says so and suggests reloading it.
   The choice the page sends (`POST /api/uninstall`) is still read strictly by the PC.
+
+- **SETTINGS-600** Connection and Share with another device are one page, **Devices**, as in the
+  approved design (#546, #895 item 8): one row under "Your PC", in the place Connection had, with
+  the phone icon. There is no Connection row and no Share with another device row.
+- **SETTINGS-601** The Devices page keeps every control the two pages had, each sending what it
+  sent: the switch that lets other devices on the network in (NETWORK-09), Show QR code and Copy
+  link, the address to type on another device, the pairing code, Add a device, the list of
+  connected devices with Remove, and Factory reset where the PC's own page has it. A web-only
+  move: the PC is asked nothing it wasn't.
+- **SETTINGS-602** Under those, the page has a section, **Connection details**, closed until it is
+  opened: the status line (Live, Idle or Offline, and the screens count), the disc the PC found,
+  and GameSlate's certificate with its fingerprint. The certificate shows only where the QR
+  code and links do (the network switch on).
+- **SETTINGS-603** The old addresses `#settings/connection` and `#settings/share` open the Devices
+  page, and the address bar then reads `#settings/devices`.
+- **SETTINGS-604** The Devices row's word is the number of devices connected while the PC is
+  connected, and "Connecting" or "Offline" with the state's mark when it is not, as the Connection
+  row said it (SETTINGS-157, 170).
+- **SETTINGS-605** The front page's "Add a phone or tablet" opens the Devices page.

@@ -380,7 +380,7 @@ async function checkZeldaPanels(page, game) {
     await checkZeldaSideQuests(page, game);
     await checkZeldaReference(page, game, expect, OUT_DIR);
     /* every page is always on: Settings has no switches for them (2026-12-09) */
-    await openSettingsPage(page, 'connection');
+    await openSettingsPage(page, 'devices');
     expect(
         game,
         (await page.locator('.panel-toggle-row').count()) === 0,

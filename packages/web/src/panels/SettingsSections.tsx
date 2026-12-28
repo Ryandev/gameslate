@@ -109,12 +109,32 @@ export function ShareSection(props: {
                         <CopyLinkButton url={link} />
                     </div>
                     <AddressFallback link={props.addressLink} />
-                    <AuthorityFingerprint authority={authorityOf(props.network.view)} />
                     <PairingSection api={props.pairing} />
                     <SecurityNote />
                 </>
             )}
         </div>
+    );
+}
+
+/** Devices' last section, closed until opened (SETTINGS-602): the status line, the disc the PC
+ * found, and GameSlate's certificate, which shows only where the links do. */
+export function ConnectionDetails(props: {
+    page: SettingsPageProps;
+    disc: DiscRead;
+    network: NetworkRead;
+    /** the link another device opens, or null while none can */
+    link: string | null;
+}) {
+    return (
+        <details className="connection-details">
+            <summary>Connection details</summary>
+            <StatusSummary {...props.page} />
+            <DiscLine disc={props.disc} show="read" live={props.page.connStatus === 'live'} />
+            {props.link !== null && (
+                <AuthorityFingerprint authority={authorityOf(props.network.view)} />
+            )}
+        </details>
     );
 }
 

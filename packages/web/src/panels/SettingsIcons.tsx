@@ -7,15 +7,13 @@ const PATHS: Record<
     ReactNode
 > = {
     needs: <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" />,
-    connection: (
-        <path d="M2 9a14 14 0 0 1 20 0M5 13a9 9 0 0 1 14 0M8.5 16.5a4 4 0 0 1 7 0M12 20h.01" />
-    ),
+    /* the screen and the phone of the lead button, the same drawing */
+    devices: <path d="M3 7h11v12H3zM17 10h4v9h-4z" />,
     games: (
         <path d="M7 8h10a4 4 0 0 1 4 4v2a3 3 0 0 1-5 2l-1-1H9l-1 1a3 3 0 0 1-5-2v-2a4 4 0 0 1 4-4zM8 10v3M6.5 11.5h3M16 11h.01M18 13h.01" />
     ),
     plugins: <path d="M12 3 4 7v10l8 4 8-4V7zM4 7l8 4 8-4M12 11v10" />,
     permissions: <path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6zM9 12l2 2 4-4" />,
-    share: <path d="M12 3v12M7 8l5-5 5 5M5 13v6h14v-6" />,
     /* the sun of the approved mock-up: a disc with eight rays */
     awake: (
         <>

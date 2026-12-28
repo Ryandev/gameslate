@@ -48,7 +48,7 @@ async function checkInWindow(browser, { win, url, label, engine, expect }) {
         expect(label, new URL(page.url()).hash === '', 'the code stayed in the address bar');
         await page.waitForTimeout(OUTLAST_TOAST_MS);
         expect(label, await banner.isVisible(), 'gone with the passing message');
-        await openSettingsPage(page, 'connection');
+        await openSettingsPage(page, 'devices');
         expect(label, await banner.isVisible(), 'gone when another page opened');
         const close = banner.getByRole('button', { name: 'Dismiss' });
         const box = await close.boundingBox();

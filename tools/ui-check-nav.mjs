@@ -31,11 +31,10 @@ export async function panelTabs(page) {
  * The checks speak in these ids, never in a page's title. */
 export const SETTINGS_PAGE_IDS = [
     'needs',
-    'connection',
+    'devices',
     'games',
     'plugins',
     'permissions',
-    'share',
     'spoilers',
     'ai',
     'reading',
