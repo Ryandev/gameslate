@@ -8,6 +8,7 @@ import {
 } from '@gameslate/sdk';
 import { judgeInputFolder, shown, type PcGameFolders } from './game-folders.js';
 import {
+    existingFolders,
     holdsInputs,
     judgeOffered,
     locationSubfolders,
@@ -230,7 +231,25 @@ export function agreedLines(
                 grants.push(...declaredFiles(input).map(pattern => ({ folder, pattern })));
         }
     }
-    return grants.length === 0
-        ? files
-        : { ...files, lines: [...files.lines, ...fileLines(grants)] };
+    const withAgreed =
+        grants.length === 0 ? files : { ...files, lines: [...files.lines, ...fileLines(grants)] };
+    const notHere = foldersNotHere(withAgreed.lines, manifest, pc, grants);
+    return notHere === undefined ? withAgreed : { ...withAgreed, notHere };
+}
+
+/* the folders of the lines that are not on this PC, over all the plugin's games (FIRSTRUN-95): a
+ * folder is there when it exists, whatever it holds, and an agreed one is there by being agreed.
+ * Undefined while the PC cannot say where it looks (FILES-19): unknown is not missing. */
+function foldersNotHere(
+    lines: PluginFiles['lines'],
+    manifest: PluginManifest,
+    pc: PcGameFolders,
+    agreed: readonly FileGrant[],
+): string[] | undefined {
+    if (pc.buildFoldersProblem !== null) return undefined;
+    const here = new Set([
+        ...agreed.map(g => g.folder),
+        ...manifest.games.flatMap(game => game.inputs.flatMap(input => existingFolders(input, pc))),
+    ]);
+    return lines.map(l => l.folder).filter(folder => !here.has(folder));
 }

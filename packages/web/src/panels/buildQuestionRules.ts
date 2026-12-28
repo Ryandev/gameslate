@@ -120,22 +120,20 @@ export function questionFor(facts: {
     return build.missing && data.foldersError === null ? { kind: 'not-found', plugin, game } : null;
 }
 
-/** Which of the plugin's lines are for folders that exist on this PC (those the PC offers for the
- * game, or found and refused), and which are not: the second kind is drawn under one closed line,
- * none dropped, since FILES-09 asks for all of them (FIRSTRUN-93). A line is matched by the
- * folder's text as the manifest names it, or as the PC names an agreed one. */
+/** The closed line's second half (FIRSTRUN-93, 95). */
+export const NOT_HERE_ALLOWED_LATER = 'allowed too if they appear later';
+
+/** Which of the plugin's lines the PC marks as not on this PC (`files.notHere`, over all the
+ * plugin's games, FIRSTRUN-95): those are drawn under one closed line, none dropped, since FILES-09
+ * asks for all of them (FIRSTRUN-93). A PC that does not say (`notHere` absent) leaves every line
+ * open: unknown is not missing. A line of every file is never folded, whatever its folder. */
 export function splitLines(
     lines: readonly FileLine[],
-    game: Pick<Game, 'sources' | 'unoffered'>,
+    notHere: readonly string[] | undefined,
 ): { here: FileLine[]; elsewhere: FileLine[] } {
-    const exist = new Set([
-        ...game.sources.flatMap(s => (s.shown === undefined ? [s.folder] : [s.folder, s.shown])),
-        ...game.unoffered.map(u => u.folder),
-    ]);
-    return {
-        here: lines.filter(l => exist.has(l.folder)),
-        elsewhere: lines.filter(l => !exist.has(l.folder)),
-    };
+    const gone = new Set(notHere ?? []);
+    const folded = (l: FileLine) => gone.has(l.folder) && !/\bevery file\b/.test(l.files);
+    return { here: lines.filter(l => !folded(l)), elsewhere: lines.filter(folded) };
 }
 
 /* the name the PC gives the running game's folder once it is agreed: its listing's source that

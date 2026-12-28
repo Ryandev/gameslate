@@ -271,11 +271,18 @@ Linux the launch option is the player's yes to it, and the build question then f
   `found` of `GET /api/plugins` as today, with its lines in the core's words. To a screen that is
   not paired the answer carries no `found` (GAMEDIR-16), so no folder or line for it leaves the PC
   for that screen; the whole-answer test (GAMEDIR-44's style) covers the new field.
-- **FIRSTRUN-93** The question draws in full the lines of the folders that exist on this PC (those
-  the PC offers, and the running game's own). The lines of folders the plugin names that are not
-  on this PC are not dropped, because FILES-09 asks for all of them to be allowed: they sit under
-  one closed line, "N more folders it looks in, none found on this PC", that opens to the same
-  lines, so what the yes covers is still all on the screen.
+- **FIRSTRUN-93** The question draws in full the lines of the folders that are on this PC, and the
+  running game's own. The lines of folders the PC marks as not there (FIRSTRUN-95) are not dropped,
+  because FILES-09 asks for all of them to be allowed: they sit under one closed line, "N more
+  folders it looks in, none found on this PC; allowed too if they appear later", that opens to the
+  same lines, so what the yes covers is still all on the screen. A line of every file is never put
+  under it. A PC that does not say which are missing leaves every line open.
+- **FIRSTRUN-95** The PC says which folders of the plugin's lines are not on it (`notHere`, with
+  `files` in `GET /api/plugins`, no path beyond the lines already sent), over all the plugin's
+  games, not only the one asked about: a folder is there when it exists, empty or not, or is
+  agreed. It leaves `notHere` out while it cannot say where it looks (FILES-19), which is not
+  "none are missing". So "none found on this PC" is never said of a folder another of the plugin's
+  games has, or of one that is there but holds nothing. (The lead's review of #915, 28 Dec.)
 - **FIRSTRUN-94** With the folders that are not on this PC under the closed line (FIRSTRUN-93),
   a plugin that names eleven folders draws only the lines of the ones that are there open, so the
   buttons are in view without scrolling in a 1366 by 680 window; the dialog still scrolls inside

@@ -220,27 +220,29 @@ describe('the lines the question draws (FIRSTRUN-93)', () => {
     ];
 
     it('FIRSTRUN-93: the folders on this PC come first and in full; the rest, none dropped, are the closed line', () => {
-        const here = game({
-            sources: [
-                { label: 'x', folder: '~/Games/oot', blocked: false },
-                { label: 'y', folder: '@abc', shown: '~/Apps/soh', blocked: false },
-            ],
-        });
-        expect(splitLines(lines, here)).toEqual({
-            here: [lines[0], lines[3]],
-            elsewhere: [lines[1], lines[2]],
+        expect(splitLines(lines, ['~/Games/mm', '~/Apps/soh'])).toEqual({
+            here: [lines[0], lines[2]],
+            elsewhere: [lines[1], lines[3]],
         });
     });
 
-    it('FIRSTRUN-93: a folder that exists but is not offered counts as there; a game with no folder has all lines elsewhere', () => {
-        const refused = game({
-            sources: [],
-            unoffered: [{ folder: '~/Downloads', reason: 'a link' }],
+    it('FIRSTRUN-95: only the PC’s own marks fold a line: a PC that does not say folds none, and one that marks every folder folds all', () => {
+        expect(splitLines(lines, undefined)).toEqual({ here: lines, elsewhere: [] });
+        expect(splitLines(lines, [])).toEqual({ here: lines, elsewhere: [] });
+        expect(
+            splitLines(
+                lines,
+                lines.map(l => l.folder),
+            ).elsewhere,
+        ).toEqual(lines);
+    });
+
+    it('FIRSTRUN-95: a line of every file is never folded, even for a folder marked not here', () => {
+        const broad = { folder: '~/Games/all', files: 'every file' };
+        expect(splitLines([broad, lines[1] ?? broad], ['~/Games/all', '~/Games/mm'])).toEqual({
+            here: [broad],
+            elsewhere: [lines[1]],
         });
-        expect(splitLines(lines, refused).here).toEqual([lines[2]]);
-        const none = splitLines(lines, game({ sources: [] }));
-        expect(none.here).toEqual([]);
-        expect(none.elsewhere).toEqual(lines);
     });
 });
 

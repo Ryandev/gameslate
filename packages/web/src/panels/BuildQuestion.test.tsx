@@ -161,14 +161,18 @@ describe("the running game's own folder (FIRSTRUN-90, 91, 93)", () => {
         ];
         start(
             <BuildQuestion
-                facts={foundFacts(FOUND, { ...questionPlugin().files, lines })}
+                facts={foundFacts(FOUND, {
+                    ...questionPlugin().files,
+                    lines,
+                    notHere: ['~/Games/mm', '~/Downloads'],
+                })}
                 api={api()}
             />,
         );
         const more = document.body.querySelector('details');
         expect(more?.open).toBe(false);
         expect(more?.querySelector('summary')?.textContent).toBe(
-            '2 more folders it looks in, none found on this PC',
+            '2 more folders it looks in, none found on this PC; allowed too if they appear later',
         );
         const all = [...document.body.querySelectorAll('.plugin-files-folder')].map(
             e => e.textContent,
@@ -184,7 +188,7 @@ describe("the running game's own folder (FIRSTRUN-90, 91, 93)", () => {
         const lines = names.map(folder => ({ folder, files: 'the .o2r file' }));
         const [here] = names;
         const plugin = questionPlugin({
-            files: { ...questionPlugin().files, lines },
+            files: { ...questionPlugin().files, lines, notHere: names.slice(1) },
             games: [
                 questionGame({ sources: [{ label: 'x', folder: here ?? '', blocked: false }] }),
             ],
@@ -202,7 +206,7 @@ describe("the running game's own folder (FIRSTRUN-90, 91, 93)", () => {
         );
         expect(open.map(e => e.textContent)).toEqual([here]);
         expect(document.body.querySelector('summary')?.textContent).toBe(
-            '10 more folders it looks in, none found on this PC',
+            '10 more folders it looks in, none found on this PC; allowed too if they appear later',
         );
         expect(button('Build maps')).toBeDefined();
     });

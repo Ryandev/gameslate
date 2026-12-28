@@ -8,6 +8,7 @@ import {
     BUILD_MEANWHILE,
     foundFirst,
     pressBuild,
+    NOT_HERE_ALLOWED_LATER,
     splitLines,
     type BuildQuestionFacts,
     type BuildApi,
@@ -41,8 +42,8 @@ export const questionKey = (facts: AskFacts): string =>
 /** The lines the yes covers: the folders on this PC in full, the running game's own folder among
  * them, and the plugin's other folders under one closed line, none dropped (FIRSTRUN-93). */
 function QuestionLines(props: { facts: AskFacts }) {
-    const { plugin, game, found, folder } = props.facts;
-    const { here, elsewhere } = splitLines(plugin.files.lines, game);
+    const { plugin, found, folder } = props.facts;
+    const { here, elsewhere } = splitLines(plugin.files.lines, plugin.files.notHere);
     return (
         <>
             <FileLines
@@ -53,7 +54,7 @@ function QuestionLines(props: { facts: AskFacts }) {
                 <details className="plugin-files">
                     <summary className="plugin-job-note">
                         {elsewhere.length} more {elsewhere.length === 1 ? 'folder' : 'folders'} it
-                        looks in, none found on this PC
+                        looks in, none found on this PC; {NOT_HERE_ALLOWED_LATER}
                     </summary>
                     <FileLines lines={elsewhere} intro={false} />
                 </details>
