@@ -78,6 +78,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [plugin-template.md](plugin-template.md) | `TEMPLATE-`: what a new plugin repo starts with (#179) |
 | [plugin-claude-sync.md](plugin-claude-sync.md) | `PCSYNC-`: `yarn plugins:claude --write --commit`, the synced agent files committed and pushed per plugin repo (#176); the core's own copies and the files that move with them (#658) |
 | [identity-check.md](identity-check.md) | `IDENT-`: `tools/identity-check.mjs`, the commit identities `.mailmap` declares (#224) |
+| [plugins-separate.md](plugins-separate.md) | `PLUGINS-`: our plugins leave the core and come with the installer as separate downloads (#547, #36; design only, not built) |
 | [release-plugins.md](release-plugins.md) | `RELPLUG-`: what `yarn release-plugins` refuses before it waits for a quiet machine (#241, #245) |
 | [remote-check.md](remote-check.md) | `REMOTE-`: `check-and-commit --remote`, the full check on the gaming PC |
 | [named-conditions.md](named-conditions.md) | `NAMEDCOND-`: a pack's named conditions and `{ ref }` (#242) |
