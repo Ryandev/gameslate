@@ -490,7 +490,8 @@ export function matchPluginForPid(
         };
     } catch (e) {
         /* Recovered: a process that vanished (ENOENT, ESRCH) is not a game we can attach to; one
-         * the system refuses or can't read is its own result, skipped; a bug rethrows. */
+         * the system refuses or can't read (with or without a system code, said once) is its own
+         * result, skipped: one process's failure must not end a scan that runs in a timer. */
         const failure = readFailureOf(e);
         return failure.kind === 'gone' ? { kind: 'matched', match: {} } : failure;
     }

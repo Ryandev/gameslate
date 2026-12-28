@@ -1767,3 +1767,8 @@ names come from plugins, so a plugin could choose when a notice appears.
   be hashed is said once to the journal, by its base name with control characters taken out.
 - **SETTINGS-535** An N64 ROM named on a command line is read through a non-blocking open of a
   regular file, so a FIFO named like a ROM is not a ROM and does not hang the daemon.
+- **SETTINGS-536** A process whose read fails with no system code is `unreadable` like any other
+  failure of its own: that one process is skipped and never opened, the walk or scan goes on with
+  the next, and nothing escapes `matchPluginForPid` to end the wrapper while a game runs. The
+  journal hears of it once per run of the daemon, by the error's name only (no message, path or
+  command line).

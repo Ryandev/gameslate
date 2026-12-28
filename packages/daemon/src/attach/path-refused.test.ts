@@ -18,6 +18,8 @@ interface Fake {
     /* `maps` refused while the exe is readable */
     mapsRefused?: boolean;
     args: string[];
+    /* its parent, for the walk below a wrapper */
+    parent?: number;
 }
 const table = new Map<number, Fake>();
 const memoryOpened: number[] = [];
@@ -33,9 +35,13 @@ vi.mock('@gameslate/sources', async importOriginal => {
             ...actual.osFor('linux'),
             processes: {
                 ...real,
+                listPids: () => [...table.keys()],
+                parentPid: (pid: number) => table.get(pid)?.parent ?? null,
                 exePath: (pid: number) => {
                     const fake = table.get(pid);
                     if (fake === undefined) throw errorWith('ENOENT');
+                    /* a failure with no system code, whose message names a path */
+                    if (fake.exe === 'NO-CODE') throw new Error('boom: /home/user/secret-name/x');
                     if (
                         fake.exe === 'EACCES' ||
                         fake.exe === 'EPERM' ||
@@ -137,7 +143,10 @@ describe('a process whose path the system refuses', () => {
         vi.resetModules();
         const said = vi.spyOn(console, 'error').mockImplementation(() => {});
         const fresh = await import('./process-match.js');
-        table.set(7, { exe: 'EACCES', args: ['retroarch', '/home/secret-name/roms/game.z64'] });
+        table.set(7, {
+            exe: 'EACCES',
+            args: ['retroarch', '/home/user/secret-name/roms/game.z64'],
+        });
         table.set(8, { exe: 'EPERM', args: ['retroarch', ROM] });
         fresh.matchPluginForPid(7, [game], hashes, platforms);
         fresh.matchPluginForPid(8, [game], hashes, platforms);
@@ -148,6 +157,32 @@ describe('a process whose path the system refuses', () => {
         expect(line).not.toContain('secret-name');
         expect(line).not.toContain('retroarch /');
         expect(line).not.toContain('/proc/7');
+    });
+});
+
+describe('a process whose read fails with no system code', () => {
+    it('SETTINGS-536: the launch wrapper walk skips it unopened, still matches the next process, and the journal hears of it once by the error name only', async () => {
+        vi.resetModules();
+        const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const fresh = await import('./process-walk.js');
+        table.set(1, { exe: '/usr/bin/wrapper', args: ['wrapper'] });
+        table.set(7, { exe: 'NO-CODE', parent: 1, args: ['retroarch', ROM] });
+        table.set(8, { exe: '/usr/bin/retroarch', parent: 1, args: ['retroarch', ROM] });
+        const walked = () => [...fresh.matchedWalk(1, [game], hashes)].map(found => found.pid);
+        expect(walked()).toEqual([1, 8]);
+        expect(walked()).toEqual([1, 8]);
+        expect(memoryOpened).not.toContain(7);
+        expect(said).toHaveBeenCalledTimes(1);
+        const line = String(said.mock.calls[0]?.[0]);
+        expect(line).toContain('Error');
+        expect(line).not.toContain('secret-name');
+        expect(line).not.toContain('boom');
+    });
+
+    it('SETTINGS-536: matchPluginForPid, which direct attach calls, gives it as unreadable instead of throwing', () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        table.set(7, { exe: 'NO-CODE', args: ['retroarch', ROM] });
+        expect(matchPluginForPid(7, [game], hashes, platforms)).toEqual({ kind: 'unreadable' });
     });
 });
 

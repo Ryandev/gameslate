@@ -36,16 +36,29 @@ function sayUnreadable(code: string): void {
     console.error(`GameSlate couldn't read a process (${code}): it is skipped`);
 }
 
+let codelessSaid = false;
+/* the error's name only: its message may hold a path */
+function sayCodeless(e: unknown): void {
+    if (codelessSaid) return;
+    codelessSaid = true;
+    const name = e instanceof Error ? e.name : typeof e;
+    console.error(`GameSlate couldn't read a process (${name}, no system code): it is skipped`);
+}
+
 /** What a failure to read a process means: it is `gone` (ENOENT, ESRCH), refused, or `unreadable`
- * for another system error (skipped, said once per code). A failure with no system code is a bug
- * and throws. */
+ * for another system error (skipped, said once per code). A failure with no system code is
+ * unreadable too, said once by name: it must not escape a timer and end the wrapper
+ * (SETTINGS-536). */
 export function readFailureOf(e: unknown): PathRefused | { kind: 'gone' } | { kind: 'unreadable' } {
     const refused = refusalCode(e);
     if (refused !== null) {
         sayPathRefused(refused);
         return { kind: 'path-refused', code: refused };
     }
-    if (!(e instanceof Error && 'code' in e)) throw e;
+    if (!(e instanceof Error && 'code' in e)) {
+        sayCodeless(e);
+        return { kind: 'unreadable' };
+    }
     if (e.code === 'ENOENT' || e.code === 'ESRCH') return { kind: 'gone' };
     sayUnreadable(String(e.code));
     return { kind: 'unreadable' };
