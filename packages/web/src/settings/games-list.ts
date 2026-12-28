@@ -1,4 +1,5 @@
 import type { JobStatus, PluginView } from '@gameslate/sdk';
+import { mapsAreOlder } from '../map/mapsCode.js';
 
 /* What Settings → Games shows, made from the plugin list the PC sends (SETTINGS-371 to 376). The
  * PC names no console for a game: a game's system is the name of the plugin that provides it. */
@@ -82,6 +83,14 @@ const BUILD_WORDS =
     'Makes every map now, so there’s no waiting later. It takes a while and uses more disk space.';
 const REBUILD_WORDS = 'Makes every map again. It takes a while.';
 
+/** Whether the PC can build this game's maps: it names the files it looks for, or has a folder,
+ * one it can't offer, or one it found. A game that can't has no `lookedFor` (FILES-33). */
+export const buildsMaps = (game: PluginGame): boolean =>
+    game.lookedFor !== undefined ||
+    game.sources.length > 0 ||
+    game.unoffered.length > 0 ||
+    game.found != null;
+
 /** How a game's maps are being made now, and the one button that follows (SETTINGS-376). */
 export function mapsHeadline(game: PluginGame, job: JobStatus | null): MapsHeadline {
     const folder = game.sources.find(s => !s.blocked)?.folder ?? null;
@@ -105,8 +114,13 @@ export function mapsHeadline(game: PluginGame, job: JobStatus | null): MapsHeadl
         };
     }
     if (folder === null) {
+        const headline = !buildsMaps(game)
+            ? 'GameSlate builds no maps for this game'
+            : game.found != null
+              ? `A folder was found for ${game.title}: it waits for your answer`
+              : 'No game files were found to build maps from';
         return {
-            headline: 'No game files were found to build maps from',
+            headline,
             button: null,
             folder,
             now: null,
@@ -115,6 +129,16 @@ export function mapsHeadline(game: PluginGame, job: JobStatus | null): MapsHeadl
     }
     switch (game.maps.state) {
         case 'built':
+            /* other asset code built them: the page's note says so, and a rebuild is the fix (SETTINGS-45) */
+            if (mapsAreOlder(game.maps)) {
+                return {
+                    headline: 'Maps need rebuilding',
+                    button: 'Rebuild',
+                    folder,
+                    now: null,
+                    buttonWords: REBUILD_WORDS,
+                };
+            }
             return {
                 headline: 'Every map is built',
                 button: 'Rebuild',

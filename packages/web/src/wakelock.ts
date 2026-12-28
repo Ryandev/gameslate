@@ -1,9 +1,13 @@
+import { AwakeClip, needsAwakeClip } from './awake-clip.js';
+
 /**
  * Keeps the screen awake on both secure contexts (`navigator.wakeLock`) and plain-HTTP LAN
  * origins, where that API is missing, via a silent 2×2 canvas stream in a muted inline `<video>`.
  * Never the video where the API is there: Safari refuses the lock until a tap, plays a silent video
  * without one, and doesn't keep the screen on for it (WebKit's `shouldDisableSleep` wants sound), so
  * the video read as held and the tap that would have got the lock never asked (SETTINGS-369).
+ * iPads and iPhones before 18.4 are the exception: there the clip with sound counts, and only it
+ * (`awake-clip.ts`, SETTINGS-631); the lock is asked for beside it and proves nothing.
  *
  * A browser lets a lock go whenever the page is hidden, so while wanted (`enable` until `disable`)
  * this takes it again when the page returns and when the lock is released in view (SETTINGS-362).
@@ -15,13 +19,18 @@ export class ScreenStayAwake {
     private timer: number | null = null;
     private wanted = false;
     private pending: Promise<boolean> | null = null;
+    private readonly clip = new AwakeClip(() => this.onChange?.(this.holding()));
 
     /** `onChange` hears of every change of whether a lock is held. */
     constructor(private readonly onChange?: (held: boolean) => void) {}
 
     /** True only while a lock (native or video) is actually held. */
     holding(): boolean {
-        return (this.wakeLock !== null && !this.wakeLock.released) || this.videoPlaying;
+        return needsAwakeClip() ? this.clip.playing() : this.lockHeld() || this.videoPlaying;
+    }
+
+    private lockHeld(): boolean {
+        return this.wakeLock !== null && !this.wakeLock.released;
     }
 
     /** Wants the lock from now on; true when one is held now. A refusal is retried by the next call. */
@@ -40,10 +49,28 @@ export class ScreenStayAwake {
 
     /* One request at a time: a tap and a return to view together must not take two locks. */
     private acquire(): Promise<boolean> {
+        if (needsAwakeClip()) return this.playClip();
         this.pending ??= this.takeLock().finally(() => {
             this.pending = null;
         });
         return this.pending;
+    }
+
+    /* Not one at a time: each tap must reach play() itself, or a refusal from before it answers it. */
+    private async playClip(): Promise<boolean> {
+        if ('wakeLock' in navigator && !this.lockHeld()) {
+            this.pending ??= this.requestNativeLock().finally(() => {
+                this.pending = null;
+                if (!this.wanted) this.disable();
+            });
+        }
+        const held = await this.clip.play();
+        if (!this.wanted) {
+            this.disable();
+            return false;
+        }
+        this.onChange?.(held);
+        return held;
     }
 
     private async takeLock(): Promise<boolean> {
@@ -152,6 +179,7 @@ export class ScreenStayAwake {
         /* release() rejects only if the browser already dropped the lock (tab hidden): nothing to undo. */
         void sentinel?.release().catch(() => undefined);
         this.dropVideo();
+        this.clip.stop();
         if (wasHeld) this.onChange?.(false);
     }
 }

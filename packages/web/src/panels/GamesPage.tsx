@@ -284,6 +284,7 @@ function GamesBody(props: {
                     playing={view.entry.game.id === playingId}
                     job={props.api.data?.job ?? null}
                     api={props.api}
+                    foldersError={props.api.data?.foldersError ?? null}
                 />
             );
         case 'system':

@@ -93,7 +93,7 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
 ### Shown, then agreed, then remembered
 
 - **GAMEDIR-07** Nothing in the folder is read, listed to the player or counted before the player
-  agrees; "No game files found in the usual places" isn't said above the offer. The game's row in Settings → Plugins says "Found a folder for <game>: <folder>. Build maps
+  agrees; "No game files found in the usual places" isn't said above the offer. The game's permissions page says, under "Folder found" (SETTINGS-594), "Found a folder for <game>: <folder>. Build maps
   from it?" and "GameSlate remembers this folder for <game>." (on a device that may change plugins, PAIRING-16) with the lines of the files the plugin reads (FILES-06) and the buttons "Use this
   folder" and "Not this one". The folder is named as `shown` names every path (`~/…` inside the
   home folder, else only its last part, WINDOWS-08); the full path goes to the log only.

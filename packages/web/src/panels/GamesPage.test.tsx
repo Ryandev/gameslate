@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JobStatus } from '@gameslate/sdk';
 import { pluginsApi, pluginView } from '../testing/plugins.js';
 import { render } from '../testing/render.js';
@@ -256,6 +256,45 @@ describe('SETTINGS-376, 377, 378: the Maps block', () => {
         expect(r.api.startJob).toHaveBeenCalledWith('doom', '~/Steam/rerelease');
     });
 
+    it('SETTINGS-377: Build is not pressable while another game builds, nor while a start is pending', async () => {
+        await at('#settings/games/doom');
+        const other = page({ api: pluginsApi({ plugins, job: running('heretic') }) });
+        expect(other.button('Build')?.disabled).toBe(true);
+        other.unmount();
+        let release: () => void = () => undefined;
+        const slow = pluginsApi(
+            { plugins },
+            { startJob: () => new Promise<void>(done => (release = done)) },
+        );
+        const r = page({ api: slow });
+        expect(r.button('Build')?.disabled).toBe(false);
+        r.click(r.button('Build'));
+        expect(r.button('Build')?.disabled).toBe(true);
+        await act(async () => {
+            release();
+            await new Promise(done => setTimeout(done, 0));
+        });
+        expect(r.button('Build')?.disabled).toBe(false);
+    });
+
+    it('SETTINGS-377: a refusal ("Busy.") goes when the other build ends, and does not outlive it', async () => {
+        await at('#settings/games/doom');
+        const refuse = { startJob: () => Promise.reject(new Error('Busy.')) };
+        const r = page({ api: pluginsApi({ plugins }, refuse) });
+        r.click(r.button('Build'));
+        await act(async () => void (await new Promise(done => setTimeout(done, 0))));
+        expect(r.container.querySelector('[role="alert"]')?.textContent).toBe('Busy.');
+        r.rerender(
+            <GamesPage
+                api={pluginsApi({ plugins, job: running('heretic') }, refuse)}
+                playingId={null}
+                mayChange
+            />,
+        );
+        r.rerender(<GamesPage api={pluginsApi({ plugins }, refuse)} playingId={null} mayChange />);
+        expect(r.container.querySelector('[role="alert"]')).toBeNull();
+    });
+
     it('SETTINGS-377: a device that may not change things sees no button', async () => {
         await at('#settings/games/doom');
         const r = page({ mayChange: false });
@@ -326,5 +365,224 @@ describe('SETTINGS-480, SETTINGS-481: a game’s Permissions row', () => {
     it('SETTINGS-481: no row where the PC sent no list, or none for this game', async () => {
         expect((await open(null, 'mk')).text()).not.toContain('Permissions');
         expect((await open(listing, 'ys')).text()).not.toContain('Permissions');
+    });
+});
+
+describe('FILES-32, FILES-33, GAMEDIR-07: a game with no folder offered says why, on its own page', () => {
+    const lookedFor = [
+        { folder: '~/Games/ShipOfHarkinian', files: 'oot.o2r' },
+        { folder: '~/Downloads/soh', files: 'oot.o2r' },
+    ];
+    const pageOf = async (
+        over: Partial<typeof baseGame>,
+        data: { foldersError?: string | null; mayChange?: boolean } = {},
+    ) => {
+        await at('#settings/games/soh');
+        const game = { ...baseGame, id: 'soh', title: 'Ship', sources: [], ...over };
+        const api = pluginsApi({
+            plugins: [pluginView({ id: 'soh-plugin', name: 'Ship plugin', games: [game] })],
+            foldersError: data.foldersError ?? null,
+        });
+        return page({ api, mayChange: data.mayChange ?? true });
+    };
+
+    it('FILES-32: says which files it looked for and where, each folder in an element of its own', async () => {
+        const r = await pageOf({ lookedFor });
+        const note = [...r.container.querySelectorAll('.plugin-job-note')].find(n =>
+            n.textContent?.startsWith("We couldn't find"),
+        );
+        expect(note?.textContent).toBe(
+            "We couldn't find oot.o2r. Looked in ~/Games/ShipOfHarkinian, ~/Downloads/soh; put it in one of these.",
+        );
+        expect(note?.querySelectorAll('.plugin-looked-folder')).toHaveLength(2);
+    });
+
+    it('FILES-19: not said while the PC cannot tell where it may look', async () => {
+        const r = await pageOf({ lookedFor }, { foldersError: 'Can’t tell' });
+        expect(r.text()).not.toContain("We couldn't find");
+    });
+
+    it('FILES-33: a game that builds no maps says that, not that no files were found', async () => {
+        const r = await pageOf({});
+        expect(r.text()).toContain('GameSlate builds no maps for this game');
+        expect(r.text()).not.toContain('No game files were found');
+        expect(r.text()).not.toContain("We couldn't find");
+    });
+
+    it('SETTINGS-596, GAMEDIR-07: "No game files were found" is not said above a found folder, only without one; the found one is linked to', async () => {
+        const r = await pageOf({ lookedFor, found: { id: 'o1', folder: '~/Apps/soh', lines: [] } });
+        expect(r.text()).toContain('A folder was found for Ship: it waits for your answer');
+        expect(r.text()).not.toContain('No game files were found');
+        expect(r.text()).not.toContain("We couldn't find");
+        const link = [...r.container.querySelectorAll('a')].find(a =>
+            a.textContent?.includes('Answer on its permissions page'),
+        );
+        expect(link?.getAttribute('href')).toBe('#settings/permissions/soh');
+        r.unmount();
+        const without = await pageOf({ lookedFor: [] });
+        expect(without.text()).toContain('No game files were found to build maps from');
+        expect(without.text()).toContain('No game files found in the usual places.');
+    });
+
+    it('FIRSTRUN-33: leaves out the extract-assets command on Windows, and keeps it elsewhere', async () => {
+        const reply = (pcOs: string) =>
+            vi.stubGlobal(
+                'fetch',
+                vi.fn(() =>
+                    Promise.resolve(new Response(JSON.stringify({ pcOs, windowsGames: false }))),
+                ),
+            );
+        for (const [os, said] of [
+            ['windows', false],
+            ['other', true],
+        ] as const) {
+            reply(os);
+            const r = await pageOf({ lookedFor });
+            await act(async () => void (await new Promise(done => setTimeout(done, 0))));
+            expect(r.text().includes('gameslate extract-assets soh')).toBe(said);
+            r.unmount();
+        }
+        vi.unstubAllGlobals();
+    });
+});
+
+describe('SETTINGS-45, SETTINGS-141, SETTINGS-597, MAP-119: older maps and a failed build, said in the Maps block', () => {
+    const builtAt = '2026-12-01T00:00:00Z';
+    const earlier = { pluginId: 'idtech1', name: 'idTech 1', version: '0.0.9' };
+    const older = (builtWith: typeof earlier | null) =>
+        ({ state: 'built', at: builtAt, code: { state: 'older', builtWith } }) as const;
+    const failedJob = (over: Partial<JobStatus> = {}): JobStatus => ({
+        ...running('doom'),
+        state: 'failed',
+        total: 34,
+        done: 34,
+        built: 0,
+        failed: 34,
+        ...over,
+    });
+    const open = async (over: Partial<typeof baseGame>, job: JobStatus | null = null) => {
+        await at('#settings/games/doom');
+        const game = { ...baseGame, id: 'doom', title: 'Doom', ...over };
+        return page({
+            api: pluginsApi({ plugins: [pluginView({ games: [game] })], job }),
+        });
+    };
+    const block = (r: ReturnType<typeof render>) => r.container.querySelector('.game-maps');
+    const warnings = (r: ReturnType<typeof render>) =>
+        [...(block(r)?.querySelectorAll('.plugin-job-note.is-error') ?? [])].map(
+            n => n.textContent,
+        );
+
+    it.each([
+        [
+            'names the version that built them',
+            older(earlier),
+            'Maps built with idTech 1 0.0.9, not the installed 0.1.0: rebuild to update them.',
+        ],
+        [
+            'names the other plugin and the installed one when another plugin built them',
+            older({ pluginId: 'old', name: 'Old Doom', version: '2.0.0' }),
+            'Maps built with Old Doom 2.0.0, not the installed idTech 1 0.1.0: rebuild to update them.',
+        ],
+        [
+            'says a build from before this was recorded is older',
+            older(null),
+            'Built with an older version: rebuild to get the latest maps.',
+        ],
+        [
+            'says the same of a build from before build times were recorded',
+            {
+                state: 'unknown',
+                reason: 'built before build times were recorded',
+                code: { state: 'older', builtWith: null },
+            } as const,
+            'Built with an older version: rebuild to get the latest maps.',
+        ],
+    ])(
+        'SETTINGS-45: %s, in the attention colour, once, and the headline does not say every map is built',
+        async (_what, maps, line) => {
+            const r = await open({ maps });
+            expect(warnings(r)).toContain(line);
+            expect(r.text().split(line)).toHaveLength(2);
+            expect(r.text()).not.toContain('Every map is built');
+            expect(r.button(/^(Rebuild|Build)$/)?.disabled).toBe(false);
+        },
+    );
+
+    it('SETTINGS-45: with no folder found it still says so, and how the files were looked for', async () => {
+        const r = await open({ sources: [], lookedFor: [], maps: older(earlier) });
+        expect(warnings(r)).toContain(
+            'Maps built with idTech 1 0.0.9, not the installed 0.1.0: rebuild to update them.',
+        );
+        expect(r.text()).toContain('No game files found in the usual places.');
+    });
+
+    it('SETTINGS-45: a record that cannot be read is a problem, never up to date', async () => {
+        const r = await open({ maps: { state: 'unknown', reason: 'EACCES', code: null } });
+        expect(r.container.querySelector('.game-maps-headline.is-error')?.textContent).toBe(
+            'Can’t tell whether maps are built: EACCES',
+        );
+    });
+
+    it('SETTINGS-141: says the last build failed from the record with no job on screen, and says nothing when the record holds none', async () => {
+        const r = await open({ maps: { state: 'none', lastBuildFailed: true } });
+        expect(warnings(r)).toContain('The last build failed.');
+        const ok = await open({ maps: { state: 'none' } });
+        expect(ok.text()).not.toContain('The last build failed');
+    });
+
+    it('SETTINGS-141: a failed job on screen for the game has the only line, with its reason; another game’s does not hide this one’s', async () => {
+        const mine = await open(
+            { maps: { state: 'none', lastBuildFailed: true } },
+            failedJob({ error: 'the disc was unreadable' }),
+        );
+        expect(mine.text().match(/The last build failed/g)).toHaveLength(1);
+        expect(mine.text()).toContain('The last build failed: the disc was unreadable.');
+        const other = await open(
+            { maps: { state: 'none', lastBuildFailed: true } },
+            failedJob({ gameId: 'heretic', error: 'no disc' }),
+        );
+        expect(other.text().match(/The last build failed/g)).toHaveLength(1);
+        expect(other.text()).not.toContain('no disc');
+    });
+
+    it('MAP-119: a failed build says why and that the maps shown are the earlier ones', async () => {
+        const r = await open(
+            { maps: { state: 'none' } },
+            failedJob({
+                earlierMaps: true,
+                failures: [{ label: 'The Holy Line: picture', error: 'd01z01: a webp image' }],
+            }),
+        );
+        expect(r.text()).toContain(
+            'The last build failed: The Holy Line: picture: d01z01: a webp image (and 33 more). ' +
+                'The maps shown are from the earlier build.',
+        );
+    });
+
+    it('MAP-119: says the maps shown are the earlier ones only where earlier maps are what is shown', async () => {
+        const failures = [{ label: 'Picture', error: 'a webp image' }];
+        const text = async (over: Partial<JobStatus>) =>
+            (await open({ maps: { state: 'none' } }, failedJob({ failures, ...over }))).text();
+        expect(await text({ earlierMaps: false })).toContain(
+            'The last build failed: Picture: a webp image (and 33 more).',
+        );
+        expect(await text({ earlierMaps: false })).not.toContain('earlier build');
+        expect(await text({})).not.toContain('earlier build');
+        expect(await text({ earlierMaps: true, built: 3, failed: 31 })).not.toContain(
+            'earlier build',
+        );
+        expect(await text({ earlierMaps: true })).toContain(
+            'The maps shown are from the earlier build.',
+        );
+    });
+
+    it('MAP-119: a failed build with a reason of its own shows that reason once, and its notes', async () => {
+        const r = await open(
+            { maps: { state: 'none' } },
+            failedJob({ error: 'no builder thread started', notes: ['one part was skipped'] }),
+        );
+        expect(r.text().split('no builder thread started')).toHaveLength(2);
+        expect(r.text()).toContain('one part was skipped');
     });
 });

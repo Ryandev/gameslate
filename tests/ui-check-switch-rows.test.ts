@@ -64,7 +64,7 @@ describe('SETTINGS-505: the checks find an option row as a switch', () => {
         .map(f => path.join('tools', f));
 
     it('reads the labels of the rows the app draws', () => {
-        expect(labels).toContain('Build maps from your game files');
+        expect(labels).toContain('Keep the screen awake');
         expect(labels).toContain('Let other devices on this network connect');
     });
 

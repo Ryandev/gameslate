@@ -260,7 +260,6 @@ describe('what the list says and keeps (SETTINGS-119)', () => {
 const noApi = (): PluginsApi => ({
     data: null,
     error: null,
-    setFeature: vi.fn(),
     startJob: vi.fn(),
     cancelJob: vi.fn(),
     blockGame: vi.fn(),

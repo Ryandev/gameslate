@@ -1,3 +1,4 @@
+import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { settingsForKind } from '../ai/ai-settings.js';
 import { emptyUsage } from '../ai/llm-usage.js';
@@ -18,6 +19,7 @@ const withGame = (maps: object, over: object = {}) =>
                 name: 'Ship',
                 version: '1.0.0',
                 installed: null,
+                files: { lines: [], grants: [], accepted: true, problem: null },
                 games: [{ id: 'mm', title: 'Majora', blocked: false, maps, ...over }],
             },
         ],
@@ -151,6 +153,23 @@ describe('the Needs you page', () => {
         r.unmount();
     });
 
+    it("SETTINGS-344: Try again opens the failed game's own page, where its build button is, not the plugin's", async () => {
+        window.location.hash = '#settings/needs';
+        const r = render(
+            <SettingsPage
+                {...props({ plugins: withGame(FAILED, { sources: [], unoffered: [] }) })}
+            />,
+        );
+        await act(async () => {
+            r.click(r.button('Try again'));
+            await new Promise(done => setTimeout(done, 0));
+        });
+        expect(window.location.hash).toBe('#settings/games/mm');
+        expect(r.container.querySelector('.needs-row')).toBeNull();
+        expect(r.container.querySelector('.settings-page-title')?.textContent).toBe('Majora');
+        r.unmount();
+    });
+
     it('SETTINGS-345: Dismiss is outlined and words only, and clears the row, the home item and the dot at once', () => {
         window.location.hash = '#settings/needs';
         const r = render(<SettingsPage {...props({ plugins: withGame(FAILED) })} />);
@@ -179,7 +198,7 @@ describe('the Needs you page', () => {
     it('SETTINGS-349: the row the item leads to wears the amber dot and the word', () => {
         window.location.hash = '#settings';
         const r = render(<SettingsPage {...props({ plugins: withGame(FAILED) })} />);
-        const row = r.container.querySelector('.settings-row[data-page="plugins"]');
+        const row = r.container.querySelector('.settings-row[data-page="games"]');
         expect(row?.querySelector('.settings-dot')?.textContent).toContain('Needs you');
         r.unmount();
     });

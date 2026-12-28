@@ -81,7 +81,8 @@ function failedBuilds(plugins: PluginsResponse | null | undefined): NeedItem[] {
                 key: `build:${p.id}@${p.version}:${g.id}`,
                 title: `The maps for ${g.title} didn’t build`,
                 why: 'The last build failed',
-                page: 'plugins',
+                page: 'games',
+                game: g.id,
                 action: 'Try again',
             })),
     );

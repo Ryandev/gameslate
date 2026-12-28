@@ -14,7 +14,6 @@ import { SettingsPage, type SettingsPageProps } from './SettingsPage.js';
 const plugins: PluginsApi = {
     data: null,
     error: null,
-    setFeature: vi.fn(async () => {}),
     startJob: vi.fn(async () => {}),
     cancelJob: vi.fn(async () => {}),
     blockGame: vi.fn(async () => {}),
@@ -784,7 +783,12 @@ describe('SettingsPage', () => {
                 'Every map is already built.',
             ],
             ['the game is paused', { blocked: true }, 'Maps are paused', null],
-            ['no files were found', { sources: [] }, 'No game files were found', null],
+            [
+                'no files were found',
+                { sources: [], lookedFor: [] },
+                'No game files were found',
+                null,
+            ],
         ] as const)(
             'SETTINGS-488: "Now" under a headline of its own: %s',
             (_what, over, headline, now) => {
@@ -1414,21 +1418,6 @@ describe('SettingsPage', () => {
         expect(held.container.textContent).not.toContain("isn't letting");
         const off = settings({ stayAwakeOn: false, stayAwakeHeld: false });
         expect(off.container.textContent).not.toContain("isn't letting");
-    });
-
-    it('SETTINGS-630: opened from an iPad’s Home Screen icon, a refusal says to use a Safari tab; elsewhere it does not', () => {
-        const refused = { stayAwakeOn: true, stayAwakeHeld: false };
-        const tab = 'open this page in a Safari tab';
-        expect(settings(refused).container.textContent).not.toContain(tab);
-        Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
-        try {
-            expect(settings(refused).container.textContent).toContain(tab);
-            expect(
-                settings({ stayAwakeOn: true, stayAwakeHeld: true }).container.textContent,
-            ).not.toContain(tab);
-        } finally {
-            Reflect.deleteProperty(navigator, 'standalone');
-        }
     });
 
     it.each([

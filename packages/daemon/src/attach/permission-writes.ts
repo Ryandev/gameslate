@@ -217,6 +217,25 @@ export class PermissionWriter {
         return this.clearNames(folder);
     }
 
+    /* Blocks a folder; if that leaves every folder of a plugin's games blocked, "build no maps" now
+     * stands as that plugin's hold, so a folder offered later starts off too (SETTINGS-599). Switching
+     * one on ends it (allowFolder). */
+    private blockAndHold(folder: string, offered: boolean): string | null {
+        const problem = this.blockFolder(folder, offered);
+        if (problem !== null) return problem;
+        const now = this.host.blocks.now();
+        if (now.kind === 'problem') return now.reason;
+        for (const pluginId of this.holdersOf(folder)) {
+            if (now.heldAssets.has(pluginId)) continue;
+            const all = this.foldersOfPlugin(pluginId);
+            if (all.length > 0 && all.every(f => this.isOff(now, f))) {
+                const held = this.holdMaps(pluginId);
+                if (held !== null) return held;
+            }
+        }
+        return null;
+    }
+
     /* Switches a folder on under every name it is blocked by: a link beside the folder it leads to is
      * the same folder to a build, so leaving one name blocked would leave it off (#546 finding 7). */
     private clearNames(folder: string): string | null {
@@ -281,7 +300,7 @@ export class PermissionWriter {
         const holders = blocked ? [] : this.holdersOf(folder);
         return this.commit(
             `${game ?? this.gamesOffering(folder)}: folder ${blocked ? 'off' : 'on'}`,
-            () => (blocked ? this.blockFolder(folder, offered) : this.allowFolder(folder)),
+            () => (blocked ? this.blockAndHold(folder, offered) : this.allowFolder(folder)),
             now =>
                 this.isOff(now, folder) === blocked && holders.every(id => !now.heldAssets.has(id)),
         );
