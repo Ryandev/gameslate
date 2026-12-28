@@ -244,9 +244,10 @@ describe('SettingsButton', () => {
         },
     );
 
-    it('SETTINGS-163: the popup stacks its two buttons together in one group', () => {
+    it('SETTINGS-163, SETTINGS-585: the popup holds its two buttons together in one popup group, Cancel first', () => {
         const { r } = popup();
         const group = r.container.querySelector('.settings-btns');
+        expect(group?.classList.contains('settings-btns-popup')).toBe(true);
         expect([...(group?.querySelectorAll('button') ?? [])].map(b => b.textContent)).toEqual([
             'Cancel',
             'Delete maps',

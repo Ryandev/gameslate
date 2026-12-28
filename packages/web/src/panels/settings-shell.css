@@ -89,6 +89,11 @@
 .settings-crumbs li.long {
     flex: 0 1 auto;
 }
+/* SETTINGS-582: a long step with another long one after it ("Permissions" before a game's title)
+ * keeps its words; the last gives way */
+.settings-crumbs li.long:has(~ li.long) {
+    flex: 0 0 auto;
+}
 .settings-crumbs li + li::before {
     flex: none;
     /* the second form is read as nothing by a screen reader (SETTINGS-495); a browser that
@@ -237,6 +242,15 @@
     display: grid;
     justify-content: end;
     justify-items: stretch;
+    gap: 10px;
+}
+/* a popup's buttons (SETTINGS-585): side by side at the bottom right, Cancel first, the same
+ * height; they wrap to a stack, on the right, only when the two don't fit on one line */
+.settings-btns-popup {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: stretch;
     gap: 10px;
 }
 
@@ -430,4 +444,14 @@ html.settings-popup-open .settings-page {
 .settings-own .choice-rows-settings .choice-row.is-chosen {
     border-color: var(--accent);
     background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* SETTINGS-581: a link on a dark card is the link colour (white here): a page theme's trim is the
+ * line grey in Settings, 2.5:1 on the card; the key, model and address boxes and Test are 44 px */
+.settings-own .settings-plate .text-link-btn {
+    color: var(--accent-text);
+    text-decoration: underline;
+}
+.settings-own .ai-section :is(.fm-input, .tool-btn) {
+    min-height: 44px;
 }

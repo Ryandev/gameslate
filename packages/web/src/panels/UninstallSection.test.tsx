@@ -99,7 +99,7 @@ describe('UninstallSection', () => {
         expect(notice(s)).toEqual(['Close']);
     });
 
-    it('SETTINGS-424: a PC that hasn’t answered, or couldn’t be read, says so', () => {
+    it('SETTINGS-424, SETTINGS-588: a PC that hasn’t answered, or couldn’t be read, says so, and to reload', () => {
         const waiting = render(<UninstallBody view={null} error={null} />);
         waiting.click(waiting.button('Uninstall GameSlate'));
         expect(waiting.text()).toContain("The PC hasn't answered yet");
@@ -107,6 +107,8 @@ describe('UninstallSection', () => {
         const unread = render(<UninstallBody view={null} error={UNREAD} />);
         unread.click(unread.button('Uninstall GameSlate'));
         expect(unread.text()).toContain(UNREAD);
+        /* SETTINGS-588: a page older than the PC suggests the reload that cures it */
+        expect(unread.text()).toContain('Reload this page');
         expect(notice(unread)).toEqual(['Close']);
     });
 
@@ -205,7 +207,8 @@ describe('UninstallSection', () => {
         );
         expect(gone.stays).not.toContain('Nothing of GameSlate stays');
         expect(gone.stays).toContain('Your games and saves');
-        expect(gone.stays).toContain('D:\\maps');
+        /* the Stays list's own line, not the note below the popup, which names the same folder */
+        expect(gone.stays).toContain('Data an environment setting keeps elsewhere (D:\\maps)');
         expect(gone.stays).toContain('firewall rule');
         /* ticking it again takes the loss back out */
         s.click(s.button(KEEP));

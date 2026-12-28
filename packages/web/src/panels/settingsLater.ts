@@ -66,9 +66,10 @@ export function laterCrumbs(
     return place === 'plugins' ? pluginCrumbs(plugin.place, data, plugin.go) : [];
 }
 
-/* a game's permissions page carries its own title, the game's name (SETTINGS-460) */
+/* a game's permissions page carries its own title, the game's name (SETTINGS-460), and a plugin's
+ * page its own, the plugin's name (SETTINGS-584): "Plugins" is in the breadcrumb, not over it */
 export const ownTitled = (place: SettingsPlace, later: readonly unknown[]): boolean =>
-    place === 'permissions' && later.length > 0;
+    (place === 'permissions' || place === 'plugins') && later.length > 0;
 
 /** A page's heading: its row's title, but a game's page, and a system's, is titled once, by its
  * own name, which is its last crumb (SETTINGS-443). */

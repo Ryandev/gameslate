@@ -349,21 +349,21 @@ describe('a plugin page: which plugin is open', () => {
             n => n.textContent,
         );
 
-    /* SETTINGS-05's card (first, open, tagged Playing) is the list's first row with its mark and
-     * the plugin's page opened once on arrival (SETTINGS-322, 323; PluginsPage.test.tsx holds the
-     * order and the open). "One plugin open at a time" has nothing left to hold: a page is one. */
-    it('SETTINGS-05: the playing game plugin is first, tagged Playing, and its page is the one open', async () => {
+    /* SETTINGS-05's card (first, tagged Playing) is the list's first row with its mark and its page's
+     * tag; the list is what shows on arrival (SETTINGS-322, 323; PluginsPage.test.tsx holds the
+     * order). "One plugin open at a time" has nothing left to hold: a page is one. */
+    it('SETTINGS-05: the playing game plugin is first, tagged Playing, on the list and on its page', () => {
+        window.location.hash = '#settings/plugins';
         const r = render(<PluginsPage mayChange api={both()} gameId="doom" />);
-        expect(window.location.hash).toBe('#settings/plugins/idtech1');
-        expect(r.container.querySelector('.plugin-page .plugin-playing')?.textContent).toBe(
-            '▶ Playing',
-        );
-        await act(async () => {
-            window.location.hash = '#settings/plugins';
-            await new Promise(done => setTimeout(done, 0));
-        });
+        /* SETTINGS-323: arriving shows the list; nothing is opened by itself */
+        expect(window.location.hash).toBe('#settings/plugins');
         expect(names(r)).toEqual(['idTech 1', 'N64']);
         expect(r.container.querySelectorAll('.plugin-playing')).toHaveLength(1);
+        window.location.hash = '#settings/plugins/idtech1';
+        const page = render(<PluginsPage mayChange api={both()} gameId="doom" />);
+        expect(page.container.querySelector('.plugin-page .plugin-playing')?.textContent).toBe(
+            '▶ Playing',
+        );
     });
 
     it('SETTINGS-50: marks a plugin read by its header only, and says what to do on its page', () => {

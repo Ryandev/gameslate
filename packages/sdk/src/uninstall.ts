@@ -8,29 +8,30 @@ import { z } from 'zod';
 /** How the running GameSlate was put on the PC: by the Windows installer (its uninstaller is
  * found), from an unpacked folder (the tester's zip), or anywhere this page can't uninstall. */
 export const UninstallInstallSchema = z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('installer'), folder: z.string() }).strict(),
-    z.object({ kind: z.literal('unpacked'), folder: z.string() }).strict(),
-    z.object({ kind: z.literal('unsupported') }).strict(),
+    z.object({ kind: z.literal('installer'), folder: z.string() }),
+    z.object({ kind: z.literal('unpacked'), folder: z.string() }),
+    z.object({ kind: z.literal('unsupported') }),
 ]);
 export type UninstallInstall = z.infer<typeof UninstallInstallSchema>;
 
-/** GET /api/uninstall: another device learns only that it isn't the PC (UNINSTALL-02). */
+/** GET /api/uninstall: another device learns only that it isn't the PC (UNINSTALL-02). The
+ * answers are read leniently, a key this page doesn't know being ignored, so a page opened before
+ * GameSlate was updated still reads what a newer one sends (SETTINGS-588); the one choice the page
+ * sends is the PC's to read strictly. */
 export const UninstallResponseSchema = z.discriminatedUnion('here', [
-    z.object({ here: z.literal(false) }).strict(),
-    z
-        .object({
-            here: z.literal(true),
-            install: UninstallInstallSchema,
-            /** the folders GameSlate keeps its data in, as `~\…` (UNINSTALL-10) */
-            dataFolders: z.array(z.string()),
-            /** data folders an environment setting moved outside them: never removed */
-            movedFolders: z.array(z.string()),
-            /** whether GameSlate has made its certificates (pairing.md) */
-            certificates: z.boolean(),
-            /** whether this run of GameSlate has started its uninstaller */
-            started: z.boolean(),
-        })
-        .strict(),
+    z.object({ here: z.literal(false) }),
+    z.object({
+        here: z.literal(true),
+        install: UninstallInstallSchema,
+        /** the folders GameSlate keeps its data in, as `~\…` (UNINSTALL-10) */
+        dataFolders: z.array(z.string()),
+        /** data folders an environment setting moved outside them: never removed */
+        movedFolders: z.array(z.string()),
+        /** whether GameSlate has made its certificates (pairing.md) */
+        certificates: z.boolean(),
+        /** whether this run of GameSlate has started its uninstaller */
+        started: z.boolean(),
+    }),
 ]);
 export type UninstallResponse = z.infer<typeof UninstallResponseSchema>;
 /** The PC's own view of uninstalling it. */
@@ -48,8 +49,8 @@ export type UninstallFailure = z.infer<typeof UninstallFailureSchema>;
 
 /** The answer to POST /api/uninstall. */
 export const UninstallPostResponseSchema = z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('started') }).strict(),
-    z.object({ kind: z.literal('failed'), reason: UninstallFailureSchema }).strict(),
-    z.object({ kind: z.literal('refused'), error: z.string() }).strict(),
+    z.object({ kind: z.literal('started') }),
+    z.object({ kind: z.literal('failed'), reason: UninstallFailureSchema }),
+    z.object({ kind: z.literal('refused'), error: z.string() }),
 ]);
 export type UninstallPostResponse = z.infer<typeof UninstallPostResponseSchema>;

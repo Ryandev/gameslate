@@ -1187,7 +1187,8 @@ no sub-pages" (`docs/game-skins.md`).
 - **SETTINGS-163** A Settings button is words only (no icon; the exceptions are "Add a phone or
   tablet", the page's one lead action, and × to close or dismiss). Solid red is the next step
   (Update, Install); outlined is everything else; a red outline and a red word is Delete and
-  Remove, always and only. Buttons that belong together are the same width, stacked, on the right.
+  Remove, always and only. Buttons that belong together on a page are the same width, stacked, on
+  the right; in a popup they are side by side (SETTINGS-585).
 - **SETTINGS-164** No page of Settings has a tooltip (`title`): a phone or tablet can't hover.
   What a tooltip said is said on the page.
 - **SETTINGS-166** Lettering on Settings' shell (the breadcrumbs, the rows, the buttons, the
@@ -1678,11 +1679,11 @@ still reachable (the table in the commit that built this).
 - **SETTINGS-322** The plugin of the game being played comes first in the installed list (the rest
   by name) and its row carries a mark and the word "Playing" beside its state (SETTINGS-05 held
   on the list); its page says "Playing" too.
-- **SETTINGS-323** Opening Plugins from Settings' list while a game is played opens that plugin's
-  page, once, without a history step, so Back from it leaves Plugins; the list is one tap away in
-  the breadcrumbs and doesn't open the page again. The list is not drawn first and taken
-  away: nothing a tap could land on appears in between. An address that names a plugin, or a pause's
-  link (SETTINGS-115, 324), wins over it.
+- **SETTINGS-323** Opening Plugins from Settings' list, while a game is played or not, shows the list
+  of plugins: the plugin of the game being played comes first and is marked (SETTINGS-322), and
+  nothing opens by itself, so a tap from the front page never lands on one plugin's page (#895; it
+  did, once, as the front page's row opened the playing game's plugin). An address that names a
+  plugin, or a pause's link (SETTINGS-115, 324), opens that page as before.
 - **SETTINGS-324** A pause's link (SETTINGS-115) opens that plugin's own page,
   `#settings/plugins/<id>`, from anywhere: from the Settings list, from another Settings page,
   from the Plugins list, from another plugin's page or its credits, with the plugin list still
@@ -2149,3 +2150,43 @@ Settings' busy row goes to the game (#842, #865).
   own name stays its label alone.
 - **SETTINGS-559** An address that names no page (`#settings/screen`, typed while Settings is open)
   shows the front page and is corrected in the address bar too, as at the start (SETTINGS-158).
+
+### Part A of #895: the look of the pages at 390 px
+
+- **SETTINGS-580** On the Plugins page, the Reading now and Never read cards pad their words as the
+  other cards do: 12 px from the top and bottom and 14 px from each side, in the strong border and
+  the 16 px corner, so no word sits on a card's edge.
+- **SETTINGS-581** On Settings' dark cards, a link (Google Gemini, OpenRouter, Ollama / LM Studio,
+  How to choose, How to set this up) is the white link colour, not the 5c5c5c line colour a page
+  theme's trim is in Settings: at least 4.5:1 on the card. The key box, the model box, the address
+  box and Test are 44 px high.
+- **SETTINGS-582** When two steps of a breadcrumb line are long and one must give way, the earlier one
+  keeps its words and the last one is cut: on a game's page under Permissions at 390 px the line
+  reads "Settings > Permissions > " and the game's title with an ellipsis, never "Per...".
+- **SETTINGS-583** On the Permissions list and a game's page, "Asks first" is in the page's ordinary
+  colour: it is what most games say, and amber means only "waiting on you". It is amber only for a
+  game with a question waiting for the player (the one Remove leaves, to agree to its plugin's files
+  again, SETTINGS-415); the mark and the word are the same either way. Plainly: amber here means
+  "the next build will ask" (`filesAgain`, set by Remove), the only field the PC sends for it; it does
+  not mean a request is open on screen.
+- **SETTINGS-584** A plugin's page, its Credits and a plugin not yet installed are titled once, by the
+  plugin's name (the page's one heading); "Plugins" is in the breadcrumb, not a second title above it.
+  The list of plugins is still titled "Plugins".
+- **SETTINGS-585** In every Settings popup (Factory reset, Uninstall, Remove and the rest) the two
+  buttons sit side by side at the bottom right, Cancel on the left and the action on the right, the
+  same height. They stack, Cancel above the action and both on the right, only when the two don't
+  fit on one line: a long label, a very narrow screen or large text. The buttons on a page keep their
+  rule (SETTINGS-163): the same width, stacked, on the right.
+- **SETTINGS-586** `tools/ui-check-settings-popup.mjs` measures it, in the real built CSS, with real
+  positions at 360 and 390 px: side by side with the action to the right of Cancel on one row, the
+  same height, the right edge on the popup's, and stacked with a label too long for one row. It
+  needs a browser: written on a machine with none, its first run is the Thinkpad's.
+- **SETTINGS-587** A Factory reset under way keeps its popup's action disabled, saying "Resetting…",
+  until the PC answers, so two presses never send two resets. A reset whose answer is lost (the
+  connection dropped, "Failed to fetch") doesn't say "The PC didn't reset": it says the PC didn't
+  answer and may have reset, and to reload this page to see, as Uninstall's lost answer isn't taken
+  for a refusal.
+- **SETTINGS-588** The page reads the PC's answer about uninstalling (`GET /api/uninstall`) leniently:
+  a key it doesn't know is ignored, so a page opened before GameSlate was updated still shows
+  Uninstall; and when the answer can't be read at all, the page says so and suggests reloading it.
+  The choice the page sends (`POST /api/uninstall`) is still read strictly by the PC.

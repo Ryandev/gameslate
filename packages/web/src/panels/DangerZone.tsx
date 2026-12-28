@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { managesDevices, type PairingApi } from '../hooks/usePairing.js';
+import { useRef, useState } from 'react';
+import { managesDevices, RESET_NO_ANSWER, type PairingApi } from '../hooks/usePairing.js';
 import { DangerRow } from './DangerRow.js';
 import { SettingsPopup } from './SettingsPopup.js';
 import { UninstallSection } from './UninstallSection.js';
@@ -18,7 +18,13 @@ export const FACTORY_STAYS =
 function FactoryResetRow(props: { onReset: () => Promise<string | null> }) {
     const [asking, setAsking] = useState(false);
     const [reason, setReason] = useState<string | null>(null);
+    /* a reset under way: its button waits for the answer, so two presses are never two resets */
+    const [resetting, setResetting] = useState(false);
+    /* which opening of the popup an answer belongs to: one that comes after Cancel is not shown,
+     * now or when the popup opens again (SETTINGS-587) */
+    const opening = useRef(0);
     const close = () => {
+        opening.current += 1;
         setAsking(false);
         setReason(null);
     };
@@ -30,14 +36,25 @@ function FactoryResetRow(props: { onReset: () => Promise<string | null> }) {
                     title="Factory reset GameSlate?"
                     goes={FACTORY_GOES}
                     stays={FACTORY_STAYS}
-                    confirm="Factory reset"
+                    confirm={resetting ? 'Resetting…' : 'Factory reset'}
+                    busy={resetting}
                     kind="danger"
                     onCancel={close}
                     onConfirm={() => {
+                        const mine = opening.current;
+                        setResetting(true);
+                        setReason(null);
                         /* nothing to await: the answer is shown here, as the reason or the close */
                         void props.onReset().then(failure => {
+                            setResetting(false);
+                            if (mine !== opening.current) return;
                             if (failure === null) close();
-                            else setReason(`The PC didn't reset: ${failure}.`);
+                            else
+                                setReason(
+                                    failure === RESET_NO_ANSWER
+                                        ? failure
+                                        : `The PC didn't reset: ${failure}.`,
+                                );
                         });
                     }}
                     extra={

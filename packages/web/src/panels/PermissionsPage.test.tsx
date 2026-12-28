@@ -105,6 +105,23 @@ describe('SETTINGS-391: the word is the PC’s status, nothing worked out here',
     });
 });
 
+describe('SETTINGS-583: amber is only for a game with a question waiting', () => {
+    it('leaves "Asks first" in the ordinary colour on the list and on the page', () => {
+        const plain = game({ gameId: 'a', title: 'A', status: 'asks-first' });
+        expect(setup(listing([plain])).r.container.querySelector('.is-waiting')).toBeNull();
+        const page = setup(listing([plain]), { gameId: 'a' });
+        expect(page.r.container.querySelector('.is-waiting')).toBeNull();
+    });
+    it('makes it amber for a game that waits for its files to be agreed again', () => {
+        const waiting = game({ gameId: 'w', title: 'W', status: 'asks-first', filesAgain: true });
+        const other = game({ gameId: 'o', title: 'O', status: 'asks-first' });
+        const { r } = setup(listing([waiting, other]));
+        const rows = [...r.container.querySelectorAll('a.settings-row')];
+        expect(rows[0]?.querySelector('.is-waiting')).not.toBeNull();
+        expect(rows[1]?.querySelector('.is-waiting')).toBeNull();
+    });
+});
+
 describe('SETTINGS-392: a game’s page', () => {
     it('has the main switch, the live switch and a switch per folder, each with a word', () => {
         const { r } = setup(

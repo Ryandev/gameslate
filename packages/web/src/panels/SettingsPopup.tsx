@@ -31,6 +31,8 @@ export interface AskingPopupProps {
     kind: 'next' | 'danger';
     onConfirm: () => void;
     onCancel: () => void;
+    /** the action is under way: its button is disabled until the answer comes (SETTINGS-587) */
+    busy?: boolean;
     /** a control or a line between what it says and its buttons (SETTINGS-430) */
     extra?: ReactNode;
 }
@@ -122,12 +124,16 @@ export function SettingsPopup(props: SettingsPopupProps) {
                 <h2 id={titleId}>{props.title}</h2>
                 <Says {...props} />
                 {props.extra}
-                <SettingsButtons>
+                <SettingsButtons inPopup>
                     <SettingsButton kind="plain" onClick={onCancel} autoFocus>
                         {props.kind === 'notice' ? 'Close' : 'Cancel'}
                     </SettingsButton>
                     {props.kind !== 'notice' && (
-                        <SettingsButton kind={props.kind} onClick={props.onConfirm}>
+                        <SettingsButton
+                            kind={props.kind}
+                            onClick={props.onConfirm}
+                            disabled={props.busy === true}
+                        >
                             {props.confirm}
                         </SettingsButton>
                     )}
