@@ -72,14 +72,51 @@ const type = (r: ReturnType<typeof render>, value: string) => {
 };
 
 describe('SETTINGS-371, 372, 373: the Games list', () => {
-    it('SETTINGS-371: says how many, groups under the plugin, one row each with its plugin', () => {
+    it('SETTINGS-440: says how many, then Systems with their counts, and no heading per plugin', () => {
         const r = page();
         expect(r.text()).toContain('3 games GameSlate can follow.');
         const groups = [...r.container.querySelectorAll('.settings-group-title')].map(
             e => e.textContent,
         );
-        expect(groups).toEqual(['Find a game', 'idTech 1', 'Nintendo 64']);
+        expect(groups).toEqual(['Find a game', 'Systems']);
+        const rows = [...r.container.querySelectorAll('a.settings-row')].map(a => a.textContent);
+        expect(rows).toEqual(['idTech 11', 'Nintendo 642']);
+        expect(rowOf(r, 'Mario Kart')).toBeUndefined();
+    });
+
+    it('SETTINGS-441: a system’s row opens its games, at its own address', async () => {
+        const r = page();
+        r.click(rowOf(r, 'Nintendo 64'));
+        expect(window.location.hash).toBe('#settings/games/system/n64');
         expect(rowOf(r, 'Mario Kart')?.textContent).toContain('Nintendo 64');
+        expect(rowOf(r, 'Yoshi')).toBeDefined();
+        expect(rowOf(r, 'Doom')).toBeUndefined();
+        expect(r.container.querySelector('input')).toBeNull();
+        await at('#settings/games');
+        expect(rowOf(r, 'Doom')).toBeUndefined();
+        expect(rowOf(r, 'idTech 1')).toBeDefined();
+    });
+
+    it('SETTINGS-441: a system the PC does not list opens the list', async () => {
+        await at('#settings/games/system/nope');
+        const r = page();
+        expect(r.text()).toContain('Systems');
+    });
+
+    it('SETTINGS-445: a game named as its plugin is printed once in its row', () => {
+        const r = page({
+            api: pluginsApi({
+                plugins: [
+                    pluginView({
+                        id: 'bl',
+                        name: 'Blasphemous',
+                        games: [{ ...baseGame, id: 'bl1', title: 'Blasphemous' }],
+                    }),
+                ],
+            }),
+        });
+        type(r, 'blasph');
+        expect(rowOf(r, 'Blasphemous')?.textContent).toBe('Blasphemous');
     });
 
     it('SETTINGS-372: the game being played is first, apart, with a mark and the word Playing', () => {
@@ -87,16 +124,23 @@ describe('SETTINGS-371, 372, 373: the Games list', () => {
         const titles = [...r.container.querySelectorAll('.settings-group-title')].map(
             e => e.textContent,
         );
-        expect(titles[1]).toBe('Playing now');
+        expect(titles).toEqual(['Find a game', 'Playing now', 'Systems']);
         expect(rowOf(r, 'Yoshi')?.textContent).toContain('▶ Playing');
         expect(page().text()).not.toContain('Playing now');
     });
 
-    it('SETTINGS-373: typing filters the list, and no match says so with no group', () => {
+    it('SETTINGS-373, SETTINGS-442: typing lists the matches as rows, with no Systems group', () => {
         const r = page();
+        expect(r.container.querySelector('input')?.getAttribute('placeholder')).toBe(
+            'Name or console',
+        );
         type(r, 'yoshi');
         expect(rowOf(r, 'Mario Kart')).toBeUndefined();
         expect(rowOf(r, 'Yoshi')).toBeDefined();
+        expect(r.text()).not.toContain('Systems');
+        type(r, 'nintendo');
+        expect(rowOf(r, 'Mario Kart')).toBeDefined();
+        expect(rowOf(r, 'Doom')).toBeUndefined();
         expect(window.location.hash).toBe('');
         type(r, 'zelda');
         expect(r.text()).toContain('No game matches.');
@@ -107,14 +151,20 @@ describe('SETTINGS-371, 372, 373: the Games list', () => {
 describe('SETTINGS-374, 375, 379: a game’s page', () => {
     it('SETTINGS-374: one tap opens the game at its address; its crumb is its title', async () => {
         const r = page();
+        r.click(rowOf(r, 'Nintendo 64'));
         r.click(rowOf(r, 'Mario Kart'));
         expect(window.location.hash).toBe('#settings/games/mk');
-        expect(r.container.querySelector('.game-title')?.textContent).toBe('Mario Kart');
-        const crumbs = gameCrumbs('mk', { plugins }, () => {});
+        expect(r.container.querySelector('.game-system')?.textContent).toBe('Nintendo 64');
+        const none = { game: null, system: null };
+        const crumbs = gameCrumbs({ ...none, game: 'mk' }, { plugins }, () => {});
         expect(crumbs.map(c => [c.label, c.href])).toEqual([['Mario Kart', '#settings/games/mk']]);
-        expect(gameCrumbs('nope', { plugins }, () => {})).toEqual([]);
+        expect(gameCrumbs({ ...none, game: 'nope' }, { plugins }, () => {})).toEqual([]);
+        const system = gameCrumbs({ ...none, system: 'n64' }, { plugins }, () => {});
+        expect(system.map(c => [c.label, c.href])).toEqual([
+            ['Nintendo 64', '#settings/games/system/n64'],
+        ]);
         await at('#settings/games');
-        expect(r.container.querySelector('.game-title')).toBeNull();
+        expect(r.container.querySelector('.game-system')).toBeNull();
     });
 
     it('SETTINGS-374: an id the PC does not list opens the list', async () => {
@@ -135,14 +185,14 @@ describe('SETTINGS-374, 375, 379: a game’s page', () => {
     it('SETTINGS-379: the game going from the PC’s list takes the address back to the list', async () => {
         await at('#settings/games/mk');
         const r = page();
-        expect(r.container.querySelector('.game-title')).not.toBeNull();
+        expect(r.container.querySelector('.game-system')).not.toBeNull();
         const [first, second] = plugins;
         if (!first || !second) throw new Error('fixture');
         const next = pluginsApi({ plugins: [{ ...first, games: first.games.slice(1) }, second] });
         r.rerender(<GamesPage api={next} playingId={null} mayChange />);
         await at(window.location.hash);
         expect(window.location.hash).toBe('#settings/games');
-        expect(r.container.querySelector('.game-title')).toBeNull();
+        expect(r.container.querySelector('.game-system')).toBeNull();
     });
 });
 

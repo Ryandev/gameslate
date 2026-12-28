@@ -78,4 +78,15 @@ describe("Settings' own look", () => {
         expect(badge).toMatch(/top:\s*-\d+px/);
         expect(badge).toMatch(/right:\s*-\d+px/);
     });
+
+    it('SETTINGS-444: breadcrumbs stay on one line, a chevron between, the last cut with an ellipsis', () => {
+        expect(rule('.settings-crumbs ol')).not.toMatch(/flex-wrap:\s*wrap/);
+        expect(rule('.settings-crumbs ol')).toMatch(/flex-wrap:\s*nowrap/);
+        expect(rule('.settings-crumbs li + li::before')).toMatch(/content:\s*'›'/);
+        const label = rule('.settings-crumb-label');
+        expect(label).toMatch(/overflow:\s*hidden/);
+        expect(label).toMatch(/text-overflow:\s*ellipsis/);
+        expect(label).toMatch(/white-space:\s*nowrap/);
+        expect(rule(".settings-crumbs [aria-current='page']")).toMatch(/min-width:\s*0/);
+    });
 });

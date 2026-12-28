@@ -1699,17 +1699,18 @@ floors and places stay tabs, a dropdown only where they don't fit (the maintaine
 ## Games and a game's page (#546, part 7c)
 
 Games is a page of Settings, and each game has its own page. Plugins stay apart. The PC sends no
-console for a game, so the list is grouped under the plugin that provides each game, not under
-"Systems": the grouping moves to systems when a game's console is data the web has. Deleting
+console field for a game: a game's system is the name of the plugin that provides it, which a
+console plugin gives in full ("Nintendo 64"; the build skill's rule for a manifest's `name`). Deleting
 built maps waits for a daemon route (none exists), and a game's permissions row waits for the
 Permissions page (a separate job).
 
 - **SETTINGS-370** Games is a page of Settings with its own address, `#settings/games`, and a row
   on the home list (under "Your PC") that says how many games the PC lists. Its breadcrumbs read
   Settings, Games.
-- **SETTINGS-371** Games lists every game of the installed plugins, grouped under the plugin that
-  provides it (groups by plugin name, games by title), one row each: the title, the plugin's name
-  and, for the game being played, a mark and the word "Playing". Tapping a row opens the game's page.
+- **SETTINGS-371** A game's row, wherever it is listed, says the title, its system (the plugin's
+  name, left out when it is the title, SETTINGS-445) and, for the game being played, a mark and the
+  word "Playing". Tapping a row opens the game's page. _(changed 2026-12-28, the approved
+  mock-up: the list is no longer grouped under each plugin, SETTINGS-440)_
 - **SETTINGS-372** The game being played is first, apart, under "Playing now"; with none playing
   there is no such group.
 - **SETTINGS-373** "Find a game" filters the list as the player types: a game stays when its title
@@ -1719,7 +1720,7 @@ Permissions page (a separate job).
   against the games the PC lists and is never used to build a path or markup, so an id it doesn't
   list opens the list. Breadcrumbs read Settings, Games, the game's title. Back from the game
   returns to the same place in the list.
-- **SETTINGS-375** The game's page says its title and the plugin that provides it, and has a
+- **SETTINGS-375** The game's page has a
   "Provided by" row, "<plugin name>" with its version, that opens that plugin's page
   (`#settings/plugins/<id>`).
 - **SETTINGS-376** The page's "Maps" block says how maps are being made now, as the headline, and
@@ -1738,3 +1739,23 @@ Permissions page (a separate job).
   a word; what is tapped is 44 px high at least.
 - **SETTINGS-379** A game page open while the PC stops listing its game goes back to the list,
   in place of that page's address.
+
+### Systems, one title, one line of breadcrumbs (the approved mock-up, 2026-12-28)
+
+- **SETTINGS-440** Under "Find a game" and "Playing now", Games has a "Systems" group: one row per
+  system (the plugin's name), with the number of games it has and a chevron, in name order. There
+  is no heading per plugin.
+- **SETTINGS-441** A system's row opens its games, at its own address
+  `#settings/games/system/<plugin id>`: the page is titled by the system's name, lists that
+  system's games (rows as SETTINGS-371), and its breadcrumbs read Settings, Games, the system. An
+  id the PC doesn't list opens the list.
+- **SETTINGS-442** The search box reads "Name or console". With something typed, the games that
+  match are listed as rows with no Systems group.
+- **SETTINGS-443** A game's page is titled once, by the game's name, as the page's heading (not
+  "Games" with the name again below it); the one line under it is its system, and is left out
+  when it is the game's name.
+- **SETTINGS-444** The breadcrumbs stay on one line with a chevron between steps; a step too long
+  for the line is cut short with an ellipsis, never wrapped. It is the shared component, so every
+  page that has them.
+- **SETTINGS-445** A game and its plugin of the same name (ignoring case) are printed once, in a
+  game's rows and under its page's title.

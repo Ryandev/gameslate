@@ -446,6 +446,61 @@ describe('SettingsPage', () => {
         });
     });
 
+    describe('SETTINGS-441, 443, 445: Games pages, through Settings', () => {
+        const game = pluginView().games[0];
+        if (game === undefined) throw new Error('the fixture has a game');
+        const listed = () =>
+            pluginsApi({
+                plugins: [
+                    pluginView({
+                        id: 'n64',
+                        name: 'Nintendo 64',
+                        games: [{ ...game, id: 'mk', title: 'Mario Kart' }],
+                    }),
+                    pluginView({
+                        id: 'bl',
+                        name: 'Blasphemous',
+                        games: [{ ...game, id: 'bl1', title: 'Blasphemous' }],
+                    }),
+                ],
+            });
+        const crumbs = (r: ReturnType<typeof render>) =>
+            [...r.container.querySelectorAll('.settings-crumbs li')].map(li => li.textContent);
+        const headings = (r: ReturnType<typeof render>) =>
+            [...r.container.querySelectorAll('h2, h3.game-title')].map(h => h.textContent);
+
+        it('SETTINGS-443: a game’s page is titled once, by its name, with its system under it', () => {
+            window.location.hash = '#settings/games/mk';
+            const r = settings({ plugins: listed() });
+            expect(crumbs(r)).toEqual(['Settings', 'Games', 'Mario Kart']);
+            expect(headings(r)).toEqual(['Mario Kart']);
+            expect(r.container.querySelector('.game-system')?.textContent).toBe('Nintendo 64');
+        });
+
+        it('SETTINGS-445: a game named as its plugin is printed once, with no system line', () => {
+            window.location.hash = '#settings/games/bl1';
+            const r = settings({ plugins: listed() });
+            expect(headings(r)).toEqual(['Blasphemous']);
+            expect(r.container.querySelector('.game-system')).toBeNull();
+        });
+
+        it('SETTINGS-441: a system’s page is titled by its name, with its own crumb', () => {
+            window.location.hash = '#settings/games/system/n64';
+            const r = settings({ plugins: listed() });
+            expect(crumbs(r)).toEqual(['Settings', 'Games', 'Nintendo 64']);
+            expect(headings(r)).toEqual(['Nintendo 64']);
+            expect(r.text()).toContain('Mario Kart');
+            expect(window.location.hash).toBe('#settings/games/system/n64');
+        });
+
+        it('SETTINGS-441: a system the PC does not list shows the list', () => {
+            window.location.hash = '#settings/games/system/nope';
+            const r = settings({ plugins: listed() });
+            expect(crumbs(r)).toEqual(['Settings', 'Games']);
+            expect(headings(r)).toEqual(['Games']);
+        });
+    });
+
     it('SETTINGS-300: the home has no breadcrumbs (the page is titled once); a page keeps them', () => {
         const r = settings();
         expect(r.container.querySelector('nav[aria-label="Breadcrumbs"]')).toBeNull();

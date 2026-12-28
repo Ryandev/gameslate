@@ -1,7 +1,7 @@
 import type { JobStatus, PluginView } from '@gameslate/sdk';
 
 /* What Settings → Games shows, made from the plugin list the PC sends (SETTINGS-371 to 376). The
- * PC names no console for a game, so games are grouped by the plugin that provides them. */
+ * PC names no console for a game: a game's system is the name of the plugin that provides it. */
 
 export type PluginGame = PluginView['games'][number];
 
@@ -42,6 +42,22 @@ export function groupGames(entries: readonly GameEntry[]): GameGroup[] {
     }
     return [...groups.values()].sort((a, b) => byText(a.plugin.name, b.plugin.name));
 }
+
+export interface GameSystem {
+    plugin: GameEntry['plugin'];
+    count: number;
+}
+
+/** The systems, one per plugin with games, and how many games each has (SETTINGS-440). */
+export const systemsOf = (entries: readonly GameEntry[]): GameSystem[] =>
+    groupGames(entries).map(g => ({ plugin: g.plugin, count: g.games.length }));
+
+const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The line under a game's title: its system, or null when that is the title itself, so the name
+ * is printed once (SETTINGS-445). */
+export const systemLineOf = ({ game, plugin }: GameEntry): string | null =>
+    sameText(game.title, plugin.name) ? null : plugin.name;
 
 /** The game of an address among those the PC lists, or undefined. */
 export const findGame = (entries: readonly GameEntry[], id: string): GameEntry | undefined =>

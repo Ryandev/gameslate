@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { JobStatus } from '@gameslate/sdk';
 import { pluginView } from '../testing/plugins.js';
-import { filterGames, gamesOf, groupGames, mapsHeadline } from './games-list.js';
+import {
+    filterGames,
+    gamesOf,
+    groupGames,
+    mapsHeadline,
+    systemLineOf,
+    systemsOf,
+} from './games-list.js';
 
 type Game = ReturnType<typeof pluginView>['games'][number];
 
@@ -96,5 +103,28 @@ describe('SETTINGS-376: the maps headline and its button', () => {
         const unknown = head({ maps: { state: 'unknown', reason: 'no record', code: null } });
         expect(unknown.headline).toMatch(/Can’t tell whether maps are built/);
         expect(unknown.button).toBe('Build');
+    });
+});
+
+describe('SETTINGS-440, 445: systems and a game’s system line', () => {
+    it('SETTINGS-440: one system per plugin, with its game count, in name order', () => {
+        expect(systemsOf(gamesOf(plugins)).map(s => [s.plugin.id, s.count])).toEqual([
+            ['idtech1', 1],
+            ['n64', 2],
+        ]);
+    });
+
+    it('SETTINGS-445: the system line is the plugin’s name, and none when it is the title', () => {
+        const entries = gamesOf([
+            ...plugins,
+            pluginView({ id: 'bl', name: 'Blasphemous', games: [game('bl1', 'blasphemous ')] }),
+        ]);
+        const line = (id: string) => {
+            const entry = entries.find(e => e.game.id === id);
+            if (entry === undefined) throw new Error('no ' + id);
+            return systemLineOf(entry);
+        };
+        expect(line('mk')).toBe('Nintendo 64');
+        expect(line('bl1')).toBeNull();
     });
 });

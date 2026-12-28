@@ -1,7 +1,7 @@
 import { useContext, useState } from 'react';
 import type { JobStatus } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
-import { mapsHeadline, type GameEntry } from '../settings/games-list.js';
+import { mapsHeadline, systemLineOf, type GameEntry } from '../settings/games-list.js';
 import { hashOfPluginPlace } from '../settings/plugin-hash.js';
 import { FilesAsk, MayChange } from './PluginFiles.js';
 import { PlayingTag } from './PluginRows.js';
@@ -99,18 +99,17 @@ export function GamePage(props: {
 }) {
     const { entry } = props;
     const { plugin } = entry;
+    const system = systemLineOf(entry);
     return (
         <div className="game-page">
-            <h3 className="game-title">{entry.game.title}</h3>
-            <p className="plugin-row-line">
-                {entry.plugin.name}
-                {props.playing && (
-                    <>
-                        {' · '}
-                        <PlayingTag />
-                    </>
-                )}
-            </p>
+            {/* the page is titled once, by the game's name, in Settings' own heading (SETTINGS-443) */}
+            {(system !== null || props.playing) && (
+                <p className="plugin-row-line game-system">
+                    {system}
+                    {system !== null && props.playing && ' · '}
+                    {props.playing && <PlayingTag />}
+                </p>
+            )}
             <MapsBlock entry={entry} job={props.job} api={props.api} />
             <ul className="settings-list">
                 <li>

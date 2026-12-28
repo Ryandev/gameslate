@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PluginsApi } from '../hooks/usePlugins.js';
-import { useGamePlace } from '../hooks/useGamePlace.js';
-import { hashOfGamePlace } from '../settings/game-hash.js';
+import { useGamePlace, type GamesPlace, type GamesTarget } from '../hooks/useGamePlace.js';
+import { hashOfGamePlace, hashOfSystemPlace } from '../settings/game-hash.js';
 import {
     filterGames,
     findGame,
     gamesOf,
-    groupGames,
+    systemLineOf,
+    systemsOf,
     type GameEntry,
+    type GameSystem,
 } from '../settings/games-list.js';
 import { GamePage } from './GamePage.js';
 import { MayChange } from './PluginFiles.js';
@@ -16,11 +18,14 @@ import { RowGroup } from './PluginRows.js';
 import { SectionNotes } from './SectionNotes.js';
 import { SettingsIcon } from './SettingsIcons.js';
 
-/* Settings → Games (SETTINGS-370 to 375): every game the PC lists, grouped under its plugin, with
- * search, and a page for each game at its own address. */
+/* Settings → Games (SETTINGS-370 to 375, 440 to 445): the systems with their game counts, each
+ * opening its games, search, and a page for each game at its own address. */
 
-function GameRow(props: { entry: GameEntry; playing: boolean; onGo: (id: string) => void }) {
-    const { game, plugin } = props.entry;
+type Go = (to: GamesTarget) => void;
+
+function GameRow(props: { entry: GameEntry; playing: boolean; onGo: Go }) {
+    const { game } = props.entry;
+    const system = systemLineOf(props.entry);
     return (
         <li>
             <a
@@ -28,12 +33,12 @@ function GameRow(props: { entry: GameEntry; playing: boolean; onGo: (id: string)
                 href={hashOfGamePlace(game.id)}
                 onClick={e => {
                     e.preventDefault();
-                    props.onGo(game.id);
+                    props.onGo({ game: game.id });
                 }}
             >
                 <span className="plugin-row-text">
                     <span className="settings-row-title">{game.title}</span>
-                    <span className="plugin-row-line">{plugin.name}</span>
+                    {system !== null && <span className="plugin-row-line">{system}</span>}
                 </span>
                 {props.playing && <PlayingTag />}
                 <span className="settings-chevron">
@@ -44,12 +49,33 @@ function GameRow(props: { entry: GameEntry; playing: boolean; onGo: (id: string)
     );
 }
 
-function GameList(props: {
-    entries: readonly GameEntry[];
-    playingId: string | null;
-    onGo: (id: string) => void;
-}) {
+function SystemRow(props: { system: GameSystem; onGo: Go }) {
+    const { plugin, count } = props.system;
+    return (
+        <li>
+            <a
+                className="settings-row plugin-row"
+                href={hashOfSystemPlace(plugin.id)}
+                onClick={e => {
+                    e.preventDefault();
+                    props.onGo({ system: plugin.id });
+                }}
+            >
+                <span className="plugin-row-text">
+                    <span className="settings-row-title">{plugin.name}</span>
+                </span>
+                <span className="settings-state">{count}</span>
+                <span className="settings-chevron">
+                    <SettingsIcon name="chevron" size={16} />
+                </span>
+            </a>
+        </li>
+    );
+}
+
+function GameList(props: { entries: readonly GameEntry[]; playingId: string | null; onGo: Go }) {
     const [query, setQuery] = useState('');
+    const typed = query.trim() !== '';
     const shown = filterGames(props.entries, query);
     const playing = shown.find(e => e.game.id === props.playingId);
     const row = (e: GameEntry) => (
@@ -72,18 +98,38 @@ function GameList(props: {
                 <input
                     type="search"
                     value={query}
-                    placeholder="Name or plugin"
+                    placeholder="Name or console"
                     onChange={e => setQuery(e.target.value)}
                 />
             </label>
             {playing && <RowGroup title="Playing now">{row(playing)}</RowGroup>}
-            {groupGames(shown).map(g => (
-                <RowGroup key={g.plugin.id} title={g.plugin.name}>
-                    {g.games.map(row)}
+            {typed ? (
+                shown.length > 0 && <ul className="settings-list">{shown.map(row)}</ul>
+            ) : (
+                <RowGroup title="Systems">
+                    {systemsOf(props.entries).map(s => (
+                        <SystemRow key={s.plugin.id} system={s} onGo={props.onGo} />
+                    ))}
                 </RowGroup>
-            ))}
-            {shown.length === 0 && <p className="plugin-job-note">No game matches.</p>}
+            )}
+            {typed && shown.length === 0 && <p className="plugin-job-note">No game matches.</p>}
         </>
+    );
+}
+
+/** One system's games, as rows (SETTINGS-441); its name is the page's heading. */
+function SystemGames(props: { entries: readonly GameEntry[]; playingId: string | null; onGo: Go }) {
+    return (
+        <ul className="settings-list">
+            {props.entries.map(e => (
+                <GameRow
+                    key={e.game.id}
+                    entry={e}
+                    playing={e.game.id === props.playingId}
+                    onGo={props.onGo}
+                />
+            ))}
+        </ul>
     );
 }
 
@@ -113,24 +159,48 @@ export function GamesPage(props: {
     const { data, error } = props.api;
     const { place, go } = useGamePlace();
     const entries = data === null ? null : gamesOf(data.plugins);
-    useLeaveGone(entries, place, go);
-    const open = place !== null && entries !== null ? findGame(entries, place) : undefined;
+    useLeaveGone(entries, place.game, go);
     return (
         <MayChange.Provider value={props.mayChange === true}>
             <div className="settings-section games-page">
                 <SectionNotes data={data} error={error} />
-                {entries !== null && open && (
-                    <GamePage
-                        entry={open}
-                        playing={open.game.id === props.playingId}
-                        job={data?.job ?? null}
+                {entries !== null && (
+                    <GamesBody
+                        entries={entries}
+                        place={place}
+                        playingId={props.playingId}
                         api={props.api}
+                        onGo={go}
                     />
-                )}
-                {entries !== null && !open && (
-                    <GameList entries={entries} playingId={props.playingId} onGo={go} />
                 )}
             </div>
         </MayChange.Provider>
     );
+}
+
+/** What the address asks for: a game's page, a listed system's games, or else the list. */
+function GamesBody(props: {
+    entries: readonly GameEntry[];
+    place: GamesPlace;
+    playingId: string | null;
+    api: PluginsApi;
+    onGo: Go;
+}) {
+    const { entries, place, playingId } = props;
+    const open = place.game === null ? undefined : findGame(entries, place.game);
+    if (open) {
+        return (
+            <GamePage
+                entry={open}
+                playing={open.game.id === playingId}
+                job={props.api.data?.job ?? null}
+                api={props.api}
+            />
+        );
+    }
+    const ofSystem = entries.filter(e => e.plugin.id === place.system);
+    if (ofSystem.length > 0) {
+        return <SystemGames entries={ofSystem} playingId={playingId} onGo={props.onGo} />;
+    }
+    return <GameList entries={entries} playingId={playingId} onGo={props.onGo} />;
 }

@@ -30,7 +30,7 @@ const isPageId = (v: string): v is SettingsPageId => SETTINGS_PAGES.some(id => i
 export function placeFromHash(hash: string): SettingsPlace {
     if (!hash.startsWith(PREFIX)) return null;
     if (pluginPlaceFromHash(hash) !== null) return 'plugins';
-    if (gamePlaceFromHash(hash) !== null) return 'games';
+    if (gamePlaceFromHash(hash) !== null || systemPlaceFromHash(hash) !== null) return 'games';
     const id = hash.slice(PREFIX.length);
     return isPageId(id) ? id : null;
 }
@@ -65,12 +65,22 @@ export function gamePlaceFromHash(hash: string): string | null {
     return PLUGIN_ID.test(id) && id !== '.' && id !== '..' ? id : null;
 }
 
+export const GAMES_SYSTEM_PREFIX = `${GAMES_PREFIX}system/`;
+
+/** The system (a plugin's id) a hash names (`#settings/games/system/<id>`), or null. Only ever
+ * compared with the PC's list (SETTINGS-441). */
+export function systemPlaceFromHash(hash: string): string | null {
+    if (!hash.startsWith(GAMES_SYSTEM_PREFIX)) return null;
+    const id = hash.slice(GAMES_SYSTEM_PREFIX.length);
+    return PLUGIN_ID.test(id) && id !== '.' && id !== '..' ? id : null;
+}
+
 /** Whether an address is already the one `place` is shown at, so it is not rewritten: a
- * plugin's page, or a game's, is its own address under its list. */
+ * plugin's page, or a game's or a system's, is its own address under its list. */
 export const isCanonicalHash = (hash: string, place: SettingsPlace): boolean =>
     hash === hashOfPlace(place) ||
     (place === 'plugins' && pluginPlaceFromHash(hash) !== null) ||
-    (place === 'games' && gamePlaceFromHash(hash) !== null);
+    (place === 'games' && (gamePlaceFromHash(hash) !== null || systemPlaceFromHash(hash) !== null));
 
 /** The hash that opens `place`: `#settings` for the home list. */
 export const hashOfPlace = (place: SettingsPlace): string =>
