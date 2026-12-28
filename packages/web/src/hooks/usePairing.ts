@@ -7,6 +7,7 @@ import {
     guard,
 } from '@gameslate/sdk';
 import type { ConnStatus } from '../session/liveMessages.js';
+import { useLatest } from './useLatest.js';
 import { usePlugins, type PluginsApi } from './usePlugins.js';
 
 /*
@@ -45,7 +46,7 @@ export const managesDevices = (
     view?.asker === 'pc' || view?.asker === 'primary';
 
 /* GameSlate has no main device, so this page's opening claims it (PAIRING-59) */
-const mayClaim = (view: PairingView): boolean => {
+const mayClaim = (view: PairingView, gateSawNoMain: boolean): boolean => {
     switch (view.asker) {
         case 'pc':
             return view.main === 'none';
@@ -53,9 +54,18 @@ const mayClaim = (view: PairingView): boolean => {
             return false;
         case 'paired':
         case 'unpaired':
-            return !view.hasMain;
+            /* a gate whose own opening read didn't see "no main device" (it failed, or a page left
+             * open since before a reset) lets no other device claim (PAIRING-72) */
+            return !view.hasMain && gateSawNoMain;
     }
 };
+
+/** What the door gives the app (PAIRING-72): where to go when the PC says the device is unpaired,
+ * and whether the door's own opening read saw GameSlate with no main device. */
+export interface PairingDoor {
+    onUnpaired: (hasMain: boolean) => void;
+    mayClaim: boolean;
+}
 
 /** Whether this page may change what the PC runs or reads (PAIRING-16): the PC itself or a
  * paired device. Undefined while unknown: never shown as "not paired". */
@@ -98,6 +108,25 @@ async function ask(url: string, body?: object, noAnswerIsLost = false): Promise<
     return json;
 }
 
+/** Resets the PC; resolves null once it has, else why it didn't (also given to `fail`). */
+async function resetPc(show: (json: unknown) => unknown, fail: (e: unknown) => void) {
+    let json: unknown;
+    try {
+        json = await ask('/api/pairing/reset', {}, true);
+    } catch (e) {
+        /* Reported: only the fetch itself failing is a lost answer (SETTINGS-587); every other
+         * failure is said in its own words, in `error` and in what reset returns */
+        const lost = e instanceof NoAnswerError;
+        fail(lost ? new Error(RESET_NO_ANSWER) : e);
+        if (lost) return RESET_NO_ANSWER;
+        return e instanceof Error ? e.message : String(e);
+    }
+    /* what the page makes of an answer it got is its own code: a failure there surfaces */
+    /* show sets the view; the view it returns is not needed here */
+    void show(json);
+    return null;
+}
+
 /* when the page asks the PC who it is: on opening, each time the live connection comes back, each
  * time a link pairs this page, and while it manages devices, on a timer */
 function usePairingReads(
@@ -113,6 +142,12 @@ function usePairingReads(
         wasLive.current = live;
         if (opening || cameBack) void read();
     }, [read, live]);
+    /* the socket closed or couldn't open: a removed device finds out it is unpaired (PAIRING-72, 74) */
+    const offline = when.connStatus === 'offline';
+    useEffect(() => {
+        /* `read` shows its own failure in the page's pairing error: nothing is left to await */
+        if (offline && wasLive.current !== null) void read();
+    }, [read, offline]);
     useEffect(() => {
         if (paired > 0) void read();
     }, [read, paired]);
@@ -123,10 +158,57 @@ function usePairingReads(
     }, [read, polling]);
 }
 
+/** The order of a page's reads and its claim: see `usePairing`. */
+interface ReadOrder {
+    seq: number;
+    claiming: boolean;
+    settledAt: number;
+}
+
+/** Posts the claim; the loser reads who the main device is and says so in the PC's words. While it
+ * is on its way (`claiming`) and after it settles (`settledAt`), earlier reads are ignored. */
+function claimMain(
+    o: ReadOrder,
+    on: {
+        show: (json: unknown) => PairingView;
+        fail: (e: unknown) => void;
+        leave: (hasMain: boolean) => void;
+    },
+): Promise<unknown> {
+    o.claiming = true;
+    return ask('/api/pairing/claim', {})
+        .then(on.show)
+        .catch((e: unknown) =>
+            ask('/api/pairing')
+                .then(on.show)
+                .then(next => {
+                    on.fail(e);
+                    if (next.asker === 'unpaired') on.leave(next.hasMain);
+                })
+                .catch(on.fail),
+        )
+        .finally(() => {
+            o.claiming = false;
+            o.settledAt = ++o.seq;
+        });
+}
+
 /** Asks the PC on opening, and again each time the page's live connection comes back (Remove
  * closes a device's connection to tell it) and each time a link pairs this page (`paired`
  * counts them): PAIRING-40. */
-export function usePairing(connStatus: ConnStatus, paired: number, polls = true): PairingApi {
+export function usePairing(
+    connStatus: ConnStatus,
+    paired: number,
+    polls = true,
+    door?: PairingDoor,
+): PairingApi {
+    const leave = useLatest(door?.onUnpaired);
+    /* no door (a test of the hook alone): the first answer decides, as for any page */
+    const gateSawNoMain = useLatest(door?.mayClaim ?? true);
+    /* A read that begins while the claim is on its way, or before it was answered, says what the PC
+     * held before the claim: it is ignored (a socket going live and closing must not send the
+     * first device out of its own claim). */
+    const order = useRef<ReadOrder>({ seq: 0, claiming: false, settledAt: 0 });
     const [view, setView] = useState<PairingView | undefined>(undefined);
     const [error, setError] = useState<string | null>(null);
     const [code, setCode] = useState<PairingCode | null>(null);
@@ -146,35 +228,33 @@ export function usePairing(connStatus: ConnStatus, paired: number, polls = true)
      * device is and says so in the PC's words */
     const claimed = useRef(false);
     const claim = useCallback(
-        () =>
-            ask('/api/pairing/claim', {})
-                .then(show)
-                .catch((e: unknown) =>
-                    ask('/api/pairing')
-                        .then(show)
-                        .then(() => fail(e))
-                        .catch(fail),
-                ),
-        [show, fail],
+        () => claimMain(order.current, { show, fail, leave: hasMain => leave.current?.(hasMain) }),
+        [show, fail, leave],
     );
     /* a read that fails leaves who this page is unknown: no change is offered on an old answer */
-    const read = useCallback(
-        () =>
-            ask('/api/pairing')
-                .then(show)
-                .then(next => {
-                    /* this load's first answer decides, whatever it says: a page opened while a
-                     * main device existed never claims, e.g. after a reset (PAIRING-59, 62) */
-                    if (claimed.current) return undefined;
-                    claimed.current = true;
-                    return mayClaim(next) ? claim() : undefined;
-                })
-                .catch((e: unknown) => {
-                    setView(undefined);
-                    fail(e);
-                }),
-        [show, fail, claim],
-    );
+    const read = useCallback(() => {
+        const o = order.current;
+        const mine = ++o.seq;
+        const ignored = () => o.claiming || mine < o.settledAt;
+        return ask('/api/pairing')
+            .then(json => {
+                if (ignored()) return undefined;
+                const next = show(json);
+                /* this load's first answer decides, whatever it says: a page opened while a
+                 * main device existed never claims, e.g. after a reset (PAIRING-59, 62) */
+                const deciding = !claimed.current;
+                claimed.current = true;
+                if (deciding && mayClaim(next, gateSawNoMain.current)) return claim();
+                /* never a claim of its own: an unpaired page is shown the unpaired page, which
+                 * says GameSlate was reset and waits for a reload (PAIRING-72) */
+                if (next.asker === 'unpaired') leave.current?.(next.hasMain);
+                return undefined;
+            })
+            .catch((e: unknown) => {
+                setView(undefined);
+                fail(e);
+            });
+    }, [show, fail, claim, leave, gateSawNoMain]);
     usePairingReads(read, { connStatus, paired, polling: managesDevices(view) && polls });
     const change = (route: string, body: object) =>
         void ask(`/api/pairing/${route}`, body).then(show).catch(fail);
@@ -193,23 +273,7 @@ export function usePairing(connStatus: ConnStatus, paired: number, polls = true)
         closeCode: () => setCode(null),
         cancel: id => change('cancel', { id }),
         remove: id => change('remove', { id }),
-        reset: async () => {
-            let json: unknown;
-            try {
-                json = await ask('/api/pairing/reset', {}, true);
-            } catch (e) {
-                /* Reported: only the fetch itself failing is a lost answer (SETTINGS-587); every other
-                 * failure is said in its own words, in `error` and in what reset returns */
-                const lost = e instanceof NoAnswerError;
-                fail(lost ? new Error(RESET_NO_ANSWER) : e);
-                if (lost) return RESET_NO_ANSWER;
-                return e instanceof Error ? e.message : String(e);
-            }
-            /* what the page makes of an answer it got is its own code: a failure there surfaces */
-            /* show sets the view; the view it returns is not needed here */
-            void show(json);
-            return null;
-        },
+        reset: () => resetPc(show, fail),
         recheck: () => {
             /* only the PC's own page may get the right to claim back; any other page keeps what its
              * first answer decided (PAIRING-59, 62) */

@@ -86,7 +86,12 @@ vi.mock('./panels/CollectiblesSheet.js', () => ({
     CollectiblesSheet: () => <div data-testid="collect-sheet" />,
 }));
 
-const { App } = await import('./App.js');
+/* the existing tests are of the app a paired device gets; the door in front of it (PAIRING-72) has
+ * its own tests below and in UnpairedPage.test.tsx */
+const appModule = await import('./App.js');
+const App = appModule.PairedApp;
+const GatedApp = appModule.App;
+const TURN_OFF = 'To turn sharing off, use GameSlate on the PC or a paired device';
 
 /* a PC that has no main device until a claim, and the calls it was asked */
 function stubUnclaimedPc() {
@@ -1038,5 +1043,71 @@ describe("ITEMS-94: the app hands a name's ask to the Ref page (the real wiring)
 
     it('ITEMS-94: with no ask, none is open', () => {
         expect(open(refWith(null))).toEqual([]);
+    });
+});
+
+describe('PAIRING-72: the door in front of the app (the real wiring)', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    function pcThatAnswers(view: () => unknown) {
+        const calls: string[] = [];
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string, init?: RequestInit) => {
+                calls.push(`${init?.method ?? 'GET'} ${url}`);
+                return Promise.resolve(new Response(JSON.stringify(view())));
+            }),
+        );
+        return calls;
+    }
+    const gets = (calls: string[]) => calls.filter(c => c === 'GET /api/pairing').length;
+
+    it('PAIRING-72: an unpaired answer shows the unpaired page and no app: no bar, no tabs, no Settings, and no request but /api/pairing', async () => {
+        model.current = modelFor(STREAMING);
+        const calls = pcThatAnswers(() => ({ asker: 'unpaired', hasMain: true }));
+        const r = render(<GatedApp />);
+        await act(async () => {});
+        expect(r.text()).toContain(TURN_OFF);
+        expect(r.container.querySelector('.fm-shell')).toBeNull();
+        expect(r.container.querySelector('.fm-panel-tabs')).toBeNull();
+        expect(r.text()).not.toContain('The Game');
+        expect(calls).toEqual(['GET /api/pairing']);
+    });
+
+    it('PAIRING-72: a device removed under an open paired page: its socket closes, it asks /api/pairing, finds unpaired, and shows the page with none of the old state', async () => {
+        let view: unknown = { asker: 'paired', name: 'iPad', hasMain: true };
+        const calls = pcThatAnswers(() => view);
+        model.current = modelFor(STREAMING);
+        const r = render(<GatedApp />);
+        await act(async () => {});
+        expect(r.container.querySelector('.fm-shell')).not.toBeNull();
+        expect(r.container.querySelector('[data-testid="map-page"]')).not.toBeNull();
+        /* Remove: the PC forgets the device and closes its socket */
+        view = { asker: 'unpaired', hasMain: true };
+        const before = gets(calls);
+        model.current = modelFor({ ...STREAMING, conn: 'offline' });
+        r.rerender(<GatedApp />);
+        await act(async () => {});
+        expect(gets(calls)).toBeGreaterThan(before);
+        expect(r.text()).toContain(TURN_OFF);
+        expect(r.container.querySelector('.fm-shell')).toBeNull();
+        expect(r.container.querySelector('[data-testid="map-page"]')).toBeNull();
+        expect(calls.filter(c => c.startsWith('POST /api/pairing'))).toEqual([]);
+    });
+
+    it('PAIRING-72: a factory reset under an open paired page shows the reset page and sends no claim', async () => {
+        let view: unknown = { asker: 'paired', name: 'iPad', hasMain: true };
+        const calls = pcThatAnswers(() => view);
+        model.current = modelFor(STREAMING);
+        const r = render(<GatedApp />);
+        await act(async () => {});
+        view = { asker: 'unpaired', hasMain: false };
+        model.current = modelFor({ ...STREAMING, conn: 'offline' });
+        r.rerender(<GatedApp />);
+        await act(async () => {});
+        expect(r.text()).toContain('GameSlate was reset.');
+        expect(r.container.querySelector('.fm-shell')).toBeNull();
+        expect(calls.filter(c => c.startsWith('POST /api/pairing'))).toEqual([]);
     });
 });

@@ -101,6 +101,8 @@ describe('the Windows CI job', () => {
             'tests/windows-setup.test.ts',
             /* the network switch's live test, and the two koffi ones (every run step of the job) */
             'packages/daemon/src/network/network-access.test.ts',
+            /* ASSETS-69: an open file can't be replaced on Windows alone */
+            'packages/daemon/src/http/send-file-in-use.test.ts',
             'packages/sources/src/os/windows/windows-kernel32.test.ts',
             'packages/daemon/src/tray/user32.test.ts',
         ])

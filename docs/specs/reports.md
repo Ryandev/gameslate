@@ -303,6 +303,46 @@ Beside REPORTS-25, from its security review (#137):
   no wrapper (the player's Steam launch option does), so "introduced" is the strictest check there
   is, on a socket already owner-only (0600 in a 0700 folder). The hello's pid is the wrapper's own
   word, so this stops a stray connection, not a same-user process that lies.
+- **REPORTS-53** A game whose plugin the sandbox switched off (it broke a limit: a poll that stalled
+  past its time, too much memory, stack or game memory read) is read again without being relaunched.
+  The reader closes the dead session and opens a new one on the game it still holds, at its first
+  poll once the plugin may restart, and the line goes with the next state (REPORTS-25). All five
+  readers do so the same way (`sessionOn`): the launch wrapper, the direct attach, the emulator and
+  program readers on Windows, and RetroArch's network commands. The session itself says it is
+  dead (`switchedOff`), never a message read for its words, so a read that merely failed keeps its
+  session. A poll that returned its state too late, having switched the plugin off, gives none:
+  that state would take the line down over a dead session. The pack's views ask for the same restart,
+  since under a launch wrapper the daemon opens no session of its own. _(2026-12-28: twice on the gaming PC a stalled poll under load froze the page until the
+  game was relaunched)_
+- **REPORTS-54** Until the plugin may restart, nothing of the game is read, no session is opened,
+  and nothing more is logged or recorded. The reader never says the game stopped: the line stays up,
+  and a daemon that restarts meanwhile is told of it again. A game that exits meanwhile stops as usual.
+  - **A reader that had a session keeps the game open,** and polls the dead session, which answers
+    nothing. That poll puts the line up, once, when another call than its own switched the plugin
+    off: the pack's views, or another game of the plugin.
+  - **A reader whose first session never started opens nothing** until the plugin may restart: the
+    wrapper and the direct attach leave the process closed, the emulator reader opens and searches
+    no emulator, the RetroArch reader asks it nothing, and the program reader neither opens the game
+    nor counts a decline ("the plugin did not start"). No line is up then, since no reading had
+    begun.
+  - **A new session that fails to start,** the plugin not switched off, is tried again after
+    1.2 seconds, then at gaps that double to a minute, not at every poll. What a plugin says as it fails
+    to start, or to restart, is one line of at most 500 characters in the log.
+- **REPORTS-55** When a plugin may restart depends on the first limit it broke.
+  - **A stall** (a call past its time budget, but not over 2 s) restarts at once. Each further one within
+    the hour waits 30 seconds, then twice as long each time, up to 15 minutes, counted from when the
+    plugin was switched off.
+  - **Any other limit, or a call that ran over 2 s,** gets 3 restarts an hour, and stalls don't use
+    those up.
+  - **A restart whose load fails** is judged by what broke the load.
+  - **Why:** the time budget (250 ms a call) is kept on a clock, not on the plugin's own CPU time, so a
+    busy PC alone can break it (its overruns are some 250 to 600 ms), and 3 an hour for everything could
+    cost a player up to an hour of reading. Now such a stall costs at most 15 minutes.
+  - **What it holds back:** at most 8 restarts an hour for stalls and 3 for the rest. That bounds how
+    often a runaway plugin holds the daemon up, not how long each time: a plugin that catches its own
+    out-of-memory errors held the thread for 18 to 58 seconds in a review's probe (2026-12-28), since
+    the engine hardly asks the clock then. That is older than these restarts, and is #943.
+  - _(decided by the lead's agent and the lead's review, 2026-12-28; not the maintainer's ruling)_
 - **REPORTS-42** Settling the row into view (REPORTS-25) scrolls to it again whenever it is off
   screen, whether or not its top moved since the last frame: a scroll cut short while the page
   below was not laid out leaves the row off screen and still, and the page then grows below it

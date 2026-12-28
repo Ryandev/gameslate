@@ -11,3 +11,4 @@ export * from './asset-writer.js';
 export * from './extract-to-store.js';
 export * from './quickjs-guest-core.js';
 export * from './live-sandbox-core.js';
+export * from './sandbox-limits.js';
