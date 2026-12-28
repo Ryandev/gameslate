@@ -1198,6 +1198,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   spoiler rule. _(#387)_
 - **MAP-382** A pin whose `hiddenWhen` does not hold (or that has none) is still found by a guide's
   "here" as before, so the rule above hides nothing else. _(#387)_
+- **MAP-140** A part that adds anything to the asset index (icons, maps, meshes, walk data), not only a place's map, is announced as `assets:updated` while the job still runs (MAP-52, MAP-54), so pictures show when their part is stored, not when the whole build ends (about 9 minutes on a first build of a large game). The job's `built` event says how many entries the part listed (`entries`) beside the places (`locations`); a part that lists neither is not announced. _(#364, 1)_
 - **MAP-388** The pin of the step NEXT shows (Missions' Next card: the walkthrough's `findNextStep`)
   is marked on the Map by a second ring round the pin's own, in the accent colour, with the pin's
   picture untouched (`is-next-pin`, drawn by `NEXT_PIN_CLASS` in `MapPins.tsx` and its rule in the
