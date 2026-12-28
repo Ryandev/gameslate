@@ -15,6 +15,10 @@ export const ROOT = path.resolve(import.meta.dirname, '..');
 const IMPORT =
     /(?:^|\n)\s*(?:import|export)\s[^;]*?from\s+['"]([^'"]+)['"]|(?<![\w.$])(?:import|require)\(\s*(?:['"]([^'"]+)['"]|`([^`${}]+)`)\s*\)|(?:^|\n)\s*import\s+['"]([^'"]+)['"]/g;
 
+/** What `text` imports: every literal specifier, relative or bare. */
+export const specifiersOf = (text: string): string[] =>
+    [...text.matchAll(IMPORT)].map(m => m[1] ?? m[2] ?? m[3] ?? m[4] ?? '');
+
 /** Every file reachable from `entry` by relative imports, and every bare specifier they name. */
 export function walk(entry: string, root: string = ROOT): { files: string[]; packages: string[] } {
     const files = new Set<string>();
@@ -23,8 +27,7 @@ export function walk(entry: string, root: string = ROOT): { files: string[]; pac
         if (files.has(file)) return;
         files.add(file);
         const text = fs.readFileSync(path.join(root, file), 'utf8');
-        for (const m of text.matchAll(IMPORT)) {
-            const spec = m[1] ?? m[2] ?? m[3] ?? m[4] ?? '';
+        for (const spec of specifiersOf(text)) {
             if (spec.startsWith('.')) {
                 const target = path.posix
                     .join(path.posix.dirname(file), spec)

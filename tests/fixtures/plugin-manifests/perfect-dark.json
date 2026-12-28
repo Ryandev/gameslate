@@ -2,8 +2,9 @@
     "id": "perfect-dark",
     "name": "Perfect Dark",
     "author": "Ryandev",
-    "version": "0.5.14",
+    "version": "0.5.15",
     "sdkApi": 5,
+    "minSdk": "0.36.0",
     "games": [
         {
             "id": "perfect-dark",
@@ -67,10 +68,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "339faebcc3787fac7d1e4e9ae6346d38a3fc6eb657ec8a346c06cb576cbba67c"
+        "sha256": "cc0193397c04fabc09acc64fabcf98daa5e12786b6c2b83c3a713efcc3494d1f"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "97c0a5425b67458241bac00177fbc75d14caa8672c649edcb92a1053e47bdb8e"
+        "sha256": "c9c4a4492d51e105a866e7955182105725f56baf3fcac7376362dc907786acc5"
     }
 }

@@ -3,7 +3,7 @@ import { IconLock } from '../icons.js';
 import { arrowOf, floorExitLabel, type FloorExit } from '../nav/floorExits.js';
 import { opposite, sideOf, wayName, wayNames } from '../nav/wayNames.js';
 import type { FloorChange, RoutePoint } from '../nav/navMap.js';
-import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
+import { findProjectWorldToMap3D, type MapView3D } from './map-projection.js';
 
 /**
  * What a floor change's tag says where the route leaves: only where it goes, "Up to Floor 3", as
@@ -68,7 +68,8 @@ function TagButton({
     onTap: () => void;
     children: React.ReactNode;
 }) {
-    const uv = projectWorldToMap3D(view, { x: at[0], y: at[1], z: at[2], headingDeg: 0 });
+    const uv = findProjectWorldToMap3D(view, { x: at[0], y: at[1], z: at[2], headingDeg: 0 });
+    if (!uv) return null;
     return (
         <button
             type="button"

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CELL_ID_PATTERN } from './cell-id.js';
 import { ConditionSchema } from './condition.js';
+import { CameraSchema } from './map/camera-schema.js';
 import { levelProblems } from './map/levels.js';
 import { placeLinkProblems } from './map/place-links.js';
 import { boundedId } from './state/state-limits.js';
@@ -85,6 +86,11 @@ export const LandmarkSchema = z.object({
     /** the place (a location id of the game) the pin's card opens as a visited place, with no route:
      * checked against the game's places when the manifest is read (MAP-490, MAP-491, #794) */
     opensPlace: z.string().min(1).optional(),
+    /** an exit that leads back the way the player came, for a place shared by several doors (a shop,
+     * a fairy fountain, a grotto) whose way out the game only knows from where they came in: it
+     * names no place, and a tap on it opens the place the player tapped in from; reached any other
+     * way it opens its card (MAP-553, #832). The core never reads the label. */
+    backTo: z.literal('came-from').optional(),
     /** more places (location ids of the game) the pin speaks for, where Next or the player is in a
      * place with no pin of its own on this picture (MAP-503, #794) */
     standsFor: z.array(z.string().min(1)).min(1).optional(),
@@ -146,6 +152,11 @@ export const MapLayerSchema = z.object({
     affine: z.tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.number()]),
     headingOffsetDeg: z.number(),
     headingSign: z.union([z.literal(1), z.literal(-1)]),
+    /** the picture's own camera, for a floor painted from an angle: rows of a 3x4 matrix.
+     * `[pu, pv, w] = camera * [x, y, z, 1]`; `u = pu / w`, `v = pv / w`, in the floor's viewBox
+     * units. `w <= 0` is behind the camera: nothing is drawn there. Used instead of `affine` to
+     * place anything on the floor; none, `affine` (MAP-544, #829) */
+    camera: CameraSchema.optional(),
     landmarks: z.array(LandmarkSchema).min(3),
     /** the shape of this floor's own canvas, width and height: a Whole map is wide, the places are
      * not; none, the place's `viewBox` (MAP-494, #794) */

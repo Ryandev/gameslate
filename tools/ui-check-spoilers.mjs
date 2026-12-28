@@ -81,7 +81,7 @@ async function popupLayout(page) {
             barCovered: hit === backdrop,
             dim: window.getComputedStyle(backdrop).backgroundColor,
             inShell: dialog.closest('.fm-shell') !== null,
-            rows: [...dialog.querySelectorAll('.spoiler-level-row')].map(tall),
+            rows: [...dialog.querySelectorAll('.choice-row')].map(tall),
             /* NaN with no Continue button: it fails the 44 px check */
             button: (b => (b ? tall(b) : NaN))(
                 [...dialog.querySelectorAll('button')].find(x => x.textContent === 'Continue'),
@@ -201,7 +201,7 @@ async function checkFirstOpenOn(browser, opts, screen) {
             (await dialog.count()) === 1,
             `SPOILERS-03 (${screen.name}): a tap outside or Escape closed the pop-up`,
         );
-        await dialog.locator('.spoiler-level-row .spoiler-level-desc').nth(2).click();
+        await dialog.locator('.choice-row .choice-row-desc').nth(2).click();
         expect(
             game,
             await dialog.locator('input[value="all"]').isChecked(),

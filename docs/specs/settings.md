@@ -14,6 +14,22 @@
   _(the maintainer, 2026-12-09)_
 - **SETTINGS-07** "Keep the screen awake" is a switch in its own "This screen" section, whose
   card says "Awake" while it's on. _(the maintainer, 2026-12-09)_
+- **SETTINGS-361** "Keep the screen awake" is remembered on the device, with the app's other
+  saved device settings. After a reload it is as the player left it, with no visit to Settings.
+  Where the browser wants a tap first, the first tap anywhere takes the lock, and a tap while
+  it is refused tries again. _(#838, the maintainer, 2026-12-27)_
+- **SETTINGS-362** Each time the page comes back into view the lock is taken again, and when
+  the browser lets it go while the page is in view. The silent video used on plain http pages is
+  played again if it stopped. _(#838)_
+- **SETTINGS-363** The switch shows the player's choice. The card says "Awake" only
+  while a lock is held; when the choice is on and nothing is held, the card says "Tap to retry" and the row says "The browser
+  isn't letting this screen stay awake. Tap anywhere to try again." _(#838)_
+- **SETTINGS-364** Turned off, it stays off: after a reload, and on a page that shows only the
+  Map. Before the player has chosen, a Map-only page turns it on. _(#838)_
+- **SETTINGS-365** Turning it off lets the lock go and stops the retries: later views of the page
+  and taps take no lock. _(#838)_
+- **SETTINGS-366** A choice nobody can read (storage blocked, a saved value that isn't yes or
+  no) counts as not yet chosen. _(#838)_
 - **SETTINGS-08** Share offers "Show QR code", a pop-up with a large QR code and the link that
   closes with ✕, Esc or a tap outside, and "Copy link". The link opens the landing page, whose
   steps install GameSlate's certificate and then continue to the whole app on https (PAIRING-04,
@@ -38,7 +54,7 @@
   question and the reply at about four characters a token, and Settings says how many tokens
   were estimated that way. _(the maintainer, 2026-12-12: replaces the quota line of 2026-12-11;
   "optional limits" replaced the same day by SETTINGS-34; the estimate, review 2026-12-12)_
-- **SETTINGS-12** Chat AI starts with a dropdown, "Type of AI key": Anthropic API key; OpenAI API
+- **SETTINGS-12** Chat AI starts with a row per type under "Type of AI key" (SETTINGS-354), not a dropdown: Anthropic API key; OpenAI API
   key; Google Gemini; OpenRouter; LiteLLM (self-hosted); Ollama / LM Studio (local); Other
   OpenAI-compatible. _(the maintainer, 2026-12-12; Google Gemini added the same day)_
 - **SETTINGS-13** Each type shows only the fields it needs: a key (none for Ollama / LM Studio;
@@ -65,10 +81,12 @@
   _(the maintainer, 2026-12-12; a pop-up, not a sub-page, per SETTINGS-02)_
 - **SETTINGS-20** About, the last section, says in one block of text (not a card each, the maintainer
   2026-12-12): what GameSlate is; its version
-  (the core's, from the build, never typed in the UI); that it is free and open source (MIT) and
-  anyone who charged for it should refund; where its source, issues and plugins are (GitHub);
+  (the core's, from the build, never typed in the UI); that it is free and open source, with no
+  warranty, and anyone who charged for it should refund; where its source, issues and plugins are (GitHub);
   that no game's publisher made or endorses it, game names belong to their owners and pictures
-  are built on the PC from the player's own game files; and credits: the fonts' licence, the
+  are built on the PC from the player's own game files; and credits, each a
+  row a tap reaches: GameSlate's licence (the GNU GPL, version 3 or later) and the plugin exception
+  (`licence.md`), the fonts' licence, the
   licences of the packages in the app, and each installed plugin's credits under its name
   (SETTINGS-53). _(the maintainer, 2026-12-12; the plugins' credits replace their notices-only
   lines, the maintainer 2026-12-14, #32)_
@@ -1322,7 +1340,10 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   games are Blocked (SETTINGS-265) until it is fixed; nothing is guessed from it.
 - **SETTINGS-272** Remove permissions for a game: afterwards its status is Asks first, from any state.
   It forgets the game's Allow, Never, block, live switch (back to on), the folders agreed for it,
-  and a pending Not now or pause.
+  and a pending Not now or pause. It also ends the plugin's old live hold (SETTINGS-298), whatever
+  the live switch was, so the game asks first now and after a restart, with or without maps; the
+  plugin's other games stay off, as when one game is switched live on. Its read-back checks the
+  hold too.
 - **SETTINGS-273** Remove permissions keeps folder blocks, the game's maps, the player's notes, pins and
   progress, and the plugin's file grant. The pop-up says so (the page's).
 - **SETTINGS-274** Pressing Remove permissions again, or on a game with nothing to forget, is not an
@@ -1427,10 +1448,18 @@ place, and every reader and builder is given that one answer.
   or builds. A live reader (the daemon's ingest of any source, the launch wrapper's gate at its
   start and at each poll, `bridge:reading`) is refused while the game's main switch is off, its
   live switch is off, its plugin's old live switch is held off, or any file it depends on can't be
-  used. A builder (the Build route, a launch build, `gameslate extract-assets`) is refused whenever
+  used, the folders record (`game-folders.json`) included, so the page and the reader say the
+  same with it damaged. A builder (the Build route, a launch build, `gameslate extract-assets`) is refused whenever
   the game's status is Blocked, whoever pressed it; a game that Asks first is still built on the
   player's own press (SETTINGS-277). A launch wrapper has no desk and reads the answers file
   itself, so a damaged one stops it too (SETTINGS-290).
+
+- **SETTINGS-367** Every file the Permissions page reads to say Blocked is a file the live reader
+  reads, and the other way round: a test lists the files each one opens and fails when they
+  differ, and each one damaged in turn gives the page and the reader the same answer. The reader
+  asks at every poll, so its question is cheap (it asks the held agreed-folders record, never a
+  new look-up of the game folders, so the journal doesn't refill) and fails closed (a question that
+  throws is a refusal). A game no plugin offers and a build ask the same question as the gate.
 
 - **SETTINGS-297** A folder is one switch under every name it is reached by: a link beside the
   folder it leads to is the same folder (SETTINGS-76). The page's switch and every write's read-back
@@ -1614,6 +1643,12 @@ still reachable (the table in the commit that built this).
 - **SETTINGS-328** One change at a time on a plugin's page (the old card's rule): while an update,
   the core's newer pin, Update automatically, Go back or Remove is being sent, those buttons and Remove
   plugin are all off, so a double tap can't send two and a Remove can't overtake a Go back.
+- **SETTINGS-360** The address a plugin was added by link from can carry a private token, so the
+  PC sends it, and any text made from it (a failed update check's reason), only to the PC's own
+  browser and to paired devices. To any other device `GET /api/plugins` says the plugin was added
+  by link (`installed` is there, its `url` empty) and that its last check failed (a fixed
+  sentence, not the reason), and the page reads "Added by link" (SETTINGS-314). No other route or
+  live message that anyone may read carries an installed plugin's address or check error.
 
 ## Needs you, the page (#546, part 7b)
 
@@ -1647,3 +1682,30 @@ still reachable (the table in the commit that built this).
   and the word "Needs you" while that row is not dismissed.
 - **SETTINGS-350** On a phone (390 px) and an iPad the page is one column, every tap is at least 44 px,
   the breadcrumbs are there and nothing has a `title`: `tools/ui-check-settings-needs-you.mjs`.
+
+## Settings: every choice shown, one tapped (#833)
+
+**Decided (the maintainer, 2026-12-27):** "the spoiler level selection, when we have an enum/radio
+form, lets use multiple choices with a single selection style, not a dropdown, we have lots of
+space, lets use it". It changes the 2026-12-16 "dropdown" decision for Settings (SPOILERS-01). The
+rule: one choice out of a short, fixed list shows every choice at once, one marked, each with its
+line of explanation where it has one. No dropdown (`docs/game-skins.md`, UI checklist). The Map's
+floors and places stay tabs, a dropdown only where they don't fit (the maintainer, 2026-12-25).
+
+- **SETTINGS-354** Settings → Spoilers "How much to show" and Settings → Chat AI "Type of AI key"
+  are rows, one per choice, drawn by ONE shared component (`ChoiceRows`) that the first-open
+  spoiler question uses too. On a Settings page the rows wear Settings' own look, not the pop-up's.
+- **SETTINGS-355** A tap anywhere on a row picks it at once, with no Save. Rows are at least 44 px
+  high, in one column, and neither clip nor scroll sideways at 360 px.
+- **SETTINGS-356** The rows are real radio buttons: the group is named (a fieldset and its legend),
+  the arrow keys move the choice, a screen reader hears the name and its line, and the choice is
+  marked by more than colour (a tick and a heavier name beside the outline).
+- **SETTINGS-357** Changing the type of AI key does what the dropdown did (`switchKind`: the new
+  type's address and model, the device's limits kept, the old type's key never carried over).
+  An arrow key picks every row it passes, so each type's own typed key is kept while Settings is
+  open: moving across rows and back finds the key still there. It is held in memory only, and
+  only the chosen type's settings are ever saved or sent.
+- **SETTINGS-358** SPOILERS-01, SETTINGS-12, CHAT-05 and the UI checklist say rows, not a dropdown;
+  the tests that expected a `<select>` expect the rows (a decided change, not a weakened test).
+- **SETTINGS-359** No Settings panel draws a `<select>`: a test reads their source and fails on one.
+  The Map's pickers are outside it.

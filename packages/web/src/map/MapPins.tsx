@@ -7,6 +7,8 @@ import {
     type PlacedActor,
 } from '@gameslate/sdk';
 import { IconCheck } from '../icons.js';
+import { NextWords, OpensMapBadge, PinName } from './MapPinWords.js';
+import { OPENS_MAP_CLASS } from './exit-pins.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { openNearestPin } from './pin-hit.js';
 import { useHoldForCard } from './pinHold.js';
@@ -16,18 +18,7 @@ import { doneStatusWord } from './pinDone.js';
 import { findObjectiveNumber, type ObjectiveNumber } from './objective-number.js';
 import { NumberSquare } from '../widgets/NumberSquare.js';
 import { MapGlyph, type GlyphId, type PinRole } from './map-glyphs.js';
-import {
-    NEXT_BREAK_CLASS,
-    NEXT_COLON_CLASS,
-    NEXT_FIRST_CLASS,
-    NEXT_NAME_CLASS,
-    nextLabel,
-    NEXT_PIN_CLASS,
-    NEXT_SECOND_CLASS,
-    NEXT_WORD_CLASS,
-    splitName,
-    type NextPin,
-} from './next-pin.js';
+import { nextLabel, NEXT_PIN_CLASS, type NextPin } from './next-pin.js';
 
 /* Map pins: registry pins (MapPinButton) and actors streamed live from the game (LiveActorPin). */
 
@@ -179,36 +170,13 @@ function pinButtonClasses(
         next?: NextPin;
         here?: boolean;
         lit?: boolean;
+        opens?: boolean;
         glyph?: { role: PinRole } | null;
     },
     hasToken: boolean,
 ): string {
     const { kind, glyph } = props;
-    return `map-landmark kind-${kind} ${hasToken ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(props.done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}${props.next ? ` ${NEXT_PIN_CLASS}` : ''}${props.here ? ' is-here-pin' : ''}${props.lit ? ' is-lit-exit' : ''}`;
-}
-
-/* "Next: <name>" in parts, so the label pass can show the name alone or "Next" alone where the
- * whole has no room (MAP-426); a "?" goal is "Next" alone. The words read as `nextLabel` says. */
-function NextWords({ name, next }: { name: string; next: NextPin }) {
-    if (next === 'unnamed') return <>Next</>;
-    const halves = splitName(name);
-    return (
-        <>
-            <span className={NEXT_WORD_CLASS}>Next</span>
-            <span className={NEXT_COLON_CLASS}>: </span>
-            <span className={NEXT_NAME_CLASS}>
-                {halves ? (
-                    <>
-                        <span className={NEXT_FIRST_CLASS}>{halves[0]}</span>
-                        <span className={NEXT_BREAK_CLASS}> </span>
-                        <span className={NEXT_SECOND_CLASS}>{halves[1]}</span>
-                    </>
-                ) : (
-                    name
-                )}
-            </span>
-        </>
-    );
+    return `map-landmark kind-${kind} ${hasToken ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${doneClasses(props.done, props.stillAPlace)} ${props.fought ? 'is-boss-fought' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}${props.next ? ` ${NEXT_PIN_CLASS}` : ''}${props.here ? ' is-here-pin' : ''}${props.lit ? ' is-lit-exit' : ''}${props.opens ? ` ${OPENS_MAP_CLASS}` : ''}`;
 }
 
 /** One map pin: its model token (or a dot), a done tick, its label; tapping opens its card. */
@@ -250,12 +218,14 @@ export function MapPinButton(props: {
     const fought = foughtLook(props.fought);
     const tick = done.done ? <IconCheck size={8} /> : null;
     const hold = useHoldForCard(props.onCard);
+    /* a tap that goes elsewhere is a tap that opens a map (MAP-518): the exit is drawn as one */
+    const opens = props.onCard !== undefined;
     return (
         <button
             type="button"
             {...hold?.handlers}
             data-fought-by={fought.by}
-            className={pinButtonClasses(props, !!objective || !!tokenUrl || !!glyph)}
+            className={pinButtonClasses({ ...props, opens }, !!objective || !!tokenUrl || !!glyph)}
             style={{ left: props.left, top: props.top }}
             title={
                 done.done
@@ -276,8 +246,13 @@ export function MapPinButton(props: {
                 tint={lm.tint}
                 tick={tick}
             />
+            {opens && <OpensMapBadge />}
             <span className="landmark-tag">
-                {props.next ? <NextWords name={name} next={props.next} /> : name}
+                {props.next ? (
+                    <NextWords name={name} next={props.next} />
+                ) : (
+                    <PinName name={name} opens={opens && objective === undefined} />
+                )}
             </span>
         </button>
     );
@@ -306,6 +281,10 @@ function liveBossLook(kind: 'npc' | 'enemy', actor: PlacedActor, ring: string) {
     };
 }
 
+/* only an enemy with a heading shows which way it faces */
+const hasFacing = (kind: 'npc' | 'enemy', actor: PlacedActor) =>
+    kind === 'enemy' && actor.headingDeg !== undefined;
+
 /** An NPC or enemy at its live position; enemies with a heading show which way they face. */
 export function LiveActorPin(props: {
     actor: PlacedActor;
@@ -326,9 +305,10 @@ export function LiveActorPin(props: {
         z: actor.z,
         headingDeg: actor.headingDeg ?? 0,
     });
+    if (p.behindCamera) return null;
     const pct = (n: number, of: number) =>
         `${Math.max(1, Math.min(99, (n / of) * 100)).toFixed(2)}%`;
-    const showFacing = kind === 'enemy' && actor.headingDeg !== undefined;
+    const showFacing = hasFacing(kind, actor);
     /* only an enemy's health is drawn: an NPC carries none (MAP-301) */
     const fill = kind === 'enemy' ? barFill(actor.health) : null;
     const { isBoss, ring, glyphRole } = liveBossLook(kind, actor, look.ring);
@@ -413,6 +393,7 @@ export function NotePin(props: {
         z: note.world[2],
         headingDeg: 0,
     });
+    if (p.behindCamera) return null;
     const pct = (n: number, of: number) =>
         `${Math.max(1, Math.min(99, (n / of) * 100)).toFixed(2)}%`;
     return (

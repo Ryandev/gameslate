@@ -1,5 +1,5 @@
 import type { MapLayer, PlaceName } from '@gameslate/sdk';
-import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
+import { findProjectWorldToMap3D, type MapView3D } from './map-projection.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 
@@ -46,12 +46,13 @@ export function MapPlaceNames({ view }: { view: MapView3D }) {
     return (
         <>
             {names.map((n, i) => {
-                const p = projectWorldToMap3D(view, {
+                const p = findProjectWorldToMap3D(view, {
                     x: n.world[0],
                     y: n.world[1],
                     z: n.world[2],
                     headingDeg: 0,
                 });
+                if (!p) return null;
                 return (
                     <div
                         key={`${i}-${n.label}`}

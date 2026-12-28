@@ -76,7 +76,7 @@ fs.copyFileSync(
 for (const [name, bytes] of Object.entries(credits)) {
     fs.writeFileSync(path.join(LICENCES, `freedoom-${name}`), bytes);
 }
-/* the plugin's code (assets.js, and live.js when there is one, served above) is MIT, and carries
+/* the plugin's code (assets.js, and live.js when there is one, served above) carries
  * code ported from other projects: the third-party licences and notices of the build that ships,
  * not of another release */
 for (const name of ['THIRD_PARTY_LICENSES.txt', 'THIRD_PARTY_NOTICES.md']) {

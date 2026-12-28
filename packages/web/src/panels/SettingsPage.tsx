@@ -314,7 +314,7 @@ function firstRows(
         },
         screen: {
             title: 'This screen',
-            badge: props.stayAwakeOn ? 'Awake' : undefined,
+            badge: props.stayAwakeOn ? (props.stayAwakeHeld ? 'Awake' : 'Tap to retry') : undefined,
             isState: true,
             body: <ScreenSection {...props} />,
         },

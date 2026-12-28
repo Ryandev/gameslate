@@ -1,5 +1,5 @@
 import { MapRouteLine } from './MapRouteLine.js';
-import { type CSSProperties, type RefObject } from 'react';
+import { type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { CellView, MapLandmark, MapTrail } from '@gameslate/sdk';
 import {
     findContainingOrNearestPolygon,
@@ -14,7 +14,7 @@ import { RenderedCells } from './MapRenderedCells.js';
 import { UnexploredFog, VectorShapeEl } from './MapVectorShapes.js';
 import { useShadedGround } from './HeightShadedGround.js';
 import { splitAtGround, type GroundShading } from './height-shade.js';
-import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
+import { findProjectWorldToMap3D, type MapView3D } from './map-projection.js';
 
 /*
  * The map viewport's layers, bottom to top: the base map (3D mesh, rendered image, vector
@@ -43,7 +43,8 @@ export function nudgeHighlightFor(
 ): NudgeHighlight | null {
     const dest = trail?.nudgeOnly ? trail.waypoints.at(-1) : undefined;
     if (!dest) return null;
-    const uv = projectWorldToMap3D(view, worldPoint(dest.world));
+    const uv = findProjectWorldToMap3D(view, worldPoint(dest.world));
+    if (!uv) return null;
     const poly =
         !tilted && rooms.length > 1 ? findContainingOrNearestPolygon(uv.u, uv.v, [...rooms]) : null;
     if (poly) {
@@ -68,9 +69,11 @@ export interface RouteWaypoint {
 export function routeWaypointsFor(trail: MapTrail | null, view: MapView3D): RouteWaypoint[] {
     if (!trail || trail.nudgeOnly) return [];
     const stops = trail.waypoints.filter(w => w.label !== 'Start');
-    return stops.map((wp, idx) => {
-        const uv = projectWorldToMap3D(view, worldPoint(wp.world));
-        return { index: idx + 1, isDestination: idx === stops.length - 1, u: uv.u, v: uv.v };
+    return stops.flatMap((wp, idx) => {
+        const uv = findProjectWorldToMap3D(view, worldPoint(wp.world));
+        /* numbered by the route's own order, so a stop behind the camera leaves its number unused */
+        if (!uv) return [];
+        return [{ index: idx + 1, isDestination: idx === stops.length - 1, u: uv.u, v: uv.v }];
     });
 }
 
@@ -193,6 +196,23 @@ export type BaseMapProps = {
     onCenterYLoaded: (y: number) => void;
 };
 
+/**
+ * A picture of the ground with its stand-in beneath (MAP-564): the same picture, laid out at the
+ * size it was last drawn sharp and stretched to the live zoom, shown only while a zoom is under way
+ * (`.is-zooming` on the viewport). It is the same element as the real one, so a room the spoiler
+ * level hides is hidden in it too (MAP-567).
+ */
+function GroundStandIn({ stand, children }: { stand: ReactNode; children: ReactNode }) {
+    return (
+        <div className="map-ground">
+            {children}
+            <div className="map-standin" aria-hidden="true">
+                {stand}
+            </div>
+        </div>
+    );
+}
+
 function BaseMapPicture(props: BaseMapProps) {
     const { kind, view } = props;
     /* flat images rotate with the camera's yaw (the mesh projects itself) */
@@ -215,25 +235,38 @@ function BaseMapPicture(props: BaseMapProps) {
         );
     }
     if (kind === 'rendered' && props.renderedUrl) {
-        return (
+        const picture = (hidden: boolean) => (
             <img
-                src={props.renderedUrl}
-                alt={view.layer.name}
+                src={props.renderedUrl ?? undefined}
+                alt={hidden ? '' : view.layer.name}
                 className="map-img map-rendered-3d"
                 style={rotate ? { transform: rotate } : undefined}
                 draggable={false}
             />
         );
+        return <GroundStandIn stand={picture(true)}>{picture(false)}</GroundStandIn>;
     }
     /* never the raw SVG in its place: it draws every cell */
     if (kind === 'rendered-cells')
         return props.renderedUrl && props.plan ? (
-            <RenderedCells
-                url={props.renderedUrl}
-                plan={props.plan}
-                view={view}
-                cellView={props.cellView}
-            />
+            <GroundStandIn
+                stand={
+                    <RenderedCells
+                        url={props.renderedUrl}
+                        plan={props.plan}
+                        view={view}
+                        cellView={props.cellView}
+                        pictureOnly
+                    />
+                }
+            >
+                <RenderedCells
+                    url={props.renderedUrl}
+                    plan={props.plan}
+                    view={view}
+                    cellView={props.cellView}
+                />
+            </GroundStandIn>
         ) : null;
     if (kind === 'vector' && props.plan)
         return (
@@ -246,13 +279,19 @@ function BaseMapPicture(props: BaseMapProps) {
             />
         );
     if (kind === 'none') return null;
-    return (
-        <img src={props.rawSvgUrl} alt={view.layer.name} className="map-img" draggable={false} />
+    const raw = (hidden: boolean) => (
+        <img
+            src={props.rawSvgUrl}
+            alt={hidden ? '' : view.layer.name}
+            className="map-img"
+            draggable={false}
+        />
     );
+    return <GroundStandIn stand={raw(true)}>{raw(false)}</GroundStandIn>;
 }
 
 /* While tilted, a dashed stem drops from each raised pin to its spot on the floor. */
-function ElevationStems({
+export function ElevationStems({
     landmarks,
     view,
 }: {
@@ -263,8 +302,8 @@ function ElevationStems({
     return (
         <>
             {landmarks.map(lm => {
-                const p = projectWorldToMap3D(view, worldPoint(lm.world));
-                if (Math.abs(p.v - p.floorV) < 3) return null;
+                const p = findProjectWorldToMap3D(view, worldPoint(lm.world));
+                if (!p || Math.abs(p.v - p.floorV) < 3) return null;
                 return (
                     <g key={`stem-${lm.id}`}>
                         <line
