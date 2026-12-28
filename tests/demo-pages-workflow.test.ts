@@ -352,6 +352,20 @@ describe('the demo page workflow', () => {
         }
     });
 
+    it('DEMO-49: only a pull request watches the reels once: main watches them on the phone too before it deploys', () => {
+        const wf = parse(text) as Workflow;
+        const check = wf.jobs?.check?.steps?.find(s => s.run?.includes('ui-check-demo-page'));
+        expect(check?.env?.GAMESLATE_CHECK_REELS_ONCE).toBe(
+            "${{ github.event_name == 'pull_request' && '1' || '' }}",
+        );
+        const tool = fs.readFileSync(
+            path.resolve(import.meta.dirname, '../tools/ui-check-demo-page.mjs'),
+            'utf8',
+        );
+        expect(tool).toContain('mapDrawn(wide, { reels: true })');
+        expect(tool).toContain('mapDrawn(phone, { reels: !reelsOnce })');
+    });
+
     it('DEMO-49: a wider list of text is found', () => {
         const wider = text.replace("['docs/**', ", "['docs/**', '**/*.md', ");
         expect(wider).not.toBe(text);

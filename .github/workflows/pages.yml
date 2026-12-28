@@ -218,6 +218,8 @@ jobs:
         run: node tools/ui-check-demo-page.mjs
         env:
           GAMESLATE_CHECK_OUT: ${{ runner.temp }}/demo-check-out
+          # a pull request waits for the four-minute co-op reel once, not again on the phone
+          GAMESLATE_CHECK_REELS_ONCE: ${{ github.event_name == 'pull_request' && '1' || '' }}
 
       # what the page showed when the check failed: a picture, and its console, errors and Workers
       - name: Keep what the page showed

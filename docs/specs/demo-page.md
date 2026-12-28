@@ -346,7 +346,9 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   GitHub's machines), since the page depends on the daemon, the sdk, the fixtures and the
   baselines as well as `packages/web` (a daemon-order change once broke DEMO-37 unseen, #163),
   through the same `engine`,
-  `plugin`, `build` and `check` jobs (no second copy of them). The trigger is `pull_request`, never
+  `plugin`, `build` and `check` jobs (no second copy of them). One thing differs: the engine's reels
+  (DEMO-30, DEMO-39, DEMO-42) are watched at laptop width alone on a pull request, and on the phone
+  too on main, before the deploy. The trigger is `pull_request`, never
   `pull_request_target`, so a pull request from a fork has a read-only token and no secret; the
   workflow's default permission stays `contents: read`, no job but `deploy` sets any, and `deploy`
   runs on main's ref only, so a pull request deploys nothing and never enters main's `pages`
