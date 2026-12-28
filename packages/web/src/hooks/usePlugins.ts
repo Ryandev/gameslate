@@ -218,7 +218,7 @@ export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL
                     method: 'POST',
                     headers,
                     body: payload,
-                    keepalive: payload.length < KEEPALIVE_LIMIT_BYTES,
+                    keepalive: new TextEncoder().encode(payload).length < KEEPALIVE_LIMIT_BYTES,
                 });
                 await okOrThrow(resp);
                 const result: unknown = await resp.json();

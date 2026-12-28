@@ -34,15 +34,19 @@ afterEach(() => {
 });
 
 /* every look at the disk the folder rule makes: the host's and the checks' own */
-function diskLooks() {
+function diskLooks(under?: string) {
     const spies = (['readdirSync', 'statSync', 'lstatSync', 'readlinkSync'] as const).map(name =>
         vi.spyOn(fs, name),
     );
-    return () => spies.reduce((sum, spy) => sum + spy.mock.calls.length, 0);
+    const mine = (call: unknown[]) => under === undefined || String(call[0]).includes(under);
+    return () => spies.reduce((sum, spy) => sum + spy.mock.calls.filter(mine).length, 0);
 }
 
 /* `'daemon'`: the control makes its own, with the daemon's own clock */
-function rig(checks: FolderChecks | 'daemon' = new FolderChecks(() => now)) {
+function rig(
+    checks: FolderChecks | 'daemon' = new FolderChecks(() => now),
+    problem: string | null = null,
+) {
     const world = loaded();
     const game = world.plugins[0]?.manifest.games[0];
     if (game) game.inputs = [{ label: 'Copy', folders: ['~/Games/g'], files: ['*.bin'] }];
@@ -68,7 +72,10 @@ function rig(checks: FolderChecks | 'daemon' = new FolderChecks(() => now)) {
         onLiveSources: () => {},
         onAssetsUpdated: () => {},
         log: () => {},
-        gameFolders: () => gameFolderRoots(home, () => {}, undefined, running),
+        gameFolders: () => ({
+            ...gameFolderRoots(home, () => {}, undefined, running),
+            buildFoldersProblem: problem,
+        }),
         refreshFolders: () => Promise.resolve(),
         ...(checks === 'daemon' ? {} : { folderChecks: checks }),
     });
@@ -90,6 +97,22 @@ describe('SETTINGS-642: the folder checks are not redone for every request', () 
         expect(one).toBeGreaterThan(0);
         for (let i = 0; i < 49; i += 1) control.listing(true);
         expect(looks()).toBe(one);
+    });
+
+    it("SETTINGS-642: forgetting the PC's folders keeps what was kept for a game; invalidating keeps nothing", () => {
+        const { running, world } = rig();
+        const game = world.plugins[0]?.manifest.games[0];
+        if (!game) throw new Error('no game');
+        const checks = new FolderChecks(() => now);
+        const make = () => gameFolderRoots(home, () => {}, undefined, running);
+        const pc = checks.pc(make);
+        const owner = { pluginId: 'p', paired: true };
+        const kept = checks.at(pc).of(game, owner);
+        checks.forgetRoots();
+        expect(checks.pc(make)).not.toBe(pc);
+        expect(checks.at(pc).of(game, owner)).toBe(kept);
+        checks.invalidate();
+        expect(checks.at(pc).of(game, owner)).not.toBe(kept);
     });
 
     it('SETTINGS-642: the answer is the same whether it was looked up or kept', () => {

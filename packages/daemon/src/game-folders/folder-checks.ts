@@ -94,7 +94,7 @@ interface Kept {
  * The kept folder checks of a daemon. A check is kept for `lifetimeMs`, and only while nothing
  * that could change it has: the agreed-folders record or what was found for a game (its stamp),
  * the PC's own word on where the player's files are, and every call of `invalidate` (a plugin
- * installed, updated or removed, a build started or ended).
+ * installed, updated or removed, a change of the PC's word on its folders).
  */
 export class FolderChecks {
     private generation = 0;
@@ -110,6 +110,12 @@ export class FolderChecks {
     invalidate(): void {
         this.generation += 1;
         this.kept.clear();
+        this.roots = null;
+    }
+
+    /** Forgets the PC's folders only: the next request makes them again, the checks kept for the
+     * games stay (they are judged by what the PC says, which is part of their stamp). */
+    forgetRoots(): void {
         this.roots = null;
     }
 

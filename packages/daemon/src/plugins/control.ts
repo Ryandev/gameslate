@@ -477,7 +477,10 @@ export class PluginControl {
          * was kept is forgotten once it has answered, so the next look sees it */
         if (pc.buildFoldersProblem !== null) {
             /* the refresh's own failure is its to say: the list is the same either way */
-            void this.opts.refreshFolders().then(() => this.folderChecks.invalidate());
+            /* only the PC's own folders are made again: what was kept for the games stays while the
+             * problem lasts, since every request asks again and must not empty it (SETTINGS-642); a
+             * changed word shows in the stamp the kept checks are judged by */
+            void this.opts.refreshFolders().then(() => this.folderChecks.forgetRoots());
         }
         return pluginsListing(this, { pc, checks, paired });
     }
