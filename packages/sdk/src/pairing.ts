@@ -21,7 +21,14 @@ const PairedDeviceSchema = z
     .strict();
 export type PairedDeviceView = z.infer<typeof PairedDeviceSchema>;
 
-const PendingCodeSchema = z.object({ id: z.string(), expiresInS: z.number() }).strict();
+const PendingCodeSchema = z
+    .object({
+        id: z.string(),
+        expiresInS: z.number(),
+        /** the typed half was used up by wrong tries; the link still works (PAIRING-77) */
+        typedUsedUp: z.boolean().optional(),
+    })
+    .strict();
 
 /** Whether GameSlate has a main device, as the PC says it to the one that manages devices:
  * none yet, the PC's own page, or a device (PAIRING-59, 64). */
@@ -54,11 +61,13 @@ export const PairingViewSchema = z.discriminatedUnion('asker', [
 export type PairingView = z.infer<typeof PairingViewSchema>;
 
 /** POST /api/pairing/add's answer: the https link with the code in its fragment, for the QR
- * code, and the landing link to open first. */
+ * code, the landing link to open first, and the short code of eight digits shown "1234 5678"
+ * to type on a page that has no address bar (PAIRING-75). */
 export const PairingCodeSchema = z
     .object({
         id: z.string(),
         link: z.string(),
+        shortCode: z.string().regex(/^\d{4} \d{4}$/),
         landingLink: z.string(),
         expiresInS: z.number(),
     })
