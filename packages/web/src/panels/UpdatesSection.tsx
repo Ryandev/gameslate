@@ -29,7 +29,7 @@ const CHECKING_POLL_MS = 2000;
 export const UNREACHED = "The PC's update status couldn't be read.";
 
 /** The PC's updater, null until it answers; `act` sends a change and takes the answer. */
-export function useUpdates(): {
+export function useUpdates(enabled = true): {
     data: UpdatesResponse | null;
     error: string | null;
     act: (action: UpdateAction) => void;
@@ -47,6 +47,7 @@ export function useUpdates(): {
     }, []);
     const checking = data?.updater === true && data.status.kind === 'checking';
     useEffect(() => {
+        if (!enabled) return undefined;
         let stopped = false;
         const read = () =>
             fetch('/api/updates', { cache: 'no-store' })
@@ -60,7 +61,7 @@ export function useUpdates(): {
             stopped = true;
             clearInterval(timer);
         };
-    }, [checking, take, fail]);
+    }, [enabled, checking, take, fail]);
     const act = useCallback(
         (action: UpdateAction) => {
             void fetch(`/api/updates/${action.route}`, {

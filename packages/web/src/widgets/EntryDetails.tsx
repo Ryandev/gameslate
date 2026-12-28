@@ -1,23 +1,37 @@
 import type { EvaluationContext, GameState, ReferenceEntry } from '@gameslate/sdk';
 import type { GuideContext } from '../prompt/guide-context.js';
-import { IconNoteBadge } from '../icons.js';
+import { IconNoteBadge, type IconNote } from '../icons.js';
 import { FactLines } from './FactLines.js';
 import { NeedItems } from './GuideBits.js';
+import { rowRevealed } from '../pad/padSpoilers.js';
+import { DroppedByText, useDroppedByEnv } from './DroppedByLine.js';
+import { droppedByLine } from './droppedBy.js';
+import { useSpoilers } from './Spoilers.js';
 
 /* What a guide entry says once opened, wherever it opens: a Ref row, a Ref slot, an item's slot. */
 
-type Note = 'A' | 'up' | 'down' | 'left' | 'right';
+type Note = IconNote;
 const NOTES: Record<string, Note> = {
     a: 'A',
     up: 'up',
     down: 'down',
     left: 'left',
     right: 'right',
+    forward: 'forward',
+    back: 'back',
+    'up-forward': 'up-forward',
+    'down-forward': 'down-forward',
+    'up-back': 'up-back',
+    'down-back': 'down-back',
+    'c-up': 'c-up',
+    'c-down': 'c-down',
+    'c-left': 'c-left',
+    'c-right': 'c-right',
 };
 
-export function Sequence({ steps }: { steps: string[] }) {
+export function Sequence({ steps, label = 'sequence' }: { steps: string[]; label?: string }) {
     return (
-        <div className="mm-song-notes" aria-label="sequence">
+        <span className="mm-song-notes" aria-label={label}>
             {steps.map((s, i) => {
                 const note = NOTES[s.toLowerCase()];
                 return note ? (
@@ -26,7 +40,7 @@ export function Sequence({ steps }: { steps: string[] }) {
                     <span key={i}>{s}</span>
                 );
             })}
-        </div>
+        </span>
     );
 }
 
@@ -44,10 +58,23 @@ interface EntryDetailsProps {
  */
 export function EntryDetails({ entry, state, ctx, guide }: EntryDetailsProps) {
     const needs = entry.needs ?? [];
+    /* a row held back (PADREF-34) stays out until its reveal is met: unknown does not reveal */
+    const rows = (entry.rows ?? []).filter(r => rowRevealed(r, state, ctx));
+    const { scope } = useSpoilers();
+    const env = useDroppedByEnv();
+    const dropped = droppedByLine({
+        itemId: entry.item,
+        sentence: entry.droppedBy,
+        notes: env.notes,
+        problem: env.problem,
+        scope,
+        state,
+    });
     return (
         <>
             <FactLines
                 where={entry.where}
+                droppedBy={dropped && <DroppedByText line={dropped} show={env.show} />}
                 needsText={entry.needsText}
                 needItems={
                     needs.length > 0 && (
@@ -68,9 +95,9 @@ export function EntryDetails({ entry, state, ctx, guide }: EntryDetailsProps) {
                     {n}
                 </p>
             ))}
-            {entry.rows && (
+            {rows.length > 0 && (
                 <div className="quickref-rows">
-                    {entry.rows.map(r => (
+                    {rows.map(r => (
                         <div key={r.label} className="quickref-row-item">
                             <span className="quickref-row-lbl">{r.label}</span>
                             <p className="quickref-row-detail">{r.detail}</p>

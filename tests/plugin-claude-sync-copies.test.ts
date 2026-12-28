@@ -1,0 +1,155 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { CORE_COPIES } from '../tools/plugin-core-copies.mjs';
+import { copiesPart, driftLines, syncRepo, targetRepos } from '../tools/plugin-claude-sync.mjs';
+import { warnIfOutOfStep } from '../tools/release-plugins.mjs';
+
+/* the core's own copies, what moves with them, and which folder (#658) */
+
+const write = (dir: string, file: string, text: string) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+};
+const read = (dir: string, file: string) => fs.readFileSync(path.join(dir, file), 'utf8');
+const mk = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gs-copies-'));
+const ROOT = path.resolve(import.meta.dirname, '..');
+
+const copies: Array<[string, string]> = [
+    ['tools/a.mjs', 'tools/a.mjs'],
+    ['plugin/b.test.ts', 'tests/b.test.ts'],
+];
+
+/* a core folder holding both files, and a plugin repo with `repoFiles`; the core's `a` once read a1 */
+function fixture(repoFiles: Record<string, string>) {
+    const core = mk();
+    write(core, 'tools/a.mjs', 'a2');
+    write(core, 'tests/b.test.ts', 'b2');
+    const repo = path.join(mk(), 'gameslate-x');
+    write(repo, 'plugin/manifest.json', '{}');
+    for (const [file, text] of Object.entries(repoFiles)) write(repo, file, text);
+    const earlierOf = (f: string) => (f === 'tools/a.mjs' ? ['a1'] : []);
+    const parts = [copiesPart({ base: core, copies, earlierOf })];
+    const run = (doWrite: boolean) =>
+        syncRepo({
+            repo,
+            templateDir: mk(),
+            parts,
+            earlierOf: () => [],
+            write: doWrite,
+            commit: undefined,
+        });
+    return { repo, run };
+}
+
+describe('plugin-claude-sync: the core copies', () => {
+    it('PCSYNC-08: replaces an older copy, writes a missing one, leaves an edited one', () => {
+        const { repo, run } = fixture({ 'tools/a.mjs': 'a1', 'plugin/b.test.ts': 'mine' });
+        expect(run(false).lines).toEqual([
+            'gameslate-x: tools/a.mjs older',
+            'gameslate-x: plugin/b.test.ts edited',
+        ]);
+        run(true);
+        expect(read(repo, 'tools/a.mjs')).toBe('a2');
+        expect(read(repo, 'plugin/b.test.ts')).toBe('mine');
+        const missing = fixture({});
+        missing.run(true);
+        expect(read(missing.repo, 'plugin/b.test.ts')).toBe('b2');
+        expect(read(missing.repo, 'tools/a.mjs')).toBe('a2');
+    });
+
+    it('PCSYNC-08: the sdk template tests read the same table, with no list of their own', () => {
+        const host = path.join(ROOT, 'packages/sdk/src/host');
+        for (const file of ['template.test.ts', 'template-scaffold.test.ts'])
+            expect(read(host, file)).toContain('CORE_COPIES');
+        expect(read(host, 'template.test.ts')).not.toContain("'tools/identity-check.mjs',");
+        expect(CORE_COPIES.length).toBeGreaterThan(20);
+        for (const [, core] of CORE_COPIES) expect(fs.existsSync(path.join(ROOT, core))).toBe(true);
+    });
+
+    it("PCSYNC-09: names the template's line a companion lacks, and writes nothing", () => {
+        const templateDir = mk();
+        write(
+            templateDir,
+            'mailmap',
+            '# a comment\n{{declaredIdentity}}\nClaude <noreply@anthropic.com>\n',
+        );
+        write(
+            templateDir,
+            'githooks/pre-commit',
+            '#!/bin/sh\nnode tools/identity-check.mjs ident || exit 1\n',
+        );
+        const repo = path.join(mk(), 'gameslate-x');
+        write(repo, '.mailmap', 'Ryan <r@example.com>\n');
+        const companions: Array<[string, string]> = [
+            ['.mailmap', 'mailmap'],
+            ['.githooks/pre-commit', 'githooks/pre-commit'],
+        ];
+        expect(driftLines({ repo, templateDir, companions })).toEqual([
+            "gameslate-x: .mailmap lacks the template's line: Claude <noreply@anthropic.com>",
+            'gameslate-x: .githooks/pre-commit missing (the template has it)',
+        ]);
+        expect(read(repo, '.mailmap')).toBe('Ryan <r@example.com>\n');
+        write(repo, '.mailmap', 'Ryan <r@example.com>\nClaude <noreply@anthropic.com>\n');
+        write(repo, '.githooks/pre-commit', 'x\nnode tools/identity-check.mjs ident || exit 1\n');
+        expect(driftLines({ repo, templateDir, companions })).toEqual([]);
+    });
+
+    it('PCSYNC-09: a companion that lacks a line makes the repo out of step', () => {
+        const templateDir = mk();
+        write(templateDir, 'mailmap', 'Claude <noreply@anthropic.com>\n');
+        const repo = path.join(mk(), 'gameslate-x');
+        write(repo, 'plugin/manifest.json', '{}');
+        write(repo, '.mailmap', 'nobody\n');
+        const result = syncRepo({
+            repo,
+            templateDir,
+            parts: [],
+            earlierOf: () => [],
+            write: true,
+            commit: undefined,
+            companions: [['.mailmap', 'mailmap']],
+        });
+        expect(result.stale).toBe(1);
+        expect(read(repo, '.mailmap')).toBe('nobody\n');
+    });
+
+    it('PCSYNC-10: --repo names the folders to sync, a worktree included, and refuses a non-plugin', () => {
+        const repo = path.join(mk(), 'gameslate-x-wt');
+        write(repo, 'plugin/manifest.json', '{}');
+        write(repo, '.git', 'gitdir: /elsewhere');
+        const discovered = () => ['found'];
+        expect(targetRepos(['--repo', repo], discovered)).toEqual([repo]);
+        expect(targetRepos([], discovered)).toEqual(['found']);
+        expect(() => targetRepos(['--repo', mk()], discovered)).toThrow(/no plugin\/manifest.json/);
+        expect(() => targetRepos(['--repo'], discovered)).toThrow('--repo needs a value');
+    });
+
+    it('PCSYNC-11: a release says which repos are out of step and how to update them, and goes on', () => {
+        const logs: string[] = [];
+        const calls: string[][] = [];
+        const run = (cmd: string, args: string[]) => {
+            calls.push([cmd, ...args]);
+            return { status: 1, stdout: 'gameslate-x: tools/a.mjs older\n', stderr: '' };
+        };
+        warnIfOutOfStep([{ dir: '/home/user/src/gameslate-x' }], {
+            run,
+            log: (l: string) => void logs.push(l),
+            coreDir: '/home/user/src/gameslate',
+        });
+        expect(calls).toEqual([
+            ['node', 'tools/plugin-claude-sync.mjs', '--repo', '/home/user/src/gameslate-x'],
+        ]);
+        expect(logs).toHaveLength(1);
+        expect(logs[0]).toContain('gameslate-x: tools/a.mjs older');
+        expect(logs[0]).toContain('yarn plugins:claude --write');
+        const quiet: string[] = [];
+        warnIfOutOfStep([{ dir: '/d' }], {
+            run: () => ({ status: 0, stdout: '', stderr: '' }),
+            log: (l: string) => void quiet.push(l),
+            coreDir: '/c',
+        });
+        expect(quiet).toEqual([]);
+    });
+});

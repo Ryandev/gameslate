@@ -1,3 +1,4 @@
+import type { Manual } from '../ref-manual.js';
 import type { PackData } from './pack.js';
 
 /** The game's own pictures a pack names, by where the app draws each. */
@@ -12,10 +13,26 @@ export interface IconUse {
     /** `<section id>/<entry id>` → icon, for a Ref entry with no `item` (QUEST-08): its row's,
      * card's or slot's picture. An entry with an `item` shows the item's, counted in `items` */
     referenceEntries: Record<string, string>;
+    /** the manual's pictures (REFMAN-18): `logo`, `<section id>` for an on-screen picture and
+     * `<section id>/<n>` (n from 1) for a callout's icon */
+    manual: Record<string, string>;
     /** counter-row `held` cell id → icon (the Items tab's counter row) */
     heldCells: Record<string, string>;
     /** pin rule id → icon (a map pin's token) */
     pins: Record<string, string>;
+}
+
+function manualIcons(manual: Manual | undefined): Record<string, string> {
+    const pairs: Array<[string, string]> = [];
+    if (manual?.logo !== undefined) pairs.push(['logo', manual.logo]);
+    for (const s of manual?.sections ?? []) {
+        if (s.kind !== 'onScreen') continue;
+        pairs.push([s.id, s.picture]);
+        s.callouts.forEach((c, i) => {
+            if (c.icon !== undefined) pairs.push([`${s.id}/${i + 1}`, c.icon]);
+        });
+    }
+    return Object.fromEntries(pairs);
 }
 
 /**
@@ -47,6 +64,7 @@ export function iconUse(pack: PackData): IconUse {
                 ),
             ),
         ),
+        manual: manualIcons(pack.catalogue.manual),
         heldCells: byId(
             (pack.catalogue.counterRow ?? []).flatMap(c => (c.kind === 'held' ? [c] : [])),
         ),

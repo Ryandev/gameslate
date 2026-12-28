@@ -153,10 +153,12 @@ describe('SPOILERS-12: the map at a spoiler level', () => {
         expect(opens('all')).toContain('vault');
     });
 
-    it('a pin the player routed to is drawn by name, at every level', () => {
+    /* SPOILERS-60 replaces "drawn by name": the route goes there, the pin keeps its "?" */
+    it('a pin the player routed to keeps its "?" below Everything', () => {
         const m = mapAt('found', { spotlit: boss });
-        expect(m.pinNamed('boss door')).toBeDefined();
-        expect(m.pinNamed('?')).toBeUndefined();
+        expect(m.pinNamed('boss door')).toBeUndefined();
+        expect(m.pinNamed('?')).toBeDefined();
+        expect(mapAt('all', { spotlit: boss }).pinNamed('boss door')).toBeDefined();
     });
 
     it('a revealed pin is drawn by name', () => {
@@ -194,6 +196,36 @@ describe('SPOILERS-12: the map at a spoiler level', () => {
         const all = mapAt('all', { panel });
         tap(all.pinNamed('chest'));
         expect(all.container.querySelector('.spot-held-context')).toBeNull();
+    });
+
+    it("SPOILERS-45: a sealed chest's card says its context and offers a Reveal for what it holds", () => {
+        const chest = pin('chest', {
+            kind: 'poi',
+            world: [20, 0, 20],
+            context: 'Read 600 / 1000 A.D. as the two eras.',
+            holds: 'Holds Tonic.',
+        });
+        const panel = {
+            mapConfig: oneLayerMap([chest, lever]),
+            getSpotHint: (lm: MapLandmark | null) =>
+                lm
+                    ? {
+                          title: lm.label,
+                          tier1: [lm.context, lm.holds].filter(Boolean).join(' '),
+                          landmark: lm,
+                      }
+                    : null,
+        };
+        const m = mapAt('left', { panel });
+        tap(m.pinNamed('chest'));
+        const card = () => m.container.querySelector('.spot-popover');
+        expect(card()?.textContent).toContain('600 / 1000 A.D.');
+        expect(card()?.textContent).not.toContain('Tonic');
+        const row = card()?.querySelector('.spot-held-context');
+        expect(row?.getAttribute('data-unseen')).toBe('pin-holds:temple/chest');
+        tap(row?.querySelector<HTMLButtonElement>('.reveal-btn') ?? undefined);
+        expect(m.onReveal).toHaveBeenCalledWith('pin-holds:temple/chest');
+        expect(card()?.textContent).toContain('600 / 1000 A.D.');
     });
 
     /* a nudge points at a pin by its raw landmark: the card it opens must hold back the context too */
@@ -245,4 +277,19 @@ describe('SPOILERS-12: the map at a spoiler level', () => {
             }
         },
     );
+
+    it('MAP-517: a numbered pin kept back as a "?" has no square and no number', () => {
+        const secret = { ...boss, requiresObjective: 'o' };
+        const panel = {
+            mapConfig: oneLayerMap([secret, lever]),
+            activeObjectiveIds: new Set(['o']),
+            activeObjectives: [{ id: 'o', label: 'Secret 3 of 4' }],
+        };
+        const kept = mapAt('left', { panel });
+        expect(kept.pinNamed('?')).toBeDefined();
+        expect(kept.container.querySelector('.number-square')).toBeNull();
+        expect(kept.container.innerHTML).not.toContain('Secret 3');
+        const shown = mapAt('all', { panel });
+        expect(shown.container.querySelector('.number-square')?.textContent).toBe('3');
+    });
 });

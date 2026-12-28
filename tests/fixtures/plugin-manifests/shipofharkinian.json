@@ -2,26 +2,28 @@
     "id": "shipofharkinian",
     "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
     "author": "Ryandev",
-    "version": "0.8.22",
+    "version": "0.8.44",
     "sdkApi": 5,
+    "minSdk": "0.49.0",
     "games": [
         {
             "id": "ship-of-harkinian",
+            "mapsSince": "0.8.44",
             "title": "The Legend of Zelda: Ocarina of Time (Ship of Harkinian)",
             "inputs": [
                 {
                     "label": "Ship of Harkinian's oot.o2r",
                     "folders": [
                         "~/Games/ShipOfHarkinan",
-                        "~/Games/ShipOfHarkinian"
+                        "~/Games/ShipOfHarkinian",
+                        "~/.local/share/soh"
                     ],
-                    "subfolders": [
-                        "mods"
-                    ],
-                    "extensions": [
-                        ".o2r",
-                        ".otr",
-                        ".json"
+                    "files": [
+                        "*.o2r",
+                        "*.otr",
+                        "shipofharkinian.json",
+                        "mods/*.o2r",
+                        "mods/*.otr"
                     ]
                 },
                 {
@@ -54,11 +56,13 @@
             "builds": [
                 {
                     "id": "0cd3fd52dd8834afa2fee593e555cb3ea893fab2",
+                    "version": "9.1.2",
                     "name": "soh.elf",
                     "kind": "program"
                 },
                 {
                     "id": "1bef0c52c153f99b32de4776051d3c9a59beb19b",
+                    "version": "9.3.3",
                     "name": "soh.elf",
                     "kind": "program"
                 },
@@ -72,6 +76,7 @@
         },
         {
             "id": "2ship2harkinian",
+            "mapsSince": "0.8.44",
             "title": "The Legend of Zelda: Majora's Mask (2 Ship 2 Harkinian)",
             "inputs": [
                 {
@@ -80,13 +85,12 @@
                         "~/Games/2Ship2Harkinan",
                         "~/Games/2Ship2Harkinian"
                     ],
-                    "subfolders": [
-                        "mods"
-                    ],
-                    "extensions": [
-                        ".o2r",
-                        ".otr",
-                        ".json"
+                    "files": [
+                        "*.o2r",
+                        "*.otr",
+                        "2ship2harkinian.json",
+                        "mods/*.o2r",
+                        "mods/*.otr"
                     ]
                 },
                 {
@@ -119,6 +123,13 @@
             "builds": [
                 {
                     "id": "6d7eb1038a1eab8e024a0fa78c02b9ac4ccdff86",
+                    "version": "4.0.2",
+                    "name": "2s2h.elf",
+                    "kind": "program"
+                },
+                {
+                    "id": "647eaa9b4de93af76a18450edb66256679dd949a",
+                    "version": "5.0.1",
                     "name": "2s2h.elf",
                     "kind": "program"
                 },
@@ -192,10 +203,16 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "7d74dfa2e2e4f2e890b591f662ceaa30f653bf6d75183c27752df28675df768f"
+        "sha256": "86b4df1804d55b4e229207b80741b105f3c82aa4a6fb659d30e57c0a4b6b5adb"
     },
+    "wasm": [
+        {
+            "file": "pack-texture.wasm",
+            "sha256": "eb7f384ec8f7aa6723b93806e385851d3f59ea4ee7c77b2d300474d908f06d73"
+        }
+    ],
     "assets": {
         "file": "assets.js",
-        "sha256": "cc6b34ff6c177a88295c57ae5be7cda2d86f094be20c39f622e4e05e3a71cb4f"
+        "sha256": "085a7790c403f151b127ae05169a413b575ecccb873657fc65cd0fb7e8f6670a"
     }
 }

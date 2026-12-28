@@ -5,10 +5,10 @@ import { FileGrants } from '../plugins/file-grants.js';
 import { posixHost } from '../game-folders/folder-host.js';
 import { PluginControl } from '../plugins/control.js';
 import type { LoadedPlugins } from '../plugins/loader.js';
-import { PluginSettings } from '../plugins/settings.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { ConsentDesk } from '../attach/consent-desk.js';
 import { ReadingConsents } from '../attach/reading-consents.js';
+import { BuildQuestion } from '../plugins/build-question.js';
 
 /* A plugin with asset code, for tests of builds (plugin-control.test.ts, pairing.test.ts). */
 
@@ -37,12 +37,12 @@ export function loaded(
     extra: Record<string, unknown> = {},
 ): LoadedPlugins {
     const manifest = PluginManifestSchema.parse({
+        testedWith: ['1.0.0'],
         ...extra,
         id: 'demo',
         name: 'Demo plugin',
         version: '1.0.0',
         sdkApi: 3,
-        testedWith: ['1.0.0'],
         code: { file: 'live.js', sha256: 'a'.repeat(64) },
         assets: { file: 'assets.js', sha256: 'a'.repeat(64) },
         games: [
@@ -118,7 +118,7 @@ export function emptyPluginControl(
             refused: [],
             sandboxes: new Map(),
         },
-        settings: new PluginSettings(dir),
+        buildQuestion: new BuildQuestion(dir, () => {}),
         blocks: new ReadingBlocks(dir, () => {}),
         consent:
             consent ??
@@ -127,7 +127,7 @@ export function emptyPluginControl(
                 blocks: new ReadingBlocks(dir, () => {}),
                 plugins: () => [],
                 pc: () => null,
-                exePathOf: () => null,
+                exePathOf: () => ({ kind: 'gone' }),
                 log: () => {},
                 say: () => {},
                 readable: () => {},

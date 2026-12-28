@@ -99,7 +99,7 @@ describe('MAP-69: the walls', () => {
     it('are dropped by the shader past a fifteenth of the reach from the player', () => {
         expect(WALL_FRAGMENT).toContain('float band = u_reach / 15.0;');
         expect(WALL_FRAGMENT).toContain('max(max(v_span.x - u_you, u_you - v_span.y), 0.0) > band');
-        expect(WALL_FRAGMENT).toContain('o_color = vec4(WALL, 1.0);');
+        expect(WALL_FRAGMENT).toContain('o_color = vec4(WALL * u_tint.rgb, u_tint.a);');
         expect(WALL_FRAGMENT).toContain(
             `const vec3 WALL = vec3(${rgbOf(HEIGHT_WALL)
                 .map(c => c / 255)
@@ -135,9 +135,13 @@ describe('MAP-91: what the canvas shows', () => {
 
     it('is its part of the map, for the ground and the walls alike, at the size asked', () => {
         const f = drawn();
-        expect(f.named('uniform4f')).toEqual([
+        expect(f.named('uniform4f').filter(c => c[1] === 'u_view')).toEqual([
             ['uniform4f', 'u_view', 2, 3, 5, 4],
             ['uniform4f', 'u_view', 2, 3, 5, 4],
+        ]);
+        /* the Outline's wall is in its own colour, whole */
+        expect(f.named('uniform4f').filter(c => c[1] === 'u_tint')).toEqual([
+            ['uniform4f', 'u_tint', 1, 1, 1, 1],
         ]);
         expect([f.canvas.width, f.canvas.height]).toEqual([100, 80]);
         expect(f.named('viewport')).toEqual([['viewport', 0, 0, 100, 80]]);

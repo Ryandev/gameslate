@@ -14,7 +14,8 @@ Read when the plugin has `assets.ts` or committed map data: extractors, pictures
   Only game folders may be offered (SETTINGS-40..43 in the core, #17, sdk 0.4.9): a game's
   folder in a Steam library (`<library>/steamapps/common/<game>`), ChimeraOS content
   (`~/.local/share/chimera/content`), or a folder under `~/Games`, `~/ROMs`, `~/roms`,
-  `~/Emulation` or `~/retrodeck`, with no hidden folder below those. The manifest schema refuses
+  `~/Emulation` or `~/retrodeck`, or Ship of Harkinian's own `~/.local/share/soh` (sdk 0.41.0: list its
+  files by name), with no hidden folder below those. The manifest schema refuses
   anything else, and the core refuses the plugin at install and at every load when a folder
   leads (through a link) to the home folder, Steam's `userdata` or `config`, keys and keyrings,
   a browser profile, GameSlate's own folders, or a Wine/Proton prefix's `drive_c/users` or
@@ -165,7 +166,8 @@ its atlases PNG, and the PC's build failed on the first picture (2026-12-18, #9)
 
 A mesh may link to an atlas another asset builds (one atlas per campaign): the core writes the
 mesh once the atlas is written, whatever order the builder threads finish in. Test a first build into an empty out-dir: `extract-assets` exits 1 if any asset
-failed, so a race or a missing atlas can't pass as a partial success.
+failed, so a race or a missing atlas can't pass as a partial success. With no `--input` it builds only the first
+folder the plugin offers: for a game in several, name each (Demon's Souls, 2026-12-27).
 
 In the sandbox:
 
@@ -179,8 +181,9 @@ In the sandbox:
   Never read the whole disc before the first map (Symphony of the Night's went from 81 s to 1.4 s,
   Legend of Mana's from 30 to 3; 2026-12-24).
 - **One asset writes at most 256 MB, counted raw** (RGBA before encoding): a 1200 px render is
-  about 5.5 MB and a 2048 px atlas up to 16 MB, so a place of dozens of layers passes it. Split
-  it into an asset per layer (The Wind Waker's Savage Labyrinth builds a textured asset a room,
+  about 5.5 MB and a 2048 px atlas up to 16 MB, so a place of dozens of layers passes it. Multiply
+  rooms by picture bytes before writing the painter, and split it into an asset per layer, small
+  enough to hold in memory too (The Wind Waker's Savage Labyrinth builds a textured asset a room,
   2026-12-15: "this asset is over its output quota").
 - **A layer's atlas, mesh and render share the layer's id; write the atlas first.** The writer
   takes the first image of a mesh's atlas id as the atlas and refuses a `map` image there ("its
@@ -397,10 +400,22 @@ bundles; a package without a licence file fails the build) and copies the repo's
   unoffered for a release, blamed on underscores in its ids, which were valid (2026-12-05).
 - **Time one stage in the sandbox early:** native timings hid a tenfold slowdown. Map keys above
   31 bits, and unpacking arrays in inner loops, are slow there (gameslate-perfectdark,
-  2026-12-23).
+  2026-12-23). A timed log piped through `sed` needs `sed -u`, or its lines come late with wrong times.
 - **Check which ROM or region the player's PC has against what the asset step accepts.** Perfect
   Dark 0.5.9 took only the US ROM, and the PC has the European one (2026-12-23).
 - **Log the byte ranges the extractor reads from a big disc once, and replay them locally** (72 MB of
   7.8 GB, 2026-12-23). `extract-assets` saying "No plugin builds assets" can be the sandbox's time
   budget on a loaded machine: `DEBUG='gameslate:*'` shows the real reason.
-- **Whether maps need a rebuild:** compare the released `assets.js` with the pinned one.
+- **Whether maps need a rebuild:** compare the released `assets.js` with the pinned one. Any text
+  that reaches it (a note's wording, an enemy's rule) changes it, so gather such fixes into one
+  release rather than ask players to rebuild for each. Say what you found with
+  `yarn release-plugins --maps <id>/<game>=changed|same`: only `changed` asks them to.
+  Settle it by proof: build the maps with the released plugin and with yours and compare every file by hash
+  (2026-12-26).
+- **A number at the top of its field (32767) is the game's own mark, not an amount.** List every value at the
+  limit and say in words what it means: an enemy's card read "HP 32767" for "can't be killed" (2026-12-27).
+- **A picture cut to "all that isn't background" is as large as its farthest stray dot.** One pixel drew an enemy
+  2.7 times too small, and 23 of Castlevania's 146 had such a dot, a thrown thing or a glow. Measure each picture's
+  parts (size, gap to the body), then look at all of them: each finds what the other misses (2026-12-27).
+- **A margin belongs to the frame that draws a picture, not to the picture:** the same file is the Map's small
+  dot, which a margin would shrink (2026-12-27).

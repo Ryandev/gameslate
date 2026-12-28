@@ -34,6 +34,20 @@ const TRAIL_MAX_POINTS = 250;
 const FLOOR_BAND = 2;
 
 /** What server messages may change. The hook backs it with React state and localStorage. */
+/** What each hello and heartbeat says of the PC's other devices (FIRSTRUN-06, 08). */
+export interface PcFacts {
+    screensAway: number | null;
+    networkOn: boolean | null;
+}
+
+const pcFactsOf = (msg: {
+    screensAway?: number | undefined;
+    networkOn?: boolean | undefined;
+}): PcFacts => ({
+    screensAway: msg.screensAway ?? null,
+    networkOn: msg.networkOn ?? null,
+});
+
 export interface LiveSink {
     setConnStatus: (status: ConnStatus) => void;
     bumpRegistrySync: () => void;
@@ -47,6 +61,9 @@ export interface LiveSink {
     /** The game whose plugin failed a read, until it reads again or stops (REPORTS-25). */
     setReadingStopped: (stopped: ReadingStopped | null) => void;
     setConnectedClients: (count: number) => void;
+    /** What the PC says of its other devices: the screens that are not on the PC itself and whether
+     * other devices may connect (FIRSTRUN-06, 08); null from a daemon that doesn't say. */
+    setPcFacts: (facts: PcFacts) => void;
     /** A game's whole state, and whether it is the player's as the PC says (SHELL-28): always for
      * its kept last session; undefined from a source that doesn't say (the demo's engine). */
     adoptSession: (gameId: string, state: GameState, played: boolean | undefined) => void;
@@ -58,6 +75,8 @@ export interface LiveSink {
     showTrail: (trail: MapTrail | null) => void;
     setCompletedPins: (pins: Record<string, string[]>) => void;
     setCustomPins: (pins: Record<string, CustomMapPin[]>) => void;
+    /** a new note the daemon refused: only that one goes (NETWORK-31) */
+    dropCustomPin: (gameId: string, pinId: string, savedAt: number) => void;
     applyPatch: (patch: Partial<GameState>, removed: OptionalStateField[]) => void;
     currentGameId: () => string | null;
     /** only the messages the daemon's schema takes (none carries the AI settings: SETTINGS-17) */
@@ -114,6 +133,28 @@ export function patchState(
     return { stored: next, shown: onlyPosition && sameSpot ? prev : next };
 }
 
+/** A save's stamp: the time, and always later than the note's last, so two saves in one
+ * millisecond still differ. */
+export function nextSavedAt(held: CustomMapPin | undefined, now: number): number {
+    return Math.max(now, (held?.savedAt ?? -Infinity) + 1);
+}
+
+/** The notes without the one the daemon refused, if it is still the save that was refused (its
+ * own `savedAt` is the one named: a note saved again since has a later one, and stays);
+ * `notes` itself when it held no such note. */
+export function dropNote(
+    notes: Record<string, CustomMapPin[]>,
+    gameId: string,
+    pinId: string,
+    savedAt: number,
+): Record<string, CustomMapPin[]> {
+    const list = notes[gameId];
+    if (!list?.some(p => p.id === pinId && p.savedAt === savedAt)) return notes;
+    const { [gameId]: _dropped, ...rest } = notes;
+    const kept = list.filter(p => p.id !== pinId);
+    return kept.length === 0 ? rest : { ...rest, [gameId]: kept };
+}
+
 /** Adds a position to the walked trail (in place) once the player has moved far enough. */
 export function pushTrailPoint(trail: Position3D[], pos: Position3D | null | undefined): void {
     if (!pos) return;
@@ -150,6 +191,7 @@ function onHello(msg: Hello, cursor: ConnCursor, sink: LiveSink): void {
     sink.setReadingStopped(msg.readingStopped ?? null);
     if (msg.connectedClients !== undefined)
         sink.setConnectedClients(Math.max(1, msg.connectedClients));
+    sink.setPcFacts(pcFactsOf(msg));
     /* No game running: show where the player left off */
     if (!msg.activeGameId && msg.lastSession) {
         sink.adoptSession(msg.lastSession.gameId, msg.lastSession.state, true);
@@ -159,7 +201,7 @@ function onHello(msg: Hello, cursor: ConnCursor, sink: LiveSink): void {
 
 type OverlayMessage = Extract<
     ServerWsMessage,
-    { type: 'ui:spotlight' | 'ui:trail' | 'ui:completedPins' | 'ui:customPins' }
+    { type: 'ui:spotlight' | 'ui:trail' | 'ui:completedPins' | 'ui:customPins' | 'ui:pinRefused' }
 >;
 
 function onPatch(
@@ -186,6 +228,7 @@ const OVERLAY_TYPES: ReadonlySet<ServerWsMessage['type']> = new Set([
     'ui:trail',
     'ui:completedPins',
     'ui:customPins',
+    'ui:pinRefused',
 ]);
 
 function isOverlayMessage(msg: ServerWsMessage): msg is OverlayMessage {
@@ -203,6 +246,8 @@ function onOverlayMessage(msg: OverlayMessage, sink: LiveSink): void {
             return sink.setCompletedPins(msg.completedPins);
         case 'ui:customPins':
             return sink.setCustomPins(msg.customPins);
+        case 'ui:pinRefused':
+            return sink.dropCustomPin(msg.gameId, msg.pinId, msg.savedAt);
     }
 }
 
@@ -266,6 +311,7 @@ export function handleServerMessage(
             if (msg.connectedClients !== undefined) {
                 sink.setConnectedClients(Math.max(1, msg.connectedClients));
             }
+            sink.setPcFacts(pcFactsOf(msg));
             return;
         case 'state:full':
             cursor.sessionId = msg.sessionId;

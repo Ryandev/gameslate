@@ -6,6 +6,7 @@ import {
     createEvaluationContext,
     findItemCount,
     formatDuration,
+    formatPlaytime,
     collectibleRowStatus,
     getCollectibleStatus,
     getCounterView,
@@ -116,6 +117,38 @@ describe('missions', () => {
         expect(
             isMissionAvailable(mission('ruby'), fresh, createEvaluationContext(catalogue, fresh)),
         ).toBe(false);
+    });
+
+    /* flag w: an unmet when leaves the mission out, met or unknown keeps it (MISSIONS-41) */
+    it.each([
+        ['unmet', { w: false }, false],
+        ['met', { w: true }, true],
+        ['unknown', {}, true],
+    ])('MISSIONS-41: a when that is %s', (_name, flags, shown) => {
+        const m: CatalogueMission = {
+            id: 'm',
+            title: 'M',
+            group: 'main',
+            done: { flag: 'd' },
+            when: { flag: 'w' },
+        };
+        const s = { ...base, flags };
+        expect(isMissionAvailable(m, s, createEvaluationContext(catalogue, s))).toBe(shown);
+    });
+
+    it('MISSIONS-41: a met when is no sign the mission is reached', () => {
+        const m: CatalogueMission = {
+            id: 'm',
+            title: 'M',
+            group: 'main',
+            done: { flag: 'd' },
+            when: { flag: 'w' },
+            steps: [{ id: 's', label: 'S', done: { flag: 's' } }],
+        };
+        const s = { ...base, flags: { d: false, w: true, s: false } };
+        expect(getMissionReach(m, s, createEvaluationContext(catalogue, s))).toBe('ahead');
+        const noSign: CatalogueMission = { ...m, steps: [] };
+        expect(getMissionReach(noSign, s, createEvaluationContext(catalogue, s))).toBe('unknown');
     });
 
     it('treats a mission dependency cycle as unknown instead of recursing forever', () => {
@@ -373,12 +406,60 @@ describe('durations', () => {
         /* ITEMS-40: a hacked clock below zero, as the game holds it */
         [-1000, `-0'01"000`],
         [-83_456, `-1'23"456`],
-    ])('shows %i ms as %s', (ms, text) => {
+        /* ITEMS-78: an hour or more reads in hours */
+        [3_599_999, `59'59"999`],
+        [3_600_000, '1h 00m 00s'],
+        [26_943_200, '7h 29m 03s'],
+        [-7_200_000, '-2h 00m 00s'],
+    ])('ITEMS-78: shows %i ms as %s', (ms, text) => {
         expect(formatDuration(ms)).toBe(text);
     });
 
     it.each([1.5, -0.5, Number.NaN, Number.POSITIVE_INFINITY])('refuses %d ms', ms => {
         expect(() => formatDuration(ms)).toThrow(/isn't a duration/);
+    });
+
+    it.each<[number, string]>([
+        [511_983, '8m 31s'],
+        [8_698_000, '2h 24m 58s'],
+        [42_000, '42s'],
+        [0, '0s'],
+        [999, '0s'],
+        [59_999, '59s'],
+        [60_000, '1m 00s'],
+        [3_599_999, '59m 59s'],
+        [3_600_000, '1h 00m 00s'],
+        [7_385_000, '2h 03m 05s'],
+        [-42_000, '-42s'],
+        [-8_698_000, '-2h 24m 58s'],
+    ])('ITEMS-99: %d ms of time played reads %s, milliseconds left off', (ms, text) => {
+        expect(formatPlaytime(ms)).toBe(text);
+    });
+
+    it('ITEMS-99: time played refuses what a duration refuses', () => {
+        for (const ms of [1.5, Number.NaN, Number.POSITIVE_INFINITY])
+            expect(() => formatPlaytime(ms)).toThrow(/isn't a duration/);
+    });
+
+    it('ITEMS-99: the same three values as a duration keep their milliseconds under an hour', () => {
+        expect([511_983, 8_698_000, 42_000].map(formatDuration)).toEqual([
+            `8'31"983`,
+            '2h 24m 58s',
+            `0'42"000`,
+        ]);
+    });
+
+    it('ITEMS-99: a playtime counter shows as time played; a malformed one says so, as a duration does', () => {
+        const played = { id: 'played', label: 'Play Time', format: 'playtime' as const };
+        expect(getCounterView(played, { ...base, counters: { played: 511_983 } })).toEqual({
+            value: 511_983,
+            text: '8m 31s',
+            max: null,
+        });
+        expect(readCounterView(played, { ...base, counters: { played: 16.5 } }).kind).toBe(
+            'malformed',
+        );
+        expect(readCounterView(played, { ...base, counters: {} }).kind).toBe('unread');
     });
 
     it('formats a duration counter as a time, not a number', () => {

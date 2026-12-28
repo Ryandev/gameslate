@@ -154,6 +154,10 @@ export const ALLOWED: Readonly<Record<string, Allowed>> = {
         calls: 4,
         why: `/registry (REGISTRY_URL in appConfig.ts, a relative address), /local-assets and /api: ${SAME_PC}`,
     },
+    'packages/web/src/session/appUpdate.ts': {
+        calls: 1,
+        why: `/api/app-build (SHELL-66): asks which app the PC serves now: ${SAME_PC}`,
+    },
     'packages/web/src/hooks/useHostSwitch.ts': {
         calls: 1,
         why: `asks the same PC by its .local name on the local network whether it answers (principle 5), not the internet: ${LAN}`,

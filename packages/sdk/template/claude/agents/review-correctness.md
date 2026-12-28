@@ -18,6 +18,8 @@ Look hardest at:
   a mission whose condition the state can never satisfy.
 - **Asset code**: a parser trusting a length or offset from the file without bounds, a table
   read past its end, output ids that differ from the ones the pack looks up.
+- **A zero that hides its reason**: "nothing found" and "nothing looked at" must read differently. For
+  any count or share, ask what a total of zero gives.
 - **Data drift**: two copies of a table that can disagree with no test tying them.
 
 ## Input

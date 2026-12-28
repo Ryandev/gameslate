@@ -15,6 +15,8 @@ Look hardest at:
   that leak listeners.
 - Async: floating promises, races where a late result lands on the wrong item.
 - Data drift: two copies of a table that can disagree.
+- **A zero that hides its reason**: "nothing found" and "nothing looked at" must read differently. For
+  any count or share, ask what a total of zero gives.
 - A `Success`/`Failure` result whose `success` or `kind` is never checked, or is checked with the
   branches swapped, before its `value` is used.
 

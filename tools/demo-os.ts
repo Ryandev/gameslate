@@ -44,6 +44,7 @@ export const demoProcesses: OsProcesses = {
 const demoNetwork: OsNetwork = {
     isLanAddress: adapter => adapter !== 'lo' && !adapter.startsWith('lo'),
     pcOs: 'other',
+    findsRunningGames: false,
     /* the demo binds no command port */
     udpPortExposure: () => Promise.resolve('unbound'),
 };

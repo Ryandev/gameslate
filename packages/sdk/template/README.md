@@ -1,6 +1,6 @@
 # gameslate-{{id}}
 
-[![CI](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/ci.yml?query=branch%3Amain) [![Release](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/release.yml/badge.svg)](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/release.yml)
+[![CI](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/ci.yml?query=branch%3Amain) [![Release](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/release.yml/badge.svg)](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/release.yml) [![Audit](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/audit.yml/badge.svg?branch=main)](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/audit.yml?query=branch%3Amain)
 A [GameSlate](https://www.npmjs.com/package/@gameslate/sdk) plugin for {{name}}.
 
 ```bash
@@ -28,7 +28,7 @@ date; `yarn gameslate-plugin support plugin --built dist/{{id}} --write` rewrite
 
 | Game | Builds | Map & Layers | Camera | Live on Map | Pins & Wayfind | Inventory & Missions | Ref & AI |
 |---|---|---|---|---|---|---|---|
-| [{{name}}](plugin/README.md) | `00000000…` (unit) | _open_ | — | — | — | counters+game icons; no missions | — |
+| [{{name}}](plugin/README.md) | `00000000…` (unit) | _open_ | pan/zoom | — | notes | game icons; no missions | — |
 
 <!-- gameslate:support-table:end -->
 
@@ -63,3 +63,15 @@ workflow runs the whole check, then uploads `{{id}}-X.Y.Z.zip`, its `.sha256` an
 Players add the plugin in GameSlate's settings (the cog, "Add plugin") with
 `https://github.com/<owner>/gameslate-{{id}}/releases/latest/download/manifest.json`, and GameSlate
 checks that URL for updates.
+
+## Disclaimer
+
+GameSlate is an unofficial, free, open source project. It is not made, endorsed or sponsored by, or
+affiliated with, any game's publisher or developer, or any console maker. Game and console names
+are trademarks of their owners and are used only to say what GameSlate works with. This repository
+contains no games, ROMs, or artwork or audio copied from them: maps and pictures are built on your
+own PC from your own copy of the game.
+
+If you hold rights in something you think this repository contains, please
+[open an issue](https://github.com/Ryandev/gameslate-{{id}}/issues/new) saying what and where, and
+it will be looked at promptly.

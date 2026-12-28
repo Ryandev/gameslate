@@ -12,6 +12,15 @@ export function autoDoneWord(
     return categories?.find(c => c.id === lm.category)?.doneWord ?? 'Opened';
 }
 
+/** What a done pin says: the game's word only while the player hasn't ticked it by hand, the same
+ * rule that drops its route (`isDonePlace`, MAP-190). */
+export function doneStatusWord(
+    done: { manual: boolean; auto: boolean },
+    autoWord: PinDoneWord,
+): PinDoneWord | 'Done' {
+    return done.auto && !done.manual ? autoWord : 'Done';
+}
+
 /** Whether the pack says this pin's category stays a place to go once the game marks it done
  * (an opened door): MAP-62. */
 export function isStillAPlace(categories: readonly PinCategory[] | undefined, lm: MapLandmark) {

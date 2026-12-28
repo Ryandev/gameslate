@@ -2,8 +2,9 @@
     "id": "timesplitters-2",
     "name": "TimeSplitters 2",
     "author": "Ryandev",
-    "version": "0.4.11",
+    "version": "0.4.13",
     "sdkApi": 5,
+    "minSdk": "0.36.0",
     "games": [
         {
             "id": "timesplitters-2",
@@ -40,7 +41,7 @@
         },
         {
             "name": "CPython",
-            "for": "math.hypot's algorithm, followed so the map geometry matches the Python builder",
+            "for": "math.hypot, whose code the map builder follows so its geometry matches the Python builder it was ported from",
             "url": "https://github.com/python/cpython"
         },
         {
@@ -54,10 +55,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "54dd8346172e474d599462af0a940f266b5de6bf64694cf60280cfec97cc64f0"
+        "sha256": "a335e0f0fbd85442d7c6e253e85723ca59305d6d8a336b48a115c8d0ce587bf0"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "60d429c0b2886b215c9c86f64a11d16d61a1424ee60291136bf0c14c0d7ccc58"
+        "sha256": "85359ca0396d1b7ddad7deda3696e7e0f0ab4eafdd3e7193665c4d4ded0811ae"
     }
 }

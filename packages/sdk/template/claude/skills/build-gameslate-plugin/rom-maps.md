@@ -34,7 +34,8 @@ Read before you decode a ROM or disc: its tables, packed data, collision, textur
    player back on the unmirrored map. No emulator to drive here? Take it from an attract run's or
    a shared save's RAM dumps: in consecutive snapshots where the player ran, the direction moved
    lies between the yaw before and after (Sonic Adventure: (cos θ, sin θ) in (x, z)). Check the
-   frame the same way: positions from every run should sit on a floor of the act's land under
+   frame and its scale the same way: positions from every run should sit on a floor
+   of the act's land under
    them, bar jumps. The README names the runs, never the positions or counts traced
    (`data-licensing.md`). Check the heading against movement in all four directions: a swapped or
    mirrored axis agrees in some of them (gameslate-ps1, 2026-12-23).
@@ -341,8 +342,6 @@ Read before you decode a ROM or disc: its tables, packed data, collision, textur
 - **Rebuild a scene graph's nesting as the engine does.** An opened node's children hang under the
   last node made at that depth (a stack per depth, like SM64's `gCurGraphNodeList`), not under the
   last command read, and an unbalanced close throws.
-- **Find a packed segment's data member by its one gzip magic, then prove the split** with the
-  members' ISIZE sum against the segment's size (DK64's global data).
 - **A ROM table's length comes from its declared size,** not the gap to the next symbol; check the
   gap is rows × stride exactly. And give hubs one meaning everywhere: DK64's lobbies are DK Isles
   for the save grid, so the chips must say so too.
@@ -426,3 +425,24 @@ Read before you decode a ROM or disc: its tables, packed data, collision, textur
   not only across it (gameslate-perfectdark, 2026-12-23). Points two bones share may be stored second
   bone first, and the wrong order looks almost right: measure the gap at the joints (Chrono Cross,
   2026-12-24).
+- **A surface is see-through when its render mode blends, not when it uses the decal's depth mode.**
+  Both Zelda games painted water, mist and light solid from the first renderer on, and a boss's floor
+  was a white slab. Take its colour and alpha from the list's own combiner, and measure every room for
+  near-white or one flat colour: 159 of 240 pictures had the fault and one was noticed. Test the same
+  surface in every renderer with a texel that isn't white: white hid each combiner mistake in Tilt
+  (2026-12-26). Keep water painted: seen through, a pond is its bed. Tell it by the scene's own water
+  boxes and a texture with no clear texels, since a path beside a pond lies at its height too.
+- **List every texture a drawing rule catches, on one sheet, before the maps are built.** A look at only
+  the maps that changed by a twentieth passed a white path across the first village, under 1% of its
+  picture; the sheet showed it at once, beside a carpet and lamp glare (2026-12-26).
+- **Split a sloping edge into short lines, one above the other.** The app draws a line whole when any
+  of it is near the player, so a hillside's edge crossed the map from its foot (2026-12-26).
+- **Try a better way to measure a height on both its uses before keeping it:** "by the floor's area"
+  sounded right and doubled the wrong up and down arrows (2026-12-25).
+- **Measure a mesh's texture room at an HD pack's size, not the game's:** every map fitted with the
+  game's textures, and 17 of 240 lost some with a pack's 128 px ones, one of them half (2026-12-26).
+- **Count over the real files how many surfaces a finding touches before fixing it** (2026-12-26).
+- **Compare a change to the drawing in Render, Outline and Tilt, every layer, before calling it done.** A
+  rule that gave Great Bay Temple its pipes in Render tore walls in four places in Tilt, whose mesh keeps
+  more than the picture does. A made-up scene for such a rule has water in it: a pool was lost and the
+  tests passed (gameslate-shipofharkinian, 2026-12-26).

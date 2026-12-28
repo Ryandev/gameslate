@@ -209,3 +209,45 @@ describe('MAP-99: the chat names no pin in a cell the level leaves out', () => {
         expect(names('all')).toEqual(['Vault door', 'Hall door']);
     });
 });
+
+describe('MAP-152: the chat names no live actor in a cell the level leaves out', () => {
+    const withCells: GameManifest = {
+        ...manifest,
+        locations: {
+            ...manifest.locations,
+            temple: { name: 'Forest Temple', map: cellMap([], ['a', 'b']) },
+        },
+    };
+    const at = { x: 0, y: 0, z: 0 };
+    const state: GameState = {
+        ...baseState,
+        flags: { a: true, b: false },
+        enemies: [
+            { id: 'e1', label: 'Zorbax', cell: 'b', ...at },
+            { id: 'e2', label: 'Quillon', cell: 'a', ...at },
+        ],
+        npcs: [{ id: 'n1', label: 'Hollis', cell: 'b', ...at }],
+    };
+    const promptAt = (level: SpoilerLevel) =>
+        buildSpoilerSafeSystemPrompt({
+            manifest: withCells,
+            pack,
+            hintGraph: hintGraph(hint('h1', 'Look behind the falls')),
+            state,
+            recentEvents: [],
+            maxTier: 2,
+            categoryShown: () => true,
+            progressFacts: [],
+            spoilers: scopeAt(level, { catalogue: pack.catalogue, state, manifest: withCells }),
+        });
+
+    it('keeps their names out at level 1 and leaves them in at level 3', () => {
+        const found = promptAt('found');
+        expect(found).toContain('Quillon');
+        expect(found).not.toContain('Zorbax');
+        expect(found).not.toContain('Hollis');
+        const all = promptAt('all');
+        expect(all).toContain('Zorbax');
+        expect(all).toContain('Hollis');
+    });
+});

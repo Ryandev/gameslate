@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CELL_ID_PATTERN } from './cell-id.js';
 import { UnsupportedVersionSchema } from './unsupported-version.js';
 import { PackViewsSchema } from './views.js';
 import { boundedId, boundedRecord, boundedText, STATE_LIMITS } from './state/state-limits.js';
@@ -65,14 +66,24 @@ export const Position3DSchema = z.object({
 });
 export type Position3D = z.infer<typeof Position3DSchema>;
 
-export const EnemyActorSchema = z.object({
+const EnemyActorShape = z.object({
     id: boundedId(),
     label: boundedId(),
-    x: z.number().finite(),
-    y: z.number().finite(),
-    z: z.number().finite(),
+    /**
+     * Where it stands: all three or none, and none only for a boss (MAP-230). A boss that floats
+     * or stands fixed has no position in the game's own code; it keeps its named bar and has no
+     * marker. Anything else needs one.
+     */
+    x: z.number().finite().optional(),
+    y: z.number().finite().optional(),
+    z: z.number().finite().optional(),
     headingDeg: z.number().finite().optional(),
     roomId: z.number().int().optional(),
+    /**
+     * The map cell (`data-cell`, a layer's `exploredWhen`) it is in (MAP-150, sdk 0.34.0): where
+     * the level hides that cell it is not drawn or named until the cell is explored (MAP-151).
+     */
+    cell: z.string().regex(CELL_ID_PATTERN, 'a cell id').optional(),
     /**
      * Hit points as the game holds them (MAP-115, sdk 0.33.0): what is left and, where the pack
      * knows it, the full amount. Shown as read, never clamped. Without `full` no bar is drawn.
@@ -83,12 +94,42 @@ export const EnemyActorSchema = z.object({
             full: z.number().int().positive().optional(),
         })
         .optional(),
+    /**
+     * Its own entry in the pack's actor notes, for two kinds that share a name (MAP-457, #626):
+     * a key of that file. Absent, or a key the file lacks, the card uses its label's key.
+     */
+    notes: boundedId().min(1).optional(),
     /** the pack says this one is a boss: while it is live its fight is named on the Map */
     boss: z.literal(true).optional(),
 });
+
+export const EnemyActorSchema = EnemyActorShape.superRefine((a, ctx) => {
+    const given = [a.x, a.y, a.z].filter(v => v !== undefined).length;
+    if (given === 3 || (given === 0 && a.boss === true)) return;
+    ctx.addIssue({
+        code: 'custom',
+        message:
+            given === 0
+                ? 'an actor needs x, y and z (only a boss may have no position)'
+                : 'x, y and z come together or not at all',
+    });
+});
 export type EnemyActor = z.infer<typeof EnemyActorSchema>;
 
-export const NpcActorSchema = EnemyActorSchema;
+/** An enemy that has a position: what a marker, a floor, a room covered or a distance reads. */
+export type PlacedActor = EnemyActor & { x: number; y: number; z: number };
+
+/** Whether a live enemy has its position (MAP-230): a boss may not, and is then never placed. */
+export function isPlaced<T extends EnemyActor>(a: T): a is T & PlacedActor {
+    return a.x !== undefined && a.y !== undefined && a.z !== undefined;
+}
+
+/** An NPC always has a position: only a boss may be sent without one (MAP-230). */
+export const NpcActorSchema = EnemyActorShape.extend({
+    x: z.number().finite(),
+    y: z.number().finite(),
+    z: z.number().finite(),
+});
 export type NpcActor = z.infer<typeof NpcActorSchema>;
 
 /** The highest number a co-op partner may have on the map: the local player is P1, partners P2 to P16. */
@@ -240,6 +281,10 @@ export const MapTrailWaypointSchema = z.object({
     world: z.tuple([z.number(), z.number(), z.number()]),
     label: boundedText().optional(),
     layerId: boundedId().optional(),
+    /* the place the pin is in: pin ids are unique only within their place, so a screen worded by
+     * another place's Next tells a route to its own pin from one to the pin of that id here
+     * (SPOILERS-75); a sender from before it sends none */
+    placeId: boundedId().optional(),
 });
 export type MapTrailWaypoint = z.infer<typeof MapTrailWaypointSchema>;
 
@@ -261,6 +306,10 @@ export const CustomMapPinSchema = z.object({
     label: z.string().min(1).max(120),
     note: z.string().max(400).optional(),
     createdAt: z.number(),
+    /* when the page last saved it, a stamp later on every save: a page that sets it takes
+     * `ui:pinRefused` for a refusal and gets it back, to tell this save from a later one of the same
+     * note (NETWORK-31). A page from before it sets none, and is answered with the list. */
+    savedAt: z.number().finite().optional(),
 });
 export type CustomMapPin = z.infer<typeof CustomMapPinSchema>;
 
@@ -344,6 +393,10 @@ export const ServerWsMessageSchema = z.discriminatedUnion('type', [
         /** a game whose reads stopped on its plugin's failure (REPORTS-25) */
         readingStopped: ReadingStoppedSchema.nullable().optional(),
         connectedClients: z.number().int().nonnegative().optional(),
+        /** the screens that are not on the PC itself (FIRSTRUN-08) */
+        screensAway: z.number().int().nonnegative().optional(),
+        /** whether other devices may connect now: a page re-reads the network when it changes */
+        networkOn: z.boolean().optional(),
         recentEvents: z.array(SessionEventSchema).optional(),
         activeSpotlight: SpotlightTargetSchema.nullable().optional(),
         activeTrail: MapTrailSchema.nullable().optional(),
@@ -419,6 +472,14 @@ export const ServerWsMessageSchema = z.discriminatedUnion('type', [
         timestamp: z.number(),
         customPins: z.record(z.string(), z.array(CustomMapPinSchema)),
     }),
+    /* a new note the daemon did not keep: only its screen is told, and only which one (NETWORK-31) */
+    z.object({
+        type: z.literal('ui:pinRefused'),
+        timestamp: z.number(),
+        gameId: z.string(),
+        pinId: z.string().max(80),
+        savedAt: z.number().finite(),
+    }),
     z.object({
         type: z.literal('game:stopped'),
         sessionId: z.string(),
@@ -432,6 +493,10 @@ export const ServerWsMessageSchema = z.discriminatedUnion('type', [
         seq: z.number().int(),
         timestamp: z.number(),
         connectedClients: z.number().int().nonnegative().optional(),
+        /** the screens that are not on the PC itself (FIRSTRUN-08) */
+        screensAway: z.number().int().nonnegative().optional(),
+        /** whether other devices may connect now: a page re-reads the network when it changes */
+        networkOn: z.boolean().optional(),
     }),
     z.object({
         type: z.literal('daemon:shutdown'),

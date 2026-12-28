@@ -7,6 +7,7 @@ import { useChat } from './useChat.js';
 import { renderHook } from '../testing/renderHook.js';
 import { createRoot } from 'react-dom/client';
 import { ChatOffContext } from '../chat/chatOff.js';
+import { reloadIsHeld } from '../session/reloadHold.js';
 
 function setup(complete: ChatDeps['complete']) {
     const gameIdRef = { current: 'g' as string | null };
@@ -26,6 +27,32 @@ function setup(complete: ChatDeps['complete']) {
 const reply = (cleanText: string): CompletionResult => ({ cleanText, trail: null, actions: [] });
 
 afterEach(() => localStorage.clear());
+
+describe('useChat holds a reload for a new web app (SHELL-65)', () => {
+    it('while an answer is arriving, and lets go when it has', async () => {
+        let finish: (r: CompletionResult) => void = () => undefined;
+        const { hook } = setup(() => new Promise<CompletionResult>(resolve => (finish = resolve)));
+        expect(reloadIsHeld()).toBe(false);
+        let pending: Promise<void> = Promise.resolve();
+        act(() => {
+            pending = hook.result.current.askCompanion('where now?');
+        });
+        expect(reloadIsHeld()).toBe(true);
+        await act(async () => {
+            finish(reply('Behind the waterfall.'));
+            await pending;
+        });
+        expect(reloadIsHeld()).toBe(false);
+    });
+
+    it('while a question is typed and not sent', () => {
+        const { hook } = setup(() => Promise.resolve(reply('')));
+        act(() => hook.result.current.setInputDraft('where do I'));
+        expect(reloadIsHeld()).toBe(true);
+        act(() => hook.result.current.setInputDraft(''));
+        expect(reloadIsHeld()).toBe(false);
+    });
+});
 
 describe('useChat', () => {
     it('shows the question, streams the answer and saves the finished turn per game', async () => {

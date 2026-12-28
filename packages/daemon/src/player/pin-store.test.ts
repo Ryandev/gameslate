@@ -243,6 +243,24 @@ describe('what unpaired devices may use, and the worst character', () => {
         expect(kept.at(-1)?.id).toBe(file.g[399]?.id);
     });
 
+    it('NETWORK-40: a file exactly at the JSON bound is read back whole, one a character over loses its oldest', () => {
+        const file = {
+            a: ['k1', 'k2'],
+            b: ['k3'],
+            c: ['k4', 'k5', 'k6'],
+        };
+        const exact = JSON.stringify(file).length;
+        expect(boundCompletedPins(file, { ...PIN_LIMITS, completedChars: exact })).toEqual(file);
+        const over = boundCompletedPins(file, { ...PIN_LIMITS, completedChars: exact - 1 });
+        expect(over.a).toEqual(['k2']);
+        const notes = { a: [note('n1'), note('n2')], b: [note('n3')] };
+        const exactNotes = JSON.stringify(notes).length;
+        expect(boundCustomPins(notes, { ...PIN_LIMITS, customChars: exactNotes })).toEqual(notes);
+        const overNotes = boundCustomPins(notes, { ...PIN_LIMITS, customChars: exactNotes - 1 });
+        expect(overNotes.a?.map(n => n.id)).toEqual(['n2']);
+        expect(overNotes.b).toHaveLength(1);
+    });
+
     it('NETWORK-25: an over-full file keeps its newest games and entries, not its first', () => {
         const games = Object.fromEntries(
             Array.from({ length: MAX_GAMES_WITH_PINS + 20 }, (_, i) => [`game-${i}`, [`k${i}`]]),
@@ -251,12 +269,17 @@ describe('what unpaired devices may use, and the worst character', () => {
         expect(kept).toHaveLength(MAX_GAMES_WITH_PINS);
         expect(kept[0]).toBe('game-20');
         expect(kept.at(-1)).toBe(`game-${MAX_GAMES_WITH_PINS + 19}`);
-        const marks = {
-            g: Array.from({ length: MAX_COMPLETED_PINS_TOTAL + 5 }, (_, i) => `k${i}`),
-        };
-        const list = boundCompletedPins(marks).g ?? [];
-        expect(list).toHaveLength(MAX_COMPLETED_PINS_TOTAL);
-        expect(list.at(-1)).toBe(`k${MAX_COMPLETED_PINS_TOTAL + 4}`);
+        /* four games of the per-game most: the total is reached inside the oldest */
+        const marks = Object.fromEntries(
+            [0, 1, 2, 3].map(g => [
+                `g${g}`,
+                Array.from({ length: MAX_COMPLETED_PINS_PER_GAME }, (_, i) => `k${i}`),
+            ]),
+        );
+        const cut = boundCompletedPins(marks);
+        expect(Object.values(cut).flat()).toHaveLength(MAX_COMPLETED_PINS_TOTAL);
+        expect(cut.g3).toHaveLength(MAX_COMPLETED_PINS_PER_GAME);
+        expect(cut.g0?.at(-1)).toBe(`k${MAX_COMPLETED_PINS_PER_GAME - 1}`);
     });
 
     it("NETWORK-27: a note written is its game's newest, so a file over the games limit cuts the oldest game and not it", () => {

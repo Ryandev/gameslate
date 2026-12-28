@@ -10,10 +10,10 @@
  *   node tools/audit-sync.mjs <exit code> <stdout file> <stderr file> <out dir>
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { planActions, writePlan } from './audit-issues.mjs';
+import { planActions, SKILL, writePlan } from './audit-issues.mjs';
 
 /* The open issue list is read whole: more than the default 1 MiB of bodies is normal. */
 const MAX_BUFFER = 256 * 1024 * 1024;
@@ -89,7 +89,7 @@ function main() {
     // gh cuts the list at the limit without a word: past it, an issue could be missed and opened twice
     if (openIssues.length >= LIST_LIMIT)
         throw new Error(`${openIssues.length} open issues: the list may be cut at ${LIST_LIMIT}`);
-    const actions = planActions({ run, openIssues });
+    const actions = planActions({ run, openIssues, hasSkill: existsSync(SKILL) });
     mkdirSync(dir, { recursive: true });
     writePlan(actions, {
         dir,

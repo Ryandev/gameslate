@@ -20,6 +20,7 @@ function sheetElement(
 ) {
     return underSpoilers(
         <CollectiblesSheet
+            nav={{ onOpenList: () => undefined, canOpenList: () => false, onBack: undefined }}
             set={SET}
             entries={entries}
             gameState={state({ flags: { got: true, gone: false } })}

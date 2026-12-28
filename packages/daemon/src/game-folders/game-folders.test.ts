@@ -252,6 +252,51 @@ describe('gameFolderRoots', () => {
         expect(judge(`~/Games/${inside}`)).toMatchObject({ verdict: 'forbidden' });
     });
 
+    /* #341: SoH 9.3's AppImage keeps a new install's files in $XDG_DATA_HOME/soh */
+    it("SETTINGS-142: keeps Ship of Harkinian's own folder, and nothing beside it under ~/.local/share", () => {
+        fs.mkdirSync(at('.local/share/soh/mods'), { recursive: true });
+        fs.mkdirSync(at('.local/share/other'), { recursive: true });
+        expect(rootsOf().pc.folders).toContain(at('.local/share/soh'));
+        expect(judge('~/.local/share/soh')).toMatchObject({ verdict: 'game' });
+        expect(judge('~/.local/share/soh', ['mods'])).toMatchObject({ verdict: 'game' });
+        expect(judge('~/.local/share/other')).toMatchObject({ verdict: 'elsewhere' });
+        /* it holds the keyrings, so it is refused outright */
+        expect(judge('~/.local/share')).toMatchObject({ verdict: 'forbidden' });
+    });
+
+    it('SETTINGS-143: a link out of that folder is judged where it leads, and never readable still wins', () => {
+        fs.mkdirSync(at('.local/share/soh'), { recursive: true });
+        link('.local/share/soh/keys', at('.ssh'));
+        link('.local/share/soh/other', at('.local/share/Steam'));
+        expect(judge('~/.local/share/soh/keys')).toMatchObject({
+            verdict: 'forbidden',
+            reason: expect.stringMatching(/SSH keys/),
+        });
+        expect(judge('~/.local/share/soh/other')).not.toMatchObject({ verdict: 'game' });
+        /* the folder itself led by a link into a hidden folder is left out, as ~/Games is */
+        fs.rmSync(at('.local/share/soh'), { recursive: true });
+        fs.mkdirSync(at('.local/share/telegram'));
+        link('.local/share/soh', at('.local/share/telegram'));
+        const { pc } = rootsOf();
+        expect(pc.folders).not.toContain(at('.local/share/telegram'));
+        expect(judge('~/.local/share/soh')).not.toMatchObject({ verdict: 'game' });
+    });
+
+    it('SETTINGS-143: $XDG_DATA_HOME elsewhere is not read; the same place is the same folder', () => {
+        const before = process.env.XDG_DATA_HOME;
+        try {
+            fs.mkdirSync(at('data/soh'), { recursive: true });
+            process.env.XDG_DATA_HOME = at('data');
+            expect(judge('~/data/soh')).toMatchObject({ verdict: 'elsewhere' });
+            fs.mkdirSync(at('.local/share/soh'), { recursive: true });
+            process.env.XDG_DATA_HOME = at('.local/share');
+            expect(judge('~/.local/share/soh')).toMatchObject({ verdict: 'game' });
+        } finally {
+            if (before === undefined) delete process.env.XDG_DATA_HOME;
+            else process.env.XDG_DATA_HOME = before;
+        }
+    });
+
     it("SETTINGS-40: keeps ChimeraOS's content folder, hidden where it is meant to be", () => {
         fs.mkdirSync(at('.local/share/chimera/content/n64'), { recursive: true });
         expect(rootsOf().pc.folders).toContain(at('.local/share/chimera/content'));

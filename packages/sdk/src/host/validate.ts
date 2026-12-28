@@ -1,10 +1,10 @@
 import type { PluginManifest } from '../plugin-package/manifest.js';
 import type { GamePlugin } from '../plugin/contract.js';
 import { repeatedCountWarnings } from '../count-repeats.js';
-import { progressCountProblems } from '../counter-opens.js';
+import { PROGRESS_COUNTS_REFUSED, progressCountProblems } from '../counter-opens.js';
 import { inspectPlugin, readPluginManifest } from './inspect.js';
 import { loadQuickJs } from './quickjs-guest.js';
-import { registryPinCategoryProblems } from './plugin-registry.js';
+import { registryPinCategoryProblems, registryPinCellProblems } from './plugin-registry.js';
 
 /*
  * `gameslate-plugin validate`: the core's own checks (inspect.ts), then the author's, which the
@@ -22,7 +22,13 @@ export interface Validation {
 
 export async function validatePlugin(
     builtDir: string,
-    opts: { coreVersion?: string; log: (line: string) => void; now?: () => number },
+    opts: {
+        coreVersion?: string;
+        log: (line: string) => void;
+        now?: () => number;
+        /** a count that opens nothing is a problem, not a warning (ITEMS-80); default PROGRESS_COUNTS_REFUSED */
+        refuseProgressCounts?: boolean;
+    },
 ): Promise<Validation> {
     const read = readPluginManifest(builtDir);
     if ('problem' in read) return { report: [], problems: [`refused: ${read.problem}`] };
@@ -36,10 +42,16 @@ export async function validatePlugin(
     if (typeof result === 'string') return { report: [], problems: [`refused: ${result}`] };
     try {
         const { live, assets, registryGames, warnings } = result;
+        const refuseCounts = opts.refuseProgressCounts ?? PROGRESS_COUNTS_REFUSED;
+        const countProblems = live.packs.flatMap(p =>
+            progressCountProblems(p.catalogue).map(w => `${p.id}: ${w}`),
+        );
         const problems = [
+            ...(refuseCounts ? countProblems.map(w => `design rule 12: ${w}`) : []),
             ...registryPinCategoryProblems(builtDir, registryGames, live.packs).map(
                 p => `pin category: ${p}`,
             ),
+            ...registryPinCellProblems(builtDir, registryGames).map(p => `pin cell: ${p}`),
             ...unreadBuildProblems(manifest, live.sources).map(p => `build: ${p}`),
         ];
         const sources = live.sources.map(s => `${s.gameId} (${s.supportedBuildIds.size} builds)`);
@@ -57,11 +69,7 @@ export async function validatePlugin(
                         w => `  warning: ${p.id}: ${w} (shown twice)`,
                     ),
                 ),
-                ...live.packs.flatMap(p =>
-                    progressCountProblems(p.catalogue).map(
-                        w => `  warning: ${p.id}: ${w} (design rule 12)`,
-                    ),
-                ),
+                ...(refuseCounts ? [] : countProblems.map(w => `  warning: ${w} (design rule 12)`)),
             ],
             problems,
         };

@@ -141,6 +141,19 @@ describe('MAP-61: the 3D map draws GS3D version 2', () => {
         expect(frame).toContain('bindBuffer(ELEMENT_ARRAY_BUFFER)');
     });
 
+    it.each([
+        [true, 'uniform1f(0.72)', 'NEAREST'],
+        [false, 'uniform1f(1)', 'LINEAR'],
+    ])('MAP-216: lifted %s draws with %s and magnifies %s', (lifted, gamma, filter) => {
+        vi.stubGlobal('window', { devicePixelRatio: 1 });
+        const { calls, st, canvas, view } = setup(0, 0);
+        uploadMesh(st, { ...meshBuffers(handMesh()), atlasBitmap: atlas }, 'g:a');
+        drawMesh(st, canvas, { ...view, lifted });
+        const frame = calls.slice(calls.indexOf('useProgram()'));
+        expect(frame).toContain(gamma);
+        expect(frame).toContain(`texParameteri(TEXTURE_2D,TEXTURE_MAG_FILTER,${filter})`);
+    });
+
     it('draws a version 1 mesh by arrays, with no index buffer', () => {
         vi.stubGlobal('window', { devicePixelRatio: 1 });
         const { calls, st, canvas, view } = setup(0, 0);

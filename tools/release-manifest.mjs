@@ -3,13 +3,14 @@
  * The tester release's signed manifest (docs/specs/updates.md, UPDATES-04..06), in the release
  * workflow:
  *   build --tag <vX.Y.Z>   after `yarn package:windows`: writes release/update-manifest.json for
- *                          the zip, with the tag's annotation as the release notes
+ *                          the zip and release/linux-manifest.json for the tarball (its own
+ *                          entry), with the tag's annotation as the release notes
  *   build --rehearsal      the same with no tag (a rehearsal run of the workflow, UPDATES-28):
  *                          package.json's version and REHEARSAL_NOTES, which the signer refuses
  *   sign <dir>             in the signing job: checks the committed release-key statement against
  *                          the built-in root key and the GAMESLATE_RELEASE_KEY secret, signs
- *                          <dir>/update-manifest.json (the build job's files, outside the
- *                          checkout), and puts the statement beside it
+ *                          <dir>/update-manifest.json and <dir>/linux-manifest.json (the build
+ *                          job's files, outside the checkout), and puts the statement beside them
  * Node built-ins only: the signing job installs nothing.
  */
 import { execFileSync } from 'node:child_process';
@@ -19,12 +20,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readNodePin } from './package-windows-tester.mjs';
 import {
+    LINUX_PRODUCT,
+    linuxManifestText,
     manifestText,
     parseStatement,
     PRODUCT,
     privateKeyFrom,
     publicKeyText,
     readRootKey,
+    RELEASE_DOWNLOADS,
     signFile,
     statementEndMs,
     verifyFile,
@@ -32,6 +36,8 @@ import {
 
 export const SECRET = 'GAMESLATE_RELEASE_KEY';
 export const MANIFEST = 'update-manifest.json';
+/** The Linux install's own entry, beside the Windows manifest (LINUXINSTALL-20). */
+export const LINUX_MANIFEST = 'linux-manifest.json';
 export const STATEMENT = 'release-key.json';
 const KEYS_DIR = 'deploy/update-keys';
 export const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
@@ -83,6 +89,68 @@ export function buildManifest(repoRoot, notes) {
     return out;
 }
 
+/** Writes release/linux-manifest.json for the built tarball, with the serial of the committed
+ * release-key statement; returns its path. */
+export function buildLinuxManifest(repoRoot, notes) {
+    const { version } = JSON.parse(read(repoRoot, 'package.json').toString('utf8'));
+    const tarName = `gameslate-${version}.tar.gz`;
+    const { serial } = parseStatement(read(repoRoot, `${KEYS_DIR}/${STATEMENT}`).toString('utf8'));
+    const text = linuxManifestText({
+        version,
+        tarName,
+        tar: read(repoRoot, `release/${tarName}`),
+        serial,
+        notes,
+    });
+    const out = path.join(repoRoot, 'release', LINUX_MANIFEST);
+    fs.writeFileSync(out, text);
+    return out;
+}
+
+/** Writes both manifests, the Windows zip's and the Linux tarball's; returns their paths. */
+export function buildBoth(repoRoot, notes) {
+    return [buildManifest(repoRoot, notes), buildLinuxManifest(repoRoot, notes)];
+}
+
+/** Refuses a Linux entry that isn't this checkout's release of `tag`: its product, version,
+ * tarball name and address, and the committed statement's serial (the tarball's bytes are the
+ * entry's own word, which the vouch job compares with the tarball). */
+export function checkLinuxManifestIsOurs(repoRoot, manifestBytes, tag) {
+    let m;
+    try {
+        m = JSON.parse(manifestBytes.toString('utf8'));
+    } catch {
+        throw new Error(`${LINUX_MANIFEST} isn't JSON`);
+    }
+    const { version } = JSON.parse(read(repoRoot, 'package.json').toString('utf8'));
+    if (tag !== `v${version}`) throw new Error(`the tag ${tag} isn't package.json's v${version}`);
+    if (typeof m?.notes === 'string' && m.notes.trim() === REHEARSAL_NOTES)
+        throw new Error(`${LINUX_MANIFEST} is a rehearsal's (its notes): not signing it`);
+    const { serial } = parseStatement(read(repoRoot, `${KEYS_DIR}/${STATEMENT}`).toString('utf8'));
+    const expected = {
+        format: 1,
+        product: LINUX_PRODUCT,
+        version,
+        serial,
+    };
+    for (const [field, want] of Object.entries(expected))
+        if (!isDeepStrictEqual(m?.[field], want))
+            throw new Error(`${LINUX_MANIFEST}'s ${field} isn't this checkout's: not signing it`);
+    if (!isOurTarball(m?.tarball, version, tag))
+        throw new Error(`${LINUX_MANIFEST}'s tarball isn't this release's: not signing it`);
+}
+
+/* the tarball's own name and address for this release, and a size and sha256 in the right shape */
+function isOurTarball(tarball, version, tag) {
+    const name = `gameslate-${version}.tar.gz`;
+    return (
+        tarball?.name === name &&
+        tarball?.url === `${RELEASE_DOWNLOADS}/${tag}/${name}` &&
+        Number.isSafeInteger(tarball?.size) &&
+        /^[0-9a-f]{64}$/.test(tarball?.sha256 ?? '')
+    );
+}
+
 /** Refuses a manifest that isn't this checkout's release of `tag`: its product, version, plugin
  * lock and Node must be the committed ones. The build job ran every dependency, so what it wrote
  * is checked against the tree before the key vouches for it (UPDATES-04). */
@@ -111,7 +179,13 @@ export function checkManifestIsOurs(repoRoot, manifestBytes, tag) {
             throw new Error(`${MANIFEST}'s ${field} isn't this checkout's: not signing it`);
 }
 
-/** Signs `<dir>/update-manifest.json` with the secret in `env`, after checking it is this
+function readCapped(file) {
+    if (fs.statSync(file).size > MAX_MANIFEST_BYTES)
+        throw new Error(`${path.basename(file)} is over ${MAX_MANIFEST_BYTES} bytes`);
+    return fs.readFileSync(file);
+}
+
+/** Signs `<dir>/update-manifest.json` and `<dir>/linux-manifest.json` with the secret in `env`, after checking it is this
  * checkout's release of `tag` and the secret is the key the root-signed statement names; copies
  * the statement into `dir`. Never quotes the secret (UPDATES-04). */
 export function signRelease(repoRoot, dir, { env, nowMs, tag }) {
@@ -137,12 +211,15 @@ export function signRelease(repoRoot, dir, { env, nowMs, tag }) {
         throw new Error(
             `${KEYS_DIR}/${STATEMENT} ends ${notAfter}: sign a new one first (docs/signing.md)`,
         );
-    const manifestFile = path.join(dir, MANIFEST);
-    if (fs.statSync(manifestFile).size > MAX_MANIFEST_BYTES)
-        throw new Error(`${MANIFEST} is over ${MAX_MANIFEST_BYTES} bytes`);
-    const manifest = fs.readFileSync(manifestFile);
+    const manifest = readCapped(path.join(dir, MANIFEST));
     checkManifestIsOurs(repoRoot, manifest, tag);
+    const linux = readCapped(path.join(dir, LINUX_MANIFEST));
+    checkLinuxManifestIsOurs(repoRoot, linux, tag);
     fs.writeFileSync(path.join(dir, `${MANIFEST}.sig`), signFile('manifest', manifest, key));
+    fs.writeFileSync(
+        path.join(dir, `${LINUX_MANIFEST}.sig`),
+        signFile('linuxManifest', linux, key),
+    );
     fs.writeFileSync(path.join(dir, STATEMENT), statement);
     fs.writeFileSync(path.join(dir, `${STATEMENT}.sig`), statementSig);
 }
@@ -150,11 +227,12 @@ export function signRelease(repoRoot, dir, { env, nowMs, tag }) {
 function main(argv) {
     const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
     const [command, a, b, c] = argv;
-    if (command === 'build')
-        console.log(buildManifest(repoRoot, manifestNotes(repoRoot, argv.slice(1))));
-    else if (command === 'sign' && argv.length === 4 && a && b === '--tag' && c) {
+    if (command === 'build') {
+        for (const file of buildBoth(repoRoot, manifestNotes(repoRoot, argv.slice(1))))
+            console.log(file);
+    } else if (command === 'sign' && argv.length === 4 && a && b === '--tag' && c) {
         signRelease(repoRoot, a, { env: process.env, nowMs: Date.now(), tag: c });
-        console.log(`signed ${MANIFEST}`);
+        console.log(`signed ${MANIFEST} and ${LINUX_MANIFEST}`);
     } else throw new Error(USAGE);
 }
 

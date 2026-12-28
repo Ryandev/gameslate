@@ -21,6 +21,9 @@ describe('gameFolderProblem', () => {
         `${home}/.local/share/Steam/steamapps/common/Ultimate Doom/rerelease`,
         '/mnt/ssd/SteamLibrary/steamapps/common/Homefront_The_Revolution',
         `${home}/.local/share/chimera/content/n64`,
+        /* Ship of Harkinian's AppImage keeps a new install here (SETTINGS-142) */
+        `${home}/.local/share/soh`,
+        `${home}/.local/share/soh/mods`,
         `${home}/Games`,
         `${home}/Games/ShipOfHarkinan`,
         `${home}/ROMs/n64`,
@@ -43,6 +46,11 @@ describe('gameFolderProblem', () => {
         `${home}/.config/retroarch`,
         '/etc',
         `${home}/Gamesx`,
+        /* SETTINGS-142: that folder alone, nothing beside it under ~/.local/share */
+        `${home}/.local/share/soh2`,
+        `${home}/.local/share/sohx/mods`,
+        `${home}/.local/share/applications`,
+        `${home}/.local/share/Trash`,
         '/run/media/deck/SD/roms/n64',
     ])('SETTINGS-40: %s is elsewhere, no game folder', folder => {
         expect(judgeFolder(folder, roots)).toEqual({

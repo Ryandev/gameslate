@@ -1,5 +1,12 @@
-import { effectiveLandmarkKind } from '@gameslate/sdk';
-import type { GameState, MapLandmark, PackData, PinCategory, PinRule } from '@gameslate/sdk';
+import { effectiveLandmarkKind, goalPinVisible } from '@gameslate/sdk';
+import type {
+    GameState,
+    NextGoal,
+    MapLandmark,
+    PackData,
+    PinCategory,
+    PinRule,
+} from '@gameslate/sdk';
 import { getLandmarkDoneState, isDonePlace, isLandmarkHidden } from '../ai/llm.js';
 import type { MapOptions, MapPanelProps } from './map-types.js';
 
@@ -58,6 +65,17 @@ export function categoryOfferedFor(
     return categoryShownFor({ ...p, pinCategories: pack.catalogue.pinCategories ?? [] });
 }
 
+/** A pin the list of pins leaves out: one for an objective that is not active, or a goal pin
+ * Next does not name (MAP-441). */
+export function leftOutOfList(
+    lm: MapLandmark,
+    activeObjectives: ReadonlySet<string>,
+    nextGoal: NextGoal | null | undefined,
+): boolean {
+    const idle = lm.requiresObjective !== undefined && !activeObjectives.has(lm.requiresObjective);
+    return idle || !goalPinVisible(lm, nextGoal);
+}
+
 /** Whether a pin's category is shown; a pin without a category always is. */
 export function inShownCategory(lm: MapLandmark, categoryShown: CategoryShown): boolean {
     return lm.category === undefined || categoryShown(lm.category);
@@ -88,12 +106,16 @@ function isEnemyVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
     return !(ctx.liveCoveredRooms.size > 0 && room !== undefined && ctx.liveCoveredRooms.has(room));
 }
 
-function isObjectivePinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
-    if (!ctx.mapOptions.showUncollected) return false;
+/* Whether the objective a pin names is in this difficulty; a pin naming none always is. */
+function objectiveInPlay(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
     if (!lm.requiresObjective) return true;
     /* MAP-47: its hiddenWhen has already been asked */
     if (ctx.difficultyUnknown && lm.hiddenWhen !== undefined) return true;
     return ctx.activeObjectiveIds.has(lm.requiresObjective);
+}
+
+function isObjectivePinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
+    return ctx.mapOptions.showUncollected && objectiveInPlay(lm, ctx);
 }
 
 /* MAP-64: "Hide completed" takes a done pin, but not a done one that is still a place: it keeps
@@ -122,8 +144,24 @@ export function isPinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolea
     if (!inShownCategory(lm, ctx.categoryShown)) return false;
     if (kind === 'npc') return isNpcVisible(lm, ctx);
     if (kind === 'enemy') return isEnemyVisible(lm, ctx);
-    if (kind === 'entry' || kind === 'exit') return ctx.mapOptions.showEntryExits;
+    /* MAP-521: a way in or out that names an objective follows it, as that objective's pins do */
+    if (kind === 'entry' || kind === 'exit') {
+        return ctx.mapOptions.showEntryExits && objectiveInPlay(lm, ctx);
+    }
     if (kind === 'objective' || lm.requiresObjective) return isObjectivePinVisible(lm, ctx);
     /* poi: Stray Fairies, Skulltulas, secret walls, caches */
     return ctx.mapOptions.showSecrets;
+}
+
+/**
+ * Whether a pin is left out only because a live person or enemy is drawn in its room instead
+ * (`isNpcVisible`, `isEnemyVisible`): with no live actor covering rooms it would show (MAP-399).
+ */
+export function hiddenByLiveActors(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
+    if (isPinVisible(lm, ctx)) return false;
+    return isPinVisible(lm, {
+        ...ctx,
+        liveNpcCoveredRooms: new Set(),
+        liveCoveredRooms: new Set(),
+    });
 }

@@ -9,7 +9,7 @@ import type {
     CollectibleEntry,
 } from './catalogue/catalogue.js';
 import type { ReferenceEntry } from './guide.js';
-import type { ConditionResult, EvaluationContext } from './condition.js';
+import type { Condition, ConditionResult, EvaluationContext } from './condition.js';
 import { evaluate, readCounter } from './condition.js';
 import type { ObjectiveView } from './logic.js';
 import { getObjectiveStatus } from './logic.js';
@@ -28,6 +28,7 @@ export function createEvaluationContext(catalogue: Catalogue, state: GameState):
     const cache = new Map<string, ConditionResult>();
     const inProgress = new Set<string>();
     const ctx: EvaluationContext = {
+        shared: new Map<Condition, ConditionResult>(),
         missionStatus: (id: string): ConditionResult => {
             const cached = cache.get(id);
             if (cached) return cached;
@@ -63,13 +64,15 @@ export function getMissionStatus(
     return failed === 'unmet' ? 'active' : 'unknown';
 }
 
-/** Missions shown now: availability unmet hides; unknown availability still shows. */
+/** Missions shown now: availability or `when` unmet hides; unknown still shows (MISSIONS-41). */
 export function isMissionAvailable(
     mission: CatalogueMission,
     state: GameState,
     ctx: EvaluationContext,
 ): boolean {
-    return !mission.availableWhen || evaluate(mission.availableWhen, state, ctx) !== 'unmet';
+    return [mission.availableWhen, mission.when].every(
+        c => !c || evaluate(c, state, ctx) !== 'unmet',
+    );
 }
 
 export type MissionReach = 'reached' | 'ahead' | 'unknown';
@@ -182,6 +185,14 @@ const packFault = (counter: CatalogueCounter, fault: string): PackFault => ({
     reason: `${counter.id}: ${fault}`,
 });
 
+/* a `duration` or `playtime` counter: whole milliseconds, or the pack's fault */
+function timeReading(counter: CatalogueCounter, value: number, max: number | null): CounterReading {
+    const text = counter.format === 'playtime' ? formatPlaytime : formatDuration;
+    return isDuration(value)
+        ? { kind: 'shown', view: { value, text: text(value), max } }
+        : { kind: 'malformed', ...packFault(counter, `${value} isn't whole milliseconds`) };
+}
+
 export function readCounterView(counter: CatalogueCounter, state: GameState): CounterReading {
     const value = readCounter(state, counter.id);
     if (value === undefined) return { kind: 'unread' };
@@ -191,11 +202,8 @@ export function readCounterView(counter: CatalogueCounter, state: GameState): Co
             : counter.max
               ? (readCounter(state, counter.max) ?? null)
               : null;
-    if (counter.format === 'duration') {
-        return isDuration(value)
-            ? { kind: 'shown', view: { value, text: formatDuration(value), max } }
-            : { kind: 'malformed', ...packFault(counter, `${value} isn't whole milliseconds`) };
-    }
+    if (counter.format === 'duration' || counter.format === 'playtime')
+        return timeReading(counter, value, max);
     if (counter.format === 'percent') {
         /* no max declared: the value is already a 0..1 share. A max of 0 is a real state (no
          * magic meter yet) with no share to show; a negative one no game has. */
@@ -236,14 +244,36 @@ const MS_PER_SECOND = 1000;
 /* a hacked clock below zero is the game's own value, shown signed (ITEMS-40) */
 const isDuration = (ms: number) => Number.isInteger(ms);
 
-/** Milliseconds as a race time: 83456 → 1'23"456, -1000 → -0'01"000. */
+/** Milliseconds as a race time: 83456 → 1'23"456, -1000 → -0'01"000; an hour or more reads in
+ * hours without the milliseconds (ITEMS-78): 26_943_200 → 7h 29m 03s. */
 export function formatDuration(signedMs: number): string {
     guard(Number.isInteger(signedMs), `${signedMs} isn't a duration in whole milliseconds`);
     const sign = signedMs < 0 ? '-' : '';
     const ms = Math.abs(signedMs);
     const minutes = Math.floor(ms / MS_PER_MINUTE);
+    if (minutes >= 60) {
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const secs = Math.floor((ms % MS_PER_MINUTE) / MS_PER_SECOND);
+        return `${sign}${Math.floor(minutes / 60)}h ${pad(minutes % 60)}m ${pad(secs)}s`;
+    }
     const seconds = Math.floor((ms % MS_PER_MINUTE) / MS_PER_SECOND);
     return `${sign}${minutes}'${String(seconds).padStart(2, '0')}"${String(ms % MS_PER_SECOND).padStart(3, '0')}`;
+}
+
+/** Milliseconds as time played, without the milliseconds (ITEMS-99): 511_983 → 8m 31s, 42_000 →
+ * 42s, 8_698_000 → 2h 24m 58s; the parts after the first are two digits, a time below zero keeps
+ * its sign, and a part is cut, never rounded up. */
+export function formatPlaytime(signedMs: number): string {
+    guard(Number.isInteger(signedMs), `${signedMs} isn't a duration in whole milliseconds`);
+    const sign = signedMs < 0 ? '-' : '';
+    const totalSeconds = Math.floor(Math.abs(signedMs) / MS_PER_SECOND);
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    if (hours > 0) return `${sign}${hours}h ${pad(minutes)}m ${pad(seconds)}s`;
+    if (minutes > 0) return `${sign}${minutes}m ${pad(seconds)}s`;
+    return `${sign}${seconds}s`;
 }
 
 /** The counters a `counters` layout shows now: all of them, or with `hideMissing` those the state has. */

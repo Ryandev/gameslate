@@ -27,6 +27,31 @@ describe('saved preferences', () => {
         );
     });
 
+    it.each([
+        [{}, 'render'],
+        [{ preferRenderedMaps: true }, 'render'],
+        [{ preferRenderedMaps: false }, 'outline'],
+        [{ mapMode: 'drawn' }, 'render'],
+        [{ mapMode: 'hybrid' }, 'hybrid'],
+        [{ mapMode: 'sepia' }, 'render'],
+        /* an older app on this device toggled after the pick: its yes or no is the later word */
+        [{ mapMode: 'hybrid', preferRenderedMaps: false }, 'outline'],
+        [{ mapMode: 'outline', preferRenderedMaps: true }, 'render'],
+    ])(
+        'MAP-212: the Map opens on Render, and a saved pick %j carries over as %s',
+        (saved, mode) => {
+            const options = mapOptionsFromSaved(saved);
+            expect(options.mapMode).toBe(mode);
+            /* written beside the name, so an older app on this device still shows the pick */
+            expect(options.preferRenderedMaps).toBe(mode !== 'outline');
+        },
+    );
+
+    it('MAP-316: "Ways to other floors" starts on, and a saved choice is kept', () => {
+        expect(mapOptionsFromSaved({}).showFloorExits).toBe(true);
+        expect(mapOptionsFromSaved({ showFloorExits: false }).showFloorExits).toBe(false);
+    });
+
     it('falls back to the Map for an unknown saved panel', () => {
         expect(activePanelFromSaved('chat')).toBe('chat');
         expect(activePanelFromSaved('quests')).toBe('map');

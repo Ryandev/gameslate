@@ -40,10 +40,13 @@ Co-Authored-By: <the session's co-author line>
   their own line here:
   - the sources a pack's data came from (`data-licensing.md`);
   - "formatting only" when a lint cap rises (`lint-caps.md`);
-  - an allowlisted advisory's triage (the `audit-deps` skill).
+  - an allowlisted advisory's triage (the `audit-deps` skill);
+  - a plugin release's `Lessons:` line (`CLAUDE.md`, "Get better without being asked").
 - **Trailer:** the session's co-author line, last.
 - One change per commit, through `yarn check-and-commit -m "…" <paths>`, naming only your own
   paths (`testing.md`, `unattended-work.md`).
+- **Nobody skips the hook,** on any branch, a throwaway one included: no `-n`, no `--no-verify`, no
+  `core.hooksPath`. Why: both sessions tried it on 2026-12-28 to save a minute, and both were refused.
 
 ## Who a commit is by
 

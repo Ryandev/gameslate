@@ -1,18 +1,8 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
-    RUNS_IN,
-    TABLE_END,
-    TABLE_START,
-    gamesTable,
-    spliceGamesTable,
-    supportedGames,
-    writeGamesTable,
-} from '../tools/readme-games.mjs';
 
-/* The README for players (docs/specs/readme-players.md): its generated table, its picture, its credits. */
+/* The README for players (docs/specs/readme-players.md): its games paragraph, its picture, its credits. */
 const ROOT = path.resolve(import.meta.dirname, '..');
 const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
 const lock: { plugins: Array<{ id: string }> } = JSON.parse(
@@ -53,55 +43,32 @@ describe('the README', () => {
         expect([...at].sort((a, b) => a - b)).toEqual(at);
     });
 
-    it('README-02: the games table is what the tool renders (the generated table is not stale)', () => {
-        expect(readme).toBe(spliceGamesTable(readme, ROOT));
-    });
-
-    it('README-02: a stale table is caught, and the tool refuses a README without markers', () => {
-        const stale = readme.replace('| Doom | Doom |', '| Doom | Quake |');
-        expect(stale).not.toBe(readme);
-        expect(spliceGamesTable(stale, ROOT)).toBe(readme);
-        expect(() => spliceGamesTable('no markers', ROOT)).toThrow(TABLE_START);
-        expect(readme.indexOf(TABLE_START)).toBeLessThan(readme.indexOf(TABLE_END));
-    });
-
-    it("README-02: pinning a version puts it in the table, and leaves the README's own text", () => {
-        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'readme-games-'));
-        try {
-            const copies = path.join(root, 'tests/fixtures/plugin-manifests');
-            fs.mkdirSync(copies, { recursive: true });
-            fs.writeFileSync(
-                path.join(copies, 'n64.json'),
-                JSON.stringify({ name: 'N64', games: [{ title: 'A Game' }] }),
+    it('README-02: has no games table and no plugin version, and links every pinned plugin repository by name', () => {
+        expect(readme).not.toContain('gameslate:games-table');
+        expect(readme).not.toMatch(/^\| Game \|/m);
+        const lockFull: { plugins: Array<{ id: string; repo: string; version: string }> } =
+            JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins.lock.json'), 'utf8'));
+        const games = section('Supported games and systems');
+        for (const { id, repo, version } of lockFull.plugins) {
+            expect(games, `${repo} is linked`).toContain(
+                `[${repo.split('/')[1]}](https://github.com/${repo})`,
             );
-            const pin = { id: 'n64', repo: 'Owner/gameslate-n64', version: '9.8.7' };
-            fs.writeFileSync(
-                path.join(root, 'plugins.lock.json'),
-                JSON.stringify({ plugins: [pin] }),
-            );
-            const file = path.join(root, 'README.md');
-            fs.writeFileSync(file, `before\n${TABLE_START}\n0.0.1\n${TABLE_END}\nafter\n`);
-            writeGamesTable(root);
-            const written = fs.readFileSync(file, 'utf8');
-            expect(written).toContain(
-                '| A Game | N64 | RetroArch | [gameslate-n64](https://github.com/Owner/gameslate-n64) 9.8.7 |',
-            );
-            expect(written).not.toContain('0.0.1');
-            expect(written.startsWith('before\n') && written.endsWith('\nafter\n')).toBe(true);
-        } finally {
-            fs.rmSync(root, { recursive: true, force: true });
+            expect(readme, `${id} ${version} is a churning number`).not.toContain(version);
         }
+        expect(readme).not.toMatch(/gameslate-[a-z0-9]+\]\([^)]*\)\s+v?\d+\.\d+\.\d+/);
     });
 
-    it('README-02: has a row for every game of every pinned plugin, PlayStation and GameCube too', () => {
-        const table = gamesTable(ROOT);
-        for (const { id } of lock.plugins) {
-            expect(RUNS_IN[id], `RUNS_IN lacks ${id}`).toBeTruthy();
-            for (const game of manifest(id).games) expect(table).toContain(`| ${game.title} |`);
+    it('README-02: every pinned plugin lists the games it supports in its manifest copy, so the plugin repository is where a player finds them', () => {
+        for (const { id } of lock.plugins) expect(manifest(id).games.length).toBeGreaterThan(0);
+    });
+
+    it('README-02: a pin touches no README: the pin tools neither write, stage nor check it', () => {
+        for (const file of ['tools/pin-plugin.mjs', 'tools/release-plugins.mjs']) {
+            expect(fs.readFileSync(path.join(ROOT, file), 'utf8'), file).not.toMatch(
+                /'README\.md'|readme-games|writeGamesTable/,
+            );
         }
-        const systems = new Set(supportedGames(ROOT).map(g => g.system));
-        expect(systems).toContain('PlayStation');
-        expect(systems).toContain('GameCube');
+        expect(fs.existsSync(path.join(ROOT, 'tools/readme-games.mjs'))).toBe(false);
     });
 
     it('README-03: the picture is an approved Freedoom screen', () => {

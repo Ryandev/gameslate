@@ -15,6 +15,8 @@ export interface ReleaseOptions {
     games?: string[];
     /** with an asset extractor reading these folders */
     folders?: string[];
+    /** the files its location declares, when it declares any */
+    files?: string[];
     /** with an older contract's `extract` module (code outside the sandbox), which no manifest
      * may name any more */
     extract?: boolean;
@@ -45,11 +47,20 @@ export function makeRelease(opts: ReleaseOptions = {}): Release {
         sdkApi: SDK_API,
         testedWith: ['9.9.9'],
         code: { file: 'live.js', sha256: sha256(live) },
+        ...(opts.files ? { minSdk: '0.15.0' } : {}),
         ...(opts.folders ? { assets: { file: 'assets.js', sha256: sha256(assets) } } : {}),
         games: (opts.games ?? ['demo-game']).map(g => ({
             id: g,
             title: `Game ${g}`,
-            inputs: opts.folders ? [{ label: 'Files', folders: opts.folders }] : [],
+            inputs: opts.folders
+                ? [
+                      {
+                          label: 'Files',
+                          folders: opts.folders,
+                          ...(opts.files ? { files: opts.files } : {}),
+                      },
+                  ]
+                : [],
             downloads: [],
             /* every game read lists its builds (SETTINGS-47) */
             builds: opts.builds ?? [{ id: 'aaaa', name: 'game.exe', kind: 'program' }],

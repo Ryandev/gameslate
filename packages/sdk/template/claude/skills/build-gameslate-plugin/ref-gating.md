@@ -174,10 +174,11 @@ Read with `ref-manuals.md`, before you gate any part of a manual on the player's
     as "pin n64 0.159.23 (…)" doubled the subject and had to be amended before the push.
   - **A pack that serves renamed games names each thing both ways, from its own table.** Doom's
     pack serves id's IWADs and Freedoom's, which renames nearly every weapon, pickup, key form and
-    skill level, and a Ref entry has no per-variant `when` (core #243). How to Play draws each
-    through one helper, `bothNames` ("Pistol (Freedoom: Handgun)"), fed from the pack's names
-    table, and the test replaces every full pair, longest first, then finds no name of a renamed
-    thing left alone. Give the name check a plural (`(e?s)?`) and no hyphen in its edges: without
+    skill level. How to Play is written once per game, from one function fed by the pack's names
+    table, each entry with its `when` (`minSdk` 0.34.0) and a title of its own, so a player reads
+    only their game's names; the test finds no other game's name in what each one draws. (Until
+    0.34.0 each thing was named both ways, "Pistol (Freedoom: Handgun)": gameslate-idtech1 0.10.20
+    replaced it.) Give the name check a plural (`(e?s)?`) and no hyphen in its edges: without
     them "Imps", "Stimpacks" and "spider-like" passed. Run the turn stems over each entry read
     whole, not string by string: a row's "it" ("Contact: you later teleport across to it") takes
     its title's place, and the per-string sweep passed it. A source port's own default keys
@@ -426,3 +427,16 @@ Read with `ref-manuals.md`, before you gate any part of a manual on the player's
     and the mechanism dropped, passed. One archive.org copy of the booklet had its OCR in
     Cyrillic look-alike letters: search for a second scan before transliterating.
 - **A section's intro line can give away what its entries hide** (Sonic Unleashed, 2026-12-23).
+- **Text for one version of the game takes `when`, not a gate** (`minSdk` 0.34.0): a Ref section, entry
+  or item guide with a `when` is drawn only while it holds, at every spoiler setting ("Pistol" in Doom,
+  "Handgun" in Freedoom). It says which game the text belongs to; `revealWhen` says how safe it is.
+- **Text used again on a new page is gated for that page.** The Wind Waker's Items page took the slots' own words,
+  and four of them named someone not yet met: `spoilerProblems` reads no item guide. Run the test that nothing
+  shown names anyone unmet over every text a page draws, at every save of the playthrough (2026-12-27).
+- **A chapter titled like a world, or two steps with one title, hide or give away a name.** The held-back title
+  blanks the place everywhere, and the step already reached names the later one. Give each its own words
+  (Demon's Souls, 2026-12-27).
+- **Chapters the player may take in any order each need a `revealWhen`:** steps before Next count as reached, so
+  playing the third opens the first two (2026-12-27).
+- **A key item's own words can name someone unmet.** An entry that names a gated thing needs that thing's
+  `revealWhen`, even where its `when` hides it today (2026-12-27).

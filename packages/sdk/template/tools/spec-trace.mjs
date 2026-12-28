@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const CRITERION_LINE = /^- \*\*([A-Z]+-\d{2})\*\* /;
+const CRITERION_LINE = /^- \*\*([A-Z]+-\d{2,})\*\* /;
 
 /** The criteria a spec file defines, in order. */
 export function criteriaIn(markdown) {
@@ -24,7 +24,7 @@ export function criteriaIn(markdown) {
 /** Ids in a file's text whose prefix is one the specs use (`ITEMS-03`), so other ids don't count. */
 export function referencesIn(text, prefixes) {
     if (prefixes.length === 0) return [];
-    const re = new RegExp(`\\b(?:${prefixes.join('|')})-\\d{2}\\b`, 'g');
+    const re = new RegExp(`\\b(?:${prefixes.join('|')})-\\d{2,}\\b`, 'g');
     return [...new Set(text.match(re) ?? [])];
 }
 
@@ -41,7 +41,7 @@ export function traceSpecs(specs, holders) {
             defined.set(id, spec.file);
         }
     }
-    const prefixes = [...new Set([...defined.keys()].map(id => id.replace(/-\d{2}$/, '')))];
+    const prefixes = [...new Set([...defined.keys()].map(id => id.replace(/-\d{2,}$/, '')))];
     const heldBy = new Map();
     const unknown = [];
     for (const h of holders) {

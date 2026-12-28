@@ -1,6 +1,6 @@
 /*
  * A plugin's credits (SETTINGS-53, #32): its author, who made what it is built on, and its
- * third-party notices. Shown in a Credits dropdown on its card in Settings → Plugins, and under
+ * third-party notices. Shown on its Credits page in Settings → Plugins (SETTINGS-315), and under
  * its name in About. Every word is the plugin author's: it renders as text, and a link carries
  * its real host beside it, in its own left-to-right run, whole and never cut short.
  */
@@ -61,23 +61,5 @@ export function PluginCreditList({ plugin }: { plugin: PluginView }) {
                 </a>
             )}
         </div>
-    );
-}
-
-/** Settings → Plugins: the card's Credits dropdown, when there is anything to credit. */
-export function CreditsDropdown({ plugin }: { plugin: PluginView }) {
-    if (!hasCredits(plugin)) return null;
-    return (
-        <details
-            className="plugin-credits"
-            onToggle={e => {
-                /* what opens comes into view (docs/game-skins.md, UI checklist 11) */
-                if (e.currentTarget.open)
-                    e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-            }}
-        >
-            <summary>Credits</summary>
-            <PluginCreditList plugin={plugin} />
-        </details>
     );
 }

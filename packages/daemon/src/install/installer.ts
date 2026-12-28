@@ -1,7 +1,6 @@
 import path from 'node:path';
 import createDebug from 'debug';
 import {
-    FILE_GRANT_KEY_PREFIX,
     addedPermissions,
     compareVersions,
     fileGrantPermissions,
@@ -16,6 +15,7 @@ import {
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
 import type { FileGrants } from '../plugins/file-grants.js';
 import { claimProblem } from '../plugins/loader.js';
+import { currentWants } from './pending-wants.js';
 import {
     downloadBundle,
     downloadKnownZip,
@@ -325,15 +325,13 @@ export class PluginInstaller {
 
     /* what a pending update asks for now: a file line the player has since allowed elsewhere
      * (Review files, the map switch) no longer holds it; while the record can't be read, all
-     * it asked for when found */
+     * it asked for when found. A line stored under an older form of its key (a `*` folder part
+     * before the mark, FILES-29) is still asked, as the line it is now (FILES-30): never
+     * counted as allowed. */
     private wantsNow(pending: NonNullable<InstalledPlugin['pending']>): PluginPermission[] {
         const found = this.opts.fileGrants.findUnaccepted(pending.manifest);
         if (found.kind === 'problem') return pending.wants;
-        const still = new Set(fileGrantPermissions(found.grants).map(w => w.key));
-
-        return pending.wants.filter(
-            w => !w.key.startsWith(FILE_GRANT_KEY_PREFIX) || still.has(w.key),
-        );
+        return currentWants(pending.wants, found.grants);
     }
 
     private installsItself(entry: InstalledPlugin): boolean {
@@ -382,7 +380,7 @@ export class PluginInstaller {
         guard(pending, `${id} has no update waiting`);
         /* the yes covers only the file lines shown: a pending found before they were listed (an
          * older core's), or a record changed since, shows them again first (FILES-08, 13) */
-        const shown = new Set(pending.wants.map(w => w.key));
+        const shown = new Set(this.wantsNow(pending).map(w => w.key));
         /* one installing itself records nothing, so it needs no lines shown */
         const unshown =
             how === 'confirmed'

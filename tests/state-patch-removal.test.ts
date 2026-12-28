@@ -68,6 +68,7 @@ function screen(): { sink: LiveSink; current: () => GameState | null } {
         setUnsupportedVersion: ignore,
         setReadingStopped: ignore,
         setConnectedClients: ignore,
+        setPcFacts: ignore,
         adoptSession: (_gameId, state) => {
             current = state;
         },
@@ -78,6 +79,7 @@ function screen(): { sink: LiveSink; current: () => GameState | null } {
         showTrail: ignore,
         setCompletedPins: ignore,
         setCustomPins: ignore,
+        dropCustomPin: ignore,
         applyPatch: (patch, removed) => {
             if (current) current = patchState(current, patch, removed).stored;
         },

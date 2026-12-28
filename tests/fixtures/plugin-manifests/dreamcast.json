@@ -1,9 +1,9 @@
 {
     "id": "dreamcast",
     "name": "Dreamcast",
-    "version": "0.3.0",
+    "version": "0.3.2",
     "sdkApi": 5,
-    "minSdk": "0.24.0",
+    "minSdk": "0.36.0",
     "credits": [
         {
             "name": "reshaped/sonic-adventure",
@@ -36,7 +36,25 @@
             ],
             "inputs": [
                 {
-                    "label": "Sonic Adventure (US disc, MK-51000 V1.005) as a .gdi with its track files beside it",
+                    "label": "Sonic Adventure (US disc, MK-51000 V1.005): .gdi and tracks, in a folder named Sonic Adventure",
+                    "folders": [
+                        "~/.local/share/chimera/content/dreamcast/Sonic Adventure",
+                        "~/Emulation/roms/dreamcast/Sonic Adventure",
+                        "~/Emulation/roms/dc/Sonic Adventure",
+                        "~/ROMs/dreamcast/Sonic Adventure",
+                        "~/ROMs/dc/Sonic Adventure",
+                        "~/roms/dreamcast/Sonic Adventure",
+                        "~/roms/dc/Sonic Adventure",
+                        "~/retrodeck/roms/dreamcast/Sonic Adventure"
+                    ],
+                    "files": [
+                        "*.gdi",
+                        "*.bin",
+                        "*.raw"
+                    ]
+                },
+                {
+                    "label": "Sonic Adventure (US disc, MK-51000 V1.005): .gdi and tracks, there or in a folder inside",
                     "folders": [
                         "~/.local/share/chimera/content/dreamcast",
                         "~/Emulation/roms/dreamcast",
@@ -47,10 +65,13 @@
                         "~/roms/dc",
                         "~/retrodeck/roms/dreamcast"
                     ],
-                    "extensions": [
-                        ".gdi",
-                        ".bin",
-                        ".raw"
+                    "files": [
+                        "*.gdi",
+                        "*.bin",
+                        "*.raw",
+                        "*/*.gdi",
+                        "*/*.bin",
+                        "*/*.raw"
                     ]
                 }
             ],
@@ -69,10 +90,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "8424d7d95a6bc4459f0c9b6802d4d84649f7705611c802b3765095896c87a4a3"
+        "sha256": "14b936f3719df3efe511c32fc9e0a01bf99f34d7713cc9076a0eae52dc18bbe0"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "80eea06a88dc8d0bfc0bab772e3bf0a17bbe89ab1573461be4931bc9aa5eedc6"
+        "sha256": "0c8431e3e0e19eed6eeb0229f3f3db58cdb00540029fa5d306c6e8fb382dfafe"
     }
 }

@@ -102,6 +102,42 @@ describe('MAP-29: the lists whose rows are map cells', () => {
     });
 });
 
+describe('ITEMS-74: the map names a namesSafe list’s rows as the sheet does', () => {
+    const safePack = (): PackData => {
+        const p = pack();
+        return {
+            ...p,
+            catalogue: {
+                ...p.catalogue,
+                collectibles: p.catalogue.collectibles.map(c =>
+                    c.id === 'rooms' ? { ...c, namesSafe: true } : c,
+                ),
+            },
+        };
+    };
+    const marks = (pk: PackData) =>
+        cellsLeftOn({
+            lists: cellListsOf(pk, load),
+            load,
+            options: {
+                showUncollected: true,
+                showSecrets: true,
+                showEntryExits: true,
+                showWalkedTrail: true,
+                groupPinsBelowZoom: 1,
+                cellsLeft: { 'game:rooms': true },
+            },
+            gameId: 'game',
+            scope: scopeAt('found'),
+            state: state({ flags: { a: true, b: false, d: false, crypt: false, keep: false } }),
+            manifest: null,
+        });
+    it('ITEMS-74: marks the cells of rows kept back at level 1, where their names are safe', () => {
+        expect([...marks(pack()).left]).toEqual([]);
+        expect([...marks(safePack()).left].sort()).toEqual(['n2_1', 'n9_9']);
+    });
+});
+
 describe('MAP-30: a tap on a list of map cells', () => {
     it('MAP-30: turns its switch on, keeping the others, opens the map on the cells and shuts the sheet', () => {
         const calls: string[] = [];

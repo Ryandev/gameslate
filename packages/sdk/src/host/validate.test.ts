@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { PROGRESS_COUNTS_REFUSED } from '../counter-opens.js';
 import { SDK_API } from '../plugin-package/manifest.js';
 import { unreadBuildProblems, validatePlugin } from './validate.js';
 
@@ -113,6 +114,22 @@ describe('validatePlugin', () => {
                 /^ {2}warning: g: counter "rooms" .* opens nothing.*\(design rule 12\)$/,
             ),
         );
+    });
+
+    it('ITEMS-80: refuses a count that opens nothing once the refusal is on, naming it', async () => {
+        const v = await validatePlugin(
+            builtPlugin(['keys', 'secrets'], undefined, {
+                counters: [{ id: 'rooms', label: 'Rooms', max: 40 }],
+                counterRow: [{ kind: 'count', counter: 'rooms' }],
+            }),
+            { log: () => {}, refuseProgressCounts: true },
+        );
+        expect(v.problems).toEqual([expect.stringMatching(/^design rule 12: g: counter "rooms" /)]);
+        expect(v.report.filter(l => l.includes('opens nothing'))).toEqual([]);
+    });
+
+    it('ITEMS-80: the refusal is off until the pinned plugins pass', () => {
+        expect(PROGRESS_COUNTS_REFUSED).toBe(false);
     });
 
     it('passes a plugin whose registry pins name only declared categories', async () => {

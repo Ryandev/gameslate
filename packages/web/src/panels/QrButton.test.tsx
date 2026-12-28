@@ -225,6 +225,14 @@ describe('the camera button beside Look up', () => {
         expect(btn?.parentElement).toBe(field(r.container)?.parentElement);
     });
 
+    it('SETTINGS-327: the camera button is words only, with no icon and no tooltip', () => {
+        const { r } = setup(() => Promise.resolve(blank()));
+        const btn = r.container.querySelector('.plugin-qr-btn');
+        expect(btn?.textContent).toBe('Scan a QR code');
+        expect(btn?.querySelector('svg, img')).toBeNull();
+        expect(btn?.hasAttribute('title')).toBe(false);
+    });
+
     it('SETTINGS-81: a decoder that throws on odd pixels says only the plain sentence', async () => {
         const odd: Pixels = { data: new Uint8ClampedArray(3), width: 5, height: 5 };
         const p = () => Promise.resolve(odd);

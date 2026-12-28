@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { IconCheck, IconClose } from '../icons.js';
 import { GROUP_BELOW_ZOOM } from './map-clusters.js';
+import { MAP_MODE_LABEL, modeShown, withMapMode, type MapMode } from './map-mode.js';
 import type { MapOptions, MapPanelProps } from './map-types.js';
 
 /* Map Options: how the map is drawn ("Map view") and which pins show ("POIs"), MAP-33. */
@@ -11,14 +12,21 @@ type MapOptionKey = {
 }[keyof MapOptions];
 /* On unless switched off: these default to on for devices that never saved them. */
 const DEFAULT_ON = new Set<MapOptionKey>([
-    'preferRenderedMaps',
     'enable3dGestures',
     'showPlaceNames',
+    'showHealthBars',
+    'showFloorExits',
+    'showNextMark',
 ]);
 type OptionRow = readonly [MapOptionKey, string];
 /* MAP-33: the switches for how the map is drawn, apart from which pins show */
-const DRAWN_MAP_ROW: OptionRow = ['preferRenderedMaps', 'Drawn map'];
 const AREA_NAMES_ROW: OptionRow = ['showPlaceNames', 'Area names'];
+const HEALTH_BARS_ROW: OptionRow = ['showHealthBars', 'Health bars'];
+const LEVEL_BAR_ROW: OptionRow = ['showLevelBar', 'Level bar'];
+/* MAP-316 */
+const FLOOR_EXITS_ROW: OptionRow = ['showFloorExits', 'Ways to other floors'];
+/* MAP-394 */
+const NEXT_MARK_ROW: OptionRow = ['showNextMark', 'Mark where Next is'];
 const VIEW_ROWS: readonly OptionRow[] = [
     ['showWalkedTrail', 'Walked trail'],
     ['enable3dGestures', 'Two-finger rotate & 3D tilt'],
@@ -32,6 +40,23 @@ const POI_ROWS: readonly OptionRow[] = [
     ['showEnemies', 'Enemies'],
     ['showEntryExits', 'Entrances & warps'],
     ['hideCompleted', 'Hide completed markers'],
+];
+
+/* MAP-194, MAP-195: a bar's switch, offered only where the game or pack has that bar */
+const barRows = (p: { hasHealthBars?: boolean; hasLevelBar?: boolean }): OptionRow[] => [
+    ...(p.hasHealthBars ? [HEALTH_BARS_ROW] : []),
+    ...(p.hasLevelBar ? [LEVEL_BAR_ROW] : []),
+];
+
+/* MAP-31, MAP-316: the switches for what the map draws on it, each offered only where it applies */
+const drawingRows = (p: {
+    hasPlaceNames: boolean;
+    hasFloorExits?: boolean;
+    hasNextMark?: boolean;
+}): OptionRow[] => [
+    ...(p.hasPlaceNames ? [AREA_NAMES_ROW] : []),
+    ...(p.hasFloorExits ? [FLOOR_EXITS_ROW] : []),
+    ...(p.hasNextMark ? [NEXT_MARK_ROW] : []),
 ];
 
 /** MAP-29, MAP-33: a list of map cells' switch: "Areas not explored", the list named when several. */
@@ -98,7 +123,13 @@ function OptionRows(props: {
                 key={key}
                 label={label}
                 on={checked}
-                onToggle={() => props.onChange({ ...options, [key]: !checked })}
+                onToggle={() =>
+                    props.onChange({
+                        ...options,
+                        [key]: !checked,
+                        ...(key === 'showLevelBar' ? { levelBarChosen: true } : {}),
+                    })
+                }
             />
         );
     });
@@ -117,18 +148,38 @@ function OptionGroup(props: { heading: ReactNode; children: ReactNode }) {
     );
 }
 
-/**
- * How the map is drawn ("Map view": the drawn picture, area names, areas not explored, the
- * trail, grouping, gestures), then which pins show ("POIs"); also resets the pins marked done by
- * hand. A switch shows only where the map has what it turns (MAP-33).
- */
-export function MapOptionsPopover(props: {
+/** The mode picker: Render, Outline and Hybrid, the one on ticked (MAP-211). */
+function MapModeRows(props: {
+    modes: readonly MapMode[];
     options: MapOptions;
     onChange: (next: MapOptions) => void;
-    /** The illustrated 3D render is only offered when this device has local map renders. */
-    hasLocalMaps: boolean;
+}) {
+    const shown = modeShown(props.modes, props.options.mapMode);
+    return props.modes.map(mode => (
+        <OptionSwitch
+            key={mode}
+            label={MAP_MODE_LABEL[mode]}
+            on={shown === mode}
+            onToggle={() => props.onChange(withMapMode(props.options, mode))}
+        />
+    ));
+}
+
+interface MapOptionsPopoverProps {
+    options: MapOptions;
+    onChange: (next: MapOptions) => void;
+    /** the modes the shown floor has (MAP-211, MAP-218): none or one, and the row isn't offered */
+    modes: readonly MapMode[];
     /** whether the shown floor names its places (MAP-31): "Area names" turns them */
     hasPlaceNames: boolean;
+    /** whether a live enemy carries health (MAP-194): "Health bars" turns its bars */
+    hasHealthBars?: boolean;
+    /** whether the pack names level progress (MAP-195): "Level bar" turns it */
+    hasLevelBar?: boolean;
+    /** whether the place has more than one floor (MAP-316): "Ways to other floors" turns their tags */
+    hasFloorExits?: boolean;
+    /** whether the pack has a walkthrough, whose NEXT the map can mark (MAP-394): "Mark where Next is" */
+    hasNextMark?: boolean;
     markedPinCount: number;
     onResetMarkedPins: () => void;
     onClose: () => void;
@@ -138,12 +189,16 @@ export function MapOptionsPopover(props: {
     /** each list whose rows are map cells, and whether its switch is on (MAP-29) */
     cellLists: ReadonlyArray<{ id: string; title: string; shown: boolean }>;
     onToggleCellList: (id: string, shown: boolean) => void;
-}) {
+}
+
+/**
+ * How the map is drawn ("Map view": Render, Outline or Hybrid, area names, areas not explored, the
+ * trail, grouping, gestures), then which pins show ("POIs"); also resets the pins marked done by
+ * hand. A switch shows only where the map has what it turns (MAP-33).
+ */
+export function MapOptionsPopover(props: MapOptionsPopoverProps) {
     const { options, onChange } = props;
-    const drawing: OptionRow[] = [
-        ...(props.hasLocalMaps ? [DRAWN_MAP_ROW] : []),
-        ...(props.hasPlaceNames ? [AREA_NAMES_ROW] : []),
-    ];
+    const drawing = drawingRows(props);
     return (
         <div className="panel-config-pop" onClick={e => e.stopPropagation()}>
             <div className="pop-title">
@@ -158,6 +213,9 @@ export function MapOptionsPopover(props: {
                 </button>
             </div>
             <OptionGroup heading="Map view">
+                {props.modes.length > 1 && (
+                    <MapModeRows modes={props.modes} options={options} onChange={onChange} />
+                )}
                 <OptionRows rows={drawing} options={options} onChange={onChange} />
                 {props.cellLists.map(l => (
                     <OptionSwitch
@@ -168,6 +226,7 @@ export function MapOptionsPopover(props: {
                     />
                 ))}
                 <OptionRows rows={VIEW_ROWS} options={options} onChange={onChange} />
+                <OptionRows rows={barRows(props)} options={options} onChange={onChange} />
                 <PinGroupingSlider
                     belowZoom={options.groupPinsBelowZoom}
                     onChange={groupPinsBelowZoom => onChange({ ...options, groupPinsBelowZoom })}

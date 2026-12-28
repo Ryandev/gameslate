@@ -1,4 +1,5 @@
 import { GS3D_VERTEX_BYTES, parseMesh, type CellView } from '@gameslate/sdk';
+import { LIFT_GLSL } from './mesh-look.js';
 
 /*
  * Locally extracted 3D floor meshes (GS3D .bin + texture atlas .webp, never committed): loading with
@@ -200,11 +201,12 @@ void main() {
 }
 `;
 
-const FRAG_SHADER = `
+export const FRAG_SHADER = `
 precision highp float;
 
 uniform sampler2D u_atlas;
 uniform vec2 u_atlas_size;
+uniform float u_gamma;
 
 varying vec2 v_uv;
 varying vec4 v_tile;
@@ -232,7 +234,8 @@ void main() {
   vec4 texel = texture2D(u_atlas, px / u_atlas_size);
   float alpha = texel.a * v_color.a;
   if (alpha < 0.12) discard;
-  gl_FragColor = vec4(texel.rgb * v_color.rgb, alpha);
+  ${LIFT_GLSL}
+  gl_FragColor = vec4(lit, alpha);
 }
 `;
 

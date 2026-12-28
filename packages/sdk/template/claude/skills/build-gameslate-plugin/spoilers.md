@@ -13,8 +13,14 @@ Read before you name anything the player may not have met: missions, checklist r
   by an unmet `availableWhen` is counted among the hidden. Check it in a test with
   `getMissionReach`: a fresh save reaches the first mission, a mid-game save the one the player is
   on, and a mission ahead is `'ahead'`, not `'unknown'`.
+- **`availableWhen` isn't a filter: its holding counts as reaching the mission.** One mission per
+  player character, each with its own `availableWhen`, named Castlevania's hidden bosses at once, with
+  every unit test green. After any change to missions, look at pictures of an early save (2026-12-25).
+  To leave a quest out of the page without saying it is reached (a randomizer setting that
+  removes it), give it a `when` instead: unmet leaves it out, and it is no sign of reach
+  (MISSIONS-41, #642).
 - **Mark spoilers (sdk 0.6.0).** The player picks one spoiler level per game in the core
-  (design rule 11): "Only what I've found", "What's left, not what it is" (the default) or
+  (design rule 11): "Only what I've found", "Where to go next" (the default) or
   "Everything", and every page, the map and the chat draw by it. Found and reached things are
   always drawn. What the pack adds:
   - `revealWhen` on anything whose name alone gives the game away before the player meets it:
@@ -29,6 +35,9 @@ Read before you name anything the player may not have met: missions, checklist r
     player has been there. `contextRevealWhen` holds back what a chest holds apart from the pin.
     `storyLayer` on a pin, matched by a pin rule's `match.storyLayer` with `hiddenWhen` on the
     pack's live read of the layer, shows only the current layer's characters.
+  - **When a pack starts holding something back, the core demo's save must meet it,** or the core's
+    browser check finds nothing to look at. Say in the release which state the demo needs
+    (`tools/demo-session.mjs`, in the core).
   - **Always-shown text names places, not bosses or twists.** A chapter title, a step that
     isn't gated, a chip, a section note and a counter label are drawn at every level: "The
     temple in the volcano", never the boss inside it. A name that names a gated thing is held
@@ -112,3 +121,52 @@ Read before you name anything the player may not have met: missions, checklist r
   (gameslate-ps3 0.2.12, 2026-12-23).
 - **A name the game's own menu shows from the first minute is no spoiler:** check the menu in a
   fresh save before gating it (gameslate-ps3 0.2.12, 2026-12-23).
+- **"Area reached" can't rest on the area's name card:** it shows in one room, or never, so a player who
+  came in by another door had the area's quests held back. Test it on every shared save, and look for
+  what the game keeps of every way in; places worked out from the disc follow `data-licensing.md`
+  (gameslate-ps1, 2026-12-25).
+- **Gate a section's heading with the quests in it:** a quest held back by its title still showed
+  its name as the heading over an empty list (gameslate-shipofharkinian, 2026-12-26).
+- **Gate a grid's items, not the grid:** a layout with a `revealWhen` is drawn as a box with no heading. Give
+  the grid a heading that names no twist, and look at the picture before writing the test (2026-12-27).
+- **A chapter or step titled with a bare place name hides that place's exits** while it is held back:
+  "Dodongo's Cavern" became "Inside Dodongo's Cavern". Then build the registry again where the repo makes
+  it from the steps, or the map keeps the old names (gameslate-shipofharkinian, 2026-12-26).
+- **A gated title hides every text that contains it,** so never gate a bare word like "Woodfall" or
+  "Piece of Heart": name the quest instead ("Woodfall's fountain") (gameslate-shipofharkinian,
+  2026-12-26).
+- **A record can be set by the mode, not the player.** Boss Rush starts with every fight marked begun,
+  and a randomizer hands out a boss's remains, so both named bosses nobody had met. Test each reveal
+  on a file of every kind the game has, made by the decoder (2026-12-25).
+- **Test "Only what I've found" without the dungeon's map:** holding it counts every room as found, so
+  everything shows and the test proves nothing (gameslate-shipofharkinian, 2026-12-26).
+- **Next draws a step's picture at once.** A boss the step's title doesn't name gets a step of his own that
+  opens in his lair, under a new id: a Reveal pressed on the old step would show him early. Judge his
+  picture at the closed chapter's size, not the card's (2026-12-27).
+- **A step that's done only by arriving somewhere comes back:** read its words as somebody who has already
+  done it. "Turn the water the other way" undid the route the second time (Majora's Great Bay). Put the
+  condition first ("If the whirlpool still runs ..."), from which switches the game keeps.
+- **Tap "Show on map" at every step that keeps a name back.** It opens the pin's own place, whose map and
+  name can tell the scene. Give such a step its own `revealWhen` and a goal pin (MAP-421) on the last place the
+  player can see: it can mark any spot, so also the door out of the area they are in, without unmasking the
+  exit's own "?" (Castlevania's Gold Ring, 2026-12-27).
+- **A walkthrough step with no `revealWhen` is always named at the default level.** To keep one back until
+  it is Next or done, set its reveal to its own `done`: the app shows Next whatever the reveal says. Where
+  one flag opens many places at once (a second castle), test the default level with the flag just set and
+  list what it names (2026-12-26).
+- **A boss's page opens when his fight starts, not when he is beaten:** the player wants it during the fight.
+  When you change what opens a name, change every row that carries it (pin, card, quest, Ref), and test with the
+  names the map build gives, not a list typed in the test (Blasphemous, 2026-12-27).
+- **A key or item held is no proof its giver was met:** some can be had another way. Open a person's name on
+  the meeting's own record (Demon's Souls, 2026-12-27).
+- **An item with a quest's name needs the quest's own reveal,** or the core keeps the quest's title a "?" until
+  the item is held. Test with `unseenNames` and no area visited; a bottle's "Water" or "Fairy" hides common
+  words the same way (The Wind Waker, 2026-12-27).
+- **"Been there" names an enemy only if it was there for the player then.** Compare a place's lists by age or time
+  before a visit counts as a meeting: a child was told of Big Poes, and ten more kinds (2026-12-27).
+- **Text that is the same on every save says nothing relative to the player.** "Later places" is false for one
+  standing in one of them; "other places" is true (2026-12-27).
+- **A set an older launch wrapper doesn't send is "unknown", and the Map draws unknown ground as explored.**
+  Send a "was read" flag and hide the floor on it (`revealWhen`), or an update shows the whole world (2026-12-27).
+- **Ids reach the page.** Give cells and goal pins ids that name nothing, and that don't move when a step is put
+  before them (a short hash, not a position): a Reveal is kept by id, so a moved one uncovers another place.

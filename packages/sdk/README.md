@@ -95,8 +95,250 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` to `0.32.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
+`0.5.x` to `0.52.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+
+- **0.52.0** (MAP-553 to MAP-557, #832): a pin of kind `exit` may carry `backTo: 'came-from'`, for the
+  exit of a place shared by several doors (a shop, a fairy fountain, a grotto) that the game only
+  knows from where the player came in. It names no place (no `opensPlace`, no `area`). On a place
+  the player opened by tapping an exit, a tap on it opens the place just left and it lights on
+  arrival; reached any other way (following the player, the Whole map, the place list) it opens its
+  card. The core never reads the exit's label. An older core ignores the field and opens the card,
+  so a plugin using it requires the sdk that holds it.
+- **0.52.0** (LICENCE-05): `gameslate-plugin build` copies the plugin repository's `LICENSE` into the
+  plugin, beside `THIRD_PARTY_NOTICES.md`. GameSlate itself is now under the GNU GPL, version 3 or
+  later; this package and its template stay MIT, and a plugin may carry any licence
+  (`PLUGIN-EXCEPTION.md` in GameSlate's repository). The template's rules, review lens and skill say
+  so, and that a plugin has the licence in its own `LICENSE`. The credit of the traced N64 pad now stays in a
+  plugin's bundle, and the package carries `THIRD_PARTY_NOTICES.md`, which it names.
+- **0.51.0** (MAP-544 to MAP-551, #829): a map layer may carry `camera`, twelve numbers (a 3x4 matrix,
+  row by row), the camera its picture was painted from: `[pu, pv, w] = camera * [x, y, z, 1]`,
+  `u = pu / w`, `v = pv / w` in the floor's viewBox units. The core places anything on that floor
+  by it instead of by `affine`; `affine`, `headingSign` and `headingOffsetDeg` still give the
+  facing in the game's units, and state, pins and notes stay in those units. A place behind the
+  camera (`w <= 0`) is not drawn, tilt and rotation are off on the floor, and a tap that meets no
+  plane in front of the camera drops no note. `worldToMapPoint` may answer `behindCamera`, and
+  `findMapPointToWorld` answers nothing where a tap misses. A layer without `camera` is placed as
+  before. An older core ignores the field and draws the floor by `affine`, so a plugin using it
+  requires the sdk that holds it.
+- **0.50.0** (PADREF-97, #819): a `sequence` step may be `c-up`, `c-down`, `c-left` or `c-right`: the N64's
+  C buttons, drawn as the arrow of that way and named "C-Up", "C-Down", "C-Left", "C-Right" (a
+  screen reader, the hover title). A pad row's `sequence` accepts them (`SEQUENCE_WORDS`); a
+  Reference entry's `sequence` already took any word. `up`, `down`, `left` and `right` stay the
+  D-pad's. They are no `withDirection`. In a Reference entry's or a moves
+  page's `sequence` an older core prints the words as text; in a pad row's `sequence` it refuses the
+  pack (the schemas are strict). Either way a plugin using them sets `minSdk` to the version that
+  holds them.
+- **0.49.0** (MAP-490 to MAP-506, #794): a Whole map for games of many places. A pin may carry
+  `opensPlace` (a location id: its card offers "Open map" for a place the plugin has a map for, and
+  `placeToOpen` says which). A game manifest may carry `sharedLayers`, floors declared once and
+  offered in every place with a map or in the `places` listed (`placeLayers` gives a place's floors:
+  its own, then the shared ones), and a floor may carry `viewBox`, its own canvas shape
+  (`layerViewBox`). `placePinMarked` says Next marks the pin that opens its place. A place id that
+  is no place of the game, an empty or unknown `places`, and a shared floor clashing with a place's
+  floor fail when the manifest is read (`placeLinkProblems`). All optional; a plugin that uses one
+  sets `minSdk` to the version that has it: an older core drops the field and draws as before.
+  A pin may also carry `standsFor` (more location ids it speaks for: Next or the player in a
+  dungeon or house with no pin of its own marks the pin of the place that holds it; `pinStandsOn`
+  says it, and `placePinMarked` asks `reached` of Next's place and of the pin's own `opensPlace`). Each id must be a
+  place of the game, and a place named by two pins of one floor is refused.
+  Asset code may return `{ kind: 'sharedLayers', id, layers }` to build the shared floors from the
+  player's own files (MAP-507): the core writes them to the game's local `manifest.json`, checks
+  their floorplans are built (MAP-21), keeps them with an up-to-date asset, and merges them over
+  the manifest's `sharedLayers` by id when the app reads them (MAP-508).
+- **0.49.0** (MISSIONS-59 to MISSIONS-62): a mission may carry `shows`, one or two of
+  `{ actor: '<actor id>' }`, `{ item: '<item id>' }` or `{ icon: '<icon id>' }`, as a walkthrough
+  step does: the small picture at the head of its row in Missions. With none, a row whose `pins`
+  name a place has the piece of that map, where the Map itself would hide nothing at the player's level
+  (never on a floor with `exploredWhen` or `secretWhen` below "Everything": give those quests `shows`), and so does a timeline entry with a time. Show nobody and
+  nothing the mission's own words don't tell of: the core holds back an unseen item they don't
+  name, but can't tell who an actor or an icon is. An item must be in the catalogue. A plugin using
+  it requires the sdk that holds it.
+- **0.48.0** (ITEMS-99, #786): a counter's `format` may be `playtime`: whole milliseconds of time played,
+  shown without them (42s, 8m 31s, 2h 24m 58s) on the card, the counter row and in chip text.
+  `duration` is unchanged and keeps its milliseconds for race times. `formatPlaytime` is exported
+  beside `formatDuration`. The format list is a strict enum: a plugin using `playtime` needs this sdk,
+  an older core refuses the file and the pack, so a plugin using it declares `minSdk` as this release's
+  number or newer.
+- **0.47.0** (QUEST-100, QUEST-101, ITEMS-93 to ITEMS-95, #766): two optional fields. An actor note's drop may
+  name `itemId` (a catalogue item id), and an `itemGuide` entry may carry `droppedBy`, a sentence. An
+  item's card then draws a labelled "Dropped by" line naming the enemies whose notes drop it (their
+  names are on the player's disc, so a pack can't commit them), the `droppedBy` sentence while none can
+  be named. Both schemas are strict: a plugin using either field needs this sdk, an older core refuses
+  the file and the pack, so a plugin using either declares `minSdk` 0.47.0 or newer. `droppedBy` is
+  at most 200 characters. Nothing of it goes to the chat or off the PC.
+- **0.46.0** (SETTINGS-173, SHELL-58, #741): a plugin's "May read" line for a program named `*.exe`
+  ends "when you start it, and GameSlate asks" on a Windows PC only (a game is found running
+  there), "when it runs in an emulator" for an emulator's game there, and "when you launch it
+  through GameSlate" on any other PC: `PermissionContext` gains an optional `windows()`, which the
+  daemon fills from the PC's own system. `GET /api/network` gains an optional `windowsGames`
+  (whether the core lists a Windows game). Words and one optional field: no key or contract
+  changes, so nothing asks again.
+- **0.46.0** (MISSIONS-55 to MISSIONS-58, ITEMS-91, #744): a mission, a timeline entry and an item
+  guide or Ref entry may carry `pins`, where the next part is: `{ when?, pinId, locationId }` tried
+  in order, the first whose `when` is met gets the "Show on map" button. One with no `when` ends the
+  list and shows only when every `when` before it reads unmet, not when one is unread. A mission's or timeline
+  entry's goes with the row done; an entry's `pins` takes the place of `pinId`. New
+  `catalogueRowPins` and `rowPinProblems(rows, places)` let a pack's test check the pins against the
+  maps it builds; `findRowPin` and `findEntryPin` say which pin shows. An older core refuses a
+  mission or guide entry with `pins`, so a plugin using them declares `minSdk` for this version; it
+  drops a timeline entry's without a word. A timeline entry's `when` over 1,000 characters, or one
+  holding a `{ ref }`, fails the whole views parse, not that entry alone: let the pack's code pick
+  the pin and send that one with no `when`.
+- **0.45.0** (WINGAME-13, #719): the reading-now list (`how`) may say "program's memory", for a PC game
+  GameSlate reads on Windows through the program's own memory, besides "launch wrapper", "emulator's
+  memory" and "through RetroArch's network commands".
+- **0.45.0** (SUPPORT-28, #729): the support list's `map.render` is labelled "Picture of the rooms"
+  (it was "Map drawn", which read as "not yet" for a game with an outline map); READMEs say it after
+  the next `support --write`.
+- **0.45.0** (SUPPORT-26, #729): `gameslate-plugin move-support` no longer refuses a game whose README
+  says `items: partial`: it writes the partial with an empty note and lists it as to be filled in
+  (`MoveSupportResult.toFill`); the `support` check still refuses the record until the note is written.
+- **0.45.0** (SUPPORT-27, #729): the `support` check refuses a file name, a spec id or a working word
+  (`headless`, `fixture`, `vitest`, `harness`) in a feature's `note`, its `seen` or a
+  `notInGameReasons` entry, since players read them on the website, and says which it found.
+- **0.45.0** (SUPPORT-29, #729): the support list's `missions.timeline` is labelled "Timeline or best
+  results", so it fits a game's timeline and a list of best results per level alike.
+- **0.45.0** (MISSIONS-43, MISSIONS-51, #731): a walkthrough step and a timeline entry may carry
+  `shows`, one or two of `{ actor: '<actor id>' }`, `{ item: '<item id>' }` or
+  `{ icon: '<icon id>' }`, the pictures drawn in front of the step's place on Missions' Next card,
+  picture cards and trail, and beside a timeline entry's time (an entry with a time only); a step's
+  item must be in the catalogue. A plugin using it requires the sdk that holds it.
+- **0.44.0** (SUPPORT-01 to SUPPORT-25, #427): a game's support record can be a file,
+  `plugin/<game>/support.json`, in place of the YAML at the top of its README. Its
+  `features` holds the sdk's 66 ids (`FEATURE_LIST`), each required and each `yes`, `partial`, `no`
+  or `na` (a score leaves `na` out, and the record's `notInGameReasons` says why, by id: a missing
+  reason is refused). A `partial` has a `note`; a `yes` on an id no pack can show has a `seen`;
+  `map.notes` and `map.follow` are the app's and filled in as `yes`. `supportGroups(file)` lists
+  every id by group for the popup, with each group counted. The stars are worked
+  out from the features, never typed in: `supportStars(file)` returns the stars, the percent, the
+  features not yet `yes` by name and what is not in the game with its reason, and
+  `supportStarsText` is the popup's words (Map 50, Items 15, Missions 15, Manual 15, Chat 5; 5 stars
+  only with a `playthrough: { date }` on record, else 4.5; the weights and cut-offs are constants
+  in `support-stars.ts`). The README's generated block carries the stars line. It adds what was tested (version, system, what it runs in, how, by `human` or `AI`), the name
+  to show, official links (https only, never a game or archive file) and an empty `pictures` field.
+  `gameslate-plugin support` reads the file when there is one, else the README's YAML, says which
+  it read, and keeps the README's generated block in step. `gameslate-plugin move-support
+  <gamesDir>` moves a plugin's READMEs over, and a new plugin starts with the file. Exports
+  `SupportFileSchema`, `parseSupportFile`, `supportScore`, `moveSupportToFiles` and the block
+  helpers; a plugin using the file requires this version, since an older `support` command would
+  find no YAML.
+- **0.44.0** (QUEST-98, QUEST-99, #523): a catalogue actor-filter choice may carry `locationIds`, a list
+  of several of the state's `locationId`s, in place of the one `locationId` (a boss room and the
+  floors around it). A choice that names both, or an empty list, is refused. A filter that
+  `startsOnHere` is valid when any choice names either, and its list opens on the choice that holds
+  the player's place.
+- **0.44.0** (MAP-453, #584): new export `strokesAtEveryHeight(drawing)` lists the indexes of the layers
+  of a floorplan drawing with `heights` that Hybrid would draw at every height: a stroked layer that
+  is not marked `ground` or `walls`, has paths, is no cell-areas layer, and is in an ink the app does
+  not keep for fills. It lists nothing for a drawing with no `heights`; a plugin tests that it
+  returns none, so a temple's outline does not show every storey's edges at once.
+- **0.44.0** (SETTINGS-147, #707): `minSdkProblemOfRaw` reads a manifest's `minSdk` before its schema is parsed, and `readPluginManifest` and the core's install use it, so a plugin made for a newer GameSlate is refused with "This plugin needs a newer GameSlate" and not a schema error from a shape the older core can't read. `minSdkProblem`'s sentence is now that one.
+- **0.44.0** (SETTINGS-147, #707): a plugin version's parts are at most 9 digits each (`PluginVersionSchema`, and the plain version `minSdk` is read as before the schema), so a long number is no version and cannot reach the compare or a refusal sentence. A pack check refusing a longer version is not a `minSdk` matter.
+- **0.44.0** (SETTINGS-151 to SETTINGS-154, #708): a game in a plugin's manifest may carry `mapsSince`, the first plugin version whose built maps and pictures for that game come out as the installed ones do (`MAPS_SINCE_SDK`, 0.44.0: a plugin using it declares `minSdk` 0.44.0 or later, since an older core's strict schema refuses the key; its value is a plain `major.minor.patch` not later than the plugin's own version). The core asks to rebuild a game's maps only when they were built by an earlier plugin version than `mapsSince`, or by other asset code where the game has none; a release that changes only a game's text, or another game's maps, no longer asks. Raise it only in a release whose asset code changes that game's maps (`yarn release-plugins --maps <id>/<game>=changed|same` sets it).
+- **0.44.0** (MAP-457, #626): a live enemy, a live NPC or a landmark may carry `notes`, a key of the
+  pack's actor notes file, so two kinds that share a name (two Axe Knights) each draw their own
+  entry, card and token picture; without it the card uses its label's key as before, `notes` on a
+  kind that is not an enemy or NPC is ignored, and it shows only where the pin itself shows. A
+  plugin using it requires the sdk that holds it.
+- **0.43.0** (QUEST-97, #642): two item guide entries may name one item when every one of them has a
+  `when`; the slot's detail takes the first whose `when` holds. The pack check still refuses two
+  for one item when any of them has no `when`.
+- **0.43.0** (MISSIONS-41, #642): a mission may carry a `when`, as a Ref entry does: unmet leaves
+  the quest off the Missions page, met or unknown draws it, and unlike `availableWhen` it is no
+  sign the player has reached the quest. A `when` naming something undeclared is reported.
+- **0.43.0** (MAP-439 to MAP-443, #695): the web now draws a registry pin's `goal` (the field is read since sdk 0.42.0, which draws every goal pin at once): the Whole map shows a goal pin only while Next is that goal (or always, for `always: true`) and marks it with the Next ring and label, nothing is filtered out of the registry's pins, and the new `knownGoalPins(walkthrough)` lists the goal pins a walkthrough names for a pack to check its pins against (`goalPinProblems`); a plugin whose pins carry `goal` declares `minSdk` 0.43.0 or later, the first core that draws them only while Next names them.
+- **0.43.0** (ITEMS-85, #619): a checklist entry takes an optional `opens: { checklist: <set id> }`, as a counter does: its row leads to that list. `gameslate-plugin validate` and the pack contract refuse an `opens` naming no set. A plugin using it declares the `minSdk` of the release that carries it: an older core's strict schema refuses all of the plugin's packs.
+- **0.43.0** (REFMAN-01, REFMAN-21): a manual takes up to 16 sections (12 before), and its `logo` is
+  no longer drawn in the bar of pages. No pack changes.
+- **0.43.0** (PADREF-11): the N64 pad has the real shell's outline, and its buttons sit where the
+  shell's do, traced from LambBrainz's scan (thingiverse.com/thing:5859650, Creative Commons
+  Attribution). No id or type changed.
+- **0.43.0** (PADREF-76, PADREF-78): the PlayStation pad's Start and Select are level with Square and
+  closer together, and the letters on L1 and R1 are centred as those on L2 and R2 are. No pack
+  changes.
+- **0.42.0** (TEMPLATE-17, #225): the plugin template gets the core's nightly dependency audit: `.github/workflows/audit.yml` (opens, updates and closes an issue per failing advisory), `tools/audit-issues.mjs` and `tools/audit-sync.mjs`, and the Audit badge in its README. An existing plugin repo copies the three tools and the workflow by hand (`yarn plugins:claude` lists them); no `minSdk` needed.
+- **0.42.0** (TEMPLATE-16, #306): the plugin template has a test that fails on a tracked picture, sound, archive, ROM or PDF found by its first bytes, whatever its name: `tools/tracked-binaries.mjs` (and its `.d.mts`) and `plugin/tracked-binaries.test.ts` are the core's, copied byte for byte by `yarn plugins:claude`; copy them by hand into an existing plugin repo. What the repo may track is its own `tools/tracked-binaries.allow.json` (`{ "allowed": [{ "path": "<pattern>", "why": "<reason>" }] }`), which the sync never overwrites; no file means none allowed, and an entry matching no file fails the test. No `minSdk` needed.
+- **0.42.0** (MAP-420 to MAP-425, #635): a registry pin may say which walkthrough goal it stands for, `goal: { locationId, pinId }`, and `goalPinVisible` / `goalPinProblems` (`map/goal-pins.ts`) say when such a pin is drawn (only while Next is that goal) and list a `goal` that names no known goal pin. The caller passes `null` whenever Next shows nothing (no walkthrough, a shuffled or unknown run, every step done, or the level or spoiler level holding the step back), so a goal pin never shows where a held-back goal is. A plugin using `goal` declares `minSdk` 0.42.0: an older core drops the field. The Map's drawing of it is a core follow-up.
+- **0.42.0** (REFMAN-10, #540): an `onScreen` callout of the Ref manual may leave out `at`: it is listed under the picture with no number. A pack that does so sets `minSdk` to the version that ships this (an older core refuses it); a pack that gives every callout an `at` is unchanged.
+- **0.42.0** (REFMAN-46, #540): a manual section takes `revealWhen`, a condition beside `when`: until it holds the section is left out of the bar and drawn nowhere, unless the spoiler level shows everything; unknown counts as unmet. `manualSectionRevealed` says which. A pack that uses it sets `minSdk` to the version that ships this (an older core refuses the key).
+- **0.42.0** (REFMAN-39, #540): the catalogue check refuses a manual that leaves a Reference section, or the actor list, on no page (`manualReachProblems`, run by `checkCatalogue`), so Ref as a manual cannot lose text. A pack with a manual names every section by a manual section's `ref` (or a story's `soFar`), or drops the section; no `minSdk` change.
+- **0.42.0** (REFMAN-47, #540): the pack check reads a manual section's own `when` and `revealWhen` like any other condition: an unknown item or counter in either is a problem naming the section and the key (`conditionSites`).
+- **0.42.0** (REMOTE-29, #668): the plugin template's `tools/remote-check.mjs` (and its `.d.mts` and `plugin/remote-check.test.ts`) is the core's again: a remote check the PC stopped for printing nothing fails as "stopped: no output … run it again", not as a failing check. An existing plugin repo copies the three files by hand; no `minSdk` needed.
+- **0.42.0** (MAP-427, MAP-428, #690): a registry pin's `goal` takes an optional `always: true`: such a pin is drawn by the normal rules and only marked while Next is that goal. `goalPinVisible` is true for it whatever Next is, and the new `goalPinMarked(pin, next)` says when it is the mark of the goal Next names (a goal, a Next that names one, both ids equal; `null` marks nothing). The mark is the spoiler-sensitive part, since an `always` pin is always drawn: the caller of `goalPinVisible` and `goalPinMarked` passes `null` whenever Next shows nothing (MAP-425). `goalPinVisible`, `goalPinMarked`, `goalPinProblems` and their types are now exported from the sdk entry. A plugin using `always` declares `minSdk` 0.42.0, as for `goal`.
+- **0.41.0** (SETTINGS-142..146, FILES-31, #341): `~/.local/share/soh`, where Ship of Harkinian 9.3's AppImage keeps a new install's files, is a game folder a manifest may offer (that folder and its named subfolders alone: nothing else under `~/.local/share`, no hidden folder below it; never-readable places and links still judged where they lead). A plugin offering it requires `@gameslate/sdk` ^0.41.0 (an older core refuses the manifest); it should list the files it reads by name in `files` (`*.o2r`, `*.otr`, `shipofharkinian.json`, `mods/*.o2r`) rather than the type `.json`. The player is asked again on the update that adds the folder.
+- **0.41.0** (REMOTE-01, #573): the plugin template's `plugin/remote-check.test.ts` is the core's again: it also holds when a git hook's `GIT_DIR`, `GIT_INDEX_FILE` and `GIT_WORK_TREE` name another repo. An existing plugin repo copies the one test by hand; no `minSdk` needed.
+- **0.40.0** (ITEMS-81, #655): a `slotGrid` layout may say `count: false`: its heading shows no "2/2" total, for a grid of what is in hand ("Carrying now") rather than a set to fill. A plugin using it needs `minSdk` 0.40.0.
+- **0.39.1** (PADREF-76 to PADREF-79, #540): the PlayStation pad's Start and Select sit in the middle of the pad's centre band, its L2 and R2 are centred on L1 and R1, and every pad's D-pad cross has rounded outer corners. Drawing data only.
+- **0.39.1** (ITEMS-80, MAP-367, #610): `progressCountProblems` now covers a counter with
+  `role: 'keys'` (health, magic and armor stay passed over); `gameslate-plugin validate` makes the
+  warning a problem once `PROGRESS_COUNTS_REFUSED` is switched on (off for now); new
+  `navReturnProblems(graphs, oneWay?)` lists a way to another floor with no way back, a `drop`
+  excepted, a real one-way door named in `oneWay` with why.
+- **0.39.1** (OVERLAP-12, #633): `gameslate-plugin overlap` names every file it cannot read (missing, a directory, no permission) one line each and exits 2 before checking any, in place of a stack trace.
+- **0.39.1** (REMOTE-24 to REMOTE-27, #632): the plugin template's remote check keeps a lease on its run, so
+  a laptop that vanishes frees its slot on the checking PC after about 90 seconds and says why.
+- **0.39.0** (MAP-340, MAP-341, #604): a walk link may name the map `cell` its near side is in, as a
+  pin does; the Map side of it follows. Optional: walk
+  data without it reads as before. New exports `cellWithheld` and `navLinkCellProblems(gameId, graphs,
+  layers)`, which a plugin's extractor test asks whether a link names a cell its floor's `exploredWhen`
+  doesn't. A plugin naming a cell on a link requires `@gameslate/sdk` ^0.39.0, since an older core strips it.
+- **0.39.0** (PADREF-66, PADREF-67, #540): a pad row's `withDirection` also goes on a row whose `buttons` hold the D-pad (a move that presses the D-pad by itself, Castlevania's Duck), not only on one whose `with` does. A pack that uses it sets `minSdk` to `0.39.0`: an older core refuses the row.
+- **0.39.0** (PADREF-75): the PS pad's L2 and R2 and the Xbox pad's LT and RT run their sides down under L1 and R1 (LB and RB), which cover them, so the picture shows their side curves and top with no loose corner. Their outline paths changed; a pack's `buttons` ids did not.
+- **0.39.0** (MISSIONS-37, #568): `findNextStep` also returns `passedOver`, the steps with no done condition between the furthest step done and the next step. Additive: which step is next is unchanged; no `minSdk` needed.
+- **0.39.0** (FILES-27 to FILES-29, #551): a `files` pattern with `*` as its folder part
+  (`*/*.gdi`) now reaches folders named for a release, with spaces, brackets, apostrophes,
+  commas, `&`, `!` and `+` ("Sonic Adventure (USA)"), as well as plain ones. `.`-hidden folders,
+  links, control, bidi and zero-width characters and Windows device names stay out, and the
+  names a manifest may write are as strict as before. A player who accepted such a pattern
+  earlier is asked again, since it reaches more. A plugin needs nothing changed, but one that relies on
+  the wider reach (a disc folder with a space in its name) sets `minSdk` to `0.39.0`: an older
+  core reaches only plain names and would leave that folder out. A plugin that
+  worked round it by listing the folder's own name can drop that.
+- **0.39.0** (OUTLIM-01, OUTLIM-02, #539): a map build past the 256 MB output limit fails naming the
+  asset, the bytes it had written and the limit, and the sandbox is switched off even if the asset
+  caught the refusal. `AssetSandbox` takes an optional `maxOutputBytes`.
+- **0.39.0** (REMOTE-17): the plugin template's `tools/remote-check.mjs` (and its `.d.mts` and test) is the
+  core's again, and the template gains `tools/remote-check-watch.mjs` (+ `.d.mts`, test): stopping a
+  `check-and-commit --remote` stops its run on the PC. An existing plugin repo copies the four tool files
+  and the two tests by hand; no `minSdk` needed.
+- **0.38.0** (PADREF-53 to PADREF-55, #540): a pad row takes `withDirection`, the way a held D-pad is
+  held (`up`, `down`, `left`, `right`, `forward`, `back` and the diagonals), and a `PadUse` carries
+  it. A pack that uses it sets `minSdk` to `0.38.0`: the row schema is strict.
+- **0.38.0** (TEMPLATE-15): `@gameslate/sdk/testing` exports `playAsNext`, the walk that plays a
+  pack's walkthrough as the Next step and lists each held-back name a step's title gives away, for a
+  plugin's own tests (the template's next-step test uses it). Never import it from `live.ts`. A new
+  entry; a plugin whose tests import it needs this sdk version in its devDependency.
+- **0.38.0** (ITEMS-78, #565): `formatDuration`, and so a `duration` counter's card, row and chip text,
+  shows an hour or more as `7h 29m 03s` (no milliseconds), not `449'03"200`; under an hour keeps
+  `1'23"456`. A display change plugins will notice; no `minSdk` needed.
+- **0.38.0** (TEMPLATE-13): the plugin template's `lint:caps` also lints new files git doesn't ignore.
+- **0.38.0** (TEMPLATE-14): the plugin template ships a `vitest.config.ts` with 30 s test and hook timeouts.
+- **0.37.0** (REFMAN-01 to REFMAN-18, #540): a catalogue may carry `manual`: the sections of Ref as a
+  game manual, in order, each a layout kind the core draws (`story`, `people`, `controls`,
+  `onScreen` (a picture and callouts placed by `at`), `items`, `moves`, `bestiary`, `obstacles`), a `logo` that opens the story, and
+  `totals: 'found' | 'ofAll'`; a Reference entry takes `area` (all a nudge says of a held-back
+  entry). A catalogue without `manual` is unchanged. **A pack that uses
+  `manual` or `area` sets `minSdk` to `0.37.0`** (the schemas are strict, an older core
+  refuses the whole pack).
+- **0.37.0** (PADREF-33 to PADREF-38, #540): a pad row takes `needs` (1 to 6 item ids, all of them),
+  `revealWhen` (the row is withheld until it holds), `also` (1 to 4 plain needs, always shown) and
+  `sequence` (the motion before the press: `a`, `up`, `down`, `left`, `right`, `forward`, `back`,
+  `up-forward`, `down-forward`, `up-back`, `down-back`; another word is refused for a row), and
+  `when` takes "pressed again". `padUses` takes an optional view of each row; a `PadUse` carries
+  `needs`, `also` and `sequence`; a row with `needs` or `also` is never a button's plain use.
+  **A pack that uses any of them sets `minSdk` to `0.37.0`**: the schemas are
+  strict, so an older core refuses the whole pack.
+- **0.37.0** (MISSIONS-36, #565): a Walkthrough chapter takes an optional `optional: true`. `findNextStep`
+  passes over such a chapter while any other chapter has a step to do, and falls back to it only then.
+  The chapter stays where it sits in the list. **A plugin that uses `optional` sets `minSdk` to
+  `0.37.0`**: the schema is strict, so an older core refuses the whole pack.
+- **0.37.0** (SPOILERS-46, #565): a location (`locations.<id>`) takes an optional `reachedWhen`, a condition
+  saying the save has reached it. `reachedAreas(locations, state, ctx)` lists those it meets; the app counts them as
+  visited beside what the device has seen (SPOILERS-12), so an existing save on a new device names its
+  areas. Unmet or unknown adds nothing. **A plugin that uses `reachedWhen` sets `minSdk` to
+  `0.37.0`**: an older core drops the field and reads the area as unvisited.
 - **0.31.0** (MAP-99, #368): a map pin (`Landmark`) takes `cell`, the
   id of the map cell it is in (the same ids as `exploredWhen`). Where the layer hides that cell
   below spoiler level 3, the pin is not drawn, named (a link, the chat, a button) or counted until
@@ -155,6 +397,72 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
   `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
+- **0.36.0** (MAP-170 to MAP-173 and MAP-220, #412, in part): a map layer's `secretWhen` (a condition per cell
+  id) draws a cell as nothing, at every level but Everything, until its condition holds. Its
+  enemies and people are left out too (MAP-220). A secret cell belongs in no list of map cells
+  (the "Areas not explored" switch, MAP-29): the app does not check this, and would mark it. **Use it for the outline only for now**: a layer has one picture, shown
+  only inside the cells drawn, so a shut secret cell is a hole in it, and the picture cannot change
+  once the wall is broken until #412's second picture of the opened state exists.
+- **0.36.0** (MAP-230 to MAP-232, #501): a boss (`boss: true`) may be sent without `x`, `y` and
+  `z`, all three or none (many float or stand fixed, so the game holds no position): it gets its
+  named bar on the Map and no marker. Anything else, and every NPC, still needs all three.
+  **A pack that sends a boss with no position sets `minSdk` to `0.36.0`**: an older core refuses
+  the whole state, not only the boss. `EnemyActor`'s `x`, `y` and `z` are now possibly missing, so
+  code that reads them asks `isPlaced(actor)` first (exported, with the `PlacedActor` type it
+  narrows to); `NpcActor` still has them.
+- **0.37.0** (SPOILERS-45, #520): a map pin (`Landmark`) takes `holds`, a line held back apart
+  from its `context` (what a sealed chest holds, while the context says how a pair like "600 /
+  1000 A.D." works), and `holdsRevealWhen`; a pin rule takes `holdsRevealWhen` too. The line is
+  drawn on the card and given to the AI once the pin is found, its reveal holds or the player
+  reveals it. `findPinHoldsRevealWhen` reads the pin's own field, else the first matching rule's,
+  and `spoilerKey.pinHolds` is the key of its Reveal. **A plugin that sets any of them sets `minSdk`
+  to `0.37.0`**: the pin rule's schema is strict, so an older core refuses the pack.
+  A pin that is ticked done now says what it held: its card shows its context after "already
+  opened" (MAP-192).
+- **0.35.0** (QUEST-60 to QUEST-63, #490): a section of the catalogue's `reference` may name
+  `filters`, by the same schema and limits as the enemy list's, and each of its entries which
+  choices it is in (`filters: { kind: ['boss'] }`); the app draws the same chips and search box
+  above it. A slot section takes none. And a catalogue may name its `conditions` once and refer
+  to them ("Named conditions" below, #242). **A plugin that uses either sets `minSdk` to
+  `0.35.0`**: an older core refuses it.
+- **0.35.0** (MAP-191, #517): a live enemy or person that stands still reaches the app when its
+  `cell`, its `label` or its facing changes; before, a new `cell` alone did not.
+- **0.36.0** (PADREF-12 to 27, #537): a Ref entry's rows take optional `buttons`, `with` (the buttons held
+  meanwhile), `when` (a list of 1 to 3 of `ROW_WHEN_WORDS`) and `short`, and an entry or section takes `pad` (`n64`, `ps`, `xbox`,
+  `gamecube`, `dreamcast`). The five pads are core data (`PADS`, `PAD_IDS`: button ids, the
+  drawing, a route for each line, the label's side; no game id); `padSets`, `padUses`, `buttonSummary`
+  and `padTapTargets` join rows to buttons, count and pick the plain use, and say which buttons can be
+  tapped, by the entry's spoiler view. The pack check refuses a button its pad doesn't have, and a label that only names its button.
+  Without `pad` an entry draws as before.
+  **A plugin that uses `pad`, `buttons`, `with`, `when` or `short` sets `minSdk` to `0.36.0`**: the
+  schemas are strict, so an older core refuses the whole pack.
+- **0.34.0** (MAP-150 to MAP-153, #484): a live enemy or NPC takes `cell` (a cell id of a layer's
+  `exploredWhen`, as a pin's, MAP-99): at "Only what I've found" one in a cell not yet explored is
+  not drawn on the Map or named to the chat (an enemy the player has hurt still is).
+  `actorsInDrawnCells` and `stateWithDrawnActors` are the one rule. **A plugin that sets it requires
+  `@gameslate/sdk` ^0.34.0**: an older core drops `cell` and draws the actor.
+- **0.34.0** (ITEMS-64, ITEMS-74, #256): a checklist set (`collectibles`) may set
+  `namesSafe: true` when its names are no spoiler (a cup or planet list whose names Missions already
+  shows): its rows are named at every spoiler level, found or not, on the sheet and the map, and
+  `spoilerProblems` no longer counts them as gating a title that names one. A row's own `revealWhen`
+  is then ignored; a row still waits for an unvisited place heading its group. **A plugin that sets
+  `namesSafe` sets `minSdk` to `0.34.0`**: the catalogue schema is strict, so an older core refuses
+  the catalogue.
+- **0.34.0** (QUEST-40 to 46, #243): a Ref section or entry may carry a `when`
+  (a condition): drawn only while it holds, never changed by the spoiler setting (it says which
+  variant of a game an entry belongs to, not how safe it is). Unmet, it and its count are left out,
+  and a section left with no entry goes too; with no live state, or unknown, it is drawn.
+  `referenceNow(sections, state, ctx)` gives the sections as drawn. **A plugin that sets a Ref
+  `when` sets `minSdk` to `0.34.0`**: the schema is strict, so an older core refuses it.
+- **0.34.0** (MONO-23 to MONO-25, #502): `readUnityPlaces` says of each object that stands somewhere
+  whether it can be seen, as `seen`: `active` (its GameObject and every parent switched on), `renderer`
+  (`on`, `off`, or `none` for an object that isn't a renderer: ask for the renderer's address) and a
+  sprite's `alpha`. What can't be told is `unknown`, and all of it is on a core older than this
+  (no `minSdk` is needed for that).
+- **0.34.0** (MONO-18 to MONO-22, #502): where a Unity object stands, from Unity's own memory:
+  `readUnityPlaces(memory, found.native, objects)` takes components' managed addresses and says of
+  each `at` (x, y, z in the scene), `destroyed` or `unread`; for a Unity the core has no layout for, or
+  on a core older than this, it is `refused` (no `minSdk` is needed for that).
 - **0.33.0** (MAP-109 to MAP-114, #367): a heights file may name the cell of each triangle and
   wall (version 2: `encodeHeights({ triangles, walls, triangleCells, wallCells })`, cell ids as
   the drawing's `data-cell`; `decodeHeights` returns them as `cells`, `HEIGHTS_CELLS_MAX_BYTES` is
@@ -167,7 +475,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   enemies (`actorNotes.reference.filters`), and each entry of the notes file says which choices
   it is in (`filters`). **A plugin whose catalogue or notes file uses `levelProgress` or
   `filters` sets `minSdk` to `0.33.0`**: those schemas are strict, so an older core refuses
-  them. An older core drops `health` and `boss`. The app draws none of it yet (the web half of #458).
+  them. An older core drops `health` and `boss`.
 - **0.32.0** (OVERLAP-11, #423): `gameslate-plugin overlap` finds a verbatim copy of any length; a
   very long one used to overflow the stack.
 - **0.32.0** (MAP-62 to MAP-64, SPOILERS-39, #271): a pin category may set `stillAPlace: true`,
@@ -307,7 +615,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   (`AuthorityCheckSchema`, `authorityText`), `foldersError` and the disc status `cant-tell`.
 - **0.15.0**: an input location may list the files its asset code reads, `files`: patterns
   relative to the folder the player picks (`*.z64`, `shipofharkinian.json`, `mods/*.o2r`), one
-  folder level, `*` the only wildcard (and, whole, the folder part: `*/*.gdi` reaches each plainly-named folder inside, FILES-24..26) (`filePatternProblem`, `declaredFiles`, `declaresFile`;
+  folder level, `*` the only wildcard (and, whole, the folder part: `*/*.gdi` reaches each folder inside whose name FILES-27 allows (spaces and brackets too), FILES-24..29) (`filePatternProblem`, `declaredFiles`, `declaresFile`;
   FILES-01..03). A build hands the asset code only the files that match, never a hidden one;
   `subfolders` and `extensions` still say the same thing (`*.z64`, `mods/*.z64`) and can't be
   given beside `files`. A manifest using `files` must declare `minSdk: "0.15.0"`. Don't move a
@@ -823,4 +1131,25 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   - a plugin's sandbox refuses a build none of its sources verified, instead of using the first
     source.
 
-MIT licensed.
+## Named conditions
+
+A catalogue may carry a `conditions` table, and any condition in the catalogue may be
+`{ ref: '<name>' }`, so a gate repeated across a pack is written once (NAMEDCOND-01). The table and
+the `{ ref }` need sdk 0.35.0 (`minSdk`): an older core
+refuses every pack that has either, since it does not know the shape. A pack that uses neither parses
+and runs unchanged. The names are resolved once where a catalogue is loaded; a plugin's own test that
+runs `evaluate`, `collectReferences` or `unpairedUnprovenGates` over its catalogue passes it through
+`resolveNamedConditions` first. A `{ ref }` is refused in a map, navigation or actor-notes file.
+
+A table is also refused if a chain of names is deeper than 16, whatever order the names are used in,
+or if a name, or all the uses of names in the catalogue, write out to more than 1,000,000 nodes (each
+use counted; the NAMEDCOND-06 cap, well above the biggest pack known). It is a normal load failure.
+
+## Licence
+
+MIT, and so is the template `gameslate-plugin init` copies. GameSlate itself is under the GNU GPL,
+version 3 or later, with a permission for plugins
+([PLUGIN-EXCEPTION.md](https://github.com/Ryandev/gameslate/blob/main/PLUGIN-EXCEPTION.md)): your
+plugin may carry any licence you like, a closed one included. Put yours in the repo's `LICENSE`; the
+build copies it into the plugin, beside `THIRD_PARTY_LICENSES.txt`, which carries the notices of the
+sdk and the packages your bundle holds and must stay with it.

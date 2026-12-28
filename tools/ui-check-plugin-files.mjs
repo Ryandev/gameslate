@@ -1,14 +1,14 @@
 /*
  * FILES-06, 08, 11 in the running app (yarn ui:demo; tools/ui-check-demo.mjs): the plugin with
- * asset code for the demo's game lists the files it reads on its card, the folder in its own
+ * asset code for the demo's game lists the files it reads on its page, the folder in its own
  * element, under its "Build maps" switch. The demo's PC has accepted none (FILES-13), so turning
  * the switch off and on asks first: Cancel leaves it off; Allow sends the yes through the
- * daemon's route and turns it on, and the card then holds every grant accepted.
+ * daemon's route and turns it on, and the page then holds every grant accepted.
  */
 
 import path from 'node:path';
 import { closeRouted } from './close-routed.mjs';
-import { openSettings } from './ui-check-nav.mjs';
+import { openPluginPage } from './ui-check-nav.mjs';
 
 /* plugins checked over the run's games: a full run that checked none fails */
 let reached = 0;
@@ -72,18 +72,14 @@ export async function checkPluginFiles(browser, { game, port, expect, outDir }) 
         const fail = (ok, what) => expect(game, ok, `plugin files: ${what}`);
         fail(!plugin.files.accepted, 'the demo PC starts with its files already accepted');
         const offered = await offerAFolder(ctx, plugin.id, game, plugin.files.lines[0]?.folder);
-        await openSettings(page, 'Plugins');
-        const card = page.locator('.plugin-block', {
-            has: page.locator('.plugin-name', { hasText: plugin.name }),
-        });
-        await card.waitFor();
+        /* the plugin's own page, where its old card's controls now are (SETTINGS-310, 313) */
+        const card = await openPluginPage(page, plugin.name);
         await page.waitForTimeout(500);
-        if ((await card.getAttribute('open')) === null) await card.locator('> summary').click();
         const folders = await card.locator('.plugin-files-folder').allTextContents();
         /* FILES-06, FILES-11 */
         fail(
             folders.join('\n') === plugin.files.lines.map(l => l.folder).join('\n'),
-            `the card lists folders ${JSON.stringify(folders)}`,
+            `the page lists folders ${JSON.stringify(folders)}`,
         );
         await checkReview(card, { page, fail, folders, pluginId: plugin.id });
         await ctx.unroute(offered.match, offered.handle);

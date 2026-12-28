@@ -80,11 +80,17 @@ export type MapsCode = z.infer<typeof MapsCodeSchema>;
 
 /** Whether a game's maps are built on the PC (`local-assets/<id>/manifest.json`), by the cog or
  * by `extract-assets`, and by which asset code. Unknown when the daemon couldn't tell: never shown
- * as "not built". */
+ * as "not built". `lastBuildFailed` is the build record's own word that the last run failed, so it
+ * outlives the job status (SETTINGS-140); left out otherwise, and by older daemons. */
 export const MapsBuiltSchema = z.discriminatedUnion('state', [
     /** `at`: when the last whole build finished (ISO 8601) */
-    z.object({ state: z.literal('built'), at: z.string().datetime(), code: MapsCodeSchema }),
-    z.object({ state: z.literal('none') }),
+    z.object({
+        state: z.literal('built'),
+        at: z.string().datetime(),
+        code: MapsCodeSchema,
+        lastBuildFailed: z.literal(true).optional(),
+    }),
+    z.object({ state: z.literal('none'), lastBuildFailed: z.literal(true).optional() }),
     /** `code`: null when the build record can't be read */
     z.object({
         state: z.literal('unknown'),
@@ -107,7 +113,12 @@ export const ReadingEntrySchema = z.object({
     /** the matched build: its manifest name, else its id's first characters */
     build: plainText(CREDIT_NAME_MAX).nullable(),
     how: z
-        .enum(['launch wrapper', "emulator's memory", "through RetroArch's network commands"])
+        .enum([
+            'launch wrapper',
+            "emulator's memory",
+            "program's memory",
+            "through RetroArch's network commands",
+        ])
         .nullable(),
     plugin: z.object({ name: plainText(CREDIT_NAME_MAX), version: z.string() }).nullable(),
     /** ISO 8601 */
@@ -131,6 +142,22 @@ export const KnownPluginSchema = z.object({
 });
 export type KnownPlugin = z.infer<typeof KnownPluginSchema>;
 
+/** The PC's answer on whether to ask "Build the maps for <game>?" (FIRSTRUN-10 to 15): the page
+ * draws it and decides none of it. */
+export const BuildAskSchema = z.object({
+    /** the folder a build would use now: MAP-88's rule, one that holds the game's files; null
+     * when there is none */
+    folder: z.string().nullable(),
+    /** no folder was looked for in any place the PC would offer (FIRSTRUN-15) */
+    missing: z.boolean(),
+    /** the player said Not now (FIRSTRUN-12) */
+    declined: z.boolean(),
+    /** how the last run with this asset code ended, when it was cancelled or failed: the
+     * player's no, kept over a restart (MAP-81) */
+    ended: z.enum(['cancelled', 'failed']).nullable(),
+});
+export type BuildAsk = z.infer<typeof BuildAskSchema>;
+
 export const PluginViewSchema = z.object({
     id: z.string(),
     /* the manifest's rule: About shows it as a heading */
@@ -151,6 +178,10 @@ export const PluginViewSchema = z.object({
      * `shownCredits` keeps the rest when one fails */
     credits: z.preprocess(shownCredits, PluginCreditsSchema),
     features: z.object({ live: Feature, assets: Feature }),
+    /** whether the PC can read any of its games on Windows: one read inside an emulator, or a
+     * program the core lists there. False says "Not read on Windows yet" on a Windows PC
+     * (FIRSTRUN-32); absent from a PC that doesn't say, taken as unknown, never as false */
+    readsOnWindows: z.boolean().optional(),
     /** what it may read and fetch, in the core's words: the permission lines shown at install
      * (SETTINGS-72); each line's own text is the manifest's, shown as text */
     mayRead: z.array(plainText(300)),
@@ -182,7 +213,13 @@ export const PluginViewSchema = z.object({
             /** the folder the PC found this game running from, shown before anything is read
              * from it (GAMEDIR-07): `id` is what an answer names, `folder` how a screen says it */
             found: z.object({ id: z.string(), folder: z.string() }).nullable().optional(),
+            /** the files this game's maps are built from and the folders the manifest looks in,
+             * one line per folder (FILES-32); absent for a game that can't build maps */
+            lookedFor: z.array(FileLineSchema).optional(),
             maps: MapsBuiltSchema,
+            /** what the first-run build question needs, decided by the PC (FIRSTRUN-10 to 15):
+             * absent for a game that can't build maps */
+            build: BuildAskSchema.optional(),
         }),
     ),
 });
@@ -204,9 +241,16 @@ export const JobStatusSchema = z.object({
     current: z.string().optional(),
     /** the assets being built right now (several, across builder threads) */
     building: z.array(z.string()).optional(),
+    /** a build begun beside a running game: one thread, resting between parts (MAP-86, MAP-320) */
+    gentle: z.boolean().optional(),
+    /** a gentle build is between parts: `current` is dropped meanwhile (MAP-321) */
+    resting: z.boolean().optional(),
     notes: z.array(z.string()),
     failures: z.array(z.object({ label: z.string(), error: z.string() })),
     error: z.string().optional(),
+    /** maps from an earlier build stood when this one began (MAP-119): a failed build then says the
+     * maps shown are those, if it built none; absent for a daemon that doesn't say */
+    earlierMaps: z.boolean().optional(),
 });
 export type JobStatus = z.infer<typeof JobStatusSchema>;
 
@@ -243,6 +287,8 @@ export const PluginsResponseSchema = z.object({
     /** why no folder is offered for map builds to any plugin now (on Windows, until Windows has
      * said where the player's own files are: FILES-19), or null */
     foldersError: z.string().nullable(),
+    /** why every plugin switch reads off (plugins.json can't be used), or null (SETTINGS-177) */
+    switchesProblem: z.string().nullable(),
     /** what the player blocked that no loaded plugin offers now, so it can be allowed again; or
      * why the block file can't be used (SETTINGS-78, 79) */
     reading: z.array(ReadingEntrySchema),

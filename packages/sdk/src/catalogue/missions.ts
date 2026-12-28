@@ -1,15 +1,17 @@
 import { z } from 'zod';
 import { duplicates } from '../arrays.js';
 import { CatalogueIdSchema } from './id.js';
-import { ConditionSchema } from '../condition.js';
+import { PackConditionSchema } from '../condition.js';
 import { entryFactProblems, RewardSchema } from '../facts.js';
+import { StepShowSchema } from '../guide.js';
+import { rowPinOrderProblems, RowPinsSchema } from '../row-pins.js';
 
 /* A catalogue's missions (catalogue.ts re-exports them): split out to keep that file readable. */
 
 const Id = CatalogueIdSchema;
 
 export const MissionStepSchema = z
-    .object({ id: Id, label: z.string().min(1), done: ConditionSchema })
+    .object({ id: Id, label: z.string().min(1), done: PackConditionSchema })
     .strict();
 
 export const MissionSchema = z
@@ -28,19 +30,28 @@ export const MissionSchema = z
         needsText: z.string().min(1).optional(),
         reward: RewardSchema.optional(),
         detail: z.string().optional(),
-        done: ConditionSchema,
+        done: PackConditionSchema,
         /** the mission reads Failed while this holds and `done` doesn't (a done mission stays
          * done, `getMissionStatus`); absent = the game has no failed state for it */
-        failed: ConditionSchema.optional(),
+        failed: PackConditionSchema.optional(),
         /** shown only while this holds (e.g. adult-only quests) */
-        availableWhen: ConditionSchema.optional(),
+        availableWhen: PackConditionSchema.optional(),
+        /** the mission is on the page only while this isn't unmet, as a Ref entry's `when`; unlike
+         * `availableWhen` it is no sign the player reached the mission (MISSIONS-41) */
+        when: PackConditionSchema.optional(),
         /** its title is safe to show before it's reached once this holds (SPOILERS-06, sdk 0.6.0) */
-        revealWhen: ConditionSchema.optional(),
+        revealWhen: PackConditionSchema.optional(),
         progress: z
             .object({ counter: Id, target: z.number().int().positive() })
             .strict()
             .optional(),
         steps: z.array(MissionStepSchema).optional(),
+        /** where its next part is: Show on map opens the first whose `when` holds, while the
+         * mission is still to do (MISSIONS-55, sdk 0.46.0) */
+        pins: RowPinsSchema.optional(),
+        /** who or what it is about, one or two pictures the pack already has, drawn at its row's
+         * head (MISSIONS-59, sdk 0.49.0); never more than its own words tell */
+        shows: z.array(StepShowSchema).min(1).max(2).optional(),
         /** prompt for the "Ask Guide" button */
         ask: z.string().optional(),
     })
@@ -56,7 +67,7 @@ export const MissionSectionSchema = z
         note: z.string().min(1).optional(),
         /** below spoiler level 3 the section, its heading and note and its quests (counts
          * included), is left out until this holds (SPOILERS-29, sdk 0.7.5) */
-        revealWhen: ConditionSchema.optional(),
+        revealWhen: PackConditionSchema.optional(),
     })
     .strict()
     .refine(s => s.note !== undefined || s.revealWhen !== undefined, {
@@ -84,15 +95,25 @@ export function findMissionWhere(m: CatalogueMission): string | undefined {
     return m.where ?? m.location;
 }
 
-/** A blank fact, tiers out of order, and a place given twice, as `where` and `location`. */
+/** A blank fact, tiers out of order, a place given twice, as `where` and `location`, and a pin
+ * never reached. */
 export function checkMissionFacts(cat: { missions: readonly CatalogueMission[] }): string[] {
     return cat.missions.flatMap(m => [
         ...entryFactProblems(`mission ${m.id}`, m),
         ...(m.where !== undefined && m.location !== undefined
             ? [`mission ${m.id}: gives both where and location (location is where's older name)`]
             : []),
+        ...rowPinOrderProblems({ where: `mission ${m.id}`, pins: m.pins ?? [] }),
     ]);
 }
+
+/** The items the missions show, with where, for the pack check (MISSIONS-59). */
+export const missionItemReferences = (missions: readonly CatalogueMission[]): [string, string][] =>
+    missions.flatMap(m =>
+        (m.shows ?? []).flatMap((s): [string, string][] =>
+            'item' in s ? [[`mission ${m.id}.shows`, s.item]] : [],
+        ),
+    );
 
 /** What checkCatalogue checks of a catalogue's missions: section notes and every mission's facts. */
 export function checkMissions(cat: {

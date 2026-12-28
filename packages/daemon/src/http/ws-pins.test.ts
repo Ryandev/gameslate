@@ -81,14 +81,24 @@ async function serve(known: string[]) {
 }
 
 describe('pins over the socket', () => {
-    it('NETWORK-25: a note for a game no pack provides is not kept, and the sender is told the real notes', async () => {
+    it('NETWORK-25, NETWORK-31: a note for a game no pack provides is not kept, and the sender is told which note, not the list', async () => {
         const s = await serve(['real-game']);
         const a = await s.screen('unpaired');
         try {
             a.ws.send(
-                JSON.stringify({ type: 'pin:custom:upsert', gameId: 'made-up', pin: note('x') }),
+                JSON.stringify({
+                    type: 'pin:custom:upsert',
+                    gameId: 'made-up',
+                    pin: { ...note('x'), savedAt: 42 },
+                }),
             );
-            await vi.waitFor(() => expect(a.sent('ui:customPins')).toBe(1));
+            await vi.waitFor(() => expect(a.sent('ui:pinRefused')).toBe(1));
+            expect(a.told.find(m => m.type === 'ui:pinRefused')).toMatchObject({
+                gameId: 'made-up',
+                pinId: 'x',
+                savedAt: 42,
+            });
+            expect(a.sent('ui:customPins')).toBe(0);
             expect(s.host.store.customPins).toEqual({});
             a.ws.send(
                 JSON.stringify({ type: 'pin:done', gameId: 'made-up', pinKey: 'k', done: true }),
@@ -123,11 +133,18 @@ describe('pins over the socket', () => {
         const paired = await s.screen('paired');
         try {
             unpaired.ws.send(
-                JSON.stringify({ type: 'pin:custom:upsert', gameId: 'game-0', pin: note('u') }),
+                JSON.stringify({
+                    type: 'pin:custom:upsert',
+                    gameId: 'game-0',
+                    pin: { ...note('u'), savedAt: 1 },
+                }),
             );
-            await vi.waitFor(() => expect(unpaired.sent('ui:customPins')).toBe(1));
-            const answer = unpaired.told.find(m => m.type === 'ui:customPins');
-            expect(JSON.stringify(answer)).not.toContain('"id":"u"');
+            await vi.waitFor(() => expect(unpaired.sent('ui:pinRefused')).toBe(1));
+            expect(unpaired.told.find(m => m.type === 'ui:pinRefused')).toMatchObject({
+                gameId: 'game-0',
+                pinId: 'u',
+            });
+            expect(unpaired.sent('ui:customPins')).toBe(0);
             expect(s.host.store.customPins['game-0']?.some(p => p.id === 'u')).toBe(false);
             pc.ws.send(
                 JSON.stringify({
@@ -151,6 +168,47 @@ describe('pins over the socket', () => {
             });
         } finally {
             for (const c of [unpaired, pc, paired]) c.ws.terminate();
+            s.close();
+        }
+    });
+
+    it('NETWORK-31: a refused edit of a note the daemon holds is answered with the list, so the screen gets the kept note back', async () => {
+        const s = await serve(['real-game']);
+        s.host.store.customPins = { 'real-game': [note('held')] };
+        const a = await s.screen('pc');
+        try {
+            /* a blank label is refused */
+            a.ws.send(
+                JSON.stringify({
+                    type: 'pin:custom:upsert',
+                    gameId: 'real-game',
+                    pin: { ...note('held'), label: '  ' },
+                }),
+            );
+            await vi.waitFor(() => expect(a.sent('ui:customPins')).toBe(1));
+            expect(a.sent('ui:pinRefused')).toBe(0);
+            expect(JSON.stringify(a.told.find(m => m.type === 'ui:customPins'))).toContain(
+                '"id":"held"',
+            );
+        } finally {
+            a.ws.terminate();
+            s.close();
+        }
+    });
+
+    it('NETWORK-31: a page that does not say it takes the id answer (an older page) is answered with the list', async () => {
+        const s = await serve(['real-game']);
+        const a = await s.screen('pc');
+        try {
+            /* no savedAt: this page would reject ui:pinRefused as unknown, and keep the note */
+            a.ws.send(
+                JSON.stringify({ type: 'pin:custom:upsert', gameId: 'made-up', pin: note('x') }),
+            );
+            await vi.waitFor(() => expect(a.sent('ui:customPins')).toBe(1));
+            expect(a.sent('ui:pinRefused')).toBe(0);
+            expect(s.host.store.customPins).toEqual({});
+        } finally {
+            a.ws.terminate();
             s.close();
         }
     });
@@ -196,6 +254,42 @@ describe('pins over the socket', () => {
             a.ws.send(markDone);
             await vi.waitFor(() => expect(s.host.store.completedPins).toHaveProperty('real-game'));
             expect(a.sends.mock.calls.length).toBe(before);
+        } finally {
+            a.ws.terminate();
+            s.close();
+        }
+    });
+
+    it('NETWORK-30: a refused mark is not answered to a skipped screen', async () => {
+        const s = await serve(['real-game']);
+        const a = await skippedScreen(s);
+        const before = a.sends.mock.calls.length;
+        try {
+            a.ws.send(
+                JSON.stringify({ type: 'pin:done', gameId: 'made-up', pinKey: 'k', done: true }),
+            );
+            a.ws.send(markDone);
+            await vi.waitFor(() => expect(s.host.store.completedPins).toHaveProperty('real-game'));
+            expect(s.host.store.completedPins).not.toHaveProperty('made-up');
+            expect(a.sends.mock.calls.length).toBe(before);
+        } finally {
+            a.ws.terminate();
+            s.close();
+        }
+    });
+
+    it('NETWORK-30: a refused mark is answered with the marks that are kept', async () => {
+        const s = await serve(['real-game']);
+        const a = await s.screen('pc');
+        try {
+            a.ws.send(
+                JSON.stringify({ type: 'pin:done', gameId: 'made-up', pinKey: 'k', done: true }),
+            );
+            await vi.waitFor(() => expect(a.sent('ui:completedPins')).toBe(1));
+            expect(a.sent('ui:customPins')).toBe(0);
+            expect(JSON.stringify(a.told.find(m => m.type === 'ui:completedPins'))).not.toContain(
+                'made-up',
+            );
         } finally {
             a.ws.terminate();
             s.close();

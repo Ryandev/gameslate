@@ -146,8 +146,8 @@ export function identifyPsxBios(
 
 /*
  * The variable's value from the environment, else from `.env.local` in the directory drive runs
- * from (the repo, as every drive command is run). drive is bundled into dist/gameslate.mjs, which
- * can't reach tools/local-env.mjs; this reads the same file for the one variable it needs.
+ * from (the repo, as every drive command is run). drive is a file of its own (dist/gameslate-drive.mjs,
+ * loaded only for `drive`), which can't reach tools/local-env.mjs; this reads the same file for the one variable it needs.
  */
 export function findEnvValue(
     name: string,

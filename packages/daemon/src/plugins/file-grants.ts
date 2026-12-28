@@ -35,7 +35,15 @@ export const GRANTS_UNWRITABLE = "Can't save the files you allowed plugins to re
 
 /** A refusal to start a build, or to accept, said to the player. */
 export const REVIEW_FIRST = 'Review the files this plugin reads first';
-export const PLUGIN_CHANGED = 'This plugin changed: look at its files again';
+/** The same question for a game whose permissions were removed: it names the game (SETTINGS-292). */
+const AGAIN_START = 'Review the files this plugin reads for ';
+const AGAIN_END = ' again';
+export const reviewAgain = (title: string) => `${AGAIN_START}${title}${AGAIN_END}`;
+/** Whether `reason` is the files question, for the plugin or for one game of it. */
+export const isReviewQuestion = (reason: string) =>
+    reason === REVIEW_FIRST || (reason.startsWith(AGAIN_START) && reason.endsWith(AGAIN_END));
+export const PLUGIN_CHANGED =
+    'This plugin changed, or this page is older than GameSlate: reload the page and look at its files again';
 
 /* own keys only: an id such as `constructor` is any other id, not the record's prototype */
 const acceptedOf = (file: GrantsFile, id: string): FileGrant[] =>

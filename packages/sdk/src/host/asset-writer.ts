@@ -10,11 +10,18 @@ import {
     type AssetOutputWire,
     type ImagePurpose,
     type LocalManifest,
-    type MissionLabelsFile,
+    type SharedLayer,
 } from '../index.js';
 import { z } from 'zod';
 import type { AssetStore } from './asset-store.js';
 import { guard } from '../guard.js';
+import {
+    earlierSharedLayers,
+    labelsFileText,
+    readJson,
+    namesIn,
+    removeStale,
+} from './asset-writer-files.js';
 
 /*
  * Stores what an extraction builds, in the layout the web app reads
@@ -91,9 +98,16 @@ function assetFormat(
 
 /* What an asset's outputs add to the indexes (floorplans and atlases are reached through others). */
 function indexOfOutputs(outputs: readonly AssetOutputWire[]): AssetIndex {
-    const index: AssetIndex = { entries: [], locations: [], notes: [], labels: [] };
+    const index: AssetIndex = {
+        entries: [],
+        locations: [],
+        notes: [],
+        labels: [],
+        sharedLayers: [],
+    };
     for (const o of outputs) {
         if (o.kind === 'location') index.locations.push(o.id);
+        else if (o.kind === 'sharedLayers') index.sharedLayers.push(...o.layers.map(l => l.id));
         else if (o.kind === 'nav') index.entries.push({ list: 'navs', id: o.id });
         else if (o.kind === 'mesh') index.entries.push({ list: 'meshes', id: o.id });
         else if (o.kind === 'notes') index.notes.push(o.id);
@@ -104,25 +118,6 @@ function indexOfOutputs(outputs: readonly AssetOutputWire[]): AssetIndex {
         }
     }
     return index;
-}
-
-/* the file the daemon reads back (packages/daemon/src/pack/mission-labels.ts) */
-function labelsFileText(missions: MissionLabelsFile['missions']): string {
-    const file: MissionLabelsFile = { schemaVersion: 1, missions };
-    return `${JSON.stringify(file)}\n`;
-}
-
-/* Notes and labels are read by folder or by name, not through an index, so a file no current
- * asset builds would show an old run's. */
-function removeStale(store: AssetStore, dir: string, current: ReadonlySet<string>): void {
-    for (const file of store.list(dir)) {
-        if (!current.has(file.replace(/\.json$/, ''))) store.remove(`${dir}/${file}`);
-    }
-}
-
-function readJson(store: AssetStore, file: string): unknown {
-    const text = store.readText(file);
-    return text === undefined ? undefined : JSON.parse(text);
 }
 
 /* The asset index's lists: what the web app knows exists. */
@@ -139,6 +134,8 @@ export const AssetIndexSchema = z.object({
     notes: z.array(z.string()).default([]),
     /* labels files: likewise (a stamp from before labels existed has none) */
     labels: z.array(z.string()).default([]),
+    /* the ids of the shared floors it built (a stamp from before them has none) */
+    sharedLayers: z.array(z.string()).default([]),
 });
 export type AssetIndex = z.infer<typeof AssetIndexSchema>;
 /* Images listed by purpose (atlases are reached through their meshes). */
@@ -150,17 +147,12 @@ const LISTED: Partial<Record<ImagePurpose, IndexList>> = {
 const IMAGE_LISTS: readonly IndexList[] = ['icons', 'actors', 'maps', 'meshes'];
 const ALL_LISTS: readonly IndexList[] = [...IMAGE_LISTS, 'navs', 'sources'];
 
-function namesIn(value: unknown, key: IndexList): string[] {
-    if (typeof value !== 'object' || value === null || !(key in value)) return [];
-    const list: unknown = Reflect.get(value, key);
-    return Array.isArray(list) ? list.filter((m): m is string => typeof m === 'string') : [];
-}
-
 /* Images first: a mesh links to its atlas, which must already be written. */
 const WRITE_ORDER: Record<AssetOutputWire['kind'], number> = {
     image: 0,
     floorplan: 0,
     location: 1,
+    sharedLayers: 1,
     nav: 1,
     mesh: 2,
     notes: 0,
@@ -169,6 +161,9 @@ const WRITE_ORDER: Record<AssetOutputWire['kind'], number> = {
 
 export class AssetWriter {
     private readonly locations: LocalManifest['locations'] = {};
+    /** the shared floors this run wrote, and the ids of those it kept (as for locations) */
+    private readonly sharedLayers = new Map<string, SharedLayer>();
+    private readonly keptSharedLayers = new Set<string>();
     /** locations of assets this run kept rather than wrote (their data is in the earlier manifest) */
     private readonly keptLocations = new Set<string>();
     /** notes this run wrote or kept */
@@ -187,8 +182,13 @@ export class AssetWriter {
     private earlier: LocalManifest['locations'] | undefined;
     /** the asset index an earlier run left (the Python renderer writes one too) */
     private readonly before: unknown;
-    /** the game's image format: an earlier run's, until this run writes an image */
-    private imageFormat: ImageFormat | null;
+    /** the game's image format: what this run's code wrote (MAP-117), null until it writes an image */
+    private imageFormat: ImageFormat | null = null;
+    /** the format an earlier run left: what the index says only when this run wrote no image */
+    private readonly earlierImageFormat: ImageFormat | null;
+    /** the format of an atlas kept as up to date, for the index when this run wrote no image and
+     * the earlier index is gone */
+    private keptImageFormat: ImageFormat | null = null;
     /**
      * Atlas files a mesh may link to: written by this run, or kept with an up-to-date asset. One
      * merely on disk may be stale (its asset is being rebuilt, or failed, or is gone).
@@ -196,6 +196,9 @@ export class AssetWriter {
     private readonly atlases = new Set<string>();
     /** Floorplan files a layer may draw from another asset (MAP-21), on the same terms as atlases. */
     private readonly floorplans = new Set<string>();
+    /** the format of the files each listed picture or mesh stands on (`list/id`): a part kept from
+     * an earlier run, or one written this run (a mesh's is its link's extension) */
+    private readonly listedFormat = new Map<string, ImageFormat>();
 
     constructor(
         private readonly store: AssetStore,
@@ -206,7 +209,12 @@ export class AssetWriter {
         store.makeFolders(dirs);
         this.before = readJson(store, ASSETS_MANIFEST);
         this.lists.sources.add(gameId);
-        this.imageFormat = this.earlierFormat();
+        this.earlierImageFormat = this.earlierFormat();
+    }
+
+    /** The format this run's code writes, once it has written an image (MAP-117, MAP-118). */
+    get writtenFormat(): ImageFormat | null {
+        return this.imageFormat;
     }
 
     /* An index without imageExt means WebP (the web app's default) if it lists any images. */
@@ -228,7 +236,9 @@ export class AssetWriter {
     ): { files: string[]; index: AssetIndex } {
         const format = assetFormat(outputs, this.imageFormat);
         const ordered = [...outputs].sort((a, b) => WRITE_ORDER[a.kind] - WRITE_ORDER[b.kind]);
-        const writes = ordered.map(o => this.fileFor(o, outputs, binaries, format ?? 'png'));
+        const writes = ordered.map(o =>
+            this.fileFor(o, outputs, binaries, format ?? this.keptImageFormat ?? 'png'),
+        );
         this.imageFormat = format;
         const files = [...new Set(writes.flatMap(write => write()))].sort();
         /* listed as it lands, not at the end: the Map draws this place while the rest build
@@ -243,7 +253,7 @@ export class AssetWriter {
      * asset until they're written (job.ts).
      */
     missingAtlases(outputs: readonly AssetOutputWire[]): string[] {
-        const format = assetFormat(outputs, this.imageFormat) ?? 'png';
+        const format = assetFormat(outputs, this.imageFormat) ?? this.keptImageFormat ?? 'png';
         return outputs.flatMap(o => {
             if (o.kind !== 'mesh') return [];
             const { format: ext, inAsset } = atlasOf(o, outputs, format);
@@ -270,15 +280,24 @@ export class AssetWriter {
             if (!f.startsWith(`${IMAGE_FOLDERS.atlas}/`)) continue;
             this.atlases.add(f);
             const ext = f.slice(f.lastIndexOf('.') + 1);
-            if (this.imageFormat === null && (ext === 'png' || ext === 'webp'))
-                this.imageFormat = ext;
+            if (this.keptImageFormat === null && (ext === 'png' || ext === 'webp'))
+                this.keptImageFormat = ext;
         }
     }
 
-    /** Lists an asset this run didn't write (up to date, or failed after an earlier build). */
-    keep(index: AssetIndex): void {
-        for (const { list, id } of index.entries) this.lists[list].add(id);
+    /**
+     * Lists an asset this run didn't write (up to date, or failed after an earlier build). Its
+     * `format` is the one its files are in: the index drops it if the game ends in another, as
+     * its files can't be reached by that extension (MAP-118).
+     */
+    keep(index: AssetIndex, format: ImageFormat | null = null): void {
+        for (const { list, id } of index.entries) {
+            this.lists[list].add(id);
+            const key = `${list}/${id}`;
+            if (format && !this.listedFormat.has(key)) this.listedFormat.set(key, format);
+        }
         for (const id of index.locations) this.keptLocations.add(id);
+        for (const id of index.sharedLayers) this.keptSharedLayers.add(id);
         for (const id of index.notes) this.notes.add(id);
         for (const id of index.labels) this.labels.add(id);
     }
@@ -309,6 +328,15 @@ export class AssetWriter {
         return this.earlier;
     }
 
+    /* this run's shared floors over the earlier run's (those kept, or all but a complete run's
+     * dropped ones), by id so a rerun writes the same file */
+    private sharedLayersToWrite(complete: boolean): SharedLayer[] {
+        const earlier = earlierSharedLayers(this.store);
+        const kept = complete ? earlier.filter(l => this.keptSharedLayers.has(l.id)) : earlier;
+        const all = new Map([...kept.map(l => [l.id, l] as const), ...this.sharedLayers]);
+        return [...all.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    }
+
     private writeIndexes({ complete }: { complete: boolean }): LocalManifest {
         const earlier = this.earlierLocations();
         const kept = complete
@@ -320,31 +348,57 @@ export class AssetWriter {
         const locations = Object.entries({ ...kept, ...this.locations }).sort(([a], [b]) =>
             a < b ? -1 : a > b ? 1 : 0,
         );
+        const shared = this.sharedLayersToWrite(complete);
         const manifest = LocalManifestSchema.parse({
             schemaVersion: 1,
             locations: Object.fromEntries(locations),
+            ...(shared.length ? { sharedLayers: shared } : {}),
         });
         this.store.writeAtomic(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
+        /* an earlier index in the other format names files this run's index cannot reach */
+        const keepsEarlier =
+            !complete &&
+            (this.imageFormat === null || this.imageFormat === this.earlierImageFormat);
+        const format = this.imageFormat ?? this.keptImageFormat ?? this.earlierImageFormat;
+        /* a kept or written part whose files are in the other format (its redo failed, or was cut
+         * short, or came before the picture that set the format) is not listed */
+        const reachable = (list: IndexList, id: string) => {
+            const had = this.listedFormat.get(`${list}/${id}`);
+            return had === undefined || format === null || had === format;
+        };
         const lists = Object.fromEntries(
             ALL_LISTS.map(key => [
                 key,
                 [
                     ...new Set([
-                        ...(complete ? [] : namesIn(this.before, key)),
-                        ...this.lists[key],
+                        ...(keepsEarlier ? namesIn(this.before, key) : []),
+                        ...[...this.lists[key]].filter(id => reachable(key, id)),
                     ]),
                 ].sort(),
             ]),
         );
         /* with no images anywhere, no extension: the web app's default stands */
-        const assets = { ...lists, ...(this.imageFormat ? { imageExt: this.imageFormat } : {}) };
+        const assets = { ...lists, ...(format ? { imageExt: format } : {}) };
         this.store.writeAtomic(ASSETS_MANIFEST, `${JSON.stringify(assets, null, 2)}\n`);
         return manifest;
     }
 
+    /* what goes into manifest.json: a location, or shared floors (their floorplans are built) */
+    private manifestWrite(
+        o: Extract<AssetOutputWire, { kind: 'location' | 'sharedLayers' }>,
+        all: readonly AssetOutputWire[],
+    ): () => string[] {
+        this.checkLayersBuilt(o, all);
+        return () => {
+            if (o.kind === 'location') this.locations[o.id] = o.location;
+            else for (const layer of o.layers) this.sharedLayers.set(layer.id, layer);
+            return [MANIFEST];
+        };
+    }
+
     /* each layer's floorplan is built by this asset, or written or kept this run (MAP-21) */
     private checkLayersBuilt(
-        location: Extract<AssetOutputWire, { kind: 'location' }>,
+        location: Extract<AssetOutputWire, { kind: 'location' | 'sharedLayers' }>,
         all: readonly AssetOutputWire[],
     ): void {
         const missing = this.missingFloorplans([
@@ -403,13 +457,9 @@ export class AssetWriter {
         switch (o.kind) {
             case 'floorplan':
                 return this.floorplanWrite(o, binaries);
-            case 'location': {
-                this.checkLayersBuilt(o, all);
-                return () => {
-                    this.locations[o.id] = o.location;
-                    return [MANIFEST];
-                };
-            }
+            case 'location':
+            case 'sharedLayers':
+                return this.manifestWrite(o, all);
             case 'nav': {
                 const json = JSON.stringify(o.graph);
                 return () => {
@@ -432,6 +482,7 @@ export class AssetWriter {
                     this.store.write(at('meshes', `${o.id}.bin`), data);
                     this.store.link(atlas, at('meshes', `${o.id}.${ext}`));
                     this.lists.meshes.add(o.id);
+                    this.listedFormat.set(`meshes/${o.id}`, ext);
                     return [`meshes/${o.id}.bin`, `meshes/${o.id}.${ext}`, ASSETS_MANIFEST];
                 };
             }
@@ -462,6 +513,7 @@ export class AssetWriter {
                     if ((o.purpose ?? 'atlas') === 'atlas') this.atlases.add(imageFile(o));
                     if (!list) return [imageFile(o)];
                     this.lists[list].add(o.id);
+                    this.listedFormat.set(`${list}/${o.id}`, formatOf(o));
                     /* listed: its stamp needs the index too, so a lost index rebuilds it */
                     return [imageFile(o), ASSETS_MANIFEST];
                 };

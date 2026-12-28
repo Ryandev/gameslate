@@ -37,6 +37,7 @@ describe('the check of HEAD on the gaming PC', () => {
                 why: 'exit 0',
             }),
             remote: remoteCheck({
+                guard: () => ({ done: () => {} }),
                 ssh,
                 git: unused,
                 secretScan: unused,

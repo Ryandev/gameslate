@@ -106,6 +106,18 @@ const BAG_FOUND = {
     classes: { bag: { fields: { own: 32, first: 16, second: 24 } } },
 };
 
+/* these games' engines have no layout: refused, naming the file that holds the engine */
+const engineOf = (mono: FakeMono) => {
+    const said =
+        mono.layout.identity.file === 'UnityPlayer.so'
+            ? `UnityPlayer.so: build ${mono.layout.identity.buildId}`
+            : `the program: build ${mono.buildId}`;
+    return {
+        kind: 'refused',
+        reason: `GameSlate can't read where things are in this version of Unity (${said})`,
+    } as const;
+};
+
 const right = (mono: FakeMono, hero: number): MonoAnswer => ({
     kind: 'found',
     classes: {
@@ -116,6 +128,7 @@ const right = (mono: FakeMono, hero: number): MonoAnswer => ({
         list: { fields: { _items: 16 }, statics: {} },
     },
     objects: mono.layout.objects,
+    native: engineOf(mono),
 });
 
 const heroQuery = (over: Partial<MonoQuery[string]>): MonoQuery => ({

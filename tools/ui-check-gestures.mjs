@@ -294,7 +294,7 @@ export async function checkLiveMarker(page, game, expect) {
         if (!tapped) continue;
         const card = page.locator('.spot-popover');
         report((await card.count()) === 1, `live actor ${label} opened no card`);
-        const dismiss = card.locator('button', { hasText: 'Dismiss' });
+        const dismiss = card.locator('button[aria-label="Close hint card"]');
         if (await dismiss.count()) await dismiss.click();
     }
 
@@ -314,7 +314,7 @@ export async function checkLiveMarker(page, game, expect) {
             if (await clear.count()) await clear.first().click();
             return;
         }
-        const dismiss = page.locator('.spot-popover button', { hasText: 'Dismiss' });
+        const dismiss = page.locator('.spot-popover button[aria-label="Close hint card"]');
         if (await dismiss.count()) await dismiss.click();
     }
     report(false, 'no pin a player could tap offered "Mark route"');

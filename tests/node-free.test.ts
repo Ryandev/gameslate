@@ -3,6 +3,7 @@ import { builtinModules } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { walk } from './walk-imports';
 
 /*
  * The asset extraction's core is imported by the browser demo's Worker (docs/specs/demo-page.md,
@@ -11,38 +12,10 @@ import { describe, expect, it } from 'vitest';
  * and fail when first used. The walk follows every relative import from the entry.
  */
 
-const ROOT = path.resolve(import.meta.dirname, '..');
 const ENTRY = 'packages/sdk/src/host/assets-core.ts';
 /* the only packages the core may use: neither touches Node */
 const ALLOWED_PACKAGES = new Set(['quickjs-emscripten-core', 'zod']);
 const NODE = new Set([...builtinModules, ...builtinModules.map(m => `node:${m}`)]);
-
-/* `import x from 'm'`, `export * from 'm'`, `import('m')`, and the side-effect form `import 'm'` (the
- * sandbox installs Node's watchdog with exactly that kind of line) */
-const IMPORT =
-    /(?:^|\n)\s*(?:import|export)\s[^;]*?from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)|(?:^|\n)\s*import\s+['"]([^'"]+)['"]/g;
-
-/** Every file reachable from `entry` by relative imports, and every bare specifier they name. */
-export function walk(entry: string, root: string = ROOT): { files: string[]; packages: string[] } {
-    const files = new Set<string>();
-    const packages = new Set<string>();
-    const visit = (file: string): void => {
-        if (files.has(file)) return;
-        files.add(file);
-        const text = fs.readFileSync(path.join(root, file), 'utf8');
-        for (const m of text.matchAll(IMPORT)) {
-            const spec = m[1] ?? m[2] ?? m[3] ?? '';
-            if (spec.startsWith('.')) {
-                const target = path.posix
-                    .join(path.posix.dirname(file), spec)
-                    .replace(/\.js$/, '.ts');
-                visit(target);
-            } else packages.add(spec);
-        }
-    };
-    visit(entry);
-    return { files: [...files].sort(), packages: [...packages].sort() };
-}
 
 describe('the node-free extraction core', () => {
     it('DEMO-20: nothing reachable from its entry imports a Node module or an unlisted package', () => {
@@ -71,5 +44,58 @@ describe('the node-free extraction core', () => {
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }
+    });
+
+    it('DEMO-20: the walk finds a require, a dynamic import and a subpath of a package', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-walk-'));
+        try {
+            fs.writeFileSync(
+                path.join(dir, 'a.ts'),
+                "export const a = require('node:fs');\nexport const b = require(`node:vm`);\nexport const c = () => import('debug/src/browser');\n",
+            );
+            const { packages } = walk('a.ts', dir);
+            expect(packages).toEqual(['debug/src/browser', 'node:fs', 'node:vm']);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    /* a one-file tree for the walk, removed after `check` */
+    const walkText = (text: string): { files: string[]; packages: string[] } => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-walk-'));
+        try {
+            fs.writeFileSync(path.join(dir, 'a.ts'), text);
+            return walk('a.ts', dir);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    };
+
+    it('DEMO-20: the walk finds a dynamic import written with backticks', () => {
+        const { packages } = walkText('export const c = () => import(`node:vm`);\n');
+        expect(packages).toEqual(['node:vm']);
+    });
+
+    it('DEMO-20: a backtick require with a template hole is skipped, not read as a path', () => {
+        /* a hole is not a literal specifier: reading it as './${name}' made readFileSync throw */
+        const { files, packages } = walkText(
+            'export const a = (name: string) => require(`./${name}`);\nexport const b = require(`node:fs`);\n',
+        );
+        expect(files).toEqual(['a.ts']);
+        expect(packages).toEqual(['node:fs']);
+    });
+
+    it('DEMO-20: a backtick import with a template hole adds no package', () => {
+        const { packages } = walkText(
+            'export const a = (p: string) => import(`${p}`);\nexport const b = () => import(`pre-${1}`);\n',
+        );
+        expect(packages).toEqual([]);
+    });
+
+    it('DEMO-20: a method named require or import, or a longer name ending in one, is not an import', () => {
+        const { packages } = walkText(
+            "obj.require('x');\nreimport('y');\nfoo.import(\"z\");\n$require('w');\nexport const k = require('node:fs');\n",
+        );
+        expect(packages).toEqual(['node:fs']);
     });
 });

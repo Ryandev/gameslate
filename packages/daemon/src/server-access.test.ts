@@ -7,7 +7,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { CROSS_ORIGIN } from './network/access.js';
 import { PluginControl } from './plugins/control.js';
-import { PluginSettings } from './plugins/settings.js';
 import { ReadingBlocks } from './attach/reading-blocks.js';
 import { GameSlateDaemon } from './server.js';
 import { PackCatalog } from './pack/pack-views.js';
@@ -155,7 +154,6 @@ function startDaemon() {
                 refused: [],
                 sandboxes: new Map(),
             },
-            settings: new PluginSettings(tmp),
             consent: daemon.consent,
             blocks: new ReadingBlocks(tmp, () => {}),
             reading: () => ({ records: [], activeGame: null }),

@@ -18,7 +18,6 @@ import {
     type Guide,
     type Guides,
 } from '../guides/guide-store.js';
-import { MAX_COMPLETED_PINS_PER_GAME, MAX_CUSTOM_PINS_PER_GAME } from '../player/pin-store.js';
 
 /*
  * Untrusted input the daemon reads, validated once here: its own persisted JSON (which a crash or
@@ -51,20 +50,15 @@ export type PersistedLastSession = {
     updatedAt: number;
 };
 
+/* Neither pins schema cuts a game's list: boundRecords (pin-store.ts) does, so what it cuts is kept
+ * beside the file (NETWORK-41). */
 export const CompletedPinsFileSchema = z
     .record(z.string(), z.unknown())
     .transform(byGame =>
         Object.fromEntries(
             Object.entries(byGame).flatMap(([gid, ids]) =>
                 Array.isArray(ids)
-                    ? [
-                          [
-                              gid,
-                              ids
-                                  .filter((x): x is string => typeof x === 'string')
-                                  .slice(-MAX_COMPLETED_PINS_PER_GAME),
-                          ],
-                      ]
+                    ? [[gid, ids.filter((x): x is string => typeof x === 'string')]]
                     : [],
             ),
         ),
@@ -79,7 +73,7 @@ export const CustomPinsFileSchema = z.record(z.string(), z.unknown()).transform(
             const r = CustomMapPinSchema.safeParse(p);
             return r.success ? [r.data] : [];
         });
-        if (valid.length > 0) out[gid] = valid.slice(-MAX_CUSTOM_PINS_PER_GAME);
+        if (valid.length > 0) out[gid] = valid;
     }
     return out;
 });

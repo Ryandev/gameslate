@@ -31,6 +31,10 @@ export interface GameFolderRoots {
 /** Game, emulator, ROM and port folders under the home folder (SETTINGS-40). */
 export const GAME_FOLDERS_IN_HOME = [
     '.local/share/chimera/content',
+    /* Ship of Harkinian 9.3's AppImage keeps a new install here (#341, SETTINGS-142): that folder
+     * alone, never `~/.local/share` or its neighbours, and never a folder `$XDG_DATA_HOME` names
+     * unless it is this one */
+    '.local/share/soh',
     'Games',
     'ROMs',
     'roms',

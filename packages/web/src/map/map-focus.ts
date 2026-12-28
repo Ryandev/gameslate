@@ -5,7 +5,7 @@ import type {
     MapTrail,
     SpotlightTarget,
 } from '@gameslate/sdk';
-import { effectiveLandmarkKind } from '@gameslate/sdk';
+import { effectiveLandmarkKind, guardNotNull, selectMapLayer } from '@gameslate/sdk';
 import type { NavMap } from '../nav/navMap.js';
 
 /*
@@ -28,21 +28,30 @@ const isTarget = (lm: MapLandmark, target: SpotlightTarget) =>
         (target.objectiveId && lm.requiresObjective === target.objectiveId),
     );
 
-/** The pin a spotlight points at, searching the shown floor first; null when it isn't on this map. */
+/**
+ * The pin a spotlight points at, searching the shown floor first; null when it isn't on this map.
+ * A note is on the floor `noteLayer` gives it.
+ */
 export function spotlightFocus(
     target: SpotlightTarget,
     activeLayer: MapLayer,
     layers: readonly MapLayer[],
-    customPins: readonly CustomMapPin[],
+    {
+        customPins,
+        held = () => false,
+    }: {
+        customPins: readonly CustomMapPin[];
+        /** a pin the map leaves out is none to centre on (a goal pin NEXT does not name, MAP-441) */
+        held?: (lm: MapLandmark) => boolean;
+    },
 ): FocusPoint | null {
-    const matches = (lm: MapLandmark) => !isCalibration(lm) && isTarget(lm, target);
+    const matches = (lm: MapLandmark) => !isCalibration(lm) && !held(lm) && isTarget(lm, target);
     for (const layer of [activeLayer, ...layers]) {
         const pin = layer.landmarks.find(matches);
         if (pin) return { world: pin.world, layer };
-        const note = customPins.find(cp => cp.layerId === layer.id && target.landmarkId === cp.id);
-        if (note) return { world: note.world, layer };
     }
-    return null;
+    const note = customPins.find(cp => target.landmarkId === cp.id);
+    return note ? { world: note.world, layer: noteLayer(note, layers) } : null;
 }
 
 /** The trail's last waypoint (its destination), or null for an empty trail. */
@@ -67,6 +76,32 @@ export function waypointLayer(
     if (named) return named;
     const walkable = nav?.layerAt(wp.world);
     return (walkable ? layers.find(l => l.id === walkable) : undefined) ?? fallback;
+}
+
+/**
+ * The floor a player's note is on: the one it was saved on while the map still has it; else the
+ * floor `selectMapLayer`, the rule that places the player, gives its saved `world` (by height, then
+ * by priority), so it is never nowhere (MAP-250, MAP-251). The Map's pins, going to a note, wayfinding
+ * and the AI's prompt all place it by this (MAP-252); the note itself is never changed, so an
+ * older plugin still finds it (MAP-253).
+ */
+export function noteLayer(
+    note: Pick<CustomMapPin, 'layerId' | 'world'>,
+    layers: readonly MapLayer[],
+): MapLayer {
+    const saved = layers.find(l => l.id === note.layerId);
+    if (saved) return saved;
+    const [x, y, z] = note.world;
+    /* the rule reads only the floors; no hysteresis with no previous floor */
+    const { layerId } = selectMapLayer(
+        { viewBox: [1, 1], hysteresisMs: 0, layers: [...layers] },
+        { x, y, z, headingDeg: 0 },
+        null,
+        0,
+    );
+    const chosen = layers.find(l => l.id === layerId);
+    guardNotNull(chosen, 'the floor chosen for a note is not on the map');
+    return chosen;
 }
 
 /** The pin on the shown floor that the trail ends at, or null. */

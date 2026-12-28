@@ -224,15 +224,15 @@ describe('useNetwork', () => {
         render(<Probe onRead={n => (latest = n)} />);
         const settle = () => act(async () => new Promise(resolve => setTimeout(resolve, 0)));
         await settle();
-        expect(latest?.network).toEqual({ view: OFF, error: null });
+        expect(latest?.network).toEqual({ view: OFF, error: null, code: null });
         answer = new Response(JSON.stringify(ON));
         act(() => latest?.set(true));
         await settle();
         expect(calls.at(-1)).toEqual({ url: '/api/network', body: '{"lan":true}' });
-        expect(latest?.network).toEqual({ view: ON, error: null });
+        expect(latest?.network).toEqual({ view: ON, error: null, code: null });
         answer = new Response(JSON.stringify({ error: 'refused here' }), { status: 403 });
         act(() => latest?.set(false));
         await settle();
-        expect(latest?.network).toEqual({ view: ON, error: 'refused here' });
+        expect(latest?.network).toEqual({ view: ON, error: 'refused here', code: null });
     });
 });

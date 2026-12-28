@@ -9,8 +9,11 @@ code names neither `/proc` nor kernel32.
 
 - **GameSlate supports Linux and Windows only** (the maintainer, 2026-12-18,
   `plugin-architecture.md`).
-- **Only known emulators are opened on Windows** (WINMEM-02, 2026-12-18). The OS layer keeps that
-  rule: asking it to open another program is refused before Windows is called.
+- **Only known emulators are opened on Windows** (WINMEM-02, 2026-12-18), and the PC games on the
+  core's own list once the player has said yes to that game (the maintainer, 2026-12-26,
+  `windows-games.md`). The OS layer keeps both rules: `openMemory` opens an emulator by name and
+  refuses another program before Windows is called; a PC game is opened only through `Os.games`,
+  which takes a checked identity, never a name.
 - **What an OS can't do is said, never empty** (`.claude/rules/fail-loud.md`): an answer of "no
   processes", "no arguments" or "no environment" would be taken as the truth about the process.
 
@@ -26,15 +29,20 @@ code names neither `/proc` nor kernel32.
   parent: `parentPid` is null, `isRunning` is false.
 - **OSPROC-04** On Windows `openMemory(pid)` opens a known emulator for reading only, and says why
   when it refuses (OSPROC-11). Any other program, GameSlate's own process, and a Wine PE path
-  (which names an image in a Linux process) are refused by throwing, before Windows is called.
+  (which names an image in a Linux process) are refused by throwing, before Windows is called. A
+  listed PC game is not opened here: `Os.games` has two narrow openers, one with the limited query
+  right to identify a program, one that reads only the run that was identified and allowed
+  (WINGAME-05, 07).
 - **OSPROC-05** What an OS can't do throws `OsUnsupportedError`, naming the OS, the operation and
   why. On Windows: another process's owner, program path, arguments, working directory,
   environment, parent-and-start-time record, build id, mapped PE images, memory file and the UDP
-  tables (each needs a process opened, or a Linux-only table; WINMEM-02 opens emulators only). On
+  tables (each needs a process opened, or a Linux-only table; only emulators and the player's allowed PC
+  games are opened: WINMEM-02, WINGAME-07). On
   Linux: `emulators` (an emulator is found by its command line). Every operation of the interface
   is either answered or in this list: a new one fails the test until it is classified.
 - **OSPROC-06** The daemon's Windows reader gets its emulators from the current OS's process view
-  (listed by name, never itself, opened by id), and binds no kernel32 call of its own.
+  (listed by name, never itself, opened by id), and binds no kernel32 call of its own; its PC-game
+  reader gets the two openers of `Os.games` and binds none either.
 - **OSPROC-07** Windows' kernel32 is bound when the daemon starts its Windows reader (`Os.bind()`,
   from `osEmulators`), from the path of `koffi.node` the daemon gave when it started its OS: with
   no path, or a file that isn't there, GameSlate stops as it starts the reader, naming the file
@@ -82,5 +90,5 @@ A process-reading API is what a hostile plugin would want. Plugins run in a sand
 see `@gameslate/sources`; the daemon calls this layer only from the code listed in `docs/os.md`.
 What the Windows side exposes: the names and parent ids of processes (what Task Manager shows any
 user; no process is opened), and the memory of a known emulator, read-only, as WINMEM-01 and 02
-already allowed. It adds no way to read a command line, an environment or an arbitrary process's
+already allowed, and of a listed PC game the player has said yes to (WINGAME-07). It adds no way to read a command line, an environment or an arbitrary process's
 memory on Windows: those throw (OSPROC-05).

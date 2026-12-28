@@ -1,5 +1,7 @@
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { isSharedFloor } from '../session/sharedLayers.js';
+import { useReloadHold } from '../session/reloadHold.js';
 import type { CustomMapPin, GameState, MapLandmark, PinRule } from '@gameslate/sdk';
 import { pointInPolygon } from '../map/floorplan.js';
 import { getLandmarkDoneState } from '../ai/llm.js';
@@ -7,7 +9,7 @@ import type { MapView3D } from '../map/map-projection.js';
 import type { MapPanelProps, SpotHintPayload } from '../map/map-types.js';
 import {
     clientToViewBox,
-    newNoteDraft,
+    findNoteDraft,
     noteDraftToPin,
     notePinCardText,
     playerNotePoint,
@@ -86,27 +88,33 @@ function viewBoxPointAt(
 /** The note editor: a new note at a map point, the player, or the view's centre; then saved. */
 function useNoteDraft(d: MapPopoverDeps, closeOthers: () => void) {
     const [noteDraft, setNoteDraft] = useState<NoteDraft | null>(null);
+    /* a note being written holds a reload, focused or not (SHELL-65) */
+    useReloadHold(noteDraft !== null);
     const noteTitleInputRef = useRef<HTMLInputElement | null>(null);
 
     const openNoteDraftAtUv = (u: number, v: number, exactWorld?: [number, number, number]) => {
+        const draft = findNoteDraft({
+            view: d.view,
+            tilted: d.tilted,
+            u,
+            v,
+            playerY: d.positionRef.current?.y,
+            ...(exactWorld ? { exactWorld } : {}),
+            now: Date.now(),
+            random: Math.random,
+        });
+        /* MAP-546: a tap that meets no plane in front of the camera drops no note */
+        if (!draft) return;
         closeOthers();
-        setNoteDraft(
-            newNoteDraft({
-                view: d.view,
-                tilted: d.tilted,
-                u,
-                v,
-                playerY: d.positionRef.current?.y,
-                ...(exactWorld ? { exactWorld } : {}),
-                now: Date.now(),
-                random: Math.random,
-            }),
-        );
+        setNoteDraft(draft);
         window.setTimeout(() => noteTitleInputRef.current?.focus(), NOTE_FOCUS_DELAY_MS);
     };
 
     const openAtPlayerOrCenter = () => {
-        const atPlayer = playerNotePoint(d.view, d.positionRef.current);
+        /* the player's coordinates mean nothing on a shared floor (MAP-509): the view's centre */
+        const atPlayer = isSharedFloor(d.view.layer)
+            ? null
+            : playerNotePoint(d.view, d.positionRef.current);
         if (atPlayer) {
             openNoteDraftAtUv(atPlayer.u, atPlayer.v, atPlayer.world);
             return;

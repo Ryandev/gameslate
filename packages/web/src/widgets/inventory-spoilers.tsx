@@ -46,6 +46,24 @@ export function counterSpoilerView(
     );
 }
 
+/** ITEMS-89: whether a row may open a checklist set. A set with a `revealWhen` is seen only where
+ * its counter card is (SPOILERS-18), else once the reveal holds, or at level 3. */
+export function checklistSetOpenable(
+    scope: SpoilerScope,
+    catalogue: Catalogue,
+    state: GameState,
+    setId: string,
+): boolean {
+    const set = catalogue.collectibles.find(c => c.id === setId);
+    if (!set) return false;
+    if (set.revealWhen === undefined) return true;
+    if (set.counter !== undefined) {
+        return counterSpoilerView(scope, catalogue, state, set.counter) === 'shown';
+    }
+    if (scope.level === 'all') return true;
+    return evaluate(set.revealWhen, state, createEvaluationContext(catalogue, state)) === 'met';
+}
+
 /** SPOILERS-37: whether Items draws a counter by name: its card is shown, and some counters row
  * that lists it is drawn, not masked or left out. A counter no row lists has only its card. */
 export function counterNamedByItems(

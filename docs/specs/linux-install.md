@@ -33,8 +33,8 @@ checks and hands over; it holds no logic that matters after the checks.
 3. **Node,** at the version and sha256 `node-pin` names (the Linux build of the pin in
    `deploy/windows/node.json`), from nodejs.org. Its sha256 is checked before it is unpacked or run.
 4. **The release's files** from its GitHub release: `gameslate-X.Y.Z.tar.gz` and its `.sha256`,
-   `update-manifest.json` and `.sig`, `release-key.json` and `.sig`. The tarball's sha256 is checked
-   before it is opened.
+   `update-manifest.json` and `.sig`, `linux-manifest.json` and `.sig`, `release-key.json` and
+   `.sig`. The tarball's sha256 is checked before it is opened.
 5. **The checks,** by `verify-release.mjs` under that Node, on the tarball unpacked into a private
    temporary folder: the signature chain, then every file.
 6. **The installer inside the tarball,** `install-release.sh`, which does the work under the home
@@ -60,7 +60,8 @@ The Linux tarball carries the same bytes of the daemon bundle, its WebAssembly, 
 plugins (one build makes both), so the signed manifest vouches for each of them in the tarball.
 It does not vouch for the files only Linux has: the installer, the QR printer, the command and the
 unit. Those must equal the tag's copies, which is what the tag's protection is for. **The tarball
-itself is not named in the signed manifest** (LINUXINSTALL-20, not built, below).
+itself is not named in the Windows manifest**: its own signed entry, `linux-manifest.json`, names it
+(LINUXINSTALL-20).
 
 ## Security design (`.claude/rules/security-design.md`)
 
@@ -68,7 +69,7 @@ itself is not named in the signed manifest** (LINUXINSTALL-20, not built, below)
 |---|---|---|
 | The requests: this PC's address, curl's own User-Agent, the time, which release and files | the core (fixed URLs under `github.com/Ryandev/gameslate`, `raw.githubusercontent.com/Ryandev/gameslate`, `nodejs.org/dist`); the version comes from GitHub's redirect for "latest" or from `GAMESLATE_VERSION`, checked to be `N.N.N` | GitHub and nodejs.org, over https only |
 | What the stub runs: the tag's files | whoever can move the tag (the maintainer; a tag ruleset limits it) | this PC, as the player, in a private temporary folder |
-| The tarball and signed files | the release job; the key chain is the updater's | read by Node's check; run only after it |
+| The tarball and signed files, `linux-manifest.json` (the tarball's name, address, size, sha256, version, serial and notes) among them | the release job; the key chain is the updater's; the entry's fields are the build's own (the tag's version and notes, the tarball's bytes, the committed statement's serial) | read by Node's check; run only after it |
 | The temporary folder | the stub (`mktemp -d`, mode 0700), removed on exit and on Ctrl-C | this PC |
 | The service the install starts | the tag's `gameslate.service`, a sandboxed user service | systemd's user manager |
 | The QR and address | the daemon's own `gameslate status` text; only an `http://` IPv4 link with a port is drawn | the terminal; nothing is sent |
@@ -108,8 +109,8 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   (the daemon bundle, its WebAssembly, `web/`, `plugins/`) match its sizes and sha256s and none is
   missing; the installer, the QR printer, the command, the unit, `LICENSE` and
   `THIRD_PARTY_NOTICES.md` (all of which are installed or run) equal the tag's copies; any other
-  file the installer never reads is one of a short list (`README.md`, the other consoles'
-  wrappers); any other is refused.
+  file the installer never reads is `README.md`, `PLUGIN-EXCEPTION.md` or a `bin/<name>-gameslate` (the other consoles'
+  wrappers: any name of that form); any other is refused.
 - **LINUXINSTALL-08** Only when every check has passed does the installer inside the tarball run,
   with the checked Node folder; its exit code is the install's.
 - **LINUXINSTALL-09** The installer needs no administrator rights and writes only under the home
@@ -190,10 +191,71 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   cuts a bigger one off at the cap and exits 0 (seen on the gaming PC, 2026-12-23).
 - **LINUXINSTALL-32** Every file of the tag is fetched from `refs/tags/<tag>/…`, never from a bare
   `<tag>/…`, which a branch of the same name could answer.
-- _LINUXINSTALL-20 (not built: the release workflow and the signed manifest must change; written out
-  in #23's PR) The signature covers the tarball: a signed entry naming `gameslate-X.Y.Z.tar.gz`
-  with its size and sha256, so the installer, the unit and the command are vouched for by the key and
-  not only by the tag. Until then the stub says nothing of this; the maintainer decides._
+- **LINUXINSTALL-33** Nothing is stopped before the command and the unit are ready. The
+  `gameslate` command and the desktop's unit are copied beside their places (and the old ones
+  kept in `.old-<pid>`) in the same checked step as the app's files, so a full disk, a read-only
+  folder, or a folder where the command or unit should be fails with "Nothing was changed", the
+  service still running. The two are renamed into place with the swap, and the old install is
+  kept until `daemon-reload`, `enable` and the restart have worked: if one fails after the
+  service was stopped, the old app, Node, command and unit are put back, the service is started
+  again, and the message says whether it is running or stopped. (Completes LINUXINSTALL-27.)
+  The old install is kept until the new one has answered `gameslate status` (a unit of
+  `Type=simple` is "started" once its process is, so a release that crashes at start passes the
+  restart); one that doesn't answer, when this run replaced a running install, is replaced by the
+  old one, started again. INT, TERM, HUP, PIPE and QUIT are ignored from before the stop until then
+  (a broken output pipe or Ctrl-\ ends nothing), and any other end (a closed terminal, a restart
+  mark that can't be written) puts the old install back the same way. A folder that can't be made
+  (a read-only parent) also ends with "Nothing of GameSlate was changed". A stop that
+  fails but left the service down is started again, and the message says so.
+  A restart that fails on a changed unit alone is put back too: it stopped the service as well.
+- **LINUXINSTALL-34** Nothing is left behind: no copy of the unit stays in
+  `~/.config/systemd/user`, and what a run that was killed left (`.new-<pid>`, `.old-<pid>`, the
+  command's and the unit's copies) is removed by the next run, once its process is gone, except `.old-<pid>`: it can be all that
+  is left of the old install, so it goes only once this run's new install has answered: a release
+  that doesn't answer, with the service off before (a run killed half way leaves it so), keeps this
+  run's `.old-<pid>` and the message names it, as does a release that can't be started.
+- **LINUXINSTALL-35** The last line of a failed update says what is true: "the old install is put
+  back" only when it was; when a move back failed it says the old install could NOT be fully put
+  back and where what is left of it is (`.old-<pid>`, which is then kept). "GameSlate is STOPPED" is
+  said only when a stop succeeded, and the version record is put back only when this run moved it.
+- **LINUXINSTALL-36** An install with no `.gameslate-version` (put there by hand) can't be compared
+  for age, and the installer says so rather than staying silent. It checks nothing more or less
+  than before.
+- **LINUXINSTALL-37** The README's by-hand steps don't turn the network switch on for a desktop:
+  they name the `# gaming-pc-only` lines of `gameslate.service` to delete, and the one-step install.
+- **LINUXINSTALL-20** The signature covers the tarball: the release has `linux-manifest.json`, the
+  Linux install's own signed entry, apart from the Windows `update-manifest.json`: `format` 1,
+  `product` `gameslate-linux`, `version`, `serial` (the committed release-key statement's),
+  `tarball` (`name` `gameslate-X.Y.Z.tar.gz`, `url` the release's download address for it, `size`,
+  `sha256`) and `notes` (the tag's). Its signature is the release key's under a kind of its own
+  (`gameslate-linux-manifest-v1`), so it never verifies as the Windows manifest or the statement,
+  nor they as it, and the updater never takes it. The release job builds it beside the manifest,
+  the vouch job compares its name, size and sha256 with the tarball (as it does the zip), the one
+  signing step signs both (no new key, secret or permission), and publish needs both files.
+  `verify-release.mjs` refuses a release with no entry, one signed by another key or kind, one for
+  another version, product, name or address, a serial above the statement's, and a tarball whose
+  size or sha256 differs from it, and a format, size or serial that isn't a whole number, and an
+  entry over 64 KB. `install.sh` fetches the entry and its signature and runs the verifier without
+  `--stage` before anything opens the tarball (not even `tar -t`), accepting only that call's own
+  success line ("signed entry and tarball checked for GameSlate X.Y.Z"); the tree check follows the
+  unpacking. A test records every `tar` call and sees none on the release's tarball when the entry
+  is bad. The installer, the unit and the command are then vouched for by the key, as well as being
+  equal to the tag's copies (LINUXINSTALL-07). This protects against someone who controls only the
+  release's files: the verifier and the root key come from the same tag, so whoever controls the tag
+  controls the check (the accepted risk above). A key id read from a signature
+  file is never printed unless it is 16 hex digits, and the sha256 file's own name is not echoed.
+  `GAMESLATE_VERSION` keeps the stub the player ran and takes only the verifier from the tag, so a
+  new file the verifier needs, or a new way of calling it, would break older install lines: the
+  stub's call is kept compatible with every verifier it can be run against, and a change to it needs
+  a new stub in the README's line.
+- **LINUXINSTALL-39** The tarball is reproducible: `tools/package-release.mjs` packs with
+  `tools/reproducible-tar.mjs` (sorted names, owner 0 with no names, time 0, mode 0755 for folders
+  and executables and 0644 for the rest, a gzip header with no time and a fixed system byte), not
+  the machine's `tar`, so the same files give the same bytes whatever the time, the umask or the
+  creation order, and the maintainer can compare the vouch job's tarball hash with a local one
+  (`docs/signing.md`). A link, a special file or a path too long for a tar header is refused. Equal
+  bytes also need the same Node (the deflate stream is zlib's) and the same built files, which a
+  second machine's `yarn build` has not been shown to give.
 - _LINUXINSTALL-21 (not built: needs the updater, `updates.md` UPDATES-08 builds it in the Windows
   tester's build only) Automatic updates on Linux, with Settings' switch, from the same signed
   manifest. Until then re-running the install line updates._

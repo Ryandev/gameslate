@@ -40,7 +40,15 @@ const readScreen = () => {
         })),
         tabInk: style ? rgb(style.color) : [],
         tabOpacity: style ? Number(style.opacity) : 1,
-        mainChildren: document.querySelector('.fm-main')?.children.length ?? -1,
+        /* SHELL-57: the body holds the next steps (a title and three steps), nothing of the game, and
+         * on the PC's own page the Connect card, a named extra: counted apart, never as one of the two */
+        mainChildren:
+            [...(document.querySelector('.fm-main.no-game-steps')?.children ?? [])].filter(
+                el => !el.hasAttribute('data-connect-card'),
+            ).length || -1,
+        connectCards: document.querySelectorAll('.fm-main.no-game-steps > [data-connect-card]')
+            .length,
+        steps: document.querySelectorAll('.fm-main.no-game-steps ol li').length,
         banner: document.querySelector('.no-game')?.textContent ?? '',
         focus: document.activeElement?.getAttribute('data-panel-tab') ?? null,
     };
@@ -63,8 +71,8 @@ async function checkNoGameScreen(page, game, expect) {
     );
     expect(
         game,
-        s.mainChildren === 0,
-        `the body holds ${s.mainChildren} elements, not the message alone`,
+        s.mainChildren === 2 && s.steps === 3 && s.connectCards <= 1,
+        `the body holds ${s.mainChildren} elements (and ${s.connectCards} Connect cards) and ${s.steps} steps, not the no-game steps and at most the Connect card (SHELL-57)`,
     );
     expect(game, /No game streaming/.test(s.banner), `no message: "${s.banner}"`);
     expect(game, /Last played: \S/.test(s.banner), `no last played game: "${s.banner}"`);
@@ -93,7 +101,9 @@ async function checkNoGameScreen(page, game, expect) {
     const after = await page.evaluate(readScreen);
     expect(
         game,
-        after.mainChildren === 0 && /No game streaming/.test(after.banner),
+        after.mainChildren === 2 &&
+            after.connectCards <= 1 &&
+            /No game streaming/.test(after.banner),
         'a tap on a disabled tab changed the screen',
     );
 

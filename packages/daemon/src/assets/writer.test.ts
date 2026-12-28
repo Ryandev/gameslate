@@ -62,6 +62,65 @@ const location = (svg: string): AssetOutputWire => ({
     },
 });
 
+const sharedFloor = (id: string, svg: string): AssetOutputWire => ({
+    kind: 'sharedLayers',
+    id: 'world',
+    layers: [
+        {
+            id,
+            name: 'World',
+            priority: 1,
+            rooms: [],
+            svg,
+            affine: [1, 0, 0, 0, 1, 0],
+            headingOffsetDeg: 0,
+            headingSign: 1,
+            landmarks: ['a', 'b', 'c'].map(landmark),
+        },
+    ],
+});
+
+describe('MAP-507: an asset outputs sharedLayers', () => {
+    it('writes them into manifest.json, and keeps them for an up-to-date asset', () => {
+        const dir = tmp();
+        const w = new AssetWriter(dir, 'game');
+        w.write([floorplan, sharedFloor('overworld', 'maps/c.map01.svg')], []);
+        const written = w.finish({ complete: true });
+        expect(written.sharedLayers?.map(l => l.id)).toEqual(['overworld']);
+        expect(
+            LocalManifestSchema.parse(JSON.parse(read(dir, 'manifest.json'))).sharedLayers,
+        ).toHaveLength(1);
+
+        const again = new AssetWriter(dir, 'game');
+        again.keep({
+            entries: [],
+            locations: [],
+            notes: [],
+            labels: [],
+            sharedLayers: ['overworld'],
+        });
+        expect(again.finish({ complete: true }).sharedLayers?.map(l => l.id)).toEqual([
+            'overworld',
+        ]);
+    });
+
+    it('drops them at the end of a complete run no asset lists them in', () => {
+        const dir = tmp();
+        const w = new AssetWriter(dir, 'game');
+        w.write([floorplan, sharedFloor('overworld', 'maps/c.map01.svg')], []);
+        w.finish({ complete: true });
+        const next = new AssetWriter(dir, 'game');
+        expect(next.finish({ complete: true }).sharedLayers).toBeUndefined();
+    });
+
+    it('fails the asset when a floor draws a floorplan no asset builds', () => {
+        const w = new AssetWriter(tmp(), 'game');
+        expect(() => w.write([sharedFloor('overworld', 'maps/none.svg')], [])).toThrow(
+            /maps\/none\.svg/,
+        );
+    });
+});
+
 describe('AssetWriter', () => {
     it('MAP-56: writes a version 2 mesh as the plugin built it', () => {
         const dir = tmp();
@@ -133,6 +192,7 @@ describe('AssetWriter', () => {
             locations: ['c.map01'],
             notes: [],
             labels: [],
+            sharedLayers: [],
         });
         const second = new AssetWriter(dir, 'game');
         second.keep(a.index);
@@ -293,7 +353,13 @@ describe('AssetWriter', () => {
         const written = w.write([{ kind: 'notes', id: 'check-notes', json }], []);
         expect(written).toEqual({
             files: ['notes/check-notes.json'],
-            index: { entries: [], locations: [], notes: ['check-notes'], labels: [] },
+            index: {
+                entries: [],
+                locations: [],
+                notes: ['check-notes'],
+                labels: [],
+                sharedLayers: [],
+            },
         });
         expect(read(dir, 'notes', 'check-notes.json')).toBe(json);
     });
@@ -327,7 +393,7 @@ describe('AssetWriter', () => {
         const written = w.write([{ kind: 'labels', id: 'stars', missions }], []);
         expect(written).toEqual({
             files: ['labels/stars.json'],
-            index: { entries: [], locations: [], notes: [], labels: ['stars'] },
+            index: { entries: [], locations: [], notes: [], labels: ['stars'], sharedLayers: [] },
         });
         expect(
             MissionLabelsFileSchema.parse(JSON.parse(read(dir, 'labels', 'stars.json'))),
@@ -512,7 +578,7 @@ describe('AssetWriter images by purpose and format', () => {
         expect(JSON.parse(read(dir, 'assets-manifest.json')).imageExt).toBe('png');
     });
 
-    it("refuses to mix formats in one game, this run's or an earlier one's", () => {
+    it("refuses to mix formats in one run, and takes an earlier run's format from the new code (MAP-117)", () => {
         const dir = tmp();
         const png = { kind: 'image', id: 'a', width: 2, height: 2, pixels: 0 } as const;
         const lossless = { ...png, id: 'b', encoding: { format: 'webp', lossless: true } } as const;
@@ -520,7 +586,12 @@ describe('AssetWriter images by purpose and format', () => {
         first.write([png], pixels());
         expect(() => first.write([lossless], pixels())).toThrow(/this game's images are png/);
         first.finish({ complete: true });
-        expect(() => new AssetWriter(dir, 'game', webp).write([lossless], pixels())).toThrow(/png/);
+        /* a later run is the new code's: the earlier run's PNG no longer binds it */
+        const later = new AssetWriter(dir, 'game', webp);
+        later.write([lossless], pixels());
+        later.finish({ complete: true });
+        expect(JSON.parse(read(dir, 'assets-manifest.json')).imageExt).toBe('webp');
+        expect(() => later.write([png], pixels())).toThrow(/this game's images are webp/);
     });
 
     /* Regression: the index was rewritten with only meshes and navs, and imageExt png, which
@@ -547,7 +618,6 @@ describe('AssetWriter images by purpose and format', () => {
             pixels: 0,
             purpose: 'icon',
         } as const;
-        expect(() => new AssetWriter(dir, 'game', webp).write([png], pixels())).toThrow(/webp/);
         const w = new AssetWriter(dir, 'game', webp);
         w.write([{ ...png, id: 'shield', encoding: { format: 'webp', lossless: true } }], pixels());
         w.finish({ complete: false });

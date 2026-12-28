@@ -1,6 +1,6 @@
 import type { LoadedModule } from '../../memory.js';
 import type { MonoLayout } from '../mono-layouts.js';
-import type { MonoProcess } from '../mono-reader.js';
+import type { MonoProcess } from '../mono-memory.js';
 
 /*
  * A made-up game on Mono, for tests: memory laid out by a `MonoLayout`, with classes in every state
@@ -43,6 +43,8 @@ export interface FakeClass {
 }
 
 export class FakeMono implements MonoProcess {
+    /** the program's */
+    buildId: string | null = 'ee'.repeat(20);
     private readonly pages = new Map<number, Uint8Array>();
     private next = 0x1000_0000;
     /** every read so far, in order */

@@ -1,4 +1,5 @@
 import type { EvaluationContext, GameState, GuideStatus, ReferenceEntry } from '@gameslate/sdk';
+import { AskOnly } from '../chat/canAsk.js';
 import { evaluate } from '@gameslate/sdk';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { entryIconSrc } from '../prompt/guide-context.js';
@@ -80,13 +81,13 @@ export function StatusMark({
 /**
  * "Not tracked" as the one generic picture, never words (docs/game-skins.md, design rules): a
  * question mark in a dashed ring, in the quiet ink. It stands for unknown, never missing; its
- * name is said to screen readers and shown on a long press.
+ * name is said to screen readers, and is no tooltip: a phone cannot hover (SETTINGS-164).
  */
 export function UnknownMark({ size, className }: { size?: number; className?: string }) {
     /* with no size it is a row's mark, in the same 22 px column as the tick and the ring */
     const classes = ['unknown-mark', size === undefined && 'is-mark', className].filter(Boolean);
     return (
-        <span className={classes.join(' ')} role="img" aria-label="Not tracked" title="Not tracked">
+        <span className={classes.join(' ')} role="img" aria-label="Not tracked">
             <IconUnknown size={size ?? 18} />
         </span>
     );
@@ -149,15 +150,18 @@ export function NeedsLine(props: NeedsProps) {
     );
 }
 
-/** Route to the pin when it's on this map; else name the area it's in. */
+/** Route to the pin when it's on this map; open its area's map when that may be opened; else name the area. */
 export function PinAction({
     guide,
     pinId,
     locationId,
+    onOtherArea,
 }: {
     guide: GuideContext;
     pinId: string | undefined;
     locationId: string | undefined;
+    /** ITEMS-79: a sheet shuts itself as the other area's map opens, as it does for a pin here */
+    onOtherArea?: () => void;
 }) {
     if (!pinId) return null;
     const lm = guide.pinHere(pinId, locationId);
@@ -170,14 +174,26 @@ export function PinAction({
     }
     /* here, but not on this map (not built, or not extracted): pointing at where they stand helps no one */
     if (!locationId || guide.isHere(locationId)) return null;
+    /* ITEMS-75: another area the player may open, with the pin on its map: the button opens it */
+    const open = guide.otherArea?.(pinId, locationId);
+    if (open) {
+        return (
+            <button type="button" className="guide-act" onClick={() => (onOtherArea?.(), open())}>
+                <IconRoute size={13} /> Show on map
+            </button>
+        );
+    }
     const where = guide.locationName(locationId);
     return where ? <span className="guide-where">On the map in {where}</span> : null;
 }
 
+/** "Ask about this": drawn only while the chat can be asked (CHAT-13), here and for every page that uses it. */
 export function AskAction({ guide, prompt }: { guide: GuideContext; prompt: string }) {
     return (
-        <button type="button" className="guide-act" onClick={() => guide.ask(prompt)}>
-            <IconChat size={13} /> Ask about this
-        </button>
+        <AskOnly>
+            <button type="button" className="guide-act" onClick={() => guide.ask(prompt)}>
+                <IconChat size={13} /> Ask about this
+            </button>
+        </AskOnly>
     );
 }

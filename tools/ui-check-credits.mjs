@@ -9,6 +9,7 @@
 
 import path from 'node:path';
 import { closeRouted } from './close-routed.mjs';
+import { openPluginPage, openSettingsPage } from './ui-check-nav.mjs';
 
 const TOUCH_PX = 44;
 /* a host at CREDIT_HOST_MAX (packages/sdk/src/plugin-package/credits.ts) */
@@ -196,6 +197,44 @@ function measureAppCredits(about) {
     }));
 }
 
+/** Whether a tap on the words of each of About's own links, on every line they take, lands on that
+ * link: two in one sentence lay under each other's touch areas (THEME-05, 2026-12-27). */
+function measureOwnLinks(about) {
+    const links = about.querySelectorAll('.about-text > p a, .about-credits > ul > li a');
+    return [...links].map(a => {
+        a.scrollIntoView({ block: 'center' });
+        const lines = [...a.getClientRects()];
+        return {
+            text: a.textContent,
+            tapped: lines.every(r => {
+                const x = r.left + r.width / 2;
+                const hit = document.elementFromPoint(x, r.top + r.height / 2);
+                return hit !== null && a.contains(hit);
+            }),
+        };
+    });
+}
+
+/** About's own rows and links: each row a fingertip tall, each link where its words are. */
+async function checkOwnLinks(page, { game, expect }) {
+    for (const row of await page.locator('.about-section').evaluate(measureAppCredits))
+        /* SETTINGS-53, THEME-05 */
+        expect(
+            game,
+            row.height >= TOUCH_PX && row.height <= ABOUT_ROW_MAX_PX,
+            `credits in About: "${row.text}" is a ${row.height}px row`,
+        );
+    const own = await page.locator('.about-section').evaluate(measureOwnLinks);
+    const missed = own.filter(l => !l.tapped).map(l => l.text);
+    /* SETTINGS-20, THEME-05: the source, GameSlate's licence, the plugins' permission, the fonts
+     * and the packages */
+    expect(
+        game,
+        own.length === 5 && missed.length === 0,
+        `About's own links: a tap misses ${JSON.stringify(missed)} of ${own.length}`,
+    );
+}
+
 /* About's rows sit at an even pitch of about a fingertip */
 const ABOUT_ROW_MAX_PX = 48;
 
@@ -209,37 +248,36 @@ export async function checkCredits(browser, { game, port, expect, outDir }) {
         const page = await ctx.newPage();
         await page.goto(`http://localhost:${port}/`);
         await page.waitForSelector('[data-panel-tab]');
-        await page.locator('[data-panel-tab="settings"]').first().click();
-        await page.locator('.settings-card > .ref-acc-head', { hasText: 'Plugins' }).click();
+        await openSettingsPage(page, 'plugins');
         /* the page asks for /api/plugins as Settings renders: read the name once the route has
          * answered, not at the click, which raced it (2026-12-15) */
         const name = await waitForName(pluginName);
         if (!name) return expect(game, false, 'credits: the demo lists no plugin');
-        const card = page.locator('.plugin-block', {
-            has: page.locator('.plugin-name', { hasText: name }),
-        });
-        /* the playing game's plugin opens by itself once the state arrives: wait for that */
-        await card.waitFor();
+        /* the plugin's own page, from its row in the list (SETTINGS-310, 313) */
+        const card = await openPluginPage(page, name);
         await page.waitForTimeout(500);
-        if ((await card.getAttribute('open')) === null) await card.locator('> summary').click();
-        const dropdown = card.locator('.plugin-body > details.plugin-credits');
+        /* the credits are a row of the plugin's page that opens a page of their own (SETTINGS-315) */
+        const dropdown = card.locator('a.plugin-row', {
+            has: page.locator('.settings-row-title', { hasText: /^Credits$/ }),
+        });
         /* SETTINGS-53 */
         expect(
             game,
             (await dropdown.count()) === 1,
-            "credits: the plugin's card has no Credits dropdown",
+            "credits: the plugin's page has no Credits row",
         );
         if ((await dropdown.count()) !== 1) return;
-        const summary = dropdown.locator('> summary');
-        const tall = (await summary.boundingBox())?.height ?? 0;
+        const tall = (await dropdown.boundingBox())?.height ?? 0;
         /* THEME-05 */
-        expect(game, tall >= TOUCH_PX, `credits: the dropdown is ${tall}px tall`);
+        expect(game, tall >= TOUCH_PX, `credits: the Credits row is ${tall}px tall`);
         expect(
             game,
-            (await dropdown.getAttribute('open')) === null,
-            'credits: the dropdown starts open',
+            (await page.locator('.plugin-credits-list').count()) === 0,
+            "credits: the list is already on the plugin's page, not a page of its own",
         );
-        await summary.click();
+        await dropdown.click();
+        const list = page.locator('.plugin-page .plugin-credits-list');
+        await list.waitFor({ timeout: 5000 });
         const id = await page.evaluate(
             n =>
                 fetch('/api/plugins')
@@ -249,13 +287,15 @@ export async function checkCredits(browser, { game, port, expect, outDir }) {
         );
         const notices = `/api/plugin-notices/${encodeURIComponent(id)}`;
         const where = { game, expect, notices };
-        checkList(await dropdown.locator('.plugin-credits-list').evaluate(measureCredits), {
+        checkList(await list.evaluate(measureCredits), {
             ...where,
             where: 'Settings → Plugins',
         });
-        await card.screenshot({ path: path.join(outDir, `demo-${game}-credits-settings.png`) });
+        await page
+            .locator('.plugin-page')
+            .screenshot({ path: path.join(outDir, `demo-${game}-credits-settings.png`) });
 
-        await page.locator('.settings-card > .ref-acc-head', { hasText: 'About' }).click();
+        await openSettingsPage(page, 'about');
         const about = page.locator('.about-plugin', {
             has: page.locator('.about-plugin-name', { hasText: name }),
         });
@@ -266,13 +306,7 @@ export async function checkCredits(browser, { game, port, expect, outDir }) {
             ...where,
             where: 'About',
         });
-        for (const row of await page.locator('.about-section').evaluate(measureAppCredits))
-            /* SETTINGS-53, THEME-05 */
-            expect(
-                game,
-                row.height >= TOUCH_PX && row.height <= ABOUT_ROW_MAX_PX,
-                `credits in About: "${row.text}" is a ${row.height}px row`,
-            );
+        await checkOwnLinks(page, { game, expect });
         const indent = await about.evaluate(el => {
             const credits = el.closest('.about-credits')?.querySelector(':scope > span');
             const name = el.querySelector('.about-plugin-name');

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CellFocus } from '../map/map-types.js';
+import { isSettingsHash } from '../settings/settings-route.js';
+import { useSettingsAddress } from './useSettingsAddress.js';
+import type { CellFocus, MapPanelProps } from '../map/map-types.js';
+import { useSavedViewedArea } from './viewedAreaSaved.js';
 import type { ProblemFocus } from '../problem-focus.js';
 
 /** MAP-30: the cells a list's tap opened the map on, at the place it was tapped in. */
@@ -10,7 +13,12 @@ export type PluginFocus = { pluginId: string; seq: number };
 
 /** Screen-level UI state: modals, sheets and choices that survive switching panels. */
 export function useShellState() {
-    const [showGlobalSettings, setShowGlobalSettings] = useState(false);
+    /* a link to one of Settings' own addresses opens it (SETTINGS-158); a pairing link or an older
+     * link's hash is none of them and is left alone */
+    const [showGlobalSettings, setShowGlobalSettings] = useState(() =>
+        isSettingsHash(window.location.hash),
+    );
+    const openSettings = useSettingsAddress(showGlobalSettings, setShowGlobalSettings);
     const [problemFocus, setProblemFocus] = useState<ProblemFocus | null>(null);
     const openProblem = useCallback((problemId: number | null) => {
         setProblemFocus(prev => ({ problemId, seq: (prev?.seq ?? 0) + 1 }));
@@ -29,6 +37,14 @@ export function useShellState() {
     useEffect(() => {
         if (!showGlobalSettings) setPluginFocus(null);
     }, [showGlobalSettings]);
+    /* ITEMS-76: the area the Map was opened on without the player being in it; kept until they leave it */
+    const [viewedArea, setViewedArea] = useSavedViewedArea();
+    /* MAP-311: whether the Map follows the player now, and whether to again on coming back */
+    const followMemo = useRef<NonNullable<MapPanelProps['followMemo']>>({
+        now: { current: false },
+        resume: { current: false },
+        layer: { current: null },
+    });
     const [collectSheet, setCollectSheet] = useState<string | null>(null);
     const [missionsSubTab, setMissionsSubTab] = useState<'main' | 'side'>('main');
     const [cellFocus, setCellFocus] = useState<PlacedCellFocus | null>(null);
@@ -53,7 +69,8 @@ export function useShellState() {
     useEffect(() => {
         if (!showGlobalSettings && !collectSheet) return;
         const onKey = (ev: KeyboardEvent) => {
-            if (ev.key !== 'Escape') return;
+            /* a popup or sheet that took the key first has handled it: Settings stays */
+            if (ev.key !== 'Escape' || ev.defaultPrevented) return;
             setShowGlobalSettings(false);
             setCollectSheet(null);
         };
@@ -63,10 +80,14 @@ export function useShellState() {
     return {
         showGlobalSettings,
         setShowGlobalSettings,
+        openSettings,
         problemFocus,
         openProblem,
         pluginFocus,
         openPlugin,
+        viewedArea,
+        setViewedArea,
+        followMemo: followMemo.current,
         collectSheet,
         setCollectSheet,
         missionsSubTab,

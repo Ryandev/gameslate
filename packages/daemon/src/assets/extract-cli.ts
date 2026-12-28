@@ -160,6 +160,7 @@ export function extractInputs(
 function describe(e: JobEvent): string | null {
     switch (e.kind) {
         case 'started':
+        case 'resting':
             return null;
         case 'listed':
             return [`${e.total} assets to build`, ...e.notes.map(n => `  note: ${n}`)].join('\n');

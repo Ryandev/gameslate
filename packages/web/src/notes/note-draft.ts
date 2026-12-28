@@ -1,10 +1,13 @@
 import {
-    mapPointToWorld,
+    findMapPointToWorld,
+    guardNotNull,
     worldToMapPoint,
     type CustomMapPin,
+    type MapLayer,
     type Position3D,
 } from '@gameslate/sdk';
-import { unprojectMap3DToWorld, type MapView3D } from '../map/map-projection.js';
+import { noteLayer } from '../map/map-focus.js';
+import { findUnprojectMap3DToWorld, type MapView3D } from '../map/map-projection.js';
 
 /*
  * A personal map note being written: where a new one goes (a tapped point, the player, or the
@@ -34,7 +37,7 @@ const tenth = (n: number) => Math.round(n * 10) / 10;
  * A new note at a viewBox point (clamped inside the map edge). Its world position is `exactWorld`
  * when known, else unprojected from the point, at the player's height (0 without a player).
  */
-export function newNoteDraft(opts: {
+export function findNoteDraft(opts: {
     view: MapView3D;
     tilted: boolean;
     u: number;
@@ -43,7 +46,7 @@ export function newNoteDraft(opts: {
     exactWorld?: [number, number, number];
     now: number;
     random: () => number;
-}): NoteDraft {
+}): NoteDraft | undefined {
     const { view, now } = opts;
     const { layer } = view;
     const u = Math.max(NOTE_EDGE_INSET, Math.min(view.vbW - NOTE_EDGE_INSET, tenth(opts.u)));
@@ -52,9 +55,12 @@ export function newNoteDraft(opts: {
     const world =
         opts.exactWorld ??
         (opts.tilted
-            ? unprojectMap3DToWorld(view, u, v, fallbackY)
-            : mapPointToWorld(layer, u, v, fallbackY));
+            ? findUnprojectMap3DToWorld(view, u, v, fallbackY)
+            : findMapPointToWorld(layer, u, v, fallbackY));
+    /* MAP-546: a tap the line through which misses the plane in front of the camera drops nothing */
+    if (!world) return undefined;
     const flat = worldToMapPoint(layer, { x: world[0], y: world[1], z: world[2], headingDeg: 0 });
+    if (flat.behindCamera) return undefined;
     return {
         id: `note_${now.toString(36)}_${opts.random().toString(36).slice(2, 6)}`,
         layerId: layer.id,
@@ -76,8 +82,16 @@ export function playerNotePoint(
     if (!pos) return null;
     const p = worldToMapPoint(view.layer, pos);
     const inset = PLAYER_EDGE_INSET;
+    if (p.behindCamera) return null;
     if (p.u < inset || p.u > view.vbW - inset || p.v < inset || p.v > view.vbH - inset) return null;
     return { u: p.u, v: p.v, world: [tenth(pos.x), tenth(pos.y), tenth(pos.z)] };
+}
+
+/** `findNoteDraft` for a floor that always has a place for the point (one without a camera). */
+export function newNoteDraft(opts: Parameters<typeof findNoteDraft>[0]): NoteDraft {
+    const draft = findNoteDraft(opts);
+    guardNotNull(draft, 'a floor with a camera may drop no note: ask findNoteDraft');
+    return draft;
 }
 
 /** The pin a draft saves as; null while it has no title. */
@@ -96,6 +110,18 @@ export function noteDraftToPin(draft: NoteDraft, locationId: string): CustomMapP
         ...(note ? { note } : {}),
         createdAt: draft.createdAt,
     };
+}
+
+/**
+ * The draft, when its note is on this floor (`noteLayer`: a note whose floor is gone is on the one
+ * its place falls on); saving still keeps the floor id it has (MAP-253).
+ */
+export function draftOnFloor(
+    draft: NoteDraft | null,
+    layers: readonly MapLayer[],
+    layerId: string,
+): NoteDraft | null {
+    return draft && noteLayer(draft, layers).id === layerId ? draft : null;
 }
 
 /** A note's card text: its own words, and a reminder of how to bring it back once marked done. */

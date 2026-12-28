@@ -1,6 +1,91 @@
-import type { CollectibleStatus, SpoilerLevel, SpoilerView } from '@gameslate/sdk';
+import type {
+    CollectibleEntry,
+    GameManifest,
+    CollectibleStatus,
+    SpoilerLevel,
+    SpoilerView,
+} from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { checklistRowsShown } from './checklist-rows.js';
+import { state } from '../testing/fixtures.js';
+import { scopeAt } from '../testing/spoilers.js';
+import {
+    checklistRows,
+    checklistRowsShown,
+    entryPlaceName,
+    splitUnseen,
+} from './checklist-rows.js';
+
+/* ITEMS-64 (#256): a set whose names are safe names every row at the default level */
+describe('checklistRows namesSafe (ITEMS-64)', () => {
+    const entries: CollectibleEntry[] = [
+        { id: 'a', name: 'Mushroom Cup', collectedBy: { flag: 'a' } },
+        { id: 'b', name: 'Flower Cup', collectedBy: { flag: 'b' } },
+    ];
+    const views = (namesSafe: boolean | undefined) =>
+        checklistRows({
+            scope: scopeAt('left'),
+            setId: 'cups',
+            namesSafe,
+            entries,
+            state: state({ flags: { a: true, b: false } }),
+            placeName: e => e.name,
+        }).map(r => r.view);
+    it('draws a row not found by name, where it is a "?" without it', () => {
+        expect(views(undefined)).toEqual(['shown', 'masked']);
+        expect(views(true)).toEqual(['shown', 'shown']);
+    });
+});
+
+/* ITEMS-74 (#256): what a namesSafe set's rows hold to, at every level */
+describe('checklistRows namesSafe: the row, the place and the level (ITEMS-64, ITEMS-74)', () => {
+    const manifest = {
+        locations: { corneria: { name: 'Corneria' }, venom: { name: 'Venom' } },
+    } as unknown as GameManifest;
+    const entries: CollectibleEntry[] = [
+        { id: 'a', name: 'Corneria', collectedBy: { flag: 'a' } },
+        { id: 'b', name: 'Meteo', locationName: 'Venom', collectedBy: { flag: 'b' } },
+        { id: 'c', name: 'Titania', collectedBy: { flag: 'c' }, revealWhen: { flag: 'never' } },
+    ];
+    const rows = (level: SpoilerLevel, namesSafe: boolean | undefined, flags = {}) =>
+        checklistRows({
+            scope: scopeAt(level, { manifest, visited: [] }),
+            setId: 'planets',
+            namesSafe,
+            entries,
+            state: state({ flags: { a: false, b: false, c: false, never: false, ...flags } }),
+            placeName: e => e.locationName ?? e.name,
+        });
+    const views = (...a: Parameters<typeof rows>) => rows(...a).map(r => r.view);
+
+    it('shows a row named for a place not visited, which it masks without namesSafe', () => {
+        expect(views('left', undefined)).toEqual(['masked', 'masked', 'masked']);
+        expect(views('left', true)).toEqual(['shown', 'masked', 'shown']);
+    });
+    it('keeps a row back under a different unvisited place heading its group', () => {
+        expect(views('found', true)).toEqual(['shown', 'withheld', 'shown']);
+    });
+    it.each<SpoilerLevel>(['left', 'found'])(
+        'ignores a row’s own revealWhen, at level %s',
+        level => {
+            expect(rows(level, true)[2]?.view).toBe('shown');
+            expect(rows(level, undefined)[2]?.view).not.toBe('shown');
+        },
+    );
+    it('names the rows found and not, one found among several', () => {
+        expect(views('left', true, { b: true })).toEqual(['shown', 'shown', 'shown']);
+    });
+    it('leaves each row’s status, so the progress count, as it is without namesSafe', () => {
+        const flags = { a: true };
+        expect(rows('left', true, flags).map(r => r.status)).toEqual(
+            rows('left', undefined, flags).map(r => r.status),
+        );
+        expect(rows('left', true, flags).map(r => r.status)).toEqual([
+            'collected',
+            'missing',
+            'missing',
+        ]);
+    });
+});
 
 /* each row's view as the level would draw it: a found row is always drawn; a row not found is
  * drawn at level 3, a "?" at level 2 and kept back at level 1; one not read is drawn */
@@ -107,4 +192,45 @@ it('SPOILERS-22: a kept-back row not read is never counted as not found', () => 
     expect(checklistRowsShown(rows, filter).notFoundHidden).toBe(0);
     const missing = { id: 'gone', status: 'missing' as const, view: 'withheld' as const };
     expect(checklistRowsShown([...rows, missing], filter).notFoundHidden).toBe(1);
+});
+
+/* ITEMS-82, ITEMS-83, ITEMS-84, SPOILERS-50, SPOILERS-52 (#655 item 1): which "?" rows can say
+ * their place */
+describe('a "?" row and its place (ITEMS-82, ITEMS-83, SPOILERS-50, SPOILERS-52)', () => {
+    const manifest = {
+        locations: { fire: { name: 'Fire Temple' }, ice: { name: 'Ice Cavern' } },
+    } as unknown as GameManifest;
+    const entries: CollectibleEntry[] = [
+        { id: 'k1', name: 'Key 1', locationName: 'Fire Temple', collectedBy: { flag: 'k1' } },
+        { id: 'k2', name: 'Key 2', locationName: 'Fire Temple', collectedBy: { flag: 'k2' } },
+        { id: 'i1', name: 'Ice Key', locationName: 'Ice Cavern', collectedBy: { flag: 'i1' } },
+        { id: 'n1', name: 'Loose', collectedBy: { flag: 'n1' } },
+        { id: 'same', name: 'Fire Temple', collectedBy: { flag: 'same' } },
+    ];
+    const rows = (level: SpoilerLevel) =>
+        checklistRows({
+            scope: scopeAt(level, { manifest, visited: ['fire'] }),
+            setId: 'keys',
+            entries,
+            state: state({ flags: { k1: true, k2: false, i1: false, n1: false, same: false } }),
+            placeName: entryPlaceName(null),
+        });
+    const masked = (level: SpoilerLevel) => rows(level).filter(r => r.view === 'masked');
+    const ids = (list: readonly { entry: CollectibleEntry }[]) => list.map(r => r.entry.id);
+
+    it('ITEMS-82: a "?" row in a visited place is placed under it', () => {
+        expect(ids(splitUnseen(masked('left'), false).placed)).toEqual(['k2']);
+    });
+    it('ITEMS-83, SPOILERS-52: a row in an unvisited place, with no place, or named as its place, stays in the bottom block', () => {
+        expect(ids(splitUnseen(masked('left'), false).rest)).toEqual(['i1', 'n1', 'same']);
+    });
+    it('SPOILERS-50: at level 1 nothing is masked, so nothing is placed; at level 3 every row is named', () => {
+        expect(ids(masked('found'))).toEqual([]);
+        expect(ids(masked('all'))).toEqual([]);
+    });
+    it('ITEMS-84: a set that lists only what is left places nothing: it stays a count', () => {
+        const split = splitUnseen(masked('left'), true);
+        expect(split.placed).toEqual([]);
+        expect(split.rest).toHaveLength(masked('left').length);
+    });
 });

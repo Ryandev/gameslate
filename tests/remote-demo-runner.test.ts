@@ -5,6 +5,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
+import { STANDALONE_CHECKS } from '../tools/ui-check-standalone.mjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { findAvahiName } from '../packages/daemon/src/tls/https-name.js';
 import {
@@ -463,6 +464,21 @@ describe("a remote demo's WebKit, from the PC", () => {
         expect(parseRunnerArgs(['socket'])).toMatch(/^usage/);
         expect(layout.socket(RUN)).not.toBe(layout.socket('fedcba9876543210'));
         expect(path.dirname(layout.socket(RUN))).toBe(layout.sockets);
+    });
+
+    it('REMOTE-12: a check of its own leaves WebKit to the demo in a remote run, whose one client that is', () => {
+        /* why: on 2026-12-26 a new check launched its own WebKit, which the PC hasn't got, and
+         * every remote demo failed on it while CI's and a laptop's passed */
+        const tools = path.join(import.meta.dirname, '../tools');
+        const openers = STANDALONE_CHECKS.map(name => ({
+            name,
+            text: fs.readFileSync(path.join(tools, name), 'utf8'),
+        })).filter(({ text }) => /\bwebkit\b[^}]*\} from 'playwright/.test(text));
+        expect(openers.map(o => o.name)).toContain('ui-check-place-plate.mjs');
+        for (const { name, text } of openers) {
+            expect(text, name).toContain('process.env[WEBKIT_PATH_ENV] ? []');
+            expect(text, name).not.toMatch(/\bwebkit\.launch\(/);
+        }
     });
 
     it('REMOTE-12: launches WebKit here unless both of the remote variables are set, and refuses one alone', async () => {

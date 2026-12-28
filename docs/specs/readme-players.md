@@ -7,12 +7,14 @@ maintainer, 2026-12-23: write the wording, including the AI statement, and he re
 ## Criteria
 
 - **README-01** The README's sections come in the ticket's order: what it does, a picture, supported
-  games and systems, install, safety, how to report a problem; the AI statement, credits and
+  games and systems (a paragraph, no table), install, safety, how to report a problem; the AI statement, credits and
   disclaimer follow.
-- **README-02** The games table is the one `tools/readme-games.mjs` renders from the pinned
-  plugins' manifests, between its markers, and has a row for every game of every plugin in
-  `plugins.lock.json`, the PlayStation and GameCube plugins included. A README whose table differs
-  from the tool's fails (a stale generated file); every pinned plugin has a "Read in" entry.
+- **README-02** The README lists no games and no plugin version: it has no games table and no
+  `gameslate-<system> <x.y.z>` pair, and says in one paragraph where the games are listed instead,
+  linking every pinned plugin's repository (from `plugins.lock.json`) by name. Why: the table named
+  each pinned version, so every pin rewrote the README (16 commits in a day, and conflicts). A pin
+  touches no `README.md`: `tools/pin-plugin.mjs` writes only the lock, the manifest copies and the
+  index, and `yarn release-plugins` neither checks nor commits the README.
 - **README-03** The picture is a file in the repo that shows Freedoom or GameSlate's own screen,
   never a commercial game's: it is one of the approved Freedoom screens in `tests/ui-baselines/`.
 - **README-04** Install names both Windows and Linux, the Windows installer by the name the release

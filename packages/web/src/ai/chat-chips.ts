@@ -12,10 +12,10 @@ import {
     type MapLandmark,
     variantShuffling,
 } from '@gameslate/sdk';
-import { getLandmarkDoneState, nextTier, shortenChipText } from './llm.js';
+import { getLandmarkDoneState, isLandmarkHidden, nextTier } from './llm.js';
 import { inShownCategory, type CategoryShown } from '../map/pinVisibility.js';
 import { findDifficultyLabel, promptAreaName } from '../prompt/prompt-names.js';
-import { inLayer, pinSpoilerView } from '../spoilers/pinSpoilers.js';
+import { inLayer, pinAsShown, pinSpoilerView } from '../spoilers/pinSpoilers.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 /*
@@ -105,7 +105,7 @@ function bossChips(list: ChipList, { state, locName, catalogue }: Scene): void {
     const bossName = locName.replace(/('s Lair| Boss)$/i, '').trim();
     list.push({
         id: `boss-how-${state.locationId}`,
-        label: shortenChipText(`How to beat ${bossName}`, 30),
+        label: `How to beat ${bossName}`,
         prompt: `How do I stun and defeat ${bossName} in ${locName} using my current inventory?`,
     });
     const magic = counterByRole(catalogue, state, 'magic')?.fraction;
@@ -143,7 +143,7 @@ function objectiveChips(
         if (getObjectiveStatus(obj, state, shuffled) !== 'failed') continue;
         list.push({
             id: `obj-failed-${obj.id}`,
-            label: shortenChipText(`Why failed: ${obj.label}`, 30),
+            label: `Why failed: ${obj.label}`,
             prompt: `Objective "${obj.label}" just failed in ${locName}. What caused that and how do I prevent it?`,
         });
     }
@@ -155,9 +155,7 @@ function objectiveChips(
         const partlyDone = prog !== undefined && prog.current > 0 && remaining > 0;
         list.push({
             id: `obj-inc-${obj.id}`,
-            label: partlyDone
-                ? `${shortenChipText(obj.label, 20)} (${remaining} left)`
-                : shortenChipText(obj.label, 30),
+            label: partlyDone ? `${obj.label} (${remaining} left)` : obj.label,
             prompt: partlyDone
                 ? `I've completed ${prog.current}/${prog.target} for "${obj.label}" in ${locName} (${remaining} remaining). Where are the remaining ones from where I am right now?`
                 : `How do I complete "${obj.label}" in ${locName} from where I am right now?`,
@@ -177,7 +175,7 @@ function pinChips(list: ChipList, { state, locName, uncollected, catalogue }: Sc
     for (const ch of progression.slice(0, 2)) {
         list.push({
             id: `chest-${ch.id}`,
-            label: shortenChipText(`Get ${ch.label.replace(/\s*Chest$/i, '')}`, 28),
+            label: `Get ${ch.label.replace(/\s*Chest$/i, '')}`,
             prompt: `How do I reach ${ch.label} in ${locName} from where I am right now?`,
             landmark: ch,
         });
@@ -203,7 +201,7 @@ function pinChips(list: ChipList, { state, locName, uncollected, catalogue }: Sc
         list.push({
             id: `poi-${poi.id}`,
             /* "Side Chest" → "Side"; a pin named just "Chest" keeps it (CHAT-01) */
-            label: shortenChipText(poi.label.replace(/\s*Chest\s*/i, ' ').trim() || poi.label, 28),
+            label: poi.label.replace(/\s*Chest\s*/i, ' ').trim() || poi.label,
             prompt: `How do I reach ${poi.label} in ${locName} from where I am right now?`,
             landmark: poi,
         });
@@ -217,14 +215,14 @@ function packChips(list: ChipList, pack: PackData, scene: Scene, diffLabel?: str
         if (!uncollected.some(lm => lm.label === set.noun)) continue;
         list.push({
             id: `collectible-${set.id}`,
-            label: shortenChipText(`${set.title} here`, 28),
+            label: `${set.title} here`,
             prompt: `Where are the ${set.title} in ${locName} and can I get them right now?`,
         });
     }
     const vars = { location: locName, ...(diffLabel ? { difficulty: diffLabel } : {}) };
     for (const chip of getActiveChips(pack.catalogue, state, vars)) {
         if (!list.offersChip(chip.id, pack.catalogue, state)) continue;
-        list.push({ ...chip, label: shortenChipText(chip.label, 28) });
+        list.push(chip);
     }
 }
 
@@ -236,13 +234,13 @@ function generalChips(list: ChipList, { state, locName }: Scene, hasMap: boolean
     if (hasMap) {
         list.push({
             id: `next-step-${state.locationId}`,
-            label: `Next step in ${shortenChipText(locName, 18)}`,
+            label: 'Next step here',
             prompt: `I'm in Room ${state.position?.roomId ?? 0} of ${locName}. Based on the items I already have, where should I go next here?`,
         });
     }
     list.push({
         id: `room-overlooked-${state.locationId}`,
-        label: shortenChipText(`Secrets in ${locName}`, 28),
+        label: 'Secrets here',
         prompt: `Are there any hidden chests, Heart Pieces, or easily missed secrets in ${locName} I can grab with my current gear?`,
     });
 }
@@ -250,32 +248,36 @@ function generalChips(list: ChipList, { state, locName }: Scene, hasMap: boolean
 function uncollectedPins(scene: Omit<Scene, 'uncollected'>, p: ChipParams): MapLandmark[] {
     const { state, manifest } = scene;
     const pinRules = p.pack?.catalogue.pinRules ?? [];
-    return (manifest.locations[state.locationId]?.map?.layers ?? []).flatMap(l =>
-        l.landmarks.filter(lm => {
-            const kind = effectiveLandmarkKind(lm);
-            return (
-                kind !== 'calibration' &&
-                kind !== 'enemy' &&
-                inShownCategory(lm, p.categoryShown) &&
-                !getLandmarkDoneState(lm, state, p.manualDoneForGame, pinRules).done &&
-                /* SPOILERS-16: only a pin the map draws by name */
-                pinSpoilerView(
-                    lm,
-                    state.locationId,
-                    inLayer(
-                        {
-                            scope: p.spoilers,
-                            state,
-                            pinRules,
-                            manualDoneForGame: p.manualDoneForGame,
-                            pinCategories: p.pack?.catalogue.pinCategories,
-                        },
-                        l,
-                    ),
-                ) === 'shown'
-            );
-        }),
-    );
+    return (manifest.locations[state.locationId]?.map?.layers ?? []).flatMap(l => {
+        const sc = inLayer(
+            {
+                scope: p.spoilers,
+                state,
+                pinRules,
+                manualDoneForGame: p.manualDoneForGame,
+                pinCategories: p.pack?.catalogue.pinCategories,
+            },
+            l,
+        );
+        return (
+            l.landmarks
+                .filter(lm => {
+                    const kind = effectiveLandmarkKind(lm);
+                    return (
+                        kind !== 'calibration' &&
+                        kind !== 'enemy' &&
+                        /* SPOILERS-44: not a pin the pack says isn't there, as the Map leaves it out */
+                        !isLandmarkHidden(lm, state, pinRules) &&
+                        inShownCategory(lm, p.categoryShown) &&
+                        !getLandmarkDoneState(lm, state, p.manualDoneForGame, pinRules).done &&
+                        /* SPOILERS-16: only a pin the map draws by name */
+                        pinSpoilerView(lm, state.locationId, sc) === 'shown'
+                    );
+                })
+                /* SPOILERS-44: its context as the map draws it, as the prompt takes this pin whole */
+                .map(lm => pinAsShown(lm, state.locationId, sc))
+        );
+    });
 }
 
 export function buildContextualChatPrompts(p: ChipParams): ContextualPromptChip[] {

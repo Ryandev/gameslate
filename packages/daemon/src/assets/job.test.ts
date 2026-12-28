@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import createDebug from 'debug';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadQuickJs, type WasmFile } from '@gameslate/sdk/host';
@@ -11,6 +12,7 @@ import {
 } from '@gameslate/sdk';
 import { readMapsBuilt, type AssetCode } from './build-record.js';
 import { runAssetJob, type JobEvent } from './job.js';
+import { isListingFailed, LISTING_FAILED } from './job-listing.js';
 import { loadWebpEncoder, type WebpEncoder } from './webp.js';
 
 /* The job against a hand-written asset guest; tests/sandbox-plugins.test.ts runs the real one. */
@@ -514,6 +516,74 @@ globalThis.__gsAssets = {
             expect(fs.existsSync(path.join(out, 'meshes', 'c.map01.webp'))).toBe(true);
         });
 
+        /* #461: a plugin that changed from PNG to WebP failed every picture of every player who
+         * had built before ("a webp image, but this game's images are png"). */
+        const icon = (id: string, webpQuality?: number): Built => ({
+            outputs: [
+                {
+                    kind: 'image',
+                    id,
+                    width: 1,
+                    height: 1,
+                    pixels: 0,
+                    purpose: 'icon',
+                    ...(webpQuality ? { encoding: { format: 'webp', quality: webpQuality } } : {}),
+                },
+            ],
+            binaries: [Uint8Array.of(1, 2, 3, 255)],
+        });
+        const indexOf = (out: string): unknown =>
+            JSON.parse(fs.readFileSync(path.join(out, 'assets-manifest.json'), 'utf8'));
+
+        it('builds every part again in the new format when the plugin changed it (MAP-117)', async () => {
+            const webp = await loadWebpEncoder();
+            const dir = tmp();
+            await runOrdered({ a: icon('a'), b: icon('b') }, { dir, last: 'b' });
+            const { result, out, failure } = await runOrdered(
+                { a: icon('a', 80), b: icon('b', 80) },
+                { dir, last: 'b', webp, coreVersion: 'newer' },
+            );
+            expect(failure('a')).toBeUndefined();
+            expect(result).toMatchObject({ built: 2, failed: 0 });
+            expect(indexOf(out)).toMatchObject({ imageExt: 'webp', icons: ['a', 'b'] });
+            expect(fs.existsSync(path.join(out, 'icons', 'a.webp'))).toBe(true);
+        });
+
+        it('builds again a part kept in the other format, instead of listing it as the new one (MAP-118)', async () => {
+            const webp = await loadWebpEncoder();
+            const dir = tmp();
+            const first = await runOrdered({ a: icon('a'), b: icon('b') }, { dir, last: 'b' });
+            /* b's file is gone, so b builds; a still stamps as up to date, in PNG */
+            fs.rmSync(path.join(first.out, 'icons', 'b.png'));
+            const { result, out, failure } = await runOrdered(
+                { a: icon('a', 80), b: icon('b', 80) },
+                { dir, last: 'none', webp },
+            );
+            expect(failure('a')).toBeUndefined();
+            expect(failure('b')).toBeUndefined();
+            expect(result).toMatchObject({ built: 2, upToDate: 0, failed: 0 });
+            expect(indexOf(out)).toMatchObject({ imageExt: 'webp', icons: ['a', 'b'] });
+            expect(fs.existsSync(path.join(out, 'icons', 'a.webp'))).toBe(true);
+        });
+
+        it('says in the log why a build failed (MAP-119)', async () => {
+            const lines: string[] = [];
+            const was = createDebug.log;
+            const enabled = createDebug.disable();
+            createDebug.enable('gameslate:assets');
+            createDebug.log = (...args: unknown[]) => lines.push(args.join(' '));
+            try {
+                await runOrdered({ a: icon('a'), b: 'fails' }, { last: 'b' });
+            } finally {
+                createDebug.log = was;
+                createDebug.disable();
+                createDebug.enable(enabled);
+            }
+            /* a first build: there are no earlier maps to say are shown */
+            expect(lines.join('\n')).toMatch(/build of g failed: B?b?.*malformed/);
+            expect(lines.join('\n')).not.toContain('earlier ones');
+        });
+
         it('writes a held asset whose write frees another held one', async () => {
             /* "second" needs y, which "first" builds; "first" needs x, which comes last */
             const first: Built = {
@@ -882,12 +952,15 @@ globalThis.__gsAssets = {
     it('records a build time only for a run with nothing failed or cancelled', async () => {
         const dir = tmp();
         const { out } = await run({ dir });
-        expect(readMapsBuilt(out, ASSET_CODE)).toEqual({ state: 'none' });
+        /* a failed first run records no time, but does say the last build failed (SETTINGS-140) */
+        expect(readMapsBuilt(out, ASSET_CODE)).toEqual({ state: 'none', lastBuildFailed: true });
         await run({ dir, code: WHOLE_GUEST });
         const built = readMapsBuilt(out, ASSET_CODE);
         expect(built).toMatchObject({ state: 'built' });
+        expect(built).not.toHaveProperty('lastBuildFailed');
         await run({ dir, code: GUEST.replace("id === 'bad'", "id === 'a'"), input: [7] });
-        expect(readMapsBuilt(out, ASSET_CODE)).toEqual(built);
+        /* the time and code are kept; only the failure flag is new */
+        expect(readMapsBuilt(out, ASSET_CODE)).toEqual({ ...built, lastBuildFailed: true });
     });
 
     it('MAP-85: the record that a run began is on disk before the first part is built, and gone when it ends', async () => {
@@ -954,6 +1027,148 @@ globalThis.__gsAssets = {
         });
     });
 
+    describe("SETTINGS-190: a retry that keeps this code's parts after a failed one records the code", () => {
+        const OTHER: AssetCode = { ...ASSET_CODE, version: '2.0.0', sha256: 'd'.repeat(64) };
+        const codeAfter = (out: string) => {
+            const maps = readMapsBuilt(out, OTHER);
+            return maps.state === 'none' ? null : maps.code;
+        };
+        const stampsFile = (out: string) => path.join(out, '.extract-stamps.json');
+
+        /* A first run in which part "bad" ran out of time: all parts built, then "bad"'s stamp is
+         * failed (an empty key) and the record says a failed run, with no code recorded. */
+        async function afterOnePartFailed(opts: { partial: boolean; recordedCode?: AssetCode }) {
+            const dir = tmp();
+            const first = await run({ dir, code: WHOLE_GUEST, assetCode: OTHER, ...opts });
+            const stamps = JSON.parse(fs.readFileSync(stampsFile(first.out), 'utf8'));
+            stamps.assets.bad.key = '';
+            fs.writeFileSync(stampsFile(first.out), JSON.stringify(stamps));
+            const record = path.join(first.out, '.last-build.json');
+            const written = JSON.parse(fs.readFileSync(record, 'utf8'));
+            const { builtWith: _forgotten, ...rest } = written;
+            const kept = opts.recordedCode ? { ...rest, builtWith: opts.recordedCode } : rest;
+            fs.writeFileSync(
+                record,
+                JSON.stringify({ ...kept, lastRun: { outcome: 'failed', sha256: 'd'.repeat(64) } }),
+            );
+            return { dir, out: first.out };
+        }
+
+        it("one part failed, the retry keeps the others and builds it: the maps are this code's", async () => {
+            const { dir, out } = await afterOnePartFailed({ partial: true });
+            const retry = await run({ dir, code: WHOLE_GUEST, assetCode: OTHER, partial: true });
+            expect(retry.result).toMatchObject({ built: 1, upToDate: 2, failed: 0 });
+            expect(codeAfter(out)).toEqual({ state: 'current' });
+        });
+
+        /* three parts, each building the map of the place it names; `ids` are the ones listed */
+        const places = (ids: string[]) => `
+globalThis.__gsAssets = {
+    games: () => ['g'],
+    listAssets: () => JSON.stringify({
+        assets: ${JSON.stringify(ids)}.map(id => ({ id, label: id, locations: [id] })),
+        notes: [],
+    }),
+    buildAsset: (gameId, id) => JSON.stringify([
+        { kind: 'floorplan', id, drawing: { width: 1, height: 1, background: '#000000', layers: [] } },
+        { kind: 'location', id, location: { name: id, map: { viewBox: [1, 1], layers: [{
+            id: 'floor', name: 'Floor', priority: 0, rooms: [], svg: 'maps/' + id + '.svg',
+            affine: [1, 0, 0, 0, 1, 0], headingOffsetDeg: 0, headingSign: 1,
+            landmarks: ['x', 'y', 'z'].map(p => ({ id: p, label: p, world: [0, 0, 0] })),
+        }] } } },
+    ]),
+};`;
+        const ALL = ['m1', 'm2', 'm3'];
+        /* maps another code built earlier, the record saying so */
+        function olderMaps(dir: string, out: string) {
+            const record = path.join(out, '.last-build.json');
+            const written = JSON.parse(fs.readFileSync(record, 'utf8'));
+            fs.writeFileSync(
+                record,
+                JSON.stringify({
+                    ...written,
+                    builtWith: ASSET_CODE,
+                    lastRun: { outcome: 'failed', sha256: 'd'.repeat(64) },
+                }),
+            );
+            return dir;
+        }
+
+        it('two partial runs over maps no stamp covers (stamps older or deleted) leave the earlier record', async () => {
+            const first = await run({ code: places(ALL), assetCode: OTHER });
+            olderMaps(first.dir, first.out);
+            /* the stamps went (an older file reads as none): the maps are listed, none stamped */
+            fs.rmSync(stampsFile(first.out));
+            const one = await run({
+                dir: first.dir,
+                code: places(['m1']),
+                assetCode: OTHER,
+                partial: true,
+            });
+            expect(one.result).toMatchObject({ built: 1, upToDate: 0 });
+            const two = await run({
+                dir: first.dir,
+                code: places(['m1']),
+                assetCode: OTHER,
+                partial: true,
+            });
+            expect(two.result).toMatchObject({ built: 0, upToDate: 1 });
+            expect(codeAfter(first.out)).toEqual({
+                state: 'older',
+                builtWith: { pluginId: 'p', name: 'P', version: '1.0.0' },
+            });
+        });
+
+        /* The listing is part of the code, and so of the run key: a real run never leaves a stamp of
+         * its own key for a part it did not list. So the stamp of such a part is made by hand, a
+         * copy of a listed part's with the id of one the run lists no more. */
+        async function withUnlistedStamp(key: string | null) {
+            const first = await run({ code: places(ALL), assetCode: OTHER });
+            olderMaps(first.dir, first.out);
+            const stamps = JSON.parse(fs.readFileSync(stampsFile(first.out), 'utf8'));
+            stamps.assets.gone = { ...stamps.assets.m3, ...(key ? { key } : {}) };
+            fs.writeFileSync(stampsFile(first.out), JSON.stringify(stamps));
+            const retry = await run({
+                dir: first.dir,
+                code: places(ALL),
+                assetCode: OTHER,
+                partial: true,
+            });
+            expect(retry.result).toMatchObject({ built: 0, upToDate: 3, failed: 0 });
+            return codeAfter(first.out);
+        }
+
+        it('a part this run did not list, stamped by this same code, counts: the retry records it', async () => {
+            expect(await withUnlistedStamp(null)).toEqual({ state: 'current' });
+        });
+
+        it('a part this run did not list, stamped by another code, keeps the earlier record', async () => {
+            expect(await withUnlistedStamp('e'.repeat(64))).toEqual({
+                state: 'older',
+                builtWith: { pluginId: 'p', name: 'P', version: '1.0.0' },
+            });
+        });
+
+        it('a retry in which a part fails again records nothing new', async () => {
+            const { dir, out } = await afterOnePartFailed({ partial: true });
+            const retry = await run({ dir, code: GUEST, assetCode: OTHER, partial: true });
+            expect(retry.result).toMatchObject({ failed: 1 });
+            expect(codeAfter(out)).toEqual({ state: 'older', builtWith: null });
+        });
+
+        it('a partial retry that keeps nothing (another code, all rebuilt) leaves it to SETTINGS-46', async () => {
+            const { dir, out } = await afterOnePartFailed({ partial: true });
+            const retry = await run({
+                dir,
+                code: WHOLE_GUEST.replace('listAssets', 'listAssets /* another code */'),
+                assetCode: OTHER,
+                partial: true,
+            });
+            expect(retry.result).toMatchObject({ upToDate: 0, built: 3, failed: 0 });
+            expect(codeAfter(out)).toEqual({ state: 'older', builtWith: null });
+        });
+    });
+
     it('stops between assets when cancelled, still writing the indexes', async () => {
         const { result, out } = await run({ cancelAfter: 1 });
         expect(result).toEqual({
@@ -999,6 +1214,20 @@ globalThis.__gsAssets = {
         expect(
             JSON.parse(fs.readFileSync(path.join(again.out, 'assets-manifest.json'), 'utf8')).navs,
         ).toEqual(['a', 'c']);
+    });
+
+    it("SETTINGS-149: a listing that throws ends the job with one fixed sentence, never the plugin's own words", async () => {
+        const code = GUEST.replace(
+            'const files = JSON.parse(inputs);',
+            "throw new Error('not a zip archive (no end of central directory)');",
+        );
+        const failure = await run({ code }).then(
+            () => null,
+            (e: unknown) => e,
+        );
+        expect(failure).toBeInstanceOf(Error);
+        expect(failure instanceof Error && failure.message).toBe(LISTING_FAILED);
+        expect(isListingFailed(failure)).toBe(true);
     });
 
     /* a folder with no file the plugin recognises (EmuDeck's placeholder ~/Emulation/roms/n64)

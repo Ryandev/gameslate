@@ -10,6 +10,7 @@ import { plainPluginText } from '@gameslate/sdk';
 export const HOW_READ = [
     'launch wrapper',
     "emulator's memory",
+    "program's memory",
     "through RetroArch's network commands",
 ] as const;
 export type HowRead = (typeof HOW_READ)[number];

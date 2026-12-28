@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { BuildPin } from '@gameslate/sdk';
+import { guard, type BuildPin } from '@gameslate/sdk';
 import type * as sources from '@gameslate/sources';
 import { PLATFORMS, readElfBuildId, type GamePlugin, type Platform } from '@gameslate/sources';
 import {
@@ -19,10 +19,11 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
 import type { GameCode } from './game-code.js';
+import { isUnreadableProgram } from './unreadable-programs.js';
 import type * as neverRead from './never-read.js';
 import {
-    isUnreadableProgram,
     knownUnsupported,
+    UNSUPPORTED_EXECUTABLE_SENTENCE,
     matchConsole,
     matchElfProgram,
     matchPeImages,
@@ -111,6 +112,26 @@ describe('knownUnsupported', () => {
         const plugins = [plugin(), plugin([{ executable: 'doom.exe', reason: 'Closed source.' }])];
         expect(knownUnsupported(plugins, 'DOOM.EXE')).toBe('Closed source.');
         expect(knownUnsupported(plugins, 'dsda-doom')).toBeUndefined();
+    });
+
+    it('SHELL-43: a hostile reason is cleaned and capped, and an empty one becomes the core sentence', () => {
+        const reasoned = (reason: string) => [plugin([{ executable: 'doom.exe', reason }])];
+        const said = knownUnsupported(reasoned('Closed‮ source.\n​steam:\u0007name'), 'doom.exe');
+        expect(said).toBe('Closed source. steam:name');
+        const long = knownUnsupported(reasoned('a'.repeat(5000)), 'doom.exe');
+        expect(Array.from(long ?? '').length).toBe(300);
+        expect(knownUnsupported(reasoned('​ ‮'), 'doom.exe')).toBe(UNSUPPORTED_EXECUTABLE_SENTENCE);
+    });
+
+    it("SHELL-43: a plugin's reason is only the developer's line, never a problem record's code or a version notice", () => {
+        const plugins = [plugin([{ executable: 'doom.exe', reason: 'secret-from-memory' }])];
+        const match = matchPeImages([{ exePath: '/g/doom.exe', pe: { buildId: null } }], plugins, {
+            platforms: [],
+            gameCode: () => NOT_UNITY,
+        });
+        expect(match).toEqual({ unsupportedDetail: 'secret-from-memory' });
+        expect(match.unsupportedReason).toBeUndefined();
+        expect(match.unsupportedVersion).toBeUndefined();
     });
 });
 
@@ -593,6 +614,13 @@ describe('matchConsole', () => {
  * emulator started from the ROM's folder was never matched. */
 /* the stand-in emulator is node itself, started for each test: a loaded full check can take
  * seconds over it. Room, not a budget (testing.md, "Time under load"). */
+/* what matchPluginForPid found of a process these tests can read (a refusal is not one) */
+const matchOfPid = (...args: Parameters<typeof matchPluginForPid>) => {
+    const matched = matchPluginForPid(...args);
+    guard(matched.kind === 'matched', 'a process of this test run was refused');
+    return matched.match;
+};
+
 describe('matchPluginForPid', { timeout: 30_000 }, () => {
     /* 2026-12-19: each scan parsed every process's symbol tables on the event loop, for seconds
      * at a time, and a static file stalled mid-response (the security audit's 20 s at 393,216
@@ -606,9 +634,7 @@ describe('matchPluginForPid', { timeout: 30_000 }, () => {
             await new Promise(resolve => program.once('spawn', resolve));
             const reads = vi.spyOn(fs, 'readSync');
             try {
-                expect(matchPluginForPid(program.pid ?? 0, [native], memoryHashes()).plugin).toBe(
-                    native,
-                );
+                expect(matchOfPid(program.pid ?? 0, [native], memoryHashes()).plugin).toBe(native);
                 /* node's symbol tables are megabytes; its header, sections and notes kilobytes */
                 const bytesRead = reads.mock.results.reduce(
                     (sum, r) =>
@@ -644,7 +670,7 @@ describe('matchPluginForPid', { timeout: 30_000 }, () => {
         try {
             await new Promise(resolve => program.once('spawn', resolve));
             const hashes = memoryHashes();
-            const match = (p: PinnedSource) => matchPluginForPid(program.pid ?? 0, [p], hashes);
+            const match = (p: PinnedSource) => matchOfPid(program.pid ?? 0, [p], hashes);
             await vi.waitFor(() => expect(match(ours).plugin).toBe(ours), { timeout: 20_000 });
             expect(match(theirs)).toMatchObject({ unsupportedReason: 'image-refused' });
             expect(match(unsaid)).toMatchObject({ unsupportedReason: 'image-refused' });
@@ -668,7 +694,7 @@ describe('matchPluginForPid', { timeout: 30_000 }, () => {
         );
         try {
             await new Promise(resolve => emulator.once('spawn', resolve));
-            expect(matchPluginForPid(emulator.pid ?? 0, [n64], memoryHashes()).plugin).toBe(n64);
+            expect(matchOfPid(emulator.pid ?? 0, [n64], memoryHashes()).plugin).toBe(n64);
         } finally {
             emulator.kill();
         }

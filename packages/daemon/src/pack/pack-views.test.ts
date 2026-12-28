@@ -346,3 +346,40 @@ describe('/api/packs', () => {
         }
     });
 });
+
+describe('PackCatalog named conditions (NAMEDCOND-02)', () => {
+    const named = (
+        done: { ref: string },
+        conditions: GamePack['catalogue']['conditions'],
+    ): GamePack => ({
+        ...pack,
+        catalogue: {
+            ...pack.catalogue,
+            conditions,
+            missions: [{ id: 'm', title: 'M', group: 'main', done }],
+        },
+    });
+
+    it('reads a pack resolved and serves it short', () => {
+        const p = named({ ref: 'got' }, { got: { counter: 'hearts', gte: 2 } });
+        const catalogue = new PackCatalog([p], [], NO_MISSION_LABELS, new Map());
+        expect(catalogue.findCatalogue('g')?.missions[0]?.done).toEqual({
+            counter: 'hearts',
+            gte: 2,
+        });
+        expect(catalogue.findData('g')?.catalogue.missions[0]?.done).toEqual({ ref: 'got' });
+    });
+
+    it('leaves out a pack with a name that names nothing, and says so', () => {
+        const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const catalogue = new PackCatalog(
+            [named({ ref: 'ghost' }, {})],
+            [],
+            NO_MISSION_LABELS,
+            new Map(),
+        );
+        expect(catalogue.provides('g')).toBe(false);
+        expect(err).toHaveBeenCalledWith(expect.stringContaining('unknown condition "ghost"'));
+        err.mockRestore();
+    });
+});

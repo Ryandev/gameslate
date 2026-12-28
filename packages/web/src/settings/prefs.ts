@@ -1,6 +1,7 @@
 import type { ChatOptions, InventoryOptions, MissionsOptions, PanelId } from './appConfig.js';
 import { PANEL_ORDER } from './appConfig.js';
 import { GROUP_BELOW_ZOOM } from '../map/map-clusters.js';
+import { MAP_MODES, withMapMode, type MapMode } from '../map/map-mode.js';
 import type { MapOptions } from '../map/map-types.js';
 import { z } from 'zod';
 
@@ -14,7 +15,12 @@ const optBool = z.boolean().optional().catch(undefined);
 /* Each saved object: its optional fields, or {} when the saved value isn't an object at all. */
 const SavedMapOptionsSchema = z
     .object({
+        /* until MAP-211 the pick was a yes or no: Drawn (yes, or nothing saved) or Outline (no) */
         preferRenderedMaps: optBool,
+        mapMode: z
+            .preprocess(v => (v === 'drawn' ? 'render' : v), z.enum(MAP_MODES))
+            .optional()
+            .catch(undefined),
         enable3dGestures: optBool,
         showUncollected: optBool,
         showSecrets: optBool,
@@ -25,6 +31,11 @@ const SavedMapOptionsSchema = z
         hideCompleted: optBool,
         showWalkedTrail: optBool,
         showPlaceNames: optBool,
+        showHealthBars: optBool,
+        showLevelBar: optBool,
+        levelBarChosen: optBool,
+        showFloorExits: optBool,
+        showNextMark: optBool,
         groupPinsBelowZoom: z
             .number()
             .min(GROUP_BELOW_ZOOM.min)
@@ -66,24 +77,55 @@ export function activePanelFromSaved(saved: string | null): PanelId {
     return PANEL_ORDER.find(p => p === saved) ?? 'map';
 }
 
+/*
+ * A saved name wins; before MAP-211 only a saved "no" meant Outline, the rest Drawn, now Render. The
+ * old yes or no still counts where it disagrees with the name: an older app on this device wrote
+ * it after the pick was made (MAP-212).
+ */
+function savedMapMode(saved: { mapMode?: MapMode; preferRenderedMaps?: boolean }): MapMode {
+    const { mapMode, preferRenderedMaps } = saved;
+    if (preferRenderedMaps === false) return 'outline';
+    if (mapMode === undefined || (mapMode === 'outline' && preferRenderedMaps === true))
+        return 'render';
+    return mapMode;
+}
+
+const onUnlessOff = (saved: boolean | undefined) => saved ?? true;
+
+/* The whole object is saved on any change, so a saved `true` alone may be a default: on only where
+ * the player set it (MAP-360, MAP-361). */
+function levelBarFromSaved(saved: { showLevelBar?: boolean; levelBarChosen?: boolean }) {
+    const chosen = saved.levelBarChosen === true;
+    return {
+        showLevelBar: chosen && saved.showLevelBar === true,
+        ...(chosen ? { levelBarChosen: true } : {}),
+    };
+}
+
 export function mapOptionsFromSaved(raw: unknown): MapOptions {
     const saved = SavedMapOptionsSchema.parse(raw);
-    return {
-        preferRenderedMaps: saved.preferRenderedMaps ?? true,
-        enable3dGestures: saved.enable3dGestures ?? true,
-        showUncollected: saved.showUncollected ?? true,
-        showSecrets: saved.showSecrets ?? true,
-        showCustomNotes: saved.showCustomNotes ?? true,
-        showNpcs: saved.showNpcs ?? true,
-        showEnemies: saved.showEnemies ?? true,
-        showEntryExits: saved.showEntryExits ?? true,
-        hideCompleted: saved.hideCompleted ?? false,
-        showWalkedTrail: saved.showWalkedTrail ?? true,
-        showPlaceNames: saved.showPlaceNames ?? true,
-        groupPinsBelowZoom: saved.groupPinsBelowZoom ?? GROUP_BELOW_ZOOM.default,
-        ...(saved.pinCategories ? { pinCategories: saved.pinCategories } : {}),
-        ...(saved.cellsLeft ? { cellsLeft: saved.cellsLeft } : {}),
-    };
+    return withMapMode(
+        {
+            enable3dGestures: saved.enable3dGestures ?? true,
+            showUncollected: saved.showUncollected ?? true,
+            showSecrets: saved.showSecrets ?? true,
+            showCustomNotes: saved.showCustomNotes ?? true,
+            showNpcs: saved.showNpcs ?? true,
+            showEnemies: saved.showEnemies ?? true,
+            showEntryExits: saved.showEntryExits ?? true,
+            hideCompleted: saved.hideCompleted ?? false,
+            showWalkedTrail: saved.showWalkedTrail ?? true,
+            showPlaceNames: saved.showPlaceNames ?? true,
+            showHealthBars: onUnlessOff(saved.showHealthBars),
+            ...levelBarFromSaved(saved),
+            showFloorExits: onUnlessOff(saved.showFloorExits),
+            showNextMark: onUnlessOff(saved.showNextMark),
+            groupPinsBelowZoom: saved.groupPinsBelowZoom ?? GROUP_BELOW_ZOOM.default,
+            ...(saved.pinCategories ? { pinCategories: saved.pinCategories } : {}),
+            ...(saved.cellsLeft ? { cellsLeft: saved.cellsLeft } : {}),
+        },
+        savedMapMode(saved),
+    );
 }
 
 export function inventoryOptionsFromSaved(raw: unknown): InventoryOptions {

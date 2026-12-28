@@ -9,6 +9,9 @@ describe('the UI checks read a colour however the browser reports it', () => {
         ['rgb(200 162 74 / 0.5)', [200, 162, 74]],
         /* a color-mix(), on a 0-1 scale */
         ['color(srgb 0.784314 0.635294 0.290196)', [200, 162, 74]],
+        /* a colour made with relative colour syntax (the pad's halo), grey and white */
+        ['oklch(1 0 0)', [255, 255, 255]],
+        ['oklch(0.793701 0 0)', [188, 188, 188]],
     ])('%s', (css, rgb) => {
         expect(channels(css).map(Math.round)).toEqual(rgb);
     });
@@ -23,6 +26,6 @@ describe('the UI checks read a colour however the browser reports it', () => {
     });
 
     it("refuses a colour it can't read rather than calling it black", () => {
-        expect(() => channels('oklch(0.7 0.1 80)')).toThrow(/can't read/);
+        expect(() => channels('lab(50 20 30)')).toThrow(/can't read/);
     });
 });

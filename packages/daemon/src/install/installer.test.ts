@@ -1,3 +1,4 @@
+import { pcIsWindows } from '../config/build-pins.js';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { FileGrants, GRANTS_DAMAGED, GRANTS_UNWRITABLE } from '../plugins/file-grants.js';
@@ -392,7 +393,7 @@ describe('PluginInstaller: updates', () => {
         expect(versionOn()).toBe('1.0.0');
         const update = installer.info('demo', path.join(root, 'plugins/demo'))?.update;
         expect(update?.wants.map(p => p.label)).toEqual([
-            'Read the memory of game.exe (Game new-game, build aaaa), when you launch it through GameSlate',
+            `Read the memory of game.exe (Game new-game, build aaaa), ${pcIsWindows() ? 'when you start it, and GameSlate asks' : 'when you launch it through GameSlate'}`,
         ]);
         expect(update?.waitingForGame).toBe(false);
         expect(update?.automatic).toBe(false);
@@ -421,6 +422,20 @@ describe('PluginInstaller: updates', () => {
         const updated = s.installed()[0]?.manifest;
         if (!updated) throw new Error('not installed');
         expect(grants.getUnaccepted(updated)).toEqual([]);
+    });
+
+    it("SETTINGS-146, FILES-31: an update adding Ship of Harkinian's own folder (~/.local/share/soh) waits for a yes to it", async () => {
+        const s = setup();
+        const installer = await installLatest(s, { folders: ['~/Games/Demo'] });
+        s.latest({ version: '1.1.0', folders: ['~/Games/Demo', '~/.local/share/soh'] });
+        await installer.checkForUpdates();
+        await installer.applyWaitingUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        const update = installer.info('demo', path.join(root, 'plugins/demo'))?.update;
+        expect(update?.wants.map(p => p.label)).toEqual([
+            'Read every file in ~/.local/share/soh to build maps',
+        ]);
+        expect(update?.automatic).toBe(false);
     });
 
     it('FILES-08, FILES-13: an update found before its file lines were listed shows them before a yes', async () => {
@@ -477,6 +492,28 @@ describe('PluginInstaller: updates', () => {
         });
         grants.acceptAll(pending.manifest);
         expect(info()?.wants).toEqual([]);
+    });
+
+    it('FILES-30: an update held with the old-form key of a */ line still waits for the yes, and the yes installs it', async () => {
+        const s = setup();
+        const installer = await installLatest(s, { folders: ['~/Games/Demo'], files: ['*.cdi'] });
+        s.latest({ version: '1.1.0', folders: ['~/Games/Demo'], files: ['*.cdi', '*/*.gdi'] });
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        /* the record as an older core wrote it: the line's key without the mark */
+        const file = path.join(root, STATE_FILE);
+        const text = fs.readFileSync(file, 'utf8');
+        const old = text.replace(',\\"wide\\"]', ']');
+        expect(old).not.toBe(text);
+        fs.writeFileSync(file, old);
+        const again = s.make();
+        await again.applyWaitingUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        const update = again.info('demo', path.join(root, 'plugins/demo'))?.update;
+        expect(update?.automatic).toBe(false);
+        expect(update?.wants.map(w => w.key)).toEqual(['files:["~/Games/Demo","*/*.gdi","wide"]']);
+        await again.update('demo', update?.sha256 ?? '');
+        expect(versionOn()).toBe('1.1.0');
     });
 
     it('FILES-07: a damaged record of allowed files fails the check and refuses an install before it changes anything', async () => {
@@ -1180,7 +1217,7 @@ describe("PluginInstaller: the player's Allow to read a game goes with the plugi
             blocks: new ReadingBlocks(config(), () => {}),
             plugins: () => [],
             pc: () => null,
-            exePathOf: () => null,
+            exePathOf: () => ({ kind: 'gone' }),
             log: () => {},
             say: () => {},
             readable: () => {},
@@ -1205,6 +1242,7 @@ describe("PluginInstaller: the player's Allow to read a game goes with the plugi
         const { consents, installer } = world(s);
         await install(installer);
         for (const id of ['demo', 'other']) consents.record(allow(id), false);
+        expect(answered(consents)).toEqual(['demo:allow', 'other:allow']);
         await installer.remove('demo');
         expect(answered(consents)).toEqual(['other:allow']);
     });
@@ -1218,6 +1256,8 @@ describe("PluginInstaller: the player's Allow to read a game goes with the plugi
             for (const gameId of ['g1', 'g2'])
                 consents.record({ ...allow(pluginId), gameId }, false);
         }
+        expect(answered(consents)).toHaveLength(4);
+        expect(answered(consents).filter(a => a.startsWith('demo:'))).toHaveLength(2);
         await installer.remove('demo');
         expect(answered(consents)).toEqual(['demo-2:allow', 'demo-2:allow']);
     });

@@ -21,7 +21,7 @@ export type RunnerArgs =
     | RunArgs
     | { kind: 'ping' }
     | { kind: 'prepare'; repo: string }
-    | { kind: 'result' | 'shots' | 'socket'; runId: string };
+    | { kind: 'result' | 'shots' | 'socket' | 'cancel'; runId: string };
 export function parseRunnerArgs(argv: readonly string[]): RunnerArgs | string;
 export function parseWsPath(line: string): { wsPath: string } | string;
 export interface RunnerLayout {
@@ -42,6 +42,10 @@ export interface RunnerLayout {
     slots: string;
     result(runId: string): string;
     results: string;
+    pids: string;
+    pid(runId: string): string;
+    cancelled(runId: string): string;
+    lease(runId: string): string;
     log(runId: string): string;
     logs: string;
     headless: string;
@@ -52,6 +56,7 @@ export interface RunnerLayout {
     runsPresets: string;
     runPresets(runId: string): string;
     shots(runId: string): string;
+    hangs(repo: string): string;
 }
 export function runnerLayout(root: string): RunnerLayout;
 export function prepareMirror(layout: RunnerLayout, repo: string): void;
@@ -92,6 +97,7 @@ export function resultRecord(
         }[];
         demo?: string;
         shots?: number;
+        ended?: string;
     },
 ): string;
 export function demoOnce(

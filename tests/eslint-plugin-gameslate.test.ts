@@ -313,3 +313,59 @@ describe('gameslate/no-ignored-result', () => {
         ],
     });
 });
+
+describe('gameslate/no-spread-call', () => {
+    const ok = (code: string, name: string) => ({ code, filename: 'file.ts', name });
+    const bad = (code: string, name: string) => ({
+        code,
+        filename: 'file.ts',
+        name,
+        errors: [{ messageId: 'unbounded' }],
+    });
+    tester.run('no-spread-call', rules['no-spread-call'], {
+        valid: [
+            ok('const a = [...xs, 1];', 'SDKREACH-05: an array spread'),
+            ok('const o = { ...base, x: 1 };', 'SDKREACH-05: an object spread'),
+            ok('const f = (...xs) => xs.length;', 'SDKREACH-05: a rest parameter'),
+            ok('const [h, ...t] = xs;', 'SDKREACH-05: a rest in a pattern'),
+            ok('Math.max.apply(null, [1, 2]);', 'SDKREACH-05: .apply with an array literal'),
+            ok('Reflect.apply(f, null, [1, 2]);', 'SDKREACH-05: Reflect.apply, literal list'),
+            ok(
+                '/* spread-ok: an [x, y] pair */\nconst m = Math.min(...xy);',
+                'SDKREACH-05: a marked statement',
+            ),
+        ],
+        invalid: [
+            bad('a.push(...x);', 'SDKREACH-05: push(...x)'),
+            bad('const d = new Date(...p);', 'SDKREACH-05: new X(...a)'),
+            bad('Math.max.apply(null, xs);', 'SDKREACH-05: .apply with a non-literal list'),
+            bad('Reflect.apply(f, null, xs);', 'SDKREACH-05: Reflect.apply'),
+            bad('Reflect.construct(F, xs);', 'SDKREACH-05: Reflect.construct'),
+            bad(
+                '/* spread-ok: */\nconst m = Math.min(...xy);',
+                'SDKREACH-05: a marker without a reason',
+            ),
+        ],
+    });
+});
+
+describe('gameslate/no-debug-module', () => {
+    const ok = (code: string, name: string) => ({ code, name });
+    const bad = (code: string, name: string) => ({ code, name, errors: [{ messageId: 'debug' }] });
+    tester.run('no-debug-module', rules['no-debug-module'], {
+        valid: [
+            ok("const z = require('zod');", 'SDKREACH-04: another module'),
+            ok("const d = () => import('debugger');", 'SDKREACH-04: a lookalike name'),
+            ok("const d = () => import('./debug');", 'SDKREACH-04: a relative path'),
+            ok('const d = () => import(name);', 'SDKREACH-04: a computed specifier'),
+            ok("const r = other.require('debug');", 'SDKREACH-04: a method named require'),
+        ],
+        invalid: [
+            bad("const d = require('debug');", 'SDKREACH-04: require'),
+            bad("const d = require('debug/src/browser');", 'SDKREACH-04: require of a subpath'),
+            bad("const d = () => import('debug');", 'SDKREACH-04: a dynamic import'),
+            bad("const d = () => import('debug/src/node');", 'SDKREACH-04: a dynamic subpath'),
+            bad('const d = require(`debug`);', 'SDKREACH-04: a template literal'),
+        ],
+    });
+});

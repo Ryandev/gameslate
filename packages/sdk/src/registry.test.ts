@@ -61,6 +61,32 @@ describe('mergeLocalManifest', () => {
     });
 });
 
+describe("MAP-508: local sharedLayers are merged into the game's", () => {
+    const shared = (id: string, svg: string) => ({ ...layer, id, svg });
+    it('adds them with their svg under the local folder, over a registry one of the same id', () => {
+        const base: GameManifest = {
+            ...manifest,
+            sharedLayers: [shared('a', 'maps/a.svg'), shared('b', 'maps/b.svg')],
+        };
+        const local: LocalManifest = {
+            schemaVersion: 1,
+            locations: {},
+            sharedLayers: [shared('b', 'maps/b-local.svg'), shared('c', '/maps/c.svg')],
+        };
+        const merged = mergeLocalAssets(base, local, '/l/').manifest.sharedLayers;
+        expect(merged?.map(l => [l.id, l.svg])).toEqual([
+            ['a', 'maps/a.svg'],
+            ['b', '/l/maps/b-local.svg'],
+            ['c', '/l/maps/c.svg'],
+        ]);
+    });
+    it("leaves the game's alone when the player has none", () => {
+        const base: GameManifest = { ...manifest, sharedLayers: [shared('a', 'maps/a.svg')] };
+        const merged = mergeLocalAssets(base, { schemaVersion: 1, locations: {} }, '/l/');
+        expect(merged.manifest.sharedLayers).toEqual(base.sharedLayers);
+    });
+});
+
 /* A plugin update changes the registry before the player rebuilds their maps, so a local map
  * may name an objective without its rule, or with an older one: the registry's applies. */
 describe('mergeLocalAssets and completion rules', () => {
@@ -373,6 +399,28 @@ describe('a map layer’s explored cells', () => {
     });
 
     it('MAP-19: refuses a cell id a drawing could not carry', () => {
+        expect(local({ 'a"b': { flag: 'x' } }).success).toBe(false);
+    });
+});
+
+describe('a map layer’s secret cells', () => {
+    const local = (secretWhen: unknown) =>
+        LocalManifestSchema.safeParse({
+            schemaVersion: 1,
+            locations: {
+                e1m1: {
+                    name: 'Hangar',
+                    map: { viewBox: [10, 10], layers: [{ ...layer, secretWhen }] },
+                },
+            },
+        });
+
+    it('MAP-173: takes a condition a cell, and refuses an id a drawing could not carry', () => {
+        const cells = { r0_c1: { flag: 'wallBroken' } };
+        const parsed = local(cells);
+        expect(parsed.success && parsed.data.locations.e1m1?.map?.layers[0]?.secretWhen).toEqual(
+            cells,
+        );
         expect(local({ 'a"b': { flag: 'x' } }).success).toBe(false);
     });
 });

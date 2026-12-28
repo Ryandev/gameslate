@@ -1,9 +1,9 @@
 {
     "id": "ps3",
     "name": "PlayStation 3",
-    "version": "0.2.18",
+    "version": "0.3.2",
     "sdkApi": 5,
-    "minSdk": "0.23.0",
+    "minSdk": "0.49.0",
     "credits": [
         {
             "name": "Soulbrandt (JonathanDC64)",
@@ -44,6 +44,7 @@
     "games": [
         {
             "id": "demons-souls",
+            "mapsSince": "0.3.2",
             "title": "Demon's Souls",
             "aliases": [
                 "des"
@@ -75,7 +76,9 @@
                     "files": [
                         "mapstudio/*.msb",
                         "*/*.nvmbnd",
-                        "*/*.hkxfilebnd"
+                        "*/*.hkxfilebnd",
+                        "*/*.flver",
+                        "*/*.tpf"
                     ]
                 },
                 {
@@ -114,7 +117,7 @@
                     ]
                 },
                 {
-                    "label": "Demon's Souls' menu folder (the same disc): pictures of the people, for Ref and the Map",
+                    "label": "Demon's Souls' menu folder (the same disc): pictures of the people and the game's screen, for Ref",
                     "folders": [
                         "~/.local/share/chimera/content/ps3/Demon's Souls/PS3_GAME/USRDIR/menu",
                         "~/Emulation/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/menu",
@@ -140,7 +143,29 @@
                         "13.tpf",
                         "14.tpf",
                         "15.tpf",
-                        "16.tpf"
+                        "16.tpf",
+                        "menu.tpf"
+                    ]
+                },
+                {
+                    "label": "Demon's Souls' param folder (the same disc): the enemies' health and souls for Ref",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps3/Demon's Souls/PS3_GAME/USRDIR/param",
+                        "~/Emulation/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/param",
+                        "~/Emulation/roms/ps3/Demon's Souls.ps3/PS3_GAME/USRDIR/param",
+                        "~/Emulation/roms/ps3/BLES00932/PS3_GAME/USRDIR/param",
+                        "~/retrodeck/roms/ps3/Demon's Souls.ps3/PS3_GAME/USRDIR/param",
+                        "~/ROMs/ps3/Demon's Souls/PS3_GAME/USRDIR/param",
+                        "~/ROMs/ps3/BLES00932/PS3_GAME/USRDIR/param",
+                        "~/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/param",
+                        "~/roms/ps3/BLES00932/PS3_GAME/USRDIR/param",
+                        "~/Games/PS3/Demon's Souls/PS3_GAME/USRDIR/param",
+                        "~/Games/PS3/BLES00932/PS3_GAME/USRDIR/param"
+                    ],
+                    "partial": true,
+                    "files": [
+                        "gameparam/npcparam.param",
+                        "gameparam/speffectparam.param"
                     ]
                 }
             ]
@@ -151,10 +176,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "459949dbca05c790c84ad4cdc33294c2580c0361fad04e9f973c24fe7d4b450a"
+        "sha256": "5b302f0faab94aee9e35975e459d46ace67ce50d8733e0c56f4aed61789b6707"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "809f9fc3cc97adfa1e998a36b85104a1241f682f691017414d9c5ab40d0661d0"
+        "sha256": "f10d014d9386701899c23866c3abd7ebc382997eac93888e72ee6a36437e210c"
     }
 }

@@ -1,5 +1,10 @@
-import { useId, useRef } from 'react';
+import { useId, useMemo, useRef } from 'react';
+import { layerViewBox } from '@gameslate/sdk';
+import { useOwnFloor } from '../hooks/useSharedFloorFollow.js';
+import { withOwnPlaceOpening } from './openPlace.js';
+import { useFloorTags } from '../hooks/useFloorTags.js';
 import { routeDestination, waypointLayer } from './map-focus.js';
+import { restoreFollow, takeReturnLayer, useMirrorFollow } from '../hooks/useFollowMemo.js';
 import { useOnPlaceChange } from '../hooks/useOnPlaceChange.js';
 import { useMapGestures } from '../hooks/useMapGestures.js';
 import { useMapLayer } from '../hooks/useMapLayer.js';
@@ -8,8 +13,13 @@ import { useMapRouting, type MapElements } from '../hooks/useMapRouting.js';
 import { useFocusOnArrival, useMapView } from '../hooks/useMapView.js';
 import { useMapCellFocus } from '../hooks/useCellFocus.js';
 import { useVisiblePins } from '../hooks/useVisiblePins.js';
-import { MapBottomBar, MapChromeLayer, MapPopoverLayer, MapViewport } from './MapPanelParts.js';
+import { MapBottomBar } from './MapBottomBar.js';
+import { MapChromeLayer, MapPopoverLayer, MapViewport } from './MapPanelParts.js';
+import { nextOf } from './nextOf.js';
 import type { MapPanelProps } from './map-types.js';
+import { isNextPin, routeBanner, type NextNaming, type PinAt } from './route-words.js';
+import { HELD_PIN_NAME, pinNameOnMap } from '../spoilers/pinSpoilers.js';
+import { useSpoilers } from '../widgets/Spoilers.js';
 
 /* Tapping the route banner zooms to at least this on its destination. */
 const BANNER_FOCUS_ZOOM = 2.05;
@@ -30,12 +40,47 @@ function useMapElements(): MapElements {
     };
 }
 
-/** The route banner's text: the AI route's label, else the spotlit pin's, else none. */
-function bannerLabelFor(p: Pick<MapPanelProps, 'activeTrail' | 'spotlight'>): string | null {
+const pinOf = (pinId: string | undefined, placeId: string): PinAt | undefined =>
+    pinId === undefined ? undefined : { pinId, placeId };
+
+/** The chip of a held-back pin shown on the Map: Next's own pin (the same id in its place, SPOILERS-75) says the
+ * step's title, any other a word, never "?" nor the pin's name (SPOILERS-76). */
+function shownHeldWords(pin: PinAt | undefined, next: NextNaming | null) {
+    return pin && isNextPin(pin, next) ? next.title : 'Shown on the map';
+}
+
+/** The route banner's text: the route's words with its pins named at this screen's level
+ * (SPOILERS-61), else the spotlit pin's, else none. */
+function bannerLabelFor(
+    p: Pick<
+        MapPanelProps,
+        'activeTrail' | 'spotlight' | 'nextPinId' | 'nextStepTitle' | 'nextPlaceId' | 'locationId'
+    >,
+    nameOf: (pinId: string) => string | undefined,
+): string | null {
     const trail = p.activeTrail?.trail;
-    if (trail && !trail.nudgeOnly) return trail.label;
+    const next = nextOf(p);
+    if (trail && !trail.nudgeOnly) return routeBanner(trail, nameOf, next);
     const target = p.spotlight?.target;
-    return target ? (target.label ?? 'Pinned Location') : null;
+    if (!target) return null;
+    /* SPOILERS-65: a spotlit pin of the map is named as this level names it, whatever label came */
+    const named = target.landmarkId === undefined ? undefined : nameOf(target.landmarkId);
+    if (named === HELD_PIN_NAME)
+        return shownHeldWords(pinOf(target.landmarkId, p.locationId), next);
+    return named ?? target.label ?? 'Pinned Location';
+}
+
+/** What this screen's level calls a pin of the map's floors (SPOILERS-60). */
+function usePinNamer(p: MapPanelProps) {
+    const { scope } = useSpoilers();
+    return (pinId: string) =>
+        pinNameOnMap(pinId, p.mapConfig.layers, p.locationId, {
+            scope,
+            state: p.gameState,
+            pinRules: p.pinRules,
+            manualDoneForGame: p.manualDoneForGame,
+            pinCategories: p.pinCategories,
+        });
 }
 
 /* Pan, pinch, tilt and long-press on the stage. */
@@ -79,11 +124,24 @@ function useZoomKeysA11y() {
     };
 }
 
-export function MapPanel(p: MapPanelProps) {
-    const { mapConfig } = p;
-    const el = useMapElements();
-    const layer = useMapLayer(p);
+/** The panel's props with the map's canvas as the shown floor's (MAP-500): the props themselves,
+ * as they were, for a floor with no `viewBox` of its own. */
+function useShapedProps(p: MapPanelProps, floor: { viewBox?: readonly [number, number] }) {
+    const [w, h] = layerViewBox(p.mapConfig, floor);
+    const own = floor.viewBox !== undefined;
+    const mapConfig = useMemo(() => {
+        const viewBox: [number, number] = [w, h];
+        return own ? { ...p.mapConfig, viewBox } : p.mapConfig;
+    }, [p.mapConfig, own, w, h]);
+    return own ? { ...p, mapConfig, placeViewBox: p.mapConfig.viewBox } : p;
+}
+
+export function MapPanel(props: MapPanelProps) {
+    const layer = useMapLayer(props);
     const { activeLayer, playerLayer } = layer;
+    const showOwn = useRef<() => void>(() => undefined);
+    const p = withOwnPlaceOpening(useShapedProps(props, activeLayer), () => showOwn.current());
+    const el = useMapElements();
     const localAssetsRev = p.localAssetsRev ?? '';
     const v = useMapView({
         ...p,
@@ -95,6 +153,7 @@ export function MapPanel(p: MapPanelProps) {
         viewportElRef: el.viewport,
     });
     const { camera } = v;
+    const clearFloor = useOwnFloor({ layer, camera, follow: v.hudState.follow, showOwn });
     const trail = p.activeTrail?.trail ?? null;
     /* A new place resets the view. Keyed on the place, not the map config object: that object is
      * also replaced when map data loads or refreshes in the same place, which must not close a
@@ -102,19 +161,23 @@ export function MapPanel(p: MapPanelProps) {
      * order, and a reset after the focus would undo a spotlight the panel opened with. (The
      * reset only runs after render, when `pop` below exists.) */
     useOnPlaceChange(`${p.gameId ?? ''}:${p.locationId}`, () => {
-        layer.setManualLayerId(null);
+        /* ITEMS-76: another place's map opens on the floor that holds the pin */
+        layer.setManualLayerId(p.viewing?.layerId ?? takeReturnLayer(p.followMemo));
         pop.closeAll();
-        v.resetForNewPlace();
+        v.resetForNewPlace(p.viewing !== undefined);
+        restoreFollow(p.followMemo, camera);
     });
+    useMirrorFollow(p, v.hudState.follow, camera);
     const routing = useMapRouting(p, { activeLayer, playerLayer, localAssetsRev, v, el });
-    useFocusOnArrival({ ...p, ...v, ...routing, activeLayer, layers: mapConfig.layers });
+    useFocusOnArrival({ ...p, ...v, ...routing, activeLayer, layers: p.mapConfig.layers });
     useMapCellFocus(p, layer, v);
     const pins = useVisiblePins(p, activeLayer, v);
+    const pinName = usePinNamer(p);
     const pop = useMapPopovers({
         ...p,
         view: v.view3d,
         tilted: v.isTiltedOrRotated,
-        viewBox: mapConfig.viewBox,
+        viewBox: p.mapConfig.viewBox,
         viewportElRef: el.viewport,
         stageCenterPoint: camera.stageCenterPoint,
         nudgeHighlight: pins.nudgeHighlight,
@@ -126,16 +189,15 @@ export function MapPanel(p: MapPanelProps) {
     /* Tapping the banner centres the map on the destination; for a nudge, reopens its hint card. */
     const centerOnRouteDestination = () => {
         if (routeDest) {
-            const at = waypointLayer(routeDest, mapConfig.layers, activeLayer, routing.nav);
+            const at = waypointLayer(routeDest, p.mapConfig.layers, activeLayer, routing.nav);
             v.centerCameraOnWorld({ world: routeDest.world, layer: at }, BANNER_FOCUS_ZOOM);
         } else if (trail?.nudgeOnly) {
             pop.showSpotHint(p.getSpotHint(pins.destination()));
         }
     };
     const parts = { p, activeLayer, playerLayer, v, pins, pop, el };
-    /* back to following the player's floor when it's theirs */
     const zoomKeys = useZoomKeysA11y();
-    const showFloor = (id: string) => layer.setManualLayerId(id === playerLayer.id ? null : id);
+    const floorTags = useFloorTags(p, { layer, routing, v });
 
     return (
         <div className="fm-map-panel">
@@ -149,14 +211,11 @@ export function MapPanel(p: MapPanelProps) {
                 {zoomKeys.hint}
                 <MapChromeLayer {...parts} {...layer} />
                 <MapPopoverLayer {...parts} nav={routing.nav} canPass={routing.canPass} />
-                <MapViewport
-                    {...parts}
-                    floorChanges={routing.floorChanges}
-                    onShowFloor={showFloor}
-                />
+                <MapViewport {...parts} floorTags={floorTags} />
                 <MapBottomBar
                     {...parts}
-                    bannerLabel={bannerLabelFor(p)}
+                    onShowOwn={clearFloor}
+                    bannerLabel={bannerLabelFor(p, pinName)}
                     wayfinding={routeDest !== null}
                     onCenter={centerOnRouteDestination}
                     navProblem={routing.navProblem}

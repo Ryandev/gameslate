@@ -24,6 +24,7 @@ const sink = () => ({
     setUnsupportedVersion: vi.fn(),
     setReadingStopped: vi.fn(),
     setConnectedClients: vi.fn(),
+    setPcFacts: vi.fn(),
     adoptSession: vi.fn(),
     setPackViews: vi.fn(),
     mergeEvents: vi.fn(),
@@ -32,6 +33,7 @@ const sink = () => ({
     showTrail: vi.fn(),
     setCompletedPins: vi.fn(),
     setCustomPins: vi.fn(),
+    dropCustomPin: vi.fn(),
     applyPatch: vi.fn(),
     currentGameId: () => 'doom',
 });

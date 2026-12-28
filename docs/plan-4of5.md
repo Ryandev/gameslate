@@ -1,5 +1,27 @@
 # Plan: every game to 4/5
 
+**Decided (the maintainer, 2026-12-27): the three games are finished, then the games already supported
+are raised, or new ones come.** "I think we can finish up the 3 games here, and then while the macbook
+does the settings, we can bring up the level of existing game support or new ones." Castlevania, Ocarina
+of Time and Majora's Mask get faults found in play, and what was already promised. The order the lead
+picked for the rest: Wind Waker, Blasphemous, Demon's Souls, one game at a time brought to the look and
+the tabs of the three; small changes are still not carried round every game.
+
+- **Doom is done** once it has the numbered squares: "support already is good & theres little/no-story
+  I think we are mostly done here other than consistency with the 3 headline games". Fixes only after.
+- N64 cartridge games stay parked ("park the n64 work still", 2026-12-26).
+
+**Decided (the maintainer, 2026-12-25): two games first, not every game.** Castlevania: Symphony of
+the Night is dialled in until it is "in a really good place"; then Ship of Harkinian and 2 Ship 2
+Harkinian, because the soft launch is likely to be with those players (#308). "It's felt like small
+changes have really slowed us down, because you are back porting them to several dozen games."
+
+- A feature or fix made for one of these games is **not** carried to the others in the same work. What
+  another game lacks is a ticket, and waits (#458 lists the bars and filters).
+- Another game gets work only for a fault that breaks it for a player, or when the maintainer asks.
+- The core's shared changes still serve every game; no pack is edited just to take one up.
+- This replaces "its share of something added to every game" in the N64 decision below, while it holds.
+
 **Decided (the maintainer, 2026-12-23): N64 stays parked**, "unless you are adding in features we
 had already agreed on & ensuring support across all". An N64 game gets fixes for what is wrong,
 features already agreed, and its share of something added to every game (such as height shading).

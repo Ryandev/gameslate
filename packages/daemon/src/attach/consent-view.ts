@@ -1,8 +1,28 @@
+import crypto from 'node:crypto';
 import type { PluginManifest } from '@gameslate/sdk';
 import type { ConsentPrompt } from './consent-messages.js';
 import { shownText, type Facts, type Started } from './consent-facts.js';
 import type { Decision } from './consent-decision.js';
 import { shownProgramName } from './reading-now.js';
+import type { ConsentAnswer, ConsentEntry } from './reading-consents.js';
+
+/** A look at a program's file that found it or was refused it (the desk's `ExeRead` less a program gone). */
+export type SeenExe = { kind: 'path'; path: string } | { kind: 'refused' };
+
+/** The kept answer for a game and the builds it covers, as the answers file lists it. */
+export function entryOf(
+    found: { owner: PluginManifest; game: PluginManifest['games'][number] },
+    builds: string[],
+    answer: ConsentAnswer,
+): ConsentEntry {
+    return {
+        pluginId: found.owner.id,
+        gameId: found.game.id,
+        builds,
+        listed: (found.game.builds ?? []).map(b => b.id),
+        answer,
+    };
+}
 
 /* The prompts a screen is shown (SETTINGS-107, 110, 112): ids and facts, with the plugin's and the
  * game's words only as text in their own slots, and never a sentence (SETTINGS-116). */
@@ -14,13 +34,38 @@ export interface Attach {
     pid: number | null;
     buildId: string | null;
     started: Started;
+    /** a PC game found running on Windows: the checked identity of that one run (WINGAME-10, 11).
+     * What an Allow covers, and the file's path, which the OS is never asked for again. */
+    run?: Run;
+}
+
+/** One run of a PC game: its start time (a FILETIME, as text) and the file's checked path. With
+ * the attach's process id and build, it names the run. */
+export interface Run {
+    startTime: string;
+    path: string;
+}
+
+export const sameRun = (a: Run | undefined, b: Run | undefined): boolean =>
+    a?.startTime === b?.startTime && a?.path === b?.path;
+
+/** What a reader asks the desk about: exactly one run of one program (WINGAME-10). */
+export interface RunIdentity extends Run {
+    gameId: string;
+    pid: number;
+    buildId: string;
 }
 
 /** What the desk holds of a matched program, in memory only (SETTINGS-109). */
 export interface Session {
     attach: Attach;
     facts: Facts | null;
+    /** the last look at the program's file that saw it or was refused it: a program gone since keeps
+     * what it showed (SETTINGS-540) */
+    exe?: SeenExe | null;
     promptId: string | null;
+    /** what the question with that id shows (`askedOf`): a new id when it changes */
+    asked?: string | null;
     notNowFirst: boolean;
     answeredNoBuild: boolean;
     journaled: boolean;
@@ -45,6 +90,24 @@ export function slotsOf(found: Found) {
             version: shownText(found.owner.version),
         },
     };
+}
+
+/** What a first-time question shows to a screen that may answer, as one string: the question has
+ * another id when this changes, so an answer meant for what was shown never lands on what is
+ * asked now (FIRSTRUN-16). */
+export const askedOf = (session: { attach: Attach; facts: Facts | null }, found: Found): string =>
+    JSON.stringify(firstPrompt(session, found, '', { canChange: true }));
+
+/** Gives the session's question its id: a random one, so one from before a restart names nothing
+ * now, and a new one when what is asked changes (a plugin updated, a warning gone), so an answer
+ * is only ever for what its screen showed (FIRSTRUN-16). True when the id is a new one. */
+export function issueId(session: Session, found: Found | null): boolean {
+    if (found === null) return false;
+    const asked = askedOf(session, found);
+    if (session.promptId !== null && session.asked === asked) return false;
+    session.promptId = `p${crypto.randomUUID()}`;
+    session.asked = asked;
+    return true;
 }
 
 export function firstPrompt(

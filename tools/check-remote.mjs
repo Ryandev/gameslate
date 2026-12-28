@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { localGit, remoteCheckFromEnv } from './remote-check.mjs';
+import { releasingSpawn } from './remote-pause-release.mjs';
 
 /*
  * The full check of what is committed here, run on the gaming PC (`remote-check.mjs`): the check
@@ -27,6 +29,8 @@ export function checkHead({ git, remote, local, log }) {
     return remote({ paths: NOTHING_NEW, head: head.stdout.trim(), tree: tree.stdout.trim() });
 }
 
+const TEE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'remote-pause-tee.mjs');
+
 function main() {
     const local = () => {
         const { status } = spawnSync('yarn', ['run', 'check'], { stdio: 'inherit' });
@@ -34,7 +38,8 @@ function main() {
     };
     const result = checkHead({
         git: localGit(),
-        remote: remoteCheckFromEnv(local),
+        /* a check paused for a game gives the laptop's marker back meanwhile (REMOTE-20) */
+        remote: remoteCheckFromEnv(local, { spawn: releasingSpawn(spawnSync, TEE) }),
         local,
         log: line => console.error(line),
     });

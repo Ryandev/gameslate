@@ -9,6 +9,8 @@ export interface SiteButton {
     title: string;
     reads: RegExp;
     active?: boolean;
+    /** clicks that take the button back to where it started (default 1) */
+    backPresses?: number;
 }
 export interface SiteShot {
     id: string;

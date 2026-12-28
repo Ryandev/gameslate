@@ -12,7 +12,9 @@ import type { PanelChromeProps } from './PanelChrome.js';
 import { InlineOptions, OptionToggle } from './PanelChrome.js';
 import { LIMIT_NEEDED_MESSAGE } from '../ai/ai-settings.js';
 import { NoAiNote } from './AiHelp.js';
+import type { SettingsPageId } from '../settings/settings-route.js';
 import { useChatOff } from '../chat/chatOff.js';
+import { activeWaypointWords } from '../map/route-words.js';
 
 type ContextualPrompt = ContextualPromptChip;
 
@@ -40,16 +42,20 @@ interface ChatPanelProps extends PanelChromeProps {
     aiReady: boolean;
     /** the AI is set up but its type charges and no usage limit is chosen (SETTINGS-36) */
     aiNeedsLimit: boolean;
-    onOpenSettings: () => void;
+    onOpenSettings: (page: SettingsPageId) => void;
 }
 
 /** SETTINGS-36: chat waits for a usage limit, and says where to set one. */
-function LimitNeededNote(props: { onOpenSettings: () => void }) {
+function LimitNeededNote(props: { onOpenSettings: (page: SettingsPageId) => void }) {
     return (
         <div className="no-ai-note" role="status">
             <p className="no-ai-title">{LIMIT_NEEDED_MESSAGE}</p>
             <div className="no-ai-actions">
-                <button type="button" className="text-link-btn" onClick={props.onOpenSettings}>
+                <button
+                    type="button"
+                    className="text-link-btn"
+                    onClick={() => props.onOpenSettings('ai')}
+                >
                     Open Settings → Chat AI
                 </button>
             </div>
@@ -142,9 +148,7 @@ function ReplyActions(props: ChatPanelProps & { turn: DisplayTurn }) {
                                 )}
                                 <span>
                                     {isWpActive
-                                        ? mapEnabled
-                                            ? `View waypoint: ${act.targetName}`
-                                            : `Waypoint set: ${act.targetName}`
+                                        ? activeWaypointWords(act.targetName, mapEnabled)
                                         : act.label}
                                 </span>
                             </button>
@@ -270,6 +274,7 @@ export function ChatPanel(props: ChatPanelProps) {
                             key={chip.id}
                             type="button"
                             className="pr-btn"
+                            title={chip.label}
                             disabled={props.streaming}
                             onClick={() =>
                                 void props.askCompanion(chip.prompt, {
@@ -278,7 +283,7 @@ export function ChatPanel(props: ChatPanelProps) {
                                 })
                             }
                         >
-                            {chip.label}
+                            <span className="pr-btn-text">{chip.label}</span>
                         </button>
                     ))}
                 </div>

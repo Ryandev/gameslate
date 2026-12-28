@@ -358,3 +358,5 @@ just the slot list (gameslate-n64, 2026-12-07).
 - **Read each mission's text overrides before naming items.** Generate the test's expected table
   from the decomp by script, so our own list can't vouch for itself (gameslate-perfectdark,
   2026-12-23).
+- **Check a decomp's spawn function is registered** (in the game's own table of them) before counting
+  what it spawns: one nothing calls places nothing (2026-12-25).

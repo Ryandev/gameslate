@@ -54,6 +54,12 @@ function fakeKernel32(opts: {
         },
         exitCode: () => exit,
         closeHandle: h => void calls.closed.push(h),
+        imagePath: () => {
+            throw new Error('this test does not ask for a program path');
+        },
+        startTime: () => {
+            throw new Error('this test does not ask for a start time');
+        },
         /* a query past the regions fails as Windows' past the address space's end does (87) */
         lastError: () => opts.refuse ?? opts.queryError ?? 87,
     };
@@ -130,6 +136,8 @@ describe('opening and reading (WINMEM-01, 03)', () => {
             size,
             state,
             protect,
+            type: 0x20000,
+            allocationBase: base,
         });
         const { k32 } = fakeKernel32({
             regions: [
@@ -160,6 +168,8 @@ describe('opening and reading (WINMEM-01, 03)', () => {
             size: 0n,
             state: MEM_COMMIT,
             protect: PAGE_READWRITE,
+            type: 0x20000,
+            allocationBase: 0n,
         });
         const mem = WindowsProcessMemory.open(k32, RETROARCH);
         if (!(mem instanceof WindowsProcessMemory)) throw new Error('not opened');

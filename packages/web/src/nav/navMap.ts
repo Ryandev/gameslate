@@ -7,6 +7,7 @@ import {
     type NavLink,
 } from '@gameslate/sdk';
 import { dist, mid, portal, pullTight, type XZ } from './funnel.js';
+import type { FloorExit } from './floorExits.js';
 import { Heap } from './heap.js';
 
 /*
@@ -270,6 +271,21 @@ export class NavMap {
             ];
         }
         return this.toRoute(ends, from.layer, seq, { needs, canPass });
+    }
+
+    /**
+     * Every way off a floor to another (stairs, a door, a lift, a drop), where it is and where it
+     * comes out. A drop is listed on the floor it falls from only: nothing lists it as a way up.
+     */
+    exits(layer: string, canPass: (l: NavLink) => boolean): FloorExit[] {
+        return this.links
+            .filter(l => this.areas[l.from]?.layer === layer && l.toLayer !== layer)
+            .map((l): FloorExit => {
+                const change = this.floorChange(l, layer, canPass);
+                const way: FloorExit =
+                    l.link.kind === 'drop' ? { ...change, direction: 'drop' } : change;
+                return l.link.cell === undefined ? way : { ...way, cell: l.link.cell };
+            });
     }
 
     private floorChange(l: Link, fromLayer: string, canPass: (l: NavLink) => boolean): FloorChange {

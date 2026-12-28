@@ -30,3 +30,29 @@ unquoted `$files` as one word, and all nine commits failed with a pathspec error
 - **PCSYNC-07** A `--commit`, `--trailer` or `--skip` whose value is missing or starts with `--`
   is refused with exit 2, naming the flag. `--skip <repo>` leaves that repo out. One repo whose
   git call throws is reported `failed:` and the others carry on.
+
+## The core's own copies, and what moves with them (#658)
+
+`yarn plugins:claude` also keeps the files a plugin repo holds as copies of the core's own
+(`CORE_COPIES` in `tools/plugin-core-copies.mjs`: the check-and-commit, remote-check, lease,
+secret and identity checks, their tests, `.github/dependabot.yml`), which until 2026-12-26 were
+updated by hand per repo. The table is the one the sdk's template tests read: a scaffold carries
+each unchanged, and the sync brings an existing repo to it.
+
+- **PCSYNC-08** A repo's copy of a file in `CORE_COPIES` follows the agent files' rule: a copy that
+  matches an earlier version of the core's file is replaced, a missing one is written, one that
+  matches no version is reported `edited` and left alone. `--write --commit` commits these paths
+  with the rest. The sdk's template tests and the sync read the same table (the tests import it;
+  none keeps a list of its own).
+- **PCSYNC-09** A repo's `.mailmap`, hook, `vitest.config.ts`, `eslint.config.mjs`,
+  `plugin/env-example.test.ts` and `plugin/sandbox-globals.test.ts` (`COMPANION_FILES`) are never
+  written: a line of the template's that the repo's file lacks (not a blank line, a comment, or one
+  holding a `{{` placeholder) is named as `<repo>: <file> lacks the template's line: <line>`, a
+  missing file as `<repo>: <file> missing`, and either makes the run exit non-zero.
+- **PCSYNC-10** `--repo <dir>` (repeatable) syncs that folder in place of every repo beside the
+  core, a git worktree of a plugin repo included; a folder with no `plugin/manifest.json` is
+  refused with exit 2, naming it.
+- **PCSYNC-11** `yarn release-plugins` runs the sync's report on each repo it is about to release
+  and says, before releasing, which are out of step and the command that updates them
+  (`yarn plugins:claude --write`). It warns and goes on: a repo's edited copy can't be fixed by
+  the release.

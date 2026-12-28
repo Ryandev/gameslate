@@ -44,3 +44,4 @@ words; `--paraphrase` lists sentences that follow a source sentence (#209).
   one sentence, and its line number is where it starts (#305).
 - **OVERLAP-07** `--paraphrase` reads a line-end hyphen both ways too, so a wrapped "well-\nknown"
   counts as the shared word "well-known" and not as one word no source has (#305).
+- **OVERLAP-12** A file given to `gameslate-plugin overlap` that cannot be read is named, one line each (`overlap: no such file: <path>`, or `overlap: not a readable file: <path>` for a directory or a file without permission), before any file is checked: nothing is read or printed, there is no stack trace, and the exit is 2, so a check never passes text it did not read, as `git diff --name-only` handing it a deleted file once made it crash (#633).

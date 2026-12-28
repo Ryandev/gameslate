@@ -9,6 +9,13 @@
  *
  *   node tools/plugin-claude-sync.mjs           report each repo's state
  *   node tools/plugin-claude-sync.mjs --write   update the out-of-date copies
+ *   --repo <dir>   (repeatable) sync that plugin repo's folder, a worktree of it too, instead of
+ *       every repo beside the core
+ * Besides the agent files, the repo's copies of the core's own files (`plugin-core-copies.mjs`:
+ * tools, checks, the dependabot file) follow the same older-or-edited rule. The files that must
+ * move with them but differ per repo (.mailmap, the hook, vitest and eslint config, the
+ * env-example and sandbox-globals tests) are only named when they lack a line of the template's:
+ * never written.
  *   node tools/plugin-claude-sync.mjs --write --commit "<message>" [--trailer "<line>"]... [--skip <repo>]...
  *       also commit each changed repo's synced paths through its own check-and-commit, rebase
  *       and push, one line per repo ("pushed <sha>", "failed: <log path>", "skipped: ..."). A repo
@@ -21,6 +28,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { COMPANION_FILES, CORE_COPIES } from './plugin-core-copies.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TEMPLATE = 'packages/sdk/template';
@@ -80,9 +88,59 @@ export function applyPlan(templateDir, repoDir, plan, targetOf = f => f) {
     return written.map(p => p.file);
 }
 
+/**
+ * The part for the files a plugin repo holds as copies of the core's own (`CORE_COPIES`): the
+ * file names are the core's, `targetOf` gives the repo's, and `earlierOf` the core file's
+ * earlier versions. `base` is the core folder to read from.
+ */
+export function copiesPart({ base, copies, earlierOf }) {
+    const toPlugin = new Map(copies.map(([plugin, core]) => [core, plugin]));
+    return {
+        from: '',
+        to: '',
+        base,
+        files: [...toPlugin.keys()],
+        targetOf: f => toPlugin.get(f) ?? f,
+        earlierOf,
+    };
+}
+
+/**
+ * The template's lines a repo's companion file lacks, one `<repo>: <path> ...` line per file
+ * that lacks any, or is missing. `companions` is `[path in the repo, path in the template]`. A
+ * line of the template that is blank, a comment, or holds a `{{` placeholder is not compared:
+ * those are the repo's own. Never writes: these files carry per-repo edits.
+ */
+export function driftLines({ repo, templateDir, companions }) {
+    const name = path.basename(repo);
+    return companions.flatMap(([file, templateFile]) => {
+        const target = path.join(repo, file);
+        const templatePath = path.join(templateDir, templateFile);
+        if (!fs.existsSync(templatePath)) return [];
+        if (!fs.existsSync(target)) return [`${name}: ${file} missing (the template has it)`];
+        const has = new Set(
+            fs
+                .readFileSync(target, 'utf8')
+                .split('\n')
+                .map(l => l.trim()),
+        );
+        const lacks = fs
+            .readFileSync(templatePath, 'utf8')
+            .split('\n')
+            .map(l => l.trim())
+            .filter(l => l && !l.startsWith('#') && !l.startsWith('//') && !l.includes('{{'))
+            .filter(l => !has.has(l));
+        return lacks.map(l => `${name}: ${file} lacks the template's line: ${l}`);
+    });
+}
+
 /* every committed version of a template file, from git */
 function gitEarlierOf(file) {
-    const rel = `${TEMPLATE}/${file}`;
+    return gitHistoryOf(`${TEMPLATE}/${file}`);
+}
+
+/* every committed version of a file (path from the core's root), from git */
+function gitHistoryOf(rel) {
     const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
     return git('log', '--format=%H', '--', rel)
         .split('\n')
@@ -284,9 +342,11 @@ function inspectRepo({ repo, writable, committing, git }) {
 /* each part's plan, the repo paths a write would change, and every synced repo path */
 function plansOf({ repo, templateDir, parts, earlierOf }) {
     const plans = parts.map(part => {
-        const from = path.join(templateDir, part.from);
+        /* a part may come from elsewhere than the template (the core's own copies): its `base`
+         * and its own `earlierOf` */
+        const from = path.join(part.base ?? templateDir, part.from);
         const to = path.join(repo, part.to);
-        const prefixed = f => earlierOf(path.posix.join(part.from, f));
+        const prefixed = part.earlierOf ?? (f => earlierOf(path.posix.join(part.from, f)));
         return { part, from, to, plan: planRepo(from, to, prefixed, part) };
     });
     const shownOf = (part, file) => path.posix.join(part.to, part.targetOf(file));
@@ -320,7 +380,7 @@ function commitResult({ repo, writable, synced, entries, blocker, commit, git })
  * failed run left (an unpushed commit, uncommitted synced files) is reported `failed:`.
  * Returns { lines, stale }; a failed repo counts as stale.
  */
-export function syncRepo({ repo, templateDir, parts, earlierOf, write, commit }) {
+export function syncRepo({ repo, templateDir, parts, earlierOf, write, commit, companions = [] }) {
     const name = path.basename(repo);
     const { plans, writable, synced, shownOf } = plansOf({ repo, templateDir, parts, earlierOf });
     const committing = Boolean(commit && write);
@@ -337,6 +397,10 @@ export function syncRepo({ repo, templateDir, parts, earlierOf, write, commit })
             lines.push(`${name}: ${shownOf(part, file)} ${state}${done}`);
         }
     }
+    /* named, never written: they carry the repo's own edits (a person, a list it adds to) */
+    const drift = driftLines({ repo, templateDir, companions });
+    lines.push(...drift);
+    stale += drift.length;
     if (!committing) return { lines, stale };
     const result = commitResult({ repo, writable, synced, entries, blocker, commit, git });
     if (result?.startsWith('failed')) stale++;
@@ -357,6 +421,19 @@ export function syncRepoReported(args) {
     }
 }
 
+/**
+ * The repos to sync: each `--repo <dir>` (a plugin repo's folder, a git worktree of it too: the
+ * one way to write into a worktree), else every plugin repo beside the core. A folder with no
+ * `plugin/manifest.json` is no plugin repo and throws.
+ */
+export function targetRepos(argv, discovered) {
+    const named = valuesOf(argv, '--repo').map(d => path.resolve(d));
+    for (const dir of named)
+        if (!fs.existsSync(path.join(dir, 'plugin/manifest.json')))
+            throw new Error(`--repo ${dir} has no plugin/manifest.json: not a plugin repo`);
+    return named.length ? named : discovered();
+}
+
 function main() {
     const argv = process.argv;
     const write = argv.includes('--write');
@@ -367,10 +444,12 @@ function main() {
     }
     let commit;
     let skipped;
+    let repos;
     try {
         const [message] = valuesOf(argv, '--commit');
         if (message) commit = { message: commitMessage(message, valuesOf(argv, '--trailer')) };
         skipped = skippedRepos(argv);
+        repos = targetRepos(argv, pluginRepos);
     } catch (error) {
         /* Reported: a flag without its value is refused with exit 2, naming the flag. */
         console.error(error.message);
@@ -381,13 +460,24 @@ function main() {
     const earlierOf = f => cache.get(f) ?? cache.set(f, gitEarlierOf(f)).get(f);
     const entryTarget = f => ENTRY_POINTS.get(f) ?? f;
     /* the .claude/ folder, then the entry points at the repo's root */
+    const coreCache = new Map();
+    const coreEarlierOf = f => coreCache.get(f) ?? coreCache.set(f, gitHistoryOf(f)).get(f);
     const parts = [
         { from: 'claude', to: '.claude', files: undefined, targetOf: f => f },
         { from: '', to: '', files: [...ENTRY_POINTS.keys()], targetOf: entryTarget },
+        copiesPart({ base: ROOT, copies: CORE_COPIES, earlierOf: coreEarlierOf }),
     ];
     let stale = 0;
-    for (const repo of pluginRepos().filter(r => !skipped.has(path.basename(r)))) {
-        const result = syncRepoReported({ repo, templateDir, parts, earlierOf, write, commit });
+    for (const repo of repos.filter(r => !skipped.has(path.basename(r)))) {
+        const result = syncRepoReported({
+            repo,
+            templateDir,
+            parts,
+            earlierOf,
+            write,
+            commit,
+            companions: COMPANION_FILES,
+        });
         result.lines.forEach(line => console.log(line));
         stale += result.stale;
     }

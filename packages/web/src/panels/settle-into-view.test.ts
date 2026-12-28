@@ -111,6 +111,21 @@ describe('REPORTS-25: the problem stays in view while Settings lays out', () => 
         expect(running()).toBe(false);
     });
 
+    it('REPORTS-42: a row off screen that has not moved is scrolled to again once the page has grown', () => {
+        const { clock, step, running } = steppedClock();
+        const r = row();
+        r.scrollLandsAt(null);
+        settleIntoView(r.el, clock);
+        step(10);
+        const before = r.scrolls.mock.calls.length;
+        r.scrollLandsAt(350);
+        step();
+        expect(r.scrolls.mock.calls.length).toBeGreaterThan(before);
+        expect(r.el.getBoundingClientRect().top).toBe(350);
+        step(Math.ceil(SETTLE_STABLE_MS / FRAME_MS) + SETTLE_STABLE_FRAMES);
+        expect(running()).toBe(false);
+    });
+
     it('a row that never gets on screen stops at the limit', () => {
         const { clock, step, running } = steppedClock();
         const r = row();

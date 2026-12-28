@@ -38,19 +38,26 @@ const upper = floor('upper', [pin('chest-up', { world: [9, 9, 9] })]);
 
 describe('spotlightFocus', () => {
     it('finds the pin by id or objective, on whichever floor it is', () => {
-        expect(spotlightFocus({ landmarkId: 'chest-up' }, ground, [ground, upper], [])).toEqual({
+        expect(
+            spotlightFocus({ landmarkId: 'chest-up' }, ground, [ground, upper], { customPins: [] }),
+        ).toEqual({
             world: [9, 9, 9],
             layer: upper,
         });
-        expect(spotlightFocus({ objectiveId: 'o1' }, upper, [ground, upper], [])?.layer).toBe(
-            ground,
-        );
+        expect(
+            spotlightFocus({ objectiveId: 'o1' }, upper, [ground, upper], { customPins: [] })
+                ?.layer,
+        ).toBe(ground);
     });
 
     it('never targets calibration points, and finds personal notes', () => {
-        expect(spotlightFocus({ landmarkId: 'ref_door' }, ground, [ground], [])).toBeNull();
+        expect(
+            spotlightFocus({ landmarkId: 'ref_door' }, ground, [ground], { customPins: [] }),
+        ).toBeNull();
         const note = { id: 'n1', layerId: 'upper', world: [5, 5, 5] } as CustomMapPin;
-        expect(spotlightFocus({ landmarkId: 'n1' }, ground, [ground, upper], [note])).toEqual({
+        expect(
+            spotlightFocus({ landmarkId: 'n1' }, ground, [ground, upper], { customPins: [note] }),
+        ).toEqual({
             world: [5, 5, 5],
             layer: upper,
         });

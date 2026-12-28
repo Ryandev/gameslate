@@ -43,22 +43,48 @@ describe('recordRun and readMapsBuilt', () => {
         expect(readMapsBuilt(dir, NEW)).toEqual({ state: 'none' });
     });
 
-    it.each(['failed', 'cancelled'] as const)('reads none after a %s first run', outcome => {
+    it('reads none, and a failed last build, after a failed first run (SETTINGS-140)', () => {
         fs.mkdirSync(dir);
         fs.writeFileSync(path.join(dir, 'manifest.json'), '{}');
-        recordRun(dir, { outcome, built: 3, replacedAll: true }, NEW, at(GOOD));
-        expect(readMapsBuilt(dir, NEW)).toEqual({ state: 'none' });
+        recordRun(dir, { outcome: 'failed', built: 3, replacedAll: true }, NEW, at(GOOD));
+        expect(readMapsBuilt(dir, NEW)).toStrictEqual({ state: 'none', lastBuildFailed: true });
     });
 
-    it.each(['failed', 'cancelled'] as const)(
-        "keeps a good build's time after a %s run",
-        outcome => {
-            fs.mkdirSync(dir);
-            recordRun(dir, { ...WHOLE, built: 3 }, NEW, at(GOOD));
-            recordRun(dir, { outcome, built: 2, replacedAll: true }, NEW, at(LATER));
-            expect(readMapsBuilt(dir, NEW)).toEqual({ state: 'built', at: GOOD, code: CURRENT });
-        },
-    );
+    it('reads none after a cancelled first run, which is not a failure (SETTINGS-140)', () => {
+        fs.mkdirSync(dir);
+        fs.writeFileSync(path.join(dir, 'manifest.json'), '{}');
+        recordRun(dir, { outcome: 'cancelled', built: 3, replacedAll: true }, NEW, at(GOOD));
+        expect(readMapsBuilt(dir, NEW)).toStrictEqual({ state: 'none' });
+    });
+
+    it("keeps a good build's time after a failed run, and says it failed (SETTINGS-140)", () => {
+        fs.mkdirSync(dir);
+        recordRun(dir, { ...WHOLE, built: 3 }, NEW, at(GOOD));
+        recordRun(dir, { outcome: 'failed', built: 2, replacedAll: true }, NEW, at(LATER));
+        expect(readMapsBuilt(dir, NEW)).toStrictEqual({
+            state: 'built',
+            at: GOOD,
+            code: CURRENT,
+            lastBuildFailed: true,
+        });
+    });
+
+    it("keeps a good build's time after a cancelled run, with no failure said", () => {
+        fs.mkdirSync(dir);
+        recordRun(dir, { ...WHOLE, built: 3 }, NEW, at(GOOD));
+        recordRun(dir, { outcome: 'cancelled', built: 2, replacedAll: true }, NEW, at(LATER));
+        expect(readMapsBuilt(dir, NEW)).toStrictEqual({ state: 'built', at: GOOD, code: CURRENT });
+    });
+
+    it('stops saying the last build failed once a newer run starts or succeeds (SETTINGS-140)', () => {
+        fs.mkdirSync(dir);
+        recordRun(dir, { ...WHOLE, built: 3 }, NEW, at(GOOD));
+        recordRun(dir, { outcome: 'failed', built: 0, replacedAll: false }, NEW, at(LATER));
+        recordStarted(dir, NEW, at(LATER));
+        expect(readMapsBuilt(dir, NEW)).toStrictEqual({ state: 'built', at: GOOD, code: CURRENT });
+        recordRun(dir, { ...WHOLE, built: 1 }, NEW, at(LATER));
+        expect(readMapsBuilt(dir, NEW)).toStrictEqual({ state: 'built', at: LATER, code: CURRENT });
+    });
 
     it('moves the time for a run that built something, not for one that found all up to date', () => {
         fs.mkdirSync(dir);
@@ -319,5 +345,92 @@ describe('lastRunOf and a restart of the PC', () => {
         });
         const out = begunAt(BOOT_MS + 60_000);
         expect(() => lastRunOf(out, clock)).toThrow(/could not tell whether process 4242/);
+    });
+});
+
+/* #708: a release that changed one game's text changed the bundled code's hash for them all */
+describe('mapsSince (SETTINGS-151 to SETTINGS-153)', () => {
+    /* the plugin's installed code at `version`, its hash `h`, this game's maps last changed at `since` */
+    const installedAt = (version: string, h: string, since?: string): AssetCode => ({
+        ...code(version, h),
+        ...(since ? { mapsSince: since } : {}),
+    });
+    const builtBy = (built: AssetCode) => {
+        fs.mkdirSync(dir);
+        recordRun(dir, { ...WHOLE, built: 3 }, built, at(GOOD));
+    };
+
+    it('SETTINGS-152: a release that changed only text is current for maps built by an earlier one', () => {
+        builtBy(code('0.4.55', 'a'));
+        expect(readMapsBuilt(dir, installedAt('0.4.56', 'b', '0.4.55'))).toMatchObject({
+            code: CURRENT,
+        });
+    });
+
+    it('SETTINGS-152: a release that changed the maps is older for maps built before it', () => {
+        builtBy(code('0.4.55', 'a'));
+        expect(readMapsBuilt(dir, installedAt('0.4.56', 'b', '0.4.56'))).toMatchObject({
+            code: {
+                state: 'older',
+                builtWith: { pluginId: 'plugin-a', name: 'Plugin A', version: '0.4.55' },
+            },
+        });
+    });
+
+    it("SETTINGS-152: another game's change in the same plugin leaves this game's maps current", () => {
+        /* one build of the plugin at 0.4.55 for two games; 0.4.56 changed only game one's maps */
+        const dirOne = path.join(path.dirname(dir), 'one');
+        const dirTwo = path.join(path.dirname(dir), 'two');
+        for (const d of [dirOne, dirTwo]) {
+            fs.mkdirSync(d);
+            recordRun(d, { ...WHOLE, built: 3 }, code('0.4.55', 'a'), at(GOOD));
+        }
+        expect(readMapsBuilt(dirOne, installedAt('0.4.56', 'b', '0.4.56'))).toMatchObject({
+            code: { state: 'older' },
+        });
+        expect(readMapsBuilt(dirTwo, installedAt('0.4.56', 'b', '0.4.55'))).toMatchObject({
+            code: CURRENT,
+        });
+    });
+
+    it('SETTINGS-153: maps built before mapsSince existed are judged by the version they record', () => {
+        builtBy(code('0.4.50', 'a'));
+        expect(readMapsBuilt(dir, installedAt('0.4.56', 'b', '0.4.55'))).toMatchObject({
+            code: { state: 'older' },
+        });
+        expect(readMapsBuilt(dir, installedAt('0.4.56', 'b', '0.4.50'))).toMatchObject({
+            code: CURRENT,
+        });
+    });
+
+    it('SETTINGS-153: with no mapsSince the hash decides, as before', () => {
+        builtBy(code('0.4.55', 'a'));
+        expect(readMapsBuilt(dir, installedAt('0.4.56', 'b'))).toMatchObject({
+            code: { state: 'older' },
+        });
+    });
+
+    it('SETTINGS-153: maps built by another plugin, or by a version past the installed one, are older', () => {
+        builtBy({ ...code('0.4.56', 'a'), pluginId: 'plugin-b' });
+        expect(readMapsBuilt(dir, installedAt('0.4.56', 'b', '0.4.55'))).toMatchObject({
+            code: { state: 'older' },
+        });
+        const later = path.join(path.dirname(dir), 'later');
+        fs.mkdirSync(later);
+        recordRun(later, { ...WHOLE, built: 3 }, code('0.4.60', 'a'), at(GOOD));
+        expect(readMapsBuilt(later, installedAt('0.4.56', 'b', '0.4.55'))).toMatchObject({
+            code: { state: 'older' },
+        });
+    });
+
+    it('SETTINGS-153: a record that names no builder stays older whatever mapsSince says', () => {
+        fs.mkdirSync(dir);
+        fs.writeFileSync(
+            path.join(dir, '.last-build.json'),
+            JSON.stringify({ schemaVersion: 1, builtAt: GOOD }),
+        );
+        expect(readMapsBuilt(dir, installedAt('0.4.56', 'b', '0.4.1'))).toMatchObject({
+            code: { state: 'older', builtWith: null },
+        });
     });
 });

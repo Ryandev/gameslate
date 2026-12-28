@@ -32,6 +32,8 @@ export interface SettingsPageProps {
     gameTitle: string | undefined;
     connectedClients: number;
     stayAwakeOn: boolean;
+    /** whether a lock is held right now: "on" is the player's choice, this is what the browser gave */
+    stayAwakeHeld: boolean;
     onToggleStayAwake: () => void;
     llmSettings: LlmSettings;
     onChangeLlmSettings: (next: LlmSettings) => void;
@@ -117,8 +119,13 @@ export function ShareSection(props: {
     );
 }
 
+export const STAY_AWAKE_REFUSED =
+    "The browser isn't letting this screen stay awake. Tap anywhere to try again.";
+
 /** This screen's own settings: what applies to this device only. */
-export function ScreenSection(props: Pick<SettingsPageProps, 'stayAwakeOn' | 'onToggleStayAwake'>) {
+export function ScreenSection(
+    props: Pick<SettingsPageProps, 'stayAwakeOn' | 'stayAwakeHeld' | 'onToggleStayAwake'>,
+) {
     return (
         <div className="settings-section">
             <OptionToggle
@@ -126,6 +133,9 @@ export function ScreenSection(props: Pick<SettingsPageProps, 'stayAwakeOn' | 'on
                 checked={props.stayAwakeOn}
                 onToggle={props.onToggleStayAwake}
             />
+            {props.stayAwakeOn && !props.stayAwakeHeld && (
+                <p className="qr-help">{STAY_AWAKE_REFUSED}</p>
+            )}
         </div>
     );
 }

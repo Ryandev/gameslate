@@ -78,7 +78,14 @@ export const STORAGE_KEYS = {
     lastState: 'gameslate.lastState',
     completedPins: 'gameslate.completedPins',
     customPins: 'gameslate.customPins',
+    /* the player's yes or no to "Keep the screen awake"; absent until they choose (SETTINGS-361) */
+    stayAwake: 'gameslate.stayAwake',
 };
+
+/** The plugin version whose rebuild toast the player dismissed for this game (SHELL-55). */
+export function rebuildDismissedKey(gid: string): string {
+    return `gameslate.rebuildDismissed.${gid}`;
+}
 
 export function chatKeyForGame(gid: string | null): string {
     return `gameslate.chat.${gid ?? '_none'}`;
@@ -139,6 +146,8 @@ export function applyInitialUrl(): void {
         localStorage.removeItem('gameslate.panels');
         /* the pairing token is gone (2026-12-12): a device that saved one keeps no copy */
         localStorage.removeItem('gameslate.pairingToken');
+        /* Settings' pages replaced its open sections (2026-12-25, #546) */
+        localStorage.removeItem(STORAGE_KEYS.settingsOpen);
     } catch {
         /* Recovered: storage blocked (private mode): there are no legacy keys to clear. */
     }

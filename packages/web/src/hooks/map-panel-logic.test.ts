@@ -1,7 +1,12 @@
 import type { MapLayer } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { hitsNudgeHighlight } from './useMapPopovers.js';
-import { baseLayerFor, isTurnedOrTilted, type MapViewOptions } from './useMapView.js';
+import {
+    baseLayerFor,
+    baseLayerWithPlan,
+    isTurnedOrTilted,
+    type MapViewOptions,
+} from './useMapView.js';
 import { categoryShownFor } from '../map/pinVisibility.js';
 
 /* The map panel's decisions that don't need a DOM, pinned while the panel is split up (#11). */
@@ -49,11 +54,56 @@ describe('baseLayerFor', () => {
         const plain = baseLayerFor(
             opts({
                 localMeshes: new Set(['f1']),
-                mapOptions: { preferRenderedMaps: false } as never,
+                mapOptions: { mapMode: 'outline' } as never,
             }),
         );
         expect(plain).toMatchObject({ hasMeshLayer: true, showRendered3d: false });
         expect(baseLayerFor(opts({ gameId: null })).hasTexturedView).toBe(false);
+    });
+
+    it('MAP-218: a picture with no plan has Render alone, whatever was picked, and no switch', () => {
+        const base = baseLayerFor(
+            opts({ localMapLayers: new Set(['f1']), mapOptions: { mapMode: 'hybrid' } as never }),
+            'absent',
+        );
+        expect(base).toMatchObject({ modes: ['render'], mode: 'render', showRendered3d: true });
+    });
+
+    it('MAP-243: while the plan loads the player’s mode and the button stay; only a plan known missing falls back to Render', () => {
+        for (const mapMode of ['outline', 'hybrid'] as const) {
+            const o = opts({ localMapLayers: new Set(['f1']), mapOptions: { mapMode } as never });
+            expect(baseLayerFor(o, 'loading')).toMatchObject({
+                modes: ['render', 'outline', 'hybrid'],
+                mode: mapMode,
+            });
+            expect(baseLayerFor(o, 'absent')).toMatchObject({ modes: ['render'], mode: 'render' });
+        }
+    });
+
+    it('MAP-243: the hook’s own wiring: a plan fetch not settled keeps the pick, a settled miss falls back', () => {
+        const o = opts({
+            localMapLayers: new Set(['f1']),
+            mapOptions: { mapMode: 'hybrid' } as never,
+        });
+        const loading = baseLayerWithPlan(o, { plan: null, settled: false });
+        expect(loading).toMatchObject({ mode: 'hybrid' });
+        expect(loading.modes).toHaveLength(3);
+        const missing = baseLayerWithPlan(o, { plan: null, settled: true });
+        expect(missing).toMatchObject({ mode: 'render', modes: ['render'] });
+    });
+
+    it('MAP-211, MAP-212: a level with a picture has three modes and opens on Render; one without has none', () => {
+        const both = baseLayerFor(opts({ localMapLayers: new Set(['f1']) }));
+        expect(both).toMatchObject({ modes: ['render', 'outline', 'hybrid'], mode: 'render' });
+        const hybrid = baseLayerFor(
+            opts({
+                localMapLayers: new Set(['f1']),
+                mapOptions: { mapMode: 'hybrid' } as never,
+            }),
+        );
+        expect(hybrid).toMatchObject({ mode: 'hybrid', showRendered3d: true });
+        const plain = baseLayerFor(opts({ mapOptions: { mapMode: 'hybrid' } as never }));
+        expect(plain).toMatchObject({ modes: [], mode: 'outline', showRendered3d: false });
     });
 });
 

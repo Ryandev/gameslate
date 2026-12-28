@@ -1,6 +1,6 @@
 import type { ReferenceSection, SpoilerLevel } from '@gameslate/sdk';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
@@ -88,7 +88,7 @@ describe('ReferenceSections: a section drawn as slots', () => {
         expect(slots(r)[1]?.textContent).toBe('Ruby');
     });
 
-    it('QUEST-05, QUEST-07: opens a tapped slot below the grid with where, uses and its sequence; a second tap closes it', () => {
+    it('QUEST-05, QUEST-07: opens a tapped slot under its row with where, uses and its sequence; a second tap closes it', () => {
         const r = renderStones(['emerald']);
         r.click(slots(r)[0]);
         expect(slots(r)[0]?.className).toContain('is-selected');
@@ -193,5 +193,92 @@ describe("QUEST-08: a slot's picture from the entry's own icon", () => {
             '/icons/gs_token.webp',
             '/icons/emerald.webp',
         ]);
+    });
+});
+
+describe('QUEST-88: a slot opens its details under its row', () => {
+    const five: ReferenceSection = {
+        id: 'five',
+        title: 'Five',
+        slots: { columns: 2 },
+        entries: ['a', 'b', 'c', 'd', 'e'].map(id => ({
+            id,
+            title: id.toUpperCase(),
+            item: id,
+            where: `Place ${id}`,
+        })),
+    };
+    const draw = () =>
+        render(
+            underSpoilers(
+                <ReferenceSections
+                    sections={[five]}
+                    state={state({ inventory: ['a', 'b', 'c', 'd', 'e'] })}
+                    ctx={{}}
+                    isOpen={() => true}
+                    onToggle={() => undefined}
+                    guide={guide}
+                />,
+                scopeAt('all'),
+            ),
+        );
+    const order = (r: { container: HTMLElement }) =>
+        [...(r.container.querySelector('.mm-mask-grid')?.children ?? [])].map(c =>
+            c.classList.contains('slot-details-row')
+                ? 'details'
+                : (c.getAttribute('data-tile') ?? ''),
+        );
+
+    it.each([
+        [0, ['a', 'b', 'details', 'c', 'd', 'e'], '25%'],
+        [3, ['a', 'b', 'c', 'd', 'details', 'e'], '75%'],
+        [4, ['a', 'b', 'c', 'd', 'e', 'details'], '25%'],
+    ])('a tap on slot %i puts the details after its row, pointing at it', (tap, want, tip) => {
+        const r = draw();
+        r.click(slots(r)[tap]);
+        expect(order(r)).toEqual(want);
+        const details = r.container.querySelector<HTMLElement>('.mm-mask-detail');
+        expect(details?.style.getPropertyValue('--actor-tip')).toBe(tip);
+        expect(details?.textContent).toContain('Place');
+    });
+});
+
+describe('QUEST-89: a held-back slot leaks no name; QUEST-88 follows the drawn columns', () => {
+    it('says nothing of a held-back slot in any attribute, closed or open', () => {
+        const r = renderStones([], 'left');
+        const leaks = () => ['opal', 'Opal'].filter(w => r.container.outerHTML.includes(w));
+        expect(leaks()).toEqual([]);
+        r.click(slots(r)[2]);
+        expect(leaks()).toEqual([]);
+    });
+
+    it('draws every shown slot with its name, beneath its icon or in the slot', () => {
+        const r = renderStones(['emerald'], 'all');
+        const names = [...r.container.querySelectorAll('.slot-cell')].map(c => c.textContent);
+        expect(names).toEqual(['Emerald', 'Ruby', 'Opal']);
+    });
+
+    it('puts the details after the row the browser drew, not the declared one', () => {
+        const real = window.getComputedStyle.bind(window);
+        vi.spyOn(window, 'getComputedStyle').mockImplementation(el => {
+            const style = real(el);
+            return el.classList.contains('mm-mask-grid')
+                ? new Proxy(style, {
+                      get: (t, k): unknown =>
+                          k === 'gridTemplateColumns' ? '50px 50px' : Reflect.get(t, k),
+                  })
+                : style;
+        });
+        const r = renderStones(['emerald']);
+        /* declared three across, drawn two: the first slot's row ends at the second */
+        r.click(slots(r)[0]);
+        const kids = [...(r.container.querySelector('.mm-mask-grid')?.children ?? [])];
+        expect(kids.map(c => c.classList.contains('slot-details-row'))).toEqual([
+            false,
+            false,
+            true,
+            false,
+        ]);
+        vi.restoreAllMocks();
     });
 });

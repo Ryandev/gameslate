@@ -132,11 +132,6 @@ Read before you write the decoder: phases, menus, stale values, saves and what t
   progress on the save slot in use (gameslate-n64, 2026-12-06).
 - **An array behind a pointer that moves:** read the pointer on each side of the bytes and read
   again if it moved (Conker's `script_reallocTaskDoneBits`).
-- **Show the HUD's number, not the stored counter.** Read the HUD's draw function: Conker's cash is
-  scaled during the lava race and offset in cutscenes, and the "Heist" gap a README named was
-  really the race.
-- **Off a file, leave `inventory` out** rather than `[]`, or `has` reads "not done" where the
-  truth is unknown (sdk >= 0.3.35).
 - **Dump the real "empty" record before you write the empty check.** A review asked for Wave Race
   64's "no ground" to be "all eight header words zero"; Port Blue's header has zero extents but
   still names an 8 x 6 grid, so that check would have thrown on a real course. Match the empty
@@ -255,9 +250,9 @@ Read before you write the decoder: phases, menus, stale values, saves and what t
   does: Mario Party's current overlay is BSS (0 is Memory Match), but `omovlhisidx` is `.data`
   initialised to -1 until boot's first `omOvlCallEx`, so a negative index is "no state".
 - **Show the number the HUD shows, by its draw call.** A stored count and the HUD's can differ:
-  Conker's US HUD draws the lives less the one in use, and draws a cash score of 0x7D00 as
-  1000000 (`hud_drawMain`). Find where the HUD draws each counter and apply the same transform,
-  citing it, so the phone agrees with the TV.
+  Conker's US HUD draws the lives less the one in use, and draws a cash score of 0x7D00 as 1000000
+  (`hud_drawMain`); its cash is scaled in the lava race and offset in cutscenes. Find where the HUD
+  draws each counter and apply the same transform, citing it, so the phone agrees with the TV.
 - **A count is often set before its list is filled.** Diddy Kong Racing's `spawn_racers` sets
   `gNumRacers` and only then fills `gRacersByPort` (an unzeroed pool), so a poll mid-load sees
   NULL or stale slots. Read such lists only in the state that owns them (a loaded level), treat a
@@ -330,3 +325,7 @@ Read before you write the decoder: phases, menus, stale values, saves and what t
   a save can hold: F-Zero X's stored 0 blanked the whole state (2026-12-23).
 - **Don't read the world's lists when the player's character is gone:** a half-made list in a load
   throws away the whole state. A bad number in one character leaves out that one only.
+- **A battle can borrow the field's memory.** Chrono Trigger's writes over the field's object table and
+  gives it back from a copy a moment after the field returns: read places from the copy until then. In
+  Legend of Mana a slot holds the last monster's health while the next battle loads: wait for the
+  game's own "set up" word (gameslate-ps1 CT-12, LOM-12, 2026-12-25).

@@ -1,4 +1,5 @@
 import { DoneMark, UnknownMark } from '../widgets/GuideBits.js';
+import { AskGuideButton } from '../widgets/AskGuideButton.js';
 import type {
     CustomMapPin,
     GameManifest,
@@ -11,10 +12,13 @@ import type {
     SpotlightTarget,
 } from '@gameslate/sdk';
 import { createEvaluationContext, getObjectiveStatus, variantShuffling } from '@gameslate/sdk';
+import { findObjectiveNumber } from '../map/objective-number.js';
+import { NumberSquare } from '../widgets/NumberSquare.js';
 import type { AskCompanion, MissionsOptions } from '../settings/appConfig.js';
 import { missionsOptionRows } from './missions-options.js';
 import { humanizeId } from '../settings/appConfig.js';
-import { isSideTimeline, MissionList, TabTimelines } from '../widgets/MissionList.js';
+import { hasSideContent } from './missionsSide.js';
+import { MissionList, TabTimelines } from '../widgets/MissionList.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import { OptionTogglesPopover } from './PanelChrome.js';
 import type { GuideContext } from '../prompt/guide-context.js';
@@ -32,7 +36,6 @@ interface MissionsPanelProps extends PanelChromeProps {
     gameState: GameState | null;
     manifest: GameManifest | null;
     locationTitle: string;
-    contextLabel: string;
     options: MissionsOptions;
     onChangeOptions: (next: MissionsOptions) => void;
     subTab: MissionsSubTab;
@@ -121,13 +124,7 @@ function ObjectiveControl(
             {/* an open objective needs no word: its missing tick says it (MISSIONS-09) */}
             {view.status === 'failed' && <span className="goal-open-tag">Failed</span>}
             {view.status === 'unknown' && <UnknownMark />}
-            <button
-                type="button"
-                className="bomber-ask-btn"
-                onClick={() => void props.askCompanion(view.askPrompt)}
-            >
-                Ask Guide
-            </button>
+            <AskGuideButton onAsk={() => void props.askCompanion(view.askPrompt)} />
         </>
     );
 }
@@ -136,10 +133,15 @@ export function ObjectiveRow(props: ObjectiveRowProps) {
     const { obj } = props;
     const view = objectiveRowView(props);
     const { prog } = view;
+    /* the square its pin has (MAP-512), so none on a row without a pin here */
+    const numbered = props.canPinBase ? findObjectiveNumber(obj.label) : undefined;
     return (
         <div className={`goal-item ${view.status === 'complete' ? 'is-done' : ''}`}>
+            {numbered && <NumberSquare number={numbered.number} />}
             <div className="goal-item-main">
-                <span>{obj.label}</span>
+                {/* the square is a picture, so its number is said with the words (MAP-515) */}
+                <span aria-hidden={numbered && 'true'}>{numbered?.words ?? obj.label}</span>
+                {numbered && <span className="visually-hidden">{obj.label}</span>}
                 {prog && view.status !== 'complete' && (
                     <span className="goal-prog-pill">
                         {prog.current}/{prog.target} · {view.remaining} left
@@ -257,19 +259,15 @@ function PersonalNotes(props: MissionsPanelProps) {
                                         On Map
                                     </button>
                                 )}
-                                <button
-                                    type="button"
-                                    className="bomber-ask-btn"
-                                    onClick={() =>
+                                <AskGuideButton
+                                    onAsk={() =>
                                         void props.askCompanion(
                                             `Regarding my field note "${cp.label}"${
                                                 cp.note ? ` (${cp.note})` : ''
                                             } in ${cpLocName}: can I resolve this with my current items?`,
                                         )
                                     }
-                                >
-                                    Ask Guide
-                                </button>
+                                />
                             </div>
                         </div>
                     );
@@ -277,18 +275,6 @@ function PersonalNotes(props: MissionsPanelProps) {
             </div>
         </div>
     );
-}
-
-/** Whether the Side Quests tab has anything: the pack's timelines or side missions, or notes. */
-export function hasSideContent(p: {
-    pack: MissionsPanelProps['pack'];
-    timelines: MissionsPanelProps['timelines'];
-    showPersonalNotes: boolean;
-    customPinCount: number;
-}): boolean {
-    if (p.pack?.catalogue.missions.some(m => m.group === 'side')) return true;
-    if (p.timelines.some(isSideTimeline)) return true;
-    return p.showPersonalNotes && p.customPinCount > 0;
 }
 
 /* Main and Side Quests, only when Side has something: a dead tab is noise (MISSIONS-10) */
@@ -362,6 +348,7 @@ export function MainQuests(props: TabProps) {
                     ctx={ctx}
                     hideDone={props.options.hideFinishedChapters}
                     onAsk={ask}
+                    guide={props.guide}
                 />
             )}
             <TabTimelines {...props} tab="main" />
@@ -383,6 +370,7 @@ function SideQuests(props: TabProps) {
                     ctx={ctx}
                     hideDone={options.hideCompletedSideQuests}
                     onAsk={ask}
+                    guide={props.guide}
                 />
             )}
             {options.showPersonalNotes && props.customPins.length > 0 && (
@@ -402,6 +390,8 @@ export function MissionsPanel(props: MissionsPanelProps) {
         timelines: props.timelines,
         showPersonalNotes: props.options.showPersonalNotes,
         customPinCount: props.customPins.length,
+        state: gameState,
+        ctx,
     });
     /* a remembered Side Quests choice falls back to Main Quests for a game without any */
     const shown: MissionsSubTab = sideEmpty ? 'main' : props.subTab;
@@ -411,12 +401,6 @@ export function MissionsPanel(props: MissionsPanelProps) {
                 {props.titleStrip}
                 {/* the options open in the column under the title, never pinned (SHELL-14) */}
                 {props.openPanelOptions === 'missions' && <MissionsOptionsPopover {...props} />}
-                {/* the page's own heading, not a section: it sits on the page, not a card */}
-                <div className="sec-kicker page-kicker">
-                    <span>{props.locationTitle}</span>
-                    <span>{props.contextLabel}</span>
-                </div>
-
                 <SubTabs subTab={shown} onChange={props.onChangeSubTab} sideEmpty={sideEmpty} />
 
                 {shown === 'main' && <MainQuests {...props} ctx={ctx} onAsk={ask} />}

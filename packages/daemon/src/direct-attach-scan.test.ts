@@ -37,9 +37,25 @@ let failsToOpen = new Set<number>();
 
 /* a match per pid, where a test needs processes to differ */
 let matchOf: ((pid: number, plugins: readonly PinnedSource[]) => typeof match) | null = null;
+/* processes whose path the system refuses (SETTINGS-530), and what their command line names */
+const pathRefused = new Set<number>();
+/* processes whose read failed with another system code (EIO, EMFILE: SETTINGS-530): skipped */
+const unreadable = new Set<number>();
+let commandLineGame:
+    | ((
+          pid: number,
+          plugins: readonly PinnedSource[],
+      ) => { plugin: PinnedSource; launcherHint?: string | undefined } | null)
+    | null = null;
 vi.mock('./attach/process-match.js', () => ({
     matchPluginForPid: (pid: number, plugins: readonly PinnedSource[]) =>
-        matchOf ? matchOf(pid, plugins) : match,
+        unreadable.has(pid)
+            ? { kind: 'unreadable' }
+            : pathRefused.has(pid)
+              ? { kind: 'path-refused', code: 'EACCES' }
+              : { kind: 'matched', match: matchOf ? matchOf(pid, plugins) : match },
+    gameOnCommandLine: (pid: number, plugins: readonly PinnedSource[]) =>
+        commandLineGame ? commandLineGame(pid, plugins) : null,
 }));
 const actual = await vi.importActual<typeof Consoles>('@gameslate/sources/consoles');
 const { n64Platform, psxPlatform } = actual;
@@ -143,6 +159,9 @@ beforeEach(() => {
     vi.useFakeTimers({ now: 1_000_000 });
     match = { plugin };
     matchOf = null;
+    pathRefused.clear();
+    unreadable.clear();
+    commandLineGame = null;
     opened.length = 0;
     closed.length = 0;
     failsToOpen = new Set();
@@ -347,6 +366,101 @@ describe('a game running outside a launch wrapper', () => {
     });
 });
 
+describe('a process whose path the system refuses (SETTINGS-530 to 535)', () => {
+    /* what it would match if its path could be read: a game that must still never be opened */
+    beforeEach(() => {
+        pathRefused.add(50);
+    });
+
+    it('SETTINGS-532, 533: a game its command line names is told how to launch it, and never opened', () => {
+        commandLineGame = pid => (pid === 50 ? { plugin } : null);
+        const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
+        direct.pollTick();
+        expect(opened).toEqual([]);
+        expect(notices).toEqual([
+            'Launch Ocarina of Time through GameSlate to read it: in Steam, set its launch options to ~/.local/bin/gameslate run -- %command%',
+        ]);
+    });
+
+    it("SETTINGS-533: the notice carries the platform's own launcher hint", () => {
+        commandLineGame = pid =>
+            pid === 50 ? { plugin, launcherHint: n64Platform.launcherHint } : null;
+        const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
+        direct.pollTick();
+        expect(notices).toEqual([
+            `Launch Ocarina of Time through GameSlate to read it: in Steam, set its launch options to ~/.local/bin/gameslate run -- %command% (for ChimeraOS's N64 launcher, use ~/.local/bin/n64-gameslate)`,
+        ]);
+    });
+
+    it('SETTINGS-533: a blocked game is told it is blocked, not how to launch it', () => {
+        commandLineGame = (pid, plugins) =>
+            pid === 50 && plugins.includes(plugin) ? { plugin } : null;
+        const { direct, notices } = setup({
+            bridge: false,
+            wrappers: [],
+            pids: ['50'],
+            blocked: true,
+        });
+        direct.pollTick();
+        expect(opened).toEqual([]);
+        expect(notices).toEqual(['Not read: Ocarina of Time is blocked in Settings.']);
+    });
+
+    it('SETTINGS-530: a refused process nothing names says nothing, and the scan goes on to the next', () => {
+        commandLineGame = pid => (pid === 60 ? { plugin } : null);
+        tree[60] = [1, 600];
+        const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50', '60'] });
+        direct.pollTick();
+        expect(opened).toEqual([]);
+        expect(notices).toEqual([expect.stringMatching(/^Launch Ocarina of Time through/)]);
+        const alone = setup({ bridge: false, wrappers: [], pids: ['50'] });
+        alone.direct.pollTick();
+        expect(alone.notices).toEqual([]);
+    });
+
+    it("SETTINGS-531: a refused process is never attached to, though it would match the wrapper's game", () => {
+        pathRefused.add(40);
+        commandLineGame = () => ({ plugin });
+        const { direct } = setup({ bridge: true, wrappers: [wrapper], pids: ['40'] });
+        expect(direct.enrich('oot', wrapperState)).toBe(wrapperState);
+        expect(opened).toEqual([]);
+    });
+});
+
+describe('a process whose read fails with another system code (SETTINGS-530, 531)', () => {
+    beforeEach(() => {
+        unreadable.add(50);
+        /* what its command line would say, were it asked: a notice may never come of it */
+        commandLineGame = pid => (pid === 50 ? { plugin } : null);
+    });
+
+    it('SETTINGS-530: says nothing, though its command line names a game', () => {
+        const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
+        direct.pollTick();
+        expect(notices).toEqual([]);
+        expect(opened).toEqual([]);
+    });
+
+    it('SETTINGS-530: the scan goes on to the next process, which is a game', () => {
+        tree[60] = [1, 600];
+        matchOf = pid => (pid === 60 ? { plugin } : {});
+        const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50', '60'] });
+        direct.pollTick();
+        expect(notices).toEqual([expect.stringMatching(/^Launch Ocarina of Time through/)]);
+    });
+
+    it("SETTINGS-531: is never attached to, though it would match the wrapper's game, and the next descendant is", () => {
+        unreadable.add(40);
+        const alone = setup({ bridge: true, wrappers: [wrapper], pids: ['40'] });
+        expect(alone.direct.enrich('oot', wrapperState)).toBe(wrapperState);
+        expect(opened).toEqual([]);
+        tree[41] = [20, 410];
+        const both = setup({ bridge: true, wrappers: [wrapper], pids: ['40', '41'] });
+        expect(both.direct.enrich('oot', wrapperState)).toEqual(fresh);
+        expect(opened).toEqual([41]);
+    });
+});
+
 describe("filling a wrapper's state from its own game", () => {
     it('reads the game descended from the connected wrapper', () => {
         const { direct, lines } = setup({ bridge: true, wrappers: [wrapper], pids: ['50', '40'] });
@@ -421,7 +535,7 @@ describe('launchThroughGameSlate', () => {
 
     it("names the console's own launcher wrapper for an emulated game", () => {
         expect(launchThroughGameSlate('Mario Tennis', n64Platform.launcherHint)).toBe(
-            `Launch Mario Tennis through GameSlate to read it: ${steam} (for ChimeraOS's N64 launcher, use ~/.local/bin/n64-gameslate)`,
+            `Launch Mario Tennis through GameSlate to read it: in Steam, set its launch options to ~/.local/bin/gameslate run -- %command% (for ChimeraOS's N64 launcher, use ~/.local/bin/n64-gameslate)`,
         );
         expect(launchThroughGameSlate('Chrono Cross', psxPlatform.launcherHint)).toBe(
             `Launch Chrono Cross through GameSlate to read it: ${steam} (for ChimeraOS's PS1 launcher, use ~/.local/bin/ps1-gameslate)`,

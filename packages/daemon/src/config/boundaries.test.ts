@@ -14,15 +14,18 @@ import {
     PersistedLastSessionSchema,
     readPersistedJson,
 } from './boundaries.js';
+import { boundCompletedPins } from '../player/pin-store.js';
 
 describe('persisted files', () => {
-    it('cleans completed pins: strings only, non-array games skipped, newest 2500 kept', () => {
+    it('cleans completed pins: strings only, non-array games skipped, no list cut (NETWORK-41: the bound cuts, and keeps a copy)', () => {
         const many = Array.from({ length: 2600 }, (_, i) => `p${i}`);
         const out = CompletedPinsFileSchema.parse({ a: ['x', 3, 'y'], b: 'nope', c: many });
         expect(out.a).toEqual(['x', 'y']);
         expect(out).not.toHaveProperty('b');
-        expect(out.c).toHaveLength(2500);
-        expect(out.c?.[0]).toBe('p100');
+        expect(out.c).toHaveLength(2600);
+        const cut = boundCompletedPins(out);
+        expect(cut.c).toHaveLength(2500);
+        expect(cut.c?.[0]).toBe('p100');
     });
 
     it('keeps the valid custom pins of a game when one is bad', () => {

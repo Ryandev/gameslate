@@ -78,7 +78,8 @@ Where: `packages/sdk/src/host/quickjs-guest.ts`, `live-sandbox.ts`, `asset-sandb
 - **Folder permissions** (SETTINGS-40..43, #17). A plugin may ask only for game folders: a
   game in a Steam library's `steamapps/common` (Steam's own libraries and those its
   `libraryfolders.vdf` lists), ChimeraOS content, `~/Games`, `~/ROMs`, `~/roms`, `~/Emulation`,
-  `~/retrodeck`; never the home folder or anything holding it, Steam's `userdata`/`config` (and
+  `~/retrodeck`, and Ship of Harkinian's own `~/.local/share/soh` (that folder alone, SETTINGS-142..146,
+  decided 2026-12-24, #341); never the home folder or anything holding it, Steam's `userdata`/`config` (and
   the Steam folder with its `ssfn` files), `~/.ssh`, `~/.gnupg`, keyrings, browser profiles,
   GameSlate's own folders, or a Wine/Proton prefix's `drive_c/users` and
   `drive_c/Program Files…/Steam`, even inside an allowed one. Asset code reads every file in a

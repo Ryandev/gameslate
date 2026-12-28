@@ -13,7 +13,9 @@ description: Working with the gaming PC — access, deploy, verification, and wh
   on exactly this working tree (`tools/verify-stamp.mjs`): twice a deploy went out after a failed
   `ui:demo` because a shell chain read grep's output instead of the exit code. It copies the
   bundle, web app, plugins and registry, then restarts `gameslate.service`. It never touches
-  a running game.
+  a running game. When a plugin's asset code changed, check the player's next build ended well:
+  `lastRun` in the game's `.last-build.json`, beside its built maps. Why: a picture format change
+  failed every rebuild and the old maps went on showing all evening (2026-12-24, #461).
 - Local assets: the cog's build button, or `extract-assets mm|oot|doom` on the PC (sandboxed, across
   builder threads). A first Zelda build takes minutes (about 11 for OoT with the HD pack on the
   dev machine); later runs rebuild only what changed. Safe to rerun.
@@ -136,11 +138,13 @@ redirect on GitHub). No plugin repo is another agent's today.
   prints the mangled address. Why: on 2026-12-23 an scp to the runner folder did both.
 - Plugin changes reach a running game only after it's relaunched through the wrapper (ptrace).
 - Phones cache aggressively. `/local-assets` is served `no-cache` + ETag and URLs carry `?r=`.
-- An open page keeps running the app it loaded: it doesn't notice a deploy. When you report a
-  deploy, ask the maintainer to reload the page, and check "has it reloaded?" first when a
-  deployed fix looks missing. **Decided (the maintainer, 2026-12-12): no "updated · reload" bar
-  and no reload by itself.** Why: twice on 2026-12-12 a fix looked broken on a page loaded
-  before the deploy.
+- An open page reloads itself when it wakes from the background, or its link returns after the
+  PC's GameSlate restarted, and the PC serves another app than the one it runs (SHELL-62 to
+  SHELL-68). **Decided (the maintainer, 2026-12-27, replacing the 2026-12-12 decision): the page
+  becomes the new one by itself; there is still no "updated · reload" bar and nothing to press.**
+  A deploy changes the built files, so an open page picks it up on its own; only a page that
+  stays hidden keeps the old app until it wakes. When a deployed fix looks missing, check that the
+  page woke and is on the served app before suspecting the fix.
 - "Homefront launched by itself" means a home-automation "launch last game" action (TS2 runs inside
   Homefront's install). It isn't GameSlate. Check `journalctl | grep "Accepted publickey"`.
 - **Dolphin GPU hangs on the PC's AMD card.** RetroArch's Dolphin core under OpenGL (`glcore`:

@@ -7,7 +7,8 @@ esbuild keeps each derived file's `/*! Derived from … */` header).
 Code ported from an MIT, BSD or CC0 project gets a section here (the project, its URL, each
 derived file by its path and what it follows, then the licence text in a fenced block), and each
 derived file starts with `/*! Derived from <repo> (<licence>, <copyright>) */`. GPL code, or code
-with no licence, is never ported (`.claude/rules/data-licensing.md`).
+with no licence, is never ported (`.claude/rules/data-licensing.md`): GameSlate is under the GPL too,
+but its permission for plugins (`PLUGIN-EXCEPTION.md`) can't be given for someone else's code.
 
 ## zeldaret/tww
 
@@ -54,6 +55,14 @@ in the web app to read a QR code out of a photo (`packages/web/src/panels/qr.ts`
 NOTICE file. The licence text is at <https://www.apache.org/licenses/LICENSE-2.0.txt> and ships
 in the package (`node_modules/jsqr/LICENSE`).
 
+## LambBrainz, N64 Controller Shell (Creative Commons Attribution)
+
+<https://www.thingiverse.com/thing:5859650>, a scan of the controller's shell by LambBrainz
+(<https://www.thingiverse.com/LambBrainz/designs>). The outline of the N64 pad and where its
+buttons sit (`packages/sdk/src/pads/n64.ts`) are traced from it: laid flat, smoothed, mirrored and
+scaled. The scan itself is not in this repository. The outline keeps that licence. Which version of
+it the page gives is unknown: the page refuses an automated read (2026-12-27).
+
 ## cloudflare/doom-wasm (Chocolate Doom), the demo page's game engine: GPL-2.0-or-later
 
 <https://github.com/cloudflare/doom-wasm>, a WebAssembly port of Chocolate Doom, under the GNU
@@ -63,7 +72,7 @@ program, built from its own source for the browser demo page (`docs/specs/demo-p
 reads its memory from outside and does not link its code.
 
 - `tools/demo-engine/gameslate.patch`: GameSlate's changes to that source, itself under the GPL
-  (the file says so and dates each change). It is the only file in this repository under the GPL.
+  (version 2 or later; the file says so and dates each change).
 - The built engine is distributed only on the demo site, with the complete corresponding source
   beside it (the upstream tree at the pinned commit, this patch, the build scripts, `config.h`), and
   the licences of the libraries built into it (SDL2, SDL2_mixer and SDL2_net under zlib; libogg and

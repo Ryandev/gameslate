@@ -27,6 +27,11 @@ const PLAN_INKS: Record<string, string> = {
     '#64748b': 'var(--plan-line-muted)',
 };
 
+/** The inks meant for fills, as the map's variables: a stroke in one is not a line (MAP-240). */
+export const FILL_INKS: ReadonlySet<string> = new Set(
+    Object.values(PLAN_INKS).filter(ink => !ink.includes('line')),
+);
+
 export interface ParsedPolygon {
     pointsAttr: string;
     pts: Array<[number, number]>;
@@ -65,6 +70,12 @@ function mapSvgColor(raw: string | null | undefined): string | undefined {
     return undefined;
 }
 
+/* a stroke's own opacity, as a number from 0 to 1 */
+function opacityOf(v: string | null): string | undefined {
+    const n = cleanNumAttr(v);
+    return n === undefined ? undefined : String(Math.min(1, Math.max(0, Number(n))));
+}
+
 function cleanNumAttr(v: string | null): string | undefined {
     if (v === null) return undefined;
     const n = Number(v.trim());
@@ -75,6 +86,7 @@ interface InheritedStyle {
     fill?: string;
     stroke?: string;
     strokeWidth?: string;
+    strokeOpacity?: string;
     opacity?: string;
     lineJoin?: string;
 }
@@ -83,11 +95,13 @@ interface InheritedStyle {
 function styleOf(el: Element, inherited: InheritedStyle): InheritedStyle {
     const rawSw = cleanNumAttr(el.getAttribute('stroke-width')) ?? inherited.strokeWidth;
     const rawOp = cleanNumAttr(el.getAttribute('opacity')) ?? inherited.opacity;
+    const strokeOpacity = opacityOf(el.getAttribute('stroke-opacity')) ?? inherited.strokeOpacity;
     return {
         fill: mapSvgColor(el.getAttribute('fill')) ?? inherited.fill,
         stroke: mapSvgColor(el.getAttribute('stroke')) ?? inherited.stroke,
         /* legacy 1.5 active stroke -> 1.65 and 0.5 ghost opacity -> 0.7 for crisp vellum contrast */
         strokeWidth: rawSw === '1.5' ? '1.65' : rawSw,
+        ...(strokeOpacity !== undefined ? { strokeOpacity } : {}),
         opacity: rawOp === '0.5' ? '0.7' : rawOp,
         lineJoin: el.getAttribute('stroke-linejoin') === 'round' ? 'round' : inherited.lineJoin,
     };
@@ -108,6 +122,8 @@ function presentationAttrs(style: InheritedStyle): Record<string, string> {
         attrs.strokeWidth = style.strokeWidth ?? '1.2';
         attrs.vectorEffect = 'non-scaling-stroke';
     }
+    if (style.strokeOpacity !== undefined && style.stroke && style.stroke !== 'none')
+        attrs.strokeOpacity = style.strokeOpacity;
     if (style.opacity) attrs.opacity = style.opacity;
     if (style.lineJoin) attrs.strokeLinejoin = style.lineJoin;
     return attrs;

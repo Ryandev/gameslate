@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import {
     CustomMapPinSchema,
@@ -16,7 +16,7 @@ import {
 } from '@gameslate/sdk';
 import { z } from 'zod';
 import { eventsKeyForGame, loadJson, STORAGE_KEYS } from '../settings/appConfig.js';
-import type { ConnStatus, LiveSink } from '../session/liveMessages.js';
+import type { ConnStatus, LiveSink, PcFacts } from '../session/liveMessages.js';
 import {
     appendEvent,
     mergeRecentEvents,
@@ -24,8 +24,9 @@ import {
     pushTrailPoint,
 } from '../session/liveMessages.js';
 import { openLiveSocket, TRANSPORT_OPEN, type LiveTransport } from '../session/liveSocket.js';
-import type { ConsentState } from '../session/consent-messages.js';
 import { LiveTransportContext } from '../session/liveTransportContext.js';
+import { checkPageApp } from '../session/appUpdate.js';
+import { useLinkStatus } from './useLinkStatus.js';
 import { useStreamStatus } from '../banners/NoGameBanner.js';
 import { playerPlaceOf } from '../spoilers/spoiler-scope.js';
 
@@ -36,6 +37,7 @@ export type TrailState = { trail: MapTrail | null; seq: number } | null;
 type GameViews = { gameId: string; views: PackViews };
 
 import type { CompletedPins, CustomPins } from '../map/pinState.js';
+import { dropRefusedNote, useNoteRefusal, type NoteRefusalRefs } from './useNoteRefusal.js';
 export type { CompletedPins, CustomPins };
 const CompletedPinsSchema = z.record(z.string(), z.array(z.string()));
 const CustomPinsSchema = z.record(z.string(), z.array(CustomMapPinSchema));
@@ -68,7 +70,7 @@ function usePersisted<T>(key: string, schema: z.ZodType<T, z.ZodTypeDef, unknown
  * as this page has seen. Null when none is open: none seen yet, or the game stopped. */
 type RunSeen = { gameId: string; played: boolean } | null;
 
-interface SessionRefs {
+interface SessionRefs extends NoteRefusalRefs {
     gameIdRef: MutableRefObject<string | null>;
     runRef: MutableRefObject<RunSeen>;
     positionRef: MutableRefObject<Position3D | null>;
@@ -85,6 +87,7 @@ interface SessionSetters {
     setUnsupportedVersion: (version: UnsupportedVersion | null) => void;
     setReadingStopped: (stopped: ReadingStopped | null) => void;
     setConnectedClients: (count: number) => void;
+    setPcFacts: (facts: PcFacts) => void;
     setGameId: (gameId: string) => void;
     setGameState: Dispatch<SetStateAction<GameState | null>>;
     setPlayed: (played: boolean) => void;
@@ -94,6 +97,7 @@ interface SessionSetters {
     setActiveTrail: Dispatch<SetStateAction<TrailState>>;
     setCompletedPins: (pins: CompletedPins) => void;
     setCustomPins: (pins: CustomPins) => void;
+    updateCustomPins: (fn: (prev: CustomPins) => CustomPins) => void;
 }
 
 /** Whether a state is the player's (SHELL-28), and remembers its game as this device's last
@@ -145,6 +149,7 @@ function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send
         setUnsupportedVersion: s.setUnsupportedVersion,
         setReadingStopped: s.setReadingStopped,
         setConnectedClients: s.setConnectedClients,
+        setPcFacts: s.setPcFacts,
         adoptSession: (gameId, state, said) => {
             refs.positionRef.current = state.position;
             refs.trailRef.current = state.position ? [state.position] : [];
@@ -172,6 +177,8 @@ function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send
         showTrail: trail => s.setActiveTrail(bumpTrail(trail)),
         setCompletedPins: s.setCompletedPins,
         setCustomPins: s.setCustomPins,
+        dropCustomPin: (gameId, pinId, savedAt) =>
+            dropRefusedNote(refs, s.updateCustomPins, { gameId, pinId, savedAt }),
         applyPatch: (patch, removed) => {
             /* a run is closed only by a stop or a reconnect, and a full state comes next */
             const run = refs.runRef.current;
@@ -321,62 +328,21 @@ function useLastPlayedOnStop(stopped: boolean, session: ReturnType<typeof useGam
     }, [stopped, beforePlay, setGameId, setGameState, positionRef, trailRef]);
 }
 
-/** The link's own status: connected or not, how many screens, whether a game runs. */
-function useLinkStatus() {
-    const [connStatus, setConnStatus] = useState<ConnStatus>('connecting');
-    const [connectedClients, setConnectedClients] = useState(1);
-    const [isGameRunning, setIsGameRunning] = useState(false);
-    const [unsupportedGame, setUnsupportedGame] = useState<string | null>(null);
-    const [unsupportedVersion, setUnsupportedVersion] = useState<UnsupportedVersion | null>(null);
-    const [readingStopped, setReadingStopped] = useState<ReadingStopped | null>(null);
-    const [registrySyncTick, setRegistrySyncTick] = useState(0);
-    const [guidesTick, setGuidesTick] = useState(0);
-    const [pageIsStale, setPageIsStale] = useState(false);
-    const [consent, setConsent] = useState<ConsentState | null>(null);
-    /* one object for the life of the screen: the socket effect depends on it */
-    const setters = useMemo(
-        () => ({
-            setConnStatus,
-            setConnectedClients,
-            setIsGameRunning,
-            setUnsupportedGame,
-            setUnsupportedVersion,
-            setReadingStopped,
-            setRegistrySyncTick,
-            setGuidesTick,
-            setPageIsStale,
-            setConsent,
-        }),
-        [],
-    );
-    return {
-        status: {
-            /* a page that can't read the PC isn't showing a live link, whatever the socket says */
-            connStatus: pageIsStale ? ('offline' as const) : connStatus,
-            connectedClients,
-            isGameRunning,
-            /* SHELL-32, 33: what the PC said last, which a dropped link leaves untold: neither the
-             * plain words nor the developer's line they stand in for are shown then */
-            unsupportedGame: connStatus === 'live' && !pageIsStale ? unsupportedGame : null,
-            unsupportedVersion: connStatus === 'live' && !pageIsStale ? unsupportedVersion : null,
-            /* REPORTS-25: what the PC said last, which a dropped link leaves untold: none then */
-            readingStopped: connStatus === 'live' && !pageIsStale ? readingStopped : null,
-            registrySyncTick,
-            guidesTick,
-            pageIsStale,
-            /* the PC's first-time read prompt as it stands; a dropped link leaves it untold, as
-             * with the stopped line (SETTINGS-107, 115) */
-            consent: connStatus === 'live' && !pageIsStale ? consent : null,
-        },
-        setters,
-    };
+/** What a dropped link leaves untold: the question asked is not known to be asked still, since the
+ * desk tells a screen only what is open, never that one was answered meanwhile (FIRSTRUN-16). */
+function linkDropped(setters: {
+    setConnStatus: (status: 'offline') => void;
+    setConsent: (consent: null) => void;
+}): void {
+    setters.setConnStatus('offline');
+    setters.setConsent(null);
 }
 
 /**
  * The live link to the daemon: game state and events, who else is connected, and the shared map
  * overlays (spotlight, trail, done/custom pins).
  */
-export function useLiveSession() {
+export function useLiveSession(onNoteNotKept: () => void = () => undefined) {
     const link = useLinkStatus();
     const wsRef = useRef<LiveTransport | null>(null);
     const transport = useContext(LiveTransportContext);
@@ -385,6 +351,8 @@ export function useLiveSession() {
     const { setGameId, setGameState, setPlayed, setPackViews, setEvents, runRef } = session;
     const { gameIdRef, positionRef, trailRef } = session;
     const { setSpotlight, setActiveTrail, setCompletedPins, setCustomPins } = shared;
+    const { updateCustomPins } = shared;
+    const noteRefs = useNoteRefusal(shared.customPinsByGame, onNoteNotKept);
 
     useCleanMapPerLocation(session, shared);
     /* the stop counts as the screen counts it (SHELL-26): a restart's blip doesn't swap the game */
@@ -404,16 +372,19 @@ export function useLiveSession() {
                 setActiveTrail,
                 setCompletedPins,
                 setCustomPins,
+                updateCustomPins,
             },
-            { gameIdRef, runRef, positionRef, trailRef },
+            { gameIdRef, runRef, positionRef, trailRef, ...noteRefs },
         );
         return openLiveSocket({
             sink,
             transport,
             onSocket: ws => (wsRef.current = ws),
-            onDisconnected: () => link.setters.setConnStatus('offline'),
+            onDisconnected: () => linkDropped(link.setters),
             onIncompatible: () => link.setters.setPageIsStale(true),
             onConsent: link.setters.setConsent,
+            /* the demo brings its own line and has no PC to ask (SHELL-68) */
+            onAppMayHaveChanged: transport ? undefined : checkPageApp,
         });
         /* every dependency is a stable setter or ref (the transport is chosen once): the socket opens once */
     }, [
@@ -428,10 +399,12 @@ export function useLiveSession() {
         setActiveTrail,
         setCompletedPins,
         setCustomPins,
+        updateCustomPins,
         gameIdRef,
         runRef,
         positionRef,
         trailRef,
+        noteRefs,
     ]);
 
     const actions = overlayActions(wsRef, setSpotlight, setActiveTrail);

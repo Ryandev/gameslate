@@ -17,6 +17,9 @@ Read before you read the game's actor list, or put enemies or people on a map or
   every row of the name agrees on, and never pick a row. Leave out a drop the game names nowhere
   (a heart, gold) and a `chance` the game works out at each kill from the player's luck: an
   invented one is worse than none (gameslate-ps1 `enemies.ts`, SOTN-16).
+- **A built picture shows on a card only if the actor's note names it** (`picture`): the map finds the
+  token by itself, the card doesn't. Test the notes file the build makes: all 15 Zelda bosses had a
+  picture and no card showed one (gameslate-shipofharkinian, 2026-12-26).
 - **An actor's picture is its map token too:** the map draws a live dot or an actor pin as
   `actors/<actorLabelToSlug(label)>` when that `purpose: 'actor'` image is built, no contract
   needed. A bestiary that keys its pictures by entry (`enemy-list-001`) draws none on the map:
@@ -26,8 +29,8 @@ Read before you read the game's actor list, or put enemies or people on a map or
 - **Actor tokens from a game's own models** (OoT's `zelda/tools/token.ts` in
   gameslate-shipofharkinian, The Wind Waker's `wind-waker/tools/token.ts` in gameslate-gamecube):
   an image asset with `purpose: 'actor'` and the id the app makes from the pin's label
-  (`actorLabelToSlug` in the core's `packages/web/src/actorSlug.ts`; a plugin copies it and holds
-  the copy to the core's test rows). Draw the bind pose, framed to the model's bounds, lit as
+  (import `actorLabelToSlug` from `@gameslate/sdk`; never copy the app's code into a plugin: it is
+  GPL). Draw the bind pose, framed to the model's bounds, lit as
   the game lights an actor, and read the light from the game's code, not by eye:
   - TWW's actor palette is Pale's first six bytes (`mActor_C0`, `mActor_K0`), not a background
     model's. Its toon materials look up a ramp texture by the lit colour (GX_TG_SRTG from
@@ -269,5 +272,56 @@ Read before you read the game's actor list, or put enemies or people on a map or
 - **Look for the game's own list of characters before using the disc's placements,** and filter it by
   the player's part of the world, or people show on the wrong map. Some "enemies" are only trap
   launchers, with 1 health (Demon's Souls, 2026-12-23).
-- **After changing a README's `actors:`, run `yarn support --write`,** and keep prettier off a README
-  with the generated table.
+- **Health and bosses (sdk 0.33.0):** a live enemy takes `health: { left, full? }` and `boss: true`.
+  "Named" and "being fought" are different moments: any live enemy with both numbers has a bar under
+  its name, full until it is hurt, and none runs along the top (the core's MAP-300, MAP-301); `boss` marks
+  the one being fought and draws its bar over the others, so send it only
+  once the fight is on (the game's own bar, the first hurt, the monster awake). Before marking one,
+  check for copies (a bar tells the real Fool's Idol from its decoys), a boss's parts and leftover
+  pieces, and scenes that hide who it is; test each (gameslate-ps1, -ps3, 2026-12-24 and 25).
+- **Every enemy and boss has a tip on its card: how to beat it,** in two or three short sentences
+  (`actorNotes`), from the first release. Both fresh judges put a card without one at or near the
+  top of their faults (2026-12-25). Every test passes on a wrong tip: over a dozen of Zelda's 136 were,
+  and 43 of Castlevania's 146 (2026-12-27), so a second agent reads every one against the code, and:
+  - read the actor's update and damage functions, not only its damage table. A table says what a hit does,
+    never whether it lands: Dark Link rolls clear of the arrows his table says hurt him;
+  - read the parts and the shots too, each with its own hit box, speed and element: Malachi's green ball
+    doesn't poison, his swipe does, and the Fire Demon's running flames are only drawn;
+  - read the branch built for this enemy (files are shared through `#ifdef`) and what changes as others
+    fall: Fake Sypha calls enemies only once she is the last;
+  - check "jump it" and "duck it" against heights: the Minotaur is about 65 px tall, a jump clears 69;
+  - where the decomp has only assembly, the player's own disc has the code, before "can't tell";
+  - look for dodging and for a hard state switched on and off, and note in the evidence when the claim
+    holds: a Floormaster can't be hurt in flight, a Stalfos leaps the hookshot that would stun it;
+  - check "nothing", "only", "little" and "one hit" in the code. A weapon of 0 damage may still knock
+    down or pull: "the hookshot does nothing" to a Real Bombchu, which it drags to the player to blow up;
+  - read what happens after the last hit (a beaten Peahat drops a bomb on the player under it);
+  - learn what the table's numbers mean (Majora's pick a multiplier, 3 is half; Ocarina's are the damage);
+  - hold each named weapon to its table with a gated test, a reader that finds no table stopping there.
+    Sides and timing can't be tested: give a fresh reader the tips and the source, and the licensing
+    reviewer the game's own hint lines, as an echo of five words passes `overlap`;
+  - when one game's tip is wrong, check the same enemy in its sister game.
+- **A drop table isn't what falls.** Read the kill code beside it: a boss's start can clear the drop flags,
+  one thing can stand in for another until the game is beaten, and luck moves every rate. Say "rarely" from
+  the base rate, never a number (2026-12-27).
+- **A live actor's `notes` key is its picture's key too.** The Map draws `actors/<notes key>`, never the
+  entry's `picture`: with no image under its own key a token turns into a plain dot. File one there, and
+  photograph the Map with no card open (30 kinds of enemy lost theirs, 2026-12-27).
+- **A list entry can name a row the game never spawns.** Look for "unused" in the decomp's row names before
+  taking facts from it: the Enemy List's Corpseweed had 18 HP, the living one 20 (2026-12-27).
+- **Its room, where the map hides rooms (sdk 0.34.0):** a live enemy or person takes `cell`, the same id
+  as the layer's `exploredWhen` and its pins' `cell`, so nobody shows in a room not yet entered.
+- **A character's id and its name's text id can be out of step:** follow the text id in its own record.
+  TimeSplitters 2's names were one to three places out from character 59 on (2026-12-25).
+- **A Ref section in the catalogue takes `filters` too (`minSdk` 0.35.0):** one list with a "Bosses"
+  choice, not two sections. A choice that would name something unmet takes `revealWhen` (QUEST-63).
+- **A Ref list's `filters` are in the file the player builds:** the release says to build again. A list
+  built before them has none, and one opened on the player's area showed nothing (QUEST-24, 2026-12-24).
+- **Somebody who moves with the story is in several of a room's actor layers.** Name the layers the game loads
+  at that step, from the code that picks one (The Wind Waker's `getLayerNo`), or the mark lands where they
+  stood earlier (2026-12-27).
+- **Enemies by region: hold each choice back, and keep to the core's limits.** Give every region in the filter a
+  `revealWhen` (28 of them pushed the enemies off an iPad's first screen). A filter's label holds 40 letters and
+  an entry 20 choices, and one over loses the whole notes file: cap both in the builder, and give the made-up world
+  an enemy that is everywhere. Held-back enemies aren't drawn or counted, so no line says "see who waits there"
+  (Blasphemous, 2026-12-27).

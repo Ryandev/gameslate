@@ -66,6 +66,13 @@ how to tell when it can be removed.
   it is `tests/ui-check-bar.test.ts` that fails.
 - Every `if / else if` chain over a closed set ends in an `else` that guards or says why it skips.
 
+## An sdk field ships with what draws it
+
+A field the core must act on (hide, filter, draw) is published in the same sdk version as the code
+that acts on it. A core in between reads the field and ignores it, and a plugin's `minSdk` can't
+tell the two apart. Why: on 2026-12-26 a pin's `goal` was merged before the Map filtered by it; a
+plugin using it there drew 13 marks for one, so it waits for the version that has the drawing.
+
 ## Readable in one pass
 
 Signs a function needs restructuring: more than about 5 hops to reach the real work; a parameter

@@ -7,12 +7,12 @@ import {
 } from '@gameslate/sdk';
 import { monotonicMs } from '../clock.js';
 import type { LoadedBuild } from '../elf.js';
-import type { LoadedModule } from '../memory.js';
 import { fullName, nameOf, Nesting, pathOf, type ClassQuery } from './mono-class-path.js';
 import { readFieldCount } from './mono-field-count.js';
 import { MONO_LAYOUTS, MONO_LIBRARIES, UNITY_PLAYER, type MonoLayout } from './mono-layouts.js';
-import { MonoMemory, NotYet } from './mono-memory.js';
+import { MonoMemory, NotYet, type MonoProcess } from './mono-memory.js';
 import { oncePerKey } from './mono-once.js';
+import { unityNativeOf, type UnityLayout } from './unity-layouts.js';
 
 /*
  * Finds a Unity game's classes and fields by name in its running Mono (docs/specs/unity-mono.md).
@@ -21,13 +21,6 @@ import { oncePerKey } from './mono-once.js';
  * again on a later call, never kept and never final. Final are only what a second look can't change:
  * a library with no layout, and a finished class without the field asked for.
  */
-
-/** What a lookup needs of the attached process. */
-export interface MonoProcess {
-    findModule(name: string): LoadedModule | null;
-    read(address: bigint, byteLength: number): Uint8Array | null;
-    refreshMappings(): void;
-}
 
 /* what one call may do before it says `waiting` (the spec's Bounds say why) */
 export const READS_A_CALL = 2000;
@@ -97,6 +90,7 @@ export class MonoReader {
         private readonly process: MonoProcess,
         private readonly opts: {
             layouts?: readonly MonoLayout[];
+            engines?: readonly UnityLayout[];
             now?: () => number;
         } = {},
     ) {}
@@ -125,7 +119,9 @@ export class MonoReader {
             const now = this.opts.now ?? monotonicMs;
             const until = now() + MS_A_CALL;
             memory.allow(READS_A_CALL, () => now() > until);
-            return new Lookup(memory, layout, base, this).answer(query);
+            const answer = new Lookup(memory, layout, base, this).answer(query);
+            if (answer.kind !== 'found') return answer;
+            return { ...answer, native: unityNativeOf(this.process, this.opts.engines) };
         } catch (e) {
             /* Recovered: the two outcomes a lookup ends early with, each an answer that says why. */
             if (e instanceof NotYet) return { kind: 'waiting', for: [e.message] };

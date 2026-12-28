@@ -10,13 +10,21 @@ import jsQR from 'jsqr';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
     classify,
+    checkLinuxManifest,
+    verifySigned,
     SIGNED_KINDS,
     TAG_COPIES,
     verifyRelease,
 } from '../deploy/linux/verify-release.mjs';
 import { printAddressBundle } from '../tools/build-print-address.mjs';
 import { RELEASE_FILES } from '../tools/package-release.mjs';
-import { publicKeyText, signFile, statementText, verifyFile } from '../tools/update-signing.mjs';
+import {
+    publicKeyText,
+    SIGNED_KINDS as TOOL_KINDS,
+    signFile,
+    statementText,
+    verifyFile,
+} from '../tools/update-signing.mjs';
 
 /*
  * The one-step Linux install (docs/specs/linux-install.md): the real stub, verifier and installer
@@ -75,6 +83,15 @@ interface Tamper {
     notAfter?: string;
     manifestVersion?: string;
     tarballSha?: string;
+    /** a tarball of the test's own making in place of the packed tree: the entry, the `.sha256` and
+     * the download all describe these bytes, so a later check is the one that refuses it */
+    tarballBytes?: Buffer;
+    /** changes the Linux entry's fields after it was made from the tarball */
+    linuxEntry?: (entry: Record<string, unknown>) => Record<string, unknown>;
+    linuxSignedBy?: crypto.KeyObject;
+    /** the kind the Linux entry is signed as (the Windows manifest's, to show it can't stand in) */
+    linuxKind?: 'linuxManifest' | 'manifest';
+    noLinuxEntry?: boolean;
     nodePinSha?: string;
     /** the statement's own text, when it must not come from the release tools (a bad date) */
     statementText?: string;
@@ -117,6 +134,37 @@ function fakeNodeTarball(base: string, other = ''): Buffer {
     return read(base, NODE_FILE);
 }
 
+/* the Linux entry and its signature, as the release tools make them, which a test's changes alter */
+function linuxFiles(
+    version: string,
+    tarballBytes: Buffer,
+    tamper: Tamper,
+): Array<[string, Buffer]> {
+    if (tamper.noLinuxEntry === true) return [];
+    const made = {
+        format: 1,
+        product: 'gameslate-linux',
+        version,
+        serial: tamper.statementSerial ?? 1,
+        tarball: {
+            name: `gameslate-${version}.tar.gz`,
+            url: `https://github.com/Ryandev/gameslate/releases/download/v${version}/gameslate-${version}.tar.gz`,
+            size: tarballBytes.length,
+            sha256: sha256(tarballBytes),
+        },
+        notes: 'notes',
+    };
+    const entry = Buffer.from(JSON.stringify((tamper.linuxEntry ?? (e => e))(made)));
+    const signer = tamper.linuxSignedBy ?? tamper.manifestSignedBy!;
+    return [
+        ['linux-manifest.json', entry],
+        [
+            'linux-manifest.json.sig',
+            Buffer.from(signFile(tamper.linuxKind ?? 'linuxManifest', entry, signer)),
+        ],
+    ];
+}
+
 function build(version: string, changes: Tamper = {}): Built {
     /* what a faithful release has, which a test's changes replace */
     const tamper: Tamper = {
@@ -139,6 +187,7 @@ function build(version: string, changes: Tamper = {}): Built {
     write(path.join(folder, 'web/assets/app.js'), 'app');
     write(path.join(folder, 'plugins/n64/manifest.json'), '{"id":"n64"}');
     write(path.join(folder, 'README.md'), 'README.md');
+    write(path.join(folder, 'PLUGIN-EXCEPTION.md'), 'PLUGIN-EXCEPTION.md');
     for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.md'])
         fs.cpSync(path.join(REPO, name), path.join(folder, name));
     write(path.join(folder, 'bin/n64-gameslate'), '#!/bin/sh\n');
@@ -182,7 +231,7 @@ function build(version: string, changes: Tamper = {}): Built {
     execFileSync('tar', ['-czf', tarball, '-C', stage, `gameslate-${version}`], {
         env: { ...process.env, COPYFILE_DISABLE: '1' },
     });
-    const tarballBytes = read(tarball);
+    const tarballBytes = tamper.tarballBytes ?? read(tarball);
     const downloads = new Map<string, Buffer>([
         [`gameslate-${version}.tar.gz`, tarballBytes],
         [
@@ -202,6 +251,9 @@ function build(version: string, changes: Tamper = {}): Built {
             Buffer.from(signFile('statement', statement, tamper.statementSignedBy!)),
         ],
     ]);
+    linuxFiles(version, tarballBytes, tamper).forEach(([name, bytes]) => {
+        downloads.set(name, bytes);
+    });
 
     /* Node: a script that says its version and runs this test's own Node. One tarball per test, so
      * every release built in it pins the same bytes (the fake nodejs.org serves one file). */
@@ -308,6 +360,12 @@ async function serve(): Promise<Server> {
     };
 }
 
+/* every `tar` call the PC made, in order */
+const tarCalls = (pc: Pc): string[] => {
+    const file = path.join(pc.state, 'tar-calls');
+    return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean) : [];
+};
+
 /* ---- the PC: a PATH of real tools and fakes ------------------------------------------------------ */
 
 const REAL_TOOLS = [
@@ -358,6 +416,10 @@ function pcTools(without: string[]): string {
                 tool,
                 `pat="\${FAKE_FAIL_${tool.toUpperCase()}:-}"\n[ -z "$pat" ] || case "$*" in *$pat*) echo "${tool}: no space left on device" >&2; exit 1;; esac\nexec "${found}" "$@"`,
             );
+        else if (tool === 'tar')
+            /* the real tar, which records every call: the order of what it is asked to open is
+             * what "nothing is unpacked unless the signature passes" is about */
+            fake(tool, `echo "$*" >> "$FAKE_STATE/tar-calls"\nexec "${found}" "$@"`);
         else if (tool === 'id')
             fake(
                 tool,
@@ -379,8 +441,11 @@ function pcTools(without: string[]): string {
                 '  *show-environment*) [ ! -f "$FAKE_STATE/manager-down" ]; exit $? ;;',
                 '  *daemon-reload*) [ ! -f "$FAKE_STATE/reload-fails" ]; exit $? ;;',
                 '  *is-active*) [ -f "$FAKE_STATE/active" ]; exit $? ;;',
+                /* a restart that fails has stopped the service, as the real one does */
+                '  *restart*) if [ -f "$FAKE_STATE/restart-fails" ]; then rm -f "$FAKE_STATE/active"; exit 1; fi; if [ -f "$FAKE_STATE/restart-fails-once" ]; then rm -f "$FAKE_STATE/restart-fails-once" "$FAKE_STATE/active"; exit 1; fi; touch "$FAKE_STATE/active" ;;',
                 '  *restart*|*start*) [ ! -f "$FAKE_STATE/restart-fails" ] || exit 1; touch "$FAKE_STATE/active" ;;',
-                '  *stop*) rm -f "$FAKE_STATE/active" ;;',
+                /* int-on-stop: Ctrl-C reaches the installer while it waits for the stop */
+                '  *stop*) [ ! -f "$FAKE_STATE/stop-fails" ] || exit 1; [ ! -f "$FAKE_STATE/stop-fails-down" ] || { rm -f "$FAKE_STATE/active"; exit 1; }; [ ! -f "$FAKE_STATE/int-on-stop" ] || kill -INT "$PPID"; rm -f "$FAKE_STATE/active" ;;',
                 'esac',
             ].join('\n'),
         );
@@ -770,13 +835,8 @@ describe('what the stub refuses', () => {
     });
 
     it('LINUXINSTALL-04: a tarball that does not match its sha256 is refused before it is opened', async () => {
+        /* the honest tarball and entry: only the `.sha256` file is wrong */
         const built = build(VERSION, { tarballSha: sha256('something else') });
-        /* not even an archive: only a check that runs first can say it is the sha256 that is wrong */
-        built.downloads.set(`gameslate-${VERSION}.tar.gz`, Buffer.from('not a tarball'));
-        built.downloads.set(
-            `gameslate-${VERSION}.tar.gz.sha256`,
-            Buffer.from(`${sha256('something else')}  gameslate-${VERSION}.tar.gz\n`),
-        );
         server.publish(built);
         const pc = newPc(server);
         const run = await pc.run();
@@ -785,6 +845,45 @@ describe('what the stub refuses', () => {
         expect(run.err).not.toContain('readable archive');
         expect(fs.readdirSync(pc.home)).toEqual([]);
         expect(fs.readdirSync(pc.tmpdir)).toEqual([]);
+    });
+
+    it.each([
+        ['a release with no Linux entry', () => ({ noLinuxEntry: true })],
+        [
+            'a Linux entry that names another tarball',
+            () => ({
+                linuxEntry: (e: Record<string, unknown>) => ({
+                    ...e,
+                    tarball: { ...(e.tarball as object), sha256: 'a'.repeat(64) },
+                }),
+            }),
+        ],
+        ['a Linux entry signed by another key', () => ({ linuxSignedBy: otherKey })],
+    ] as Array<[string, () => Tamper]>)(
+        'LINUXINSTALL-20: the stub refuses %s, and installs nothing',
+        async (_name, tamper) => {
+            server.publish(build(VERSION, tamper()));
+            const pc = newPc(server);
+            const run = await pc.run();
+            expect(run.code).toBe(1);
+            expect(run.err).toMatch(
+                /the release failed its checks|404|couldn't download|not found/i,
+            );
+            expect(fs.readdirSync(pc.home)).toEqual([]);
+            expect(fs.readdirSync(pc.tmpdir)).toEqual([]);
+            /* the order: no tar call names the release's tarball (list or unpack) */
+            expect(tarCalls(pc).filter(c => c.includes(`gameslate-${VERSION}.tar.gz`))).toEqual([]);
+        },
+    );
+
+    it('LINUXINSTALL-20: a good release is checked first, then listed and unpacked (the order the others rely on)', async () => {
+        server.publish(build(VERSION));
+        const pc = newPc(server);
+        const run = await pc.run();
+        expect(run.code).toBe(0);
+        expect(run.out).toContain('signed entry and tarball checked');
+        const onTarball = tarCalls(pc).filter(c => c.includes(`gameslate-${VERSION}.tar.gz`));
+        expect(onTarball.length).toBeGreaterThanOrEqual(3);
     });
 
     it('LINUXINSTALL-05: a tarball holding a link, a device, an absolute name or a .. name is refused before it is unpacked', async () => {
@@ -801,13 +900,7 @@ describe('what the stub refuses', () => {
             absolute: [tarEntry('/tmp/gameslate-linux-test-evil', 'file', 'x')],
         };
         for (const [kind, entries] of Object.entries(kinds)) {
-            const built = build(VERSION);
-            const bytes = tarGz(entries);
-            built.downloads.set(`gameslate-${VERSION}.tar.gz`, bytes);
-            built.downloads.set(
-                `gameslate-${VERSION}.tar.gz.sha256`,
-                Buffer.from(`${sha256(bytes)}  gameslate-${VERSION}.tar.gz\n`),
-            );
+            const built = build(VERSION, { tarballBytes: tarGz(entries) });
             server.publish(built);
             const pc = newPc(server);
             const run = await pc.run();
@@ -1017,6 +1110,373 @@ describe('updates, reruns and what they leave behind', () => {
         expect(again.out).toContain('already as it should be');
     });
 
+    const strays = (pc: Pc): string[] =>
+        ['.local/bin', '.config/systemd/user']
+            .flatMap(rel => fs.readdirSync(path.join(pc.home, rel)))
+            .filter(n => n.startsWith('.gameslate'));
+    const stopped = (pc: Pc, before: number): boolean =>
+        pc
+            .calls()
+            .slice(before)
+            .some(c => /\bstop\b|restart/.test(c));
+    /* 1.2.3 installed, and its command and unit then edited by hand, so the next run must replace both */
+    const installedTwo = async (): Promise<Pc> => {
+        server.publish(build('1.2.3'));
+        const pc = newPc(server);
+        expect((await pc.run()).code).toBe(0);
+        for (const rel of ['.local/bin/gameslate', '.config/systemd/user/gameslate.service'])
+            fs.appendFileSync(path.join(pc.home, rel), '# an edit\n');
+        return pc;
+    };
+
+    it.each([
+        ['the unit folder is read-only', 'unit-folder'],
+        ['~/.local/bin/gameslate is a folder', 'command-folder'],
+        ['a full disk while the command is written', 'full-command'],
+    ])(
+        'LINUXINSTALL-33: with %s, nothing is stopped or changed, and no copy is left',
+        async (_name, how) => {
+            const pc = await installedTwo();
+            const before = pc.calls().length;
+            const command = path.join(pc.home, '.local/bin/gameslate');
+            const extra: Record<string, string> = {};
+            if (how === 'unit-folder')
+                fs.chmodSync(path.join(pc.home, '.config/systemd/user'), 0o555);
+            if (how === 'command-folder') {
+                fs.rmSync(command);
+                fs.mkdirSync(command);
+            }
+            if (how === 'full-command') extra.FAKE_FAIL_CP = 'bin/gameslate';
+            server.publish(build('1.3.0'));
+            const run = await pc.run(extra);
+            expect(run.code).toBe(1);
+            expect(run.err).toContain('Nothing was changed');
+            expect(installed(pc)).toBe('1.2.3');
+            expect(read(dataOf(pc), 'web/index.html').toString()).toContain('1.2.3');
+            expect(active(pc)).toBe(true);
+            expect(stopped(pc, before)).toBe(false);
+            expect(leftovers(pc)).toEqual([]);
+            expect(fs.readdirSync(dataOf(pc)).filter(n => n.startsWith('.new-'))).toEqual([]);
+            expect(strays(pc)).toEqual([]);
+        },
+    );
+
+    it('LINUXINSTALL-33: a move of the command that fails after the swap puts the old install back, the old command too, and starts it', async () => {
+        const pc = await installedTwo();
+        const command = path.join(pc.home, '.local/bin/gameslate');
+        const oldCommand = read(command);
+        server.publish(build('1.3.0'));
+        const run = await pc.run({ FAKE_FAIL_MV: '.gameslate.new-' });
+        expect(run.code).toBe(1);
+        expect(run.err).toContain('put back');
+        expect(run.err).toContain('running again');
+        expect(installed(pc)).toBe('1.2.3');
+        expect(read(dataOf(pc), 'web/index.html').toString()).toContain('1.2.3');
+        expect(read(command).equals(oldCommand)).toBe(true);
+        expect(active(pc)).toBe(true);
+        expect(leftovers(pc)).toEqual([]);
+        expect(strays(pc)).toEqual([]);
+    });
+
+    it('LINUXINSTALL-33: a restart that fails after the old was stopped puts the old install back and starts it, and says so', async () => {
+        const pc = await installedTwo();
+        server.publish(build('1.3.0'));
+        write(path.join(pc.state, 'restart-fails-once'), '');
+        const run = await pc.run();
+        expect(run.code).toBe(1);
+        expect(run.err).toContain("couldn't start GameSlate");
+        expect(run.err).toContain('GameSlate is running again');
+        expect(installed(pc)).toBe('1.2.3');
+        expect(read(dataOf(pc), 'gameslate.mjs').toString()).toContain('fake daemon 1.2.3');
+        expect(active(pc)).toBe(true);
+        expect(leftovers(pc)).toEqual([]);
+        /* the next run installs 1.3.0 for real */
+        const again = await pc.run();
+        expect(again.code, again.err).toBe(0);
+        expect(installed(pc)).toBe('1.3.0');
+    });
+
+    it('LINUXINSTALL-33: when the old one will not start either, it says GameSlate is stopped', async () => {
+        const pc = await installedTwo();
+        server.publish(build('1.3.0'));
+        write(path.join(pc.state, 'restart-fails'), '');
+        const run = await pc.run();
+        expect(run.code).toBe(1);
+        expect(run.err).toContain('GameSlate is STOPPED');
+        expect(installed(pc)).toBe('1.2.3');
+        expect(active(pc)).toBe(false);
+    });
+
+    it('LINUXINSTALL-34: no temporary copy of the unit is left, and what an interrupted run left is removed', async () => {
+        const pc = await installedTwo();
+        expect(strays(pc)).toEqual([]);
+        const data = dataOf(pc);
+        const dead = 2147480000;
+        write(path.join(data, `.new-${dead}/web/x`), 'x');
+        write(path.join(data, `.old-${dead}/node/x`), 'x');
+        fs.chmodSync(path.join(data, `.old-${dead}/node`), 0o555);
+        write(path.join(pc.home, `.local/bin/.gameslate.new-${dead}`), 'x');
+        write(path.join(pc.home, `.config/systemd/user/.gameslate.service.desktop-${dead}`), 'x');
+        server.publish(build('1.2.3'));
+        const run = await pc.run();
+        expect(run.code, run.err).toBe(0);
+        expect(leftovers(pc)).toEqual([]);
+        expect(strays(pc)).toEqual([]);
+        expect(run.out).toContain('left by an install that was interrupted');
+    });
+
+    it('LINUXINSTALL-35: when the old install cannot be put back, it says so and keeps what is left of it', async () => {
+        const pc = await installedTwo();
+        server.publish(build('1.3.0'));
+        /* the new web/ cannot go in, and the old web/ cannot come back */
+        const run = await pc.run({ FAKE_FAIL_MV: 'web /*gameslate/web' });
+        expect(run.code).toBe(1);
+        expect(run.err).toContain('could NOT be fully put back');
+        expect(run.err).not.toContain('The old install is put back');
+        expect(fs.readdirSync(dataOf(pc)).filter(n => n.startsWith('.old-'))).toHaveLength(1);
+    });
+
+    describe('the swap, and what ends it', () => {
+        const unitOf = (pc: Pc): string =>
+            path.join(pc.home, '.config/systemd/user/gameslate.service');
+
+        it('LINUXINSTALL-34: what a killed run left of the old install stays until this run has a new one that answers', async () => {
+            const pc = await installedTwo();
+            const dead = 2147480000;
+            const stale = path.join(dataOf(pc), `.old-${dead}`);
+            write(path.join(stale, 'web/index.html'), 'the only copy');
+            server.publish(build('1.3.0'));
+            const failed = await pc.run({ FAKE_FAIL_CP: 'bin/gameslate' });
+            expect(failed.code).toBe(1);
+            expect(read(stale, 'web/index.html').toString()).toBe('the only copy');
+            const run = await pc.run();
+            expect(run.code, run.err).toBe(0);
+            expect(fs.existsSync(stale)).toBe(false);
+        });
+
+        it("LINUXINSTALL-34: a stale copy made by a put-back is removed, a live run's folders are left alone", async () => {
+            const pc = await installedTwo();
+            const dead = 2147480000;
+            const live = spawn('sleep', ['30']);
+            try {
+                const livePid = live.pid;
+                expect(livePid).toBeDefined();
+                const mine = [`.new-${livePid}/web/x`, `.old-${livePid}/web/x`];
+                for (const rel of mine) write(path.join(dataOf(pc), rel), 'x');
+                const strayBack = [
+                    path.join(pc.home, `.local/bin/gameslate.back-${dead}`),
+                    path.join(pc.home, `.config/systemd/user/gameslate.service.back-${dead}`),
+                ];
+                for (const file of strayBack) write(file, 'x');
+                server.publish(build('1.3.0'));
+                const run = await pc.run();
+                expect(run.code, run.err).toBe(0);
+                for (const file of strayBack) expect(fs.existsSync(file)).toBe(false);
+                for (const rel of mine)
+                    expect(fs.existsSync(path.join(dataOf(pc), rel))).toBe(true);
+            } finally {
+                live.kill();
+            }
+        });
+
+        it('LINUXINSTALL-33: a failed move of only the command keeps the version record', async () => {
+            const pc = await installedTwo();
+            fs.writeFileSync(unitOf(pc), read(pc.home, '.config/systemd/user/gameslate.service'));
+            server.publish(build('1.2.3'));
+            const run = await pc.run({ FAKE_FAIL_MV: '.gameslate.new-' });
+            expect(run.code).toBe(1);
+            expect(installed(pc)).toBe('1.2.3');
+            /* so an older release is still refused afterwards */
+            server.publish(build('1.0.0'));
+            const older = await pc.run();
+            expect(older.err).toContain('1.2.3 is installed');
+        });
+
+        it('LINUXINSTALL-33: Ctrl-C while the service is being stopped does not leave it stopped', async () => {
+            const pc = await installedTwo();
+            write(path.join(pc.state, 'int-on-stop'), '');
+            server.publish(build('1.3.0'));
+            const run = await pc.run();
+            expect(run.code, run.err).toBe(0);
+            expect(installed(pc)).toBe('1.3.0');
+            expect(active(pc)).toBe(true);
+        });
+
+        it('LINUXINSTALL-33: an unplanned end after the stop (a closed terminal) puts the old install back and starts it', async () => {
+            const pc = await installedTwo();
+            const built = build('1.3.0');
+            const data = dataOf(pc);
+            const installer = path.join(built.dirs.stage, 'gameslate-1.3.0/install-release.sh');
+            const sha = read(data, 'node/.gameslate-node-sha256').toString().trim();
+            /* the reader gone after one line: the installer's next echo meets SIGPIPE, as on a closed terminal (it ignores the signal itself after the stop) */
+            const run = await pc.run(
+                {},
+                [],
+                `sh "${installer}" --node "${path.join(data, 'node')}" --node-sha256 ${sha} < /dev/null | { read -r _; }\n`,
+            );
+            expect(run.err).toContain('The old install is put back');
+            expect(installed(pc)).toBe('1.2.3');
+            expect(read(data, 'web/index.html').toString()).toContain('1.2.3');
+            expect(active(pc)).toBe(true);
+            expect(leftovers(pc)).toEqual([]);
+        });
+
+        it('LINUXINSTALL-33: a service that was not running and a new release that does not answer keep the old install, and say where', async () => {
+            const pc = await installedTwo();
+            fs.rmSync(path.join(pc.state, 'active'));
+            server.publish(
+                build('1.3.0', { daemon: '// fake daemon 1.3.0 crashes\nprocess.exit(1)\n' }),
+            );
+            const run = await pc.run({ GAMESLATE_WAIT_SECONDS: '1' });
+            expect(run.code).toBe(1);
+            expect(run.err).toContain("didn't answer within 1 seconds");
+            const kept = fs.readdirSync(dataOf(pc)).filter(n => n.startsWith('.old-'));
+            expect(kept).toHaveLength(1);
+            expect(read(dataOf(pc), kept[0] ?? '', 'web/index.html').toString()).toContain('1.2.3');
+            expect(run.err).toContain(kept[0] ?? 'no folder');
+        });
+
+        it('LINUXINSTALL-33: a stop that fails, with the service still running, never says GameSlate is stopped', async () => {
+            const pc = await installedTwo();
+            write(path.join(pc.state, 'stop-fails'), '');
+            write(path.join(pc.state, 'restart-fails'), '');
+            server.publish(build('1.3.0'));
+            const run = await pc.run();
+            expect(run.code).toBe(1);
+            expect(run.err).toContain("couldn't stop GameSlate");
+            expect(run.err).not.toContain('STOPPED');
+            expect(installed(pc)).toBe('1.2.3');
+            expect(active(pc)).toBe(true);
+        });
+
+        it('LINUXINSTALL-34: a service that was off and a new release that cannot be started keep the old install, and say where', async () => {
+            const pc = await installedTwo();
+            fs.rmSync(path.join(pc.state, 'active'));
+            write(path.join(pc.state, 'restart-fails'), '');
+            server.publish(build('1.3.0'));
+            const run = await pc.run();
+            expect(run.code).toBe(1);
+            expect(run.err).toContain("couldn't start GameSlate");
+            const kept = fs.readdirSync(dataOf(pc)).filter(n => n.startsWith('.old-'));
+            expect(kept).toHaveLength(1);
+            expect(read(dataOf(pc), kept[0] ?? '', 'web/index.html').toString()).toContain('1.2.3');
+            expect(run.err).toContain(kept[0] ?? 'no folder');
+        });
+
+        it('LINUXINSTALL-33: a stop that fails after it took the service down starts GameSlate again, and says so', async () => {
+            const pc = await installedTwo();
+            write(path.join(pc.state, 'stop-fails-down'), '');
+            server.publish(build('1.3.0'));
+            const run = await pc.run();
+            expect(run.code).toBe(1);
+            expect(run.err).toContain("couldn't stop GameSlate");
+            expect(run.err).toContain('GameSlate is running again');
+            expect(installed(pc)).toBe('1.2.3');
+            expect(active(pc)).toBe(true);
+        });
+
+        it('LINUXINSTALL-33: a version record that cannot be moved aside is still there afterwards', async () => {
+            const pc = await installedTwo();
+            server.publish(build('1.3.0'));
+            const run = await pc.run({ FAKE_FAIL_MV: '.gameslate-version' });
+            expect(run.code).toBe(1);
+            expect(run.err).toContain("couldn't move the old version record");
+            expect(installed(pc)).toBe('1.2.3');
+            expect(read(dataOf(pc), 'web/index.html').toString()).toContain('1.2.3');
+        });
+
+        it('LINUXINSTALL-33: a folder that cannot be made (a read-only parent) ends with "Nothing of GameSlate was changed"', async () => {
+            const pc = newPc(server);
+            fs.chmodSync(pc.home, 0o555);
+            server.publish(build('1.2.3'));
+            const run = await pc.run();
+            expect(run.code).toBe(1);
+            expect(run.err).toContain('Nothing of GameSlate was changed');
+            expect(pc.calls().some(c => /stop|restart/.test(c))).toBe(false);
+        });
+
+        it('LINUXINSTALL-33: a restart mark that cannot be written puts the old install back', async () => {
+            const pc = await installedTwo();
+            fs.mkdirSync(path.join(dataOf(pc), '.restart-needed'));
+            server.publish(build('1.3.0'));
+            const run = await pc.run();
+            expect(run.code).toBe(1);
+            expect(run.err).toContain("couldn't write the restart mark");
+            expect(installed(pc)).toBe('1.2.3');
+            expect(active(pc)).toBe(true);
+        });
+
+        it('LINUXINSTALL-33: a new release that starts but does not answer is replaced by the old one, which is started again', async () => {
+            const pc = await installedTwo();
+            server.publish(
+                build('1.3.0', { daemon: '// fake daemon 1.3.0 crashes\nprocess.exit(1)\n' }),
+            );
+            const run = await pc.run({ GAMESLATE_WAIT_SECONDS: '1' });
+            expect(run.code).toBe(1);
+            expect(run.err).toContain("didn't answer within 1 seconds");
+            expect(run.err).toContain('GameSlate is running again');
+            expect(installed(pc)).toBe('1.2.3');
+            expect(read(dataOf(pc), 'gameslate.mjs').toString()).toContain('fake daemon 1.2.3');
+            expect(active(pc)).toBe(true);
+            expect(leftovers(pc)).toEqual([]);
+        });
+
+        it('LINUXINSTALL-33: a changed unit whose restart fails puts the old unit back and starts GameSlate again', async () => {
+            const pc = await installedTwo();
+            fs.writeFileSync(
+                path.join(pc.home, '.local/bin/gameslate'),
+                read(REPO, 'deploy/gameslate'),
+                {
+                    mode: 0o755,
+                },
+            );
+            const oldUnit = read(unitOf(pc));
+            server.publish(build('1.2.3'));
+            write(path.join(pc.state, 'restart-fails-once'), '');
+            const run = await pc.run();
+            expect(run.code).toBe(1);
+            expect(run.err).toContain('GameSlate is running again');
+            expect(read(unitOf(pc)).equals(oldUnit)).toBe(true);
+            expect(active(pc)).toBe(true);
+            expect(strays(pc)).toEqual([]);
+        });
+
+        it('LINUXINSTALL-26: a release whose unit sets the network switch outside its markers is refused before anything is stopped', async () => {
+            const pc = await installedTwo();
+            const before = pc.calls().length;
+            const unmarked = read(REPO, 'deploy/gameslate.service')
+                .toString()
+                .split('\n')
+                .filter(line => !line.startsWith('# gaming-pc-only'))
+                .join('\n');
+            /* the tarball's unit and the tag's copy agree, so the release checks pass and only the installer can refuse */
+            const built = build('1.3.0', {
+                tree: folder => fs.writeFileSync(path.join(folder, 'gameslate.service'), unmarked),
+            });
+            built.tagFiles.set('deploy/gameslate.service', Buffer.from(unmarked));
+            server.publish(built);
+            const run = await pc.run();
+            expect(run.code).toBe(1);
+            expect(run.err).toContain("isn't one a desktop can use");
+            expect(installed(pc)).toBe('1.2.3');
+            expect(stopped(pc, before)).toBe(false);
+            expect(read(unitOf(pc)).toString()).not.toContain('GAMESLATE_NETWORK_ACCESS');
+        });
+    });
+
+    it('LINUXINSTALL-36: an install by hand, with no version record, is said to be unchecked for age', async () => {
+        const pc = await installedTwo();
+        fs.rmSync(path.join(dataOf(pc), '.gameslate-version'));
+        server.publish(build('1.2.3'));
+        const run = await pc.run();
+        expect(run.code, run.err).toBe(0);
+        expect(run.out).toContain('no version record');
+        expect(run.out).toContain("can't be told");
+        /* a normal install says nothing of it */
+        const third = await pc.run();
+        expect(third.out).not.toContain('no version record');
+    });
+
     it('LINUXINSTALL-28: with the user manager not answering, the installer itself changes nothing', async () => {
         const built = build(VERSION);
         const pc = newPc(server);
@@ -1218,6 +1678,17 @@ describe('the network switch', () => {
         expect(unit).not.toContain('always');
     });
 
+    it('LINUXINSTALL-37: the by-hand install steps never send a desktop to the unit as it is, with the switch on', () => {
+        /* the by-hand steps moved from the README to docs/install-linux-manual.md (#313) */
+        const readme = fs.readFileSync(path.join(REPO, 'docs/install-linux-manual.md'), 'utf8');
+        const step = readme.slice(readme.indexOf('To start it at login'));
+        const copy = step.slice(0, step.indexOf('5. Launch games'));
+        expect(copy).toContain('# gaming-pc-only: begin');
+        expect(copy).toContain('# gaming-pc-only: end');
+        expect(copy).toContain('delete');
+        expect(readme).not.toMatch(/as the `gameslate.service` below does/);
+    });
+
     it('LINUXINSTALL-26: with the switch off, the end of the install names it where the QR would be', async () => {
         server.publish(
             build(VERSION, {
@@ -1294,6 +1765,193 @@ describe('verify-release.mjs', () => {
             expect(() => check(build(VERSION, tamper()))).toThrow(message);
         },
     );
+
+    it('LINUXINSTALL-20: accepts the Linux entry of a release made as the release tools make it', () => {
+        const built = build(VERSION);
+        expect(
+            checkLinuxManifest({
+                ...built.dirs,
+                rootText: built.rootText,
+                version: VERSION,
+                nowMs: NOW,
+            }).tarball,
+        ).toMatchObject({ name: `gameslate-${VERSION}.tar.gz` });
+    });
+
+    it.each([
+        ['a release with no Linux entry', () => ({ noLinuxEntry: true }), /no such file|ENOENT/],
+        [
+            'an entry signed by another key',
+            () => ({ linuxSignedBy: otherKey }),
+            "isn't signed by the release key",
+        ],
+        [
+            'an entry signed as the Windows manifest (the kinds don’t stand in for each other)',
+            () => ({ linuxKind: 'manifest' as const }),
+            'the signature does not verify',
+        ],
+        [
+            'an entry for another version',
+            () => ({ linuxEntry: (e: Record<string, unknown>) => ({ ...e, version: '1.2.4' }) }),
+            'is for 1.2.4, not 1.2.3',
+        ],
+        [
+            'another product',
+            () => ({
+                linuxEntry: (e: Record<string, unknown>) => ({
+                    ...e,
+                    product: 'gameslate-windows-tester',
+                }),
+            }),
+            'is not a GameSlate Linux entry',
+        ],
+        [
+            'a serial above the statement’s',
+            () => ({ linuxEntry: (e: Record<string, unknown>) => ({ ...e, serial: 2 }) }),
+            "isn't one the key statement (1) covers",
+        ],
+        [
+            'a serial of 0',
+            () => ({ linuxEntry: (e: Record<string, unknown>) => ({ ...e, serial: 0 }) }),
+            "isn't one the key statement",
+        ],
+        [
+            'a format that is not 1',
+            () => ({ linuxEntry: (e: Record<string, unknown>) => ({ ...e, format: 2 }) }),
+            'is not a GameSlate Linux entry',
+        ],
+        [
+            'a serial that is not a whole number',
+            () => ({ linuxEntry: (e: Record<string, unknown>) => ({ ...e, serial: 1.5 }) }),
+            "isn't one the key statement",
+        ],
+        [
+            'a serial that is a string',
+            () => ({ linuxEntry: (e: Record<string, unknown>) => ({ ...e, serial: '1' }) }),
+            "isn't one the key statement",
+        ],
+        [
+            'a size that is not a number',
+            () => ({
+                linuxEntry: (e: Record<string, unknown>) => ({
+                    ...e,
+                    tarball: { ...(e.tarball as object), size: '1' },
+                }),
+            }),
+            "isn't the size",
+        ],
+        [
+            'an entry over 64 KB',
+            () => ({
+                linuxEntry: (e: Record<string, unknown>) => ({ ...e, notes: 'x'.repeat(70000) }),
+            }),
+            'is over 65536 bytes',
+        ],
+        [
+            'another tarball name',
+            () => ({
+                linuxEntry: (e: Record<string, unknown>) => ({
+                    ...e,
+                    tarball: { ...(e.tarball as object), name: 'gameslate-9.9.9.tar.gz' },
+                }),
+            }),
+            'names gameslate-9.9.9.tar.gz',
+        ],
+        [
+            'another address',
+            () => ({
+                linuxEntry: (e: Record<string, unknown>) => ({
+                    ...e,
+                    tarball: { ...(e.tarball as object), url: 'https://example.org/x.tar.gz' },
+                }),
+            }),
+            "address isn't this release's",
+        ],
+        [
+            'another size',
+            () => ({
+                linuxEntry: (e: Record<string, unknown>) => ({
+                    ...e,
+                    tarball: { ...(e.tarball as object), size: 1 },
+                }),
+            }),
+            "isn't the size",
+        ],
+        [
+            'another sha256',
+            () => ({
+                linuxEntry: (e: Record<string, unknown>) => ({
+                    ...e,
+                    tarball: { ...(e.tarball as object), sha256: 'a'.repeat(64) },
+                }),
+            }),
+            'its sha256 differs',
+        ],
+    ] as Array<[string, () => Tamper, string | RegExp]>)(
+        'LINUXINSTALL-20: refuses %s',
+        (_name, tamper, message) => {
+            const built = build(VERSION, tamper());
+            expect(() => check(built)).toThrow(message);
+        },
+    );
+
+    it('LINUXINSTALL-20: accepts an entry whose serial is below the statement’s (a renewed statement), and the very same', () => {
+        const built = build(VERSION, {
+            statementSerial: 2,
+            linuxEntry: e => ({ ...e, serial: 1 }),
+        });
+        expect(() => check(built)).not.toThrow();
+        expect(() =>
+            check(build(VERSION, { statementSerial: 2, linuxEntry: e => ({ ...e, serial: 2 }) })),
+        ).not.toThrow();
+    });
+
+    it('LINUXINSTALL-20: a signature file with a key id that is not 16 hex digits is refused without printing it', () => {
+        const built = build(VERSION);
+        const file = path.join(built.dirs.releaseDir, 'linux-manifest.json.sig');
+        const evil = `\u001b[2Jevil`;
+        write(file, JSON.stringify({ keyId: evil, signature: 'AAAA' }));
+        let message = '';
+        try {
+            check(built);
+        } catch (e) {
+            message = String(e);
+        }
+        expect(message).toContain('malformed');
+        expect(message).not.toContain(evil);
+    });
+
+    it('LINUXINSTALL-20: the checks that need nothing unpacked pass a good release and refuse a bad one', () => {
+        const good = build(VERSION);
+        expect(verifySigned({ ...good.dirs, rootText: good.rootText, tag, nowMs: NOW })).toEqual({
+            version: VERSION,
+        });
+        const bad = build(VERSION, { linuxEntry: e => ({ ...e, version: '1.2.4' }) });
+        expect(() =>
+            verifySigned({ ...bad.dirs, rootText: bad.rootText, tag, nowMs: NOW }),
+        ).toThrow('is for 1.2.4');
+    });
+
+    it('LINUXINSTALL-20: refuses a tarball changed after signing, of the same size or another', () => {
+        const built = build(VERSION);
+        const file = path.join(built.dirs.releaseDir, `gameslate-${VERSION}.tar.gz`);
+        const bytes = Buffer.from(built.downloads.get(`gameslate-${VERSION}.tar.gz`)!);
+        const flipped = Buffer.from(bytes);
+        flipped[flipped.length >> 1] ^= 1;
+        write(file, flipped);
+        expect(() => check(built)).toThrow('its sha256 differs');
+        write(file, Buffer.concat([bytes, Buffer.from('x')]));
+        expect(() => check(built)).toThrow("isn't the size");
+    });
+
+    it('LINUXINSTALL-20: refuses an entry whose bytes changed after signing', () => {
+        const built = build(VERSION);
+        write(
+            path.join(built.dirs.releaseDir, 'linux-manifest.json'),
+            Buffer.concat([built.downloads.get('linux-manifest.json')!, Buffer.from(' ')]),
+        );
+        expect(() => check(built)).toThrow('the signature does not verify');
+    });
 
     it('LINUXINSTALL-06: refuses a manifest whose bytes changed after signing, and a root key of null', () => {
         const built = build(VERSION);
@@ -1468,7 +2126,18 @@ describe('verify-release.mjs', () => {
         expect(SIGNED_KINDS).toEqual({
             statement: 'gameslate-release-key-v1',
             manifest: 'gameslate-update-manifest-v1',
+            linuxManifest: 'gameslate-linux-manifest-v1',
         });
+        /* both copies of the format hold the same kinds */
+        expect(SIGNED_KINDS).toEqual(TOOL_KINDS);
+        const entry = Buffer.from('{}');
+        const linuxSig = signFile('linuxManifest', entry, releaseKey);
+        expect(() =>
+            verifyFile('linuxManifest', entry, linuxSig, publicKeyText(releaseKey)),
+        ).not.toThrow();
+        expect(() => verifyFile('manifest', entry, linuxSig, publicKeyText(releaseKey))).toThrow(
+            /does not verify/,
+        );
     });
 });
 

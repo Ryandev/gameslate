@@ -1,5 +1,4 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import createDebug from 'debug';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import {
     undeclaredPinCategories,
@@ -8,13 +7,7 @@ import {
     type InputPick,
     type LocalManifest,
 } from '@gameslate/sdk';
-import {
-    AssetSandbox,
-    errorText,
-    InputSet,
-    type BuiltAsset,
-    type WasmFile,
-} from '@gameslate/sdk/host';
+import { errorText, type BuiltAsset, type WasmFile } from '@gameslate/sdk/host';
 import { monotonicMs } from '@gameslate/sources';
 import { recordEnded, recordRun, recordStarted, type AssetCode } from './build-record.js';
 import {
@@ -23,10 +16,17 @@ import {
     waitsForParts,
     type Held,
 } from '@gameslate/sdk/assets-core';
+import { bringForward } from './job-priority.js';
+import { rest, restMs, restPacer } from './job-rest.js';
+import { failureLine, hasMaps, partsToRedo } from './job-format.js';
+import { listAssets, openSandbox } from './job-listing.js';
 import { listedNavs, unjoinedNavs } from './nav-check.js';
 import { AssetStamps, runKey } from './stamps.js';
 import type { WebpEncoder } from './webp.js';
-import { ASSETS_MANIFEST, AssetWriter, MANIFEST } from './writer.js';
+import { AssetWriter } from './writer.js';
+
+export { rest, restMs };
+const debug = createDebug('gameslate:assets');
 
 /*
  * One extraction run (docs/plugin-architecture.md § Asset extraction): open the player's files,
@@ -76,6 +76,8 @@ export type JobEvent =
     | { kind: 'listed'; total: number; notes: string[] }
     /* a builder took it: several run at once across builder threads */
     | { kind: 'started'; id: string; label: string }
+    /* a gentle builder is resting between parts (MAP-321); the next `started` ends it */
+    | { kind: 'resting' }
     /* `locations`: the places whose maps this part has just written into the index (MAP-52) */
     | {
           kind: 'built';
@@ -131,7 +133,11 @@ export interface AssetBuilder {
 type Hooks = {
     onEvent: (e: JobEvent) => void;
     isCancelled: () => boolean;
+    /** the game a gentle build was for has quit: rests end and stop (MAP-480) */
+    isHurried?: () => boolean;
     log: (l: string) => void;
+    /** hands over the way to tell the run the player entered a place (MAP-330) */
+    watchPlace?: (move: (place: string | null) => void) => void;
 };
 
 /** What a run writes to, and how it reports. */
@@ -145,33 +151,19 @@ interface Run {
     /** built, waiting for an atlas or a floorplan another asset builds (store) */
     held: Held[];
     failedIds: string[];
+    /** the first part that failed, and why (logFailure) */
+    failures: Array<{ label: string; error: string }>;
+    /** parts built again for their pictures' format (MAP-118), and the count each leaves once rebuilt */
+    redo: Map<string, 'upToDate' | 'built'>;
     /** assets written this run (the others counted were up to date) */
     builtIds: Set<string>;
     /** locations this plugin's asset code built: written this run, or kept as up to date */
     current: Set<string>;
 }
 
-function openSandbox(quickJs: QuickJSWASMModule, job: AssetJob, log: (l: string) => void) {
-    const inputs = new InputSet(job.inputs, job.inputRoot, job.namedInputs, job.checkedDirs);
-    try {
-        return {
-            inputs,
-            sandbox: new AssetSandbox(quickJs, {
-                name: job.pluginId,
-                code: job.code,
-                wasm: job.wasm,
-                inputs,
-                log,
-            }),
-        };
-    } catch (e) {
-        inputs.close();
-        throw e;
-    }
-}
-
 /* builds stale assets off a shared queue until it's empty or the run is cancelled */
 async function drain(run: Run, queue: AssetDescriptor[], builder: AssetBuilder): Promise<void> {
+    const nextRest = restPacer(run.job.gentle === true);
     for (let asset = queue.shift(); asset; asset = queue.shift()) {
         if (run.hooks.isCancelled()) {
             run.result.cancelled = true;
@@ -189,28 +181,12 @@ async function drain(run: Run, queue: AssetDescriptor[], builder: AssetBuilder):
         }
         if (!builder.isAlive()) return;
         /* a build beside a running game takes half the thread's time: Node sets no priority for
-         * one thread, so it rests as long as each part took */
-        await rest(restMs(run.job.gentle === true, queue.length, monotonicMs() - began), () =>
-            run.hooks.isCancelled(),
-        );
-    }
-}
-
-/** How long a builder rests after a part (MAP-86): as long as the part took, when gentle, and
- * not after the last one, which nothing follows (MAP-104). */
-export function restMs(gentle: boolean, partsLeft: number, tookMs: number): number {
-    return gentle && partsLeft > 0 ? tookMs : 0;
-}
-
-const REST_SLICE_MS = 100;
-
-/** Rests for `ms`, ending early when the run is cancelled: a cancel waits one slice at most. */
-export async function rest(ms: number, isCancelled: () => boolean): Promise<void> {
-    const until = monotonicMs() + ms;
-    while (!isCancelled()) {
-        const left = until - monotonicMs();
-        if (left <= 0) return;
-        await new Promise(r => setTimeout(r, Math.min(left, REST_SLICE_MS)));
+         * one thread, so it rests as long as each part took, in rests of a few seconds (MAP-322) */
+        const hurried = () => run.hooks.isHurried?.() === true;
+        const quit = hurried();
+        const restFor = quit ? 0 : nextRest(queue.length, monotonicMs() - began);
+        if (restFor > 0) run.hooks.onEvent({ kind: 'resting' });
+        await rest(restFor, () => run.hooks.isCancelled() || hurried());
     }
 }
 
@@ -227,6 +203,9 @@ function store(run: Run, asset: AssetDescriptor, built: BuiltAsset): boolean {
         }
         written = run.writer.write(built.outputs, built.binaries);
         run.stamps.built(asset.id, written);
+        /* with the part, not at the run's end: a killed process keeps the parts it stored (MAP-323) */
+        /* with the part, not at the run's end: a killed process keeps the parts it stored (MAP-323) */
+        run.stamps.save();
         for (const id of written.index.locations) run.current.add(id);
     } catch (e) {
         /* Recovered: a failed write is recorded against the asset (fail) and the caller is told
@@ -235,6 +214,9 @@ function store(run: Run, asset: AssetDescriptor, built: BuiltAsset): boolean {
         return false;
     }
     run.result.built++;
+    const redone = run.redo.get(asset.id);
+    if (redone) run.result[redone]--;
+    run.redo.delete(asset.id);
     run.builtIds.add(asset.id);
     run.hooks.onEvent({
         kind: 'built',
@@ -272,8 +254,11 @@ function failHeld(run: Run): void {
 
 function fail(run: Run, asset: AssetDescriptor, error: string): void {
     run.result.failed++;
+    /* a built part whose redo fails is a failure, no longer a build */
+    if (run.redo.get(asset.id) === 'built') run.result.built--;
     run.failedIds.push(asset.id);
-    run.writer.keep(run.stamps.indexOf(asset.id));
+    run.failures.push({ label: asset.label, error });
+    run.writer.keep(run.stamps.indexOf(asset.id), run.stamps.formatOf(asset.id));
     run.stamps.failed(asset.id);
     run.hooks.onEvent({
         kind: 'failed',
@@ -285,13 +270,34 @@ function fail(run: Run, asset: AssetDescriptor, error: string): void {
     });
 }
 
+/* Builds the stale parts, then those whose pictures are in another format than this run's code
+ * writes (MAP-118): kept ones, and any built before the format was known. Leftovers fail. */
+async function buildQueued(
+    run: Run,
+    queue: AssetDescriptor[],
+    kept: readonly AssetDescriptor[],
+    builders: readonly AssetBuilder[],
+): Promise<void> {
+    const stale = [...queue];
+    await Promise.all(builders.map(b => drain(run, queue, b)));
+    const built = stale.filter(a => run.builtIds.has(a.id));
+    const redo = run.result.cancelled
+        ? []
+        : partsToRedo(run.writer.writtenFormat, { kept, built }, id => run.stamps.getFiles(id));
+    for (const a of redo) run.redo.set(a.id, kept.includes(a) ? 'upToDate' : 'built');
+    await Promise.all(builders.map(b => drain(run, redo, b)));
+    if (!run.result.cancelled) failRemaining(run, [...queue, ...redo]);
+    failHeld(run);
+}
+
 /* what's left when every builder died: failed, so the job ends instead of waiting forever */
 function failRemaining(run: Run, queue: AssetDescriptor[]) {
     for (let asset = queue.shift(); asset; asset = queue.shift())
         fail(run, asset, 'no builder thread was left to build it');
 }
 
-const doneCount = (run: Run) => run.result.built + run.result.upToDate + run.result.failed;
+const doneCount = (run: Run) =>
+    Math.min(run.total, run.result.built + run.result.upToDate + run.result.failed);
 
 /* A place whose floors' walk graphs don't meet fails the asset that wrote each bad floor (it then
  * rebuilds next run), so the cog says which floor; one no listed asset owns fails on its own. */
@@ -308,6 +314,7 @@ function failUnjoinedNavs(run: Run, assets: readonly AssetDescriptor[], written:
             continue;
         }
         run.result.failed++;
+        run.failures.push({ label: owner?.label ?? `Walk data of ${bad.layer}`, error });
         const id = owner?.id ?? `navs/${bad.layer}`;
         const label = owner?.label ?? `Walk data of ${bad.layer}`;
         run.hooks.onEvent({
@@ -347,25 +354,25 @@ function replacesIndex(run: Run): boolean {
     return !run.result.cancelled && run.stamps.knowIndex && !run.job.partial;
 }
 
-/* whether a file is there; only its absence is no, anything else (no permission) throws */
-function isThere(file: string): boolean {
-    try {
-        fs.statSync(file);
-        return true;
-    } catch (e) {
-        if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return false;
-        throw e;
-    }
+/* A partial run adds to the maps earlier ones left, so it replaces none of them; but a retry that
+ * kept parts (up to date: stamped with this run's key, so by this code), whose stamps all carry
+ * that key and cover every map the manifest now lists, holds only maps this code built or kept
+ * (SETTINGS-190). A run that kept nothing is left as SETTINGS-46 has it. A cancelled run's stamps
+ * are only those of the parts it got to. */
+function keptOnlyThisCodesParts(run: Run, written: LocalManifest): boolean {
+    return (
+        !run.result.cancelled &&
+        run.result.upToDate > 0 &&
+        run.stamps.allMatchKey() &&
+        run.stamps.coversLocations(Object.keys(written.locations))
+    );
 }
 
-const hasMaps = (outDir: string) =>
-    [MANIFEST, ASSETS_MANIFEST].some(f => isThere(path.join(outDir, f)));
-
 /* Every map is this run's when it replaced the index, or when there were none before it. */
-function recordJobRun(run: Run, hadMaps: boolean): void {
+function recordJobRun(run: Run, hadMaps: boolean, written: LocalManifest): void {
     const { outDir, assetCode } = run.job;
     const { result } = run;
-    const replacedAll = replacesIndex(run) || !hadMaps;
+    const replacedAll = replacesIndex(run) || !hadMaps || keptOnlyThisCodesParts(run, written);
     recordRun(
         outDir,
         { outcome: runOutcome(result), built: result.built, replacedAll },
@@ -388,7 +395,7 @@ export async function runAssetJob(
     const { inputs, sandbox } = openSandbox(quickJs, job, hooks.log);
     const builders: AssetBuilder[] = [];
     try {
-        const { assets, notes } = sandbox.list(job.gameId, job.pick);
+        const { assets, notes } = listAssets(sandbox, job);
         hooks.onEvent({ kind: 'listed', total: assets.length, notes });
         /* nothing recognised in the inputs (a wrong or empty folder) says nothing about what an
          * earlier run built: finishing as a complete run would delete all of it */
@@ -409,18 +416,22 @@ export async function runAssetJob(
             total: assets.length,
             held: [],
             failedIds: [],
+            failures: [],
+            redo: new Map(),
             builtIds: new Set(),
             current: new Set(),
         };
         const stale: AssetDescriptor[] = [];
+        const kept: AssetDescriptor[] = [];
         for (const asset of assets) {
             if (!run.stamps.isUpToDate(asset.id)) {
                 stale.push(asset);
                 continue;
             }
+            kept.push(asset);
             run.result.upToDate++;
             const index = run.stamps.indexOf(asset.id);
-            run.writer.keep(index);
+            run.writer.keep(index, run.stamps.formatOf(asset.id));
             for (const id of index.locations) run.current.add(id);
             run.writer.keepFiles(run.stamps.getFiles(asset.id));
             hooks.onEvent({
@@ -433,19 +444,20 @@ export async function runAssetJob(
         }
         /* the player's place first, so its map is stored while the rest build (MAP-51) */
         const queue = currentLocationFirst(stale, job.firstLocation);
+        hooks.watchPlace?.(place => bringForward(queue, place));
         const count = Math.min(parallel?.count ?? 1, queue.length);
         for (let i = 0; i < count; i++)
             builders.push(parallel ? parallel.spawn() : localBuilder(quickJs, job, hooks.log));
         if (queue.length) {
-            await Promise.all(builders.map(b => drain(run, queue, b)));
-            if (!run.result.cancelled) failRemaining(run, queue);
-            failHeld(run);
+            await buildQueued(run, queue, kept, builders);
         }
         const written = run.writer.finish({ complete: replacesIndex(run) });
         failUnjoinedNavs(run, assets, written);
         run.result.undeclaredPinCategories = pinCategoryReport(run, written);
         run.stamps.save();
-        recordJobRun(run, hadMaps);
+        recordJobRun(run, hadMaps, written);
+        if (runOutcome(run.result) === 'failed')
+            debug(failureLine(job.gameId, run.failures, run.result, hadMaps));
         return run.result;
     } finally {
         for (const b of builders) b.close();

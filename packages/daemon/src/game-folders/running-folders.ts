@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { guard, type PluginManifest } from '@gameslate/sdk';
 import {
     candidateFolders,
+    runCandidate,
     judgeRunningFolder,
     type Candidate,
     type ProgramView,
@@ -81,6 +82,8 @@ const own = (record: Record<string, string[]>, key: string): string[] =>
 /** What a screen and the journal say of a refused folder its data variable named: fixed words,
  * since the value is the process's own text and the plugin chose the variable (GAMEDIR-19). */
 export const DATA_FOLDER_WORDS = 'the folder its data variable names';
+export const CHANGED_WORDS = 'the folder changed since the game was checked';
+export const MOVE_WORDS = "Move the game's folder to ~/Games and start it again.";
 export const DATA_REFUSED_WORDS = "it isn't a folder GameSlate may offer";
 
 /** A folder the PC found a game running from, as GET /api/plugins shows it (GAMEDIR-07). */
@@ -96,7 +99,7 @@ export interface FoundFolder {
 export type Check = 'ask' | 'skip' | { refused: string };
 
 /** What the PC makes of the folders it found a game running from now (GAMEDIR-04..07). */
-export type Refusal = { folder: string; reason: string };
+export type Refusal = { folder: string; reason: string; advice?: boolean };
 export type Offer =
     | { kind: 'offer'; found: FoundFolder; dir: string; refused: Refusal[] }
     | { kind: 'none'; refused: Refusal[] };
@@ -115,6 +118,11 @@ interface Found {
     seed: string;
     candidates: Candidate[];
 }
+
+/* the candidate and the folder judged are one place, as the rule spells it (a link swapped in since
+ * the check leads elsewhere) */
+const sameFolder = (judged: string, candidate: string, pc: PcGameFolders): boolean =>
+    pc.host.ruleForm(judged) === pc.host.ruleForm(candidate);
 
 const idOf = (seed: string, dir: string): string =>
     crypto.createHash('sha256').update(`${seed}\0${dir}`).digest('hex').slice(0, 32);
@@ -206,6 +214,26 @@ export class RunningFolders {
         guard(!problem, () => `${problem}`);
     }
 
+    /** Forgets every folder agreed or declined for a game, whichever plugin it was for (Remove
+     * permissions, SETTINGS-272). Throws while the record can't be read or written, so its caller
+     * changes nothing; nothing to forget is not an error. A key is `plugin/game`, split at the
+     * first slash (a plugin's id holds none). */
+    forgetGame(gameId: string): void {
+        const r = this.read();
+        /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
+        if (r.kind === 'problem') throw new Error(r.reason);
+        const mine = (key: string) => key.slice(key.indexOf('/') + 1) === gameId;
+        const without = (record: Record<string, string[]>) =>
+            Object.fromEntries(Object.entries(record).filter(([key]) => !mine(key)));
+        const had = [...Object.keys(r.file.agreed), ...Object.keys(r.file.declined)].some(mine);
+        if (!had) return;
+        const problem = this.save({
+            agreed: without(r.file.agreed),
+            declined: without(r.file.declined),
+        });
+        guard(!problem, () => `${problem}`);
+    }
+
     /** A game's process was matched: looks where it runs from (GAMEDIR-01, 02) and keeps what it
      * finds in memory, in place of what an earlier run found. Nothing is listed or read here. */
     seen(game: Game, pid: number): void {
@@ -214,11 +242,24 @@ export class RunningFolders {
             this.noted.set(game.id, notes.join('\n'));
             for (const note of notes) this.log(`[folders] ${game.id}: ${note}`);
         }
+        this.keep(game.id, candidates);
+    }
+
+    /* what a look found stays while it finds the same, and goes when it finds nothing (GAMEDIR-18) */
+    private keep(gameId: string, candidates: Candidate[]): void {
         const key = (list: Candidate[]) => list.map(c => `${c.source}:${c.folder}`).join('\0');
-        const old = this.found.get(game.id);
-        if (candidates.length === 0) this.found.delete(game.id);
+        const old = this.found.get(gameId);
+        if (candidates.length === 0) this.found.delete(gameId);
         else if (old === undefined || key(old.candidates) !== key(candidates))
-            this.found.set(game.id, { seed: crypto.randomUUID(), candidates });
+            this.found.set(gameId, { seed: crypto.randomUUID(), candidates });
+    }
+
+    /** A PC game on Windows was allowed to be read (GAMEDIR-40): the folder of the file the daemon
+     * checked is kept in memory in place of an earlier run's. Nothing is listed or read here. */
+    seenRun(game: Game, exePath: string): void {
+        const { candidates, notes } = runCandidate(exePath);
+        for (const note of notes) this.log(`[folders] ${game.id}: ${note}`);
+        this.keep(game.id, candidates);
     }
 
     /** The game stopped: what its run found is no longer offered (GAMEDIR-02). */
@@ -239,18 +280,40 @@ export class RunningFolders {
         const refused: Refusal[] = [];
         /* a refusal names the folder and says why, but never for the data variable's value: a plugin
          * picks that variable, so its value may be anything the process holds (GAMEDIR-19) */
-        const refuse = (candidate: Candidate, named: string, reason: string): void => {
+        const refuse = (
+            candidate: Candidate,
+            named: string,
+            reason: string,
+            place = false,
+        ): void => {
             const fixed = candidate.source === 'data-env';
+            /* a game checked on Windows is told what to do, in a sentence of its own, when the place
+             * itself is refused; a link or a folder that couldn't be checked is not cured by moving */
+            const advice = candidate.source === 'run' && place ? `. ${MOVE_WORDS}` : '';
             const said = fixed
                 ? { folder: DATA_FOLDER_WORDS, reason: DATA_REFUSED_WORDS }
-                : { folder: named, reason };
+                : {
+                      folder: named,
+                      reason: `${reason}${advice}`,
+                      ...(advice ? { advice: true } : {}),
+                  };
             refused.push(said);
             this.noteRefusal(game.id, fixed ? said.folder : candidate.folder, said.reason);
         };
         for (const candidate of found.candidates) {
             const judged = judgeRunningFolder(candidate.folder, pc);
             if (judged.kind !== 'ok') {
-                refuse(candidate, shown(candidate.folder, pc.homePath), judged.reason);
+                refuse(
+                    candidate,
+                    shown(candidate.folder, pc.homePath),
+                    judged.reason,
+                    judged.place === true,
+                );
+                continue;
+            }
+            if (candidate.source === 'run' && !sameFolder(judged.dir, candidate.folder, pc)) {
+                /* the folder was swapped for a link since the file was checked (GAMEDIR-40) */
+                refuse(candidate, shown(candidate.folder, pc.homePath), CHANGED_WORDS);
                 continue;
             }
             const worth = known.includes(judged.dir) ? 'skip' : check(judged.dir);

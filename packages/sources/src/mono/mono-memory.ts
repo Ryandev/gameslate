@@ -1,3 +1,14 @@
+import type { LoadedModule } from '../memory.js';
+
+/** What a lookup needs of the attached process. */
+export interface MonoProcess {
+    /** the program's */
+    readonly buildId: string | null;
+    findModule(name: string): LoadedModule | null;
+    read(address: bigint, byteLength: number): Uint8Array | null;
+    refreshMappings(): void;
+}
+
 /** Something isn't there yet, or can't be believed yet: the message says what is waited for. */
 export class NotYet extends Error {}
 
@@ -14,11 +25,7 @@ export class MonoMemory {
     /* names by address: Mono keeps them in the assembly, which never moves */
     private readonly names = new Map<number, string>();
 
-    constructor(
-        private readonly process: {
-            read(address: bigint, byteLength: number): Uint8Array | null;
-        },
-    ) {}
+    constructor(private readonly process: Pick<MonoProcess, 'read'>) {}
 
     /** What the call now starting may use. */
     allow(reads: number, outOfTime: () => boolean): void {

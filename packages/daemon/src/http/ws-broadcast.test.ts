@@ -13,6 +13,9 @@ import {
     CAUGHT_UP_BYTES,
     MAX_BUFFERED_BYTES,
     OVER_THE_LINE_GRACE_MS,
+    OVER_THE_LINE_LIMIT_MS,
+    PROGRESS_BYTES,
+    PROGRESS_CHECK_MS,
     SocketCounts,
 } from './ws-limits.js';
 
@@ -120,6 +123,51 @@ describe('broadcastTo', () => {
         nowMs += OVER_THE_LINE_GRACE_MS;
         broadcastTo(clients, MSG, false, { now: () => nowMs, catchUp });
         expect(slow.ws.terminate).not.toHaveBeenCalled();
+    });
+
+    it('NETWORK-42, NETWORK-43: a screen draining steadily is not cut at the grace, but is cut at the overall limit', () => {
+        let nowMs = 1_000;
+        const first = nowMs;
+        const reading = screen(MAX_BUFFERED_BYTES + 1);
+        const clients = new Set([reading.socket]);
+        broadcastTo(clients, MSG, false, { now: () => nowMs });
+        /* 100 KiB a second (0.8 Mbit/s) is well over the progress bar; 4 MiB takes 41 s to drain */
+        const cutAt: number[] = [];
+        while (nowMs - first < OVER_THE_LINE_LIMIT_MS) {
+            nowMs += PROGRESS_CHECK_MS;
+            reading.ws.bufferedAmount -= 100 * 1024;
+            broadcastTo(clients, MSG, false, { now: () => nowMs });
+            if (reading.ws.terminate.mock.calls.length > cutAt.length) cutAt.push(nowMs - first);
+        }
+        expect(cutAt).toEqual([OVER_THE_LINE_LIMIT_MS]);
+        expect(reading.ws.send).not.toHaveBeenCalled();
+    });
+
+    it('NETWORK-42: a screen draining less than PROGRESS_BYTES a check is still cut at the old grace', () => {
+        let nowMs = 1_000;
+        const trickle = screen(MAX_BUFFERED_BYTES + 1);
+        const clients = new Set([trickle.socket]);
+        broadcastTo(clients, MSG, false, { now: () => nowMs });
+        for (let i = 0; i < OVER_THE_LINE_GRACE_MS / PROGRESS_CHECK_MS; i++) {
+            expect(trickle.ws.terminate).not.toHaveBeenCalled();
+            nowMs += PROGRESS_CHECK_MS;
+            trickle.ws.bufferedAmount -= PROGRESS_BYTES - 1;
+            broadcastTo(clients, MSG, false, { now: () => nowMs });
+        }
+        expect(trickle.ws.terminate).toHaveBeenCalledOnce();
+    });
+
+    it('NETWORK-42: a screen whose queue grows while the daemon queues more is not given progress for it', () => {
+        let nowMs = 1_000;
+        const growing = screen(MAX_BUFFERED_BYTES + 1);
+        const clients = new Set([growing.socket]);
+        broadcastTo(clients, MSG, false, { now: () => nowMs });
+        for (let i = 0; i < OVER_THE_LINE_GRACE_MS / PROGRESS_CHECK_MS; i++) {
+            nowMs += PROGRESS_CHECK_MS;
+            growing.ws.bufferedAmount += 1024;
+            broadcastTo(clients, MSG, false, { now: () => nowMs });
+        }
+        expect(growing.ws.terminate).toHaveBeenCalledOnce();
     });
 
     it('NETWORK-24: a screen exactly at the line is still sent to', () => {

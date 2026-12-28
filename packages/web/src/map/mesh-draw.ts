@@ -1,5 +1,6 @@
 import type { MapLayer } from '@gameslate/sdk';
 import type { Camera3DAngles } from './map-projection.js';
+import { gammaFor, magFilterFor } from './mesh-look.js';
 import { compileProgram, withoutIndices, type ParsedMeshData } from './mesh-gl.js';
 
 /*
@@ -30,6 +31,8 @@ export interface MeshView {
     vbH: number;
     angles: Camera3DAngles;
     pivotY: number;
+    /** a flat textured mesh in Render or Hybrid: lighter and sharp close up (MAP-216) */
+    lifted?: boolean;
 }
 
 const MAX_DPR = 2;
@@ -183,6 +186,8 @@ function setViewUniforms(st: MeshGl, view: MeshView): void {
         Math.sin(pitchRad),
         Math.cos(pitchRad),
     );
+    gl.uniform1f(u('u_gamma'), gammaFor(view.lifted === true));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl[magFilterFor(view.lifted === true)]);
     gl.uniform1i(u('u_atlas'), 0);
     gl.uniform2f(u('u_atlas_size'), st.atlasW, st.atlasH);
 }

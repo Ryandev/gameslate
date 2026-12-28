@@ -1,12 +1,23 @@
-import { autoDoneWord } from './pinDone.js';
+import { autoDoneWord, doneStatusWord } from './pinDone.js';
+import { AskOnly } from '../chat/canAsk.js';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
-import type { ActorFacts, GameState, MapLandmark, PinCategory, PinRule } from '@gameslate/sdk';
+import type {
+    ActorFacts,
+    GameState,
+    MapLandmark,
+    MapLayer,
+    PinCategory,
+    PinRule,
+} from '@gameslate/sdk';
 import { IconChat, IconCheck, IconClose, IconRoute } from '../icons.js';
 import { getLandmarkDoneState, isDonePlace, type ReplyAction } from '../ai/llm.js';
 import type { MapPanelProps, SpotHintPayload } from './map-types.js';
 import type { NoteDraft } from '../notes/note-draft.js';
 import { RevealButton, UnseenMark } from '../widgets/Spoilers.js';
 import { ActorFactsCard } from '../widgets/ActorFactsCard.js';
+import { EnemyCardBar } from './EnemyCardBar.js';
+import { wayfindWords, type NextNaming } from './route-words.js';
+import { OpenMapButton } from './OpenMapButton.js';
 
 /*
  * The card that opens when a map pin (or the nudge highlight) is tapped: its hint, a second hint
@@ -31,16 +42,27 @@ export interface SpotPopoverProps extends Pick<
     | 'onTriggerWayfind'
 > {
     spotCard: SpotCardState;
+    /** the pin Next names and its step's title: a held pin's waypoint button says it (SPOILERS-72) */
+    next?: NextNaming | null;
+    /** the place the card's pin opens, offered as "Open map" (MAP-499) */
+    opensPlace?: string | null;
+    onOpenPlace?: (placeId: string) => void;
+    /** the place the card's pins are in (SPOILERS-75) */
+    placeId?: string;
     setSpotCard: Dispatch<SetStateAction<SpotCardState | null>>;
     setNoteDraft: Dispatch<SetStateAction<NoteDraft | null>>;
     noteTitleInputRef: MutableRefObject<HTMLInputElement | null>;
     gameState: GameState | null;
+    /** the live enemies the card's bar follows (MAP-303); absent with "Health bars" off */
+    enemyBars?: { layers: readonly MapLayer[]; givesHealth: boolean };
     manualDoneForGame: Set<string> | undefined;
     pinRules: readonly PinRule[];
     /** the pack's pin categories: one may name what the game's own tick is called (MAP-48) */
     pinCategories: readonly PinCategory[] | undefined;
     /** route through every remaining pin of this one's category, when there are several */
     routeAll?: { label: string; count: number; onRoute: () => void } | null;
+    /** the card is of a pin on a shared floor: no route goes to or from it (MAP-509) */
+    noRoute?: boolean;
     /** the pin with this id on the map (for a pin's links), if it's there */
     resolvePin: (id: string) => MapLandmark | undefined;
     /** open another pin's card (following a link) */
@@ -48,7 +70,7 @@ export interface SpotPopoverProps extends Pick<
     /** the pin's context is held back (SPOILERS-24): its own Reveal, and what follows it */
     heldContext?: { revealKey: string; onRevealed: () => void } | null;
     /** what the game's data says of the actor this pin is (MAP-20), by its actor key */
-    actor?: { key: string; facts: ActorFacts; picture: string | null } | null;
+    actors?: readonly { key: string; facts: ActorFacts; picture: string | null }[];
 }
 
 function spotPin(p: SpotPopoverProps) {
@@ -59,6 +81,7 @@ function spotPin(p: SpotPopoverProps) {
     /* MAP-62: a pin the game ticked that is still a place keeps its route */
     const routable =
         spotLm !== undefined &&
+        !p.noRoute &&
         spotDone !== null &&
         (!spotDone.done || isDonePlace(spotLm, spotDone, p.pinCategories));
     return {
@@ -96,7 +119,7 @@ async function askAiAboutSpot(p: SpotPopoverProps): Promise<void> {
 
 /** The AI reply's buttons: wayfind to a pin, or continue the question in chat. */
 function ReplyButtons(props: SpotPopoverProps) {
-    const { spotCard, setSpotCard, onTriggerWayfind, onContinueNudgeInChat } = props;
+    const { spotCard, setSpotCard, onTriggerWayfind, onContinueNudgeInChat, next, placeId } = props;
     return (
         <>
             {spotCard.aiActions && spotCard.aiActions.length > 0 && (
@@ -113,21 +136,28 @@ function ReplyButtons(props: SpotPopoverProps) {
                                 }}
                             >
                                 <IconRoute size={13} />
-                                <span>Wayfind: {act.targetName}</span>
+                                <span>
+                                    {wayfindWords(
+                                        act.targetName,
+                                        { pinId: act.landmarkId, placeId },
+                                        next ?? null,
+                                    )}
+                                </span>
                             </button>
                         ) : (
-                            <button
-                                key={act.id}
-                                type="button"
-                                className="reply-act-btn is-followup"
-                                onClick={() => {
-                                    setSpotCard(null);
-                                    onContinueNudgeInChat(act.prompt, act.tierOverride);
-                                }}
-                            >
-                                <IconChat size={13} />
-                                <span>{act.label}</span>
-                            </button>
+                            <AskOnly key={act.id}>
+                                <button
+                                    type="button"
+                                    className="reply-act-btn is-followup"
+                                    onClick={() => {
+                                        setSpotCard(null);
+                                        onContinueNudgeInChat(act.prompt, act.tierOverride);
+                                    }}
+                                >
+                                    <IconChat size={13} />
+                                    <span>{act.label}</span>
+                                </button>
+                            </AskOnly>
                         ),
                     )}
                 </div>
@@ -175,12 +205,26 @@ function PinLinks(props: SpotPopoverProps) {
     );
 }
 
+/** Whether the card's pin is done, by the game's tick or the player's own (MAP-62). */
+const doneNow = (p: SpotPopoverProps) => {
+    const lm = p.spotCard.payload.landmark;
+    return lm ? getLandmarkDoneState(lm, p.gameState, p.manualDoneForGame, p.pinRules).done : false;
+};
+
 /** Hint text (and the guided step), or the AI reply once asked. */
 function SpotBody(props: SpotPopoverProps) {
     const { spotCard } = props;
     return (
         <div className="spot-body">
             {!spotCard.aiReply && <p className="spot-hint-copy">{spotCard.payload.tier1}</p>}
+            {!spotCard.aiReply && (
+                <EnemyCardBar
+                    spot={spotCard}
+                    gameState={props.gameState}
+                    bars={props.enemyBars}
+                    done={doneNow(props)}
+                />
+            )}
             {!spotCard.aiReply && props.heldContext && (
                 <div
                     className="unseen-row spot-held-context"
@@ -194,14 +238,16 @@ function SpotBody(props: SpotPopoverProps) {
                     />
                 </div>
             )}
-            {!spotCard.aiReply && props.actor && (
-                <ActorFactsCard
-                    actor={props.actor.key}
-                    facts={props.actor.facts}
-                    picture={props.actor.picture}
-                    state={props.gameState}
-                />
-            )}
+            {!spotCard.aiReply &&
+                props.actors?.map(a => (
+                    <ActorFactsCard
+                        key={a.key}
+                        actor={a.key}
+                        facts={a.facts}
+                        picture={a.picture}
+                        state={props.gameState}
+                    />
+                ))}
             {!spotCard.aiReply && <PinLinks {...props} />}
             {spotCard.step2Open && spotCard.payload.tier2 && !spotCard.aiReply && (
                 <p className="spot-hint-copy step2">{spotCard.payload.tier2}</p>
@@ -324,6 +370,7 @@ function SpotActions(props: SpotPopoverProps) {
                     Guided step
                 </button>
             )}
+            <OpenMapButton {...props} close={() => setSpotCard(null)} />
             {spotLm && routable && (
                 <button
                     type="button"
@@ -334,19 +381,21 @@ function SpotActions(props: SpotPopoverProps) {
                     <span>Mark route</span>
                 </button>
             )}
-            <RouteAllButton routeAll={props.routeAll} close={() => setSpotCard(null)} />
+            <RouteAllButton
+                routeAll={props.noRoute ? null : props.routeAll}
+                close={() => setSpotCard(null)}
+            />
             {customPin && <NoteActions {...props} customPin={customPin} />}
-            <button
-                type="button"
-                className="spot-action-btn primary"
-                disabled={spotCard.aiLoading}
-                onClick={() => void askAiAboutSpot(props)}
-            >
-                {spotCard.aiLoading ? 'Asking…' : 'Ask AI'}
-            </button>
-            <button type="button" className="spot-action-btn" onClick={() => setSpotCard(null)}>
-                Dismiss
-            </button>
+            <AskOnly>
+                <button
+                    type="button"
+                    className="spot-action-btn primary"
+                    disabled={spotCard.aiLoading}
+                    onClick={() => void askAiAboutSpot(props)}
+                >
+                    {spotCard.aiLoading ? 'Asking…' : 'Ask AI'}
+                </button>
+            </AskOnly>
         </div>
     );
 }
@@ -361,8 +410,11 @@ export function SpotPopover(props: SpotPopoverProps) {
                     <span>{spotCard.payload.title}</span>
                     {spotDone?.done && (
                         <span className="spot-status-pill">
-                            {spotDone.auto && spotLm
-                                ? autoDoneWord(props.pinCategories, spotLm)
+                            {spotLm
+                                ? doneStatusWord(
+                                      spotDone,
+                                      autoDoneWord(props.pinCategories, spotLm),
+                                  )
                                 : 'Done'}
                         </span>
                     )}

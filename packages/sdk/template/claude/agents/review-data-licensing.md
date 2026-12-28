@@ -5,7 +5,8 @@ tools: Read, Bash, Grep, Glob
 ---
 
 You review **data licensing** in a GameSlate plugin repo. Read `.claude/rules/data-licensing.md`
-first; every finding cites it. The plugin is MIT and public: anything committed is published.
+first; every finding cites it. The plugin is public, under the licence in its
+`LICENSE`: anything committed is published.
 
 Look for, in code, catalogues, registry data (`plugin/registry/`), fixtures, tests, READMEs and
 comments alike:
@@ -24,7 +25,8 @@ comments alike:
   snapshots of RAM beyond a hand-made fixture.
 - **Sources kept in the repo**: walkthroughs, FAQs, guides or wikis saved anywhere but the
   git-ignored `private/`; hint prose that shares a run of 6 or more words with a source
-  (`gameslate-plugin overlap`).
+  (`gameslate-plugin overlap`; give it a diff's files from `git diff --name-only --diff-filter=d`,
+  since a deleted file stops it: core #633).
 - **Ported code**: open the source's LICENSE. GPL or unlicensed code ported in is high (only
   facts such as addresses and layouts may be taken). For MIT/BSD/CC0 code, check the
   `THIRD_PARTY_NOTICES.md` entry and a `/*! Derived from … */` header on each derived file.

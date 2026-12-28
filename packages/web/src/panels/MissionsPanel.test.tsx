@@ -1,9 +1,16 @@
 import { render } from '../testing/render.js';
 import { describe, expect, it, vi } from 'vitest';
-import type { CatalogueMission, SpoilerLevel, TimelineView } from '@gameslate/sdk';
+import {
+    createEvaluationContext,
+    type CatalogueMission,
+    type SpoilerLevel,
+    type TimelineView,
+} from '@gameslate/sdk';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
-import { packData, state } from '../testing/fixtures.js';
-import { hasSideContent, MissionsPanel, type MissionsSubTab } from './MissionsPanel.js';
+import { packData, pin, state } from '../testing/fixtures.js';
+import { stubGuide } from '../testing/guide.js';
+import { MissionsPanel, type MissionsSubTab } from './MissionsPanel.js';
+import { hasSideContent } from './missionsSide.js';
 
 const mission = (group: 'main' | 'side'): CatalogueMission => ({
     id: `m_${group}`,
@@ -37,7 +44,6 @@ function panel(over: Partial<PanelProps>, level: SpoilerLevel = 'all') {
         gameState: state(),
         manifest: null,
         locationTitle: 'Here',
-        contextLabel: '',
         options: {
             hideCompletedSideQuests: false,
             showPersonalNotes: false,
@@ -81,10 +87,53 @@ describe("a mission's Ask Guide", () => {
     });
 });
 
+describe('MISSIONS-55, MISSIONS-56: Show on map reaches both tabs', () => {
+    it.each(['main', 'side'] as const)("on %s, a schedule's and a mission's button open", tab => {
+        const opened: string[] = [];
+        const to = (pinId: string) => [{ pinId, locationId: 'inn' }];
+        const r = panel({
+            subTab: tab,
+            pack: packData({ missions: [{ ...mission(tab), pins: to('cook') }] }),
+            gameState: state({ flags: { x: false } }),
+            timelines: [
+                {
+                    id: 't',
+                    title: 'Notebook',
+                    group: tab,
+                    entries: [
+                        { id: 'e', title: 'Anju', when: 'Now', status: 'now', pins: to('guest') },
+                    ],
+                },
+            ],
+            guide: stubGuide({ pinHere: id => pin(id), routeTo: lm => opened.push(lm.id) }),
+        });
+        for (const b of r.container.querySelectorAll<HTMLElement>('.goal-item .guide-act'))
+            r.click(b);
+        expect(opened.sort()).toEqual(['cook', 'guest']);
+    });
+});
+
 describe('hasSideContent', () => {
     it('is empty with no side missions, timelines or notes, so the tab is disabled', () => {
         expect(side({})).toBe(false);
         expect(side({ pack: undefined })).toBe(false);
+    });
+
+    it('MISSIONS-41: a side mission its `when` hides is not content', () => {
+        const hiddenSide = packData({
+            missions: [{ ...mission('side'), when: { flag: 'setting_on' } }],
+        });
+        const gameState = state({ flags: { setting_on: false } });
+        const ctx = createEvaluationContext(hiddenSide.catalogue, gameState);
+        expect(side({ pack: hiddenSide, state: gameState, ctx })).toBe(false);
+        const on = state({ flags: { setting_on: true } });
+        expect(
+            side({
+                pack: hiddenSide,
+                state: on,
+                ctx: createEvaluationContext(hiddenSide.catalogue, on),
+            }),
+        ).toBe(true);
     });
 
     it("has content with side missions, the daemon's timelines, or personal notes to show", () => {
@@ -259,5 +308,13 @@ describe('Missions while the pack loads (SHELL-30)', () => {
         const none = panel({ packLoading: false });
         expect(none.container.querySelector('.pack-pending')).toBeNull();
         expect(none.container.textContent).toContain('No objectives here yet');
+    });
+});
+
+describe('MISSIONS-49: the line under the title', () => {
+    it('MISSIONS-49: the place and the day are not drawn under the page title', () => {
+        const r = panel({ pack: mainOnly, locationTitle: 'Dracula’s Castle' });
+        expect(r.container.querySelector('.page-kicker')).toBeNull();
+        expect(r.text()).not.toContain('Dracula’s Castle');
     });
 });

@@ -60,10 +60,14 @@ export interface RunningFolderSource {
     aliasOf(dir: string): string;
     /** the real folder an alias names, from any game's agreements, or null */
     resolve(alias: string): string | null;
+    /** forgets every folder agreed or declined for a game; throws while the record can't be used (SETTINGS-272) */
+    forgetGame(gameId: string): void;
     /** why nothing is offered from the record, or null (GAMEDIR-11) */
     problem(): string | null;
     /** a game's process was matched: looks where it runs from (GAMEDIR-01, 02) */
     seen(game: PluginManifest['games'][number], pid: number): void;
+    /** a PC game's run may be read: the folder of the path the daemon checked (GAMEDIR-40) */
+    seenRun(game: PluginManifest['games'][number], exePath: string): void;
     /** forgets what was agreed for a plugin, with its file grants (GAMEDIR-15); throws while the
      * record can't be read or written */
     forgetPlugin(pluginId: string): void;

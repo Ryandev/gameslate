@@ -1,0 +1,48 @@
+{
+    "id": "blasphemous",
+    "name": "Blasphemous",
+    "version": "0.3.0",
+    "sdkApi": 5,
+    "minSdk": "0.48.0",
+    "credits": [],
+    "games": [
+        {
+            "id": "blasphemous",
+            "mapsSince": "0.3.0",
+            "title": "Blasphemous",
+            "inputs": [
+                {
+                    "label": "Blasphemous install folder",
+                    "folders": [
+                        "~/.local/share/Steam/steamapps/common/Blasphemous",
+                        "~/.steam/steam/steamapps/common/Blasphemous"
+                    ],
+                    "files": [
+                        "Blasphemous_Data/data.unity3d"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "c25a070b81b5c2cfe297457cf768cd9f8ee1862e",
+                    "name": "Blasphemous.x86_64",
+                    "kind": "program",
+                    "gameCodeSha1": [
+                        "2c38b4d5dad48e3d0ff69502f8f76914508df017"
+                    ]
+                }
+            ]
+        }
+    ],
+    "testedWith": [
+        "2.4.2"
+    ],
+    "code": {
+        "file": "live.js",
+        "sha256": "3e3aeb92a705c27647ad2e99f1db1768d6cb3d5899ac57fb8ab81a4796566c6f"
+    },
+    "assets": {
+        "file": "assets.js",
+        "sha256": "bbda6fb570f517b4fe276592176d45ce20b81238b292e8cbc026682a2a4f4d80"
+    }
+}

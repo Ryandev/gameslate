@@ -1,4 +1,4 @@
-import type { GameManifest } from '@gameslate/sdk';
+import type { Condition, GameManifest } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { packData, state } from '../testing/fixtures.js';
 import { scopeAt } from '../testing/spoilers.js';
@@ -115,5 +115,29 @@ describe('SPOILERS-07: the names a level keeps back', () => {
         expect(
             at('found').view('chip:x', { found: 'none', kind: 'title' }, ['Fairy Bow tips']),
         ).toBe('withheld');
+    });
+});
+
+describe('SPOILERS-46: an area the save has reached counts as visited', () => {
+    const withReach = (reachedWhen: Condition): GameManifest => ({
+        ...manifest,
+        locations: { ...manifest.locations, cellar: { name: 'Shadow Cellar', reachedWhen } },
+    });
+    const at = (m: GameManifest) =>
+        scopeAt('left', { catalogue, state: s, manifest: m, reveals: [], visited: [] });
+
+    it('names an area whose reachedWhen is met though this device never saw it', () => {
+        const scope = at(withReach({ has: 'sword' }));
+        expect(scope.visited.has('cellar')).toBe(true);
+        expect(scope.namesUnseen('Down to the Shadow Cellar')).toBe(false);
+    });
+
+    it.each<[string, Condition]>([
+        ['unmet', { has: 'bow' }],
+        ['unknown', { flag: 'never_read' }],
+    ])('keeps the name back while reachedWhen is %s', (_n, when) => {
+        const scope = at(withReach(when));
+        expect(scope.visited.has('cellar')).toBe(false);
+        expect(scope.namesUnseen('Down to the Shadow Cellar')).toBe(true);
     });
 });

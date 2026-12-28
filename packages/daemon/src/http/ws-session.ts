@@ -28,7 +28,9 @@ import {
     CAUGHT_UP_BYTES,
     MAX_BUFFERED_BYTES,
     MessageBudget,
-    OVER_THE_LINE_GRACE_MS,
+    isCutOff,
+    startOverTheLine,
+    type OverTheLine,
     type SocketCounts,
 } from './ws-limits.js';
 import type { ConsentDesk, ConsentScreen } from '../attach/consent-desk.js';
@@ -70,6 +72,9 @@ export interface WsHost {
     consent?: ConsentDesk;
     /** the open live sockets by address (NETWORK-21) */
     sockets: SocketCounts;
+    /** whether other devices may connect now, told with every heartbeat so a page re-reads it
+     * when it changes (FIRSTRUN-06) */
+    networkOn?: () => boolean;
     /** the clock a screen's message budget runs on: a test's own (testing.md, "Time under load") */
     now?: () => number;
     /** who may send each message: the daemon's is `WS_MESSAGE_WHO`, a test's its own */
@@ -82,8 +87,8 @@ export function sendTo(ws: WebSocket, msg: ServerWsMessage): void {
     }
 }
 
-/* when each screen was first seen over MAX_BUFFERED_BYTES, until it is seen under it again */
-const overTheLineSince = new WeakMap<WebSocket, number>();
+/* each screen over MAX_BUFFERED_BYTES, until it is seen under it again */
+const overTheLine = new WeakMap<WebSocket, OverTheLine>();
 /* the screens skipped while over it: they missed something, and nothing on the page would say so */
 const missedWhileOver = new WeakSet<WebSocket>();
 
@@ -116,16 +121,17 @@ export function broadcastTo(
             /* a screen that doesn't read would make the daemon queue everything it is sent, but
              * one that is reading a big welcome is over the line for a moment: cut it only when
              * it is still over a grace later; it reconnects to a fresh state (NETWORK-25) */
-            const since = overTheLineSince.get(ws) ?? now();
-            overTheLineSince.set(ws, since);
+            const nowMs = now();
+            const state = overTheLine.get(ws) ?? startOverTheLine(nowMs, ws.bufferedAmount);
+            overTheLine.set(ws, state);
             missedWhileOver.add(ws);
-            if (now() - since >= OVER_THE_LINE_GRACE_MS) {
+            if (isCutOff(state, ws.bufferedAmount, nowMs)) {
                 debug('a screen has %d bytes unread: cut off', ws.bufferedAmount);
                 ws.terminate();
             }
             continue;
         }
-        overTheLineSince.delete(ws);
+        overTheLine.delete(ws);
         if (skipped && opts.catchUp) {
             missedWhileOver.delete(ws);
             opts.catchUp(ws);
@@ -163,6 +169,20 @@ export function closeAllClients(clients: Set<WebSocket>): void {
     clients.clear();
 }
 
+/* the screens opened from the PC itself, by the socket (the asker `pc`): the rest are other
+ * devices (FIRSTRUN-08) */
+const onThePc = new WeakSet<WebSocket>();
+
+/** The open screens that are not on the PC itself: a phone or tablet. A second tab on the PC is
+ * not one (FIRSTRUN-08). */
+export function countAway(clients: ReadonlySet<WebSocket>): number {
+    let n = 0;
+    for (const ws of clients) {
+        if (ws.readyState === WebSocket.OPEN && !onThePc.has(ws)) n++;
+    }
+    return n;
+}
+
 export function countOpenClients(clients: ReadonlySet<WebSocket>): number {
     let n = 0;
     for (const ws of clients) {
@@ -174,13 +194,7 @@ export function countOpenClients(clients: ReadonlySet<WebSocket>): number {
 /** The app-level heartbeat every two seconds: it tells a screen the PC is alive (H7). */
 export function startHeartbeat(host: WsHost): NodeJS.Timeout {
     return setInterval(() => {
-        host.broadcast({
-            type: 'heartbeat',
-            sessionId: host.live.sessionId,
-            seq: host.live.seq,
-            timestamp: wallClockMs(),
-            connectedClients: countOpenClients(host.clients),
-        });
+        host.broadcast(heartbeat(host));
     }, 2000);
 }
 
@@ -190,13 +204,15 @@ function sendViews(packs: PackCatalog, ws: WebSocket, gameId: string, state: Gam
     if (views) sendTo(ws, views);
 }
 
-function heartbeat(live: LiveSession, connectedClients: number): ServerWsMessage {
+function heartbeat(host: WsHost): ServerWsMessage {
     return {
         type: 'heartbeat',
-        sessionId: live.sessionId,
-        seq: live.seq,
+        sessionId: host.live.sessionId,
+        seq: host.live.seq,
         timestamp: wallClockMs(),
-        connectedClients,
+        connectedClients: countOpenClients(host.clients),
+        screensAway: countAway(host.clients),
+        ...(host.networkOn ? { networkOn: host.networkOn() } : {}),
     };
 }
 
@@ -219,6 +235,8 @@ export function sendWelcome(host: WsHost, ws: WebSocket): void {
         unsupportedVersion: live.unsupportedVersion,
         readingStopped: live.readingStopped,
         connectedClients: openCount,
+        screensAway: countAway(host.clients),
+        ...(host.networkOn ? { networkOn: host.networkOn() } : {}),
         recentEvents: live.recentEvents,
         activeSpotlight: live.activeSpotlight,
         activeTrail: live.activeTrail,
@@ -236,7 +254,7 @@ export function sendWelcome(host: WsHost, ws: WebSocket): void {
 function sendWelcomeToClient(host: WsHost, ws: WebSocket): void {
     sendWelcome(host, ws);
     const openCount = countOpenClients(host.clients);
-    if (openCount > 1) host.broadcast(heartbeat(host.live, openCount));
+    if (openCount > 1) host.broadcast(heartbeat(host));
 }
 
 /** Messages from a screen: any screen on the network may change pins and overlays. */
@@ -297,7 +315,7 @@ function handlePinMessage(
             const next = mayNameGame(host, store.completedPins, msg.gameId)
                 ? setPinDoneWithin(limits, store.completedPins, msg)
                 : null;
-            if (next === null) return refusedPins(host, ws, 'completed');
+            if (next === null) return refusedMarks(host, ws);
             commitCompletedPins(host, next);
             return;
         }
@@ -308,7 +326,7 @@ function handlePinMessage(
             const next = mayNameGame(host, store.customPins, msg.gameId)
                 ? upsertCustomPin(store.customPins, msg.gameId, msg.pin, limits)
                 : null;
-            if (next === null) return refusedPins(host, ws, 'custom');
+            if (next === null) return refusedNote(host, ws, msg);
             commitCustomPins(host, next);
             return;
         }
@@ -351,23 +369,50 @@ function mayNameGame(host: WsHost, held: Record<string, unknown>, gameId: string
     return host.packs().provides(gid) || Object.hasOwn(held, gid);
 }
 
-/* A pin that wasn't kept (a game no pack provides, no room, bad input): its screen is told what
- * is kept, so it isn't left showing a note or mark that the next welcome would drop. Not while its
- * queue is over the line. */
-function refusedPins(host: WsHost, ws: WebSocket, which: 'custom' | 'completed'): void {
+/* A mark that wasn't kept (a game no pack provides, no room, bad input): its screen is told what
+ * is kept, so it isn't left showing a mark that the next welcome would drop. Not while its queue
+ * is over the line. */
+function refusedMarks(host: WsHost, ws: WebSocket): void {
     if (holdsBack(ws)) return;
-    if (which === 'custom')
-        sendTo(ws, {
+    sendTo(ws, {
+        type: 'ui:completedPins',
+        timestamp: wallClockMs(),
+        completedPins: host.store.completedPins,
+    });
+}
+
+/* A new note that wasn't kept is answered with its id and the page's own stamp of that save, not the
+ * whole list (about 1 MB at the bounds: 36 ms, #377), to a page that sent a stamp. A refused edit of a note the daemon holds is the exception: the screen shows the
+ * edit, so it needs the kept version back, and dropping the note would lose it. */
+function refusedNote(
+    host: WsHost,
+    ws: WebSocket,
+    msg: Extract<PinMessage, { type: 'pin:custom:upsert' }>,
+): void {
+    if (holdsBack(ws)) return;
+    const gameId = msg.gameId.trim();
+    const held = host.store.customPins[gameId]?.some(p => p.id === msg.pin.id) ?? false;
+    if (held)
+        return sendTo(ws, {
             type: 'ui:customPins',
             timestamp: wallClockMs(),
             customPins: host.store.customPins,
         });
-    else
-        sendTo(ws, {
-            type: 'ui:completedPins',
+    /* a page from before ui:pinRefused rejects it as an unknown type, and keeps the note: it is
+     * answered with the list, as it always was. A page that stamps its saves takes the id. */
+    if (msg.pin.savedAt === undefined)
+        return sendTo(ws, {
+            type: 'ui:customPins',
             timestamp: wallClockMs(),
-            completedPins: host.store.completedPins,
+            customPins: host.store.customPins,
         });
+    sendTo(ws, {
+        type: 'ui:pinRefused',
+        timestamp: wallClockMs(),
+        gameId,
+        pinId: msg.pin.id,
+        savedAt: msg.pin.savedAt,
+    });
 }
 
 /** Saves and shares new done marks; null means the request changed nothing. */
@@ -388,6 +433,7 @@ function commitCustomPins(host: WsHost, next: CustomPins | null): void {
  * since has its socket closed (PAIRING-14), so it holds for the socket's life. */
 export function handleWsConnection(host: WsHost, ws: WebSocket, asker: Asker): void {
     const { clients } = host;
+    if (asker.kind === 'pc') onThePc.add(ws);
     clients.add(ws);
     sendWelcomeToClient(host, ws);
     /* what a screen may do is fixed for its socket's life: a paired device or the PC may answer */
@@ -434,7 +480,7 @@ export function handleWsConnection(host: WsHost, ws: WebSocket, asker: Asker): v
         clients.delete(ws);
         host.consent?.close(screen);
         if (clients.size > 0) {
-            host.broadcast(heartbeat(host.live, countOpenClients(clients)));
+            host.broadcast(heartbeat(host));
         }
     });
 }

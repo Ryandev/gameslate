@@ -12,8 +12,8 @@ GameSlate is public, so data goes in three tiers:
 
 | Tier | Where | Licence | What |
 |---|---|---|---|
-| Engine | `gameslate` repo | MIT | Code only: daemon, sdk, UI. **No game data, no game code.** |
-| Plugin | each plugin repo (`gameslate-n64`, …) | MIT | The game's code, plus `plugin/registry/games/<id>/`: simplified data *we produced*: schematic SVG floorplans, pins, affines, our own hint prose, item names. |
+| Engine | `gameslate` repo | GPL-3.0-or-later with the plugin exception; `packages/sdk` MIT | Code only: daemon, sdk, UI. **No game data, no game code.** |
+| Plugin | each plugin repo (`gameslate-n64`, …) | its own (`LICENSE` in its repo) | The game's code, plus `plugin/registry/games/<id>/`: simplified data *we produced*: schematic SVG floorplans, pins, affines, our own hint prose, item names. |
 | Local | `~/.local/share/gameslate/local-assets/<id>/` on the player's PC | n/a (never leaves the LAN) | Anything extracted from the player's own files or from sources without a clear licence: renders, meshes, icons, textures, Ship of Harkinian randomizer notes. |
 
 ## Rules
@@ -57,6 +57,9 @@ GameSlate is public, so data goes in three tiers:
   limit, a health maximum or a cap a code doubles (Banjo-Kazooie's eggs 100/200, feathers 50/100)
   is a rule the player reads off the screen, not a copied asset. Copied assets (graphics, models,
   audio, text dumps) and the gameplay tables above stay local.
+- **Pad drawings are ours, or traced from a source whose licence allows it and that is credited (the N64's outline: `THIRD_PARTY_NOTICES.md`): no logo, no maker's name or colours.** The four PlayStation
+  shapes only label buttons, never decorate. Why: a pad's look and marks are its maker's (#537,
+  2026-12-25).
 - Registry data lives in the plugin repos, never in the engine, so a takedown of one game can't take
   down the engine. (The separate `gameslate-registry` repo was retired on 2026-12-05.)
 
@@ -83,19 +86,22 @@ EPUB or TXT file outside a short allowlist.
 
 ## Code from decomps and ports
 
-GameSlate and its plugins are MIT. Before porting code (a decoder, a parser) from a decomp or a
-port, read its licence:
+The app is GPL-3.0-or-later with a permission for plugins (`PLUGIN-EXCEPTION.md`), `packages/sdk`
+is MIT, and each plugin has its own licence. Core code outside `packages/sdk` is never copied into a
+plugin. Before porting code (a decoder, a parser) from a decomp or a port, read its licence:
 
 - **MIT, BSD, CC0:** port it, keep the notice in the repo's `THIRD_PARTY_NOTICES.md`, and give
   each derived file a `/*! Derived from <repo> (<licence>, <copyright>) */` header. esbuild keeps
   `/*!` comments in the bundle, which is the copy that's distributed. A WebAssembly module keeps no
   comments, so for code compiled into one (and every library linked into it) the notice that
   ships is the plugin repo's `THIRD_PARTY_NOTICES.md`, which the build copies.
-- **GPL or no licence:** don't port code, however the comments are worded. Its addresses, struct
+- **GPL or no licence:** don't port code, however the comments are worded. The app being GPL
+  doesn't change this: its plugin permission can't be given for someone else's code, and sdk code
+  goes into every plugin. Its addresses, struct
   layouts and constants are facts and may be used. For code, use a clean room: one agent writes a
   prose spec from the source (no code) and builds the routine as a black-box binary; a second
   agent that never opens the source implements from the spec and matches the binary on every
   real input. The build skill's "Read the decomp's licence" pitfall has the steps.
 
 Why: on 2026-12-05 the Doom 64 decompressor was ported step by step from GPL DOOM64-RE into the
-MIT gameslate-n64, and a review caught it only because the repo was about to go public.
+gameslate-n64 (MIT then), and a review caught it only because the repo was about to go public.

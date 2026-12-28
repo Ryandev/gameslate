@@ -25,6 +25,10 @@ execFileSync(
     [
         '-az',
         path.join(repoRoot, 'dist/gameslate.mjs'),
+        /* the developer tool `gameslate drive` (gs-game's headless, press and recipe flows): the
+         * gaming PC is the developer's test machine, so it gets the file no player build ships
+         * (PRINCIPLES-14, #337) */
+        path.join(repoRoot, 'dist/gameslate-drive.mjs'),
         /* names a crash's frames (docs/specs/reports.md, REPORTS-22) */
         path.join(repoRoot, 'dist/gameslate.mjs.map'),
         path.join(repoRoot, 'dist/quickjs.wasm'),

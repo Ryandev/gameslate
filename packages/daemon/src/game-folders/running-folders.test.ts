@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { guardNotNull, PluginManifestSchema, type PluginManifest } from '@gameslate/sdk';
 import { PluginControl } from '../plugins/control.js';
 import { FileGrants } from '../plugins/file-grants.js';
-import { PluginSettings } from '../plugins/settings.js';
 import { ConsentDesk } from '../attach/consent-desk.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { ReadingConsents } from '../attach/reading-consents.js';
@@ -999,7 +998,6 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
                 };
             },
             downloads: { fileFor: () => Promise.reject(new Error('none')) },
-            settings: new PluginSettings(path.join(home, 'settings')),
             blocks: new ReadingBlocks(path.join(home, 'settings'), () => {}),
             reading: () => ({ records: [], activeGame: null }),
             coreVersion: '2.0.0',
@@ -1126,7 +1124,7 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
             blocks: new ReadingBlocks(path.join(home, 'consents'), () => {}),
             plugins: () => mine().manifests(),
             pc: () => mine().pcFolders(),
-            exePathOf: () => null,
+            exePathOf: () => ({ kind: 'gone' }),
             log: () => {},
             say: () => {},
             readable: () => {},

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Bytes } from './bytes.js';
 import { guard, guardNotNull } from './guard.js';
+import { UnityNativeSchema } from './unity-place.js';
 
 /*
  * Asking for a Unity game's classes and fields by name (docs/specs/unity-mono.md). The query comes
@@ -89,6 +90,8 @@ export const MonoAnswerSchema = z.discriminatedUnion('kind', [
             }),
         ),
         objects: MonoObjectsSchema,
+        /** for `readUnityPlaces`; absent on cores before sdk 0.34.0 */
+        native: UnityNativeSchema.optional(),
     }),
     z.object({ kind: z.literal('waiting'), for: z.array(z.string()) }),
     z.object({ kind: z.literal('refused'), reason: z.string() }),

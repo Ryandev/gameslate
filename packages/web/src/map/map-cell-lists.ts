@@ -15,7 +15,11 @@ export function cellListsOf(pack: PackData | undefined, load: CollectibleLoad): 
     if (!pack || load.status !== 'ready') return [];
     return pack.catalogue.collectibles
         .filter(set => (load.bySet[set.id] ?? []).some(e => e.mapCell !== undefined))
-        .map(set => ({ id: set.id, title: set.title }));
+        .map(set => ({
+            id: set.id,
+            title: set.title,
+            ...(set.namesSafe === true ? { namesSafe: true } : {}),
+        }));
 }
 
 /** The cells to veil, left to find, and to edge dashed, not read (fail-loud.md, design rule 8). */
@@ -41,6 +45,7 @@ export function cellsLeftOn(o: {
         const rows = checklistRows({
             scope: o.scope,
             setId: list.id,
+            namesSafe: list.namesSafe,
             entries: load.bySet[list.id] ?? [],
             state,
             placeName: entryPlaceName(o.manifest),

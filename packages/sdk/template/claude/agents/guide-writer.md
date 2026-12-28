@@ -15,8 +15,10 @@ write to.
 
 1. **The master first.** Add to the git-ignored `private/<game>/master.md`: the part you were
    briefed on, as full prose, from the sources beside it in `private/<game>/sources/`. Read every
-   source that covers the part, then write from what they agree on, not from one source's
-   sentences: put the source away, then say it the way you'd tell a friend.
+   source that covers the part, note the facts they agree on, and put them away. Then write from
+   the game's own code where the repo has it, or from what the player sees and does on the way,
+   in the order that helps them. Last, set each passage beside its sources: the same facts in the
+   same order is a copy, though `overlap` finds nothing (five games, 2026-12-27).
 2. **Then the catalogue text**, cut from the master: a step's `title` and `text`, a Ref entry's
    `summary` and `notes`, a checklist entry's `name`. Follow the file's existing shape and
    helpers (`item(...)`, `chest(...)`) and its voice:
@@ -54,7 +56,8 @@ source file anywhere outside `private/`.
   the fact out of the text and list the disagreement in your report. Don't pick one.
 - **Order matters.** Say before or after only when a source states it, and check it against
   why the thing exists: Ruto's letter is what moves King Zora, so it comes *before* Jabu-Jabu
-  (a draft said after, 2026-12-09).
+  (a draft said after, 2026-12-09). List every "first", "next" and "only" under Facts to check.
+- **Directions start where the last step ended,** and a tip that needs an item says "if you have it".
 - **Don't invent from memory.** Every fact in your text comes from a source in
   `private/<game>/sources/` or from the brief. If you know something the sources don't say,
   put it in the report as a question; don't write it in.

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     checkAndCommit,
     parseArgs,
@@ -48,10 +48,16 @@ function laptop(answers: Record<string, { status: number; stdout?: string }> = {
         return { passed: true };
     };
     const logs: string[] = [];
+    const events: string[] = [];
     const deps: RemoteDeps = {
+        guard: runId => {
+            events.push(`guard ${runId}`);
+            return { done: () => void events.push('done') };
+        },
         ssh: args => {
             const line = `ssh ${args.join(' ')}`;
             calls.push(line);
+            if (args[0] === 'run') events.push('run');
             const defaults: Record<string, string> = {
                 prepare: 'ready\n',
                 result: JSON.stringify({ run: RUN, tree: TREE, status: 0 }),
@@ -79,7 +85,7 @@ function laptop(answers: Record<string, { status: number; stdout?: string }> = {
         log: line => void logs.push(line),
         fallback,
     };
-    return { calls, deps, local, logs };
+    return { calls, deps, events, local, logs };
 }
 
 const target = { paths: ['a.ts'], tree: TREE, head: HEAD };
@@ -96,6 +102,58 @@ describe('remoteCheck', () => {
             `ssh run x ${RUN} ${HEAD} ${COMMIT} ${TREE} ${Buffer.from('a.ts').toString('base64')}`,
             `ssh result ${RUN}`,
         ]);
+    });
+
+    it.each([
+        ['the check was stopped', { 'ssh run': { status: 143 } }],
+        ['the connection came back dead', { 'ssh run': { status: SSH_FAILED } }],
+    ])(
+        'REMOTE-27: says the PC heard nothing and to run it again, not a failing check, when %s after a lapsed lease',
+        (_, answers) => {
+            const { deps, local } = laptop({
+                ...answers,
+                'ssh result': {
+                    status: 0,
+                    stdout: JSON.stringify({ tree: TREE, status: 143, ended: 'lease' }),
+                },
+            });
+            const verdict = remoteCheck(deps)(target);
+            expect(verdict.passed).toBe(false);
+            const reason = verdict.passed === false ? verdict.reason : '';
+            expect(reason).toContain('heard nothing from this laptop for 90 s');
+            expect(reason).toContain('run it again');
+            expect(reason).toContain('nothing committed');
+            expect(reason).not.toContain('exit 143');
+            expect(local).toEqual([]);
+        },
+    );
+
+    it('REMOTE-29: says "stopped: no output" and to run it again, not a failing check, after a silence stop', () => {
+        const { deps, local } = laptop({
+            'ssh run': { status: 143 },
+            'ssh result': {
+                status: 0,
+                stdout: JSON.stringify({ tree: TREE, status: 143, ended: 'silence' }),
+            },
+        });
+        const verdict = remoteCheck(deps)(target);
+        expect(verdict.passed).toBe(false);
+        const reason = verdict.passed === false ? verdict.reason : '';
+        expect(reason).toContain('stopped: no output');
+        expect(reason).toContain('not a test failure');
+        expect(reason).toContain('run it again');
+        expect(reason).toContain('nothing committed');
+        expect(reason).not.toContain('exit 143');
+        expect(local).toEqual([]);
+    });
+
+    it('REMOTE-27: a failed run whose record says nothing of a lease reads as before', () => {
+        const { deps } = laptop({
+            'ssh run': { status: 143 },
+            'ssh result': { status: 0, stdout: JSON.stringify({ tree: TREE, status: 143 }) },
+        });
+        const verdict = remoteCheck(deps)(target);
+        expect(verdict.passed === false && verdict.reason).toContain('(exit 143)');
     });
 
     it.each([
@@ -189,6 +247,112 @@ describe('remoteCheck', () => {
     });
 });
 
+describe('stopping a run (REMOTE-17)', () => {
+    it.each([
+        ['passes', {}],
+        ['fails', { 'ssh run': { status: 1 } }],
+        ['loses the connection', { 'ssh run': { status: SSH_FAILED } }],
+    ])(
+        'REMOTE-17: the watchdog starts before the PC run and is told it is done when it %s',
+        (_, answers) => {
+            const { deps, events } = laptop(answers);
+            remoteCheck(deps)(target);
+            expect(events).toEqual([`guard ${RUN}`, 'run', 'done']);
+        },
+    );
+
+    it('REMOTE-17: is told done even when the run throws, so a finished run is never cancelled', () => {
+        const { deps, events } = laptop();
+        const throwing: RemoteDeps = {
+            ...deps,
+            ssh: (args, options) => {
+                if (args[0] === 'run') throw new Error('boom');
+                return deps.ssh(args, options);
+            },
+        };
+        expect(() => remoteCheck(throwing)(target)).toThrow('boom');
+        expect(events.at(-1)).toBe('done');
+    });
+
+    it('REMOTE-17: starts no watchdog when nothing is sent to the PC', () => {
+        const { deps, events } = laptop({ 'ssh prepare': { status: SSH_FAILED } });
+        remoteCheck(deps)(target);
+        expect(events).toEqual([]);
+    });
+
+    it('REMOTE-17: the real watchdog is its own detached process, given the PC and run, and told done once', () => {
+        const { calls, spawn, restore } = fakeStop();
+        try {
+            const check = remoteCheckFromEnv(() => ({ passed: false, reason: 'local' }), {
+                spawn: spawn.sync,
+                spawnWatch: spawn.watch,
+                envFile: '/home/user/none/.env.local',
+            });
+            expect(check(target)).toEqual({ passed: true });
+        } finally {
+            restore();
+        }
+        expect(calls.watch).toHaveLength(1);
+        const [watch] = calls.watch;
+        expect(watch?.options.detached).toBe(true);
+        expect(watch?.options.stdio?.[0]).toBe('pipe');
+        expect(watch?.args.slice(1)).toEqual([
+            'user@192.168.1.250',
+            'gameslate-runner/bin/gs-check',
+            calls.runId,
+        ]);
+        expect(calls.written).toEqual(['done\n']);
+    });
+});
+
+/* a machine whose watchdog is a fake child: what it was started with and what it was told */
+function fakeStop() {
+    const calls = {
+        watch: [] as Array<{
+            cmd: string;
+            args: readonly string[];
+            options: { detached?: boolean; stdio?: readonly unknown[] };
+        }>,
+        written: [] as string[],
+        runId: '',
+    };
+    const sync = (cmd: string, args: readonly string[]) => {
+        const line = [cmd, ...args].join(' ');
+        const out = (stdout: string) => ({ status: 0, stdout });
+        if (line.includes('--git-common-dir')) return out('/home/user/none/.git\n');
+        if (line.includes('get-url')) return out('git@github.com:Ryandev/gameslate-n64.git\n');
+        if (line.includes('--show-toplevel')) return out('/home/user/wt\n');
+        if (line.includes(' prepare ')) return out('ready\n');
+        if (cmd === 'git' && args[0] === 'commit-tree') return out(`${COMMIT}\n`);
+        if (line.includes(' result ')) return out(JSON.stringify({ tree: TREE, status: 0 }));
+        if (line.includes(' run ')) calls.runId = args[args.indexOf('run') + 2] ?? '';
+        return out('');
+    };
+    const watch = (
+        cmd: string,
+        args: readonly string[],
+        options: { detached?: boolean; stdio?: readonly unknown[] },
+    ) => {
+        calls.watch.push({ cmd, args, options });
+        return {
+            unref: () => undefined,
+            on: () => undefined,
+            stdin: {
+                unref: () => undefined,
+                on: () => undefined,
+                end: (text: string) => void calls.written.push(text),
+            },
+        };
+    };
+    const before = process.env.GAMESLATE_PC;
+    process.env.GAMESLATE_PC = 'user@192.168.1.250';
+    const restore = () => {
+        if (before === undefined) delete process.env.GAMESLATE_PC;
+        else process.env.GAMESLATE_PC = before;
+    };
+    return { calls, spawn: { sync, watch }, restore };
+}
+
 describe('remoteCheck before anything leaves', () => {
     it('REMOTE-04: sends nothing when an argument would reach the shell as more than a word', () => {
         const { calls, deps } = laptop({}, 'x;rm');
@@ -273,6 +437,7 @@ describe('remoteCheckFromEnv', () => {
         try {
             const check = remoteCheckFromEnv(() => ({ passed: false, reason: 'local' }), {
                 spawn,
+                spawnWatch: fakeStop().spawn.watch,
                 envFile: NO_FILE,
             });
             expect(check(target)).toEqual({ passed: true });
@@ -346,8 +511,14 @@ describe('the tree sent is the tree committed', () => {
         for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
     });
     /* a pre-commit hook sets GIT_DIR and friends to the outer repo: drop them all */
-    const outsideGit = (env: NodeJS.ProcessEnv) =>
-        Object.fromEntries(Object.entries(env).filter(([k]) => !k.startsWith('GIT_')));
+    const outsideGit = (env: NodeJS.ProcessEnv, keep: string[] = []) =>
+        Object.fromEntries(
+            Object.entries(env).filter(([k]) => !k.startsWith('GIT_') || keep.includes(k)),
+        );
+    /* the tools under test pass our own environment on (hook's GIT_* too): only the throwaway
+       index they set themselves (readCommitTree) is theirs to keep */
+    const ownIndex = (env: NodeJS.ProcessEnv = {}) =>
+        env.GIT_INDEX_FILE !== process.env.GIT_INDEX_FILE ? ['GIT_INDEX_FILE'] : [];
     const tmp = (name: string) => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), `gs-remote-${name}-`));
         dirs.push(dir);
@@ -374,7 +545,14 @@ describe('the tree sent is the tree committed', () => {
             };
         };
         const spawn = (cmd: string, args: readonly string[], options: SpawnSyncOptions) =>
-            spawnSync(cmd, args, { ...options, cwd: dir, env: { ...env, ...(options.env ?? {}) } });
+            spawnSync(cmd, args, {
+                ...options,
+                cwd: dir,
+                env: {
+                    ...env,
+                    ...outsideGit(options.env ?? {}, ownIndex(options.env ?? {})),
+                },
+            });
         git(['init', '-q', '-b', 'main']);
         git(['init', '-q', '--bare'], pc);
         const write = (file: string, text: string) => fs.writeFileSync(path.join(dir, file), text);
@@ -392,10 +570,11 @@ describe('the tree sent is the tree committed', () => {
         return { dir, pc, git, spawn };
     }
 
-    it('REMOTE-01: sends HEAD plus the named paths: not an untracked file, nor a staged one left unnamed', () => {
+    function sendsHeadPlusNamedPaths() {
         const { pc, git, spawn } = setup();
         const sent: string[] = [];
         const deps: RemoteDeps = {
+            guard: () => ({ done: () => {} }),
             ssh: args => {
                 if (args[0] === 'prepare') return { status: 0, why: 'exit 0', stdout: 'ready\n' };
                 const tree = git(['rev-parse', `${runRef(RUN)}^{tree}`], pc).stdout.trim();
@@ -450,5 +629,22 @@ describe('the tree sent is the tree committed', () => {
         /* the staged-but-unnamed file went as HEAD had it, not as staged */
         expect(git(['show', `${runRef(RUN)}:staged-unnamed.txt`], pc).stdout).toBe('old\n');
         expect(git(['show', `${runRef(RUN)}:named.txt`], pc).stdout).toBe('new\n');
+        return result;
+    }
+
+    it('REMOTE-01: sends HEAD plus the named paths: not an untracked file, nor a staged one left unnamed', () => {
+        expect(sendsHeadPlusNamedPaths()).toEqual({ committed: true });
+    });
+
+    it("REMOTE-01: the same when the hook's GIT_DIR, GIT_INDEX_FILE and GIT_WORK_TREE name another repo (a merge commit in a linked worktree)", () => {
+        const bogus = path.join(os.tmpdir(), 'gs-remote-no-such-repo');
+        vi.stubEnv('GIT_DIR', path.join(bogus, '.git'));
+        vi.stubEnv('GIT_INDEX_FILE', path.join(bogus, 'index'));
+        vi.stubEnv('GIT_WORK_TREE', bogus);
+        try {
+            expect(sendsHeadPlusNamedPaths()).toEqual({ committed: true });
+        } finally {
+            vi.unstubAllEnvs();
+        }
     });
 });

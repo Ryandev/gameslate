@@ -3,7 +3,7 @@
  * Offline UI check (`yarn ui:demo`, no PC): each game's `tools/demo-session.mjs` state in a
  * phone-sized headless browser, asserting on the structural UI (not live game data):
  *   - every game: tab bar fits at 360px, health/magic meters, zero page/console errors
- *   - Zelda: Ref accordion + songs, MM mask grid / OoT Quest Status, OoT side quests,
+ *   - Zelda: Ref's sections or pages + songs, MM mask grid / OoT Quest Status, OoT side quests,
  *     hiding Ref in Settings removes the tab
  *   - Doom: map from local assets (Freedoom fixture) with pins, level-stats strip, weapon grid,
  *     pack chat chips (a chip answers offline and the turn survives a reload)
@@ -18,6 +18,7 @@
  */
 
 import { launchWebkit } from './demo-webkit.mjs';
+import { closeRouted } from './close-routed.mjs';
 import { checkMapTilt, unmeasured } from './ui-check-tilt.mjs';
 import { checkDoomPinTags } from './ui-check-doom-pins.mjs';
 import { checkMapTools } from './ui-check-map-tools.mjs';
@@ -32,24 +33,27 @@ import {
     checkMapNotes,
     checkPinGroups,
     shownPinCount,
-    tapPin,
 } from './ui-check-gestures.mjs';
+import { checkPinPopover } from './ui-check-pin-card.mjs';
 import { checkLabelCollisions, checkPinAnchors, placeNamesUnreached } from './ui-check-pins.mjs';
 import { checkClockTicks, statusStripOnItems } from './ui-check-titles.mjs';
 import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
 import { demoPort, startDemo, stopDemo } from './demo-daemon.mjs';
 import { checkGameQuits } from './ui-check-no-game.mjs';
 import { checkScreens } from './ui-check-screens.mjs';
+import { standaloneFailures } from './ui-check-standalone.mjs';
 import { checkMapsBuild } from './ui-check-maps-build.mjs';
-import { checkSpecs } from './ui-check-specs.mjs';
+import { checkSpecs, specsMissed } from './ui-check-specs.mjs';
 import { checkChecklistMarks } from './ui-check-marks.mjs';
 import { checkEntryFacts, FACTS_REACHED } from './ui-check-facts.mjs';
 import { checkCredits } from './ui-check-credits.mjs';
 import { checkPluginFiles, pluginFilesUnreached } from './ui-check-plugin-files.mjs';
 import { checkAiUsageBars } from './ui-check-ai-usage.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
+import { mapPinchUnreached } from './ui-check-map-pinch.mjs';
+import { checkBusy } from './ui-check-busy.mjs';
 import { checkVitals } from './ui-check-vitals.mjs';
-import { openPanel, openSettings, panelTabs } from './ui-check-nav.mjs';
+import { openPanel, openSettingsPage, panelTabs } from './ui-check-nav.mjs';
 import { checkZeldaReference, countQuestStones } from './ui-check-ref.mjs';
 import { checkWindWaker } from './ui-check-wind-waker.mjs';
 import { showingEverything } from './demo-spoilers.mjs';
@@ -63,7 +67,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
 fs.mkdirSync(OUT_DIR, { recursive: true });
 const PORT = await demoPort();
-
 const failures = [];
 /* what ui-check-marks and ui-check-facts reached: the run fails on any no game offered */
 const REACHED = ['checklists', 'rowFacts', 'blankSlots', ...FACTS_REACHED];
@@ -148,8 +151,9 @@ async function checkGame(browser, game, demo) {
     /* THEME-02 holds on every game's pages, not only the Zelda ports' (it ran only in their
      * checks until 2026-12-10, and an empty objectives line on the gold went unseen) */
     await checkTheme(page, game, expect);
+    await checkBusy(page, game, expect);
     if (game in DEMO_LOCAL_ASSETS) {
-        await checkPinPopover(page, game);
+        await checkPinPopover(page, game, expect);
         await checkPinAnchors(page, game, expect);
         await checkMapNotes(page, game, expect);
         await checkMapGestures(page, game, expect);
@@ -163,52 +167,7 @@ async function checkGame(browser, game, demo) {
     await checkGameQuits(page, game, demo, expect);
 
     expect(game, errors.length === 0, `page errors: ${errors.join(' | ')}`);
-    await ctx.close();
-}
-
-/* Tapping a pin opens its card (hint, Mark as done, Ask AI, Dismiss); Dismiss closes it. */
-async function checkPinPopover(page, game) {
-    await openPanel(page, 'Map');
-    const pins = page.locator('.map-landmark');
-    await pins
-        .first()
-        .waitFor({ timeout: 5000 })
-        .catch(() => undefined);
-    if ((await pins.count()) === 0) return; // this demo map has no pins
-    let opened = false;
-    for (let i = 0; i < (await pins.count()) && !opened; i++) {
-        if (!(await tapPin(pins.nth(i)))) continue;
-        opened = await page
-            .locator('.spot-popover')
-            .waitFor({ timeout: 1000 })
-            .then(() => true)
-            .catch(() => false);
-    }
-    expect(game, opened, 'no map pin a player could tap opened its card');
-    if (!opened) return;
-    const card = page.locator('.spot-popover');
-    for (const label of ['Ask AI', 'Dismiss']) {
-        expect(
-            game,
-            (await card.locator('button', { hasText: label }).count()) > 0,
-            `pin card has no ${label}`,
-        );
-    }
-    const guided = card.locator('button', { hasText: 'Guided step' });
-    if (await guided.count()) {
-        await guided.click();
-        expect(
-            game,
-            (await card.locator('.spot-hint-copy.step2').count()) > 0,
-            'Guided step showed nothing',
-        );
-    }
-    await card.locator('button', { hasText: 'Dismiss' }).click();
-    expect(
-        game,
-        (await page.locator('.spot-popover').count()) === 0,
-        'Dismiss left the pin card open',
-    );
+    await closeRouted(ctx);
 }
 
 /* Routes follow walkable ground (the extracted navigation graph), not a straight line through
@@ -362,12 +321,13 @@ async function checkZeldaInventory(page, game) {
     // Inventory subscreen
     await openPanel(page, 'Inventory');
     await page.waitForTimeout(300);
-    const slots = await page.locator('.mm-mask-slot').count();
-    if (game === '2ship2harkinian')
-        expect(game, slots === 28, `expected 24 mask + 4 remains slots, got ${slots}`);
-    else {
+    const inv = t => page.locator(`div:has(> .sec-kicker:has-text('${t}')) .mm-mask-slot`);
+    if (game === '2ship2harkinian') {
+        /* by grid: Items and Equipment are slot grids too since 0.8.30 */
+        const got = `${await inv('Masks').count()}+${await inv('Boss Remains').count()}`;
+        expect(game, got === '24+4', `expected 24 mask + 4 remains slots, got ${got}`);
+    } else {
         /* on Inventory's own grids, or (packs from 0.5.2) on Quest's slot sections */
-        const inv = t => page.locator(`div:has(> .sec-kicker:has-text('${t}')) .mm-mask-slot`);
         let got = `${await inv('Spiritual Stones').count()}+${await inv('Medallions').count()}`;
         if (got === '0+0') got = await countQuestStones(page);
         expect(game, got === '3+6', `expected 3 stone + 6 medallion slots, got ${got}`);
@@ -420,7 +380,7 @@ async function checkZeldaPanels(page, game) {
     await checkZeldaSideQuests(page, game);
     await checkZeldaReference(page, game, expect, OUT_DIR);
     /* every page is always on: Settings has no switches for them (2026-12-09) */
-    await openSettings(page, 'Connection');
+    await openSettingsPage(page, 'connection');
     expect(
         game,
         (await page.locator('.panel-toggle-row').count()) === 0,
@@ -469,9 +429,12 @@ try {
 
 const only = process.env.GAMESLATE_DEMO_GAMES;
 failures.push(...unmeasured(), ...counterRowUnreached(only), ...placeNamesUnreached(only));
-failures.push(...pluginFilesUnreached(only), ...partnersUnreached(only));
+failures.push(...pluginFilesUnreached(only), ...partnersUnreached(only), ...specsMissed(only));
+failures.push(...mapPinchUnreached(only));
 if (!process.env.GAMESLATE_DEMO_GAMES)
     for (const [what, n] of Object.entries(marksReached))
         if (n === 0) failures.push(`ui-check-marks reached no ${what} in any demo game`);
+/* the scripts that measure the built stylesheet on markup of their own (DEMO-58); not with a game subset */
+failures.push(...standaloneFailures());
 
 endDemo({ root: ROOT, outDir: OUT_DIR, failures, onlyGames: process.env.GAMESLATE_DEMO_GAMES });
