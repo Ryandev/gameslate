@@ -138,6 +138,8 @@ export class RunningFolders {
     private readonly salt = crypto.randomUUID();
     private readonly loggedRefusals = new Set<string>();
     private readonly found = new Map<string, Found>();
+    /* counts each time what was found for a game is set or dropped (stamp()) */
+    private foundChanges = 0;
     /* the notes last logged for each game: asked again at every refresh, said when they change */
     private readonly noted = new Map<string, string>();
 
@@ -165,6 +167,14 @@ export class RunningFolders {
         if (line !== this.logged) this.log(line);
         this.logged = line;
         return loaded;
+    }
+
+    /** The record as it is now with how often what was found changed: the same text, the same
+     * folders offered (SETTINGS-643). Read from the file, so a change made by any means shows. */
+    stamp(): string {
+        const r = this.read();
+        const held = r.kind === 'ok' ? JSON.stringify(r.file) : r.reason;
+        return `${this.foundChanges}|${held}`;
     }
 
     /** Why nothing is offered from the record, or null (GAMEDIR-11). */
@@ -267,9 +277,12 @@ export class RunningFolders {
     private keep(gameId: string, candidates: Candidate[]): void {
         const key = (list: Candidate[]) => list.map(c => `${c.source}:${c.folder}`).join('\0');
         const old = this.found.get(gameId);
-        if (candidates.length === 0) this.found.delete(gameId);
-        else if (old === undefined || key(old.candidates) !== key(candidates))
+        if (candidates.length === 0) {
+            if (this.found.delete(gameId)) this.foundChanges += 1;
+        } else if (old === undefined || key(old.candidates) !== key(candidates)) {
             this.found.set(gameId, { seed: crypto.randomUUID(), candidates });
+            this.foundChanges += 1;
+        }
     }
 
     /** A PC game on Windows was allowed to be read (GAMEDIR-40): the folder of the file the daemon
@@ -282,7 +295,7 @@ export class RunningFolders {
 
     /** The game stopped: what its run found is no longer offered (GAMEDIR-02). */
     gone(gameId: string): void {
-        this.found.delete(gameId);
+        if (this.found.delete(gameId)) this.foundChanges += 1;
     }
 
     /** The first folder the PC found for the game that is still one to offer: judged again now,

@@ -2234,6 +2234,19 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
   flight has come, not beside it. _(#919)_
 - **SETTINGS-641** That holds with the page's own clock: nothing in the page passes it a
   timer, and a slow answer that outlasts several polling periods still counts one request. _(#919)_
+- **SETTINGS-642** The PC does not look at the disk again for every request of the list. A game's
+  folder checks (which folders are offered or refused, the folder found for a running game, the
+  folders a build could read) are kept for 2 seconds: 50 requests in that time look at the folders
+  once, not 50 times. What the list says of a build's progress (`job`) is never read from them. The
+  Permissions page's list and every decision whether a game may be read or built are not kept: they
+  look each time. _(#919)_
+- **SETTINGS-643** What is kept never outlives a change to it. A folder the player agreed to or
+  forgot, a game's remembered folders, and plugins installed, updated, rolled back or removed show
+  in the very next request, with nothing to wait for. _(#919)_
+- **SETTINGS-644** Blocks are never part of what is kept. A game or folder blocked or allowed shows
+  in the very next list, and a blocked folder is never the one a build would use, whatever was kept
+  before; the list makes that answer with no look at the disk of its own. _(#919, PRINCIPLES "We
+  ask first")_
 - **SETTINGS-645** A control that is saving an answer (Block reading, Allow, a switch on a game's
   permissions) says "Saving…" and cannot be pressed again until the PC has answered; when it
   fails, the PC's reason is shown as before and the control is pressable again. _(#919)_

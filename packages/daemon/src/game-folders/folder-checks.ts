@@ -1,0 +1,137 @@
+import { monotonicMs } from '@gameslate/sources';
+import type { PluginManifest } from '@gameslate/sdk';
+import { gameFolderChoices, inputLocationFor, type Owner } from './agreed-folders.js';
+import type { PcGameFolders } from './game-folders.js';
+import { readableInputs } from './input-folders.js';
+
+/*
+ * What looking at a game's folders on the disk found, kept for a short while
+ * (docs/specs/settings.md, SETTINGS-642 to 644). A PC that is building maps is asked for its
+ * plugins by every open page, and each answer looked at every game's folders again, on the one
+ * thread that also answers the health check.
+ *
+ * Only what the disk says is kept. Whether the player blocked a game or a folder is read when
+ * each answer is made, so a block (or an allow) shows at once and a blocked folder is never
+ * the one a build would use (PRINCIPLES, "We ask first").
+ */
+
+type Game = PluginManifest['games'][number];
+
+/** How long what the disk said is kept: a page asks about once a second while a build runs, so
+ * the folders are looked at about every other time; a file the player puts in a folder shows in
+ * a build's offer within this. */
+export const FOLDER_CHECKS_LIFETIME_MS = 2000;
+
+/** What the disk says about one game's folders, as a person at a given device is told. */
+export interface FolderChecked {
+    choices: ReturnType<typeof gameFolderChoices>;
+    /** the offered folders a build could read all the maps from, as the disk holds them, in the
+     * order they are offered; the ones the player blocked are not taken out here */
+    buildable: string[];
+}
+
+/** One look at a game's folders. A folder the player agreed to is named by an id the manifest
+ * doesn't have (GAMEDIR-08); one that builds only some of the maps builds none of the rest and
+ * would record the game as built (MAP-88). */
+export function lookAtFolders(game: Game, pc: PcGameFolders, owner: Owner): FolderChecked {
+    const choices = gameFolderChoices(game, pc, owner);
+    const buildable = choices.sources.flatMap(s => {
+        const location = inputLocationFor(game, s.folder, pc);
+        if (!location || location.partial === true) return [];
+        const readable = readableInputs(s.folder, location, pc);
+        return typeof readable !== 'string' && readable.inputs.length > 0 ? [s.folder] : [];
+    });
+    return { choices, buildable };
+}
+
+/** What the folder checks of one request ask: kept or looked at. */
+export interface FolderChecksAt {
+    of(game: Game, owner: Owner): FolderChecked;
+}
+
+/** Looks every time: for a caller whose answer must be what the disk holds now (a build's start). */
+export const lookEveryTime = (pc: PcGameFolders): FolderChecksAt => ({
+    of: (game, owner) => lookAtFolders(game, pc, owner),
+});
+
+/* The PC's folders with where a link leads kept for as long as they are: the list names a folder
+ * by it for every block (`resolvedFolder`), which followed each link on the disk every time.
+ * Only the list uses these roots; what decides whether a game is read (the gate, the consent
+ * prompt, a build's start) asks the PC afresh. A link that fails is kept failing too. */
+function followedOnce(pc: PcGameFolders): PcGameFolders {
+    const followed = new Map<string, { real: string } | { failed: unknown }>();
+    const realFolder = (folder: string): string => {
+        let held = followed.get(folder);
+        if (held === undefined) {
+            try {
+                held = { real: pc.host.realFolder(folder) };
+            } catch (e) {
+                /* Reported: kept as the failure and thrown again to whoever asks, as the host would */
+                held = { failed: e };
+            }
+            followed.set(folder, held);
+        }
+        if ('failed' in held) throw held.failed;
+        return held.real;
+    };
+    return { ...pc, host: { ...pc.host, realFolder } };
+}
+
+interface Kept {
+    at: number;
+    stamp: string;
+    value: FolderChecked;
+}
+
+/**
+ * The kept folder checks of a daemon. A check is kept for `lifetimeMs`, and only while nothing
+ * that could change it has: the agreed-folders record or what was found for a game (its stamp),
+ * the PC's own word on where the player's files are, and every call of `invalidate` (a plugin
+ * installed, updated or removed, a build started or ended).
+ */
+export class FolderChecks {
+    private generation = 0;
+    private readonly kept = new Map<string, Kept>();
+    private roots: { at: number; generation: number; pc: PcGameFolders } | null = null;
+
+    constructor(
+        private readonly now: () => number = monotonicMs,
+        private readonly lifetimeMs: number = FOLDER_CHECKS_LIFETIME_MS,
+    ) {}
+
+    /** Forgets everything kept: the next request looks again. */
+    invalidate(): void {
+        this.generation += 1;
+        this.kept.clear();
+        this.roots = null;
+    }
+
+    /** The PC's folders (where the games are, what is never read), made by `make` no more often
+     * than the lifetime allows. */
+    pc(make: () => PcGameFolders): PcGameFolders {
+        const now = this.now();
+        const held = this.roots;
+        if (held && held.generation === this.generation && now - held.at < this.lifetimeMs)
+            return held.pc;
+        const pc = followedOnce(make());
+        this.roots = { at: now, generation: this.generation, pc };
+        return pc;
+    }
+
+    /** The checks for one request, which judges the kept ones by `pc` as it is now. */
+    at(pc: PcGameFolders): FolderChecksAt {
+        const stamp = `${this.generation}|${pc.buildFoldersProblem ?? ''}|${pc.running?.stamp() ?? ''}`;
+        return {
+            of: (game, owner) => {
+                const key = `${owner.pluginId}\n${game.id}\n${owner.paired}`;
+                const now = this.now();
+                const held = this.kept.get(key);
+                if (held && held.stamp === stamp && now - held.at < this.lifetimeMs)
+                    return held.value;
+                const value = lookAtFolders(game, pc, owner);
+                this.kept.set(key, { at: now, stamp, value });
+                return value;
+            },
+        };
+    }
+}
