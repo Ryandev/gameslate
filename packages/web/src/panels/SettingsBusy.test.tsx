@@ -31,6 +31,7 @@ function props(running: JobStatus | null, mayChange = true): SettingsPageProps {
         gameTitle: 'Doom',
         connectedClients: 1,
         stayAwakeOn: false,
+        stayAwakeHeld: false,
         onToggleStayAwake: () => undefined,
         llmSettings: settingsForKind('anthropic', 'pc.local'),
         onChangeLlmSettings: () => undefined,
