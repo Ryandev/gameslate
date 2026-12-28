@@ -2402,3 +2402,11 @@ blocks are on the game's permissions page, the build is on the game's page under
   whether this file is in your game folders." It is never the plain "outside your game folders"
   sentence of SETTINGS-623, since nothing was found to be outside, and the hidden-folder test
   can't run (SETTINGS-104, SETTINGS-368: what can't be decided is never taken to be fine).
+
+- **SETTINGS-663** The list an update's question gives ("now wants to read:") names each build as
+  the first-time question does (SETTINGS-621): by its version when the plugin gives one, by its
+  name only when it gives none, so a Windows program isn't listed as "build soh.exe" (#920). The
+  daemon sends each listed build's version beside its name.
+- **SETTINGS-664** "Reading now" names the matched build by its version when the plugin gives one,
+  and by its name only when it gives none; the program's own file name is already in the line
+  (#920).

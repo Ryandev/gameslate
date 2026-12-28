@@ -223,6 +223,23 @@ describe('the first-time read dialog', () => {
         expect(items.map(li => li.querySelector('strong') !== null)).toEqual([true, false]);
     });
 
+    it('SETTINGS-663: an update lists a build by its version when the plugin gives one, by its name when it gives none', () => {
+        const p = prompt({
+            kind: 'update',
+            plugin: { id: 'soh', name: 'Ship of Harkinian', version: '0.8.0' },
+            program: { name: null, pid: null },
+            file: null,
+            build: null,
+            builds: [
+                { id: 'a', name: 'soh.exe', version: '9.3.3', isNew: true },
+                { id: 'b', name: 'soh.elf', isNew: false },
+            ],
+        });
+        const d = render(<ConsentDialog prompt={p} onAnswer={noAnswer} />);
+        const items = [...d.container.querySelectorAll('li')].map(li => li.textContent);
+        expect(items).toEqual(['build 9.3.3', 'build soh.elf']);
+    });
+
     it('SETTINGS-112: an update lists everything the plugin wants, the new in bold, and asks again', () => {
         const p = prompt({
             kind: 'update',
