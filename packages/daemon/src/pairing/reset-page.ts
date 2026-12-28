@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type http from 'node:http';
 import { LANDING_COLOURS } from '../tls/landing-page.js';
 import { FACTORY_RESET_DONE, FACTORY_RESET_QUESTION } from './factory-reset-words.js';
+import { PRODUCT_NAME } from '../brand.js';
 
 /*
  * The gaming PC's Factory reset page (docs/specs/pairing.md, PAIRING-19, 62; the shortcut keeps
@@ -23,10 +24,9 @@ export const RESET_WORDS = {
         'No device is paired, there is no main device and no pairing code is waiting: there is nothing to reset.',
     kept: 'Nothing changed.',
     removed: FACTORY_RESET_DONE,
-    failed: "GameSlate couldn't be reset. Nothing changed. Try again, or run `gameslate pairing reset` over SSH.",
+    failed: `${PRODUCT_NAME} couldn't be reset. Nothing changed. Try again, or run \`gameslate pairing reset\` over SSH.`,
     /* the request may have reached the PC before the connection dropped */
-    unanswered:
-        "GameSlate didn't answer, so this page can't tell whether it was reset: open it again to see what GameSlate holds.",
+    unanswered: `${PRODUCT_NAME} didn't answer, so this page can't tell whether it was reset: open it again to see what ${PRODUCT_NAME} holds.`,
     close: 'To close this, press the Steam button and choose Exit Game.',
 } as const;
 
@@ -201,18 +201,18 @@ export function resetPage(held: Held, printed: string): string {
 </div>
 <p id="said" role="status"></p>
 <p id="opened" hidden>${escapeHtml(printed)}</p>
-<p id="home" hidden><a href="/">Open GameSlate here</a></p>`;
+<p id="home" hidden><a href="/">Open ${PRODUCT_NAME} here</a></p>`;
     return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Factory reset GameSlate</title>
+<title>Factory reset ${PRODUCT_NAME}</title>
 <style>${STYLE}</style>
 </head>
 <body>
 <main>
-<h1>Factory reset GameSlate</h1>
+<h1>Factory reset ${PRODUCT_NAME}</h1>
 ${body}
 </main>
 <script>${SCRIPT}</script>

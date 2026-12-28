@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { PRODUCT_NAME as DAEMON_NAME } from '../packages/daemon/src/brand.js';
 import { PRODUCT_NAME as WEB_NAME } from '../packages/web/src/brand.js';
 
 /*
@@ -19,6 +20,14 @@ export const NAMED_PLACES = [
     'packages/web/src/panels/AboutSection.tsx',
     'packages/web/src/panels/SettingsPage.tsx',
     'packages/web/src/hooks/useLocationInfo.ts',
+    'packages/daemon/src/tray/menu.ts',
+    'packages/daemon/src/tray/tray.ts',
+    'packages/daemon/src/tray/window.ts',
+    'packages/daemon/src/tls/landing-page.ts',
+    'packages/daemon/src/tls/landing-routes.ts',
+    'packages/daemon/src/tls/certificate-store.ts',
+    'packages/daemon/src/pairing/reset-page.ts',
+    'packages/daemon/src/cli/announce.ts',
 ];
 
 /**
@@ -55,6 +64,10 @@ describe('the display name', () => {
             .parse(JSON.parse(read('packages/web/public/manifest.webmanifest')));
         expect(manifest.short_name).toBe(WEB_NAME);
         expect(manifest.name.startsWith(WEB_NAME)).toBe(true);
+    });
+
+    it('BRAND-02: the daemon says the same name as the web app', () => {
+        expect(DAEMON_NAME).toBe(WEB_NAME);
     });
 
     it('BRAND-04: the guard sees a hard-coded name and passes the allowed spellings', () => {
