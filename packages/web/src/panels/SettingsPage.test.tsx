@@ -1311,6 +1311,35 @@ describe('SettingsPage', () => {
         expect(mine?.lastElementChild?.classList.contains('switch')).toBe(true);
     });
 
+    it('SETTINGS-557: the row’s icon is the mock-up’s sun: a disc with eight rays', () => {
+        const svg = awakeRow(settings())?.querySelector('.settings-row-icon svg');
+        expect(svg?.querySelectorAll('circle')).toHaveLength(1);
+        const rays = svg?.querySelector('path')?.getAttribute('d')?.match(/M/g) ?? [];
+        expect(rays).toHaveLength(8);
+    });
+
+    it('SETTINGS-558: the refusal is under the label, in the row’s own box, with the row’s inset', () => {
+        const r = settings({ stayAwakeOn: true, stayAwakeHeld: false });
+        const item = awakeRow(r)?.closest('li');
+        const note = item?.querySelector('.settings-row-note');
+        expect(note?.textContent).toContain("The browser isn't letting this screen stay awake.");
+        /* after the row inside the same item, so under it and in its box */
+        expect(note?.previousElementSibling).toBe(awakeRow(r));
+        /* the switch's name stays its label alone */
+        expect(awakeRow(r)?.textContent).not.toContain("isn't letting");
+    });
+
+    it('SETTINGS-559: #settings/screen typed while Settings is open shows the front page and corrects the address', async () => {
+        const r = settings();
+        await act(async () => {
+            window.location.hash = '#settings/screen';
+            await new Promise(done => setTimeout(done, 0));
+        });
+        expect(shown(r)).toBeNull();
+        expect(window.location.hash).toBe('#settings');
+        expect(awakeRow(r)).toBeDefined();
+    });
+
     it('SETTINGS-554: the page This screen is gone: its old address opens the front page', async () => {
         window.location.hash = '#settings/screen';
         const r = settings();

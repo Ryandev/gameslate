@@ -173,6 +173,12 @@
 /* the switch row on the front page (SETTINGS-553) is a row like its neighbours: the same height,
  * padding, gap and text size, the green switch at its end; what the option row sets for a card
  * and a popover (13 px, no side padding, a top rule) does not apply here */
+.settings-row-note {
+    margin: 0;
+    padding: 0 16px 8px;
+    color: var(--muted);
+    font-size: 15px;
+}
 .settings-list .opt-row-btn.settings-row {
     min-height: 56px;
     padding: 8px 16px;

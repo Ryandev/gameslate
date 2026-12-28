@@ -2098,3 +2098,11 @@ Settings' busy row goes to the game (#842, #865).
 - **SETTINGS-556** Where the browser lets no lock be held (no wake lock, or plain http) and the
   choice is on, the row says so in the words of SETTINGS-363, on the front page; held, or off, it says
   nothing.
+
+- **SETTINGS-557** The row's icon is the approved mock-up's sun (a disc with eight rays), not a
+  monitor.
+- **SETTINGS-558** Where no lock can be held, the refusal (SETTINGS-363) is under the label, in the
+  row's own box, with the row's inset: 16 px from each side and 8 px above the bottom. The switch's
+  own name stays its label alone.
+- **SETTINGS-559** An address that names no page (`#settings/screen`, typed while Settings is open)
+  shows the front page and is corrected in the address bar too, as at the start (SETTINGS-158).

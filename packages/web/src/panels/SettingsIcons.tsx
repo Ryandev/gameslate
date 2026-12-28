@@ -2,7 +2,10 @@ import type { ReactNode } from 'react';
 import type { SettingsPageId } from '../settings/settings-route.js';
 
 /* The line icons of Settings' list (SETTINGS-169): one per page, drawn in the text's colour. */
-const PATHS: Record<SettingsPageId | 'awake' | 'uninstall' | 'phone' | 'chevron' | 'close', ReactNode> = {
+const PATHS: Record<
+    SettingsPageId | 'awake' | 'uninstall' | 'phone' | 'chevron' | 'close',
+    ReactNode
+> = {
     needs: <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" />,
     connection: (
         <path d="M2 9a14 14 0 0 1 20 0M5 13a9 9 0 0 1 14 0M8.5 16.5a4 4 0 0 1 7 0M12 20h.01" />
@@ -13,7 +16,13 @@ const PATHS: Record<SettingsPageId | 'awake' | 'uninstall' | 'phone' | 'chevron'
     plugins: <path d="M12 3 4 7v10l8 4 8-4V7zM4 7l8 4 8-4M12 11v10" />,
     permissions: <path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6zM9 12l2 2 4-4" />,
     share: <path d="M12 3v12M7 8l5-5 5 5M5 13v6h14v-6" />,
-    awake: <path d="M3 5h18v11H3zM8 20h8M12 16v4" />,
+    /* the sun of the approved mock-up: a disc with eight rays */
+    awake: (
+        <>
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+        </>
+    ),
     spoilers: (
         <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6" />
     ),

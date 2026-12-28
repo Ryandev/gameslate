@@ -157,7 +157,7 @@ function AwakeRow(props: { on: boolean; held: boolean; onToggle: () => void }) {
                 onToggle={props.onToggle}
                 icon={<SettingsIcon name="awake" />}
             />
-            {props.on && !props.held && <p className="qr-help">{STAY_AWAKE_REFUSED}</p>}
+            {props.on && !props.held && <p className="settings-row-note">{STAY_AWAKE_REFUSED}</p>}
         </li>
     );
 }
