@@ -63,6 +63,11 @@ export function mayChangeOf(view: PairingView | undefined): boolean | undefined 
     return view === undefined ? undefined : view.asker !== 'unpaired';
 }
 
+/** What a reset says when the PC's answer never arrived (the connection dropped): not that it
+ * didn't reset, for it may have (SETTINGS-587). */
+export const RESET_NO_ANSWER =
+    "The PC didn't answer, so it may have reset. Reload this page to see.";
+
 const reasonOf = async (res: Response): Promise<string> => {
     const body: unknown = await res.json().catch(() => null);
     if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string')
@@ -188,7 +193,9 @@ export function usePairing(connStatus: ConnStatus, paired: number, polls = true)
                 .then(
                     () => null,
                     (e: unknown) => {
-                        fail(e);
+                        /* fetch rejects with a TypeError when no answer came back at all */
+                        fail(e instanceof TypeError ? new Error(RESET_NO_ANSWER) : e);
+                        if (e instanceof TypeError) return RESET_NO_ANSWER;
                         return e instanceof Error ? e.message : String(e);
                     },
                 ),

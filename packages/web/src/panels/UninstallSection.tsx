@@ -30,7 +30,9 @@ export const ASK_TIMEOUT_MS = 5000;
  * PC isn't a stop */
 const SILENT_ASKS = 2;
 
-export const UNREAD = "The PC's uninstall details couldn't be read.";
+/* a page opened before GameSlate was updated can fail to read what the new one says: a reload cures it */
+export const UNREAD =
+    "The PC's uninstall details couldn't be read. Reload this page: it may be older than GameSlate.";
 const ELSEWHERE =
     'Uninstall GameSlate on the PC itself: open GameSlate from its tray icon, then Settings → Danger zone → Uninstall GameSlate.';
 const NOT_HERE = "Uninstalling from this page isn't offered on this computer yet.";

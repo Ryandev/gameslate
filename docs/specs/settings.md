@@ -2172,3 +2172,12 @@ Settings' busy row goes to the game (#842, #865).
   positions at 360 and 390 px: side by side with the action to the right of Cancel on one row, the
   same height, the right edge on the popup's, and stacked with a label too long for one row. It
   needs a browser: written on a machine with none, its first run is the Thinkpad's.
+- **SETTINGS-587** A Factory reset under way keeps its popup's action disabled, saying "Resetting…",
+  until the PC answers, so two presses never send two resets. A reset whose answer is lost (the
+  connection dropped, "Failed to fetch") doesn't say "The PC didn't reset": it says the PC didn't
+  answer and may have reset, and to reload this page to see, as Uninstall's lost answer isn't taken
+  for a refusal.
+- **SETTINGS-588** The page reads the PC's answer about uninstalling (`GET /api/uninstall`) leniently:
+  a key it doesn't know is ignored, so a page opened before GameSlate was updated still shows
+  Uninstall; and when the answer can't be read at all, the page says so and suggests reloading it.
+  The choice the page sends (`POST /api/uninstall`) is still read strictly by the PC.

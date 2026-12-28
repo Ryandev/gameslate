@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PairingView } from '@gameslate/sdk';
 import { renderHook } from '../testing/renderHook.js';
 import type { ConnStatus } from '../session/liveMessages.js';
-import { mayChangeOf, usePairing } from './usePairing.js';
+import { mayChangeOf, RESET_NO_ANSWER, usePairing } from './usePairing.js';
 
 const CODE = {
     id: 'c1',
@@ -187,6 +187,23 @@ describe('usePairing', () => {
             said = await h.result.current.reset();
         });
         expect(said).toBeNull();
+        h.unmount();
+    });
+
+    it('SETTINGS-587: reset says the PC gave no answer, in words, when the connection was lost', async () => {
+        stubPc(() => pcWith([]));
+        const h = renderHook(() => usePairing('live', 0));
+        await settle();
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
+        );
+        let said: string | null = null;
+        await act(async () => {
+            said = await h.result.current.reset();
+        });
+        expect(said).toBe(RESET_NO_ANSWER);
+        expect(said).not.toContain('Failed to fetch');
         h.unmount();
     });
 

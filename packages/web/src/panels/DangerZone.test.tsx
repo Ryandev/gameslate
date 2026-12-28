@@ -2,6 +2,7 @@ import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { pairingApi } from '../testing/pairing.js';
 import { render } from '../testing/render.js';
+import { RESET_NO_ANSWER } from '../hooks/usePairing.js';
 import { DangerZone } from './DangerZone.js';
 
 /* Settings → Danger zone → Factory reset (docs/specs/settings.md, SETTINGS-422, SETTINGS-432) */
@@ -52,5 +53,48 @@ describe('DangerZone', () => {
         expect(s.container.querySelector('[role="dialog"]')).toBeNull();
         s.click(s.button('Factory reset'));
         expect(s.container.textContent).not.toContain('HTTP 500');
+    });
+
+    const confirmOf = (s: ReturnType<typeof render>) =>
+        [...s.container.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+            b => b.textContent === 'Factory reset' || b.textContent === 'Resetting…',
+        ) as HTMLButtonElement;
+
+    it('SETTINGS-587: a reset under way disables its button and says so, so a second press sends nothing', async () => {
+        let answer: (failure: string | null) => void = () => undefined;
+        const reset = vi.fn<() => Promise<string | null>>(
+            () =>
+                new Promise(resolve => {
+                    answer = resolve;
+                }),
+        );
+        const s = render(<DangerZone pairing={pairingApi({ reset })} />);
+        s.click(s.button('Factory reset'));
+        s.click(confirmOf(s));
+        await settle();
+        expect(confirmOf(s).textContent).toBe('Resetting…');
+        expect(confirmOf(s).disabled).toBe(true);
+        s.click(confirmOf(s));
+        await settle();
+        expect(reset).toHaveBeenCalledOnce();
+        /* refused: the button is back, with the reason, for another go */
+        answer('HTTP 500');
+        await settle();
+        expect(confirmOf(s).textContent).toBe('Factory reset');
+        expect(confirmOf(s).disabled).toBe(false);
+        expect(s.container.textContent).toContain("The PC didn't reset: HTTP 500.");
+    });
+
+    it('SETTINGS-587: a lost answer says the PC may have reset, not that it didn’t', async () => {
+        const reset = vi.fn<() => Promise<string | null>>().mockResolvedValue(RESET_NO_ANSWER);
+        const s = render(<DangerZone pairing={pairingApi({ reset })} />);
+        s.click(s.button('Factory reset'));
+        s.click(confirmOf(s));
+        await settle();
+        const alert = s.container.querySelector('[role="alert"]')?.textContent ?? '';
+        expect(alert).toContain("didn't answer");
+        expect(alert).toContain('may have reset');
+        expect(alert).not.toContain("didn't reset");
+        expect(alert).not.toContain('Failed to fetch');
     });
 });

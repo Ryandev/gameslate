@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { managesDevices, type PairingApi } from '../hooks/usePairing.js';
+import { managesDevices, RESET_NO_ANSWER, type PairingApi } from '../hooks/usePairing.js';
 import { DangerRow } from './DangerRow.js';
 import { SettingsPopup } from './SettingsPopup.js';
 import { UninstallSection } from './UninstallSection.js';
@@ -18,6 +18,8 @@ export const FACTORY_STAYS =
 function FactoryResetRow(props: { onReset: () => Promise<string | null> }) {
     const [asking, setAsking] = useState(false);
     const [reason, setReason] = useState<string | null>(null);
+    /* a reset under way: its button waits for the answer, so two presses are never two resets */
+    const [resetting, setResetting] = useState(false);
     const close = () => {
         setAsking(false);
         setReason(null);
@@ -30,14 +32,23 @@ function FactoryResetRow(props: { onReset: () => Promise<string | null> }) {
                     title="Factory reset GameSlate?"
                     goes={FACTORY_GOES}
                     stays={FACTORY_STAYS}
-                    confirm="Factory reset"
+                    confirm={resetting ? 'Resetting…' : 'Factory reset'}
+                    busy={resetting}
                     kind="danger"
                     onCancel={close}
                     onConfirm={() => {
+                        setResetting(true);
+                        setReason(null);
                         /* nothing to await: the answer is shown here, as the reason or the close */
                         void props.onReset().then(failure => {
+                            setResetting(false);
                             if (failure === null) close();
-                            else setReason(`The PC didn't reset: ${failure}.`);
+                            else
+                                setReason(
+                                    failure === RESET_NO_ANSWER
+                                        ? failure
+                                        : `The PC didn't reset: ${failure}.`,
+                                );
                         });
                     }}
                     extra={
