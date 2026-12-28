@@ -666,6 +666,36 @@ describe('the old plugin-wide switches, once their plugin loads (SETTINGS-267, 2
         expect(after.kind === 'ok' && [...after.folders]).toEqual(['~/Games/later']);
     });
 
+    it('SETTINGS-599: switching the last folder off stands as the hold, so a folder offered later starts off; switching one on ends it', () => {
+        const offeredFolders = ['~/Games/g', '~/Games/other'];
+        const { writer, blocks } = rig({ offeredFolders });
+        expect(writer.setFolder('g', '~/Games/g', false)).toBeNull();
+        /* one folder is still on: no hold */
+        const mid = blocks.now();
+        expect(mid.kind === 'ok' && mid.heldAssets.size).toBe(0);
+        expect(writer.setFolder('g', '~/Games/other', false)).toBeNull();
+        const held = blocks.now();
+        /* the plugin whose every folder is now off (demo's; other's game k offers the same folder) */
+        expect(held.kind === 'ok' && [...held.heldAssets].sort()).toEqual(['demo', 'other']);
+        /* a folder that turns up later is blocked at the next pass */
+        offeredFolders.push('~/Games/new');
+        expect(writer.reconcile(true)).toBeNull();
+        const later = blocks.now();
+        expect(later.kind === 'ok' && [...later.folders].sort()).toEqual([
+            '~/Games/g',
+            '~/Games/new',
+            '~/Games/other',
+        ]);
+        /* the player switching one on ends the hold; the others stay off */
+        expect(writer.setFolder('g', '~/Games/g', true)).toBeNull();
+        const after = blocks.now();
+        expect(after.kind === 'ok' && after.heldAssets.size).toBe(0);
+        expect(after.kind === 'ok' && [...after.folders].sort()).toEqual([
+            '~/Games/new',
+            '~/Games/other',
+        ]);
+    });
+
     it('SETTINGS-286: a folder switched on ends every hold that covers it, and stays on at the next pass', () => {
         /* demo's g and other's k offer the same folder, and other's old maps switch is off */
         put('plugins.json', { off: { other: ['assets'] } });

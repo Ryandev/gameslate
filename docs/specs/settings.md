@@ -2242,4 +2242,11 @@ blocks are on the game's permissions page, the build is on the game's page under
   last part), never the code; a folder with no shown name is labelled as the listing names it.
   Pressing it posts the folder's own name, as before. The switch is the only place to block it, so
   two agreed folders must be told apart by their labels.
+- **SETTINGS-599** "Build no maps" is no longer a switch of its own, so it is kept by the folder
+  switches: switching off the last folder that is still on for a plugin's games (every folder their
+  games' maps are built from is then off) sets that plugin's hold (SETTINGS-286), so a folder that
+  turns up later starts off; switching any folder on ends the hold, as SETTINGS-286 says, and the
+  others stay off. While one folder is still on, no hold is set. The hold is the plugin's, as it was
+  for its old switch, so the game's last folder counts only when no other game of the plugin has a
+  folder on.
 
