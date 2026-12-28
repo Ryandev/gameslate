@@ -302,4 +302,50 @@ describe('SETTINGS-679: what is kept is never older than the lifetime in any par
         now = 2200;
         expect(checks.at(checks.pc(make)).of(game, owner)).toBe(second);
     });
+
+    function setUp() {
+        const { running, world } = rig();
+        const game = world.plugins[0]?.manifest.games[0];
+        if (!game) throw new Error('no game');
+        const checks = new FolderChecks(() => now);
+        const make = () => gameFolderRoots(home, () => {}, undefined, running);
+        return { game, checks, make, owner: { pluginId: 'p', paired: true } };
+    }
+
+    it('SETTINGS-679: a check taken through young folders is reused; through old folders it is not', () => {
+        const { game, checks, make, owner } = setUp();
+        const pc = checks.pc(make);
+        now = 1500;
+        const first = checks.at(pc).of(game, owner);
+        /* the check is 0.4 s old and the folders 1.9 s: both young */
+        now = 1900;
+        expect(checks.at(pc).of(game, owner)).toBe(first);
+        /* the check is 0.6 s old, the folders it was made through 2.1 s: only they are old */
+        now = 2100;
+        expect(checks.at(pc).of(game, owner)).not.toBe(first);
+    });
+
+    it('SETTINGS-679: the existing folders of a kept check are given while it is young in every part, and looked at again when its folders are old', () => {
+        const { game, checks, make, owner } = setUp();
+        const pc = checks.pc(make);
+        now = 1500;
+        checks.at(pc).of(game, owner);
+        const looks = diskLooks();
+        now = 1900;
+        expect(checks.at(pc).existing(game, owner)).toEqual(['~/Games/g']);
+        expect(looks()).toBe(0);
+        now = 2100;
+        expect(checks.at(pc).existing(game, owner)).toEqual(['~/Games/g']);
+        expect(looks()).toBeGreaterThan(0);
+    });
+
+    it('SETTINGS-679: folders not made by the checks have no age of their own: only the check is judged', () => {
+        const { game, checks, make, owner } = setUp();
+        const unmade = make();
+        const first = checks.at(unmade).of(game, owner);
+        now = 1999;
+        expect(checks.at(unmade).of(game, owner)).toBe(first);
+        now = 2000;
+        expect(checks.at(unmade).of(game, owner)).not.toBe(first);
+    });
 });

@@ -24,7 +24,10 @@ export type PermissionChange =
 
 /** What names the control a change came from, for `isSaving` (SETTINGS-645). */
 export const savingKey = (c: PermissionChange): string =>
-    c.route === 'folder' ? `folder:${c.gameId}:${c.folder}` : `${c.route}:${c.gameId}`;
+    /* a list, not a joined string: an id or a Windows path may hold the separator */
+    c.route === 'folder'
+        ? JSON.stringify(['folder', c.gameId, c.folder])
+        : JSON.stringify([c.route, c.gameId]);
 
 export interface PermissionsApi {
     /** whether the change of the control `savingKey` names is being saved: it says "Saving…" and

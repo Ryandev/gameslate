@@ -111,7 +111,8 @@ export function polledRead<T>(read: () => Promise<T>): PolledRead<T> {
     const fresh = async (): Promise<T> => {
         const began = stamp();
         const value = await flight.fresh();
-        if (subscribers.size > 0) {
+        /* a read that began before the last change is from before it: given back to the caller, never held */
+        if (subscribers.size > 0 && changedAt < began) {
             keep({ ok: true, value, began });
             if (!entry.going) due(entry, entry.period());
         }

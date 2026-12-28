@@ -94,6 +94,11 @@ async function readPlugins(): Promise<PluginsResponse> {
 
 /* the switches posted to the daemon: a plugin's auto-update, a game's and a folder's block
  * (SETTINGS-73, 76) */
+/* what names a control that has no saving key: its url and the plugin it is for, never the value
+ * it sets or the build it names, so the opposite press succeeding clears its refusal (SETTINGS-680) */
+const controlOf = (url: string, body: object): string =>
+    'pluginId' in body ? `${url} ${String(body.pluginId)}` : `${url} ${JSON.stringify(body)}`;
+
 const switches = (post: (url: string, body: object, saving?: string) => Promise<void>) => ({
     setAutoUpdate: (pluginId: string, on: boolean) =>
         post('/api/plugins/auto-update', { pluginId, on }),
@@ -237,7 +242,7 @@ export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL
     const post = useCallback(
         (url: string, body: object, key?: string) =>
             savingFor(key, async () => {
-                const control = key ?? `${url} ${JSON.stringify(body)}`;
+                const control = key ?? controlOf(url, body);
                 try {
                     await request(url, body);
                     pluginRefusals.succeed(control);

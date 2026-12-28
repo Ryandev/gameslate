@@ -95,4 +95,24 @@ describe('what the Plugins page keeps across leaving it', () => {
         expect(result.current.error).toBeNull();
         unmount();
     });
+
+    it('SETTINGS-680: a refused auto-update On is cleared by Off succeeding, and a refused update by another build', async () => {
+        vi.useFakeTimers(FAKE);
+        pc(body => body.includes('"on":true') || body.includes('aaa'));
+        const { result, unmount } = renderHook(() => usePlugins(true, false));
+        await later(0);
+        act(() => void result.current.setAutoUpdate('oot', true));
+        await answerNext();
+        expect(result.current.error).toContain('that is not allowed');
+        act(() => void result.current.setAutoUpdate('oot', false));
+        await answerNext();
+        expect(result.current.error).toBeNull();
+        act(() => void result.current.update('oot', 'aaa'));
+        await answerNext();
+        expect(result.current.error).toContain('that is not allowed');
+        act(() => void result.current.update('oot', 'bbb'));
+        await answerNext();
+        expect(result.current.error).toBeNull();
+        unmount();
+    });
 });
