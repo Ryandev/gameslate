@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { PluginView } from '@gameslate/sdk';
+import type { FileLine, PluginView } from '@gameslate/sdk';
 import { FileLines } from './PluginFiles.js';
 
 /*
@@ -13,11 +13,11 @@ type Game = PluginView['games'][number];
  * it be (GAMEDIR-07, 08, 31). */
 export function FoundFolder(props: {
     game: Game;
-    found: { id: string; folder: string };
-    files: PluginView['files'];
+    found: { id: string; folder: string; lines: readonly FileLine[] };
     answer: (id: string, use: boolean) => Promise<void>;
 }) {
-    const { game, found, files } = props;
+    const { game, found } = props;
+    const { lines } = found;
     const [problem, setProblem] = useState<string | null>(null);
     /* the answer's failure is caught below and shown: nothing is left to await at a click */
     const send = (use: boolean) =>
@@ -32,7 +32,7 @@ export function FoundFolder(props: {
                 <span className="plugin-source-folder">{found.folder}</span>. Build maps from it?
             </p>
             <p className="plugin-job-note">GameSlate remembers this folder for {game.title}.</p>
-            <FileLines lines={files.lines} />
+            {lines.length > 0 && <FileLines lines={lines} />}
             <div className="plugin-source">
                 <button
                     type="button"

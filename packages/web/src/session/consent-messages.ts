@@ -18,6 +18,7 @@ export const KnownWarningSchema = z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('outside-game-folders') }),
     z.object({ kind: z.literal('hidden-in-home') }),
     z.object({ kind: z.literal('path-unseen') }),
+    z.object({ kind: z.literal('folder-unchecked') }),
     z.object({ kind: z.literal('also-wanted'), pluginId: z.string(), plugin: z.string() }),
     z.object({ kind: z.literal('found-running') }),
 ]);
@@ -37,6 +38,8 @@ const PromptSchema = z.object({
     /** the path as `~/…`: only for a screen that may change settings */
     file: z.string().nullable(),
     build: Named.extend({
+        /** the game's version this build is, when the plugin gives one (SETTINGS-621) */
+        version: z.string().optional(),
         matchedBy: z.enum(['build-id', 'image', 'header']).nullable(),
     }).nullable(),
     started: z.enum(['through-gameslate', 'found-running']),
