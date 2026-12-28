@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
     FLAT_SHARE,
     SIZES,
+    flatShare,
+    hideOverMap,
+    sample,
+    showOverMap,
     judgePinch,
     mapPinchUnreached,
     pinchReached,
@@ -38,7 +42,10 @@ describe('the ground in a pinch (MAP-564, 565, 566)', () => {
         const blank = frames(4);
         blank[2] = at({ zoom: 3, standIn: true, flat: 0.995 });
         expect(said({ rest: at(), frames: blank, after: at() }).join()).toMatch(/blank at step 3/);
-        expect(FLAT_SHARE).toBeGreaterThan(0.9);
+        /* the real picture is 0.15 to 0.18 of one colour with what lies over the map hidden; labels
+         * and buttons over a blank ground read 0.83 to 0.92, which 0.98 let through (MAP-564) */
+        expect(FLAT_SHARE).toBeLessThanOrEqual(0.5);
+        expect(FLAT_SHARE).toBeGreaterThan(0.2);
     });
 
     it('MAP-564: a stage flat before the pinch too is not blamed on it', () => {
@@ -140,5 +147,54 @@ describe('a run that pinched no picture fails (MAP-570)', () => {
         expect(pinchReached(at({ picture: false }), frames(3))).toBe(false);
         expect(pinchReached(at(), frames(3, { zoom: 1 }))).toBe(false);
         expect(pinchReached(null, frames(3))).toBe(false);
+    });
+});
+
+/* a page that answers the way the browser would: `evaluate` is given the page's own functions */
+function fakePage(histogram: number[], calls: string[] = []) {
+    return {
+        calls,
+        evaluate: (fn: unknown): Promise<unknown> => {
+            if (fn === hideOverMap) calls.push('hide');
+            else if (fn === showOverMap) calls.push('show');
+            else calls.push('read');
+            return Promise.resolve(fn === hideOverMap || fn === showOverMap ? null : histogram);
+        },
+        screenshot: () => Promise.resolve(Buffer.from('')),
+    };
+}
+
+describe('MAP-564: the ground is judged with what lies over the map hidden', () => {
+    it('a ground of one colour fails, and a real picture passes, in the share the check reads', async () => {
+        /* 1000 pixels in all: a blank canvas is one colour; a picture has no colour above 18 % */
+        const blank = await flatShare(fakePage([1000]), Buffer.from(''));
+        const picture = await flatShare(
+            fakePage([180, 150, 120, 100, 100, 90, 80, 70, 60, 50]),
+            Buffer.from(''),
+        );
+        expect(blank).toBeGreaterThanOrEqual(FLAT_SHARE);
+        expect(picture).toBeLessThan(FLAT_SHARE);
+        const flatSample = at({ flat: blank, standIn: true });
+        expect(
+            said({ rest: at({ flat: picture }), frames: [flatSample], after: at() }).join(),
+        ).toMatch(/blank at step 1/);
+    });
+
+    it('a blank ground under labels and buttons (0.83 to 0.92 of one colour) is still blank', () => {
+        for (const share of [0.83, 0.92]) {
+            expect(share).toBeGreaterThanOrEqual(FLAT_SHARE);
+        }
+    });
+
+    it('hides the labels, buttons and pins for the sample, and puts them back after', async () => {
+        const page = fakePage([1000]);
+        const fakeGround = { clip: { x: 0, y: 0, width: 10, height: 10 }, zoom: 1 };
+        const real = page.evaluate.bind(page);
+        page.evaluate = (fn: unknown) =>
+            typeof fn === 'function' && fn.name === 'readGround'
+                ? (page.calls.push('ground'), Promise.resolve(fakeGround))
+                : real(fn);
+        await sample(page);
+        expect(page.calls).toEqual(['hide', 'ground', 'read', 'show']);
     });
 });

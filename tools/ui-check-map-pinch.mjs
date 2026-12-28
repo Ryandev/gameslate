@@ -18,8 +18,11 @@ export const SIZES = [
     ['iPad', { width: 1180, height: 820 }],
     ['360 px phone', { width: 360, height: 800 }],
 ];
-/* a stage whose biggest single colour holds this share or more is blank (the picture was not) */
-export const FLAT_SHARE = 0.98;
+/* a stage whose biggest single colour holds this share or more is blank (the picture was not).
+ * Read with what lies over the map hidden (`hideOverMap`): the real picture is 0.15 to 0.18 of one
+ * colour there, a blank ground about 1. With the labels and buttons left on, a blank ground read
+ * 0.92 (iPad) and 0.83 (phone) and 0.98 let it pass; 0.5 is well clear of both */
+export const FLAT_SHARE = 0.5;
 const PINCH_STEPS = 12;
 const SETTLE_MS = 3000;
 /* how long the Map has to draw its picture and end its own opening zoom before a pinch, and how
@@ -116,10 +119,25 @@ export function judgePinch(at, { rest, frames, after }, expect) {
     );
 }
 
-/** In the page: the share of the commonest colour in a screenshot's bytes (each channel in steps
- * of 8). Nothing is written to disk, so no baseline is touched. */
+/** In the page: hides everything that is not the ground or holds it (the labels, buttons, pins and
+ * lines over the map), so a sample sees the picture alone. Put back by `showOverMap`. */
+export function hideOverMap() {
+    const style = document.createElement('style');
+    style.id = 'pinch-hide-over-map';
+    style.textContent =
+        'body :not(.map-ground):not(.map-ground *):not(:has(.map-ground)) { visibility: hidden !important; }';
+    document.head.appendChild(style);
+    return null;
+}
+export function showOverMap() {
+    document.getElementById('pinch-hide-over-map')?.remove();
+    return null;
+}
+
+/** The share of the commonest colour in a screenshot's bytes (each channel in steps of 8), read in
+ * the page, which counts them: nothing is written to disk, so no baseline is touched. */
 export async function flatShare(page, png) {
-    return page.evaluate(async base64 => {
+    const counts = await page.evaluate(async base64 => {
         const img = new window.Image();
         img.src = `data:image/png;base64,${base64}`;
         await img.decode();
@@ -134,8 +152,10 @@ export async function flatShare(page, png) {
             const key = ((px[i] >> 3) << 10) | ((px[i + 1] >> 3) << 5) | (px[i + 2] >> 3);
             seen.set(key, (seen.get(key) ?? 0) + 1);
         }
-        return Math.max(...seen.values()) / (px.length / 4);
+        return [...seen.values()];
     }, png.toString('base64'));
+    const total = counts.reduce((sum, n) => sum + n, 0);
+    return total === 0 ? 0 : Math.max(...counts) / total;
 }
 
 /* in the page: the viewport's zoom, the stand-in, and whether the real picture is drawn */
@@ -196,11 +216,16 @@ function mapSettled(settledMs) {
     return drawn && !zooming && now - window.pinchGround.since > settledMs;
 }
 
-async function sample(page) {
-    const ground = await page.evaluate(readGround);
-    if (!ground) return null;
-    const png = await page.screenshot({ clip: ground.clip });
-    return { ...ground, flat: await flatShare(page, png) };
+export async function sample(page) {
+    await page.evaluate(hideOverMap);
+    try {
+        const ground = await page.evaluate(readGround);
+        if (!ground) return null;
+        const png = await page.screenshot({ clip: ground.clip });
+        return { ...ground, flat: await flatShare(page, png) };
+    } finally {
+        await page.evaluate(showOverMap);
+    }
 }
 
 /* one pinch's fingers: touches at the stage's middle, `d` px from it each way */
