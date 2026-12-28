@@ -3,6 +3,7 @@
  * core loads plugins through it; plugin repos use it to test their bundles the way the core will.
  */
 export * from './quickjs-guest.js';
+export * from './guest-command-line.js';
 export * from './live-sandbox.js';
 export * from './asset-sandbox.js';
 export * from './inspect.js';
