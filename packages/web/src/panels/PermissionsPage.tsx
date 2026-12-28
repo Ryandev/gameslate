@@ -16,11 +16,15 @@ import { OptionToggle } from './PanelChrome.js';
 /* Settings → Permissions (SETTINGS-390 to 398): every game's state, and one game's switches with
  * Remove permissions. Everything shown is the PC's: no status or switch is worked out here. */
 
-/** The word a game's state is shown as: a mark and a word, never a colour alone. Only "Asks
- * first" is waiting on the player, so only it is amber (docs/game-skins.md). */
-function StateWord({ status }: { status: GamePermissions['status'] }) {
+/** The word a game's state is shown as: a mark and a word, never a colour alone. Amber means only
+ * "waiting on you" (docs/game-skins.md): a game asking first is amber only while a question is
+ * waiting for the player (SETTINGS-583), not for every game not yet allowed. */
+function StateWord({ game }: { game: GamePermissions }) {
+    const { status } = game;
     return (
-        <span className={`settings-state${status === 'asks-first' ? ' is-waiting' : ''}`}>
+        <span
+            className={`settings-state${status === 'asks-first' && game.filesAgain ? ' is-waiting' : ''}`}
+        >
             <span aria-hidden="true">● </span>
             {STATUS_WORD[status]}
         </span>
@@ -57,7 +61,7 @@ function GameRow(props: { game: GamePermissions; onGo: (gameId: string) => void 
                         <span className="plugin-row-line">{game.plugin.name}</span>
                     )}
                 </span>
-                <StateWord status={game.status} />
+                <StateWord game={game} />
                 <span className="settings-chevron">
                     <SettingsIcon name="chevron" size={16} />
                 </span>
@@ -229,7 +233,7 @@ function GamePage(props: {
             <h2 className="settings-page-title">{game.title}</h2>
             <p className="plugin-page-state">
                 {pluginNameOf(game) !== null && <>{game.plugin.name} · </>}
-                <StateWord status={game.status} />
+                <StateWord game={game} />
             </p>
             <GameSwitches game={game} usable={usable} api={api} />
             {usable && game.filesAgain && props.files && (

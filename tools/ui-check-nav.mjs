@@ -81,7 +81,7 @@ export function readPluginsView(doc) {
 }
 
 /** What to do next to reach plugin `name`'s page (or, with null, the list): 'done', 'back' (a page is
- * open: the playing game's opens by itself, SETTINGS-323, and may land after the list showed),
+ * open, left from before),
  * 'row' (tap row `index`) or 'wait' (the list isn't drawn yet). */
 export function nextPluginsStep(view, name) {
     if (view.kind === 'page') {
@@ -99,7 +99,7 @@ const PLUGINS_STEP_TIMEOUT_MS = 30_000;
 const PLUGINS_POLL_MS = 100;
 
 /** Walks Settings → Plugins to plugin `name`'s page, or to the list when `name` is null, whichever
- * of the two the playing game's own page opening by itself leaves it at. Says what it saw if it
+ * of the two is shown. Says what it saw if it
  * never gets there. */
 async function walkPlugins(page, name) {
     await openSettingsPage(page, 'plugins');
@@ -124,8 +124,8 @@ async function walkPlugins(page, name) {
     );
 }
 
-/** Settings → Plugins at its list: the playing game's plugin opens by itself on arriving
- * (SETTINGS-323), so the list is one crumb back. */
+/** Settings → Plugins at its list (SETTINGS-323: arriving shows the list; a page left open from
+ * before is one crumb back). */
 export async function openPluginsList(page) {
     await walkPlugins(page, null);
     await page.locator('a.plugin-row').first().waitFor({ timeout: 5000 });

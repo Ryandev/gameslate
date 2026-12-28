@@ -546,6 +546,32 @@ describe('SettingsPage', () => {
             expect(r.text()).toContain('Version');
         });
 
+        it('SETTINGS-323: the front page’s Plugins row, while its game runs, opens the list', () => {
+            window.location.hash = '';
+            const r = settings({ plugins: listed(), gameId: 'game-a' });
+            open(r, 'Plugins');
+            expect(window.location.hash).toBe('#settings/plugins');
+            expect(crumbs(r)).toEqual(['Settings', 'Plugins']);
+            expect(r.container.querySelector('.plugin-page')).toBeNull();
+        });
+
+        it('SETTINGS-584: a plugin’s page, and its Credits, are titled once, by its name', () => {
+            const headings = (r: ReturnType<typeof render>) =>
+                [...r.container.querySelectorAll('h1, h2, h3.plugin-page-title')].map(
+                    h => `${h.tagName} ${h.textContent}`,
+                );
+            window.location.hash = '#settings/plugins/idtech1';
+            const page = settings({ plugins: listed() });
+            expect(headings(page)).toEqual(['H2 idTech 1']);
+            window.location.hash = '#settings/plugins/idtech1/credits';
+            const credits = settings({
+                plugins: pluginsApi({ plugins: [pluginView({ notices: true })] }),
+            });
+            expect(headings(credits)).toEqual(['H2 idTech 1']);
+            window.location.hash = '#settings/plugins';
+            expect(headings(settings({ plugins: listed() }))).toEqual(['H2 Plugins']);
+        });
+
         it('says Credits as a last step, and the Plugins step returns to the list', async () => {
             window.location.hash = '#settings/plugins/idtech1/credits';
             const r = settings({

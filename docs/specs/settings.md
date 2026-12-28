@@ -1671,11 +1671,11 @@ still reachable (the table in the commit that built this).
 - **SETTINGS-322** The plugin of the game being played comes first in the installed list (the rest
   by name) and its row carries a mark and the word "Playing" beside its state (SETTINGS-05 held
   on the list); its page says "Playing" too.
-- **SETTINGS-323** Opening Plugins from Settings' list while a game is played opens that plugin's
-  page, once, without a history step, so Back from it leaves Plugins; the list is one tap away in
-  the breadcrumbs and doesn't open the page again. The list is not drawn first and taken
-  away: nothing a tap could land on appears in between. An address that names a plugin, or a pause's
-  link (SETTINGS-115, 324), wins over it.
+- **SETTINGS-323** Opening Plugins from Settings' list, while a game is played or not, shows the list
+  of plugins: the plugin of the game being played comes first and is marked (SETTINGS-322), and
+  nothing opens by itself, so a tap from the front page never lands on one plugin's page (#895; it
+  did, once, as the front page's row opened the playing game's plugin). An address that names a
+  plugin, or a pause's link (SETTINGS-115, 324), opens that page as before.
 - **SETTINGS-324** A pause's link (SETTINGS-115) opens that plugin's own page,
   `#settings/plugins/<id>`, from anywhere: from the Settings list, from another Settings page,
   from the Plugins list, from another plugin's page or its credits, with the plugin list still
@@ -2152,3 +2152,13 @@ Settings' busy row goes to the game (#842, #865).
   How to choose, How to set this up) is the white link colour, not the 5c5c5c line colour a page
   theme's trim is in Settings: at least 4.5:1 on the card. The key box, the model box, the address
   box and Test are 44 px high.
+- **SETTINGS-582** When two steps of a breadcrumb line are long and one must give way, the earlier one
+  keeps its words and the last one is cut: on a game's page under Permissions at 390 px the line
+  reads "Settings > Permissions > " and the game's title with an ellipsis, never "Per...".
+- **SETTINGS-583** On the Permissions list and a game's page, "Asks first" is in the page's ordinary
+  colour: it is what most games say, and amber means only "waiting on you". It is amber only for a
+  game with a question waiting for the player (the one Remove leaves, to agree to its plugin's files
+  again, SETTINGS-415); the mark and the word are the same either way.
+- **SETTINGS-584** A plugin's page, its Credits and a plugin not yet installed are titled once, by the
+  plugin's name (the page's one heading); "Plugins" is in the breadcrumb, not a second title above it.
+  The list of plugins is still titled "Plugins".

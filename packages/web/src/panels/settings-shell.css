@@ -89,6 +89,11 @@
 .settings-crumbs li.long {
     flex: 0 1 auto;
 }
+/* SETTINGS-582: a long step with another long one after it ("Permissions" before a game's title)
+ * keeps its words; the last gives way */
+.settings-crumbs li.long:has(~ li.long) {
+    flex: 0 0 auto;
+}
 .settings-crumbs li + li::before {
     flex: none;
     /* the second form is read as nothing by a screen reader (SETTINGS-495); a browser that
