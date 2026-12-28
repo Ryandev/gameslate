@@ -148,6 +148,65 @@ describe('SETTINGS-642: the folder checks are not redone for every request', () 
     });
 });
 
+describe('SETTINGS-650: a look that takes long is kept from when it ended, and made once a request', () => {
+    /* every directory read of the disk takes 900 ms of the checks' clock */
+    function slowDisk() {
+        const real = fs.readdirSync.bind(fs) as (...a: unknown[]) => unknown;
+        vi.spyOn(fs, 'readdirSync').mockImplementation(((...args: unknown[]) => {
+            now += 900;
+            return real(...args);
+        }) as typeof fs.readdirSync);
+    }
+
+    it('SETTINGS-650: a look slower than the lifetime is still reused by the request right after it', () => {
+        const { running, world } = rig();
+        const game = world.plugins[0]?.manifest.games[0];
+        if (!game) throw new Error('no game');
+        slowDisk();
+        const pc = gameFolderRoots(home, () => {}, undefined, running);
+        const checks = new FolderChecks(() => now);
+        const owner = { pluginId: 'p', paired: true };
+        const first = checks.at(pc).of(game, owner);
+        expect(now).toBeGreaterThan(2000);
+        expect(checks.at(pc).of(game, owner)).toBe(first);
+    });
+
+    it('SETTINGS-650: one request looks at a game once, however many times its list asks', () => {
+        const { running, world } = rig();
+        const game = world.plugins[0]?.manifest.games[0];
+        if (!game) throw new Error('no game');
+        slowDisk();
+        const pc = gameFolderRoots(home, () => {}, undefined, running);
+        /* a lifetime shorter than one look: only the request's own memory can stop a second look */
+        const checks = new FolderChecks(() => (now += 5), 1);
+        const owner = { pluginId: 'p', paired: true };
+        const looks = diskLooks();
+        const request = checks.at(pc);
+        request.of(game, owner);
+        const one = looks();
+        expect(one).toBeGreaterThan(0);
+        request.of(game, owner);
+        request.of(game, owner);
+        expect(looks()).toBe(one);
+    });
+
+    it('SETTINGS-650: a game whose maps are not built is asked for its existing folders alone, not looked at in full', () => {
+        const { running, world } = rig();
+        const game = world.plugins[0]?.manifest.games[0];
+        if (!game) throw new Error('no game');
+        const pc = gameFolderRoots(home, () => {}, undefined, running);
+        const owner = { pluginId: 'p', paired: true };
+        const full = diskLooks();
+        new FolderChecks(() => now).at(pc).of(game, owner);
+        const everything = full();
+        vi.restoreAllMocks();
+        const looks = diskLooks();
+        const existing = new FolderChecks(() => now).at(pc).existing(game, owner);
+        expect(existing).toEqual(['~/Games/g']);
+        expect(looks()).toBeLessThan(everything);
+    });
+});
+
 describe('SETTINGS-643: a change shows in the very next request', () => {
     it('SETTINGS-643: a folder the player agreed to is listed at once', () => {
         const { control } = rig();

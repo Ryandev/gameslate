@@ -122,7 +122,7 @@ describe('a read that never answers', () => {
         let deadLists = false;
         vi.stubGlobal(
             'fetch',
-            vi.fn((url: string, init?: RequestInit) => {
+            vi.fn((_url: string, init?: RequestInit) => {
                 if (init?.method === 'POST')
                     return Promise.resolve(json({ error: 'that folder is not offered' }, 409));
                 lists += 1;

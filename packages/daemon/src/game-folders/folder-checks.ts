@@ -54,11 +54,15 @@ export function lookAtFolders(game: Game, pc: PcGameFolders, owner: Owner): Fold
 /** What the folder checks of one request ask: kept or looked at. */
 export interface FolderChecksAt {
     of(game: Game, owner: Owner): FolderChecked;
+    /** the folders of the game's locations that exist, for a game that is not looked at in full
+     * (a hidden plugin's, one with no map builder): three directory reads, not the whole look */
+    existing(game: Game, owner: Owner): string[];
 }
 
 /** Looks every time: for a caller whose answer must be what the disk holds now (a build's start). */
 export const lookEveryTime = (pc: PcGameFolders): FolderChecksAt => ({
     of: (game, owner) => lookAtFolders(game, pc, owner),
+    existing: game => existingOfGame(game, pc),
 });
 
 /* The PC's folders with where a link leads kept for as long as they are: the list names a folder
@@ -131,19 +135,35 @@ export class FolderChecks {
         return pc;
     }
 
-    /** The checks for one request, which judges the kept ones by `pc` as it is now. */
+    /** The checks for one request, which judges the kept ones by `pc` as it is now. A game is looked
+     * at at most once for the request, however many times its list asks (SETTINGS-650). */
     at(pc: PcGameFolders): FolderChecksAt {
         const stamp = `${this.generation}|${pc.buildFoldersProblem ?? ''}|${pc.running?.stamp() ?? ''}`;
+        const thisRequest = new Map<string, FolderChecked>();
+        const keyOf = (game: Game, owner: Owner) =>
+            `${owner.pluginId}\n${game.id}\n${owner.paired}`;
         return {
             of: (game, owner) => {
-                const key = `${owner.pluginId}\n${game.id}\n${owner.paired}`;
-                const now = this.now();
+                const key = keyOf(game, owner);
+                const seen = thisRequest.get(key);
+                if (seen) return seen;
                 const held = this.kept.get(key);
-                if (held && held.stamp === stamp && now - held.at < this.lifetimeMs)
+                if (held && held.stamp === stamp && this.now() - held.at < this.lifetimeMs) {
+                    thisRequest.set(key, held.value);
                     return held.value;
+                }
                 const value = lookAtFolders(game, pc, owner);
-                this.kept.set(key, { at: now, stamp, value });
+                /* kept from when the look ended: one slower than the lifetime is still reused */
+                this.kept.set(key, { at: this.now(), stamp, value });
+                thisRequest.set(key, value);
                 return value;
+            },
+            existing: (game, owner) => {
+                const key = keyOf(game, owner);
+                const held = this.kept.get(key);
+                const kept = held && held.stamp === stamp && this.now() - held.at < this.lifetimeMs;
+                const seen = thisRequest.get(key) ?? (kept ? held.value : undefined);
+                return seen ? seen.existing : existingOfGame(game, pc);
             },
         };
     }

@@ -26,7 +26,7 @@ export function pluginsListing(
             version: m.version,
             files: agreedLines(opts.fileGrants.view(m), m, pc, {
                 paired,
-                existingOf: game => checks.of(game, { pluginId: m.id, paired }).existing,
+                existingOf: game => checks.existing(game, { pluginId: m.id, paired }),
             }),
         })),
         refused: loaded.refused,
