@@ -197,8 +197,7 @@ export class Pairing {
         > = {
             '/api/pairing/add': (_body, res) => this.add(res),
             '/api/pairing/cancel': (body, res, asker) => {
-                const { id } = PairingIdBodySchema.parse(body);
-                this.opts.store.cancelCode(id);
+                this.opts.store.cancelCode(PairingIdBodySchema.parse(body).id);
                 reply(res, 200, this.viewFor(asker));
             },
             '/api/pairing/remove': (body, res, asker) => {

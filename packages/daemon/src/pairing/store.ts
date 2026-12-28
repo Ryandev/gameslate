@@ -206,17 +206,7 @@ export class PairingStore {
         if (!this.devicesById.has(id)) return { kind: 'not-paired' };
         if (this.isMain(id)) return { kind: 'already' };
         const before = this.main();
-        const primary = this.primary;
-        const pending = this.pending;
-        this.primary = { kind: 'device', id, claimedAt: this.opts.now() };
-        this.pending = [];
-        try {
-            this.save();
-        } catch (e) {
-            this.primary = primary;
-            this.pending = pending;
-            throw e;
-        }
+        this.commitClaim(null, { kind: 'device', id, claimedAt: this.opts.now() }, []);
         return { kind: 'made', before };
     }
 
@@ -225,15 +215,20 @@ export class PairingStore {
         return this.primary?.kind === 'device' && this.primary.id === id;
     }
 
-    /* the claim is in the file before anyone is told: a failed write puts everything back */
-    private commitClaim(record: DeviceRecord | null, primary: PrimaryRecord): void {
-        const before = this.primary;
-        this.primary = primary;
+    /* the claim is in the file before anyone is told: a failed write puts everything back; `pending`
+     * is the codes left waiting after it (a move of the main device cancels them all) */
+    private commitClaim(
+        record: DeviceRecord | null,
+        primary: PrimaryRecord,
+        pending = this.pending,
+    ): void {
+        const [before, waiting] = [this.primary, this.pending];
+        [this.primary, this.pending] = [primary, pending];
         if (record !== null) this.keep(record);
         try {
             this.save();
         } catch (e) {
-            this.primary = before;
+            [this.primary, this.pending] = [before, waiting];
             if (record !== null) this.devicesById.delete(record.id);
             throw e;
         }
