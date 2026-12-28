@@ -250,8 +250,8 @@
   as MAP-101, not a second one). _(#535, the maintainer, 2026-12-25: "a dismissable
   toast/notification, telling the user that they need to rebuild the maps"; as a strip in the
   page flow, 2026-12-25: "covering buttons isn't acceptable, on any page")_
-- **SHELL-54** The strip goes while a build of the game is under way (the progress toast takes
-  its place, MAP-53) and once the maps are current; it never starts a build.
+- **SHELL-54** The strip goes while a build of the game is under way (the cog's bar and Settings' row
+  take its place, MAP-53) and once the maps are current; it never starts a build.
 - **SHELL-55** A dismissed strip stays dismissed for that game and that installed plugin version,
   on this device, a reload included (`gameslate.rebuildDismissed.<game>`); another game's is
   unaffected, and a plugin update that needs a rebuild shows it again. The quiet line (MAP-101)

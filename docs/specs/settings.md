@@ -1173,8 +1173,9 @@ no sub-pages" (`docs/game-skins.md`).
   devices connected; This screen "Awake" when the screen is kept awake; Spoilers the level; Chat AI
   "Limit needed" when it needs one; Updates its state; About the version. A value that is not
   known is left out, never made up.
-- **SETTINGS-171** The shell's cog is the icon's red while Settings is open, not gold: with a game
-  playing too, whatever the game's skin makes its own active buttons.
+- **SETTINGS-171** The shell's cog has the icon's red border and a white gear while Settings is
+  open, not gold: with a game playing too, whatever the game's skin makes its own active buttons.
+  _(white gear: #818, 2026-12-27)_
 - _SETTINGS-172 (not built: the next stages of #546) The rest of the approved mock-up (the number
   on the cog is SETTINGS-200 to 203): Tabs, Games, Permissions, Devices, Storage, Restart GameSlate
   and Factory reset rows and their pages. Each waits on its own security review or ticket._
@@ -1576,7 +1577,7 @@ missing is the number on the cog.
 - **SETTINGS-204** The number is shown only where the page may change things (PAIRING-16: the PC,
   or a paired device), as "waiting on you" is untrue on a page that may not act, such as a
   visitor's phone that is not paired: there is no number, no badge and no "waiting" in the cog's
-  name, and the plugins are not read for it.
+  name, and the plugins are not read for it (they are read for the bar, NOTICE-10).
 - **SETTINGS-300** The home page is titled once, in the mock-up's words: one heading (an h1),
   "GameSlate settings", and no second "Settings" under it. Breadcrumbs appear only on a page
   opened from the list (Settings, then the page's title); the home has none.

@@ -38,32 +38,15 @@ export function jobSummary(job: JobStatus): string {
     return `${FINISHED_LABEL[job.state]}: ${job.built} built${upToDate}, ${job.failed} failed`;
 }
 
-function JobProgress(props: { job: JobStatus; onCancel: () => void }) {
-    const mayChange = useContext(MayChange);
+/** What a finished build left: its summary, why it failed, and its notes. The running build is the
+ * job at the top of the plugin's page, not here (NOTICE-08). */
+function JobProgress(props: { job: JobStatus }) {
     const { job } = props;
-    const pct = job.total > 0 ? Math.round((job.done / job.total) * 100) : 0;
-    const finished = job.state !== 'running';
     return (
         <div className="plugin-job" aria-live="polite">
             <div className="plugin-job-line">
                 <span>{jobSummary(job)}</span>
-                {!finished && mayChange && (
-                    <button type="button" className="text-link-btn" onClick={props.onCancel}>
-                        Cancel
-                    </button>
-                )}
             </div>
-            {!finished && (
-                <div
-                    className="plugin-job-bar"
-                    role="progressbar"
-                    aria-valuenow={pct}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                >
-                    <span style={{ width: `${pct}%` }} />
-                </div>
-            )}
             {job.state === 'failed' && (
                 <p className="plugin-job-note is-error">
                     The last build failed: {buildFailureWhy(job)}
@@ -212,7 +195,7 @@ export function GameMaps(props: {
                     accept={grants => api.acceptFiles(props.pluginId, grants)}
                 />
             ))}
-            {ours && <JobProgress job={ours} onCancel={() => void api.cancelJob()} />}
+            {ours && ours.state !== 'running' && <JobProgress job={ours} />}
         </div>
     );
 }
