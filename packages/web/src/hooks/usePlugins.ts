@@ -147,7 +147,7 @@ function useReadOnChange(open: boolean, refresh: () => Promise<void>): void {
     }, [open, refresh]);
 }
 
-/* the refusals this page was given, by the control that was refused (SETTINGS-674) */
+/* the refusals this page was given, by the control that was refused (SETTINGS-680) */
 export const pluginRefusals = refusals();
 
 const nothing = (): void => undefined;

@@ -4,7 +4,7 @@ import { renderHook } from '../testing/renderHook.js';
 import { pluginRefusals, usePlugins } from './usePlugins.js';
 
 /* A refusal of a Block belongs to the page, not the screen that showed it (docs/specs/settings.md,
- * SETTINGS-674), on the Plugins page's list too. */
+ * SETTINGS-680), on the Plugins page's list too. */
 
 const empty = {
     plugins: [],
@@ -63,7 +63,7 @@ afterEach(() => {
 });
 
 describe('what the Plugins page keeps across leaving it', () => {
-    it('SETTINGS-674: a Block refused after the page was left is said when the page returns', async () => {
+    it('SETTINGS-680: a Block refused after the page was left is said when the page returns', async () => {
         vi.useFakeTimers(FAKE);
         pc(body => body.includes('oot'));
         const first = renderHook(() => usePlugins(true, false));
@@ -77,7 +77,7 @@ describe('what the Plugins page keeps across leaving it', () => {
         back.unmount();
     });
 
-    it('SETTINGS-674: another control’s success does not clear a refusal; its own does', async () => {
+    it('SETTINGS-680: another control’s success does not clear a refusal; its own does', async () => {
         vi.useFakeTimers(FAKE);
         let refuseOot = true;
         pc(body => refuseOot && body.includes('oot'));

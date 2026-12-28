@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '../testing/renderHook.js';
 import { permissionRefusals, usePermissions } from './usePermissions.js';
 
-/* What the Permissions page keeps across leaving it (docs/specs/settings.md, SETTINGS-674,
- * SETTINGS-675): a refusal is the page's, and a list read from before a change is never shown
+/* What the Permissions page keeps across leaving it (docs/specs/settings.md, SETTINGS-680,
+ * SETTINGS-681): a refusal is the page's, and a list read from before a change is never shown
  * after it. */
 
 const FAKE = {
@@ -88,7 +88,7 @@ afterEach(async () => {
 });
 
 describe('what the Permissions page keeps across leaving it', () => {
-    it('SETTINGS-674: a refusal that comes after the page was left is said when the page returns', async () => {
+    it('SETTINGS-680: a refusal that comes after the page was left is said when the page returns', async () => {
         vi.useFakeTimers(FAKE);
         pc();
         refused.add('oot');
@@ -105,7 +105,7 @@ describe('what the Permissions page keeps across leaving it', () => {
         back.unmount();
     });
 
-    it('SETTINGS-674: another control’s success does not take a refusal away; its own success does', async () => {
+    it('SETTINGS-680: another control’s success does not take a refusal away; its own success does', async () => {
         vi.useFakeTimers(FAKE);
         pc();
         refused.add('oot');
@@ -128,7 +128,7 @@ describe('what the Permissions page keeps across leaving it', () => {
         unmount();
     });
 
-    it('SETTINGS-675: a page opened after a change is not given a read that began before it', async () => {
+    it('SETTINGS-681: a page opened after a change is not given a read that began before it', async () => {
         vi.useFakeTimers(FAKE);
         pc();
         const first = renderHook(() => usePermissions(true));

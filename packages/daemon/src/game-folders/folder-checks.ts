@@ -90,7 +90,7 @@ function followedOnce(pc: PcGameFolders): PcGameFolders {
 
 interface Kept {
     at: number;
-    /** when the PC's folders it was looked at through were made (SETTINGS-673); `undefined` for
+    /** when the PC's folders it was looked at through were made (SETTINGS-679); `undefined` for
      * folders not made by `pc()`, which have no age of their own */
     rootsAt: number | undefined;
     stamp: string;
@@ -142,7 +142,7 @@ export class FolderChecks {
 
     /* Kept only while it and the folders it was looked at through are both within the lifetime:
      * a check made late in the folders' life must not outlive them by its own lifetime, or the
-     * list is nearly twice the lifetime behind the disk (SETTINGS-673). */
+     * list is nearly twice the lifetime behind the disk (SETTINGS-679). */
     private usable(held: Kept | undefined, stamp: string): held is Kept {
         if (held === undefined || held.stamp !== stamp) return false;
         const now = this.now();

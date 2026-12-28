@@ -41,7 +41,7 @@ export interface PermissionsApi {
 
 const POLL_MS = 5000;
 
-/* the refusals this page was given, by the control that was refused (SETTINGS-674) */
+/* the refusals this page was given, by the control that was refused (SETTINGS-680) */
 export const permissionRefusals = refusals();
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -63,7 +63,7 @@ async function fetchList(url: string, init?: RequestInit): Promise<PermissionsLi
 const lists = polledRead(() => fetchList('/api/permissions', { signal: readSignal() }));
 
 /* a change begun or answered: this page's reads from before it are dropped, and so are the poller's
- * (SETTINGS-675) */
+ * (SETTINGS-681) */
 function markChanged(at: { current: number }): void {
     at.current = stamp();
     lists.changed();

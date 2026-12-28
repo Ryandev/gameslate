@@ -280,8 +280,8 @@ describe('SETTINGS-644: blocks are never part of what is kept', () => {
     });
 });
 
-describe('SETTINGS-673: what is kept is never older than the lifetime in any part', () => {
-    it("SETTINGS-673: a check made from the PC's folders late in their life expires when they do", () => {
+describe('SETTINGS-679: what is kept is never older than the lifetime in any part', () => {
+    it("SETTINGS-679: a check made from the PC's folders late in their life expires when they do", () => {
         const { running, world } = rig();
         const game = world.plugins[0]?.manifest.games[0];
         if (!game) throw new Error('no game');

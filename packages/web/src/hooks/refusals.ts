@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 /*
  * The reasons the PC gave for answers it refused, kept for the page and not for the screen that
- * showed them (SETTINGS-674): a Block pressed and refused after the page was left is still said
+ * showed them (SETTINGS-680): a Block pressed and refused after the page was left is still said
  * when the page returns, and only a success of the same control takes its reason away, never
  * another control's.
  */

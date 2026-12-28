@@ -86,7 +86,7 @@ export function polledRead<T>(read: () => Promise<T>): PolledRead<T> {
     };
     /* A read that began before the last change may hold what the PC held before it, and the one
      * going may be such a read: after a change the ask waits for it and reads once more, and a
-     * read that was going when a change was made is never the answer (SETTINGS-675). */
+     * read that was going when a change was made is never the answer (SETTINGS-681). */
     const ask = async (): Promise<void> => {
         for (;;) {
             const began = stamp();
