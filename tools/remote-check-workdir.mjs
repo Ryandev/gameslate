@@ -19,6 +19,32 @@ export function makeRunnerFolders(layout) {
         fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
 }
 
+function initBare(dir) {
+    const r = spawnSync('git', ['init', '--quiet', '--bare', dir], {
+        stdio: ['ignore', 'pipe', 'inherit'],
+    });
+    if (r.status !== 0) throw new Error(`git init --bare ${dir} exited ${r.status ?? r.error}`);
+}
+
+/**
+ * The bare mirror the laptop pushes to, made when missing: beside its place and renamed into it,
+ * so two first runs at once don't write one folder (2026-12-28: the second one's init failed).
+ */
+export function prepareMirror(layout, repo, init = initBare) {
+    const mirror = layout.mirror(repo);
+    if (fs.existsSync(path.join(mirror, 'HEAD'))) return;
+    fs.mkdirSync(path.dirname(mirror), { recursive: true });
+    const made = fs.mkdtempSync(`${mirror}.new-`);
+    try {
+        init(made);
+        fs.renameSync(made, mirror);
+    } catch (e) {
+        fs.rmSync(made, { recursive: true, force: true });
+        /* Recovered: another run made the mirror first, and that one is used */
+        if (!fs.existsSync(path.join(mirror, 'HEAD'))) throw e;
+    }
+}
+
 /* caches kept per repo, newest first: a lockfile change makes a new one */
 export const KEEP_CACHES = 3;
 export const RUN_REF = runId => `refs/gameslate-runs/${runId}`;

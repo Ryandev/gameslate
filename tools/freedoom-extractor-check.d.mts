@@ -1,3 +1,4 @@
+export const EXTRACTOR_PLUGIN: string;
 export const EXTRACTOR_TEST: string;
 export const EXTRACTOR_FILTER: string;
 export const REQUIRE_ENV: string;

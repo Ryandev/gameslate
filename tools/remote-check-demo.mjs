@@ -18,6 +18,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { parsePlugins, readAll, stagePlugins } from './remote-check-plugins.mjs';
 
 /* the build, then the demo itself without the laptop's wait-for-quiet (the runner keeps the
  * PC's own count): one step, so a rerun after a pause builds again */
@@ -198,9 +199,9 @@ export function readDemoStamp(runDir) {
 
 /**
  * The demo job, once the run's folder is installed: the plugin releases fetched (here, with the
- * network the sandbox lacks), the build, the demo (once more after a pause, like the check), then
- * its screenshots kept for the laptop and the stamp it wrote. `io.again` is the runner's
- * checkOnceMoreAfterPause. `{ status, attempts, demo, shots }`.
+ * network the sandbox lacks), any unreleased builds the laptop sent put beside them, the build,
+ * the demo (`io.again`, the runner's demoOnce), then its screenshots kept for the laptop and the
+ * stamp it wrote. `{ status, attempts, demo, shots }`.
  */
 export async function runDemo(layout, args, io) {
     const run = layout.run(args.runId);
@@ -221,6 +222,7 @@ export async function runDemo(layout, args, io) {
         fetchBytes: io.fetchBytes ?? fetchRelease,
         say: io.say,
     });
+    stagePlugins(layout, args);
     /* one step, build and demo together: the runner runs it once (demoOnce) */
     const attempts = await io.again(io.step, io, BUILD_AND_DEMO);
     const shots = collectShots(run, layout.shots(args.runId));
@@ -269,6 +271,44 @@ export function firstLine(stream) {
         stream.once('end', done);
         stream.once('error', reject);
     });
+}
+
+/* a demo on the pins, and one over unreleased builds: its own job, so its record is never taken
+ * for the pins' demo, and a runner from before it refuses rather than demo the pins (REMOTE-34) */
+export const DEMO_JOBS = ['demo', 'demo-local'];
+export const isDemo = args => DEMO_JOBS.includes(args.job);
+
+/* the path the laptop's WebKit server answers on, its token */
+const WS_PATH = /^\/[0-9a-f]{32}$/;
+
+/**
+ * The laptop's WebKit endpoint path, the demo job's first line on stdin (not an argument: those
+ * show in the PC's process list); the problem as a string.
+ */
+export function parseWsPath(line) {
+    const wsPath = line.trim();
+    return WS_PATH.test(wsPath)
+        ? { wsPath }
+        : `the WebKit endpoint ${JSON.stringify(wsPath)} is malformed`;
+}
+
+/**
+ * What a demo's laptop sends on stdin: the WebKit path, and for `demo-local` the plugin builds on
+ * the line after it; the problem as a string.
+ */
+export async function readDemoInput(job, stdin) {
+    if (job === 'demo') return parseWsPath(await firstLine(stdin));
+    try {
+        const text = await readAll(stdin);
+        const end = text.indexOf('\n');
+        const read = parseWsPath(text.slice(0, Math.max(end, 0)));
+        return typeof read === 'string'
+            ? read
+            : { ...read, plugins: parsePlugins(text.slice(end + 1)) };
+    } catch (e) {
+        /* Reported: the caller says it in the run's log and runs nothing */
+        return e instanceof Error ? e.message : String(e);
+    }
 }
 
 /** Writes run `runId`'s kept screenshots to stdout as a tar (an empty one when there are none). */

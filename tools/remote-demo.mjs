@@ -5,7 +5,8 @@
  * What leaves the laptop, and only to the maintainer's own PC over ssh (security-design.md): a
  * commit of the tree the demo here would build from (the working tree's tracked and new files git
  * doesn't ignore, as the policy scans see it; never an ignored file, so no .env.local), with
- * HEAD's history the PC's mirror lacks; a token that opens this laptop's WebKit server. What
+ * HEAD's history the PC's mirror lacks; a token that opens this laptop's WebKit server; and the
+ * files of the unreleased plugin builds GAMESLATE_LOCAL_PLUGINS names (dist/<id>, REMOTE-32). What
  * comes back: the log, the PC's record of the run, and its screenshots (plain PNG names only).
  *
  * WebKit runs here, Chromium there: the PC's WebKit won't start (no EGL driver for its software
@@ -16,13 +17,14 @@
  *
  * The demo stamp (demo-stamp.mjs) is written here only when the PC's record says the run passed,
  * on the tree sent, and the demo there stamped the lock this tree holds: a full demo, every game,
- * on plugins built from exactly those pins.
+ * on plugins built from exactly those pins. A demo over unreleased builds never writes it.
  */
 import { spawn as spawnChild, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { packLocalPlugins } from './local-plugins.mjs';
 import { SHOT_NAME, lockedVersion } from './remote-check-demo.mjs';
 import {
     runnerCommand,
@@ -121,6 +123,8 @@ export function keepShots(fromDir, outDir) {
  * - `fetchShots(runId, outDir)`: the run's screenshots into `outDir`; how many (throws on a
  *   failed fetch, which is said and doesn't decide the run);
  * - `writeStamp(lockHash)`: the demo stamp, for the lock whose text hashes to `lockHash`;
+ * - `localPlugins`: the unreleased plugin builds' folders to run over (none: the pins);
+ *   `scanFolders(dirs)`: the secret check over their files;
  * - `tmpDir`, `outDir`, `log(line)`, `fallback()`: the demo here, for an unreachable PC.
  * Resolves to `{ passed }` or `{ passed: false, reason }`.
  */
@@ -135,6 +139,7 @@ export async function remoteDemo(deps) {
         return fail(
             `the ssh config opens forwards to the PC (${forwards.join('; ')}), which the demo's ssh would open too: nothing sent`,
         );
+    const local = deps.localPlugins.length > 0 ? packLocalPlugins(deps.localPlugins) : undefined;
     const ready = deps.ssh(['prepare', deps.repo], { stream: false });
     if (ready.status === SSH_FAILED) {
         deps.log(
@@ -156,11 +161,8 @@ export async function remoteDemo(deps) {
     const made = deps.git(['commit-tree', sent.tree, '-p', sent.head, '-m', 'ui:demo --remote']);
     if (made.status !== 0) return fail(`git commit-tree failed (${made.why})`);
     const commit = made.stdout.trim();
-    const scan = deps.secretScan(`${sent.head}..${commit}`);
-    if (scan.status !== 0)
-        return fail(
-            `the secret check refused the tree, or couldn't check it (${scan.why}): nothing sent`,
-        );
+    const secret = secretFound(deps, `${sent.head}..${commit}`);
+    if (secret !== undefined) return fail(`${secret}: nothing sent`);
     const push = deps.git([
         'push',
         '--no-verify',
@@ -173,19 +175,39 @@ export async function remoteDemo(deps) {
     const socketPath = where.stdout.trim();
     if (where.status !== 0 || !SOCKET_PATH.test(socketPath))
         return fail(`the PC named no socket for the run's WebKit (${where.why})`);
-    return runAndRead(deps, { ...sent, commit, socketPath });
+    return runAndRead(deps, { ...sent, commit, socketPath, local });
 }
 
-async function runAndRead(deps, { head, tree, commit, socketPath }) {
+/* why the secret check stops the tree's change or the plugin builds from going, if it does */
+function secretFound(deps, range) {
+    const tree = deps.secretScan(range);
+    if (tree.status !== 0)
+        return `the secret check refused the tree, or couldn't check it (${tree.why})`;
+    if (deps.localPlugins.length === 0) return undefined;
+    const builds = deps.scanFolders(deps.localPlugins);
+    return builds.status === 0
+        ? undefined
+        : `the secret check refused the plugin builds, or couldn't check them (${builds.why})`;
+}
+
+async function runAndRead(deps, { head, tree, commit, socketPath, local }) {
     const server = await deps.serveWebkit(deps.token);
     deps.log(`ui:demo: running the demo on the gaming PC (run ${deps.runId}), WebKit from here`);
+    if (local !== undefined)
+        deps.log(`ui:demo: over the unreleased builds of ${local.names.join(', ')}`);
+    const job = local === undefined ? 'demo' : 'demo-local';
+    /* two demos over different builds may run at once from one checkout: each its own pictures */
+    const outDir =
+        local === undefined
+            ? deps.outDir
+            : path.join(deps.outDir, `local-${local.names.map(n => n.split(' ')[0]).join('+')}`);
     /* started before the run, like a check's: it beats the PC's lease and cancels the run (REMOTE-24) */
     const guard = deps.guard(deps.runId);
     let ran;
     try {
-        ran = deps.ssh(['run', deps.repo, deps.runId, head, commit, tree, NO_PATHS, 'demo'], {
+        ran = deps.ssh(['run', deps.repo, deps.runId, head, commit, tree, NO_PATHS, job], {
             stream: true,
-            input: `${deps.token}\n`,
+            input: `${deps.token}\n${local === undefined ? '' : local.text}`,
             options: forwardOptions(socketPath, server.socket),
         });
     } finally {
@@ -196,20 +218,35 @@ async function runAndRead(deps, { head, tree, commit, socketPath }) {
     if (ran.status === SSH_FAILED)
         return fail('the connection to the PC failed during the demo (ssh exited 255)');
     try {
-        const shots = deps.fetchShots(deps.runId, deps.outDir);
-        if (shots > 0) deps.log(`ui:demo: ${shots} screenshot(s) from the PC in ${deps.outDir}`);
+        const shots = deps.fetchShots(deps.runId, outDir);
+        if (shots > 0) deps.log(`ui:demo: ${shots} screenshot(s) from the PC in ${outDir}`);
     } catch (e) {
         /* Reported: the screenshots are for reading a run, not its result, which the record decides */
         deps.log(
             `ui:demo: the run's screenshots didn't come back: ${e instanceof Error ? e.message : String(e)}`,
         );
     }
-    if (ran.status !== 0) return fail(`the demo on the gaming PC failed (${ran.why})`);
-    return stampIfPassed(deps, tree);
+    if (ran.status !== 0)
+        return fail(`the demo on the gaming PC failed (${ran.why})${refusedHint(deps, local)}`);
+    const record = passedRecord(deps, tree, job);
+    if (typeof record === 'string') return fail(record);
+    if (local === undefined) return stampIfPassed(deps, tree, record);
+    deps.log(
+        `ui:demo: passed over the unreleased builds of ${local.names.join(', ')}, not the pins: nothing recorded for a pin commit`,
+    );
+    return { passed: true };
 }
 
-/* the PC's own record must say this tree passed; the stamp needs its demo's stamp of this lock */
-function stampIfPassed(deps, tree) {
+/* a runner from before local builds refuses the job by name and leaves no record of the run */
+function refusedHint(deps, local) {
+    if (local === undefined) return '';
+    const { status } = deps.ssh(['result', deps.runId], { stream: false });
+    if (status === 0) return '';
+    return ': it kept no record of the run, so if it said the job "demo-local" is malformed, its runner is older than local builds: yarn runner:setup';
+}
+
+/* the PC's own record that this tree passed as `job`, or why it can't be said to have */
+function passedRecord(deps, tree, job) {
     const result = deps.ssh(['result', deps.runId], { stream: false });
     let record;
     try {
@@ -218,15 +255,13 @@ function stampIfPassed(deps, tree) {
         /* Reported: not JSON (a runner that died mid-write) is no record, refused below */
         record = undefined;
     }
-    if (
-        result.status !== 0 ||
-        record?.status !== 0 ||
-        record?.tree !== tree ||
-        record?.job !== 'demo'
-    )
-        return fail(
-            `the PC's record of run ${deps.runId} doesn't say the demo passed on tree ${tree.slice(0, 8)}`,
-        );
+    if (result.status !== 0 || record?.status !== 0 || record?.tree !== tree || record?.job !== job)
+        return `the PC's record of run ${deps.runId} doesn't say the demo passed on tree ${tree.slice(0, 8)}`;
+    return record;
+}
+
+/* the stamp needs the PC's demo's own stamp of this lock */
+function stampIfPassed(deps, tree, record) {
     const lock = deps.git(['cat-file', 'blob', `${tree}:${LOCK}`]);
     if (lock.status !== 0)
         return fail(`can't read ${LOCK} of tree ${tree.slice(0, 8)} (${lock.why})`);
@@ -333,12 +368,29 @@ export function serveWebkit(root, tmpDir, spawn = spawnChild) {
         });
 }
 
+/** The secret check over every file in `dirs`: status 0 is clean; it names no match, only files. */
+export function scanFolders(patterns) {
+    return dirs => {
+        const r = ran(
+            spawnSync('grep', ['-rlaE', '-f', patterns, '--', ...dirs], {
+                stdio: ['ignore', 'pipe', 'inherit'],
+                encoding: 'utf8',
+            }),
+        );
+        /* grep's own statuses: 0 found, 1 nothing found, anything else it couldn't look */
+        if (r.status === 1) return { ...r, status: 0 };
+        if (r.status === 0)
+            return { ...r, status: 1, why: `shaped like a token: ${r.stdout.trim()}` };
+        return r;
+    };
+}
+
 /* the PC's own budget is 2 h a step; past this the laptop stops waiting, and the runner, seeing
  * its ssh gone, stops the run and frees its slot (watchForAbandon) */
 export const DEMO_WAIT_MS = 3 * 3_600_000;
 
 /** The demo on the PC from this checkout: the PC from GAMESLATE_PC, real ssh, git and tar. */
-export function remoteDemoFromEnv({ root, outDir, fallback, writeStamp }) {
+export function remoteDemoFromEnv({ root, outDir, fallback, writeStamp, localPlugins }) {
     const git = localGit();
     const { pc, repo } = findPcAndRepo(git);
     const ssh = (args, { stream, input, options = SSH_OPTIONS }) => {
@@ -408,6 +460,8 @@ export function remoteDemoFromEnv({ root, outDir, fallback, writeStamp }) {
         playwright: JSON.parse(
             fs.readFileSync(path.join(root, 'node_modules/playwright-core/package.json'), 'utf8'),
         ).version,
+        localPlugins,
+        scanFolders: scanFolders(path.join(root, 'tools/secret-patterns.ere')),
         fetchShots,
         writeStamp,
         tmpDir,

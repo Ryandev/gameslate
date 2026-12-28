@@ -3,4 +3,7 @@ export function demoPlace(
     argv: readonly string[],
     env: NodeJS.ProcessEnv,
     localEnv?: (name: string) => string | undefined,
-): { where: 'here' | 'pc'; why?: string };
+): DemoPlace;
+export type DemoPlace =
+    { where: 'here'; why?: string } | { where: 'pc'; localPlugins: readonly string[] };
+export function extractorGates(place: DemoPlace): boolean;

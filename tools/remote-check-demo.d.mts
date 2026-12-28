@@ -70,3 +70,12 @@ export function sendShots(
     layout: import('./remote-check-runner.mjs').RunnerLayout,
     runId: string,
 ): void;
+export function parseWsPath(line: string): { wsPath: string } | string;
+export function readDemoInput(
+    job: 'demo' | 'demo-local',
+    stdin: NodeJS.ReadableStream,
+): Promise<
+    { wsPath: string; plugins?: import('./remote-check-plugins.mjs').SentPlugin[] } | string
+>;
+export const DEMO_JOBS: readonly string[];
+export function isDemo(args: { job: string }): boolean;

@@ -15,7 +15,6 @@
  * (`remote-check-sandbox.mjs`). Games come first (`remote-check-games.mjs`), and at most three
  * checks run at once (`remote-check-slots.mjs`).
  */
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -33,10 +32,19 @@ import { checkEnv, demoEnv, probeSandbox, sandboxed } from './remote-check-sandb
 import { beatRun, withLease } from './remote-check-lease.mjs';
 import { cancelRun, forgetRun, recordRun, startMarked } from './remote-check-cancel.mjs';
 import { claimSlot, liveSlots, slotLimit } from './remote-check-slots.mjs';
-import { firstLine, guardForwarded, runDemo, sendShots } from './remote-check-demo.mjs';
+import {
+    DEMO_JOBS,
+    guardForwarded,
+    isDemo,
+    readDemoInput,
+    runDemo,
+    sendShots,
+} from './remote-check-demo.mjs';
+import { pluginsEnv } from './remote-check-plugins.mjs';
 import {
     mtimeOf,
     makeRunnerFolders,
+    prepareMirror,
     prepareWorkdir,
     pruneRunRefs,
     cleanUp,
@@ -60,10 +68,8 @@ const OBJECT_ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const RUN_ID = /^[0-9a-f]{16}$/;
 const REPO = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
-/* the path the laptop's WebKit server answers on, its token */
-const WS_PATH = /^\/[0-9a-f]{32}$/;
 const USAGE =
-    'usage: gs-check ping | prepare <repo> | run <repo> <run> <base> <commit> <tree> <paths> [demo] | result <run> | cancel <run> | beat <run> | shots <run> | socket <run>';
+    'usage: gs-check ping | prepare <repo> | run <repo> <run> <base> <commit> <tree> <paths> [demo|demo-local] | result <run> | cancel <run> | beat <run> | shots <run> | socket <run>';
 
 /** The command, its arguments checked; the problem as a string. */
 export function parseRunnerArgs(argv) {
@@ -91,18 +97,7 @@ function parseRun([repo, runId, base, commit, tree, paths, job], bad) {
     const commitPaths = Buffer.from(paths, 'base64').toString('utf8');
     const run = { kind: 'run', repo, runId, base, commit, tree, commitPaths, job: 'check' };
     if (job === undefined) return run;
-    return job === 'demo' ? { ...run, job } : bad('job', job);
-}
-
-/**
- * The laptop's WebKit endpoint path, the demo job's first line on stdin (not an argument: those
- * show in the PC's process list); the problem as a string.
- */
-export function parseWsPath(line) {
-    const wsPath = line.trim();
-    return WS_PATH.test(wsPath)
-        ? { wsPath }
-        : `the WebKit endpoint ${JSON.stringify(wsPath)} is malformed`;
+    return DEMO_JOBS.includes(job) ? { ...run, job } : bad('job', job);
 }
 
 /** Where everything lives under the runner's folder (`~/gameslate-runner`). */
@@ -154,17 +149,6 @@ export function runnerLayout(root) {
         runPresets: runId => at('run-presets', runId),
         shots: runId => at('results', `${runId}-shots`),
     };
-}
-
-/** The bare mirror the laptop pushes to, made when missing. */
-export function prepareMirror(layout, repo) {
-    const mirror = layout.mirror(repo);
-    if (fs.existsSync(path.join(mirror, 'HEAD'))) return;
-    fs.mkdirSync(mirror, { recursive: true });
-    const r = spawnSync('git', ['init', '--quiet', '--bare', mirror], {
-        stdio: ['ignore', 'pipe', 'inherit'],
-    });
-    if (r.status !== 0) throw new Error(`git init --bare ${mirror} exited ${r.status ?? r.error}`);
 }
 
 /** Makes the run's home and temp folders. */
@@ -323,19 +307,19 @@ async function runCheck(layout, args, io) {
     const demoStep = command =>
         runGroup(sandboxed(layout, args, command, { demo: true }), {
             ...opts,
-            env: { ...env, ...demoEnv(layout, args) },
+            env: { ...env, ...demoEnv(layout, args), ...pluginsEnv(layout, args) },
         });
     try {
         makeHome(env);
         /* said before the install, rather than found missing after it */
-        if (args.job === 'demo') guardForwarded(layout, args.runId);
+        if (isDemo(args)) guardForwarded(layout, args.runId);
         const prepared = await prepareWorkdir(layout, args, { env, say: io.say, step });
         if (prepared.kind !== 'ready') {
             io.say(`remote check: ${prepared.why}`);
             return { status: 1, attempts: [] };
         }
         const reset = () => resetWorkdir(layout, args, env);
-        if (args.job === 'demo') {
+        if (isDemo(args)) {
             try {
                 const ran = await runDemo(layout, args, {
                     ...io,
@@ -474,13 +458,14 @@ async function main(argv) {
         if (!abandoned()) process.stdout.write(chunk);
     };
     const io = { out, say: line => out(`${line}\n`), abandoned };
-    if (args.job === 'demo') {
-        const read = parseWsPath(await firstLine(process.stdin));
+    if (isDemo(args)) {
+        const read = await readDemoInput(args.job, process.stdin);
         if (typeof read === 'string') {
             io.say(`remote demo: ${read}`);
             process.exit(1);
         }
         args.wsPath = read.wsPath;
+        args.plugins = read.plugins;
     }
     const started = performance.now();
     const result = await runCheck(layout, args, io);

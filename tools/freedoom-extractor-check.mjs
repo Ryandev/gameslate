@@ -8,6 +8,8 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { freedoom1Wad } from './freedoom-wad.mjs';
 
+/* the plugin whose extractor that test runs, from dist/plugins here */
+export const EXTRACTOR_PLUGIN = 'idtech1';
 export const EXTRACTOR_TEST = 'packages/daemon/src/assets/extract-to-store.test.ts';
 /* DEMO-51 holds the whole run's checks (no map fails), which DEMO-07's first-map test no longer builds */
 export const EXTRACTOR_FILTER = 'DEMO-07|DEMO-51|DEMO-57';

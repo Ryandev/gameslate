@@ -36,6 +36,8 @@ export interface RemoteDemoDeps {
     playwright: string;
     fetchShots(runId: string, outDir: string): number;
     writeStamp(lockHash: string): void;
+    localPlugins: readonly string[];
+    scanFolders(dirs: readonly string[]): Ran;
     tmpDir: string;
     outDir: string;
     log(line: string): void;
@@ -47,9 +49,11 @@ export function serveWebkit(
     tmpDir: string,
     spawn?: typeof import('node:child_process').spawn,
 ): (token: string) => Promise<{ socket: string; close(): void }>;
+export function scanFolders(patterns: string): (dirs: readonly string[]) => Ran;
 export function remoteDemoFromEnv(o: {
     root: string;
     outDir: string;
-    fallback(): DemoResult;
+    fallback(): DemoResult | Promise<DemoResult>;
     writeStamp(lockHash: string): void;
+    localPlugins: readonly string[];
 }): Promise<DemoResult>;

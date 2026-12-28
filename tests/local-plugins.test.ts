@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { installLocalPlugins, localPluginDirs } from '../tools/local-plugins.mjs';
+import { installLocalPlugins, localPluginDirs, packLocalPlugins } from '../tools/local-plugins.mjs';
+import { MAX_PLUGINS_BYTES, parsePlugins } from '../tools/remote-check-plugins.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gs-local-plugins-'));
 
@@ -55,5 +56,54 @@ describe('local plugins', () => {
             /holds a symlink, registry\/games\/g\/leak\.json/,
         );
         expect(fs.existsSync(path.join(out, 'p'))).toBe(false);
+    });
+});
+
+describe('local plugins sent to the gaming PC', () => {
+    it('REMOTE-32: holds each dist/<id> folder whole, and nothing of the repo beside it', () => {
+        const dir = built('p', { 'live.js': 'code', 'registry/games/g/a.json': '{}' });
+        const repo = path.dirname(path.dirname(dir));
+        fs.writeFileSync(path.join(repo, '.env.local'), 'SECRET=1');
+        fs.mkdirSync(path.join(repo, 'private'));
+        fs.writeFileSync(path.join(repo, 'private', 'notes.txt'), 'mine');
+        fs.writeFileSync(path.join(repo, 'dist', 'stray.txt'), 'stray');
+        const { names, text } = packLocalPlugins([dir]);
+        expect(names).toEqual(['p 0.1.0']);
+        const [sent] = parsePlugins(text);
+        expect(sent?.id).toBe('p');
+        expect(sent?.files.map(f => f.path).sort()).toEqual([
+            'live.js',
+            'manifest.json',
+            'registry/games/g/a.json',
+        ]);
+        const live = sent?.files.find(f => f.path === 'live.js');
+        expect(Buffer.from(live?.base64 ?? '', 'base64').toString()).toBe('code');
+    });
+
+    it("REMOTE-32: refuses a folder that isn't dist/<id>, such as a repo's plugin/ with its manifest", () => {
+        const source = path.join(tmp(), 'plugin');
+        fs.mkdirSync(source);
+        fs.writeFileSync(path.join(source, 'manifest.json'), '{"id":"p","version":"0.1.0"}');
+        expect(() => packLocalPlugins([source])).toThrow(/isn't a dist\/p: not sent/);
+        const elsewhere = path.join(tmp(), 'p');
+        fs.renameSync(source, elsewhere);
+        expect(() => packLocalPlugins([elsewhere])).toThrow(/isn't a dist\/p: not sent/);
+    });
+
+    it('REMOTE-32: refuses a symlink, a dot file, no manifest and an id named twice', () => {
+        const linked = built('p');
+        fs.symlinkSync('/etc/hostname', path.join(linked, 'link.json'));
+        expect(() => packLocalPlugins([linked])).toThrow(/holds a symlink, link\.json/);
+        expect(() => packLocalPlugins([built('p', { 'a/.env.local': 'X=1' })])).toThrow(
+            /"a\/\.env\.local" is refused/,
+        );
+        expect(() => packLocalPlugins([tmp()])).toThrow(/no manifest\.json/);
+        expect(() => packLocalPlugins([built('p'), built('p')])).toThrow(/named twice/);
+    });
+
+    it('REMOTE-32: refuses builds over the size limit', () => {
+        const dir = built('p');
+        fs.writeFileSync(path.join(dir, 'big.bin'), Buffer.alloc(MAX_PLUGINS_BYTES));
+        expect(() => packLocalPlugins([dir])).toThrow(/bytes to send, over/);
     });
 });
