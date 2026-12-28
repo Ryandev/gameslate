@@ -39,7 +39,7 @@ export async function checkNetworkSwitch(page, game, expect) {
     /* the checks before may have left Settings (the report sheet's Escape) */
     const card = await openSettingsPage(page, 'share');
     const share = card.locator('.share-section');
-    const toggle = share.getByRole('button', { name: LABEL });
+    const toggle = share.getByRole('switch', { name: LABEL });
     await toggle.waitFor();
 
     const off = await measureShare(share);
