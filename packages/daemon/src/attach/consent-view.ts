@@ -166,6 +166,7 @@ export function updatePrompt(
         builds: (found?.game.builds ?? []).map(b => ({
             id: b.id,
             name: shownText(b.name),
+            ...(b.version === undefined ? {} : { version: shownText(b.version) }),
             isNew: pause.added.includes(b.id),
             /* this Allow doesn't cover a Windows program no answer held: it asks when started */
             asksAtStart: isWindowsProgram(b) && !covered.has(b.id),
