@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
+import { replaceFile } from '../config/replace-file.js';
 import path from 'node:path';
 import { downloadInputName, type PluginDownload } from '@gameslate/sdk';
 import { download, sha256Of, type FetchFn } from '../install/fetch-plugin.js';
@@ -57,7 +58,7 @@ export class DownloadCache {
         const partial = `${file}.${randomUUID()}.partial`;
         try {
             fs.writeFileSync(partial, body);
-            fs.renameSync(partial, file);
+            replaceFile(partial, file);
         } catch (e) {
             fs.rmSync(partial, { force: true });
             throw e;

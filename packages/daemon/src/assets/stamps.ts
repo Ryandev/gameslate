@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { replaceFile } from '../config/replace-file.js';
 import path from 'node:path';
 import { LocalManifestSchema, guard, usesRetiredPinFields } from '@gameslate/sdk';
 import { inputName, type WasmFile } from '@gameslate/sdk/host';
@@ -224,6 +225,6 @@ export class AssetStamps {
         /* replaced whole (MAP-323): saved after every part, so a kill mid-write can't leave half a file */
         const temp = `${this.file}.tmp`;
         fs.writeFileSync(temp, `${JSON.stringify(stamps, null, 2)}\n`);
-        fs.renameSync(temp, this.file);
+        replaceFile(temp, this.file);
     }
 }

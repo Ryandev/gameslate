@@ -87,6 +87,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [strict-typescript.md](strict-typescript.md) | `STRICT-`: every package compiles with `tsconfig.strict.json` (#235) |
 | [sdk-changes.md](sdk-changes.md) | `SDKCHG-`: an sdk change adds `packages/sdk/changes/<ticket>.md`, not a README bullet |
 | [ignored-result.md](ignored-result.md) | `IGNORED-`: the lint rule on a dropped call result, and what a `void` drop needs (#235) |
+| [assets.md](assets.md) | `ASSETS-`: replacing a file the daemon is also sending, on Windows (#918) |
 | [sdk-reach-lint.md](sdk-reach-lint.md) | `SDKREACH-`: lint for a `debug` import or a spread argument in the sdk files a plugin bundle reaches |
 | [licence.md](licence.md) | `LICENCE-`: what is GPL, what is MIT, and the licence texts that ship |
 | [principles.md](principles.md) | `PRINCIPLES-`: `PRINCIPLES.md`, its links, the rule agents work to, and the scan for writes to another process (#318) |

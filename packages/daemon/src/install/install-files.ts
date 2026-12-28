@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { replaceFile } from '../config/replace-file.js';
 import path from 'node:path';
 import { insideFolder, type ZipFile } from './zip.js';
 import { guard } from '@gameslate/sdk';
@@ -58,17 +59,17 @@ export function swapIn(root: string, staged: string, id: string, keep: boolean):
     if (keeping) {
         fs.rmSync(kept, { recursive: true, force: true });
         fs.mkdirSync(path.dirname(kept), { recursive: true });
-        fs.renameSync(current, kept);
+        replaceFile(current, kept);
     } else fs.rmSync(current, { recursive: true, force: true });
     fs.mkdirSync(path.dirname(current), { recursive: true });
-    fs.renameSync(staged, current);
+    replaceFile(staged, current);
     return keeping;
 }
 
 /** Undoes `swapIn` after the new version failed to load: the kept version is in use again. */
 export function undoSwapIn(root: string, id: string, kept: boolean): void {
     fs.rmSync(currentDir(root, id), { recursive: true, force: true });
-    if (kept) fs.renameSync(keptDir(root, id), currentDir(root, id));
+    if (kept) replaceFile(keptDir(root, id), currentDir(root, id));
 }
 
 /** Swaps the version in use with the kept one; refuses when either folder is missing. */
@@ -82,14 +83,14 @@ export function swapWithKept(root: string, id: string): void {
     const swap = path.join(root, STAGING_SUBDIR, `${id}-swap`);
     fs.mkdirSync(path.dirname(swap), { recursive: true });
     fs.rmSync(swap, { recursive: true, force: true });
-    fs.renameSync(current, swap);
+    replaceFile(current, swap);
     try {
-        fs.renameSync(kept, current);
+        replaceFile(kept, current);
     } catch (e) {
-        fs.renameSync(swap, current);
+        replaceFile(swap, current);
         throw e;
     }
-    fs.renameSync(swap, kept);
+    replaceFile(swap, kept);
 }
 
 /** Deletes a plugin's folders: the version in use and the kept one. */

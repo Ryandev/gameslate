@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { replaceFile } from '../config/replace-file.js';
 import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
@@ -200,7 +201,7 @@ export class ImageHashes {
             fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
             const temp = `${file}.${process.pid}.tmp`;
             fs.writeFileSync(temp, `${JSON.stringify({ version: 1, images })}\n`, { mode: 0o600 });
-            fs.renameSync(temp, file);
+            replaceFile(temp, file);
         } catch (e) {
             /* Recovered: a sha1 that could not be saved is logged; it is hashed again next time,
              * so nothing is lost */

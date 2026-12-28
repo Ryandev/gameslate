@@ -1,0 +1,28 @@
+# Replacing a file the daemon is also sending
+
+Windows refuses to replace a file that is open, and a file is open while it is being sent to a page.
+On a real Windows 11 run (Ship of Harkinian and 2 Ship, a PC page and a phone page open) 161 of 321
+parts failed in Ocarina's first build and 128 of 315 in Majora's, each with a raw error naming a
+folder; with no page open there were none (#918). The build wrote its manifest by renaming a
+temporary file over it, once, with no retry.
+
+## Criteria
+
+### The replace (`packages/daemon/src/config/replace-file.ts`)
+
+- **ASSETS-60** Replacing a file that Windows says is in use for the moment (the replace is refused
+  with "operation not permitted", "access denied" or "busy") is tried again after a short wait,
+  and goes through as soon as the file is free: a build that meets a page reading its manifest
+  carries on instead of failing that part. (#918)
+- **ASSETS-61** The wait is bounded: after a fixed number of tries, spread over about a second, the
+  replace stops and says so in plain words naming no folder or file, so what reaches a page or a
+  job's notes holds no path. (#918)
+- **ASSETS-62** A replace refused for any other reason (the file to move is missing, the disk is
+  full) is not tried again and fails as it did, at once.
+- **ASSETS-63** The build's manifest files (`manifest.json` and the assets list) are written
+  through that replace.
+- **ASSETS-64** Every other place the daemon replaces a file that is sent to a page or stays open
+  while GameSlate runs (the build's stamps and downloads, the problem log, the reports' files, the
+  saved picture hashes, a plugin's install state and its folders) goes through it too; a test lists
+  every other replace in the daemon and says why each one is left (the player's yes and no stores,
+  and the update files, are left as they are).

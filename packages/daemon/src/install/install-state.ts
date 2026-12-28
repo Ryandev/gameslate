@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { replaceFile } from '../config/replace-file.js';
 import path from 'node:path';
 import createDebug from 'debug';
 import { z } from 'zod';
@@ -96,5 +97,5 @@ export function writeInstallState(root: string, state: InstallState): void {
     const file = path.join(root, STATE_FILE);
     const temp = `${file}.tmp`;
     fs.writeFileSync(temp, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
-    fs.renameSync(temp, file);
+    replaceFile(temp, file);
 }

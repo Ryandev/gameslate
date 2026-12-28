@@ -1,0 +1,65 @@
+import fs from 'node:fs';
+import createDebug from 'debug';
+
+const debug = createDebug('gameslate:replace-file');
+
+/* Windows refuses to replace a file that is open (it is being sent to a page), and says so with
+ * one of these; the file is free again a moment later. */
+const IN_USE_CODES: ReadonlySet<string> = new Set(['EPERM', 'EACCES', 'EBUSY']);
+
+/** The waits between tries: seven tries over about 1.1 seconds, then the replace stops. */
+export const REPLACE_WAITS_MS: readonly number[] = [20, 40, 80, 160, 320, 480];
+
+/* said on a page and in a job's notes, so it names no folder and no file */
+const IN_USE_TEXT =
+    'GameSlate could not save a file because Windows still had it open. Close other pages of GameSlate and try again.';
+
+/** A replace that stayed refused for the whole wait. Its words are for the player: no path. */
+export class FileInUseError extends Error {
+    constructor() {
+        super(IN_USE_TEXT);
+        this.name = 'FileInUseError';
+    }
+}
+
+export interface ReplaceIo {
+    rename?: (from: string, to: string) => void;
+    sleepMs?: (ms: number) => void;
+}
+
+/* a synchronous wait that leaves the CPU idle; the callers are synchronous */
+function sleepRealMs(ms: number): void {
+    /* the result only says "timed out", which is the one outcome there can be: nothing notifies it */
+    void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function codeOf(error: unknown): string | undefined {
+    return error instanceof Error && 'code' in error && typeof error.code === 'string'
+        ? error.code
+        : undefined;
+}
+
+/**
+ * Moves `from` over `to` (the same as `fs.renameSync`), waiting out a refusal that means the file
+ * is in use at the moment. Any other failure is thrown at once, as it was.
+ */
+export function replaceFile(from: string, to: string, io: ReplaceIo = {}): void {
+    const rename = io.rename ?? fs.renameSync;
+    const sleepMs = io.sleepMs ?? sleepRealMs;
+    for (let attempt = 0; ; attempt += 1) {
+        try {
+            rename(from, to);
+            return;
+        } catch (error) {
+            const code = codeOf(error);
+            if (code === undefined || !IN_USE_CODES.has(code)) throw error;
+            const wait = REPLACE_WAITS_MS[attempt];
+            if (wait === undefined) {
+                /* Reported: the words go to the page or the job's notes; the cause stays in the log */
+                debug('still in use after %d tries: %s', attempt + 1, error);
+                throw new FileInUseError();
+            }
+            sleepMs(wait);
+        }
+    }
+}
