@@ -4,12 +4,14 @@ import {
     ConsentForgetSchema as DaemonForget,
     ConsentAnswerSchema as DaemonAnswer,
     ConsentStateSchema as DaemonState,
+    WarningSchema as DaemonWarning,
 } from '../packages/daemon/src/attach/consent-messages.js';
 import {
     ConsentAnswersSchema as WebAnswers,
     ConsentForgetSchema as WebForget,
     ConsentAnswerSchema as WebAnswer,
     ConsentStateSchema as WebState,
+    KnownWarningSchema as WebKnownWarning,
 } from '../packages/web/src/session/consent-messages.js';
 
 /* The web keeps a copy of the daemon's prompt messages (the sdk, published to npm, carries
@@ -64,6 +66,14 @@ describe('the first-time prompt protocol, daemon and web', () => {
             DaemonAnswer.parse({ promptId: 'p1', answer: 'not-now' }),
         );
         expect(() => WebAnswer.parse({ promptId: 'p1', answer: 'maybe' })).toThrow();
+    });
+
+    it('SETTINGS-543: the warning kinds the page knows are exactly the daemon’s', () => {
+        const kinds = (options: readonly { shape: { kind: { value: string } } }[]) =>
+            options.map(o => o.shape.kind.value).sort();
+        const daemon = kinds(DaemonWarning.options);
+        expect(daemon.length).toBeGreaterThan(0);
+        expect(kinds(WebKnownWarning.options)).toEqual(daemon);
     });
 
     it('SETTINGS-175: a page left open over a rollback reads a state with no waiting list as none waiting', () => {

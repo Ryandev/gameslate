@@ -6,6 +6,9 @@ import type { Decision } from './consent-decision.js';
 import { shownProgramName } from './reading-now.js';
 import type { ConsentAnswer, ConsentEntry } from './reading-consents.js';
 
+/** A look at a program's file that found it or was refused it (the desk's `ExeRead` less a program gone). */
+export type SeenExe = { kind: 'path'; path: string } | { kind: 'refused' };
+
 /** The kept answer for a game and the builds it covers, as the answers file lists it. */
 export function entryOf(
     found: { owner: PluginManifest; game: PluginManifest['games'][number] },
@@ -57,6 +60,9 @@ export interface RunIdentity extends Run {
 export interface Session {
     attach: Attach;
     facts: Facts | null;
+    /** the last look at the program's file that saw it or was refused it: a program gone since keeps
+     * what it showed (SETTINGS-540) */
+    exe?: SeenExe | null;
     promptId: string | null;
     /** what the question with that id shows (`askedOf`): a new id when it changes */
     asked?: string | null;

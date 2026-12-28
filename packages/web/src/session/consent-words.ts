@@ -44,7 +44,8 @@ export const WORDS = {
     answerFailed: (why: string) => `The answer wasn't taken: ${why}`,
     warning: (warning: Warning, plugin: string, game: string): string => {
         const known = KnownWarningSchema.safeParse(warning);
-        if (!known.success) return "GameSlate can't check this one.";
+        if (!known.success)
+            return 'There is a warning here this page is too old to show. Reload it.';
         const w = known.data;
         switch (w.kind) {
             case 'build-not-listed':

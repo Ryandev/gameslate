@@ -99,7 +99,7 @@ export interface Facts {
     warnings: Warning[];
 }
 
-/** The four warnings of SETTINGS-111, from what the daemon saw. */
+/** The warnings of SETTINGS-111 and 368, from what the daemon saw. */
 export function factsOf(input: FactsInput): Facts {
     const { owner, game, buildId, exePath, pathRefused, started, others, pc } = input;
     const warnings: Warning[] = [];
