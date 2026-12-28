@@ -2075,3 +2075,13 @@ no longer a page. _(Restart GameSlate is in the ticket's table but is **not buil
 - **SETTINGS-433** Settings asks the PC for nothing about the size of the map builds: the
   uninstall answer (`GET /api/uninstall`) has no size and the daemon walks no folder to make it
   (Storage, SETTINGS-410 to 414, is where sizes are read).
+
+Settings' busy row goes to the game (#842, #865).
+
+- **SETTINGS-550** The busy row at the top of Settings ("Building maps for <game>") opens the page
+  of the game being built, in Games (`#settings/games/<id>`), where its maps, Build and Stop are.
+  The job names a game, not a plugin; the plugin's page is one tap further, by "Provided by".
+- **SETTINGS-551** The row is a real link: its address is that game's, so it opens in a new tab too.
+- **SETTINGS-552** A job for a game no loaded plugin lists has no page to open: the row opens the
+  Games list.
+
