@@ -123,11 +123,11 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
     GameSlate update records no grant, so that plugin's next build still asks (FILES-09);
   - a version on the PC whose grants weren't all accepted (one a rollback put back, one a
     GameSlate update installed) is held by FILES-09 at its next build.
-- **FILES-11** A plugin's card in Settings → Plugins lists its FILES-06 lines
-  under its "Map building" switch whenever it has asset code, so what it reads can be looked
-  at any time. Turning that switch on, or showing a hidden built-in plugin again, while any of
-  its grants isn't accepted shows the lines with "Allow" first; "Cancel" leaves the switch
-  off, or the plugin hidden.
+- **FILES-11** A game's permissions page lists its plugin's FILES-06 lines under "Exact details"
+  (SETTINGS-592) whenever the plugin has files to read, so what it reads can be looked at any time
+  (a plugin of several games says it is for all of them). Showing a hidden built-in plugin again, or
+  pressing Build, while any of its grants isn't accepted shows the lines with "Allow" first
+  ("Review files", SETTINGS-377); "Cancel" leaves the plugin hidden, or builds nothing.
 
 - **FILES-22** A yes belongs to the plugin it was given to. Removing a plugin added by URL
   forgets the files the player let it read, and adding a plugin by URL records exactly the

@@ -44,10 +44,14 @@ export function ExactDetails(props: { game: GamePermissions; plugins: PluginsRes
                 Exact details
             </h3>
             {plugins && <ReadingNow reading={plugins.reading} />}
-            {plugin && (
+            {plugin && (plugin.files.lines.length > 0 || plugin.files.problem !== null) && (
                 <div className="plugin-reading">
                     <div className="sec-kicker">
-                        <span>Files {plugin.name} reads</span>
+                        {/* the files are the plugin's: a plugin of several games reads them for all */}
+                        <span>
+                            Files {plugin.name} reads
+                            {plugin.games.length > 1 ? ', for all its games' : ''}
+                        </span>
                     </div>
                     <FileLines lines={plugin.files.lines} problem={plugin.files.problem} />
                 </div>

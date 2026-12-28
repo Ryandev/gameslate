@@ -256,6 +256,45 @@ describe('SETTINGS-376, 377, 378: the Maps block', () => {
         expect(r.api.startJob).toHaveBeenCalledWith('doom', '~/Steam/rerelease');
     });
 
+    it('SETTINGS-377: Build is not pressable while another game builds, nor while a start is pending', async () => {
+        await at('#settings/games/doom');
+        const other = page({ api: pluginsApi({ plugins, job: running('heretic') }) });
+        expect(other.button('Build')?.disabled).toBe(true);
+        other.unmount();
+        let release: () => void = () => undefined;
+        const slow = pluginsApi(
+            { plugins },
+            { startJob: () => new Promise<void>(done => (release = done)) },
+        );
+        const r = page({ api: slow });
+        expect(r.button('Build')?.disabled).toBe(false);
+        r.click(r.button('Build'));
+        expect(r.button('Build')?.disabled).toBe(true);
+        await act(async () => {
+            release();
+            await new Promise(done => setTimeout(done, 0));
+        });
+        expect(r.button('Build')?.disabled).toBe(false);
+    });
+
+    it('SETTINGS-377: a refusal ("Busy.") goes when the other build ends, and does not outlive it', async () => {
+        await at('#settings/games/doom');
+        const refuse = { startJob: () => Promise.reject(new Error('Busy.')) };
+        const r = page({ api: pluginsApi({ plugins }, refuse) });
+        r.click(r.button('Build'));
+        await act(async () => void (await new Promise(done => setTimeout(done, 0))));
+        expect(r.container.querySelector('[role="alert"]')?.textContent).toBe('Busy.');
+        r.rerender(
+            <GamesPage
+                api={pluginsApi({ plugins, job: running('heretic') }, refuse)}
+                playingId={null}
+                mayChange
+            />,
+        );
+        r.rerender(<GamesPage api={pluginsApi({ plugins }, refuse)} playingId={null} mayChange />);
+        expect(r.container.querySelector('[role="alert"]')).toBeNull();
+    });
+
     it('SETTINGS-377: a device that may not change things sees no button', async () => {
         await at('#settings/games/doom');
         const r = page({ mayChange: false });

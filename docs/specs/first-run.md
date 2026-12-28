@@ -215,7 +215,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   by itself, after a restart too, and the PC does not build that game by itself on launch either (a
   yes to another game of the plugin does not undo it). The empty Map then
   shows the build's own ask as today (MAP-82's "Allow and build", or a Build maps button where
-  that has nothing to ask), and Settings → Plugins, under the game, says "You chose Not now" with
+  that has nothing to ask), and the game's permissions page (Settings → Permissions, SETTINGS-595) says "You chose Not now" with
   **Ask again**. Pressing Build maps on the Map forgets the Not now once the build started (a refusal
   keeps it); so does Allow and build on the Map, and Ask again. A cancelled or failed build leaves the
   Map its own words and button, and the question is not asked again by itself. A damaged

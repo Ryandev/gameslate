@@ -14,7 +14,6 @@ import { SettingsPage, type SettingsPageProps } from './SettingsPage.js';
 const plugins: PluginsApi = {
     data: null,
     error: null,
-    setFeature: vi.fn(async () => {}),
     startJob: vi.fn(async () => {}),
     cancelJob: vi.fn(async () => {}),
     blockGame: vi.fn(async () => {}),

@@ -77,7 +77,11 @@ export async function checkPluginFiles(browser, { game, port, expect }) {
         await page.evaluate(h => (window.location.hash = h), `#settings/permissions/${game}`);
         const details = page.locator('.exact-details');
         await details.waitFor({ timeout: 5000 });
-        const folders = await details.locator('.plugin-files-folder').allTextContents();
+        /* the file list's own lines (`.plugin-files`), not the folders the game's maps are built from,
+         * which share the folder's class; read once the first line is there, not before the list loads */
+        const listed = details.locator('.plugin-files li .plugin-files-folder');
+        await listed.first().waitFor({ timeout: 5000 });
+        const folders = await listed.allTextContents();
         /* FILES-06 */
         fail(
             plugin.files.lines.every(l => folders.includes(l.folder)),

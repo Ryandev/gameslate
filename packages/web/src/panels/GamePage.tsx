@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import type { JobStatus } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { mapsHeadline, systemLineOf, type GameEntry } from '../settings/games-list.js';
@@ -14,6 +14,53 @@ import { SettingsIcon } from './SettingsIcons.js';
 /* A game's page in Settings → Games (SETTINGS-374 to 378): its maps, and the plugin that provides
  * it. Build and Stop send what the Plugins page sends. */
 
+const reasonOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/* What the Maps button does: Stop cancels, Review files asks first, Build starts. It waits while a
+ * start is pending or another game builds, and a refusal goes when that build does (SETTINGS-377). */
+function useBuildPress(p: {
+    entry: GameEntry;
+    job: JobStatus | null;
+    api: Pick<PluginsApi, 'startJob' | 'cancelJob' | 'acceptFiles'>;
+    button: string | null;
+    folder: string | null;
+}) {
+    const { entry, job, api, button, folder } = p;
+    const [reviewing, setReviewing] = useState(false);
+    const [problem, setProblem] = useState<string | null>(null);
+    const [starting, setStarting] = useState(false);
+    const otherBuilds = job?.state === 'running' && job.gameId !== entry.game.id;
+    const runningId = job?.state === 'running' ? job.id : null;
+    useEffect(() => setProblem(null), [runningId]);
+    const start = async () => {
+        if (folder === null) return;
+        setStarting(true);
+        try {
+            await api.startJob(entry.game.id, folder);
+        } finally {
+            setStarting(false);
+        }
+    };
+    const press = () => {
+        setProblem(null);
+        if (button === 'Stop') {
+            api.cancelJob().catch((e: unknown) => setProblem(reasonOf(e)));
+        } else if (!entry.plugin.files.accepted) {
+            setReviewing(true);
+        } else {
+            start().catch((e: unknown) => setProblem(reasonOf(e)));
+        }
+    };
+    return {
+        reviewing,
+        setReviewing,
+        problem,
+        press,
+        start,
+        canPress: button === 'Stop' || !(starting || otherBuilds),
+    };
+}
+
 /** The Maps block: how maps are made now, its one button, and what the button would change. */
 function MapsBlock(props: {
     entry: GameEntry;
@@ -23,23 +70,15 @@ function MapsBlock(props: {
 }) {
     const { entry, job, api } = props;
     const mayChange = useContext(MayChange);
-    const [reviewing, setReviewing] = useState(false);
-    const [problem, setProblem] = useState<string | null>(null);
     const { headline, button, folder, now, buttonWords } = mapsHeadline(entry.game, job);
     const files = entry.plugin.files;
-    const start = async () => {
-        if (folder !== null) await api.startJob(entry.game.id, folder);
-    };
-    const press = () => {
-        setProblem(null);
-        if (button === 'Stop') {
-            api.cancelJob().catch((e: unknown) => setProblem(reasonOf(e)));
-        } else if (!files.accepted) {
-            setReviewing(true);
-        } else {
-            start().catch((e: unknown) => setProblem(reasonOf(e)));
-        }
-    };
+    const { reviewing, setReviewing, problem, press, start, canPress } = useBuildPress({
+        entry,
+        job,
+        api,
+        button,
+        folder,
+    });
     const reviews = button !== 'Stop' && !files.accepted;
     return (
         <section className="settings-group" aria-labelledby="game-maps-title">
@@ -55,7 +94,7 @@ function MapsBlock(props: {
                     </p>
                     {mayChange && button !== null && (
                         <SettingsButtons>
-                            <SettingsButton kind="plain" onClick={press}>
+                            <SettingsButton kind="plain" onClick={press} disabled={!canPress}>
                                 {reviews ? 'Review files' : button}
                             </SettingsButton>
                         </SettingsButtons>
@@ -110,8 +149,6 @@ function MapsBlock(props: {
         </section>
     );
 }
-
-const reasonOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function GamePage(props: {
     entry: GameEntry;

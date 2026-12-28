@@ -568,7 +568,7 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
 
 ### Criteria
 
-- **SETTINGS-71** Settings → Plugins starts with "Reading now": each game being read, with the
+- **SETTINGS-71** Settings → Permissions, on each game's page under "Exact details" (SETTINGS-592), has "Reading now" (SETTINGS-593 moved it from Plugins; a screen that may not change things no longer sees it, as that page isn't shown to it): each game being read, with the
   program (its process name and PID), the build it matched, how it is read ("launch wrapper",
   "emulator's memory", "program's memory" (a PC game) or "through RetroArch's network commands"), the plugin (name and version) and since when.
   With none it says "GameSlate isn't reading a game." A game whose state the daemon has received
@@ -585,7 +585,7 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   that needs no wrapper (the Windows emulator reader, RetroArch's commands) is named by "how it
   is read" in Reading now. A program a manifest lists that is a browser or a
   keyring is refused (SETTINGS-104). _(the maintainer, 2026-12-12, #25)_
-- **SETTINGS-73** Each game has Block reading / Allow reading, allowed by default. A blocked
+- **SETTINGS-73** Each game's "Let GameSlate read this game" switch on its permissions page (SETTINGS-590 moved it from the plugin's page) is Block reading / Allow reading, allowed by default. A blocked
   game is attached by no reader: every source with its game id is left out of what the launch
   wrapper, direct attach, the Windows emulator reader and RetroArch's commands are given, whichever
   plugin offers it, and the file is read again for each (not only when plugins reload), so a
@@ -604,7 +604,7 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   blocked. The launch wrapper and direct attach say it; the Windows emulator reader and RetroArch's
   commands refuse the game but stay silent about it for now (SETTINGS-85). A blocked game that
   isn't running shows only its row. _(the maintainer, 2026-12-12, #25)_
-- **SETTINGS-76** Each folder offered for a game's maps has Block folder / Allow folder. A blocked
+- **SETTINGS-76** Each folder offered for a game's maps has a switch on the game's permissions page (SETTINGS-590 moved it from the plugin's page): Block folder / Allow folder. A blocked
   folder is refused when a build starts (checked again at that start, not only when listed): "blocked
   in Settings", and its row says so; a build already running isn't stopped; the game's other folders
   and its live reading are unchanged. A block is stored as the folder is named to the screens
@@ -683,7 +683,7 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   the game's own text (hostile): shown as text, cleaned and cut at 64 characters (SETTINGS-84),
   in its own slot after the core's label; no path and no arguments are shown or kept. The PC's log
   carries the name and the word refused, not the command line. (#25, security lens)
-- **SETTINGS-106** Settings → Plugins shows "Never read": the list of
+- **SETTINGS-106** Each game's permissions page, under "Exact details" (SETTINGS-592, SETTINGS-593), shows "Never read": the list of
   SETTINGS-104 by kind (browsers, password managers and keyrings, Steam's client, chat apps,
   mail, GameSlate itself), closed with the plugins' "May read" lines, so the player sees both what a
   plugin may read and what none ever can. It is the same on every device that may read the plugin
@@ -860,7 +860,7 @@ change what is read.
   remembered answer (reading resumes if Allow is remembered, or the prompt shows if none is).
   While a game is blocked and the plugin's Allow is remembered, the banner (SETTINGS-115)
   says "Not read: <game> is blocked, although <plugin> is allowed to read it." with the link
-  "Settings → <plugin>", where the game's row says both and offers Allow reading (SETTINGS-73).
+  "Settings → <plugin>", which opens the plugin's page; the game's permissions page says both and offers Allow reading (SETTINGS-73, SETTINGS-591).
   A game blocked with no answer remembered keeps SETTINGS-75's line. _(decision 10, 2026-12-22,
   decision 1, 2026-12-21)_
 - **SETTINGS-118** Answers live in `reading-consents.json` in the config folder, beside
@@ -2202,7 +2202,9 @@ blocks are on the game's permissions page, the build is on the game's page under
   build's Cancel. What it holds is its name and state, what a build of its games is doing (words and
   a bar, no button), its version, where it was added from, who made it, its games, what it may read,
   its Credits row, the update controls and Remove or Hide (SETTINGS-316, 317, 328). The update
-  controls and "Allow and update" stay as the update screens (#547) have them.
+  controls and "Allow and update" stay as the update screens (#547) have them. The first-time read
+  question (SETTINGS-107, FIRSTRUN) is not the page's: it still shows above a plugin's page, with its
+  Allow and Not now.
 - **SETTINGS-591** Under "Game" or "N games" the plugin's page has one row for each game of the
   plugin: the game's title, with a link to that game's permissions, `#settings/permissions/<game id>`
   (a game the PC doesn't list there opens the Permissions list, SETTINGS-392). The row is a link, not

@@ -4,7 +4,6 @@ import {
     PluginPreviewSchema,
     PluginsResponseSchema,
     type FileGrant,
-    type PluginFeature,
     type PluginPreview,
     type PluginsResponse,
     guard,
@@ -29,7 +28,6 @@ export interface PluginsApi {
     data: PluginsResponse | null;
     /** the last request's problem, shown to the player */
     error: string | null;
-    setFeature: (pluginId: string, feature: PluginFeature, on: boolean) => Promise<void>;
     /** turns a plugin's map building on; throws the daemon's reason (the build question's press
      * stops at it, FIRSTRUN-10) */
     enableMaps: (pluginId: string) => Promise<void>;
@@ -204,8 +202,6 @@ export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL
     return {
         data,
         error: actionError ?? pollError,
-        setFeature: (pluginId, feature, on) =>
-            post('/api/plugins/feature', { pluginId, feature, on }),
         ...throwing(send),
         cancelJob: () => post('/api/jobs/cancel', {}),
         ...switches(post),

@@ -91,7 +91,6 @@ function api(over: Partial<PluginsApi> = {}): PluginsApi {
             reading: [],
         },
         error: null,
-        setFeature: vi.fn(async () => {}),
         startJob: vi.fn(async () => {}),
         cancelJob: vi.fn(async () => {}),
         blockGame: vi.fn(async () => {}),
@@ -470,6 +469,14 @@ describe('a plugin page: plugins added by URL', () => {
         await clickAsync(r.button('Install'));
         expect(a.install).toHaveBeenCalledWith(preview.url, preview.sha256);
         expect(r.text()).not.toContain('Games: Mario Kart 64');
+    });
+
+    it('FILES-10: the install preview lists the files with what the plugin may do', async () => {
+        const a = api({ preview: vi.fn(() => Promise.resolve(preview)) });
+        const r = render(<OnPluginPage at={null} api={a} mayChange />);
+        type(r.container.querySelector('input[type="url"]'), preview.url);
+        await clickAsync(r.button('Look up'));
+        expect(r.text()).toContain('~/Games/N64: every .z64 file');
     });
 
     it('says a plain zip without a checksum gets no updates, and cancels', async () => {

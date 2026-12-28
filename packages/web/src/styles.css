@@ -5202,7 +5202,6 @@ button.guide-need {
     gap: 8px;
     padding: 0 12px 12px;
 }
-.plugin-game,
 .plugin-job {
     display: flex;
     flex-direction: column;

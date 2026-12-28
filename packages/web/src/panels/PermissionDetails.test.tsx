@@ -148,7 +148,20 @@ describe('SETTINGS-594: the folder the PC found is asked on the game’s permiss
     const offered = () => {
         const p = pluginView();
         return pluginsData({
-            plugins: [{ ...p, games: p.games.map(g => ({ ...g, id: 'game-a', found })) }],
+            plugins: [
+                {
+                    ...p,
+                    files: {
+                        ...p.files,
+                        lines: [{ folder: '~/Apps/doom-port', files: 'every .wad file' }],
+                    },
+                    games: p.games.map(g => ({
+                        ...g,
+                        id: 'game-a',
+                        found,
+                    })),
+                },
+            ],
         });
     };
     const click = async (r: ReturnType<typeof render>, name: string) => {
@@ -164,6 +177,8 @@ describe('SETTINGS-594: the folder the PC found is asked on the game’s permiss
         expect(r.text()).toContain('Folder found');
         expect(r.text()).toContain('Found a folder for Doom: ~/Apps/doom-port');
         expect(r.text()).toContain('GameSlate remembers this folder for Doom.');
+        /* the files it reads, in that folder, before anything is read */
+        expect(r.text()).toContain('~/Apps/doom-port: every .wad file');
         expect(r.button('Use this folder')).toBeTruthy();
         expect(answer).not.toHaveBeenCalled();
     });
@@ -386,5 +401,37 @@ describe('FIRSTRUN-32: what a Windows PC cannot read is not offered a switch', (
             expect(text).toContain('Follow the game live');
             expect(text).not.toContain('Not read on Windows yet.');
         }
+    });
+});
+
+describe('Exact details: the plugin’s files block', () => {
+    const withFiles = (lines: { folder: string; files: string }[], games: number) => {
+        const p = pluginView();
+        const [g] = p.games;
+        if (g === undefined) throw new Error('fixture');
+        return pluginsData({
+            plugins: [
+                {
+                    ...p,
+                    files: { ...p.files, lines },
+                    games: Array.from({ length: games }, (_, i) => ({
+                        ...g,
+                        id: i === 0 ? 'game-a' : `game-${i}`,
+                    })),
+                },
+            ],
+        });
+    };
+    const line = [{ folder: '~/Games/doom', files: 'every .wad file' }];
+
+    it('is not drawn, empty, for a plugin that reads no files', () => {
+        expect(details(page(withFiles([], 1)))?.textContent).not.toContain('reads');
+    });
+
+    it('says a plugin of several games reads its files for all of them', () => {
+        expect(details(page(withFiles(line, 2)))?.textContent).toContain(
+            'Files idTech 1 reads, for all its games',
+        );
+        expect(details(page(withFiles(line, 1)))?.textContent).not.toContain('for all its games');
     });
 });
