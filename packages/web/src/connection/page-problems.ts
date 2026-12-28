@@ -65,12 +65,13 @@ export function rejectionBody(reason: unknown, origin: string): PageProblemBody 
     return body('unhandled-rejection', ownScript(m[1] ?? '', origin), Number(m[2]), Number(m[3]));
 }
 
-/** Sends the page's failures to the PC, each distinct one once. */
+/** Sends the page's failures to the PC, each distinct one once; the result stops it. Started only
+ * for a page the PC lets in: an unpaired page may not ask that route (PAIRING-72). */
 export function reportPageProblems(
-    target: Pick<Window, 'addEventListener'>,
+    target: Pick<Window, 'addEventListener' | 'removeEventListener'>,
     origin: string,
     send: (body: PageProblemBody) => void,
-): void {
+): () => void {
     const sent = new Set<string>();
     const once = (b: PageProblemBody) => {
         const key = JSON.stringify(b);
@@ -78,12 +79,18 @@ export function reportPageProblems(
         sent.add(key);
         send(b);
     };
-    target.addEventListener('error', e => {
+    const onError = (e: Event) => {
         if (e instanceof ErrorEvent) once(uncaughtErrorBody(e, origin));
-    });
-    target.addEventListener('unhandledrejection', e => {
+    };
+    const onRejection = (e: Event) => {
         if (e instanceof PromiseRejectionEvent) once(rejectionBody(e.reason, origin));
-    });
+    };
+    target.addEventListener('error', onError);
+    target.addEventListener('unhandledrejection', onRejection);
+    return () => {
+        target.removeEventListener('error', onError);
+        target.removeEventListener('unhandledrejection', onRejection);
+    };
 }
 
 /** POSTs one to the PC; a failure to is dropped (the page is already failing). */

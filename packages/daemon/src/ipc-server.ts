@@ -13,8 +13,17 @@ import { readProcStat, type KnownWrapper, type ReadProcStat } from './attach/lau
 /** What a wrapper streams; its `bridge:hello` is the IPC server's own business. */
 export type WrapperMessage = Exclude<IpcMessageParsed, { type: 'bridge:hello' }>;
 
+/** The program a connection's wrapper last said it opened (`bridge:reading`), or null. */
+export interface OpenedProgram {
+    program: string;
+    pid: number;
+    buildId: string | null;
+}
+
 export interface IpcHandlers {
-    onMessage: (msg: WrapperMessage) => void;
+    /** `opened` is what the sending connection last said it opened: a state is read under that
+     * program's answer, not the game's (SETTINGS-666). */
+    onMessage: (msg: WrapperMessage, opened: OpenedProgram | null) => void;
     /** A wrapper disconnected after streaming this game: the game has stopped. */
     onGameGone: (gameId: string) => void;
 }
@@ -120,6 +129,7 @@ export class LaunchWrapperIpc {
         /* a character's bytes may be split across two chunks: the decoder holds the part until the rest comes */
         const decoder = new StringDecoder('utf8');
         let streamedGameId: string | null = null;
+        let opened: OpenedProgram | null = null;
         /* the line this wrapper last said a game isn't read: taken back when it disconnects, as its
          * game's exit ends the wrapper and no scan runs again (SHELL-33) */
         let unsupportedSaid: string | null = null;
@@ -151,10 +161,12 @@ export class LaunchWrapperIpc {
             }
             if (msg.type === 'bridge:state' || msg.type === 'bridge:reading')
                 streamedGameId = msg.gameId;
+            if (msg.type === 'bridge:reading')
+                opened = { program: msg.program, pid: msg.pid, buildId: msg.buildId };
             if (msg.type === 'bridge:unsupported') unsupportedSaid = msg.detail;
             else if (msg.type === 'bridge:unsupported-gone' && msg.detail === unsupportedSaid)
                 unsupportedSaid = null;
-            this.handlers.onMessage(msg);
+            this.handlers.onMessage(msg, opened);
         };
         conn.on('data', chunk => {
             buffer += decoder.write(chunk);
@@ -189,10 +201,10 @@ export class LaunchWrapperIpc {
             this.introduced.delete(conn);
             if (streamedGameId) this.handlers.onGameGone(streamedGameId);
             if (unsupportedSaid !== null)
-                this.handlers.onMessage({
-                    type: 'bridge:unsupported-gone',
-                    detail: unsupportedSaid,
-                });
+                this.handlers.onMessage(
+                    { type: 'bridge:unsupported-gone', detail: unsupportedSaid },
+                    opened,
+                );
         });
     }
 }

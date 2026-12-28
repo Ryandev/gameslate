@@ -55,17 +55,24 @@ const ASSET_ALLOWED = new Set(['input_read']);
 function guest(
     body: string,
     modules: WasmFile[],
-    opts: { inputs?: InputSet; maxMemoryBytes?: number; callMs?: number; now?: () => number } = {},
+    opts: {
+        inputs?: InputSet;
+        maxMemoryBytes?: number;
+        callMs?: number;
+        now?: () => number;
+        /** a hook the guest calls first */
+        before?: () => void;
+    } = {},
 ) {
     const lines: string[] = [];
     const inputs = opts.inputs ?? new InputSet([]);
     const g = new QuickJsGuest(quickJs, {
         name: 'demo',
-        code: `globalThis.__gsTest = { run: () => { ${body} } };`,
+        code: `globalThis.__gsTest = { run: () => { __gsTestHost.before(); ${body} } };`,
         file: 'assets.js',
         limits: { ...LIMITS, callMs: opts.callMs ?? LIMITS.callMs },
         apiGlobal: '__gsTest',
-        host: {},
+        host: { __gsTestHost: { before: () => opts.before?.() } },
         wasm: {
             modules,
             functions: assetWasmFunctions(inputs),
@@ -208,6 +215,18 @@ describe('the time budget', () => {
         );
         expect(run()).toBe('caught');
         expect(g.switchedOff).toBe(true);
+    });
+
+    it('REPORTS-55: a limit broken before the overrun stays the one that switched the guest off', () => {
+        const { g, run, lines } = guest(
+            `try { __gsWasm.call('spin.wasm', 'spin'); } catch (e) { return 'caught'; }`,
+            [mod('spin.wasm', spinModule())],
+            { ...UNDER_TEST, before: () => void g.breakLimit('read too much') },
+        );
+        run();
+        expect(g.switchedOffFor?.kind).toBe('over-read-budget');
+        expect(g.takeLateFault()?.kind).toBe('over-read-budget');
+        expect(lines.filter(l => /broke a sandbox limit/.test(l))).toHaveLength(1);
     });
 
     it('stops a start function that never returns', () => {

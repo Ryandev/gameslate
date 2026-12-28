@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { PluginManifest } from '@gameslate/sdk';
+import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, PluginSession } from '@gameslate/sdk/plugin';
+import { switchedOffSource } from '../testing/switched-off-source.js';
 import { gameOpener, programOpener } from '@gameslate/sources';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PinnedSource } from '../config/build-pins.js';
@@ -62,6 +64,8 @@ interface RigOptions {
     read?: () => Buffer | { success: false; kind: 'unreadable' };
     /** the plugin declines to start this many times first (a game still loading) */
     declines?: number;
+    /** the plugin read with, made from the rig's own */
+    source?: (own: PinnedSource) => PinnedSource;
 }
 
 function rig(opts: RigOptions = {}) {
@@ -118,7 +122,7 @@ function rig(opts: RigOptions = {}) {
         open: found => openIdentified(opening, found),
         refusalText: (exeName, refusal) => `${exeName} refused: ${refusal.refused}`,
     };
-    const plugin: PinnedSource = {
+    const own: PinnedSource = {
         gameId: 'g',
         pluginId: 'a',
         releasePinned: true,
@@ -142,6 +146,7 @@ function rig(opts: RigOptions = {}) {
             };
         },
     };
+    const plugin = opts.source?.(own) ?? own;
     let clock = 0;
     attach = new ProgramAttach(
         {
@@ -235,6 +240,54 @@ describe('WINGAME-05, WINGAME-10: nothing is read before Allow, and a run is ide
         expect(r.sessions.commandLines).toEqual([[]]);
         r.step();
         expect(r.ingested).toContain('state g');
+    });
+
+    it('REPORTS-54: a plugin switched off as it starts is no decline, and nothing is opened until it may restart', () => {
+        let off: { retryInMs: number } | null = null;
+        let stalls = 2;
+        const r = rig({
+            source: own => ({
+                ...own,
+                switchedOff: () => off,
+                createSession: memory => {
+                    /* the first stall may restart at once, the next has to wait (REPORTS-55) */
+                    if (stalls > 0) {
+                        off = { retryInMs: --stalls === 0 ? 60_000 : 0 };
+                        return null;
+                    }
+                    off = null;
+                    return own.createSession(memory);
+                },
+            }),
+        });
+        r.step();
+        r.allow();
+        for (let i = 0; i < 20; i++) r.step();
+        expect(rightsOf(r)).toEqual([LIMITED, READING, READING]);
+        expect(r.notices.filter(n => n !== null)).toEqual([]);
+        off = { retryInMs: 0 };
+        r.step();
+        expect(r.attach.streaming).toBe(true);
+    });
+
+    it('REPORTS-53, 54: a plugin switched off is read again once it may restart, on the open program, the game never said to have stopped', () => {
+        let off: ReturnType<typeof switchedOffSource> | undefined;
+        const r = rig({
+            source: own => (off = switchedOffSource(own, { locationId: 'x' } as GameState)).plugin,
+        });
+        r.step();
+        r.allow();
+        r.step();
+        r.step();
+        expect(r.ingested).toEqual(['state g']);
+        off?.switchOff(60_000);
+        for (let i = 0; i < 5; i++) r.step();
+        expect(off?.counts).toEqual({ opened: 1, closed: 0, polled: 1 });
+        off?.allow();
+        r.step();
+        expect(r.ingested).toEqual(['state g', 'state g']);
+        expect(off?.counts).toEqual({ opened: 2, closed: 1, polled: 2 });
+        expect(rightsOf(r)).toEqual([LIMITED, READING]);
     });
 
     it('WINGAME-07: a program running as administrator is said from the read open', () => {

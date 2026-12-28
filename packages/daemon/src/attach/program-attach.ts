@@ -14,6 +14,7 @@ import type { ConsentDesk } from './consent-desk.js';
 import type { RunIdentity } from './consent-view.js';
 import { PROCESS_LOOK_MS } from './process-attach.js';
 import type { ReadingNow } from './reading-now.js';
+import { waitsToRestart } from './restart-wait.js';
 import { listedCandidates, type Candidate } from './windows-program-gate.js';
 import type { Identified, NotIdentified } from './windows-program-identity.js';
 import type { WindowsProgram } from './windows-programs.js';
@@ -256,6 +257,7 @@ export class ProgramAttach {
 
     /* opens the allowed run for reading and starts the plugin's session on it */
     private start(known: Known, plugin: PinnedSource, run: RunIdentity): boolean {
+        if (waitsToRestart(plugin)) return false;
         const { found } = known;
         const { exeName } = found.entry;
         const reader = this.openedOrFailed(found);
@@ -274,7 +276,11 @@ export class ProgramAttach {
              * closed */
             return this.declined(known, messageOf(e));
         }
-        if (!session) return this.declined(known, 'the plugin did not start');
+        if (!session) {
+            /* switched off as it started (a busy PC): it restarts, so it didn't decline */
+            if (plugin.switchedOff?.()) return false;
+            return this.declined(known, 'the plugin did not start');
+        }
         this.streamingNow = { plugin, session, reader, run, exeName, failures: 0 };
         this.say(null);
         /* listed as read now that the program's memory is open and its session is going */
