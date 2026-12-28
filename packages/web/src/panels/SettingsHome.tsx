@@ -13,7 +13,7 @@ export interface HomeRow {
 /** The home list's groups, in order (SETTINGS-157): the page ids each holds. */
 export const GROUPS: readonly { name: string; ids: readonly SettingsPageId[]; danger?: true }[] = [
     { name: 'This device', ids: ['screen', 'spoilers', 'ai'] },
-    { name: 'Your PC', ids: ['connection', 'plugins', 'share', 'updates'] },
+    { name: 'Your PC', ids: ['connection', 'games', 'plugins', 'share', 'updates'] },
     { name: 'Help', ids: ['reading', 'about'] },
     { name: 'Danger zone', ids: ['uninstall'], danger: true },
 ];

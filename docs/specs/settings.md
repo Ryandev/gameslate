@@ -1708,3 +1708,46 @@ floors and places stay tabs, a dropdown only where they don't fit (the maintaine
   the tests that expected a `<select>` expect the rows (a decided change, not a weakened test).
 - **SETTINGS-359** No Settings panel draws a `<select>`: a test reads their source and fails on one.
   The Map's pickers are outside it.
+
+## Games and a game's page (#546, part 7c)
+
+Games is a page of Settings, and each game has its own page. Plugins stay apart. The PC sends no
+console for a game, so the list is grouped under the plugin that provides each game, not under
+"Systems": the grouping moves to systems when a game's console is data the web has. Deleting
+built maps waits for a daemon route (none exists), and a game's permissions row waits for the
+Permissions page (a separate job).
+
+- **SETTINGS-370** Games is a page of Settings with its own address, `#settings/games`, and a row
+  on the home list (under "Your PC") that says how many games the PC lists. Its breadcrumbs read
+  Settings, Games.
+- **SETTINGS-371** Games lists every game of the installed plugins, grouped under the plugin that
+  provides it (groups by plugin name, games by title), one row each: the title, the plugin's name
+  and, for the game being played, a mark and the word "Playing". Tapping a row opens the game's page.
+- **SETTINGS-372** The game being played is first, apart, under "Playing now"; with none playing
+  there is no such group.
+- **SETTINGS-373** "Find a game" filters the list as the player types: a game stays when its title
+  or its plugin's name holds every word typed, ignoring case. With no match the page says "No game
+  matches." and draws no group. Typing never changes the address.
+- **SETTINGS-374** A game's page has its own address, `#settings/games/<id>`; the id is matched
+  against the games the PC lists and is never used to build a path or markup, so an id it doesn't
+  list opens the list. Breadcrumbs read Settings, Games, the game's title. Back from the game
+  returns to the same place in the list.
+- **SETTINGS-375** The game's page says its title and the plugin that provides it, and has a
+  "Provided by" row, "<plugin name>" with its version, that opens that plugin's page
+  (`#settings/plugins/<id>`).
+- **SETTINGS-376** The page's "Maps" block says how maps are being made now, as the headline, and
+  the one button that follows: "Maps are built as you play" with Build; "Building every map…" with
+  Stop while a build of this game runs; "Every map is built" with Rebuild; "Maps are paused (the
+  game's files are off)" with no button, while the game, or every folder it builds from, is
+  blocked. A game whose maps can't be told says so and offers Build. No folder to build from says
+  so and offers no button.
+- **SETTINGS-377** Build and Rebuild start the build the Plugins page starts (`/api/jobs/start`,
+  with the game's id and its first folder that isn't blocked); Stop cancels the running job
+  (`/api/jobs/cancel`). While the plugin's files aren't all accepted, Build reads "Review files"
+  and asks first, as FILES-09 says. A device that may not change things sees no button.
+  Under the headline come "Now" and, beside Build or Rebuild, what it does, in words.
+- **SETTINGS-378** Every button on the Games pages is words only and outlined, except the one
+  next step (Build, Rebuild), which is solid red; nothing carries a `title`; a state is a mark and
+  a word; what is tapped is 44 px high at least.
+- **SETTINGS-379** A game page open while the PC stops listing its game goes back to the list,
+  in place of that page's address.

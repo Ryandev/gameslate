@@ -1,0 +1,232 @@
+import { act } from 'react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { JobStatus } from '@gameslate/sdk';
+import { pluginsApi, pluginView } from '../testing/plugins.js';
+import { render } from '../testing/render.js';
+import { gameCrumbs } from '../settings/game-crumbs.js';
+import { GamesPage } from './GamesPage.js';
+
+const baseGame = pluginView().games[0];
+if (baseGame === undefined) throw new Error('the fixture has a game');
+const plugins = [
+    pluginView({
+        id: 'n64',
+        name: 'Nintendo 64',
+        version: '0.159.33',
+        games: [
+            { ...baseGame, id: 'mk', title: 'Mario Kart' },
+            { ...baseGame, id: 'ys', title: 'Yoshi’s Story' },
+        ],
+    }),
+    pluginView({
+        id: 'idtech1',
+        name: 'idTech 1',
+        games: [{ ...baseGame, id: 'doom', title: 'Doom' }],
+    }),
+];
+
+const at = async (hash: string) => {
+    await act(async () => {
+        window.location.hash = hash;
+        await new Promise(done => setTimeout(done, 0));
+    });
+};
+beforeEach(() => {
+    window.location.hash = '';
+});
+afterEach(() => {
+    window.location.hash = '';
+});
+
+function page(
+    over: {
+        playingId?: string | null;
+        mayChange?: boolean;
+        api?: ReturnType<typeof pluginsApi>;
+    } = {},
+) {
+    const api = over.api ?? pluginsApi({ plugins });
+    const r = render(
+        <GamesPage
+            api={api}
+            playingId={over.playingId ?? null}
+            mayChange={over.mayChange ?? true}
+        />,
+    );
+    return { api, ...r };
+}
+const rowOf = (r: ReturnType<typeof render>, name: string) =>
+    [...r.container.querySelectorAll<HTMLAnchorElement>('a.settings-row')].find(a =>
+        a.textContent?.includes(name),
+    );
+const type = (r: ReturnType<typeof render>, value: string) => {
+    const input = r.container.querySelector('input');
+    if (input === null) throw new Error('no search field');
+    act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+            input,
+            value,
+        );
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+};
+
+describe('SETTINGS-371, 372, 373: the Games list', () => {
+    it('SETTINGS-371: says how many, groups under the plugin, one row each with its plugin', () => {
+        const r = page();
+        expect(r.text()).toContain('3 games GameSlate can follow.');
+        const groups = [...r.container.querySelectorAll('.settings-group-title')].map(
+            e => e.textContent,
+        );
+        expect(groups).toEqual(['Find a game', 'idTech 1', 'Nintendo 64']);
+        expect(rowOf(r, 'Mario Kart')?.textContent).toContain('Nintendo 64');
+    });
+
+    it('SETTINGS-372: the game being played is first, apart, with a mark and the word Playing', () => {
+        const r = page({ playingId: 'ys' });
+        const titles = [...r.container.querySelectorAll('.settings-group-title')].map(
+            e => e.textContent,
+        );
+        expect(titles[1]).toBe('Playing now');
+        expect(rowOf(r, 'Yoshi')?.textContent).toContain('▶ Playing');
+        expect(page().text()).not.toContain('Playing now');
+    });
+
+    it('SETTINGS-373: typing filters the list, and no match says so with no group', () => {
+        const r = page();
+        type(r, 'yoshi');
+        expect(rowOf(r, 'Mario Kart')).toBeUndefined();
+        expect(rowOf(r, 'Yoshi')).toBeDefined();
+        expect(window.location.hash).toBe('');
+        type(r, 'zelda');
+        expect(r.text()).toContain('No game matches.');
+        expect(r.container.querySelectorAll('a.settings-row')).toHaveLength(0);
+    });
+});
+
+describe('SETTINGS-374, 375, 379: a game’s page', () => {
+    it('SETTINGS-374: one tap opens the game at its address; its crumb is its title', async () => {
+        const r = page();
+        r.click(rowOf(r, 'Mario Kart'));
+        expect(window.location.hash).toBe('#settings/games/mk');
+        expect(r.container.querySelector('.game-title')?.textContent).toBe('Mario Kart');
+        const crumbs = gameCrumbs('mk', { plugins }, () => {});
+        expect(crumbs.map(c => [c.label, c.href])).toEqual([['Mario Kart', '#settings/games/mk']]);
+        expect(gameCrumbs('nope', { plugins }, () => {})).toEqual([]);
+        await at('#settings/games');
+        expect(r.container.querySelector('.game-title')).toBeNull();
+    });
+
+    it('SETTINGS-374: an id the PC does not list opens the list', async () => {
+        await at('#settings/games/nope');
+        const r = page();
+        expect(r.text()).toContain('Find a game');
+    });
+
+    it('SETTINGS-375: Provided by names the plugin and its version, and links to its page', async () => {
+        await at('#settings/games/mk');
+        const r = page();
+        const row = rowOf(r, 'Provided by');
+        expect(row?.textContent).toContain('Nintendo 64');
+        expect(row?.textContent).toContain('0.159.33');
+        expect(row?.getAttribute('href')).toBe('#settings/plugins/n64');
+    });
+
+    it('SETTINGS-379: the game going from the PC’s list takes the address back to the list', async () => {
+        await at('#settings/games/mk');
+        const r = page();
+        expect(r.container.querySelector('.game-title')).not.toBeNull();
+        const [first, second] = plugins;
+        if (!first || !second) throw new Error('fixture');
+        const next = pluginsApi({ plugins: [{ ...first, games: first.games.slice(1) }, second] });
+        r.rerender(<GamesPage api={next} playingId={null} mayChange />);
+        await at(window.location.hash);
+        expect(window.location.hash).toBe('#settings/games');
+        expect(r.container.querySelector('.game-title')).toBeNull();
+    });
+});
+
+const running = (gameId: string): JobStatus => ({
+    id: 3,
+    gameId,
+    folder: '~/Steam/rerelease',
+    state: 'running',
+    total: 4,
+    done: 1,
+    built: 0,
+    upToDate: 0,
+    failed: 0,
+    notes: [],
+    failures: [],
+});
+
+describe('SETTINGS-376, 377, 378: the Maps block', () => {
+    it('SETTINGS-376, 377: Build starts the build the Plugins page starts, for the first folder', async () => {
+        await at('#settings/games/doom');
+        const r = page();
+        expect(r.text()).toContain('Maps are built as you play');
+        r.click(r.button('Build'));
+        expect(r.api.startJob).toHaveBeenCalledWith('doom', '~/Steam/rerelease');
+        expect(r.text()).toContain('Each area is built the first time you reach it');
+    });
+
+    it('SETTINGS-376, 377: a running build of this game says so and Stop cancels it', async () => {
+        await at('#settings/games/doom');
+        const r = page({ api: pluginsApi({ plugins, job: running('doom') }) });
+        expect(r.text()).toContain('Building every map…');
+        expect(r.button('Build')).toBeUndefined();
+        r.click(r.button('Stop'));
+        expect(r.api.cancelJob).toHaveBeenCalledTimes(1);
+    });
+
+    it('SETTINGS-377: a refusal is shown at the button', async () => {
+        await at('#settings/games/doom');
+        const api = pluginsApi({ plugins }, { startJob: () => Promise.reject(new Error('Busy.')) });
+        const r = page({ api });
+        r.click(r.button('Build'));
+        await act(async () => void (await new Promise(done => setTimeout(done, 0))));
+        expect(r.container.querySelector('[role="alert"]')?.textContent).toBe('Busy.');
+    });
+
+    it('SETTINGS-377: files not yet accepted: Review files asks first, and Allow accepts then builds', async () => {
+        await at('#settings/games/doom');
+        const unaccepted = plugins.map(p => ({
+            ...p,
+            files: { lines: [], grants: [], accepted: false, problem: null },
+        }));
+        const r = page({ api: pluginsApi({ plugins: unaccepted }) });
+        r.click(r.button('Review files'));
+        expect(r.api.startJob).not.toHaveBeenCalled();
+        r.click(r.button('Allow and build'));
+        await act(async () => void (await new Promise(done => setTimeout(done, 0))));
+        expect(r.api.acceptFiles).toHaveBeenCalledWith('idtech1', []);
+        expect(r.api.startJob).toHaveBeenCalledWith('doom', '~/Steam/rerelease');
+    });
+
+    it('SETTINGS-377: a device that may not change things sees no button', async () => {
+        await at('#settings/games/doom');
+        const r = page({ mayChange: false });
+        expect(r.text()).toContain('Maps are built as you play');
+        expect(r.container.querySelectorAll('.game-maps button')).toHaveLength(0);
+    });
+
+    it('SETTINGS-378: the one next step is solid red, Stop is outlined, and nothing has a title', async () => {
+        await at('#settings/games/doom');
+        const r = page();
+        expect(r.button('Build')?.className).toContain('settings-btn-next');
+        r.rerender(
+            <GamesPage
+                api={pluginsApi({ plugins, job: running('doom') })}
+                playingId={null}
+                mayChange
+            />,
+        );
+        expect(r.button('Stop')?.className).toContain('settings-btn-plain');
+        expect(r.container.querySelectorAll('[title]')).toHaveLength(0);
+        expect(
+            [...r.container.querySelectorAll('button')].every(b =>
+                /^[A-Za-z …]+$/.test(b.textContent ?? ''),
+            ),
+        ).toBe(true);
+    });
+});

@@ -89,3 +89,54 @@
     min-width: 44px;
     min-height: 44px;
 }
+
+/* Settings → Games (SETTINGS-370 to 378): the search field, a game's title and its Maps block. */
+.games-page,
+.game-page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.game-find {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.game-find input {
+    min-height: 48px;
+    padding: 0 14px;
+    color: var(--ink-strong);
+    background: transparent;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    font: inherit;
+}
+.game-title {
+    margin: 0;
+    font-size: 19px;
+    color: var(--ink-strong);
+}
+.game-maps {
+    gap: 12px;
+    padding: 14px 16px;
+}
+.game-maps-headline {
+    margin: 0;
+    color: var(--ink-strong);
+    font-weight: 600;
+}
+.game-maps-now {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 16px;
+    margin: 0;
+    color: var(--muted);
+    font-size: 15px;
+}
+.game-maps-now dt {
+    color: var(--ink-strong);
+    font-weight: 600;
+}
+.game-maps-now dd {
+    margin: 0;
+}

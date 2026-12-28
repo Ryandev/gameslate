@@ -22,6 +22,10 @@ import {
 import { PluginsPage } from './PluginsPage.js';
 import { usePluginPlace } from '../hooks/usePluginPlace.js';
 import { pluginCrumbs } from '../settings/plugin-crumbs.js';
+import { useGamePlace } from '../hooks/useGamePlace.js';
+import { gameCrumbs } from '../settings/game-crumbs.js';
+import { GamesPage } from './GamesPage.js';
+import { gamesOf } from '../settings/games-list.js';
 import { AboutSection } from './AboutSection.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
 import { ShareSheet } from './ShareSheet.js';
@@ -148,8 +152,10 @@ function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | nul
 function laterCrumbs(
     place: SettingsPlace,
     plugin: ReturnType<typeof usePluginPlace>,
+    game: ReturnType<typeof useGamePlace>,
     data: Parameters<typeof pluginCrumbs>[1],
 ): ReturnType<typeof pluginCrumbs> {
+    if (place === 'games') return gameCrumbs(game.place, data, game.go);
     return place === 'plugins' ? pluginCrumbs(plugin.place, data, plugin.go) : [];
 }
 
@@ -175,6 +181,7 @@ export function SettingsPage(props: SettingsPageProps) {
     });
     useOnNewSeq(props.problemFocus?.seq, () => go('about'));
     const plugin = usePluginPlace();
+    const game = useGamePlace();
     const share = useShare();
     const updates = useUpdates();
     const needs = useSettingsNeeds(props, updates.data);
@@ -211,7 +218,7 @@ export function SettingsPage(props: SettingsPageProps) {
                     steps={[
                         { label: 'Settings', href: hashOfPlace(null), onGo: () => go(null) },
                         { label: row.title, href: hashOfPlace(place), onGo: () => go(place) },
-                        ...laterCrumbs(place, plugin, props.plugins.data),
+                        ...laterCrumbs(place, plugin, game, props.plugins.data),
                     ]}
                 />
             )}
@@ -267,9 +274,20 @@ function firstRows(
     share: ReturnType<typeof useShare>,
     disc: ReturnType<typeof useDisc>,
     mayChange: boolean | undefined,
-): RowsOf<'connection' | 'plugins' | 'share' | 'screen' | 'spoilers'> {
+): RowsOf<'connection' | 'games' | 'plugins' | 'share' | 'screen' | 'spoilers'> {
     const plugins = props.plugins.data?.plugins;
     return {
+        games: {
+            title: 'Games',
+            badge: plugins === undefined ? undefined : String(gamesOf(plugins).length),
+            body: (
+                <GamesPage
+                    api={props.plugins}
+                    playingId={props.isGameRunning ? (props.gameId ?? null) : null}
+                    mayChange={mayChange}
+                />
+            ),
+        },
         connection: {
             title: 'Connection',
             badge: CONN_BADGE[props.connStatus],
