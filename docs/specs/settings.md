@@ -907,6 +907,16 @@ change what is read.
   (or Allow for some versions), in place of "Allowed to read": a block wins over an Allow
   (SETTINGS-253), and the page must not say the game is read. A Never row is unchanged. Why:
   #920, with a blocked game running the Plugins page still said "Allowed to read".
+- **SETTINGS-710** The Plugins page's answers list says a game is Blocked on the same word
+  Permissions gives: the PC's status for the game (`/api/permissions`, SETTINGS-296), so a game
+  whose live reading is on but whose every folder is off, which Permissions says is Blocked, is
+  Blocked here too, not "Allowed to read" (SETTINGS-668 counted only the main switch). A game
+  Permissions does not list is not blocked. Why: #951, the lows of PR 948's review.
+- **SETTINGS-711** While the PC has not yet said what the status is (the permissions have not
+  answered, or keep failing), an Allow row says "Not known yet whether it is blocked", never
+  "Allowed to read"; a Never row reads as before. It reads Allowed or Blocked as soon as the PC
+  answers. Why: #951, the page said "Allowed to read" for a blocked game until the PC answered, and
+  for good when the read kept failing.
 - **SETTINGS-113** Until that dialog is answered the plugin reads nothing for the game:
   no reader attaches, no state is taken from a program already attached (a launch wrapper stops
   sending, as SETTINGS-74 does for a block), and no map build for the game starts. Answering
@@ -1084,6 +1094,8 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-650 | on Linux an update adding only a `*.exe` program build installs itself with nothing wanted; an added Linux build, image, second game, file or download, or an `.exe` with no written kind or with a `gameCodeSha1` (also one keeping an allowed id, over two updates), still holds it |
 | SETTINGS-667 | on a Windows PC a game whose `.exe` was allowed is Allowed with its Linux build and its console image unanswered (Ship of Harkinian's and 2 Ship's real build lists); on another PC the same answers are Partly allowed, and the image counts there and the day an emulator reader can ask; an Allow covering none of the builds listed now is not Allowed |
 | SETTINGS-668 | the Plugins page's answers list says Blocked, not "Allowed to read", for a blocked game with an Allow; a game not blocked, and a Never, read as before |
+| SETTINGS-710 | the Plugins answers list says Blocked for a game Permissions says is Blocked, folders all off with live reading on included; a game Permissions doesn't list, and a game not blocked, read as before |
+| SETTINGS-711 | before the permissions answer, or while they keep failing, an Allow row says it isn't known whether it is blocked and never "Allowed to read"; a Never row is unchanged |
 | SETTINGS-651 | the Plugins list's answer for such an update carries no wants, so no "Update wants a new permission" (and the index pin's) |
 | SETTINGS-652 | Settings lists no "Review" item for it |
 | SETTINGS-653 | the GameSlate update's ask for a plugin leaves it out; an index pin adding only the `.exe` adds nothing |
