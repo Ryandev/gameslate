@@ -158,7 +158,7 @@ function openConnection(ca: string): Promise<{ ask: () => Promise<string> }> {
                             socket.destroy();
                         });
                         socket.write(
-                            `GET /healthz HTTP/1.1\r\nHost: ${HTTPS_NAME}:${port}\r\nConnection: close\r\n\r\n`,
+                            `GET /api/ping HTTP/1.1\r\nHost: ${HTTPS_NAME}:${port}\r\nConnection: close\r\n\r\n`,
                         );
                     }),
             }),

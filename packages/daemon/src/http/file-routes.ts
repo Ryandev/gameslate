@@ -110,7 +110,7 @@ export function fileRoutes(
               {
                   path: '/local-assets/',
                   prefix: true,
-                  who: 'anyone',
+                  who: 'paired',
                   handle: (req, res, rel) => serveLocalAsset(req, res, localAssetsDir, rel),
               },
           ]
@@ -121,7 +121,7 @@ export function fileRoutes(
             /* each game's map data, from the plugin that carries it (H11) */
             path: '/registry/',
             prefix: true,
-            who: 'anyone',
+            who: 'paired',
             handle: (req, res, rel) =>
                 serveFile(req, res, registryFile(registry, rel), {
                     'Cache-Control': 'no-cache',

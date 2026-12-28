@@ -16,7 +16,7 @@ import type { PluginControl } from '../plugins/control.js';
 import type { ProblemRoutes } from '../problems/problem-routes.js';
 import { findRoute, type Route } from './routes.js';
 import type { NetworkAccess } from '../network/network-access.js';
-import { ONLY_PC, refusalFor, type Pairing } from '../pairing/pairing.js';
+import { ONLY_PC, refusalFor, type Asker, type Pairing } from '../pairing/pairing.js';
 import { appBuildRoutes } from './app-build.js';
 import { connectRoutes, type ConnectPhone } from '../pairing/connect-phone.js';
 import type { BuildQuestion } from '../plugins/build-question.js';
@@ -147,9 +147,17 @@ export function serveOn(
         const { sockets } = daemon.ws;
         const context = daemon.context();
         /* a paired device's live socket is kept, to close when it's removed (PAIRING-14); each
-         * message is checked against who opened it (WS_MESSAGE_WHO). Asked before the count: the
-         * unpaired share is by who asks, so strangers can't use the places of the PC and the paired */
+         * message is checked against who opened it (WS_MESSAGE_WHO). Asked before the count, so a
+         * stranger takes no place from the PC and the paired */
         const asker = context.pairing.askerOf(req);
+        /* only a paired device or the PC gets the live socket, whose first message holds the
+         * state and the player's pins and notes (PAIRING-69): over https, and over loopback http
+         * that isn't the PC. Refused before it takes a place from those who may */
+        if (asker.kind === 'unpaired') {
+            socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+            socket.destroy();
+            return;
+        }
         const admission = sockets.check(address, asker.kind);
         if (admission !== 'ok') {
             debug('socket from %s refused: %s', address, admission);
@@ -183,11 +191,11 @@ export function routesFor(ctx: HttpContext): Route[] {
         ...(ctx.buildQuestion?.routes() ?? []),
         ...hostRoutes(hostNamesFor(hostname, mdnsFqdn)),
         ...appBuildRoutes(ctx.webDistDir),
-        { path: '/healthz', who: 'anyone', handle: (_req, res) => serveHealth(ctx, res) },
+        { path: '/healthz', who: 'pc', handle: (_req, res) => serveHealth(ctx, res) },
         {
             method: 'GET',
             path: '/api/disc',
-            who: 'anyone',
+            who: 'paired',
             handle: (_req, res) => serveDisc(ctx, res),
         },
         ...certificateRoutes(ctx.https),
@@ -195,10 +203,12 @@ export function routesFor(ctx: HttpContext): Route[] {
     ];
 }
 
+/** `table` is the routes asked: `routesFor`, unless a test puts a spy on each `handle`. */
 export function handleHttp(
     ctx: HttpContext,
     req: http.IncomingMessage,
     res: http.ServerResponse,
+    table: (ctx: HttpContext) => Route[] = routesFor,
 ): void {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -225,11 +235,8 @@ export function handleHttp(
          * Remove (PAIRING-14), and the route's `who` is enforced here, before it runs
          * (PAIRING-16, 27) */
         const asker = ctx.pairing.askerOf(req);
-        const found = findRoute(routesFor(ctx), req.method, pathname);
-        if (!found) {
-            const csp = contentSecurityPolicy(ctx.guides.frameOrigins());
-            return serveWebApp(req, res, ctx.webDistDir, { pathname, csp });
-        }
+        const found = findRoute(table(ctx), req.method, pathname);
+        if (!found) return serveUnrouted(ctx, { req, res }, { pathname, asker });
         const refusal = refusalFor(found.route.who, asker);
         if (refusal !== null) return refuse(res, found.route, refusal);
         found.route.handle(req, res, found.rest);
@@ -240,23 +247,39 @@ export function handleHttp(
     }
 }
 
+/* A path no route takes (PAIRING-70, item 1): under /api/ it is a 404 as JSON, never the page;
+ * anywhere else the web app's own file. The app's files are the build's and hold nothing of the
+ * player, so an unpaired asker gets them, but with the strict policy: the sites of the guides the
+ * player saved stay out of what it is sent (the page reloads its document once paired). */
+function serveUnrouted(
+    ctx: HttpContext,
+    served: { req: http.IncomingMessage; res: http.ServerResponse },
+    asked: { pathname: string; asker: Asker },
+): void {
+    const { req, res } = served;
+    const { pathname, asker } = asked;
+    if (pathname.startsWith('/api/')) {
+        res.writeHead(404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ error: 'Not Found' }));
+        return;
+    }
+    const frames = asker.kind === 'unpaired' ? [] : ctx.guides.frameOrigins();
+    serveWebApp(req, res, ctx.webDistDir, { pathname, csp: contentSecurityPolicy(frames) });
+}
+
 function refuse(res: http.ServerResponse, route: Route, error: string): void {
     res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(route.refusal ? route.refusal(error) : { error }));
 }
 
-/** What plain http from the network answers (PAIRING-03): the landing page, GameSlate's
- * certificate and turning the switch off, of the switch's routes no other (the certificate
- * reset is the PC's alone, PAIRING-35). */
-export function networkHttpRoutes(ctx: Pick<HttpContext, 'network' | 'https'>): Route[] {
-    const switchOff = ctx.network
-        .routes()
-        .filter(r => r.method === 'POST' && r.path === '/api/network');
-    return landingRoutes(ctx.https, switchOff);
+/** What plain http from the network answers (PAIRING-03): the landing page and GameSlate's
+ * certificate, and not the network switch (PAIRING-82: it is for a paired device or the PC). */
+export function networkHttpRoutes(ctx: Pick<HttpContext, 'https'>): Route[] {
+    return landingRoutes(ctx.https);
 }
 
-/* Plain http from the network (PAIRING-03): the landing page, GameSlate's certificate and
- * turning the switch off; anything else goes to the landing page. */
+/* Plain http from the network (PAIRING-03): the landing page and GameSlate's certificate;
+ * anything else goes to the landing page. */
 function answerNetworkHttp(
     ctx: HttpContext,
     req: http.IncomingMessage,

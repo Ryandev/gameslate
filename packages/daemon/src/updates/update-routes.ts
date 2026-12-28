@@ -49,7 +49,7 @@ export class UpdateRoutes {
             {
                 method: 'GET',
                 path: '/api/updates',
-                who: 'anyone',
+                who: 'paired',
                 handle: (req, res) => this.answer(req, res, null),
             },
             post('/api/updates/switch', {
