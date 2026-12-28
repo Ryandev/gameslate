@@ -9,7 +9,7 @@ import { guardNotNull } from '@gameslate/sdk';
 import type { AssetJob, JobResult } from '../assets/job.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
-import { folderAlias, RunningFolders } from '../game-folders/running-folders.js';
+import { RunningFolders } from '../game-folders/running-folders.js';
 import { ASSET_CODE, grantsFor, loaded } from '../testing/plugin-control.js';
 import { PluginControl } from './control.js';
 import { buildOnLaunch } from './launch-build.js';
@@ -136,7 +136,17 @@ function rig(
             return Promise.resolve();
         },
     });
-    return { control, lines, starts, specs, ends, entered, hurries, refreshes: () => refreshes };
+    return {
+        control,
+        running,
+        lines,
+        starts,
+        specs,
+        ends,
+        entered,
+        hurries,
+        refreshes: () => refreshes,
+    };
 }
 
 describe('building a game by itself when it launches', () => {
@@ -253,17 +263,20 @@ describe('building a game by itself when it launches', () => {
         ];
 
         it('is built from when the game starts', async () => {
-            const { control, starts, lines } = rig({ agreedFolder: dir, inputs: inputs() });
+            const { control, running, starts, lines } = rig({
+                agreedFolder: dir,
+                inputs: inputs(),
+            });
             await buildOnLaunch(control, 'g');
             await settle();
             expect(lines.filter(l => !l.startsWith('[permissions]'))).toEqual([]);
             expect(starts).toEqual([dir]);
-            expect(control.currentJob()?.folder).toBe(folderAlias(dir));
+            expect(control.currentJob()?.folder).toBe(running.aliasOf(dir));
         });
 
         it('is not built from while it is blocked, once its files are gone, or when it is for some of the maps', async () => {
             const blocked = rig({ agreedFolder: dir, inputs: inputs() });
-            blocked.control.setFolderBlocked(folderAlias(dir), true);
+            blocked.control.setFolderBlocked(blocked.running.aliasOf(dir), true);
             await buildOnLaunch(blocked.control, 'g');
             const partial = rig({ agreedFolder: dir, inputs: inputs(true) });
             await buildOnLaunch(partial.control, 'g');

@@ -6,7 +6,12 @@ import { shownText } from '../attach/consent-facts.js';
 import { snapshotFiles } from '../attach/file-snapshot.js';
 import { LegacyFiles } from '../attach/legacy-mirror.js';
 import { reviewAgain } from './file-grants.js';
-import { resolvedFolder } from '../game-folders/game-folders.js';
+import {
+    folderResolver,
+    nameOnScreen,
+    resolvedFolder,
+    type FolderNameSource,
+} from '../game-folders/game-folders.js';
 import type { FileGrant, PluginManifest } from '@gameslate/sdk';
 import type { PluginFeature } from './settings.js';
 import type { Route } from '../http/routes.js';
@@ -146,8 +151,8 @@ function allowCoversAll(control: PluginControl, pluginId: string, gameId: string
 }
 
 /* a folder's real path as the builds see it: a link beside the folder it leads to is one folder */
-const resolverOf = (control: PluginControl) => (folder: string) =>
-    resolvedFolder(folder, control.opts.gameFolders());
+const resolverOf = (control: PluginControl) => (folder: string, source?: FolderNameSource) =>
+    resolvedFolder(folder, control.opts.gameFolders(), source);
 
 /** The files question for one game whose permissions were removed, worded for that game. */
 export const filesAgainQuestion = (manifest: PluginManifest, gameId: string): string =>
@@ -244,7 +249,7 @@ export function startRefusal(
     const paused = pausedProblem(consent, gameId);
     if (paused) return paused;
     const pc = control.opts.gameFolders();
-    const blocked = blocks.folderProblem(folder, f => resolvedFolder(f, pc));
+    const blocked = blocks.folderProblem(folder, folderResolver(pc));
     if (blocked) return blocked;
     /* blocked while the folder lookup was awaited, too (MAP-83) */
     if (blocks.gameRefused(gameId)) return 'reading that game is blocked';
@@ -264,6 +269,7 @@ export function permissionHostOf(control: PluginControl): PermissionHost {
         },
         foldersOf: gameId => foldersOf(control, gameId),
         resolveFolder: resolverOf(control),
+        nameOnScreen: dir => nameOnScreen(dir, opts.gameFolders()),
         loadedGames: () =>
             control.manifests().map(p => ({
                 pluginId: p.manifest.id,
