@@ -93,4 +93,5 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [placeholders.md](placeholders.md) | `PLACEHOLDER-`: the check that fails on a placeholder left in docs, rules and skills (#270) |
 | [stray-merge.md](stray-merge.md) | `STRAY-`: the PR check that fails a merge of `main` that changed a file by hand outside a conflict (#321) |
 | [review-gate.md](review-gate.md) | `GATE-`: the `review-gate` commit status: a PR's head has the owner's `ready` review (#182) |
+| [display-name.md](display-name.md) | `BRAND-`: the product's display name, written once per package and held by a test (#904) |
 | [spec-next-id.md](spec-next-id.md) | `SPECID-`: `yarn spec:next-id`, the next free criterion id across open branches, and its `--check` for ids two branches took |
