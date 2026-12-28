@@ -807,8 +807,9 @@ describe('a reset by who asks it (PAIRING-18, 62)', () => {
             devices: [],
             migrated: true,
         });
-        /* the old main device finds itself unpaired, viewing only */
+        /* the old main device finds itself unpaired, and its next socket is refused (PAIRING-74) */
         expect(json(await s.fromDevice({ path: '/api/pairing' }, cookie))).toEqual(NONE);
+        await expect(openLiveOf(s, cookie)).rejects.toThrow('403');
         expect((await s.fromDevice({ path: '/api/pairing/add', body: {} }, cookie)).status).toBe(
             403,
         );
@@ -857,7 +858,9 @@ describe('a device that claims or pairs reconnects at its new level (PAIRING-59)
 
     const openLive = (cookie?: string, agent = IPAD) => openLiveOf(s, cookie, agent);
 
-    it('PAIRING-59: a phone that claims after its socket opened has that socket closed, and its next socket is the main device', async () => {
+    /* an unpaired device's socket is refused at the upgrade (PAIRING-69), so none stays open to be
+     * closed when its device claims or pairs: the next socket, with the new cookie, is let in */
+    it('PAIRING-59, 69: a phone whose socket was refused claims, and its next socket is the main device', async () => {
         const asked: string[] = [];
         const real = s.daemon.pairing.askerOf.bind(s.daemon.pairing);
         vi.spyOn(s.daemon.pairing, 'askerOf').mockImplementation(req => {
@@ -866,35 +869,32 @@ describe('a device that claims or pairs reconnects at its new level (PAIRING-59)
                 asked.push(asker.kind === 'paired' && asker.device.main ? 'primary' : asker.kind);
             return asker;
         });
-        const other = await openLive(undefined, ANDROID);
-        const before = await openLive();
+        await expect(openLive(undefined, ANDROID)).rejects.toThrow('403');
+        await expect(openLive()).rejects.toThrow('403');
         expect(asked).toEqual(['unpaired', 'unpaired']);
-        const closed = new Promise<void>(resolve => before.once('close', () => resolve()));
         const claimed = await s.fromDevice(CLAIM);
         expect(claimed.status).toBe(200);
-        await closed;
-        /* another browser's socket is left alone */
-        expect(other.readyState).toBe(WebSocket.OPEN);
+        /* another browser, with no cookie, is still refused */
+        await expect(openLive(undefined, ANDROID)).rejects.toThrow('403');
         const next = await openLive(cookieOf(claimed));
         expect(asked.at(-1)).toBe('primary');
         next.close();
-        other.close();
     });
 
-    it('PAIRING-59: a device that pairs with a code has its unpaired socket closed too', async () => {
+    it('PAIRING-59, 69: a device that pairs with a code is refused a socket before and let in after', async () => {
         const made = await s.fromDevice({ path: '/api/pairing/add', body: {} }, undefined, ANDROID);
         expect(made.status).toBe(403);
         const code = (
             json(await s.fromPc({ path: '/api/pairing/add', body: {} })) as { link: string }
         ).link.split('#pair=')[1];
-        const before = await openLive(undefined, ANDROID);
-        const closed = new Promise<void>(resolve => before.once('close', () => resolve()));
+        await expect(openLive(undefined, ANDROID)).rejects.toThrow('403');
         const paired = await s.fromDevice(
             { path: '/api/pairing/pair', body: { code } },
             undefined,
             ANDROID,
         );
         expect(paired.status).toBe(200);
-        await closed;
+        const after = await openLive(cookieOf(paired), ANDROID);
+        after.close();
     });
 });

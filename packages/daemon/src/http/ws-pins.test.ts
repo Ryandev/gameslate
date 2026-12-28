@@ -8,7 +8,6 @@ import { newLiveSession } from '../live-session.js';
 import { NO_MISSION_LABELS } from '../pack/mission-labels.js';
 import { PackCatalog } from '../pack/pack-views.js';
 import type { Asker } from '../pairing/pairing.js';
-import { UNPAIRED_PIN_LIMITS } from '../player/pin-store.js';
 import { PlayerStore } from '../player/player-store.js';
 import { broadcastTo, handleWsConnection, type WsHost } from './ws-session.js';
 import { MAX_BUFFERED_BYTES, SocketCounts } from './ws-limits.js';
@@ -83,7 +82,7 @@ async function serve(known: string[]) {
 describe('pins over the socket', () => {
     it('NETWORK-25, NETWORK-31: a note for a game no pack provides is not kept, and the sender is told which note, not the list', async () => {
         const s = await serve(['real-game']);
-        const a = await s.screen('unpaired');
+        const a = await s.screen('paired');
         try {
             a.ws.send(
                 JSON.stringify({
@@ -117,17 +116,11 @@ describe('pins over the socket', () => {
         }
     });
 
-    it('NETWORK-25: with the unpaired share full, a note from the PC and one from a paired device are kept, and an unpaired one is refused and answered', async () => {
+    /* an unpaired socket is refused at the upgrade (PAIRING-69); if one were handed to the session,
+     * its messages are dropped by the level, which is the second check */
+    it('PAIRING-69: a note from an unpaired screen is dropped, and one from the PC and one from a paired device are kept', async () => {
         const games = Array.from({ length: 50 }, (_, i) => `game-${i}`);
         const s = await serve(games);
-        s.host.store.customPins = Object.fromEntries(
-            games.map((g, gi) => [
-                g,
-                Array.from({ length: UNPAIRED_PIN_LIMITS.custom / games.length }, (_, i) =>
-                    note(`n${gi}-${i}`),
-                ),
-            ]),
-        );
         const unpaired = await s.screen('unpaired');
         const pc = await s.screen('pc');
         const paired = await s.screen('paired');
@@ -139,13 +132,6 @@ describe('pins over the socket', () => {
                     pin: { ...note('u'), savedAt: 1 },
                 }),
             );
-            await vi.waitFor(() => expect(unpaired.sent('ui:pinRefused')).toBe(1));
-            expect(unpaired.told.find(m => m.type === 'ui:pinRefused')).toMatchObject({
-                gameId: 'game-0',
-                pinId: 'u',
-            });
-            expect(unpaired.sent('ui:customPins')).toBe(0);
-            expect(s.host.store.customPins['game-0']?.some(p => p.id === 'u')).toBe(false);
             pc.ws.send(
                 JSON.stringify({
                     type: 'pin:custom:upsert',
@@ -166,6 +152,9 @@ describe('pins over the socket', () => {
                     true,
                 );
             });
+            /* messages are handled in order: the unpaired one was sent first and was not kept */
+            expect(s.host.store.customPins['game-0']?.some(p => p.id === 'u')).toBe(false);
+            expect(unpaired.sent('ui:pinRefused')).toBe(0);
         } finally {
             for (const c of [unpaired, pc, paired]) c.ws.terminate();
             s.close();
@@ -215,7 +204,7 @@ describe('pins over the socket', () => {
 
     /* a screen skipped while over the line, now drained to 2 MiB: under the line, over CAUGHT_UP_BYTES */
     async function skippedScreen(s: Awaited<ReturnType<typeof serve>>) {
-        const a = await s.screen('unpaired');
+        const a = await s.screen('paired');
         const [server] = [...s.host.clients];
         if (server === undefined) throw new Error('no server-side socket');
         const queue = (value: number) =>
