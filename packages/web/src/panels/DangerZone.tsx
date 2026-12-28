@@ -14,8 +14,14 @@ export const FACTORY_GOES =
 export const FACTORY_STAYS =
     'Your maps, notes, plugins and permissions. Your games and saves are never touched.';
 
-function FactoryResetRow(props: { onReset: () => void }) {
+/* a reset the PC refused keeps the popup open with the reason (SETTINGS-432) */
+function FactoryResetRow(props: { onReset: () => Promise<string | null> }) {
     const [asking, setAsking] = useState(false);
+    const [reason, setReason] = useState<string | null>(null);
+    const close = () => {
+        setAsking(false);
+        setReason(null);
+    };
     return (
         <>
             <DangerRow title="Factory reset" onOpen={() => setAsking(true)} />
@@ -26,11 +32,21 @@ function FactoryResetRow(props: { onReset: () => void }) {
                     stays={FACTORY_STAYS}
                     confirm="Factory reset"
                     kind="danger"
-                    onCancel={() => setAsking(false)}
+                    onCancel={close}
                     onConfirm={() => {
-                        setAsking(false);
-                        props.onReset();
+                        /* nothing to await: the answer is shown here, as the reason or the close */
+                        void props.onReset().then(failure => {
+                            if (failure === null) close();
+                            else setReason(`The PC didn't reset: ${failure}.`);
+                        });
                     }}
+                    extra={
+                        reason === null ? undefined : (
+                            <p className="settings-plate update-warning" role="alert">
+                                {reason}
+                            </p>
+                        )
+                    }
                 />
             )}
         </>

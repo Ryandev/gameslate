@@ -1732,7 +1732,7 @@ The Danger zone is the last group on Settings' list. Its rows are buttons that o
 links to a page (so no `#settings/…` address and no breadcrumbs). Uninstall is one of them and is
 no longer a page. _(Restart GameSlate is in the ticket's table but is **not built**: SETTINGS-421.)_
 
-- **SETTINGS-415** `SettingsPopup` has two more shapes. A **notice** (`kind: 'notice'`) says one
+- **SETTINGS-430** `SettingsPopup` has two more shapes. A **notice** (`kind: 'notice'`) says one
   short thing, with no Goes and Stays and no confirm button, and one button, **Close**, which has
   the focus first; every other rule of SETTINGS-160 to 162 holds. A popup may also carry **extra
   content** between what it says and its buttons (a tickbox, a line of explanation); Tab stays
@@ -1768,3 +1768,17 @@ no longer a page. _(Restart GameSlate is in the ticket's table but is **not buil
 - **SETTINGS-425** A start the PC refused or lost reopens the Uninstall popup with the reason in
   it (UNINSTALL-05) and the choice kept, so the player can try again or cancel; nothing is left
   covering the page.
+- **SETTINGS-431** The Uninstall popup's **Goes** and **Stays** follow the data choice. With
+  **Keep my GameSlate data** ticked, Goes names none of the data and Stays says it is kept, with
+  the line that another copy of GameSlate on this account uses it. Unticked, Goes adds "your notes
+  and pins, map builds, settings and logs (in `<folders>`)" and that same warning, and Stays says
+  what does stay: the player's games and saves, a data folder an environment setting keeps
+  elsewhere (by its path), and the firewall rule Windows made, never "nothing". Goes also says,
+  either way, that once GameSlate has stopped this browser's settings and AI key are cleared.
+- **SETTINGS-432** A Factory reset the PC refused or couldn't do leaves its popup open with the
+  reason in it ("The PC didn't reset: …"), so the player never believes the devices are out when
+  they are not; they may try again or Cancel, and the reason is gone when the popup is opened
+  again. A reset that worked closes the popup.
+- **SETTINGS-433** Settings asks the PC for nothing about the size of the map builds: the
+  uninstall answer (`GET /api/uninstall`) has no size and the daemon walks no folder to make it
+  (Storage, SETTINGS-410 to 414, is where sizes are read).

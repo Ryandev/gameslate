@@ -191,7 +191,7 @@ describe('SettingsPopup: a notice and extra content', () => {
         return { r, onCancel };
     }
 
-    it('SETTINGS-415: a notice says one thing, has no Goes and Stays, no confirm, and Close has the focus', () => {
+    it('SETTINGS-430: a notice says one thing, has no Goes and Stays, no confirm, and Close has the focus', () => {
         const focused = vi.spyOn(HTMLElement.prototype, 'focus');
         const { r, onCancel } = notice();
         expect(focused.mock.contexts[0]).toBe(r.button('Close'));
@@ -207,7 +207,7 @@ describe('SettingsPopup: a notice and extra content', () => {
         expect(onCancel).toHaveBeenCalledTimes(2);
     });
 
-    it('SETTINGS-415: extra content sits between what it says and the buttons, inside Tab’s ring', () => {
+    it('SETTINGS-430: extra content sits between what it says and the buttons, inside Tab’s ring', () => {
         const { r } = popup({ extra: <input aria-label="Keep it" /> });
         const field = r.container.querySelector('input');
         const html = r.container.innerHTML;

@@ -14,7 +14,7 @@ this file starts it.
 
 - **Uninstall clears what GameSlate made** (2026-12-17, #23): everything GameSlate wrote, not
   only the program; only what GameSlate made, never the player's games, saves or emulator
-  folders; the player sees the list first, with the size of the built maps; the list is kept in
+  folders; the player sees the list first; the list is kept in
   one place, and a test fails when `config/daemon-paths.ts` names a folder the uninstall doesn't.
 - **Uninstall happens in the browser UI too** (2026-12-18, #23): in Settings. Each thing it
   removes is named on the page before the player confirms (the app folder, the tray, the
@@ -51,10 +51,10 @@ this file starts it.
   #22). Until one exists the page says uninstalling isn't offered on that computer yet; the
   same page action comes with the first Linux or macOS uninstaller.
 - **GameSlate's own data is one choice**, as INSTALLER-08 asks it: map builds, notes and pins,
-  settings and logs, kept or deleted together, with the map builds' size beside it. #23's
+  settings and logs, kept or deleted together. #23's
   2026-12-17 "keep the built maps" became "keep my data" on 2026-12-18.
 
-> **Moved (2026-12-27, #546, SETTINGS-415 and 420 to 425):** Uninstall is no longer a page or a
+> **Moved (2026-12-27, #546, SETTINGS-430 and 420 to 425):** Uninstall is no longer a page or a
 > card of its own. It is a row in Settings' **Danger zone** that opens a popup (`SettingsPopup`).
 > The popup is the one question, so there is no second "once more" ask; "Keep my GameSlate data"
 > is in the popup, ticked, and **no size** is shown (Storage shows sizes). Wherever the criteria
@@ -98,7 +98,7 @@ Nothing leaves the PC. What crosses a boundary:
 | Field | Who controls it | Who receives it, how |
 |---|---|---|
 | `GET /api/uninstall` from another device: `{ here: false }` | the core | that device, over its HTTP request: it learns only that it isn't the PC |
-| `GET /api/uninstall` from the PC: how GameSlate runs (`installer`, `unpacked`, `unsupported`), the install folder (its full path, which holds the Windows user name), the data folders as `~\…`, a data folder an environment setting moved (as a full path), the map builds' size in bytes, whether GameSlate has its certificates, and whether an uninstall was started | the core, from the PC's own files and Inno's record in the install folder; the size counts files plugins' asset jobs wrote (hostile, but only a number) | the PC's own browser |
+| `GET /api/uninstall` from the PC: how GameSlate runs (`installer`, `unpacked`, `unsupported`), the install folder (its full path, which holds the Windows user name), the data folders as `~\…`, a data folder an environment setting moved (as a full path), whether GameSlate has its certificates, and whether an uninstall was started | the core, from the PC's own files and Inno's record in the install folder | the PC's own browser |
 | `POST /api/uninstall` body `{ keepData }`, at most 1 KB, no other key | the player | the PC, from GameSlate's own page on the PC only |
 | Its answer: `202`, or a refusal (`403`, `400`, `409`, `415`, `413`), or `500` with one of a closed list (`not-found`, `refused`, `failed`) worded by the page | the core | the PC's own page; never Node's error text, which holds paths and the user name (that goes to `GameSlate.log` only) |
 | The uninstaller's path, arguments, working folder and environment | the core: Inno's record naming GameSlate in `process.execPath`'s folder, a fixed argument list, the temporary folder, the daemon's environment | `unins<NNN>.exe`, started by the daemon as the player |
@@ -167,27 +167,28 @@ No plugin text, path or URL is in any of it, and no route takes a path.
   refused and starts nothing. No WebSocket message starts or answers an uninstall.
 - **UNINSTALL-03** On the PC, for a GameSlate the Windows installer put in
   (Inno's `unins<NNN>.dat` in the running `GameSlate.exe`'s folder names GameSlate, beside its
-  `unins<NNN>.exe`), the card lists what goes: "GameSlate's folder (`<folder>`)", "the
-  tray icon", "the Start menu entry and the desktop icon", "its entry in Windows' Apps list",
-  "GameSlate's certificates" (when it has them); then a tickbox, ticked, "Keep my GameSlate
-  data for next time", naming what that is (map builds, `<size>`; notes and pins; settings;
-  logs) and its folders, and that another copy of GameSlate on this account uses the same data
-  (and, with certificates, that the certificate goes either way, so each phone sets up again
-  next time); then what stays: "If you used the zip's Setup-GameSlate.cmd before, run
+  `unins<NNN>.exe`), the row Uninstall GameSlate opens a popup (SETTINGS-423, 431) whose Goes
+  lists "GameSlate's folder (`<folder>`)", "the tray icon", "the Start menu entry and the desktop
+  icon", "its entry in Windows' Apps list", "GameSlate's certificates" (when it has them) and,
+  with the data not kept, the notes and pins, map builds, settings and logs and their folders;
+  and that this browser's settings and AI key are cleared once GameSlate has stopped; with
+  a tickbox, ticked, "Keep my GameSlate data", whose Stays line names that data (map builds;
+  notes and pins; settings; logs) and its folders and says another copy of GameSlate on this
+  account uses the same data (and, with certificates, that the certificate goes either way, so
+  each phone sets up again next time); no size is shown (SETTINGS-433). Below it: "If you used the zip's Setup-GameSlate.cmd before, run
   `Setup-GameSlate.cmd -Undo` in that folder first: it takes back its firewall rules and its
   RetroArch change.", "If Windows asked about GameSlate and the network, it made a firewall rule
   for it, whichever you chose. To remove it, with administrator rights: Windows Security →
   Firewall & network protection → Advanced settings → Inbound Rules → GameSlate → Delete.", and
-  each data folder an environment setting moved outside the list, by its path; and the button
-  **Uninstall GameSlate…**.
-- **UNINSTALL-04** The button asks "Uninstall GameSlate from this computer?" on
+  each data folder an environment setting moved outside the list, by its path.
+- **UNINSTALL-04** The popup asks "Uninstall GameSlate from this computer?" over
   the page, with **Uninstall** and **Cancel**, saying whether the data goes with it. Cancel
   changes nothing. Uninstall sends one POST and covers the page ("Uninstalling GameSlate: it is
-  starting."), so it can't be pressed again and the card can't be closed under it. The cover is
+  starting."), so it can't be pressed again and the popup can't be closed under it. The cover is
   the whole window at any size, whatever the page's scroll, its text on the card's dark plate
   and reachable by scrolling when it is taller than the window (the last screen, with
   certificates, in a short or zoomed window); no click, tap or key reaches the page under it:
-  the page is inert and the cover holds the focus. A start the PC refused gives the page back.
+  the page is inert and the cover holds the focus. A start the PC refused gives the popup back, with the reason (SETTINGS-425).
 - **UNINSTALL-05** The POST starts the uninstaller UNINSTALL-03 found with exactly
   `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`, and `/REMOVEDATA` when `keepData` is false,
   detached, with no shell, no window, `stdio` ignored, its working folder the temporary folder

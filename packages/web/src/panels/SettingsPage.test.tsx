@@ -356,8 +356,8 @@ describe('SettingsPage', () => {
             expect(r.text()).not.toMatch(/restart/i);
         });
 
-        it('SETTINGS-422: Factory reset asks once, in the popup, and only its button resets', () => {
-            const reset = vi.fn();
+        it('SETTINGS-422: Factory reset asks once, in the popup, and only its button resets', async () => {
+            const reset = vi.fn(() => Promise.resolve(null));
             const r = settings({ pairing: pairingApi({ reset }) });
             r.click(r.button('Factory reset'));
             const text = r.container.querySelector('[role="dialog"]')?.textContent ?? '';
@@ -372,6 +372,9 @@ describe('SettingsPage', () => {
             expect(confirm?.className).toContain('settings-btn-danger');
             r.click(confirm as HTMLElement);
             expect(reset).toHaveBeenCalledOnce();
+            await act(async () => {
+                await Promise.resolve();
+            });
             expect(r.container.querySelector('[role="dialog"]')).toBeNull();
         });
 

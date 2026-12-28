@@ -36,7 +36,6 @@ const INSTALLED_VIEW = UninstallResponseSchema.parse({
     install: { kind: 'installer', folder: 'C:\\Program Files\\GameSlate' },
     dataFolders: ['~\\.config\\gameslate', '~\\.local\\share\\gameslate', '~\\.cache\\gameslate'],
     movedFolders: [],
-    mapBuildsBytes: 1024,
     certificates: true,
     started: false,
 });

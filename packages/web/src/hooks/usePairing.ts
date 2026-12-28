@@ -31,7 +31,8 @@ export interface PairingApi {
     closeCode: () => void;
     cancel: (id: string) => void;
     remove: (id: string) => void;
-    reset: () => void;
+    /** resolves null once the PC has reset, else why it didn't (also in `error`) */
+    reset: () => Promise<string | null>;
     /** reads who this page is again, and claims if GameSlate has since lost its main device (a
      * reset under an open page) */
     recheck: () => void;
@@ -181,7 +182,16 @@ export function usePairing(connStatus: ConnStatus, paired: number, polls = true)
         closeCode: () => setCode(null),
         cancel: id => change('cancel', { id }),
         remove: id => change('remove', { id }),
-        reset: () => change('reset', {}),
+        reset: () =>
+            ask('/api/pairing/reset', {})
+                .then(show)
+                .then(
+                    () => null,
+                    (e: unknown) => {
+                        fail(e);
+                        return e instanceof Error ? e.message : String(e);
+                    },
+                ),
         recheck: () => {
             /* only the PC's own page may get the right to claim back; any other page keeps what its
              * first answer decided (PAIRING-59, 62) */

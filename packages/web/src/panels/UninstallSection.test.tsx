@@ -22,7 +22,6 @@ const view = (over: Partial<UninstallView> = {}): UninstallView => ({
     install: { kind: 'installer', folder: FOLDER },
     dataFolders: ['~\\.config\\gameslate', '~\\.local\\share\\gameslate', '~\\.cache\\gameslate'],
     movedFolders: [],
-    mapBuildsBytes: 3 * 1024 * 1024,
     certificates: false,
     started: false,
     ...over,
@@ -174,6 +173,51 @@ describe('UninstallSection', () => {
         expect(none.text()).not.toContain('certificate');
     });
 
+    /* the popup's Goes and Stays sections, apart (SETTINGS-162) */
+    const sectionsOf = (s: ReturnType<typeof render>) => {
+        const t = s.container.querySelector('[role="dialog"]')?.textContent ?? '';
+        const goes = t.indexOf('Goes');
+        const stays = t.indexOf('Stays');
+        return { goes: t.slice(goes, stays), stays: t.slice(stays) };
+    };
+
+    it('SETTINGS-431: with the data kept, Goes names no data; unticked, Goes says the notes and pins go, with the other-copy warning, and Stays says what does stay', () => {
+        const s = render(
+            <UninstallBody
+                view={view({ movedFolders: ['D:\\maps'] })}
+                error={null}
+                api={fakeApi().api}
+            />,
+        );
+        s.click(s.button('Uninstall GameSlate'));
+        const kept = sectionsOf(s);
+        expect(kept.goes).not.toContain('notes and pins');
+        expect(kept.goes).not.toContain('Another copy');
+        expect(kept.stays).toContain('Your GameSlate data');
+        s.click(s.button(KEEP));
+        const gone = sectionsOf(s);
+        expect(gone.goes).toContain(
+            'your notes and pins, map builds, settings and logs (in ~\\.config',
+        );
+        expect(gone.goes).toContain(
+            'Another copy of GameSlate on this account uses the same data.',
+        );
+        expect(gone.stays).not.toContain('Nothing of GameSlate stays');
+        expect(gone.stays).toContain('Your games and saves');
+        expect(gone.stays).toContain('D:\\maps');
+        expect(gone.stays).toContain('firewall rule');
+        /* ticking it again takes the loss back out */
+        s.click(s.button(KEEP));
+        expect(sectionsOf(s).goes).not.toContain('notes and pins');
+        s.unmount();
+    });
+
+    it('SETTINGS-431: Goes says a successful uninstall clears this browser’s settings and AI key', () => {
+        const s = render(<UninstallBody view={view()} error={null} api={fakeApi().api} />);
+        s.click(s.button('Uninstall GameSlate'));
+        expect(sectionsOf(s).goes).toContain("this browser's settings and AI key");
+    });
+
     it('SETTINGS-423: the popup is the one ask; Cancel changes nothing; Uninstall sends one POST with the choice', async () => {
         const { api, posts } = fakeApi();
         const s = render(<UninstallBody view={view()} error={null} api={api} />);
@@ -186,8 +230,7 @@ describe('UninstallSection', () => {
 
         s.click(s.button('Uninstall GameSlate'));
         s.click(s.button(KEEP));
-        expect(s.text()).toContain('your GameSlate data in');
-        expect(s.text()).toContain('goes with it');
+        expect(s.text()).toContain('your notes and pins, map builds, settings and logs (in');
         const yes = s.button('Uninstall');
         s.click(yes);
         /* the page is covered from the tap: nothing on it to tap again, the choice included */
@@ -381,7 +424,7 @@ describe('UninstallSection', () => {
             expect(s.text()).toContain(said);
             expect(s.button('Uninstall')).toBeDefined();
             /* the choice made before the start is the one shown again */
-            expect(s.text()).toContain('goes with it');
+            expect(s.text()).toContain('your notes and pins, map builds, settings and logs (in');
             expect(state.cleared).toBe(0);
             s.unmount();
         }

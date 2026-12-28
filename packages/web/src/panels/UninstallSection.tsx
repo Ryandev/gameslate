@@ -192,15 +192,23 @@ export function UninstallBody(props: {
 }
 
 /* the popup's own lines, said before it asks (SETTINGS-423) */
-function goesOf(view: UninstallView, folder: string): string {
+function goesOf(view: UninstallView, folder: string, keepData: boolean): string {
     const parts = [
         `GameSlate's folder (${folder})`,
         'the tray icon',
         'the Start menu entry and the desktop icon',
         "its entry in Windows' Apps list",
         ...(view.certificates ? ["GameSlate's certificates"] : []),
+        ...(keepData
+            ? []
+            : [
+                  `your notes and pins, map builds, settings and logs (in ${view.dataFolders.join(', ')})`,
+              ]),
     ];
-    return `${parts.join(', ')}.`;
+    const warning = keepData
+        ? ''
+        : ' Another copy of GameSlate on this account uses the same data.';
+    return `${parts.join(', ')}. Once it has stopped, this browser's settings and AI key are cleared too.${warning}`;
 }
 
 function staysOf(view: UninstallView, keepData: boolean): string {
@@ -208,9 +216,14 @@ function staysOf(view: UninstallView, keepData: boolean): string {
     const certificates = view.certificates
         ? " GameSlate's certificate goes either way, so each phone sets up again next time."
         : '';
+    const firewall = 'The firewall rule Windows made for GameSlate, if it asked.';
+    const moved =
+        view.movedFolders.length === 0
+            ? ''
+            : ` Data an environment setting keeps elsewhere (${view.movedFolders.join(', ')}).`;
     return keepData
         ? `Your GameSlate data (map builds, notes and pins, settings and logs, in ${folders}), kept for next time. Another copy of GameSlate on this account uses the same data.${certificates}`
-        : `Nothing of GameSlate stays on this PC: your GameSlate data in ${folders} goes with it.${certificates}`;
+        : `Your games and saves.${moved} ${firewall}${certificates}`;
 }
 
 function InstalledUninstall(props: { view: UninstallView; folder: string; api: UninstallApi }) {
@@ -237,7 +250,7 @@ function InstalledUninstall(props: { view: UninstallView; folder: string; api: U
             {asking && (
                 <SettingsPopup
                     title="Uninstall GameSlate from this computer?"
-                    goes={goesOf(view, props.folder)}
+                    goes={goesOf(view, props.folder, keepData)}
                     stays={staysOf(view, keepData)}
                     confirm="Uninstall"
                     kind="danger"

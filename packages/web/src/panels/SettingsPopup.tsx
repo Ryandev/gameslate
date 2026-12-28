@@ -8,7 +8,7 @@ const SCROLL_LOCK_CLASS = 'settings-popup-open';
 const FOCUSABLE =
     'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** A notice: one short thing said, and a Close that has the focus first (SETTINGS-415). */
+/** A notice: one short thing said, and a Close that has the focus first (SETTINGS-430). */
 export interface NoticePopupProps {
     title: string;
     kind: 'notice';
@@ -31,7 +31,7 @@ export interface AskingPopupProps {
     kind: 'next' | 'danger';
     onConfirm: () => void;
     onCancel: () => void;
-    /** a control or a line between what it says and its buttons (SETTINGS-415) */
+    /** a control or a line between what it says and its buttons (SETTINGS-430) */
     extra?: ReactNode;
 }
 

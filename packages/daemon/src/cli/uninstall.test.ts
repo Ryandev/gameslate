@@ -252,7 +252,7 @@ describe('GET /api/uninstall', () => {
         expect(a.status).toBe(403);
     });
 
-    it('UNINSTALL-03, UNINSTALL-10: the PC gets the install, the data folders, a moved folder, the map builds’ size and its certificates', async () => {
+    it('UNINSTALL-03, UNINSTALL-10: the PC gets the install, the data folders, a moved folder, its certificates, and no size (SETTINGS-433)', async () => {
         const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-uninstall-home-'));
         try {
             const configDir = path.join(home, '.config', 'gameslate');
@@ -265,6 +265,7 @@ describe('GET /api/uninstall', () => {
             const port = await serve(new UninstallRoutes(deps));
             const a = await ask(port);
             expect(a.status).toBe(200);
+            expect(a.json).not.toHaveProperty('mapBuildsBytes');
             expect(UninstallResponseSchema.parse(a.json)).toEqual({
                 here: true,
                 install: { kind: 'installer', folder: FOLDER },
@@ -274,7 +275,6 @@ describe('GET /api/uninstall', () => {
                     '~\\.cache\\gameslate',
                 ],
                 movedFolders: [localAssetsDir],
-                mapBuildsBytes: 42,
                 certificates: true,
                 started: false,
             });
@@ -330,14 +330,14 @@ describe('GET /api/uninstall', () => {
         },
     );
 
-    it('UNINSTALL-03: no certificates and no map-builds folder are said as such, not as a size of 0', async () => {
+    it('UNINSTALL-03: no certificates are said as such', async () => {
         const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-uninstall-home-'));
         try {
             const configDir = path.join(home, '.config', 'gameslate');
             const { deps } = fakeDeps({ home, configDir, localAssetsDir: undefined });
             const port = await serve(new UninstallRoutes(deps));
             const view = UninstallResponseSchema.parse((await ask(port)).json);
-            expect(view).toMatchObject({ here: true, mapBuildsBytes: null, certificates: false });
+            expect(view).toMatchObject({ here: true, certificates: false });
         } finally {
             fs.rmSync(home, { recursive: true, force: true });
         }
