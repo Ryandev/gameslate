@@ -13,6 +13,8 @@ import {
     unsupportedMessage,
     descendantPids,
     runLaunchWrapper,
+    startFailure,
+    unstartedFailure,
     WrapperProblems,
 } from './launch-wrapper.js';
 import type * as Sources from '@gameslate/sources';
@@ -173,5 +175,61 @@ describe('unsupportedMessage', () => {
 
     it('SHELL-37: a game with no version to say sends the line alone, as before', () => {
         expect(unsupportedMessage('x')).toEqual({ type: 'bridge:unsupported', detail: 'x' });
+    });
+});
+
+describe('a game that cannot be started (FIRSTRUN-24)', () => {
+    it('FIRSTRUN-24: says not found in words, with the ./ hint for a bare name only', () => {
+        const e = { code: 'ENOENT', message: 'spawn soh.appimage ENOENT' };
+        expect(startFailure('soh.appimage', e)).toEqual({
+            text: "Couldn't find soh.appimage. If it's in this folder, type ./soh.appimage",
+            exit: 127,
+        });
+        expect(startFailure('./games/soh.appimage', e).text).toBe(
+            "Couldn't find ./games/soh.appimage.",
+        );
+    });
+
+    it('FIRSTRUN-24: says when it is not allowed to run, and anything else plainly', () => {
+        const denied = startFailure('./soh.appimage', { code: 'EACCES', message: 'x' });
+        expect(denied.exit).toBe(126);
+        expect(denied.text).toBe(
+            "./soh.appimage isn't allowed to run. If it's a file you downloaded, make it runnable first: chmod +x ./soh.appimage",
+        );
+        expect(startFailure('x', { code: 'EMFILE', message: 'too many' })).toEqual({
+            text: "Couldn't start x: too many",
+            exit: 126,
+        });
+    });
+
+    it('FIRSTRUN-24: an error after the game started (it has a pid) does not end the run', () => {
+        const e = { code: 'EPERM', message: 'kill EPERM' };
+        expect(unstartedFailure(4242, 'game', e)).toBeNull();
+        expect(unstartedFailure(undefined, 'game', e)?.exit).toBe(126);
+    });
+
+    it('FIRSTRUN-24: a command that does not exist ends the run with 127 and a sentence, not a crash', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsrun-'));
+        const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            const code = await runLaunchWrapper(
+                ['gameslate-no-such-command'],
+                { kind: 'unix-socket', path: path.join(dir, 's') },
+                {
+                    plugins: [],
+                    providers: new Map(),
+                    hashes: new ImageHashes({ file: null, log: () => {} }),
+                    problems: new WrapperProblems(),
+                    gate: { refused: () => false, titleOf: id => id },
+                },
+            );
+            expect(code).toBe(127);
+            expect(said).toHaveBeenCalledWith(
+                "gameslate run: Couldn't find gameslate-no-such-command. If it's in this folder, type ./gameslate-no-such-command",
+            );
+        } finally {
+            said.mockRestore();
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
     });
 });
