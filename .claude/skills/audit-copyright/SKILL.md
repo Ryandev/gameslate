@@ -19,8 +19,10 @@ what was sampled and what was skipped. This isn't legal advice, and neither is t
 
 ## 1. Every repo, with its history
 
-List the repos from GitHub, never from memory or the folders on disk:
-`gh repo list Ryandev --limit 200 --json name,visibility -q '.[]|select(.name|startswith("gameslate"))'`.
+List the repos from GitHub, never from memory or the folders on disk. The repos are moving from
+`Ryandev/gameslate-*` to `mabelguide/mabelguide-*`, so ask both owners:
+`gh repo list Ryandev --limit 200 --json nameWithOwner,visibility -q '.[]|select(.nameWithOwner|split("/")[1]|startswith("gameslate") or startswith("mabelguide"))'`
+and the same with `gh repo list mabelguide `.
 Mirror each into a new scratchpad folder (`git clone --mirror`, which brings pull request refs too;
 a few at a time), then:
 

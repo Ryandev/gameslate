@@ -31,6 +31,13 @@ unquoted `$files` as one word, and all nine commits failed with a pathspec error
   is refused with exit 2, naming the flag. `--skip <repo>` leaves that repo out. One repo whose
   git call throws is reported `failed:` and the others carry on.
 
+- **PCSYNC-12** The repos beside the core are the folders named `gameslate-<id>` or
+  `mabelguide-<id>` that hold a `plugin/manifest.json`, while the repos move one at a time; a link
+  to one and a worktree of one are not visited. _(the rename, 2026-12-28)_
+- **PCSYNC-13** `--skip <repo>` leaves that repo out whichever of its two names the flag or the
+  folder has: a repo another agent owns stays left alone after its folder is renamed. _(the rename,
+  2026-12-28)_
+
 ## The core's own copies, and what moves with them (#658)
 
 `yarn plugins:claude` also keeps the files a plugin repo holds as copies of the core's own

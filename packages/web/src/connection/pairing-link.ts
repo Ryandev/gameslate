@@ -12,6 +12,8 @@ const PAIR_PARAM = 'pair';
  * saw it (the code is still good, and may be sent again). */
 export type PairingOutcome =
     | { kind: 'paired'; name: string }
+    /** the code was refused, but this device is paired already: nothing to tell its owner */
+    | { kind: 'already' }
     | { kind: 'refused'; reason: string }
     | { kind: 'unreached'; reason: string };
 
@@ -41,6 +43,18 @@ const reasonOf = async (res: Response): Promise<string> => {
     return `The PC answered ${res.status}.`;
 };
 
+/* whether the PC knows this device already; when it can't say, the refusal is shown (PAIRING-81) */
+async function isPairedAlready(send: typeof fetch): Promise<boolean> {
+    try {
+        const res = await send('/api/pairing');
+        const view = PairingViewSchema.safeParse(await res.json());
+        return view.success && (view.data.asker === 'paired' || view.data.asker === 'primary');
+    } catch {
+        /* Recovered: not known, so the caller shows why the code was refused, as before. */
+        return false;
+    }
+}
+
 /** Sends the code to the PC; the device cookie comes back with the answer, out of the page's
  * reach (HttpOnly). */
 export async function spendPairingCode(
@@ -61,7 +75,10 @@ export async function spendPairingCode(
             reason: `The PC couldn't be reached: ${e instanceof Error ? e.message : String(e)}`,
         };
     }
-    if (!res.ok) return { kind: 'refused', reason: await reasonOf(res) };
+    if (!res.ok) {
+        const reason = await reasonOf(res);
+        return (await isPairedAlready(send)) ? { kind: 'already' } : { kind: 'refused', reason };
+    }
     const view = PairingViewSchema.parse(await res.json());
     if (view.asker !== 'paired')
         return { kind: 'refused', reason: 'The PC didn’t pair this device.' };
