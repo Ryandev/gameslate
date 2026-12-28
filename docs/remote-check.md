@@ -156,8 +156,9 @@ The files of each `dist/<id>` named go with the tree (nothing else of the plugin
 run's own folder on the PC, and the build there installs them over the pins. The core needs no
 `yarn build` here first, and nothing queues on the laptop, unless the Doom extractor's plugin is
 named: its check (DEMO-57) runs here on `dist/plugins/`, so build the core with the same variable
-first. Up to three run at once, from one checkout too: each one's screenshots come back into
-`.harness/local-<id>/`. It never writes the demo stamp, so the pin still needs its own demo.
+first (it refuses otherwise, and so does a demo that falls back to here with the PC off). Up to three run at once, from one checkout too: each one's screenshots come back into
+`.harness/local-<id>/`. It never writes the demo stamp, so the pin still needs its own demo, and
+`yarn verify` with the variable set runs its demo here: a deploy ships this checkout's `dist/`.
 
 1. The laptop sends the tree the demo here would build from: HEAD's files with every tracked
    change and new file git doesn't ignore (as the policy scans see the tree), scanned for

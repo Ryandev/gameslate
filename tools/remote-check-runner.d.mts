@@ -98,6 +98,7 @@ export function resultRecord(
         }[];
         demo?: string;
         shots?: number;
+        builds?: { id: string; version: string }[];
         ended?: string;
     },
 ): string;

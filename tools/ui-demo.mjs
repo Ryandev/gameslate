@@ -13,29 +13,30 @@ import { fileURLToPath } from 'node:url';
 import { writeRemoteDemoStamp } from './demo-stamp.mjs';
 import { EXTRACTOR_PLUGIN, freedoomExtractorCheck, gateDemo } from './freedoom-extractor-check.mjs';
 import { LOCAL_ENV_FILE, findLocalEnv } from './local-env.mjs';
-import { localPluginDirs } from './local-plugins.mjs';
+import { localPluginDirs, notInstalled, readBuild } from './local-plugins.mjs';
 import { REMOTE_ENV } from './remote-check.mjs';
 import { remoteDemoFromEnv } from './remote-demo.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const REMOTE_FLAG = '--remote';
+/* here whatever GAMESLATE_CHECK_REMOTE says: yarn verify's, over unreleased builds */
+export const HERE_FLAG = '--here';
 
 /**
- * Where the demo runs: `{ where: 'here' }`, with `why` when it was asked for on the PC, or
- * `{ where: 'pc', localPlugins }`, the unreleased builds' folders it runs over (none: the pins).
+ * Where the demo runs: `where` is `'here'` or `'pc'`, `localPlugins` the unreleased builds' folders
+ * it runs over (none: the pins), and `why`, when it was asked for on the PC but runs here.
  */
 export function demoPlace(argv, env, localEnv = name => findLocalEnv(name, env, LOCAL_ENV_FILE)) {
+    const localPlugins = localPluginDirs(localEnv('GAMESLATE_LOCAL_PLUGINS'));
+    const here = why => ({ where: 'here', localPlugins, ...(why === undefined ? {} : { why }) });
     const asked = argv.includes(REMOTE_FLAG) || env[REMOTE_ENV] === '1';
-    if (!asked) return { where: 'here' };
+    if (!asked || argv.includes(HERE_FLAG)) return here();
     /* approving baselines writes tests/ui-baselines/ in the checkout: only a demo here can */
     if (env.GAMESLATE_APPROVE_BASELINES === '1')
-        return {
-            where: 'here',
-            why: 'GAMESLATE_APPROVE_BASELINES approves screenshots in this checkout',
-        };
+        return here('GAMESLATE_APPROVE_BASELINES approves screenshots in this checkout');
     if (env.GAMESLATE_DEMO_GAMES !== undefined)
-        return { where: 'here', why: 'GAMESLATE_DEMO_GAMES picks some games' };
-    return { where: 'pc', localPlugins: localPluginDirs(localEnv('GAMESLATE_LOCAL_PLUGINS')) };
+        return here('GAMESLATE_DEMO_GAMES picks some games');
+    return { where: 'pc', localPlugins };
 }
 
 /**
@@ -43,14 +44,36 @@ export function demoPlace(argv, env, localEnv = name => findLocalEnv(name, env, 
  * behind the laptop's queue. A demo sent to the PC over unreleased builds gates no pin, so it
  * skips it unless the extractor's own plugin is among them.
  */
-export function extractorGates(place) {
-    const dirs = place.where === 'pc' ? place.localPlugins : [];
-    return dirs.length === 0 || dirs.some(dir => path.basename(dir) === EXTRACTOR_PLUGIN);
+export function extractorGates({ where, localPlugins }) {
+    if (where === 'here' || localPlugins.length === 0) return true;
+    return localPlugins.some(dir => readBuild(dir).id === EXTRACTOR_PLUGIN);
 }
 
 async function gate() {
     /* a full demo only: it is the pin's gate, and the one place the Doom extractor's check can't skip */
     await gateDemo(process.env, () => freedoomExtractorCheck(ROOT));
+}
+
+/**
+ * The demo where `place` says. `notBuilt(dirs)`: why dist/plugins here isn't those builds, if it
+ * isn't; `gate()`: the Doom extractor's check; `here()`: the demo here; `remote(fallback)`: the one
+ * on the PC. A demo here over builds that aren't installed here would pass for the pins: it fails.
+ */
+export async function runAt(place, { notBuilt, gate, here, remote, log }) {
+    const onLaptop = async gated => {
+        const reason = notBuilt(place.localPlugins);
+        if (reason !== undefined) return { passed: false, reason };
+        if (!gated) await gate();
+        return here();
+    };
+    if (place.where === 'here') return onLaptop(false);
+    const gated = extractorGates(place);
+    if (gated) await gate();
+    else
+        log(
+            `ui:demo: the real Doom extractor's check (DEMO-57) isn't run: none of these builds is ${EXTRACTOR_PLUGIN}`,
+        );
+    return remote(() => onLaptop(gated));
 }
 
 function demoHere() {
@@ -73,23 +96,22 @@ async function main(argv) {
     /* git reads the checkout from here: a run from a subfolder would send another tree */
     process.chdir(ROOT);
     const place = demoPlace(argv, process.env);
-    if (place.where === 'here' && place.why !== undefined)
+    if (place.why !== undefined)
         console.error(`ui:demo: ${place.why}: running the demo here instead`);
-    const gated = extractorGates(place);
-    if (gated) await gate();
-    const result =
-        place.where === 'pc'
-            ? await remoteDemoFromEnv({
-                  root: ROOT,
-                  outDir: path.join(ROOT, '.harness'),
-                  localPlugins: place.localPlugins,
-                  fallback: async () => {
-                      if (!gated) await gate();
-                      return demoHere();
-                  },
-                  writeStamp: hash => writeRemoteDemoStamp(ROOT, hash),
-              })
-            : demoHere();
+    const result = await runAt(place, {
+        notBuilt: dirs => notInstalled(dirs, path.join(ROOT, 'dist/plugins')),
+        gate,
+        here: demoHere,
+        remote: fallback =>
+            remoteDemoFromEnv({
+                root: ROOT,
+                outDir: path.join(ROOT, '.harness'),
+                localPlugins: place.localPlugins,
+                fallback,
+                writeStamp: hash => writeRemoteDemoStamp(ROOT, hash),
+            }),
+        log: line => console.error(line),
+    });
     if (!result.passed) {
         console.error(`ui:demo: ${result.reason}`);
         process.exit(1);

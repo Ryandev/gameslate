@@ -344,9 +344,9 @@ async function runCheck(layout, args, io) {
 
 /**
  * What `result <run>` answers: the run, its job, the tree it checked, how it ended, and for a demo
- * the lock its stamp holds and the screenshots kept. The laptop stamps only a demo of its tree.
+ * the lock its stamp holds, the screenshots kept and the unreleased builds it ran over. The laptop stamps only a demo of its tree.
  */
-export function resultRecord(args, { status, tree, attempts, demo, shots, ended }) {
+export function resultRecord(args, { status, tree, attempts, demo, shots, ended, builds }) {
     return JSON.stringify({
         run: args.runId,
         job: args.job,
@@ -361,6 +361,7 @@ export function resultRecord(args, { status, tree, attempts, demo, shots, ended 
         })),
         demo,
         shots,
+        builds,
     });
 }
 

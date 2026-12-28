@@ -1,7 +1,9 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+    BUILD_VERSION_ENV,
     EXTRACTOR_FILTER,
     EXTRACTOR_TEST,
     REQUIRE_ENV,
@@ -34,6 +36,44 @@ describe('the real Doom extractor check of yarn ui:demo', () => {
         );
         expect(result).toEqual({ passed: false, reason: 'Freedoom could not be fetched: offline' });
         expect(ran).toBe(0);
+    });
+
+    it("REMOTE-35: with the extractor's own unreleased build named, runs only once that build is the one here, and gives the test its version", async () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-extractor-'));
+        const write = (dir: string, version: string) => {
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(
+                path.join(dir, 'manifest.json'),
+                JSON.stringify({ id: 'idtech1', version }),
+            );
+        };
+        const named = path.join(root, 'plugin-repo/dist/idtech1');
+        write(named, '0.11.0');
+        /* the core was not rebuilt: the pin's extractor is still installed */
+        write(path.join(root, 'dist/plugins/idtech1'), '0.10.21');
+        const envs: Record<string, string | undefined>[] = [];
+        const check = (env: Record<string, string>) =>
+            freedoomExtractorCheck(root, env, {
+                fetchWad: () => Promise.resolve('/home/user/freedoom1.wad'),
+                run: (_c, _a, o) => {
+                    envs.push(o.env);
+                    return { status: 0 };
+                },
+            });
+        expect(await check({ GAMESLATE_LOCAL_PLUGINS: named })).toMatchObject({
+            passed: false,
+            reason: expect.stringMatching(/build here first/),
+        });
+        expect(envs).toEqual([]);
+        write(path.join(root, 'dist/plugins/idtech1'), '0.11.0');
+        expect(await check({ GAMESLATE_LOCAL_PLUGINS: named })).toEqual({ passed: true });
+        expect(envs[0]?.[BUILD_VERSION_ENV]).toBe('0.11.0');
+        /* on the pins, the test holds the pin's version */
+        expect(await check({})).toEqual({ passed: true });
+        expect(envs[1]).not.toHaveProperty(BUILD_VERSION_ENV);
+        fs.rmSync(root, { recursive: true });
+        const test = fs.readFileSync(path.join(import.meta.dirname, '..', EXTRACTOR_TEST), 'utf8');
+        expect(test).toContain(`process.env.${BUILD_VERSION_ENV};`);
     });
 
     it('DEMO-57: the test runs with the fetched file and the requirement set; its failure fails the check', async () => {

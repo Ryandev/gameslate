@@ -58,4 +58,11 @@ const localIds = installLocalPlugins(
     outRoot,
     line => console.log(line),
 );
-recordInstalled(root, lock, localIds);
+/* read from what is installed now, not from the folder it came from */
+const localVersions = Object.fromEntries(
+    localIds.map(id => [
+        id,
+        JSON.parse(fs.readFileSync(path.join(outRoot, id, 'manifest.json'), 'utf8')).version,
+    ]),
+);
+recordInstalled(root, lock, localIds, localVersions);

@@ -19,6 +19,18 @@ export function makeRunnerFolders(layout) {
         fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
 }
 
+/* a mirror being made is ready in a second: one this old is a killed runner's */
+export const STALE_NEW_MIRROR_MS = 10 * 60_000;
+
+function pruneNewMirrors(mirror, wallNow) {
+    const [dir, prefix] = [path.dirname(mirror), `${path.basename(mirror)}.new-`];
+    for (const name of fs.readdirSync(dir).filter(n => n.startsWith(prefix))) {
+        const at = mtimeOf(path.join(dir, name));
+        if (at !== undefined && wallNow - at > STALE_NEW_MIRROR_MS)
+            fs.rmSync(path.join(dir, name), { recursive: true, force: true });
+    }
+}
+
 function initBare(dir) {
     const r = spawnSync('git', ['init', '--quiet', '--bare', dir], {
         stdio: ['ignore', 'pipe', 'inherit'],
@@ -28,12 +40,15 @@ function initBare(dir) {
 
 /**
  * The bare mirror the laptop pushes to, made when missing: beside its place and renamed into it,
- * so two first runs at once don't write one folder (2026-12-28: the second one's init failed).
+ * so two first runs at once don't write one folder (2026-12-28: the second one's init failed). A
+ * half-made one already in its place (no HEAD) is finished there, which `git init` does.
  */
 export function prepareMirror(layout, repo, init = initBare) {
     const mirror = layout.mirror(repo);
-    if (fs.existsSync(path.join(mirror, 'HEAD'))) return;
     fs.mkdirSync(path.dirname(mirror), { recursive: true });
+    pruneNewMirrors(mirror, Date.now());
+    const isMade = () => fs.existsSync(path.join(mirror, 'HEAD'));
+    if (isMade()) return;
     const made = fs.mkdtempSync(`${mirror}.new-`);
     try {
         init(made);
@@ -41,7 +56,9 @@ export function prepareMirror(layout, repo, init = initBare) {
     } catch (e) {
         fs.rmSync(made, { recursive: true, force: true });
         /* Recovered: another run made the mirror first, and that one is used */
-        if (!fs.existsSync(path.join(mirror, 'HEAD'))) throw e;
+        if (isMade()) return;
+        if (e?.code !== 'ENOTEMPTY' && e?.code !== 'EEXIST') throw e;
+        init(mirror);
     }
 }
 

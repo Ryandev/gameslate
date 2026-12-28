@@ -4,6 +4,12 @@ export const LOCK_FILE: 'plugins.lock.json';
 export const PRESETS_DIR_ENV: 'GAMESLATE_PRESETS_DIR';
 export const BROWSERS_VERSION_FILE: string;
 export const DEMO_STAMP: string;
+export const INSTALLED_FILE: string;
+export interface InstalledBuild {
+    id: string;
+    version: string;
+}
+export function readInstalledBuilds(runDir: string): InstalledBuild[];
 export const SHOTS_DIR: string;
 export const SHOT_NAME: RegExp;
 export const MAX_SHOT_BYTES: number;
@@ -64,6 +70,7 @@ export function runDemo(
     attempts: import('./remote-check-group.mjs').GroupRun[];
     demo?: string;
     shots?: number;
+    builds?: InstalledBuild[];
 }>;
 export function firstLine(stream: NodeJS.ReadableStream): Promise<string>;
 export function sendShots(

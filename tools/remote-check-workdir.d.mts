@@ -44,3 +44,4 @@ export function prepareMirror(
     repo: string,
     init?: (dir: string) => void,
 ): void;
+export const STALE_NEW_MIRROR_MS: number;

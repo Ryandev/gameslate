@@ -30,4 +30,11 @@ describe('the built plugin against its pin', () => {
     it('DEMO-43: a build at the pinned version passes', () => {
         expect(stalePluginBuild(checkout('0.10.4', '0.10.4'), 'p')).toBeNull();
     });
+
+    it("REMOTE-35: with an unreleased build named, that build's version passes, bumped past the pin, and the pin's doesn't", () => {
+        expect(stalePluginBuild(checkout('0.10.4', '0.10.5'), 'p', '0.10.5')).toBeNull();
+        expect(stalePluginBuild(checkout('0.10.4', '0.10.4'), 'p', '0.10.5')).toContain(
+            'dist/plugins/p is 0.10.4, not the unreleased 0.10.5',
+        );
+    });
 });

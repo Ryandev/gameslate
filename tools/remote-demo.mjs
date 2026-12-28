@@ -124,7 +124,7 @@ export function keepShots(fromDir, outDir) {
  *   failed fetch, which is said and doesn't decide the run);
  * - `writeStamp(lockHash)`: the demo stamp, for the lock whose text hashes to `lockHash`;
  * - `localPlugins`: the unreleased plugin builds' folders to run over (none: the pins);
- *   `scanFolders(dirs)`: the secret check over their files;
+ *   `scanPlugins(plugins)`: the secret check over their files as packed;
  * - `tmpDir`, `outDir`, `log(line)`, `fallback()`: the demo here, for an unreachable PC.
  * Resolves to `{ passed }` or `{ passed: false, reason }`.
  */
@@ -161,7 +161,7 @@ export async function remoteDemo(deps) {
     const made = deps.git(['commit-tree', sent.tree, '-p', sent.head, '-m', 'ui:demo --remote']);
     if (made.status !== 0) return fail(`git commit-tree failed (${made.why})`);
     const commit = made.stdout.trim();
-    const secret = secretFound(deps, `${sent.head}..${commit}`);
+    const secret = secretFound(deps, `${sent.head}..${commit}`, local);
     if (secret !== undefined) return fail(`${secret}: nothing sent`);
     const push = deps.git([
         'push',
@@ -179,28 +179,30 @@ export async function remoteDemo(deps) {
 }
 
 /* why the secret check stops the tree's change or the plugin builds from going, if it does */
-function secretFound(deps, range) {
+function secretFound(deps, range, local) {
     const tree = deps.secretScan(range);
     if (tree.status !== 0)
         return `the secret check refused the tree, or couldn't check it (${tree.why})`;
-    if (deps.localPlugins.length === 0) return undefined;
-    const builds = deps.scanFolders(deps.localPlugins);
+    if (local === undefined) return undefined;
+    const builds = deps.scanPlugins(local.plugins);
     return builds.status === 0
         ? undefined
         : `the secret check refused the plugin builds, or couldn't check them (${builds.why})`;
 }
 
+const buildName = ({ id, version }) => `${id} ${version}`;
+const namesOf = local => local.builds.map(buildName).join(', ');
+
 async function runAndRead(deps, { head, tree, commit, socketPath, local }) {
     const server = await deps.serveWebkit(deps.token);
     deps.log(`ui:demo: running the demo on the gaming PC (run ${deps.runId}), WebKit from here`);
-    if (local !== undefined)
-        deps.log(`ui:demo: over the unreleased builds of ${local.names.join(', ')}`);
+    if (local !== undefined) deps.log(`ui:demo: over the unreleased builds of ${namesOf(local)}`);
     const job = local === undefined ? 'demo' : 'demo-local';
     /* two demos over different builds may run at once from one checkout: each its own pictures */
     const outDir =
         local === undefined
             ? deps.outDir
-            : path.join(deps.outDir, `local-${local.names.map(n => n.split(' ')[0]).join('+')}`);
+            : path.join(deps.outDir, `local-${local.builds.map(b => b.id).join('+')}`);
     /* started before the run, like a check's: it beats the PC's lease and cancels the run (REMOTE-24) */
     const guard = deps.guard(deps.runId);
     let ran;
@@ -227,22 +229,41 @@ async function runAndRead(deps, { head, tree, commit, socketPath, local }) {
         );
     }
     if (ran.status !== 0)
-        return fail(`the demo on the gaming PC failed (${ran.why})${refusedHint(deps, local)}`);
+        return fail(jobRefused(deps, local) ?? `the demo on the gaming PC failed (${ran.why})`);
+    return judgePass(deps, { tree, job, local });
+}
+
+/* what an exit 0 proves, by the PC's own record of the run */
+function judgePass(deps, { tree, job, local }) {
     const record = passedRecord(deps, tree, job);
     if (typeof record === 'string') return fail(record);
     if (local === undefined) return stampIfPassed(deps, tree, record);
+    const missing = notRunOver(local, record);
+    if (missing.length > 0)
+        return fail(
+            `the demo on the gaming PC passed, but its record doesn't say it ran over ${missing.join(', ')}: it proves nothing of ${missing.length > 1 ? 'them' : 'it'}`,
+        );
     deps.log(
-        `ui:demo: passed over the unreleased builds of ${local.names.join(', ')}, not the pins: nothing recorded for a pin commit`,
+        `ui:demo: passed over the unreleased builds of ${namesOf(local)}, not the pins: nothing recorded for a pin commit`,
     );
     return { passed: true };
 }
 
-/* a runner from before local builds refuses the job by name and leaves no record of the run */
-function refusedHint(deps, local) {
-    if (local === undefined) return '';
+/* the builds sent that the PC's record doesn't say its build installed, by id and version */
+function notRunOver(local, record) {
+    const ran = Array.isArray(record.builds) ? record.builds : [];
+    return local.builds
+        .filter(({ id, version }) => !ran.some(b => b?.id === id && b.version === version))
+        .map(buildName);
+}
+
+/* a runner from before local builds refuses the job by name, often before it has read the builds
+ * (so ssh's own failure, EPIPE, says nothing useful), and leaves no record of the run */
+function jobRefused(deps, local) {
+    if (local === undefined) return undefined;
     const { status } = deps.ssh(['result', deps.runId], { stream: false });
-    if (status === 0) return '';
-    return ': it kept no record of the run, so if it said the job "demo-local" is malformed, its runner is older than local builds: yarn runner:setup';
+    if (status === 0) return undefined;
+    return 'run yarn runner:setup if the PC said above that the job "demo-local" is malformed: its runner is from before local builds. It ran nothing and kept no record of this run';
 }
 
 /* the PC's own record that this tree passed as `job`, or why it can't be said to have */
@@ -368,20 +389,30 @@ export function serveWebkit(root, tmpDir, spawn = spawnChild) {
         });
 }
 
-/** The secret check over every file in `dirs`: status 0 is clean; it names no match, only files. */
-export function scanFolders(patterns) {
-    return dirs => {
-        const r = ran(
-            spawnSync('grep', ['-rlaE', '-f', patterns, '--', ...dirs], {
-                stdio: ['ignore', 'pipe', 'inherit'],
+/**
+ * The secret check over the packed builds, the very bytes that go: status 0 is clean. It names
+ * the files a token is in, never the token.
+ */
+export function scanPlugins(patterns) {
+    /* -c reads all it is given: grep stopping at its first match would close the pipe on us */
+    const grep = input =>
+        ran(
+            spawnSync('grep', ['-caE', '-f', patterns], {
+                input,
+                stdio: ['pipe', 'pipe', 'inherit'],
                 encoding: 'utf8',
             }),
         );
+    return plugins => {
+        const files = plugins.flatMap(({ id, files }) =>
+            files.map(f => ({ name: `${id}/${f.path}`, bytes: Buffer.from(f.base64, 'base64') })),
+        );
+        const all = grep(Buffer.concat(files.flatMap(f => [f.bytes, Buffer.from('\n')])));
         /* grep's own statuses: 0 found, 1 nothing found, anything else it couldn't look */
-        if (r.status === 1) return { ...r, status: 0 };
-        if (r.status === 0)
-            return { ...r, status: 1, why: `shaped like a token: ${r.stdout.trim()}` };
-        return r;
+        if (all.status === 1) return { ...all, status: 0 };
+        if (all.status !== 0) return { ...all, status: -1 };
+        const named = files.filter(f => grep(f.bytes).status === 0).map(f => f.name);
+        return { ...all, status: 1, why: `shaped like a token: ${named.join(', ')}` };
     };
 }
 
@@ -461,7 +492,7 @@ export function remoteDemoFromEnv({ root, outDir, fallback, writeStamp, localPlu
             fs.readFileSync(path.join(root, 'node_modules/playwright-core/package.json'), 'utf8'),
         ).version,
         localPlugins,
-        scanFolders: scanFolders(path.join(root, 'tools/secret-patterns.ere')),
+        scanPlugins: scanPlugins(path.join(root, 'tools/secret-patterns.ere')),
         fetchShots,
         writeStamp,
         tmpDir,

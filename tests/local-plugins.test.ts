@@ -2,7 +2,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { installLocalPlugins, localPluginDirs, packLocalPlugins } from '../tools/local-plugins.mjs';
+import {
+    installLocalPlugins,
+    localPluginDirs,
+    notInstalled,
+    packLocalPlugins,
+} from '../tools/local-plugins.mjs';
 import { MAX_PLUGINS_BYTES, parsePlugins } from '../tools/remote-check-plugins.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gs-local-plugins-'));
@@ -59,6 +64,51 @@ describe('local plugins', () => {
     });
 });
 
+describe('a build folder that is itself a link', () => {
+    const linkTo = (dir: string, ...at: string[]) => {
+        const link = path.join(tmp(), ...at);
+        fs.mkdirSync(path.dirname(link), { recursive: true });
+        fs.symlinkSync(dir, link);
+        return link;
+    };
+
+    it('REMOTE-32: is judged by the folder it leads to, not by its own name', () => {
+        const private_ = path.join(tmp(), 'private');
+        fs.mkdirSync(private_);
+        fs.writeFileSync(path.join(private_, 'manifest.json'), '{"id":"p","version":"0.1.0"}');
+        expect(() => packLocalPlugins([linkTo(private_, 'dist', 'p')])).toThrow(
+            /isn't a dist\/p: not sent/,
+        );
+        expect(packLocalPlugins([linkTo(built('p'), 'any-name')]).builds).toEqual([
+            { id: 'p', version: '0.1.0' },
+        ]);
+    });
+
+    it('REMOTE-32: is installed as the files, never as a link the daemon would follow', () => {
+        const out = tmp();
+        installLocalPlugins([linkTo(built('p'), 'dist', 'p')], out, () => {});
+        expect(fs.lstatSync(path.join(out, 'p')).isDirectory()).toBe(true);
+    });
+});
+
+describe('whether dist/plugins here is the builds named', () => {
+    it('REMOTE-35: only when each is installed, file for file', () => {
+        const [p, q] = [built('p', { 'a/live.js': 'one' }), built('q')];
+        const out = tmp();
+        expect(notInstalled([p], out)).toMatch(/p 0\.1\.0 .*build here first/);
+        installLocalPlugins([p, q], out, () => {});
+        expect(notInstalled([p, q], out)).toBeUndefined();
+        expect(notInstalled([], tmp())).toBeUndefined();
+        /* the same version, other bytes: the pin's release, or a build from before */
+        fs.writeFileSync(path.join(p, 'a/live.js'), 'two');
+        expect(notInstalled([q, p], out)).toMatch(/dist\/plugins\/p here isn't/);
+        installLocalPlugins([p], out, () => {});
+        expect(notInstalled([p], out)).toBeUndefined();
+        fs.writeFileSync(path.join(out, 'p', 'extra.js'), 'x');
+        expect(notInstalled([p], out)).toMatch(/dist\/plugins\/p here isn't/);
+    });
+});
+
 describe('local plugins sent to the gaming PC', () => {
     it('REMOTE-32: holds each dist/<id> folder whole, and nothing of the repo beside it', () => {
         const dir = built('p', { 'live.js': 'code', 'registry/games/g/a.json': '{}' });
@@ -67,8 +117,9 @@ describe('local plugins sent to the gaming PC', () => {
         fs.mkdirSync(path.join(repo, 'private'));
         fs.writeFileSync(path.join(repo, 'private', 'notes.txt'), 'mine');
         fs.writeFileSync(path.join(repo, 'dist', 'stray.txt'), 'stray');
-        const { names, text } = packLocalPlugins([dir]);
-        expect(names).toEqual(['p 0.1.0']);
+        const { builds, plugins, text } = packLocalPlugins([dir]);
+        expect(builds).toEqual([{ id: 'p', version: '0.1.0' }]);
+        expect(plugins).toEqual(parsePlugins(text));
         const [sent] = parsePlugins(text);
         expect(sent?.id).toBe('p');
         expect(sent?.files.map(f => f.path).sort()).toEqual([

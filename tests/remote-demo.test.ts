@@ -13,15 +13,15 @@ import {
     forwardOptions,
     keepShots,
     remoteDemo,
-    scanFolders,
+    scanPlugins,
     HIDDEN_TOO,
     serveWebkit,
     webkitNamespace,
     workingTree,
     type RemoteDemoDeps,
 } from '../tools/remote-demo.mjs';
-import { parsePlugins } from '../tools/remote-check-plugins.mjs';
-import { demoPlace, extractorGates } from '../tools/ui-demo.mjs';
+import { parsePlugins, type SentPlugin } from '../tools/remote-check-plugins.mjs';
+import { demoPlace, extractorGates, runAt } from '../tools/ui-demo.mjs';
 import { stepsFor } from '../tools/verify.mjs';
 import { admitUpgrade, isSwitch } from '../tools/webkit-server.mjs';
 
@@ -104,6 +104,7 @@ function demoLaptop(answers: Record<string, Answer> = {}) {
     const served: { closed: boolean }[] = [];
     const guards: string[] = [];
     const shotDirs: string[] = [];
+    const scanned: SentPlugin[] = [];
     let fellBack = 0;
     const lockHash = sha256(LOCK_TEXT);
     let commit = '';
@@ -139,6 +140,10 @@ function demoLaptop(answers: Record<string, Answer> = {}) {
                     tree,
                     status: 0,
                     demo: lockHash,
+                    builds: deps.localPlugins.map(dir => ({
+                        id: path.basename(dir),
+                        version: '0.2.0',
+                    })),
                 }),
             };
             const found = answer(line);
@@ -174,9 +179,10 @@ function demoLaptop(answers: Record<string, Answer> = {}) {
             });
         },
         localPlugins: [],
-        scanFolders: folders => {
-            calls.push(`scan ${folders.join(' ')}`);
-            const status = answer('scan-folders')?.status ?? 0;
+        scanPlugins: plugins => {
+            scanned.push(...plugins);
+            calls.push('scan-plugins');
+            const status = answer('scan-plugins')?.status ?? 0;
             return { status, stdout: '', why: `exit ${status}` };
         },
         fetchShots: (_, outDir) => {
@@ -206,6 +212,7 @@ function demoLaptop(answers: Record<string, Answer> = {}) {
         served,
         guards,
         shotDirs,
+        scanned,
         lockHash,
         sentCommit,
         fellBack: fell,
@@ -594,7 +601,7 @@ function builtPlugin(id: string) {
 
 describe('a remote demo over unreleased plugin builds', () => {
     it('REMOTE-32: sends them on stdin after the WebKit path, scanned first, as a job of its own', async () => {
-        const { deps, calls, sent } = demoLaptop();
+        const { deps, calls, sent, scanned } = demoLaptop();
         const dirs = [builtPlugin('ps3'), builtPlugin('xbox360')];
         deps.localPlugins = dirs;
         expect(await remoteDemo(deps)).toEqual({ passed: true });
@@ -602,15 +609,17 @@ describe('a remote demo over unreleased plugin builds', () => {
         expect(token).toBe(TOKEN);
         expect(parsePlugins(text).map(p => p.id)).toEqual(['ps3', 'xbox360']);
         expect(sent.run?.args[7]).toBe('demo-local');
-        expect(calls.indexOf(`scan ${dirs.join(' ')}`)).toBeGreaterThanOrEqual(0);
-        expect(calls.indexOf(`scan ${dirs.join(' ')}`)).toBeLessThan(calls.indexOf('git push'));
+        /* the bytes scanned are the bytes sent, not another read of the folders */
+        expect(scanned).toEqual(parsePlugins(text));
+        expect(calls).toContain('scan-plugins');
+        expect(calls.indexOf('scan-plugins')).toBeLessThan(calls.indexOf('git push'));
     });
 
     it('REMOTE-32: sends nothing when a build is refused, or the secret check refuses its files', async () => {
         const refused = demoLaptop();
         refused.deps.localPlugins = [tmp('not-built')];
         await expect(remoteDemo(refused.deps)).rejects.toThrow(/no manifest\.json/);
-        const leaky = demoLaptop({ 'scan-folders': { status: 1 } });
+        const leaky = demoLaptop({ 'scan-plugins': { status: 1 } });
         leaky.deps.localPlugins = [builtPlugin('ps3')];
         expect(await remoteDemo(leaky.deps)).toMatchObject({
             passed: false,
@@ -621,16 +630,20 @@ describe('a remote demo over unreleased plugin builds', () => {
     });
 
     it('REMOTE-32: the secret check finds a token in any file, names the file only, and fails when it cannot look', () => {
-        const scan = scanFolders(path.join(import.meta.dirname, '../tools/secret-patterns.ere'));
-        const dir = builtPlugin('ps3');
-        expect(scan([dir]).status).toBe(0);
+        const scan = scanPlugins(path.join(import.meta.dirname, '../tools/secret-patterns.ere'));
+        const plugin = (text: string) => ({
+            id: 'ps3',
+            files: ['manifest.json', 'live.js'].map((name, i) => ({
+                path: name,
+                base64: Buffer.from(i === 1 ? text : '{}').toString('base64'),
+            })),
+        });
+        expect(scan([plugin('code')]).status).toBe(0);
         const token = `ghp_${'a1B2'.repeat(9)}`;
-        fs.writeFileSync(path.join(dir, 'live.js'), Buffer.from(`\0\0 ${token}\n`));
-        const found = scan([dir]);
+        const found = scan([plugin(`\0\0 ${token}\n${'x'.repeat(1_000_000)}`)]);
         expect(found.status).toBe(1);
-        expect(found.why).toContain('live.js');
-        expect(found.why).not.toContain(token);
-        expect(scanFolders('/nonexistent.ere')([dir]).status).not.toBe(0);
+        expect(found.why).toBe('shaped like a token: ps3/live.js');
+        expect(scanPlugins('/nonexistent.ere')([plugin('code')]).status).not.toBe(0);
     });
 
     it("REMOTE-34: passes, says so, and never writes the pins' stamp, though the PC's record holds this lock", async () => {
@@ -652,13 +665,28 @@ describe('a remote demo over unreleased plugin builds', () => {
         }
     });
 
-    it('REMOTE-34: an older runner, which refuses the job and keeps no record, names yarn runner:setup; a failed demo does not', async () => {
-        const old = demoLaptop({ 'ssh run': { status: 2 }, 'ssh result': { status: 1 } });
-        old.deps.localPlugins = [builtPlugin('ps3')];
-        expect(await remoteDemo(old.deps)).toMatchObject({
-            passed: false,
-            reason: expect.stringMatching(/yarn runner:setup/),
-        });
+    it("REMOTE-34: a pass whose record doesn't name every build sent, id and version, proves nothing and fails", async () => {
+        const ps3 = { id: 'ps3', version: '0.2.0' };
+        for (const builds of [undefined, [], [ps3], [ps3, { id: 'xbox360', version: '0.1.0' }]]) {
+            const { deps } = demoLaptop();
+            deps.localPlugins = [builtPlugin('ps3'), builtPlugin('xbox360')];
+            withRecord(deps, was => ({ ...was, builds }));
+            expect(await remoteDemo(deps)).toMatchObject({
+                passed: false,
+                reason: expect.stringMatching(/doesn't say it ran over .*xbox360 0\.2\.0/),
+            });
+        }
+    });
+
+    it('REMOTE-34: an older runner, which refuses the job and keeps no record, names yarn runner:setup first, even when ssh broke mid-send; a failed demo does not', async () => {
+        for (const status of [2, -1]) {
+            const old = demoLaptop({ 'ssh run': { status }, 'ssh result': { status: 1 } });
+            old.deps.localPlugins = [builtPlugin('ps3')];
+            expect(await remoteDemo(old.deps)).toMatchObject({
+                passed: false,
+                reason: expect.stringMatching(/^run yarn runner:setup/),
+            });
+        }
         const failed = demoLaptop({ 'ssh run': { status: 1 } });
         failed.deps.localPlugins = [builtPlugin('ps3')];
         expect(await remoteDemo(failed.deps)).toEqual({
@@ -679,10 +707,63 @@ describe('a remote demo over unreleased plugin builds', () => {
 
     it("REMOTE-35: the Doom extractor's check gates the pins, its own plugin's builds and any demo here, no other build", () => {
         const pc = (...localPlugins: string[]) => ({ where: 'pc' as const, localPlugins });
-        expect(extractorGates(pc('/home/user/x/dist/ps3'))).toBe(false);
-        expect(extractorGates(pc('/home/user/x/dist/ps3', '/home/user/y/dist/idtech1'))).toBe(true);
+        const ps3 = builtPlugin('ps3');
+        expect(extractorGates(pc(ps3))).toBe(false);
+        expect(extractorGates(pc(ps3, builtPlugin('idtech1')))).toBe(true);
         expect(extractorGates(pc())).toBe(true);
-        expect(extractorGates({ where: 'here' })).toBe(true);
+        expect(extractorGates({ where: 'here', localPlugins: [ps3] })).toBe(true);
+    });
+
+    /* `built`: whether dist/plugins here is the builds named; `reachable`: whether the PC is */
+    async function ranAt(where: 'here' | 'pc', id: string, built: boolean, reachable = true) {
+        const did: string[] = [];
+        const result = await runAt(
+            { where, localPlugins: [builtPlugin(id)] },
+            {
+                notBuilt: () => (built ? undefined : 'build here first'),
+                gate: () => Promise.resolve(void did.push('extractor check')),
+                here: () => {
+                    did.push('demo here');
+                    return { passed: true };
+                },
+                remote: fallback => {
+                    if (!reachable) return fallback();
+                    did.push('demo on the PC');
+                    return Promise.resolve({ passed: true });
+                },
+                log: line => void did.push(line),
+            },
+        );
+        return { did, result };
+    }
+
+    it("REMOTE-35: a demo here over builds that aren't installed here, the fallback's too, fails and runs nothing", async () => {
+        const refused = { passed: false, reason: 'build here first' };
+        const off = await ranAt('pc', 'ps3', false, false);
+        expect(off.result).toEqual(refused);
+        expect(off.did).not.toContain('demo here');
+        expect(await ranAt('here', 'ps3', false)).toEqual({ did: [], result: refused });
+        const built = await ranAt('pc', 'ps3', true, false);
+        expect(built.result).toEqual({ passed: true });
+        /* the fallback is a demo here, so it has the check a demo here has, once */
+        expect(built.did.slice(1)).toEqual(['extractor check', 'demo here']);
+        expect((await ranAt('pc', 'idtech1', true, false)).did).toEqual([
+            'extractor check',
+            'demo here',
+        ]);
+    });
+
+    it("REMOTE-35: says in one line when the extractor's check isn't run, and needs no build here for the PC", async () => {
+        const { did, result } = await ranAt('pc', 'ps3', false);
+        expect(result).toEqual({ passed: true });
+        expect(did).toEqual([
+            expect.stringMatching(/check \(DEMO-57\) isn't run/),
+            'demo on the PC',
+        ]);
+        expect((await ranAt('pc', 'idtech1', true)).did).toEqual([
+            'extractor check',
+            'demo on the PC',
+        ]);
     });
 });
 
@@ -693,13 +774,17 @@ describe('where ui:demo runs', () => {
         const pins = { where: 'pc', localPlugins: [] };
         expect(demoPlace(['--remote'], {}, none)).toEqual(pins);
         expect(demoPlace([], { GAMESLATE_CHECK_REMOTE: '1' }, none)).toEqual(pins);
-        expect(demoPlace([], { GAMESLATE_CHECK_REMOTE: '0' }, none)).toEqual({ where: 'here' });
-        expect(demoPlace([], {}, none)).toEqual({ where: 'here' });
+        const here = { where: 'here', localPlugins: [] };
+        expect(demoPlace([], { GAMESLATE_CHECK_REMOTE: '0' }, none)).toEqual(here);
+        expect(demoPlace([], {}, none)).toEqual(here);
+        /* yarn verify's, over unreleased builds (REMOTE-34) */
+        expect(demoPlace(['--here'], { GAMESLATE_CHECK_REMOTE: '1' }, none)).toEqual(here);
     });
 
     it('REMOTE-13, REMOTE-32: here, saying why, for some games or approving screenshots; local plugin builds go to the PC', () => {
         expect(demoPlace(['--remote'], { GAMESLATE_DEMO_GAMES: 'doom' }, none)).toEqual({
             where: 'here',
+            localPlugins: [],
             why: 'GAMESLATE_DEMO_GAMES picks some games',
         });
         const local = (name: string) =>
@@ -713,6 +798,7 @@ describe('where ui:demo runs', () => {
         /* the PC is told no variable of this shell: an approval there would compare instead */
         expect(demoPlace(['--remote'], { GAMESLATE_APPROVE_BASELINES: '1' }, none)).toEqual({
             where: 'here',
+            localPlugins: [],
             why: 'GAMESLATE_APPROVE_BASELINES approves screenshots in this checkout',
         });
     });

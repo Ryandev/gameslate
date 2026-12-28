@@ -28,6 +28,9 @@ export const LOCK_FILE = 'plugins.lock.json';
 export const PRESETS_DIR_ENV = 'GAMESLATE_PRESETS_DIR';
 /* the Playwright version yarn runner:setup installed the browsers with */
 export const BROWSERS_VERSION_FILE = '.playwright-version';
+/* what the tree's build says it installed (demo-stamp.mjs's INSTALLED; the runner's files are
+ * copied alone) */
+export const INSTALLED_FILE = '.cache/presets-installed.json';
 export const DEMO_STAMP = '.cache/demo-passed.json';
 export const SHOTS_DIR = '.harness';
 /* a screenshot the laptop is given: a plain name, a plain file, a size a page's PNG has */
@@ -183,14 +186,27 @@ export function readPlainFile(file, maxBytes) {
     }
 }
 
-/** The lock the demo recorded as passed (its stamp), or undefined when it wrote none. */
-export function readDemoStamp(runDir) {
-    const file = path.join(runDir, DEMO_STAMP);
+/* a JSON file the run wrote in its .cache/, never through a link; undefined when there is none */
+function readCacheFile(runDir, name, what, maxBytes) {
+    const file = path.join(runDir, name);
     const cache = lstatOrNone(path.dirname(file));
     if (cache === undefined || lstatOrNone(file) === undefined) return undefined;
-    const text = cache.isDirectory() ? readPlainFile(file, 4096) : undefined;
-    if (text === undefined) throw new Error(`the demo's stamp ${DEMO_STAMP} isn't a plain file`);
-    const lock = JSON.parse(text.toString('utf8'))?.lock;
+    const text = cache.isDirectory() ? readPlainFile(file, maxBytes) : undefined;
+    if (text === undefined) throw new Error(`${what} ${name} isn't a plain file`);
+    return JSON.parse(text.toString('utf8'));
+}
+
+/** The unreleased builds the run's own build says it installed over the pins, as `{ id, version }`. */
+export function readInstalledBuilds(runDir) {
+    const installed = readCacheFile(runDir, INSTALLED_FILE, "the build's record", 64 * 1024);
+    return Object.entries(installed?.localVersions ?? {}).map(([id, version]) => ({ id, version }));
+}
+
+/** The lock the demo recorded as passed (its stamp), or undefined when it wrote none. */
+export function readDemoStamp(runDir) {
+    const stamp = readCacheFile(runDir, DEMO_STAMP, "the demo's stamp", 4096);
+    if (stamp === undefined) return undefined;
+    const lock = stamp?.lock;
     /* a stamp there but unreadable is the demo's writer changed, not "nothing stamped" */
     if (typeof lock !== 'string' || !SHA256.test(lock))
         throw new Error(`the demo's stamp ${DEMO_STAMP} holds no lock's sha256`);
@@ -201,7 +217,7 @@ export function readDemoStamp(runDir) {
  * The demo job, once the run's folder is installed: the plugin releases fetched (here, with the
  * network the sandbox lacks), any unreleased builds the laptop sent put beside them, the build,
  * the demo (`io.again`, the runner's demoOnce), then its screenshots kept for the laptop and the
- * stamp it wrote. `{ status, attempts, demo, shots }`.
+ * stamp it wrote. `{ status, attempts, demo, shots, builds }`: `builds` is what it really ran over.
  */
 export async function runDemo(layout, args, io) {
     const run = layout.run(args.runId);
@@ -229,7 +245,13 @@ export async function runDemo(layout, args, io) {
     if (shots.skipped > 0)
         io.say(`remote demo: ${shots.skipped} file(s) in .harness not sent back`);
     const last = attempts[attempts.length - 1];
-    return { status: last.status, attempts, demo: readDemoStamp(run), shots: shots.copied };
+    return {
+        status: last.status,
+        attempts,
+        demo: readDemoStamp(run),
+        shots: shots.copied,
+        ...(args.plugins === undefined ? {} : { builds: readInstalledBuilds(run) }),
+    };
 }
 
 const SAFE_GIT = ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false'];

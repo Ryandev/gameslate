@@ -37,11 +37,13 @@ import {
 } from '../tools/remote-check-runner.mjs';
 import { checkEnv, demoEnv, sandboxed } from '../tools/remote-check-sandbox.mjs';
 import { parsePlugins, pluginsEnv, readAll } from '../tools/remote-check-plugins.mjs';
+import { recordInstalled } from '../tools/demo-stamp.mjs';
 import { installLocalPlugins } from '../tools/local-plugins.mjs';
 import {
     cacheKey,
     cleanUp,
     prepareMirror,
+    STALE_NEW_MIRROR_MS,
     pruneRunRefs,
     STALE_RUN_REF_MS,
 } from '../tools/remote-check-workdir.mjs';
@@ -351,6 +353,45 @@ describe('unreleased plugin builds on the PC', () => {
             }),
         ).toThrow(/exited 128/);
         expect(fs.readdirSync(path.dirname(broken.mirror('x')))).toEqual([]);
+    });
+
+    it('REMOTE-33: a half-made mirror is finished in its place, and old half-made ones beside it go', () => {
+        const layout = runnerLayout(tmp('half-made'));
+        const mirror = layout.mirror('x');
+        const dir = path.dirname(mirror);
+        fs.mkdirSync(path.join(mirror, 'objects'), { recursive: true });
+        fs.writeFileSync(path.join(mirror, 'description'), 'cut off');
+        for (const name of ['x.git.new-old', 'x.git.new-now', 'y.git.new-old'])
+            fs.mkdirSync(path.join(dir, name));
+        const old = new Date(Date.now() - STALE_NEW_MIRROR_MS - 60_000);
+        for (const name of ['x.git.new-old', 'y.git.new-old'])
+            fs.utimesSync(path.join(dir, name), old, old);
+        prepareMirror(layout, 'x');
+        expect(must(mirror, ['rev-parse', '--is-bare-repository'])).toBe('true');
+        expect(fs.readdirSync(dir).sort()).toEqual(['x.git', 'x.git.new-now', 'y.git.new-old']);
+    });
+
+    it("REMOTE-34: the record names the builds the run's own build installed, none when it installed none", async () => {
+        const { layout, args, run } = demoRunner({
+            'plugins.lock.json': '{"plugins":[]}',
+            'yarn.lock': YARN_LOCK,
+        });
+        const mine = { ...args, job: 'demo-local' as const, plugins: [sentPlugin('ps3')] };
+        /* a demo step never told of the builds: the pins were built, and nothing says otherwise */
+        const pinsOnly = await runDemo(
+            layout,
+            mine,
+            demoIo(() => ended(0)),
+        );
+        expect(pinsOnly.builds).toEqual([]);
+        fs.rmSync(layout.runPresets(RUN), { recursive: true });
+        const step: Step = () => {
+            recordInstalled(run, { plugins: [] }, ['ps3'], { ps3: '0.2.0' });
+            return ended(0);
+        };
+        const ran = await runDemo(layout, mine, demoIo(step));
+        const record = JSON.parse(resultRecord(mine, { ...ran, tree: 'f'.repeat(40) }));
+        expect(record.builds).toEqual([{ id: 'ps3', version: '0.2.0' }]);
     });
 
     it("REMOTE-34: the run's job and record are its own, never the pins' demo's", () => {

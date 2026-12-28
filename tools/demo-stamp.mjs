@@ -23,7 +23,8 @@ export const LOCK = 'plugins.lock.json';
 const sha256 = text => createHash('sha256').update(text).digest('hex');
 
 /* What `yarn build` installed into dist/plugins (scripts/fetch-presets.mjs): each pin's sha256,
- * and the ids a GAMESLATE_LOCAL_PLUGINS build replaced. Outside dist, which the deploy copies. */
+ * the ids a GAMESLATE_LOCAL_PLUGINS build replaced, and those builds' versions, which the PC's runner
+ * reads to say what a remote demo ran over (remote-check-demo.mjs). Outside dist, which the deploy copies. */
 export const INSTALLED = '.cache/presets-installed.json';
 
 /** Called as a build starts installing plugins: until it ends, nothing it installed is known. */
@@ -32,11 +33,11 @@ export function clearInstalled(repoRoot) {
 }
 
 /** Called once a build has installed every pin, then the local builds over them. */
-export function recordInstalled(repoRoot, lock, localIds) {
+export function recordInstalled(repoRoot, lock, localIds, localVersions = {}) {
     const file = path.join(repoRoot, INSTALLED);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const pins = lock.plugins.map(({ id, sha256 }) => ({ id, sha256 }));
-    fs.writeFileSync(file, `${JSON.stringify({ pins, local: localIds })}\n`);
+    fs.writeFileSync(file, `${JSON.stringify({ pins, local: localIds, localVersions })}\n`);
 }
 
 /**
