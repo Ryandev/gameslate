@@ -1920,20 +1920,20 @@
         {
             "id": "shipofharkinian",
             "repo": "Ryandev/gameslate-shipofharkinian",
-            "version": "0.8.43",
-            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.43/shipofharkinian-0.8.43.zip",
-            "sha256": "a81d86d87c7e5c230003e0f9c5d2257731a0d87fa64e6e5658c3d1bd29b18541",
+            "version": "0.8.44",
+            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.44/shipofharkinian-0.8.44.zip",
+            "sha256": "8b05f2572f3933515f3f597a640fb471607782fd82ed9d9659a05906571606cd",
             "manifest": {
                 "id": "shipofharkinian",
                 "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
                 "author": "Ryandev",
-                "version": "0.8.43",
+                "version": "0.8.44",
                 "sdkApi": 5,
                 "minSdk": "0.49.0",
                 "games": [
                     {
                         "id": "ship-of-harkinian",
-                        "mapsSince": "0.8.43",
+                        "mapsSince": "0.8.44",
                         "title": "The Legend of Zelda: Ocarina of Time (Ship of Harkinian)",
                         "inputs": [
                             {
@@ -2001,7 +2001,7 @@
                     },
                     {
                         "id": "2ship2harkinian",
-                        "mapsSince": "0.8.43",
+                        "mapsSince": "0.8.44",
                         "title": "The Legend of Zelda: Majora's Mask (2 Ship 2 Harkinian)",
                         "inputs": [
                             {
@@ -2128,7 +2128,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "35bb0f6481f192c1e5b922ac3ab3e4dde177704a183dfd870518e53f79b42a67"
+                    "sha256": "86b4df1804d55b4e229207b80741b105f3c82aa4a6fb659d30e57c0a4b6b5adb"
                 },
                 "wasm": [
                     {
@@ -2138,7 +2138,7 @@
                 ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "66009e522b9b4adf46b0a97cf6c3643dbb250a0ce00b2d24704bc1830a14fb76"
+                    "sha256": "085a7790c403f151b127ae05169a413b575ecccb873657fc65cd0fb7e8f6670a"
                 }
             }
         },
