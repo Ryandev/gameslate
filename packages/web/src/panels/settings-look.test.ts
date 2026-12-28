@@ -91,14 +91,19 @@ describe("Settings' own look", () => {
         expect(rule(".settings-crumbs [aria-current='page']")).toMatch(/min-width:\s*0/);
     });
 
-    it('SETTINGS-485: every step after the first may shrink, the first and the chevrons keep their room', () => {
+    it('SETTINGS-485: a short step never shrinks and has no floor, only a long one gives way', () => {
+        /* measured in Chromium and WebKit: a floor in ch padded the short steps and the last one
+         * gave way; the aria-current rule's own flex beat the li rule */
         const step = rule('.settings-crumbs li');
-        expect(step).toMatch(/flex:\s*0 1 auto/);
-        /* a floor of a few letters and the chevron, never 0: with 0 every step shrinks by its
-         * share and "Credits" became "Cr…" */
-        expect(step).not.toMatch(/min-width:\s*0\s*;/);
-        expect(step).toMatch(/min-width:\s*min\(100%,\s*calc\(\d+ch \+ \d+px\)\)/);
-        expect(rule('.settings-crumbs li:first-child')).toMatch(/flex:\s*0 0 auto/);
+        expect(step).toMatch(/flex:\s*0 0 auto/);
+        expect(step).toMatch(/min-width:\s*0\s*;/);
+        const current = rule(".settings-crumbs [aria-current='page']");
+        expect(current).toMatch(/flex:\s*0 0 auto/);
+        expect(current).not.toMatch(/flex:\s*0 1 auto/);
+        expect(current).toMatch(/min-width:\s*0\s*;/);
+        expect(rule('.settings-crumbs li.long')).toMatch(/flex:\s*0 1 auto/);
+        expect(rule(".settings-crumbs .long[aria-current='page']")).toMatch(/flex:\s*0 1 auto/);
+        expect(css).not.toMatch(/min-width:\s*min\(/);
         expect(rule('.settings-crumbs li + li::before')).toMatch(/flex:\s*none/);
         /* a linked step cuts its words like the last one */
         expect(rule('.settings-crumbs a')).toMatch(/min-width:\s*0/);

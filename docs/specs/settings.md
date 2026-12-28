@@ -1765,12 +1765,14 @@ Permissions page (a separate job).
 Where the approved mock-up and an earlier line here differ, the mock-up wins (SETTINGS-376, 378,
 443 and 371 are changed below, not weakened).
 
-- **SETTINGS-485** The breadcrumbs of every page fit a phone's 390 px: a step too long for the line,
-  the middle ones as well as the last, is cut short with an ellipsis, and the first ("Settings") and
-  the chevrons keep their room; a short step ("Plugins", "Credits", "Games") is never cut, on a phone
-  or an iPad, and only a long one gives way. `tools/ui-check-settings-shell.mjs` measures Settings → Plugins → a
-  plugin with a long name → Credits at 390 px (written on a machine with no browser, so its first
-  run is the Thinkpad's).
+- **SETTINGS-485** The breadcrumbs of every page fit a phone's 360 and 390 px: a step whose label is
+  longer than ten letters (marked `long`), the middle ones as well as the last, is cut short with an
+  ellipsis; every other step ("Settings", "Plugins", "Credits", "Games") keeps its words, with no
+  floor and no padding, the last one too, on a phone or an iPad, in Chromium and WebKit.
+  `tools/ui-check-settings-shell.mjs` measures Settings → Plugins → a plugin with a long name →
+  Credits at 360 and 390 px (written on a machine with no browser, so its first run is the
+  Thinkpad's). Measured by the lead, 2026-12-28: a width floor in `ch` padded the short steps and
+  left the last one cut, and WebKit ran off the side.
 - **SETTINGS-486** Back from a game to Games returns to the same place: what was typed in "Find a
   game", how far the page was scrolled, and the row that was opened, which takes the focus again.
 - **SETTINGS-487** The same for a system's games: Back from one of its games returns to that
