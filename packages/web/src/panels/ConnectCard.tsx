@@ -35,10 +35,12 @@ export const CARD_ASKED_FOR_MS = 60_000;
  * close to "Add a device", which is pairing. */
 export const CONNECT_LABEL = 'Connect a phone or tablet';
 
-export const CONNECT_BEFORE = 'Devices on your network will be able to see your game.';
+export const CONNECT_BEFORE =
+    'Devices on your network will be able to connect, but only a device you pair will see your game.';
 export const CONNECT_AFTER =
-    'Devices on your network can now see your game. Turn this off in Settings.';
-export const CONNECT_KEPT = 'Devices on your network can see your game: this PC keeps it that way.';
+    'Devices on your network can now connect, but only a device you pair sees your game. Turn this off in Settings.';
+export const CONNECT_KEPT =
+    'Devices on your network can connect, but only a device you pair sees your game: this PC keeps it that way.';
 export const CONNECT_JOINED = 'A device connected.';
 
 /* the PC's one-time word that it was just asked for the card (the tray's choice, `gameslate

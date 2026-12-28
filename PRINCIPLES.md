@@ -109,10 +109,11 @@ an AI yourself: your device talks to the AI you chose, and the PC relays nothing
 ### 5. Closed until you open it
 
 Out of the box, only the computer GameSlate runs on can reach it. Other devices connect after you
-turn on sharing there, and changing plugins, builds or updates is limited to devices you paired.
+turn on sharing there, and even then a device sees and changes nothing of yours until you pair it on
+the PC. Turn sharing off and only that computer reaches it again.
 
 - Held by: [NETWORK-01 to 03](docs/specs/network-access.md) and
-  [PAIRING-16](docs/specs/pairing.md).
+  [PAIRING-69 to 71 and PAIRING-82](docs/specs/only-paired.md).
 - A service can be set to keep sharing on, as on the project's own gaming PC
   ([NETWORK-08](docs/specs/network-access.md)).
 

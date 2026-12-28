@@ -79,8 +79,8 @@ this network connect" in Settings, Share with another device, and open the link 
   GameSlate's own signed releases. The
   complete list is in [docs/safety.md](docs/safety.md).
 - Out of the box only the PC itself can reach GameSlate. Once you turn sharing on, anyone on your
-  network can see what GameSlate shows; only a device you pair on the PC can install plugins or
-  build maps.
+  network can connect, but a device sees nothing and changes nothing until you pair it on the PC.
+  Turn sharing off and only the PC reaches it again.
 - It is free and open source ([GNU GPL](#licence)): the code is in this repository. What it promises,
   and what holds each promise, is in [PRINCIPLES.md](PRINCIPLES.md).
 
