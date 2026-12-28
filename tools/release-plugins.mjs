@@ -3,7 +3,8 @@
  * Releases plugin repos and pins them in the core, in one command. It refuses to start while
  * the core's lock or manifest copies have uncommitted changes (pinsInProgress). For each named
  * plugin, in the order given, in its repo beside the core's main checkout (`../<repo name>` from
- * plugins.lock.json, as `plugins:claude` finds them, also when run from a worktree): pulls,
+ * plugins.lock.json, also when run from a worktree; or the folder under the repo's other prefix,
+ * when its origin is that repo, `plugin-repo-names.mjs`): pulls,
  * installs, bumps the patch version in `package.json` and `plugin/manifest.json`, commits them
  * through `check-and-commit`, tags `vX.Y.Z`, pushes, and waits for the tag's `release.yml` run
  * to succeed. Then it pins every release with `pin-plugin.mjs`, builds the core and runs
@@ -28,6 +29,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lockEntry } from './pin-plugin.mjs';
+import { folderNamesOf, sameRepoName } from './plugin-repo-names.mjs';
 import {
     checkMapsAgainstManifest,
     checkMapsNames,
@@ -132,12 +134,26 @@ export function withVersion(text, from, to, file) {
 export const commitMessage = (subject, trailers) =>
     trailers.length ? `${subject}\n\n${trailers.join('\n')}` : subject;
 
-/** The plugin's lock entry, and its repo's folder in `reposDir` (where the main checkout sits). */
-export function findRepo(lock, id, reposDir) {
+/**
+ * The plugin's lock entry, and its repo's folder in `reposDir` (where the main checkout sits). A
+ * folder named for the repo's other prefix counts only when its origin is that repo, under either
+ * name: a release pushes there (RELPLUG-08). `deps`: `exists(dir)` and `originOf(dir)`.
+ */
+export function findRepo(lock, id, reposDir, { exists, originOf }) {
     const entry = lockEntry(lock, id);
     const name = entry.repo.split('/')[1];
     if (!name) throw new Error(`plugins.lock.json's repo for "${id}" is not owner/name`);
-    return { slug: entry.repo, dir: path.join(reposDir, name) };
+    const names = folderNamesOf(name);
+    const found = names.find(n => exists(path.join(reposDir, n)));
+    if (!found) throw new Error(`${id}: no folder ${names.join(' or ')} in ${reposDir}`);
+    const dir = path.join(reposDir, found);
+    if (found !== name) {
+        const url = originOf(dir).trim();
+        const origin = url.replace(/\/+$/, '').split(/[/:]/).pop() ?? '';
+        if (!sameRepoName(origin.replace(/\.git$/, ''), name))
+            throw new Error(`${id}: ${dir}'s origin is ${url}, not ${entry.repo}`);
+    }
+    return { slug: entry.repo, dir };
 }
 
 /* what pinning writes: anything uncommitted here before a release starts is someone else's pin */
@@ -192,13 +208,13 @@ export function warnIfOutOfStep(repos, { run, log, coreDir }) {
 
 /**
  * Runs every step; `deps` gives `run(cmd, args, { cwd })` → `{ status, stdout, stderr }`,
- * `readFile`, `writeFile`, `sleep(ms)`, `now()`, `log(line)`, and `coreDir`, `reposDir` (the plugin repos' folder), `lock`.
+ * `exists(dir)`, `readFile`, `writeFile`, `sleep(ms)`, `now()`, `log(line)`, and `coreDir`, `reposDir` (the plugin repos' folder), `lock`.
  */
 export async function releasePlugins(
     { releases, summary, trailers, maps = [], remote = false },
     deps,
 ) {
-    const { run, readFile, writeFile, sleep, now, log, coreDir, reposDir, lock } = deps;
+    const { run, exists, readFile, writeFile, sleep, now, log, coreDir, reposDir, lock } = deps;
     const must = (what, cmd, args, cwd) => {
         const result = run(cmd, args, { cwd });
         if (result.status !== 0) {
@@ -207,7 +223,7 @@ export async function releasePlugins(
         }
         return result.stdout ?? '';
     };
-    const repos = releases.map(r => ({ ...r, ...findRepo(lock, r.id, reposDir) }));
+    const repos = findRepos(releases, { lock, reposDir, exists, must });
     /* before releasing, and again before pinning: the releases take minutes */
     const refuseOtherPins = () => {
         const status = must(
@@ -274,6 +290,13 @@ export async function releasePlugins(
     must('the pin commit', 'yarn', commit, coreDir);
     log(`pinned and committed ${pins.join(' ')}; push the core when ready`);
     return released;
+}
+
+/* each release with its repo and folder, all found before anything is released */
+function findRepos(releases, { lock, reposDir, exists, must }) {
+    const originOf = dir =>
+        must(`git remote in ${dir}`, 'git', ['remote', 'get-url', 'origin'], dir);
+    return releases.map(r => ({ ...r, ...findRepo(lock, r.id, reposDir, { exists, originOf }) }));
 }
 
 /* RELPLUG-06: what was said of the maps is held to each plugin's manifest before the first release,
@@ -452,6 +475,7 @@ async function main(argv) {
         /* no stdin: a background shell's SIGHUP reaches a check through it (check-and-commit.mjs) */
         run: (cmd, cmdArgs, { cwd }) =>
             spawnSync(cmd, cmdArgs, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }),
+        exists: dir => fs.existsSync(dir),
         readFile: f => fs.readFileSync(f, 'utf8'),
         writeFile: (f, text) => fs.writeFileSync(f, text),
         sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
