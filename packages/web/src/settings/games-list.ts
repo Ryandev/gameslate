@@ -78,7 +78,7 @@ export interface MapsHeadline {
     buttonWords: string | null;
 }
 
-const BUILD_NOW = 'Each area is built the first time you reach it, with a short wait.';
+const BUILD_NOW = 'Your PC builds them slowly while you play, starting with where you are.';
 const BUILD_WORDS =
     'Makes every map now, so there’s no waiting later. It takes a while and uses more disk space.';
 const REBUILD_WORDS = 'Makes every map again. It takes a while.';

@@ -220,7 +220,9 @@ describe('SETTINGS-376, 377, 378: the Maps block', () => {
         expect(r.text()).toContain('Maps are built as you play');
         r.click(r.button('Build'));
         expect(r.api.startJob).toHaveBeenCalledWith('doom', '~/Steam/rerelease');
-        expect(r.text()).toContain('Each area is built the first time you reach it');
+        expect(r.text()).toContain(
+            'Your PC builds them slowly while you play, starting with where you are.',
+        );
     });
 
     it('SETTINGS-376, 377: a running build of this game says so and Stop cancels it', async () => {

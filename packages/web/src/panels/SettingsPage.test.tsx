@@ -772,7 +772,12 @@ describe('SettingsPage', () => {
         });
 
         it.each([
-            ['maps are built as you play', {}, 'Maps are built as you play', 'Each area is built'],
+            [
+                'maps are built as you play',
+                {},
+                'Maps are built as you play',
+                'Your PC builds them slowly',
+            ],
             [
                 'every map is built',
                 {
@@ -806,7 +811,7 @@ describe('SettingsPage', () => {
                     now !== null,
                 );
                 /* the line that is true of one headline stays under that one */
-                expect(r.text().includes('Each area is built the first time')).toBe(
+                expect(r.text().includes('builds them slowly while you play')).toBe(
                     headline === 'Maps are built as you play',
                 );
                 leave(r);

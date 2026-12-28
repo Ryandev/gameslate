@@ -1910,8 +1910,9 @@ Where the approved mock-up and an earlier line here differ, the mock-up wins (SE
 - **SETTINGS-487** The same for a system's games: Back from one of its games returns to that
   system's list scrolled as it was, with the game's row focused; Back from the system to Games
   returns to the list with the system's row focused.
-- **SETTINGS-488** "Now" says what is true under the headline: "Each area is built the first time
-  you reach it, with a short wait." only under "Maps are built as you play"; "Every map is being
+- **SETTINGS-488** "Now" says what is true under the headline: "Your PC builds them slowly while
+  you play, starting with where you are." (the PC starts one build of every map when the game is first
+  seen, the player's place first: MAP-80, MAP-86; #935) only under "Maps are built as you play"; "Every map is being
   built." while building; "Every map is already built." when built;
   and under "Maps are paused" and "No game files were found" no "Now" line, nor a line for a button.
 - **SETTINGS-489** On a game's page the Maps button sits beside the headline, to its right, and is
