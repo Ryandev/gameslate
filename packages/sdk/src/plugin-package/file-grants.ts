@@ -124,6 +124,9 @@ export const PluginFilesSchema = z.object({
     /** why the player's record of allowed files can't be read (a fixed sentence), or null:
      * while set, no build starts and no yes is taken (FILES-07) */
     problem: z.string().nullable(),
+    /** the folders of `lines` that are not on this PC, over all the plugin's games (FIRSTRUN-95);
+     * absent when the PC cannot say, which is not "none are missing" */
+    notHere: z.array(z.string()).optional(),
 });
 export type PluginFiles = z.infer<typeof PluginFilesSchema>;
 
