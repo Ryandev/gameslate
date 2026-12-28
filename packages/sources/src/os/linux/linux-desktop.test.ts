@@ -9,6 +9,7 @@ describe('Linux behind Os.desktop', () => {
 
     it('OSDESK-02: scans for games itself, by /proc', () => {
         expect(linuxDesktop.directAttach).toBe(true);
+        expect(linuxDesktop.waitsForFileInUse).toBe(false);
     });
 
     it('OSDESK-03: has no tray', () => {

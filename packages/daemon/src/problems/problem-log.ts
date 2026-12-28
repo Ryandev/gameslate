@@ -12,6 +12,7 @@ import {
     type ProblemView,
 } from '@gameslate/sdk';
 import { readPersistedJson } from '../config/boundaries.js';
+import { replaceFile } from '../config/replace-file.js';
 
 /*
  * The PC's record of problems (docs/specs/reports.md): core-made records, deduplicated, with the
@@ -80,7 +81,7 @@ function writeWhole(file: string, text: string): void {
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
     const temp = `${file}.${process.pid}.tmp`;
     fs.writeFileSync(temp, text, { mode: 0o600 });
-    fs.renameSync(temp, file);
+    replaceFile(temp, file);
 }
 
 const utcToday = (): string => new Date().toISOString().slice(0, 10);

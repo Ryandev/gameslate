@@ -4,6 +4,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { Sha1Schema } from '@gameslate/sdk';
 import { monotonicMs, type ConsoleImage } from '@gameslate/sources';
+import { replaceFile } from '../config/replace-file.js';
 
 /*
  * The sha1s of the game images emulators run (SETTINGS-49), hashed off the hot path: the first
@@ -200,7 +201,7 @@ export class ImageHashes {
             fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
             const temp = `${file}.${process.pid}.tmp`;
             fs.writeFileSync(temp, `${JSON.stringify({ version: 1, images })}\n`, { mode: 0o600 });
-            fs.renameSync(temp, file);
+            replaceFile(temp, file);
         } catch (e) {
             /* Recovered: a sha1 that could not be saved is logged; it is hashed again next time,
              * so nothing is lost */
