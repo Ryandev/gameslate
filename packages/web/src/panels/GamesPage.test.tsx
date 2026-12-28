@@ -577,7 +577,7 @@ describe('SETTINGS-45, SETTINGS-141, SETTINGS-597, MAP-119: older maps and a fai
         );
     });
 
-    it('SETTINGS-670, 671, 672: a rebuild that ends with parts failed says so in the headline, tells the reason once, and ends in one full stop', async () => {
+    it('SETTINGS-676, 671, 672: a rebuild that ends with parts failed says so in the headline, tells the reason once, and ends in one full stop', async () => {
         const maps = {
             state: 'built',
             at: '2026-12-01T00:00:00Z',

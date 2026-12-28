@@ -3,7 +3,7 @@ import type { JobStatus } from '@gameslate/sdk';
 const withoutStops = (text: string) => text.replace(/[.\s]+$/, '');
 
 /** The failed parts told by reason, each once: a reason that stopped several parts says how many,
- * one that stopped a single part keeps its name (SETTINGS-671). */
+ * one that stopped a single part keeps its name (SETTINGS-677). */
 export function failureLines(job: JobStatus): string[] {
     const byReason = new Map<string, string[]>();
     for (const { label, error } of job.failures) {
@@ -24,7 +24,7 @@ export function failureLines(job: JobStatus): string[] {
 }
 
 /** Why a map build failed in one line (MAP-119): its own reason, else the first reason with how
- * many parts it stopped, else the count. No full stop at its end (SETTINGS-672). */
+ * many parts it stopped, else the count. No full stop at its end (SETTINGS-678). */
 export function buildFailureWhy(job: JobStatus): string {
     if (job.error) return withoutStops(job.error);
     const [first] = failureLines(job);
@@ -32,7 +32,7 @@ export function buildFailureWhy(job: JobStatus): string {
 }
 
 /** The reasons the one-line why doesn't hold: every one when the build has its own error, else the
- * ones after the first (SETTINGS-671). */
+ * ones after the first (SETTINGS-677). */
 export function failuresBeyondWhy(job: JobStatus): string[] {
     const lines = failureLines(job);
     return job.error ? lines : lines.slice(1);

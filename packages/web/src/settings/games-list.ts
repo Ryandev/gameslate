@@ -92,7 +92,7 @@ export const buildsMaps = (game: PluginGame): boolean =>
     game.found != null;
 
 /** Whether the game's last build ended with failures: this session's job for it, or the build
- * record's own word after a restart (SETTINGS-670). A cancelled build is not one. */
+ * record's own word after a restart (SETTINGS-676). A cancelled build is not one. */
 function lastBuildEndedBadly(game: PluginGame, job: JobStatus | null): boolean {
     if (job?.gameId === game.id && job.state !== 'running') {
         return job.state === 'failed' || (job.state === 'done' && job.failed > 0);
@@ -100,7 +100,7 @@ function lastBuildEndedBadly(game: PluginGame, job: JobStatus | null): boolean {
     return game.maps.state !== 'unknown' && game.maps.lastBuildFailed === true;
 }
 
-/** The headline of built maps, and what is true now under it (SETTINGS-45, SETTINGS-670). */
+/** The headline of built maps, and what is true now under it (SETTINGS-45, SETTINGS-676). */
 function builtWords(
     game: PluginGame,
     job: JobStatus | null,

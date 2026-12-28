@@ -23,7 +23,7 @@ const job = (over: Partial<JobStatus> = {}): JobStatus => ({
 });
 const part = (label: string, error: string) => ({ label, error });
 
-describe('SETTINGS-671: failed parts told by reason, each once', () => {
+describe('SETTINGS-677: failed parts told by reason, each once', () => {
     it('one reason on several parts is one line with how many it stopped', () => {
         const failures = [
             part('a', 'no space left.'),
@@ -57,7 +57,7 @@ describe('SETTINGS-671: failed parts told by reason, each once', () => {
     });
 });
 
-describe('SETTINGS-672: the failure line ends in exactly one full stop', () => {
+describe('SETTINGS-678: the failure line ends in exactly one full stop', () => {
     it.each(['the disc was unreadable.', 'the disc was unreadable..', 'the disc was unreadable'])(
         'a reason %j',
         error => {

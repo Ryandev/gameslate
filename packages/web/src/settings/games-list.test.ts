@@ -83,7 +83,7 @@ describe('SETTINGS-376: the maps headline and its button', () => {
             button: 'Rebuild',
         });
     });
-    it('SETTINGS-670: built maps, but the last build ended with failures: it says so, Rebuild', () => {
+    it('SETTINGS-676: built maps, but the last build ended with failures: it says so, Rebuild', () => {
         const maps = {
             state: 'built',
             at: '2026-12-01T00:00:00Z',
