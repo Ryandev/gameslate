@@ -120,7 +120,7 @@ function mount(checkFetch: FetchFn | null = fakeFetch): void {
 beforeAll(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-guide-routes-'));
     fs.mkdirSync(path.join(tmp, 'web'), { recursive: true });
-    fs.writeFileSync(path.join(tmp, 'web', 'index.html'), '<html></html>');
+    fs.writeFileSync(path.join(tmp, 'web', 'index.html'), '<html><head></head></html>');
 });
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
