@@ -18,7 +18,7 @@ import { MapQuestionNote } from '../panels/MapQuestionNote.js';
 import { MapsOwnButton } from '../panels/MapsOwnButton.js';
 import type { AskFacts } from '../panels/BuildQuestion.js';
 import type { BuildQuestionFacts } from '../panels/buildQuestionRules.js';
-import { useHeldPress, type HeldPress } from '../panels/useHeldPress.js';
+import { useHeldPress } from '../panels/useHeldPress.js';
 
 function localAssetProps(a: AppModel['localAssets']) {
     return {
@@ -161,17 +161,15 @@ export function MapSlot({ m, place, givesHealth = false }: SlotProps) {
 
 /* the Map's own Build maps: shown while the PC offers it and no ask of MAP-82's stands in its place,
  * and kept up, with the facts pressed, while a press goes and after it is refused, since each yes
- * changes the PC's list under it (FIRSTRUN-91). A retry presses what the PC offers now. */
+ * changes the PC's list under it (FIRSTRUN-91). After a refusal it draws what the PC offers now, and
+ * a press sends exactly what is drawn (FIRSTRUN-97). */
 function useOwnPress(own: BuildQuestionFacts | null, askStands: boolean, gameId: string | null) {
     const press = useHeldPress<AskFacts>();
     const offered = own?.kind === 'ask' ? own : null;
-    const kept = press.held?.facts.game.id === gameId ? press.held.facts : null;
-    const ownShown = kept ?? (askStands ? null : offered);
-    const ownPress: HeldPress<AskFacts> = {
-        ...press,
-        run: (facts, act) => press.run(offered ?? facts, act),
-    };
-    return { ownShown, ownPress, press };
+    const held = press.held?.facts.game.id === gameId ? press.held : null;
+    const ownShown =
+        held === null ? (askStands ? null : offered) : held.busy ? held.facts : offered;
+    return { ownShown, ownPress: press, press };
 }
 
 /** The map's place before a map exists for it: what's missing, and a nudge meanwhile. */

@@ -10,8 +10,9 @@ import type { AppModel } from '../hooks/useAppModel.js';
 import { useAnswerSince } from '../hooks/useAnswerSince.js';
 import { usePlugins } from '../hooks/usePlugins.js';
 import { BuildQuestion, questionKey, type AskFacts } from './BuildQuestion.js';
-import { useHeldPress, type Held, type HeldPress } from './useHeldPress.js';
+import { useHeldPress, type Held } from './useHeldPress.js';
 import { questionFor } from './buildQuestionRules.js';
+import type { PluginsResponse } from '@gameslate/sdk';
 
 /* Which of the two first-run pop-ups (the read question, the build question) is up now, and whether
  * the PC has said if it asks to build, told to what must not be beside them: the tray's Connect
@@ -74,16 +75,39 @@ function useAwayUntilHeld(hold: boolean) {
     return away;
 }
 
-/* a press the PC's answers change under (each yes alters its list) stays the question pressed, while
- * it goes and after a refusal until Close: what the PC asks meanwhile is a later question
- * (FIRSTRUN-91) */
-function pressedOr(
+/* what is drawn: while a press goes it is the question pressed, since each yes alters the PC's list
+ * under it (FIRSTRUN-91); after a refusal it is what the PC offers now, drawn afresh with the
+ * reason, so the next press sends exactly what is on the screen, never a newer fact (FIRSTRUN-97) */
+function drawnOf(
     asking: AskFacts | null,
-    held: Held<AskFacts> | null,
-    here: boolean,
-    gameId: string | null,
+    now: AskFacts | null,
+    pressed: Held<AskFacts> | null,
 ): AskFacts | null {
-    return held !== null && here && held.facts.game.id === gameId ? held.facts : asking;
+    if (pressed === null) return asking;
+    return pressed.busy ? pressed.facts : now;
+}
+
+/* the press that belongs to this page and game: a refusal is never shown under another game */
+const pressedOf = (
+    held: Held<AskFacts> | null,
+    open: boolean,
+    gameId: string | null,
+): Held<AskFacts> | null => (open && held?.facts.game.id === gameId ? held : null);
+
+/* the build question as the PC lists it for this page: an ask, or null */
+function askFor(
+    m: Pick<AppModel, 'gameId' | 'gameState' | 'live'>,
+    data: PluginsResponse | null,
+    ignoreNo: boolean,
+): AskFacts | null {
+    const facts = questionFor({
+        data,
+        gameId: m.gameId,
+        reading: m.gameState !== null,
+        consent: m.live.consent,
+        ignoreNo,
+    });
+    return facts?.kind === 'ask' ? facts : null;
 }
 
 /** The question where the shell shows it: a pop-up for a page that may answer, while a game is
@@ -99,27 +123,18 @@ export function BuildQuestionSlot(props: {
     const wanted = buildWanted(m, props.streaming);
     const api = usePlugins(wanted && props.mayChange, false);
     const fresh = useAnswerSince(wanted ? m.gameId : null, api.data);
-    const facts =
-        props.mayChange && !props.hold
-            ? questionFor({
-                  data: wanted && fresh ? api.data : null,
-                  gameId: m.gameId,
-                  reading: m.gameState !== null,
-                  consent: m.live.consent,
-              })
-            : null;
+    const open = props.mayChange && !props.hold;
+    const data = wanted && fresh ? api.data : null;
     /* a Not now the PC could not keep, put away for now, here where the shell reads it (the page
      * opened again asks again): the shell and the pop-up agree it is not up */
     const [away, setAway] = useAwayUntilHeld(props.hold);
-    const asked = facts?.kind === 'ask' ? facts : null;
+    const asked = open ? askFor(m, data, false) : null;
     const asking = asked !== null && away !== questionKey(asked) ? asked : null;
     const press = useHeldPress<AskFacts>();
-    const ask = pressedOr(asking, press.held, props.mayChange && !props.hold, m.gameId);
-    /* a retry presses what the PC asks now, so a folder agreed by the first try is not agreed twice */
-    const retry: HeldPress<AskFacts> = {
-        ...press,
-        run: (pressedFacts, act) => press.run(asking ?? pressedFacts, act),
-    };
+    const pressed = pressedOf(press.held, open, m.gameId);
+    /* what the PC offers now, the player's no left out: what a refused press draws again */
+    const now = pressed !== null ? askFor(m, data, true) : null;
+    const ask = drawnOf(asking, now, pressed);
     useTellAsked('build', ask !== null);
     /* the PC has said whether it asks: an answer to a request made for this game (not a failed one,
      * which the shell waits out, nor an earlier game's list). Not while a page or pop-up holds it:
@@ -130,7 +145,7 @@ export function BuildQuestionSlot(props: {
         <BuildQuestion
             facts={ask}
             api={api}
-            press={retry}
+            press={press}
             onAway={() => setAway(questionKey(ask))}
         />
     );

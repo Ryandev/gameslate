@@ -60,3 +60,36 @@ describe('FIRSTRUN-91: the Map’s own Build maps keeps its ask while the press 
         });
     }
 });
+
+describe('FIRSTRUN-97: the Map’s own Build maps sends exactly what its ask shows', () => {
+    it('the PC moves the folder it offers while a press is refused: the ask shows the new folder, and the next press agrees to that one', async () => {
+        vi.useFakeTimers({
+            toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+        });
+        const pc = foundFolderPc({
+            refuse: 'folder',
+            once: true,
+            declined: true,
+            movesTo: { id: 'offer-2', folder: '~/Games/other' },
+        });
+        vi.stubGlobal('fetch', pc.fetchFake);
+        const r = render(
+            <MayChange.Provider value>
+                <NoMap m={model()} />
+            </MayChange.Provider>,
+        );
+        await settle(8);
+        r.click(r.button('Build maps'));
+        await settle(2);
+        expect(r.container.textContent).toContain('~/Games/soh');
+        r.click(r.button('Allow and build'));
+        await settle(10);
+        expect(r.container.textContent).toContain('the PC refused the folder step');
+        expect(r.container.textContent).toContain('~/Games/other');
+        expect(r.container.textContent).not.toContain('~/Games/soh');
+        r.click(r.button('Allow and build'));
+        await settle(10);
+        expect(pc.folderAnswers).toEqual(['offer-1', 'offer-2']);
+        r.unmount();
+    });
+});

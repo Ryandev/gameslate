@@ -60,7 +60,8 @@ describe('FIRSTRUN-91: a refusal after the first yes is still said, in the quest
             expect(alertText()).toContain(`the PC refused the ${step} step`);
             expect(named('Build maps')).toHaveLength(1);
             expect(named('Close')).toHaveLength(1);
-            expect(document.body.textContent).toContain('~/Games/soh');
+            /* the folder is drawn while it still waits for its yes; once agreed it is a folder the PC offers */
+            expect(document.body.textContent?.includes('~/Games/soh')).toBe(step === 'folder');
         });
     }
 
@@ -102,6 +103,35 @@ describe('FIRSTRUN-91: a refusal after the first yes is still said, in the quest
             '/api/plugins/files',
             '/api/jobs/start',
         ]);
+        expect(dialogs()).toHaveLength(0);
+    });
+});
+
+describe('FIRSTRUN-97: a press sends exactly what the question shows, never a newer fact', () => {
+    it('the PC moves the folder it offers while a press is refused: the question shows the new folder first, and the next press agrees to that one', async () => {
+        fake();
+        const pc = foundFolderPc({
+            refuse: 'folder',
+            once: true,
+            movesTo: { id: 'offer-2', folder: '~/Games/other' },
+        });
+        vi.stubGlobal('fetch', pc.fetchFake);
+        await open();
+        expect(document.body.textContent).toContain('~/Games/soh');
+        act(() => named('Build maps')[0]?.click());
+        await settle(10);
+        expect(alertText()).toContain('the PC refused the folder step');
+        /* the player looks again: what is drawn is the folder the PC offers now, and the buttons wait
+         * out the quiet time as for any new question */
+        expect(document.body.textContent).toContain('~/Games/other');
+        expect(document.body.textContent).not.toContain('~/Games/soh');
+        expect(named('Build maps')[0]?.disabled).toBe(true);
+        act(() => {
+            vi.advanceTimersByTime(QUIET_MS + 1);
+        });
+        act(() => named('Build maps')[0]?.click());
+        await settle(10);
+        expect(pc.folderAnswers).toEqual(['offer-1', 'offer-2']);
         expect(dialogs()).toHaveLength(0);
     });
 });

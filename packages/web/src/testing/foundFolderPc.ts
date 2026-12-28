@@ -13,16 +13,23 @@ interface Told {
     started: boolean;
 }
 
-function listFor(told: Told, declined: boolean) {
-    const source = { label: 'x', folder: '@a1b2', shown: '~/Games/soh', blocked: false };
+/* the folder the PC offers: it can move to another after a refusal ("that folder is no longer the one
+ * offered"), which makes a screen's facts older than the PC's list */
+interface Offer {
+    id: string;
+    folder: string;
+}
+
+function listFor(told: Told, declined: boolean, offer: Offer) {
+    const source = { label: 'x', folder: '@a1b2', shown: offer.folder, blocked: false };
     const game = questionGame({
         sources: told.folder ? [source] : [],
         found: told.folder
             ? null
             : {
-                  id: 'offer-1',
-                  folder: '~/Games/soh',
-                  lines: [{ folder: '~/Games/soh', files: 'the .o2r file' }],
+                  id: offer.id,
+                  folder: offer.folder,
+                  lines: [{ folder: offer.folder, files: 'the .o2r file' }],
               },
         build: {
             folder: told.folder ? '@a1b2' : null,
@@ -58,9 +65,14 @@ export function foundFolderPc(opts: {
     /** refuses the step the first time only */
     once?: boolean;
     declined?: boolean;
+    /** after the first refusal the PC offers this folder instead, under a new offer id */
+    movesTo?: Offer;
     gate?: Promise<void>;
 }) {
     let refused = 0;
+    let offer: Offer = { id: 'offer-1', folder: '~/Games/soh' };
+    /* the offer id each folder yes named */
+    const folderAnswers: string[] = [];
     const told: Told = { folder: false, files: false, started: false };
     const posts: string[] = [];
     const reply = (status: number, body: unknown) =>
@@ -70,18 +82,29 @@ export function foundFolderPc(opts: {
         '/api/plugins/files': ['files', 'files'],
         '/api/jobs/start': ['start', 'started'],
     };
-    const fetchFake = vi.fn(async (url: string) => {
-        if (url === '/api/plugins') return reply(200, listFor(told, opts.declined === true));
+    const fetchFake = vi.fn(async (url: string, init?: { body?: unknown }) => {
+        if (url === '/api/plugins') return reply(200, listFor(told, opts.declined === true, offer));
         posts.push(url);
         await opts.gate;
         const step = steps[url];
         if (!step) return reply(200, {});
+        /* like the daemon: a yes to a folder already agreed is refused, and so is one naming an offer
+         * that is no longer the one listed */
+        if (url === '/api/plugins/game-folder') {
+            const sent: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
+            const id = typeof sent === 'object' && sent !== null && 'id' in sent ? sent.id : null;
+            folderAnswers.push(String(id));
+            if (told.folder) return reply(400, { error: 'that folder is already agreed' });
+            if (id !== offer.id)
+                return reply(400, { error: 'that folder is no longer the one offered' });
+        }
         if (step[0] === opts.refuse && !(opts.once === true && refused > 0)) {
             refused += 1;
+            if (opts.movesTo) offer = opts.movesTo;
             return reply(400, { error: `the PC refused the ${opts.refuse} step` });
         }
         told[step[1]] = true;
         return reply(200, {});
     });
-    return { fetchFake, posts };
+    return { fetchFake, posts, folderAnswers };
 }

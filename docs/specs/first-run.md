@@ -265,10 +265,18 @@ Linux the launch option is the player's yes to it, and the build question then f
   leaves the folder agreed, as "Use this folder" would. The Map's own Build maps (FIRSTRUN-12)
   asks with the folder's line before it does any of this. Each yes changes what the PC lists (the
   folder is agreed, the files are allowed), so the question pressed stays up, busy, until the press
-  settles, and after a refusal at any step it stays with the PC's reason and live buttons (a
-  second press goes on from what the PC offers then, never agreeing to the folder twice) until
-  Close; no other question takes its place meanwhile. The Map's own ask keeps the same way.
+  settles, and after a refusal at any step it stays with the PC's reason and live buttons, drawn
+  from what the PC offers then (FIRSTRUN-97), until Close. The Map's own ask keeps the same way.
   (The lead's review of #915, 28 Dec: a refusal after the first step was lost.)
+- **FIRSTRUN-97** A press sends exactly what the screen shows, never a newer fact: the offer id of
+  the folder drawn and the lines of the files drawn right now. While a press goes, what is drawn
+  is the question pressed. After a refusal what is drawn is what the PC offers now, with the
+  reason still said and, in the pop-up, the buttons waiting out the quiet time of any new question
+  (FIRSTRUN-10), so when the PC's list changed under the screen ("that folder is no longer the one
+  offered", "This plugin changed: look at its files again") the new folder or lines are shown first
+  and the next press agrees to those, never to ones the player has not seen. A PC that refuses a
+  second yes to a folder it already holds is met by a retry that does not send it again. The
+  Map's own ask draws and sends the same way. (The lead's round 2 review of #915, 28 Dec.)
 - **FIRSTRUN-92** No new route, no path and no text a plugin wrote: the question's folder is the
   `found` of `GET /api/plugins` as today, with its lines in the core's words. To a screen that is
   not paired the answer carries no `found` (GAMEDIR-16), so no folder or line for it leaves the PC
