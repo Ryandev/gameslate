@@ -30,6 +30,7 @@ describe('Windows behind Os.desktop', () => {
 
     it('OSDESK-02: does not scan /proc for games', () => {
         expect(windowsDesktop.directAttach).toBe(false);
+        expect(windowsDesktop.waitsForFileInUse).toBe(true);
     });
 
     it('OSDESK-03: has the tray', () => {

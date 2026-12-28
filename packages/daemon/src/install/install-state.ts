@@ -11,6 +11,7 @@ import {
     PluginVersionSchema,
     Sha256Schema,
 } from '@gameslate/sdk';
+import { replaceFile } from '../config/replace-file.js';
 
 /*
  * What the daemon remembers about plugins the player added by URL (`installed.json` in the install
@@ -96,5 +97,5 @@ export function writeInstallState(root: string, state: InstallState): void {
     const file = path.join(root, STATE_FILE);
     const temp = `${file}.tmp`;
     fs.writeFileSync(temp, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
-    fs.renameSync(temp, file);
+    replaceFile(temp, file);
 }
