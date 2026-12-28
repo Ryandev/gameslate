@@ -5,9 +5,10 @@ import { createN64Platform } from '@gameslate/sources/consoles';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
+import { platformsRunning } from './unreadable-programs.js';
 
 /*
- * SETTINGS-530 to 445: under the installed service the system refuses `exe`, `cwd`, `maps` and
+ * SETTINGS-530 to 535: under the installed service the system refuses `exe`, `cwd`, `maps` and
  * `environ` of every process while `cmdline` stays readable (#850). A refusal is its own result,
  * never "not a game", and the command line alone only ever gives a notice.
  */
@@ -35,7 +36,13 @@ vi.mock('@gameslate/sources', async importOriginal => {
                 exePath: (pid: number) => {
                     const fake = table.get(pid);
                     if (fake === undefined) throw errorWith('ENOENT');
-                    if (fake.exe === 'EACCES' || fake.exe === 'EPERM' || fake.exe === 'ENOENT')
+                    if (
+                        fake.exe === 'EACCES' ||
+                        fake.exe === 'EPERM' ||
+                        fake.exe === 'ENOENT' ||
+                        fake.exe === 'ESRCH' ||
+                        fake.exe === 'EIO'
+                    )
                         throw errorWith(fake.exe);
                     return fake.exe;
                 },
@@ -110,6 +117,16 @@ describe('a process whose path the system refuses', () => {
         });
     });
 
+    it('SETTINGS-530: ESRCH is gone too, and any other error is unreadable: skipped, not "not a game"', () => {
+        table.set(7, { exe: 'ESRCH', args: ['retroarch', ROM] });
+        expect(matchPluginForPid(7, [game], hashes, platforms)).toEqual({
+            kind: 'matched',
+            match: {},
+        });
+        table.set(8, { exe: 'EIO', args: ['retroarch', ROM] });
+        expect(matchPluginForPid(8, [game], hashes, platforms)).toEqual({ kind: 'unreadable' });
+    });
+
     it('SETTINGS-530: a refused `maps` counts as refused even when the program path was readable', () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         table.set(7, { exe: '/usr/bin/retroarch', mapsRefused: true, args: ['retroarch', ROM] });
@@ -140,7 +157,7 @@ describe('gameOnCommandLine', () => {
         return gameOnCommandLine(7, among, hashes, platforms);
     };
 
-    it("SETTINGS-532, 443: an emulator's program with an absolute ROM a plugin supports names the plugin's game and its launcher hint", () => {
+    it("SETTINGS-532, 533: an emulator's program with an absolute ROM a plugin supports names the plugin's game and its launcher hint", () => {
         const found = named(['/usr/bin/retroarch', '-L', '/cores/mupen.so', ROM]);
         expect(found?.plugin).toBe(game);
         expect(found?.launcherHint).toBe(n64.launcherHint);
@@ -191,5 +208,40 @@ describe('gameOnCommandLine', () => {
         table.set(7, { exe: 'EACCES', args: ['retroarch', ROM] });
         guard(gameOnCommandLine(7, [game], hashes, [watching]) !== null, 'the ROM was named');
         expect(asked).toEqual([undefined]);
+    });
+});
+
+/* One real program name for each emulator pattern a platform lists. A platform that adds a
+ * pattern no name here matches fails the first row, so no console is missed (SETTINGS-532). */
+const EMULATOR_NAMES = [
+    'retroarch',
+    'dolphin',
+    'dolphin-emu-nogui',
+    'flycast',
+    'gopher64',
+    'mupen64plus',
+    'rpcs3',
+    'xenia.exe',
+    'xenia_canary.exe',
+];
+
+describe('platformsRunning: an emulator is known by its base name on either separator', () => {
+    it('SETTINGS-532: every emulator pattern of every platform has a name in the table', () => {
+        const patterns = PLATFORMS.flatMap(p => p.emulatorPrograms ?? []);
+        expect(patterns.filter(re => !EMULATOR_NAMES.some(name => re.test(name)))).toEqual([]);
+    });
+
+    it.each(
+        EMULATOR_NAMES.flatMap(name =>
+            [name, `/opt/emu/${name}`, `Z:\\games\\emu\\${name}`].map(
+                form => [name, form] as const,
+            ),
+        ),
+    )('SETTINGS-532: %s given as %s names the platforms that run it', (name, form) => {
+        const expected = PLATFORMS.filter(p => p.emulatorPrograms?.some(re => re.test(name))).map(
+            p => p.id,
+        );
+        guard(expected.length > 0, `a platform runs ${name}`);
+        expect(platformsRunning(form, PLATFORMS).map(p => p.id)).toEqual(expected);
     });
 });

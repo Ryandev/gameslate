@@ -19,9 +19,9 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
 import type { GameCode } from './game-code.js';
+import { isUnreadableProgram } from './unreadable-programs.js';
 import type * as neverRead from './never-read.js';
 import {
-    isUnreadableProgram,
     knownUnsupported,
     UNSUPPORTED_EXECUTABLE_SENTENCE,
     matchConsole,

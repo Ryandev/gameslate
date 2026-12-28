@@ -1738,7 +1738,8 @@ names come from plugins, so a plugin could choose when a notice appears.
 - **SETTINGS-530** A process whose program or mappings the system refuses (`EACCES`, `EPERM`: its
   `exe`, `maps` or anything else the match reads, even when the `exe` itself was readable) is its
   own result, `path-refused`, never `{}` and never "not a game". `ENOENT` and `ESRCH` mean the
-  process is gone and stay "not a game". The SETTINGS-104 never-read check needs the program's real
+  process is gone and stay "not a game"; any other system error is `unreadable`: skipped, said once
+  per code, never "not a game" and never given to the unclaimed-console check. The SETTINGS-104 never-read check needs the program's real
   path, so a refused path is never treated as readable.
 - **SETTINGS-531** A `path-refused` process is never opened or attached to, whatever its command
   line says: the launch wrapper's scan goes on to the next process before its unclaimed-console
@@ -1748,7 +1749,8 @@ names come from plugins, so a plugin could choose when a notice appears.
 - **SETTINGS-532** For a `path-refused` process the notice is chosen from its command line, and
   only so: the base name of `argv[0]` is a known emulator's program (a platform's
   `emulatorPrograms`) **and** one of the absolute arguments is a disc or ROM a loaded plugin
-  supports. Never a later argument's name, never an unpacked `sh -c`, never a relative argument, a
+  supports; the base name splits on `/` and `\` (Wine gives `Z:\...\xenia_canary.exe`), proved for
+  every emulator name each platform lists. Never a later argument's name, never an unpacked `sh -c`, never a relative argument, a
   working directory or an environment, and a Flatpak is matched by its inner emulator process, not
   `bwrap`. So Steam's `reaper` above a correctly launched game, KDE's file manager `dolphin` and an
   editor open on `retroarch.cfg` say nothing. The matcher is the one the process path uses
@@ -1759,8 +1761,9 @@ names come from plugins, so a plugin could choose when a notice appears.
   before; the command line's text is never shown, and a refused program's `unsupportedDetail`
   (it can hold a file name) is never passed on.
 - **SETTINGS-534** The first refusal of a run of the daemon is one ordinary line in its log: the
-  error code and that `/proc` was refused, with no path and no command line; later ones add none.
+  error code and that the daemon can't see what some programs run, with no path and no command
+  line; later ones add none. A ROM named on a command line is hashed to be told apart: its path,
+  size, times and sha1 are kept in `image-hashes.json` (0600, on the PC only), and a ROM that can't
+  be hashed is said once to the journal, by its base name with control characters taken out.
 - **SETTINGS-535** An N64 ROM named on a command line is read through a non-blocking open of a
   regular file, so a FIFO named like a ROM is not a ROM and does not hang the daemon.
-- **SETTINGS-536** A console platform's note on Dolphin's Flatpak no longer says it "isn't handled
-  yet" (it is read through the launch wrapper, #193, 2026-12-27).

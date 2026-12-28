@@ -40,8 +40,11 @@ let matchOf: ((pid: number, plugins: readonly PinnedSource[]) => typeof match) |
 /* processes whose path the system refuses (SETTINGS-530), and what their command line names */
 const pathRefused = new Set<number>();
 let commandLineGame:
-    ((pid: number, plugins: readonly PinnedSource[]) => { plugin: PinnedSource } | null) | null =
-    null;
+    | ((
+          pid: number,
+          plugins: readonly PinnedSource[],
+      ) => { plugin: PinnedSource; launcherHint?: string | undefined } | null)
+    | null = null;
 vi.mock('./attach/process-match.js', () => ({
     matchPluginForPid: (pid: number, plugins: readonly PinnedSource[]) =>
         pathRefused.has(pid)
@@ -358,19 +361,29 @@ describe('a game running outside a launch wrapper', () => {
     });
 });
 
-describe('a process whose path the system refuses (SETTINGS-530 to 443)', () => {
+describe('a process whose path the system refuses (SETTINGS-530 to 535)', () => {
     /* what it would match if its path could be read: a game that must still never be opened */
     beforeEach(() => {
         pathRefused.add(50);
     });
 
-    it('SETTINGS-532, 443: a game its command line names is told how to launch it, and never opened', () => {
+    it('SETTINGS-532, 533: a game its command line names is told how to launch it, and never opened', () => {
         commandLineGame = pid => (pid === 50 ? { plugin } : null);
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
         direct.pollTick();
         expect(opened).toEqual([]);
         expect(notices).toEqual([
             'Launch Ocarina of Time through GameSlate to read it: in Steam, set its launch options to ~/.local/bin/gameslate run -- %command%',
+        ]);
+    });
+
+    it("SETTINGS-533: the notice carries the platform's own launcher hint", () => {
+        commandLineGame = pid =>
+            pid === 50 ? { plugin, launcherHint: n64Platform.launcherHint } : null;
+        const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
+        direct.pollTick();
+        expect(notices).toEqual([
+            `Launch Ocarina of Time through GameSlate to read it: in Steam, set its launch options to ~/.local/bin/gameslate run -- %command% (for ChimeraOS's N64 launcher, use ~/.local/bin/n64-gameslate)`,
         ]);
     });
 
@@ -388,7 +401,7 @@ describe('a process whose path the system refuses (SETTINGS-530 to 443)', () => 
         expect(notices).toEqual(['Not read: Ocarina of Time is blocked in Settings.']);
     });
 
-    it('SETTINGS-530, 441: a refused process nothing names says nothing, and the scan goes on to the next', () => {
+    it('SETTINGS-530: a refused process nothing names says nothing, and the scan goes on to the next', () => {
         commandLineGame = pid => (pid === 60 ? { plugin } : null);
         tree[60] = [1, 600];
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50', '60'] });
@@ -483,7 +496,7 @@ describe('launchThroughGameSlate', () => {
 
     it("names the console's own launcher wrapper for an emulated game", () => {
         expect(launchThroughGameSlate('Mario Tennis', n64Platform.launcherHint)).toBe(
-            `Launch Mario Tennis through GameSlate to read it: ${steam} (for ChimeraOS's N64 launcher, use ~/.local/bin/n64-gameslate)`,
+            `Launch Mario Tennis through GameSlate to read it: in Steam, set its launch options to ~/.local/bin/gameslate run -- %command% (for ChimeraOS's N64 launcher, use ~/.local/bin/n64-gameslate)`,
         );
         expect(launchThroughGameSlate('Chrono Cross', psxPlatform.launcherHint)).toBe(
             `Launch Chrono Cross through GameSlate to read it: ${steam} (for ChimeraOS's PS1 launcher, use ~/.local/bin/ps1-gameslate)`,

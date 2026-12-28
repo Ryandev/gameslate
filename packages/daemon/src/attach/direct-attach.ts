@@ -215,9 +215,10 @@ export class DirectAttach {
         for (const pid of this.ownProcessIds()) {
             if (wrapperOf(pid, wrappers, this.readStat) !== null) continue;
             const matched = matchPluginForPid(pid, this.plugins, this.host.hashes);
-            /* its path is refused (SETTINGS-530): a notice from its command line, never opened */
-            if (matched.kind === 'path-refused') {
-                const notice = this.noticeFromCommandLine(pid);
+            /* its path is refused (SETTINGS-530): a notice from its command line, never opened;
+             * one unreadable for another reason is skipped */
+            if (matched.kind !== 'matched') {
+                const notice = this.noticeWhenUnmatched(matched.kind, pid);
                 if (notice) return notice;
                 continue;
             }
@@ -275,7 +276,16 @@ export class DirectAttach {
         };
     }
 
-    /* A process whose path the system refuses (SETTINGS-530, 442, 443): only its command line says
+    /* A process with no match: refused, its command line may give a notice; unreadable for another
+     * reason, it says nothing. */
+    private noticeWhenUnmatched(
+        kind: 'path-refused' | 'unreadable',
+        pid: number,
+    ): UnreadGame | null {
+        return kind === 'path-refused' ? this.noticeFromCommandLine(pid) : null;
+    }
+
+    /* A process whose path the system refuses (SETTINGS-530, 532, 533): only its command line says
      * what it runs, and only for a notice: a game a plugin reads, or a blocked one. Nothing of it
      * is opened or kept. */
     private noticeFromCommandLine(pid: number): UnreadGame | null {
@@ -355,7 +365,7 @@ export class DirectAttach {
     private attachTo(pid: number, gameId: string): boolean {
         const matched = matchPluginForPid(pid, this.plugins, this.host.hashes);
         /* its path is refused (SETTINGS-531): never opened */
-        if (matched.kind === 'path-refused') return false;
+        if (matched.kind !== 'matched') return false;
         const { plugin, peExePath, console: emulated } = matched.match;
         if (plugin?.gameId !== gameId) return false;
         const startTime = this.readStat(pid)?.startTime;

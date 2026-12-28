@@ -11,8 +11,9 @@ import {
 import type { PinnedSource } from '../config/build-pins.js';
 import type { FoundVersion } from '../unsupported-version.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
-import { refusalCode, sayPathRefused, type PathRefused } from './path-refused.js';
+import { readFailureOf, type PathRefused } from './path-refused.js';
 import { gameCodeBeside, type GameCode } from './game-code.js';
+import { isUnreadableProgram, platformsRunning } from './unreadable-programs.js';
 import { isGameSlateItself, neverReadRefusal, ownNodePath } from './never-read.js';
 
 /**
@@ -330,25 +331,6 @@ function programPlugin(
     );
 }
 
-/* Wine's own ELF programs: the server and the preloaders every Wine process starts through. A
- * game's own process is one of these too, and is read through its mapped PE (matchMappedPe). */
-const WINE_ELF = /^(?:wineserver|wine(?:64)?(?:-preloader)?)$/i;
-
-/* A PE under a prefix's `drive_c/windows/` or a Wine build's own `lib/wine/` folder: `steam.exe`,
- * `explorer.exe` and the rest of what Wine and Proton start themselves (#35). */
-const WINE_OWN_PE = /[/\\](?:drive_c[/\\]windows|lib(?:64)?[/\\]wine)[/\\]/i;
-
-/** Whether a program is one a plugin's `program` pin must never take: Wine's own, or the
- * emulator of a platform (read only through that platform's view of its game, #35). */
-export function isUnreadableProgram(
-    exePath: string,
-    platforms: readonly Platform[] = PLATFORMS,
-): boolean {
-    const baseName = exePath.split(/[/\\]/).pop() ?? exePath;
-    if (WINE_OWN_PE.test(exePath) || WINE_ELF.test(baseName)) return true;
-    return platforms.some(p => p.emulatorPrograms?.some(name => name.test(baseName)));
-}
-
 /** What matching a program needs beside it and the plugins. */
 export interface ProgramContext {
     platforms: readonly Platform[];
@@ -434,8 +416,10 @@ export function argumentsAsPaths(pid: number): string[] {
 }
 
 /** What `matchPluginForPid` found of a process: its match (possibly nothing), or that its path
- * was refused. Each caller handles both (a `switch` on `kind`). */
-export type PidMatch = { kind: 'matched'; match: PluginMatch } | PathRefused;
+ * was refused, or that it couldn't be read for another reason (`unreadable`: skipped, never
+ * called "not a game"). A process that vanished (ENOENT, ESRCH) matches nothing. */
+export type PidMatch =
+    { kind: 'matched'; match: PluginMatch } | PathRefused | { kind: 'unreadable' };
 
 /** The game and launcher hint a notice names: the plugin's own and the core's platform text. */
 export interface NoticeGame {
@@ -459,8 +443,7 @@ export function gameOnCommandLine(
 ): NoticeGame | null {
     const [program, ...rest] = processesOf(currentOs()).commandLine(pid);
     if (program === undefined) return null;
-    const base = path.basename(program);
-    const known = platforms.filter(p => p.emulatorPrograms?.some(name => name.test(base)));
+    const known = platformsRunning(program, platforms);
     const absolute = rest.filter(arg => path.isAbsolute(arg));
     const match = matchConsole({ args: [program, ...absolute] }, plugins, known, hashes);
     if (!match?.plugin) return null;
@@ -506,12 +489,9 @@ export function matchPluginForPid(
                 matchPeImages(images, plugins, program),
         };
     } catch (e) {
-        const code = refusalCode(e);
-        if (code === null) {
-            /* Recovered: /proc/<pid> vanished (ENOENT, ESRCH): not a game we can attach to. */
-            return { kind: 'matched', match: {} };
-        }
-        sayPathRefused(code);
-        return { kind: 'path-refused', code };
+        /* Recovered: a process that vanished (ENOENT, ESRCH) is not a game we can attach to; one
+         * the system refuses or can't read is its own result, skipped; a bug rethrows. */
+        const failure = readFailureOf(e);
+        return failure.kind === 'gone' ? { kind: 'matched', match: {} } : failure;
     }
 }

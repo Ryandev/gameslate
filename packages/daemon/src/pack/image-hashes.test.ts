@@ -171,6 +171,21 @@ describe('ImageHashes', () => {
         expect(kept.images.map(i => [i.size, i.sha1])).toEqual([[12, 'd'.repeat(40)]]);
     });
 
+    it('SETTINGS-534: a name with a newline or an escape is one plain journal line', async () => {
+        const dir = tmp();
+        const file = path.join(dir, 'bad\nname\u001b[31m.z64');
+        fs.writeFileSync(file, 'rom');
+        const lines: string[] = [];
+        const hashes = new ImageHashes({ file: null, log: l => lines.push(l) });
+        const game = image(file);
+        hashes.sha1Of(game);
+        await game.reject(new Error(`${file}: EIO`));
+        hashes.sha1Of(game);
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).not.toMatch(/\p{Cc}/u);
+        expect(lines[0]).not.toContain(dir);
+    });
+
     it('SETTINGS-49: says why an image can not be hashed, by its name, then tries again', async () => {
         const dir = tmp();
         const file = path.join(dir, 'game.z64');
@@ -184,14 +199,18 @@ describe('ImageHashes', () => {
             state: 'failed',
             reason: "game.z64 couldn't be hashed: game.z64 couldn't be hashed: EIO",
         });
-        /* the full path goes to the journal only */
+        /* the journal gets the base name, not the folders (SETTINGS-534) */
         expect(lines).toEqual([
-            `[images] ${file} couldn't be hashed: ${file} couldn't be hashed: EIO`,
+            "[images] game.z64 couldn't be hashed: game.z64 couldn't be hashed: EIO",
         ]);
         /* an I/O error may pass: the next scan hashes again */
         expect(hashes.sha1Of(game)).toEqual({ state: 'hashing' });
         await tick();
         expect(game.sha1).toHaveBeenCalledTimes(2);
+        /* and a file that fails again is not said again */
+        await game.reject(new Error('EIO'));
+        expect(hashes.sha1Of(game)).toMatchObject({ state: 'failed' });
+        expect(lines).toHaveLength(1);
         expect(hashes.sha1Of(image(path.join(dir, 'gone.z64')))).toEqual({
             state: 'failed',
             reason: expect.stringMatching(/^gone\.z64 couldn't be hashed: ENOENT/),

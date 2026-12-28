@@ -14,7 +14,8 @@ import {
 } from '@gameslate/sources';
 import type { IpcMessage } from '../config/boundaries.js';
 import type { PackProvider } from '../pack/pack-views.js';
-import { buildIdOf, matchPluginForPid, type PluginMatch } from './process-match.js';
+import { buildIdOf } from './process-match.js';
+import { matchedWalk } from './process-walk.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { plainBuildId, type FoundVersion } from '../unsupported-version.js';
@@ -49,39 +50,6 @@ export function bridgeStateMessage(
         ...(readBy ? { plugin: readBy } : {}),
         state,
     };
-}
-
-/** Every descendant of rootPid, breadth first, given each process's children. */
-export function descendantPids(rootPid: number, children: ReadonlyMap<number, number[]>): number[] {
-    const result: number[] = [];
-    const queue = [rootPid];
-    for (let cur = queue.shift(); cur !== undefined; cur = queue.shift()) {
-        for (const child of children.get(cur) ?? []) {
-            result.push(child);
-            queue.push(child);
-        }
-    }
-    return result;
-}
-
-function readChildrenMap(): Map<number, number[]> {
-    const children = new Map<number, number[]>();
-    /* the wrapper is Linux only: Windows' view refuses what it needs (stat, command lines) by name, so a
-     * wrapper there fails loud instead of finding no descendants */
-    const processes = processesOf(currentOs());
-    let pids: number[];
-    try {
-        pids = processes.listPids();
-    } catch {
-        /* Recovered: the process table can't be listed: no descendants to find. */
-        return children;
-    }
-    for (const pid of pids) {
-        const ppid = processes.parentPid(pid);
-        if (ppid === null) continue;
-        children.set(ppid, [...(children.get(ppid) ?? []), pid]);
-    }
-    return children;
 }
 
 /** A record the wrapper sends the daemon, and its plugin's own words beside it. */
@@ -368,22 +336,16 @@ export class WrappedGame {
         if (this.link.send(found.message)) this.unsupportedSaid = found.detail;
     }
 
-    /* The processes of the walk whose path could be read, one at a time (the walk stops at the
-     * first game opened). One whose path the system refuses (SETTINGS-531) is left out: not opened,
-     * not even by the unclaimed-console check, whatever its command line says. */
-    private *matchedWalk(rootPid: number): Generator<{ pid: number; match: PluginMatch }> {
-        for (const pid of [rootPid, ...descendantPids(rootPid, readChildrenMap())]) {
-            const matched = matchPluginForPid(pid, this.reading.plugins, this.reading.hashes);
-            if (matched.kind === 'matched') yield { pid, match: matched.match };
-        }
-    }
-
     /* The walk itself: true once a game is opened; a game found but not read goes to `unsupported` */
     private scanWalk(
         rootPid: number,
         unsupported: (detail: string, version: FoundVersion | undefined) => void,
     ): boolean {
-        for (const { pid, match } of this.matchedWalk(rootPid)) {
+        for (const { pid, match } of matchedWalk(
+            rootPid,
+            this.reading.plugins,
+            this.reading.hashes,
+        )) {
             const { plugin, peExePath, console: emulated, unsupportedDetail } = match;
             const { unsupportedVersion } = match;
             /* never read (SETTINGS-104, 105): nothing opened or recorded, but its children are
