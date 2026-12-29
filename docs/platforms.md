@@ -117,6 +117,9 @@ interface ConsoleImage {
   `unit_only` as verified.
 - **Adding a console touches only `platforms/<id>/` and one line in the list.** If it needs more,
   the interface is missing something: extend it, with a test, as the pack boundary does.
+  Two of the daemon's attach tests also list every platform, so that none is forgotten:
+  `EMULATOR_NAMES` in `path-refused.test.ts`, a name for each of its programs, and the platform
+  rows and ids in `process-match.test.ts`. Both fail until the new one is added.
 - **The contract test** runs every platform against a fake emulator: identifies its own image and
   no other platform's, attaches to RAM placed at a random offset, refuses an ambiguous or missing
   match loudly. A new platform gets these for free.
@@ -329,9 +332,19 @@ installs it, started through `deploy/xbox360-gameslate`. One game proves it: Son
   through the cartridge's own header: its blocks for 00:8000 to 00:FFFF must lead to the bytes the
   header was found in. The table then names RAM three ways (7E, 7F and 00:0000 to 00:1FFF), which
   must agree. It is the table the emulator itself reads through, so it names the live RAM, not a copy.
+- **Another game loaded** in the same RetroArch: every read checks that the table still leads to this
+  cartridge's header, and gives nothing once it doesn't. It reads on if the first game comes back to
+  the same place; otherwise the game has to be started again.
 - **Checked** on 2026-12-29 in RetroArch 1.22.2 with Snes9x 1.63 on Linux, paused, against
   RetroArch's own `READ_CORE_RAM`: A Link to the Past and Super Metroid, all 128 KB equal in each.
-- **Not checked:** Windows, standalone Snes9x, a HiROM cartridge in a real emulator (a fake one only).
-  **Not handled:** other emulators (bsnes, Mesen), cartridges in a `.zip` or `.7z`, SA-1 and Super FX
-  cartridges, and attaching over network commands.
-- Its row in `memory-offsets.md` waits on the maintainer; until then no Super Nintendo plugin ships.
+  Snes9x keeps 8 MB for a cartridge of any size, so its header is looked for only in regions as large.
+- **Not checked:** RetroArch on Windows, standalone Snes9x on Linux, a HiROM cartridge in a real
+  emulator (a fake one only).
+- **Not read:** standalone Snes9x on Windows, though its program's name is known, so that no plugin takes it
+  for a game.
+- **Not handled:** other emulators (bsnes, Mesen), cartridges in a `.zip` or `.7z`, attaching over
+  network commands, SA-1 and Super FX cartridges (refused, by the header's chips byte), ExHiROM (its
+  header is elsewhere in the file), a HiROM cartridge of 256 KB or less (its address repeats in the
+  table more often than a search may answer), and RetroArch's run-ahead with a second instance: the
+  game then runs in two cores, and the message says so.
+- Its row in `memory-offsets.md` is a draft and waits on the maintainer; until then no Super Nintendo plugin ships.

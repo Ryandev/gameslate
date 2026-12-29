@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { ProcessMemory } from '../common/console-memory.js';
 import { MemorySearches } from '../common/ram-search.js';
 import { snesMemoryOf, SNES_WRAM_BYTES } from './snes-memory.js';
+import { createSnesPlatform } from './snes-platform.js';
 import { readSnesRom, snesBuildId, snesRomSha1 } from './snes-rom.js';
 import {
     fakeSnes9x,
@@ -112,6 +113,128 @@ describe('work RAM in Snes9x', () => {
             return m;
         }, SEARCH_WAIT);
         expect(memory.wramBase).toBe(START + 4n);
+    });
+});
+
+describe('another cartridge, or two of one', () => {
+    /* ends when both have been looked for; `step` runs before each poll */
+    const attachTo = (mem: ProcessMemory, searches: MemorySearches, step: () => void) =>
+        vi.waitFor(() => {
+            step();
+            const m = snesMemoryOf(mem, romOf(), [], {
+                memPath: 'win32:3',
+                readThroughMemory: true,
+                searches,
+            });
+            if (!m) throw new Error('still searching');
+            return m;
+        }, SEARCH_WAIT);
+
+    it('finds the table though two headers are searched for one after the other', async () => {
+        let now = 0;
+        const searches = new MemorySearches(() => now);
+        const bytes = fakeSnes9x(START);
+        /* a copy of the file in a region as large, which no table leads to */
+        const both = new Uint8Array(bytes.length * 2);
+        both.set(bytes);
+        both.set(fakeSnesRom(), bytes.length);
+        const realHits = searches.hits.bind(searches);
+        let turn = 0;
+        /* the two table searches never finish within the time a finished one is kept */
+        vi.spyOn(searches, 'hits').mockImplementation((key, job) => {
+            const hits = realHits(key, job);
+            if (!key.includes(':table:')) return hits;
+            now += 3_000;
+            return ++turn % 2 === 0 ? 'pending' : hits;
+        });
+        const memory = await attachTo(processOf(both), searches, () => {});
+        expect(memory.wramBase).toBe(START + 4n);
+    });
+
+    it.each([
+        [
+            'another in the same place',
+            (b: Uint8Array) => b.set([1, 2, 3], b.length - 0x800000 + 0x7fc0),
+        ],
+        [
+            'the table leading elsewhere',
+            (b: Uint8Array) =>
+                b.fill(0, 4 + SNES_WRAM_BYTES + 4 + 64, 4 + SNES_WRAM_BYTES + 4 + 72),
+        ],
+    ])('reads nothing once a different game is loaded: %s', async (_, load) => {
+        const bytes = fakeSnes9x(START);
+        const before = Uint8Array.from(bytes);
+        const memory = await attachTo(processOf(bytes), new MemorySearches(), () => {});
+        expect(memory.read(0x7e0100n, 4)?.data).toEqual(FAKE_WRAM_MARK);
+        load(bytes);
+        expect(memory.read(0x7e0100n, 4)).toBeNull();
+        /* and reads on when the first is back where it was */
+        bytes.set(before);
+        expect(memory.read(0x7e0100n, 4)?.data).toEqual(FAKE_WRAM_MARK);
+    });
+
+    it('is not attached to a game that has gone since its table was found', async () => {
+        const bytes = fakeSnes9x(START);
+        const searches = new MemorySearches();
+        const realHits = searches.hits.bind(searches);
+        vi.spyOn(searches, 'hits').mockImplementation((key, job) => {
+            const hits = realHits(key, job);
+            if (key.includes(':table:') && hits !== 'pending')
+                bytes.fill(0, bytes.length - 0x800000);
+            return hits;
+        });
+        const emptyFor = vi.spyOn(searches, 'emptyFor');
+        let attached = 0;
+        await vi.waitFor(() => {
+            const m = snesMemoryOf(processOf(bytes), romOf(), [], {
+                memPath: 'win32:4',
+                readThroughMemory: true,
+                searches,
+            });
+            if (m) attached++;
+            expect(emptyFor).toHaveBeenCalled();
+        }, SEARCH_WAIT);
+        expect(attached).toBe(0);
+    });
+
+    it('says why when the cartridge runs twice', async () => {
+        const one = fakeSnes9x(START);
+        const both = new Uint8Array(one.length * 2);
+        both.set(one);
+        both.set(fakeSnes9x(START + BigInt(one.length)), one.length);
+        const searches = new MemorySearches();
+        await vi.waitFor(() => {
+            let said = '';
+            try {
+                snesMemoryOf(processOf(both), romOf(), [], {
+                    memPath: 'win32:5',
+                    readThroughMemory: true,
+                    searches,
+                });
+            } catch (e) {
+                said = String(e);
+            }
+            expect(said).toMatch(/in 2 places.*run-ahead/);
+        }, SEARCH_WAIT);
+    });
+
+    it.each([
+        [0x13, 'Super FX'],
+        [0x35, 'SA-1'],
+    ])('is refused with a second processor (%i, %s)', (chips, name) => {
+        const rom = readSnesRom(fakeSnesRom({ chips }));
+        if (!rom) throw new Error('not a cartridge');
+        expect(() =>
+            snesMemoryOf(processOf(fakeSnes9x(START)), rom, [], { memPath: 'win32:6' }),
+        ).toThrow(name);
+    });
+
+    it('with no title says nothing of another with none', () => {
+        const imageOf = (title: string) =>
+            createSnesPlatform({ readHead: () => fakeSnesRom({ title }) }).identify(['a.sfc']);
+        const revision = (title: string, id: string) => imageOf(title)?.unverifiedRevision([id]);
+        expect(revision('', 'SNES-UNTITLED.0001.v0')).toBeNull();
+        expect(revision('GAME', 'SNES-GAME.0001.v0')).toMatch('SNES-GAME');
     });
 });
 

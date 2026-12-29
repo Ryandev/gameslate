@@ -12,14 +12,14 @@ import {
     snesBuildId,
     snesGameId,
     snesRomSha1,
+    UNTITLED,
     type SnesRom,
 } from './snes-rom.js';
 
 /*
  * The Super Nintendo behind the Platform interface: a cartridge file on the emulator's command
- * line (snes-rom.ts), its work RAM found through Snes9x's own table of it (snes-memory.ts). Not
- * yet handled: a cartridge in a .zip or .7z, which RetroArch unpacks itself, and cartridges with
- * a second processor that map memory their own way (SA-1, Super FX).
+ * line (snes-rom.ts), its work RAM found through Snes9x's own table of it (snes-memory.ts). What
+ * isn't handled is listed in docs/platforms.md.
  */
 
 const ROM_FILE = /\.(sfc|smc)$/i;
@@ -60,7 +60,11 @@ function snesImage(
                 `${path.basename(file)}: a Super Nintendo game's memory is found through the emulator's own table of it, so a RAM anchor isn't read`,
             );
         },
-        unverifiedRevision: verified => unverifiedDiscRevision(snesGameId(rom), buildId, verified),
+        /* cartridges with no title share one id: another of them says nothing of this game */
+        unverifiedRevision: verified =>
+            rom.title === UNTITLED
+                ? null
+                : unverifiedDiscRevision(snesGameId(rom), buildId, verified),
         attach: (mem, commandLine, search) => snesMemoryOf(mem, rom, commandLine, search),
     };
 }

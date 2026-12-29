@@ -167,6 +167,7 @@ stands in for each step above on that console.
 |---|---|---|---|---|---|---|---|
 | N64 | the ROM header's code and version (`CZLE.2`) | the whole ROM, big-endian (`.z64`) bytes; must match the movie's | the decomp's ROM md5 with the player's; MIPS o32 | BizHawk or RetroArch, on the movie's ROM | `drive attract` (BizHawk or RetroArch) | N64 GameShark, Action Replay | the TASVideos id and frame numbers |
 | PS1 | `<SERIAL>.<boot EXE crc32>` (`SLUS-01040.130240e8`) | the disc image's data track | the build's boot EXE with the disc's; MIPS little-endian (`mipsel`) | BizHawk, on a BIOS dumped from the maintainer's own console, where TASVideos has a movie for the build | `drive attract` (RetroArch, pcsx_rearmed's HLE BIOS), where there's no movie | PS1 GameShark | a replay: the TASVideos id and frame numbers; an attract run: its snapshot folders |
+| Super Nintendo (draft) | `SNES-<title>.<checksum>.v<version>`, from the cartridge's own header (`SNES-THE-LEGEND-OF-ZELDA.AF0D.v0`) | the whole cartridge, a copier's 512 bytes left out | a disassembly's addresses, for the same cartridge's sha1; there is nothing to compile a probe from | none run yet | not used yet | SNES Game Genie, Action Replay | the recipe file and its snapshot folders |
 
 ### N64
 
@@ -326,6 +327,26 @@ PE image (`packages/sources/src/platforms/xbox360/`), read in Xenia Canary under
   sha1, kept in the scratchpad or `private/`, never committed), and the run's image sha1
   matching the pin.
 - **The label** attract runs alone earn is `attract_only`; shared-save runs earn `shared_save`.
+
+### Super Nintendo
+
+*Draft (2026-12-29), waiting on the maintainer.*
+
+Guest addresses are work RAM's, `0x7E0000` to `0x7FFFFF`, little-endian
+(`packages/sources/src/platforms/snes/`), read in Snes9x.
+
+- **The id** is the cartridge header's title, checksum and version byte. The checksum is only 16 bits,
+  so the sha1 of the whole cartridge is pinned beside it, a copier's header left out.
+- **The addresses** come from a public disassembly (or a RAM map) of the same cartridge: the sha1 it
+  names is the player's. A variable there has no type or size to probe, so each address is a lead
+  until the game's own screen shows it. A disassembly is facts only: no line of it is copied.
+- **A run** is a boot recipe: timed presses written before it and followed blind, in a silent Snes9x
+  on the pinned cartridge. An address counts when its value matches the game's own screen in three
+  snapshots, one of them a change the game made itself (a chest opened, a rupee picked up).
+- **A save changed by hand is a poke**: it only sets the stage (a place, an item to use) and never
+  counts for a value it wrote. A value nothing but such a save changed is "(untested)".
+- **The evidence names** the recipe file, the save it started from and what was changed in it, the
+  snapshot folders, and the run's sha1 matching the pin.
 
 ## A new console
 

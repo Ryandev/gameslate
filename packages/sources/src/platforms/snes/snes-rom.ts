@@ -19,6 +19,7 @@ export const SNES_HEADER_ADDRESS = 0xffc0;
 /* offsets into the header */
 const TITLE_BYTES = 21;
 const MAP_MODE = 0x15;
+const CHIPS = 0x16;
 const VERSION = 0x1b;
 const COMPLEMENT = 0x1c;
 const CHECKSUM = 0x1e;
@@ -29,6 +30,15 @@ const LAYOUTS = [
     { headerAt: 0xffc0, modes: [1, 0xa] },
 ] as const;
 
+/* the chips byte's high four bits, when its low four say there is a processor in the cartridge */
+const COPROCESSORS = new Map([
+    [1, 'Super FX'],
+    [3, 'SA-1'],
+]);
+const FIRST_COPROCESSOR = 3;
+/** What stands in for a title that has no letter or digit: many cartridges can share it. */
+export const UNTITLED = 'UNTITLED';
+
 /** How much of a file's start holds every place the header can be. */
 export const SNES_HEAD_BYTES = COPIER_HEADER_BYTES + SNES_HEADER_ADDRESS + SNES_HEADER_BYTES;
 
@@ -38,6 +48,8 @@ export interface SnesRom {
     readonly title: string;
     readonly checksum: number;
     readonly version: number;
+    /** a second processor that maps memory its own way, or null */
+    readonly coprocessor: string | null;
     /** the 64 bytes the console sees at 00:FFC0 */
     readonly header: Uint8Array;
 }
@@ -52,7 +64,15 @@ function headerAt(head: Uint8Array, at: number, modes: readonly number[]): SnesR
     const title = String.fromCharCode(...header.subarray(0, TITLE_BYTES))
         .replace(/[^A-Za-z0-9]+/g, '-')
         .replace(/^-|-$/g, '');
-    return { title: title || 'UNTITLED', checksum, version: v.getUint8(VERSION), header };
+    const chips = v.getUint8(CHIPS);
+    return {
+        title: title || UNTITLED,
+        checksum,
+        version: v.getUint8(VERSION),
+        coprocessor:
+            (chips & 0xf) >= FIRST_COPROCESSOR ? (COPROCESSORS.get(chips >> 4) ?? null) : null,
+        header,
+    };
 }
 
 /** The cartridge whose file starts with `head` (SNES_HEAD_BYTES of it), or null when it's none. */
