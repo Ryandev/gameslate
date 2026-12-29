@@ -247,6 +247,67 @@
             }
         },
         {
+            "id": "hollow-knight",
+            "repo": "mabelguide/mabelguide-hollow-knight",
+            "version": "0.1.0",
+            "url": "https://github.com/mabelguide/mabelguide-hollow-knight/releases/download/v0.1.0/hollow-knight-0.1.0.zip",
+            "sha256": "700048ac29c8cdf3f990af91eb54b1e50e0ef814c057bf9a5847a25d98f94ae6",
+            "manifest": {
+                "id": "hollow-knight",
+                "name": "Hollow Knight",
+                "author": "Ryandev",
+                "version": "0.1.0",
+                "sdkApi": 5,
+                "minSdk": "0.53.0",
+                "credits": [],
+                "games": [
+                    {
+                        "id": "hollow-knight",
+                        "title": "Hollow Knight",
+                        "inputs": [
+                            {
+                                "label": "Hollow Knight install folder",
+                                "folders": [
+                                    "~/.local/share/Steam/steamapps/common/Hollow Knight",
+                                    "~/.steam/steam/steamapps/common/Hollow Knight"
+                                ],
+                                "files": [
+                                    "hollow_knight_Data/globalgamemanagers",
+                                    "hollow_knight_Data/globalgamemanagers.assets",
+                                    "hollow_knight_Data/resources.assets",
+                                    "hollow_knight_Data/resources.assets.resS",
+                                    "hollow_knight_Data/level*",
+                                    "hollow_knight_Data/sharedassets*.assets"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "2e9b195c70bf994e93965d18e2dd90bc",
+                                "name": "hollow_knight.exe",
+                                "kind": "program",
+                                "version": "1.5.12620",
+                                "gameCodeSha1": [
+                                    "a8d33a6c5fc2934ee51cc1184e6d9574582e479f"
+                                ]
+                            }
+                        ]
+                    }
+                ],
+                "testedWith": [
+                    "2.3.0"
+                ],
+                "code": {
+                    "file": "live.js",
+                    "sha256": "fece9e8d66424b6ae36c2294f7aa4f617fe5a7d5317591efe812c1ac47c1da74"
+                },
+                "assets": {
+                    "file": "assets.js",
+                    "sha256": "8265b0648bea858ddb3c80b0609cb2df3b93db9c18050b84b339aa6c1ef7dfeb"
+                }
+            }
+        },
+        {
             "id": "idtech1",
             "repo": "Ryandev/gameslate-idtech1",
             "version": "0.11.0",
