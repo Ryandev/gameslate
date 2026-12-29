@@ -11,6 +11,9 @@ finished, so this is still how it is done. The phone must be on the same network
    `mkdir -p ~/.local/share/gameslate && tar xzf gameslate-<version>.tar.gz --strip-components=1 -C ~/.local/share/gameslate`.
    Make the folders the service writes to as well, because the service (`gameslate.service`) won't start without them and says it could not set up its file system (the daemon you start by hand in step 4 does not need them):
    `mkdir -p ~/.local/share/gameslate/installed ~/.local/share/gameslate/local-assets ~/.local/share/gameslate/downloads`.
+   The plugins GameSlate adds at its first start are named in `~/.local/share/gameslate/plugins-wanted.json`,
+   for example `{"installId": "by-hand-1", "ids": ["some-game", "another-game"]}` (`"ids": []` for none); with no
+   file, no plugin is added, and you can add them later in Settings, Plugins. Change the `installId` to have a changed list read again.
 2. Unpack Node.js 22 or newer ([nodejs.org](https://nodejs.org/en/download), the Linux x64
    binary) into `~/.local/share/gameslate/node`, so that `~/.local/share/gameslate/node/bin/node`
    exists. GameSlate brings its own Node because gaming distributions often have none.

@@ -363,6 +363,58 @@ describe('starting the plugin over the engine', () => {
         expect(engineBridge.status().state).toBe('failed');
     });
 
+    it.each([
+        { what: 'once is tried once more and starts', slowTries: 1, state: 'running' },
+        {
+            what: 'twice says so on the page, and is not tried again',
+            slowTries: 9,
+            state: 'failed',
+        },
+    ])('DEMO-76: a first start that runs out of time $what', async ({ slowTries, state }) => {
+        const real = await loadQuickJs();
+        const description = JSON.stringify({
+            id: 'idtech1',
+            packs: [],
+            sources: [
+                {
+                    gameId: 'doom',
+                    stateSchemaVersion: 1,
+                    capabilities: ['location'],
+                    supportedBuildIds: [[info.wasmSha256, { region: 'any' }]],
+                    executableHints: ['doom'],
+                },
+            ],
+        });
+        /* a load long enough for the sandbox to ask the clock, which jumps while it is slow */
+        const code = `for (let i = 0; i < 300000; i++) {}
+                globalThis.__gs = { describe: () => ${JSON.stringify(description)}, createSession: () => true,
+                    poll: () => null, closeSession: () => undefined, views: () => '{}' };`;
+        const clock = { ms: 0, step: 1000 };
+        const getRun = await createLiveStarter({
+            fetchFn: () => Promise.resolve(new Response(code)),
+            loadQuickJs: () => Promise.resolve(real),
+            log: () => undefined,
+            now: () => (clock.ms += clock.step),
+        });
+        if (!getRun) throw new Error('no starter');
+        engineBridge.publish({
+            window: engineWindow({ HEAPU8: new Uint8Array(64), _gs_mobj_thinker: () => 3 }),
+            info,
+        });
+        expect(getRun()).toBeNull();
+        expect(engineBridge.status()).toEqual({ state: 'recorded' });
+        const tries = [1, 2, 3].map(i => {
+            clock.step = i < slowTries ? 1000 : 0;
+            return getRun();
+        });
+        const run = tries.at(-1);
+        expect(engineBridge.status().state).toBe(state);
+        /* a clock that is quick again changes nothing once it has been said */
+        clock.step = 0;
+        expect(getRun() !== null).toBe(state === 'running');
+        run?.dispose();
+    });
+
     it('DEMO-23: a plugin that starts over the engine puts the page on "running"', async () => {
         const real = await loadQuickJs();
         const code = `globalThis.__gs = { describe: () => ${JSON.stringify(
