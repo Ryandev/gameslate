@@ -5,3 +5,4 @@
   `{ kind: 'unsaid' }`, and `PermissionContext` no longer has `readByHeader`. Every plugin pinned
   in the core is contract 5; rebuild any other for contract 5, with `kind` (and `sha1` for images)
   on every build.
+  `contractProblemOfRaw(raw)` reads a raw manifest's `sdkApi` before the schema, so the player reads that sentence whatever else the manifest holds.

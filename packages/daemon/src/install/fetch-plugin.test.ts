@@ -327,3 +327,19 @@ describe('parseManifest: minSdk', () => {
         },
     );
 });
+
+describe('parseManifest: another contract (SETTINGS-50, SETTINGS-832)', () => {
+    it('tells a real contract-4 manifest its contract, in exactly those words, with an unknown key too', () => {
+        const four = {
+            id: 'demo',
+            name: 'Demo',
+            version: '1.0.0',
+            sdkApi: 4,
+            retiredKey: 'x',
+            games: [{ id: 'g', title: 'G', builds: [{ id: 'NTST.2', name: 'G' }] }],
+        };
+        expect(() => parseManifest(four, 'the manifest')).toThrow(
+            'the manifest: built for plugin contract 4, this core speaks 5',
+        );
+    });
+});
