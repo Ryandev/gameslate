@@ -1549,7 +1549,10 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   offer stays blocked. Folders shared with other plugins' games are blocked too (a reduction).
   Switching a folder on, by the page or by the old `block-folder` route, ends the hold of every
   plugin whose games offer that folder, not only the game's own, and blocks each such plugin's other
-  folders; the folder is then still on at the next pass.
+  folders; the folder is then still on at the next pass. Ending the plugin's hold does not free its
+  other games: each game of the plugin that doesn't offer the chosen folder is held by its own
+  "build no maps" hold (SETTINGS-670) before the plugin's is dropped, so after an upgrade with
+  maps off, switching on one game's folder leaves the plugin's other games with no maps built.
 - **SETTINGS-287** An old plugin-wide route touches only what the same old switch could have
   changed: maps on unblocks only folders no other plugin's game offers (and maps off also stands
   as a hold, SETTINGS-286); live on turns the games on only when every game of the plugin is off,
@@ -2421,7 +2424,24 @@ blocks are on the game's permissions page, the build is on the game's page under
   turns up later starts off; switching any folder on ends the hold, as SETTINGS-286 says, and the
   others stay off. While one folder is still on, no hold is set. The hold is the plugin's, as it was
   for its old switch, so the game's last folder counts only when no other game of the plugin has a
-  folder on.
+  folder on. _(changed by SETTINGS-670: the hold is the game's, not the plugin's)_
+- **SETTINGS-670** "Build no maps" is kept for each game, not for the plugin (#921): switching off the
+  last folder a game's maps are built from sets that game's hold, whatever the plugin's other games
+  still have on; a folder offered to that game later starts off, and is never built from, while another
+  game of the plugin builds on as before. Only switching on one of that game's own folders ends the
+  hold, and the game's other folders stay off. With a plugin of two games, switching off the first
+  game's only folder leaves the second game's folders and builds as they were.
+- **SETTINGS-671** "Use this folder" (GAMEDIR-08) is the choice of that folder: with a hold on the
+  game's maps (SETTINGS-670, or the plugin's old maps switch, SETTINGS-286), the yes ends it, the
+  agreed folder is on, and the game's other folders stay off. Without a hold nothing else changes.
+- **SETTINGS-672** The game's page and the Permissions page agree: a game whose maps are held (its
+  own hold or its plugin's) shows every folder blocked on the game's page too, so it says its maps
+  are switched off and offers no Build, as the Permissions page shows the folders off.
+- **SETTINGS-673** A game's hold is also kept for an older GameSlate (SETTINGS-295): it has no hold
+  per game, so its plugin's maps switch is put off beside it (wider than the hold, and only ever
+  a reduction). Nothing turns it on again there.
+- **SETTINGS-674** A game's Permissions page says why its folders can't be listed when the PC
+  could not look for them (`foldersError`), instead of showing none and saying nothing.
 
 
 - **SETTINGS-660** Settings → Spoilers with no game playing shows the same three choices as with one, the level a game

@@ -421,6 +421,30 @@ describe('PluginControl', () => {
         expect(c.startJob('g', '~/ROMs/g')).toBeNull();
     });
 
+    it('SETTINGS-672: a game whose maps are held shows every folder blocked on its page, as Permissions does, and a build is refused for the same reason', () => {
+        fs.mkdirSync(path.join(home, 'Games/g'), { recursive: true });
+        fs.mkdirSync(path.join(home, 'ROMs/g'), { recursive: true });
+        const c = control();
+        c.setFeature('demo', 'assets', true);
+        /* the hold is kept, and a folder the player never switched off (one that turned up later) */
+        fs.writeFileSync(
+            path.join(home, '.config', 'permissions.json'),
+            JSON.stringify({ version: 1, games: {}, held: {}, noMaps: ['g'] }),
+        );
+        const game = c.list()[0]?.games[0];
+        expect(game?.sources.map(s => [s.folder, s.blocked])).toEqual([
+            ['~/ROMs/g', true],
+            ['~/Games/g', true],
+        ]);
+        expect(c.startJob('g', '~/ROMs/g')).toMatch(/folders are off in Permissions/);
+        /* a plugin's old maps switch standing held is the same */
+        fs.writeFileSync(
+            path.join(home, '.config', 'permissions.json'),
+            JSON.stringify({ version: 1, games: {}, held: { demo: ['assets'] } }),
+        );
+        expect(c.list()[0]?.games[0]?.sources.map(s => s.blocked)).toEqual([true, true]);
+    });
+
     it('SETTINGS-76: a folder offered under another name that leads to a blocked folder is blocked too', () => {
         fs.mkdirSync(path.join(home, 'Games/g'), { recursive: true });
         /* a junction needs no rights on Windows; elsewhere it is a plain link */
@@ -436,7 +460,7 @@ describe('PluginControl', () => {
         ]);
         /* blocking the plugin's last folder also stands as the hold (SETTINGS-599) */
         expect(c.startJob('g', '~/ROMs/g')).toMatch(
-            /blocked in Settings|map building is switched off/,
+            /blocked in Settings|folders are off in Permissions/,
         );
     });
 
@@ -552,7 +576,7 @@ describe('PluginControl', () => {
         expect(c.startJob('other', '~/Games/g')).toMatch(/nothing extracts/);
         c.setFeature('demo', 'assets', false);
         /* the old switch off also stands as a hold, so the refusal is the hold's (SETTINGS-286, 287) */
-        expect(c.startJob('g', '~/Games/g')).toMatch(/map building is switched off/);
+        expect(c.startJob('g', '~/Games/g')).toMatch(/folders are off in Permissions/);
     });
 
     it('SETTINGS-43: re-checks the folder as a job starts: one now linked to ~/.ssh is refused', () => {

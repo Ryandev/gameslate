@@ -54,7 +54,11 @@ function pcOnce(control: PluginControl): PcOnce {
 }
 
 /* the folders the cog offers this game's maps to be built from, as the page names them */
-function foldersOf(control: PluginControl, gameId: string, pc: PcOnce): readonly string[] {
+export function foldersOf(
+    control: PluginControl,
+    gameId: string,
+    pc: PcOnce = pcOnce(control),
+): readonly string[] {
     const owner = control.ownerOf(gameId);
     const game = owner?.games.find(g => g.id === gameId);
     if (!owner || !game || !control.loadedPlugins().assets.has(gameId)) return [];
@@ -285,7 +289,8 @@ export function startRefusal(
     const damaged = blocks.problem() ?? damagedFileOf(control);
     if (damaged !== null) return damaged;
     if (gameIsBlocked(control, gameId)) return 'reading that game is blocked';
-    if (control.mapsHeld(owner.id)) return 'map building is switched off';
+    if (control.mapsHeld({ pluginId: owner.id, gameId }))
+        return 'this game’s folders are off in Permissions';
     const paused = pausedProblem(consent, gameId);
     if (paused) return paused;
     const pc = control.opts.gameFolders();
