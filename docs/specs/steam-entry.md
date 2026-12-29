@@ -229,6 +229,37 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   Held by: `tests/steam-entry-steam.test.ts` (made-up Steam folders and lists),
   `tests/steam-entry-shortcut.test.ts` (the question) and `tests/linux-install.test.ts` (the
   install). Not seen yet: a real Steam reading the list it wrote; the Steam Deck is #193's.
+- **STEAMENTRY-23** **The entry has its own pictures in Steam's library:** the icon (256 x 256), the
+  library tile (600 x 900), the wide tile (920 x 430), the picture across its page (1920 x 620) and
+  the logo over that (clear behind). `tools/make-steam-art.mjs` lays them out from
+  Mabel's own designs (`tools/steam-art/`: the icon, the wordmark and the logo of the two), with the
+  map inside the icon as the backdrop: nothing else is drawn, and no game's picture is among them. A
+  test fails when a design changes and they aren't made again. The pictures say "mabel" while the
+  entry's title is still the product name of `gs-steam-entry`, which changes with the rename. They are in the
+  web app's folder (`web/steam`), which every bundle, install and deploy already brings before the
+  entry is added. The entry itself names the icon; the
+  other four are **copied** into each account's `config/grid`, where Steam looks for them by the
+  entry's number. Copied, not linked, so nothing Steam writes there reaches the app's own folder
+  (decided by the lead, 2026-12-29); the links an earlier build left are replaced.
+  - **The player's own pictures stay.** `steam-pictures.json` in the app's data folder keeps the
+    sha256 of what was written, per account. Only a file whose bytes still match is replaced or
+    removed; with any other picture there under that name, of any kind, ours isn't put in. Steam's
+    `.json` beside them (where a logo was moved to) is no picture.
+  - **The number is the one in Steam's list**, never worked out again, so the pictures still match
+    after the entry or the product is renamed. ChimeraOS adds the entry only at Steam's next start,
+    so there it is the number ChimeraOS will give it (its command and name).
+  - **ChimeraOS's shortcut file names only the icon.** For the other four its code deletes the
+    player's own picture and links ours at every start. The icon has a milder form of that: no file
+    is deleted, but ChimeraOS sets the entry's icon back to ours at every start, over one the player
+    chose in Steam.
+  - **An update refreshes them** wherever the entry is, and so does `shortcut add`; one of ours
+    the player deleted comes back then. An entry added before it had pictures gets the four, but no
+    icon outside ChimeraOS. An account that first signs in later gets them at the next update.
+  - **They never stop anything:** a failure is said, the other accounts go on, and the add, the
+    update or `shortcut remove` (which takes out only ours) still ends well.
+
+  Held by: `tests/steam-art.test.ts` and both script tests. Not seen yet: the pictures in a real
+  Steam. _(the maintainer, 2026-12-29: "no icon for gameslate though")_
 - **STEAMENTRY-08** **A PC with no browser for it.** SteamOS's game mode has no browser, and the
   Deck's desktop has no GNOME Web by default. Where neither MiniBrowser nor GNOME Web is installed,
   on SteamOS or any other Linux, the entry **is not offered** and that is said: "This PC has no

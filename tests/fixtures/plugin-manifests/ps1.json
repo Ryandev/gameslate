@@ -2,9 +2,9 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "sdkApi": 5,
-    "minSdk": "0.51.0",
+    "minSdk": "0.54.0",
     "games": [
         {
             "id": "chrono-cross",
@@ -278,7 +278,10 @@
                     "id": "SCUS-94163.580ff3b7",
                     "name": "SCUS-94163 (Final Fantasy VII US Disc 1)",
                     "kind": "image",
-                    "sha1": "b826223c713e2d25b05512e16b362d29ceecab37"
+                    "sha1s": [
+                        "b826223c713e2d25b05512e16b362d29ceecab37",
+                        "1f890164ac4daeba07def64bb5b636bfaa1d3ab9"
+                    ]
                 },
                 {
                     "id": "SCUS-94164.580ff3b7",
@@ -290,9 +293,45 @@
                     "id": "SCUS-94165.580ff3b7",
                     "name": "SCUS-94165 (Final Fantasy VII US Disc 3)",
                     "kind": "image",
-                    "sha1": "3328a03660fb306006154212234f5d1d35e32fb4"
+                    "sha1s": [
+                        "3328a03660fb306006154212234f5d1d35e32fb4",
+                        "0d9614fcd1288bbff2c53e690c6f626d3ac28fd0"
+                    ]
                 }
             ]
+        },
+        {
+            "id": "silent-hill",
+            "title": "Silent Hill",
+            "inputs": [
+                {
+                    "label": "Silent Hill (US, SLUS-00707)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-00707.1c2b2258",
+                    "name": "SLUS-00707 (Silent Hill US 1.1)",
+                    "kind": "image",
+                    "sha1s": [
+                        "543b010e714ff2d2bbe4f099afd76fbff8f59cbd",
+                        "34278d31d9b9b12b3b5db5e45bcbe548991ecbc7"
+                    ]
+                }
+            ],
+            "mapsSince": "0.8.0"
         }
     ],
     "credits": [
@@ -330,6 +369,11 @@
             "name": "Final Fantasy Inside wiki",
             "for": "Final Fantasy VII: descriptions of its file formats",
             "url": "https://ff7-mods.github.io/ff7-flat-wiki/"
+        },
+        {
+            "name": "silent-hill-decomp (shdecompilations)",
+            "for": "Silent Hill decompilation: addresses and struct layouts (facts only)",
+            "url": "https://github.com/shdecompilations/silent-hill-decomp"
         },
         {
             "name": "RetroArch",
@@ -377,10 +421,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "90a2623a5bef47a953bd60a0ae41cd06ea65bfccfa8affdb58a9e1a0f61cc59a"
+        "sha256": "677c370809cf26e1d375da060a07983312d56955fc1ef4d57846d6cd1e2d86c3"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "47d2f4aaea210597af0434b5ca6de53d767d2df9d3e3d99e826c9d240258ae69"
+        "sha256": "9d975cdbc59af26b10d1f19d500be9ac6ac232e4fdf6f46e37cb741bbad60915"
     }
 }

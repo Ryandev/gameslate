@@ -102,15 +102,20 @@ echo $$ > "${root}/${name}-pid"`,
 beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-steam-entry-'));
     fs.mkdirSync(home());
+    const node = path.join(home(), '.local/share/gameslate/node/bin');
+    fs.mkdirSync(node, { recursive: true });
+    fs.symlinkSync(process.execPath, path.join(node, 'node'));
 });
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
-const entry = () => ({
+const bareEntry = () => ({
     name: PRODUCT_NAME,
     cmd: `"${SCRIPT}"`,
     dir: home(),
     hidden: false,
 });
+const picture = (kind: string) => path.join(home(), `.local/share/gameslate/web/steam/${kind}.png`);
+const entry = () => ({ ...bareEntry(), icon: picture('icon') });
 /* as the installs before this one wrote it */
 const oldEntry = () => ({
     name: 'Reset GameSlate pairing',
@@ -129,7 +134,7 @@ const writeOld = () => {
 const read = (file: string): unknown => parse(fs.readFileSync(file, 'utf8'));
 
 describe("ChimeraOS's entry", () => {
-    it('STEAMENTRY-01: `shortcut add` writes the entry, named by the product, and marks the old one deleted', () => {
+    it('STEAMENTRY-01, 23: `shortcut add` writes the entry with its icon and no other picture, named by the product, and marks the old one deleted', () => {
         writeOld();
         const added = run(['shortcut', 'add']);
         expect(added.stderr).toBe('');
@@ -147,13 +152,13 @@ describe("ChimeraOS's entry", () => {
         expect(fs.readdirSync(shortcuts())).toEqual(['chimera.gameslate-app.yaml']);
     });
 
-    it('STEAMENTRY-01: `shortcut remove` marks both deleted, and leaves every other file alone', () => {
+    it('STEAMENTRY-01, 23: `shortcut remove` marks both deleted, naming no picture, and leaves every other file alone', () => {
         writeOld();
         const other = path.join(shortcuts(), 'chimera.native.yaml');
         fs.writeFileSync(other, '- name: a game\n');
         run(['shortcut', 'add']);
         expect(run(['shortcut', 'remove']).status).toBe(0);
-        expect(read(entryFile())).toEqual([{ ...entry(), deleted: true }]);
+        expect(read(entryFile())).toEqual([{ ...bareEntry(), deleted: true }]);
         expect(read(oldFile())).toEqual([{ ...oldEntry(), deleted: true }]);
         expect(fs.readFileSync(other, 'utf8')).toBe('- name: a game\n');
     });
@@ -179,6 +184,26 @@ describe("ChimeraOS's entry", () => {
         expect(install).toContain('\n"$HOME/.local/bin/gs-steam-entry" shortcut add');
         expect(deploy).toContain('~/.local/bin/gs-steam-entry shortcut add');
         expect(install + deploy).not.toContain('gs-reset-pairing shortcut add');
+    });
+
+    it('STEAMENTRY-23: the pictures are in the web folder, which the install, the deploy and every release bring first', () => {
+        const readRepo = (file: string) =>
+            fs.readFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), 'utf8');
+        const comesFirst = (text: string, first: string, then: string) => {
+            expect(text).toContain(first);
+            expect(text.indexOf(first)).toBeLessThan(text.indexOf(then));
+        };
+        const added = 'gs-steam-entry" shortcut add';
+        comesFirst(readRepo('deploy/install-chimeraos.sh'), 'packages/web/dist/"*', added);
+        comesFirst(
+            readRepo('tools/deploy-chimeraos.mjs'),
+            "path.join(repoRoot, 'packages/web/dist')",
+            'gs-steam-entry shortcut add',
+        );
+        expect(readRepo('deploy/linux/install-release.sh')).toContain(
+            'PROGRAM_FOLDERS="web plugins"',
+        );
+        expect(readRepo('tools/package-release.mjs')).toContain("['packages/web/dist', 'web']");
     });
 
     it('STEAMENTRY-01: a home folder with a quote in it is refused, nothing written', () => {
@@ -316,6 +341,16 @@ describe('asking before it is added', () => {
         expect(run(['offer']).stdout).toBe('');
         run(['shortcut', 'remove']);
         expect(run(['offer']).stdout).toContain('Add GameSlate to Steam');
+    });
+
+    it('STEAMENTRY-07: an entry removed and then emptied out by ChimeraOS is asked about again, never put back', () => {
+        run(['shortcut', 'add']);
+        run(['shortcut', 'remove']);
+        fs.writeFileSync(entryFile(), '[]\n');
+        const offered = run(['offer']);
+        expect(offered.status).toBe(0);
+        expect(offered.stdout).toContain('shortcut add');
+        expect(fs.readFileSync(entryFile(), 'utf8')).toBe('[]\n');
     });
 
     it('STEAMENTRY-07: with no terminal to ask at, nothing is added and it says how to', () => {
