@@ -4,7 +4,7 @@
     {
       "id": "blasphemous",
       "repo": "Ryandev/gameslate-blasphemous",
-      "version": "0.3.2",
+      "version": "0.4.0",
       "games": [
         {
           "gameId": "blasphemous",
@@ -14,6 +14,11 @@
             {
               "id": "c25a070b81b5c2cfe297457cf768cd9f8ee1862e",
               "label": "Steam, native Linux",
+              "verification": "unit_only"
+            },
+            {
+              "id": "8ef8e2a93af6344fabadd29405218f32",
+              "label": "Steam, Windows, through Proton on Linux",
               "verification": "unit_only"
             }
           ],
@@ -2057,7 +2062,7 @@
     {
       "id": "ps1",
       "repo": "Ryandev/gameslate-ps1",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "games": [
         {
           "gameId": "castlevania-sotn",
@@ -2459,6 +2464,95 @@
             "na": []
           },
           "path": "plugin/legend-of-mana/README.md"
+        },
+        {
+          "gameId": "silent-hill",
+          "title": "Silent Hill",
+          "source": "record",
+          "builds": [
+            {
+              "id": "SLUS-00707.1c2b2258",
+              "label": "US 1.1 (SLUS_007.07)",
+              "verification": "shared_save"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.rotate",
+              "map.floors",
+              "map.floorNames",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.secretAreasHidden",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "missions.walkthrough",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.howToPlay",
+              "ref.fillsInAsYouPlay",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "map.pointsOfInterest": "What the paper map itself names. Its red marks are drawn as the game draws them. The save points aren’t shown yet.",
+              "items.vitals": "Health is a number here; the game shows only a colour, which agrees with it.",
+              "missions.main": "The story’s chapters stand in for a list of missions: the walkthrough ticks them as you go.",
+              "ref.enemies": "The fights that have to be won, with how. Not the ordinary creatures.",
+              "ref.enemyWeaknesses": "For those fights, in how to win."
+            },
+            "no": [
+              "map.wholeMap",
+              "map.fogOfWar",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.stairLinks",
+              "map.clearsFound",
+              "map.nextMarked",
+              "map.routes",
+              "items.gamePictures",
+              "items.details",
+              "items.whereToFind",
+              "items.showOnMap",
+              "missions.side",
+              "missions.optionalBosses",
+              "missions.requirements",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "ref.onScreen",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemyPictures",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": [
+              "map.outline",
+              "map.hybrid",
+              "map.tilt3d",
+              "map.heightShading",
+              "map.floorsBelow",
+              "map.rivals",
+              "items.level",
+              "missions.timeline"
+            ]
+          },
+          "path": "plugin/silent-hill/README.md"
         },
         {
           "gameId": "vagrant-story",
