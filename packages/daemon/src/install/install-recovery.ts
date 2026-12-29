@@ -48,8 +48,22 @@ export function settleInstall(root: string, how: { recordFailure: boolean }): vo
               },
           }
         : state.plugins;
+    /* a first install has no record to keep the mark at: a wanted entry keeps it, so the start
+     * doesn't fetch and run the same zip again (PLUGINS-64) */
+    const wantedEntry = Object.hasOwn(state.wanted, mark.id) ? state.wanted[mark.id] : undefined;
+    const wanted =
+        how.recordFailure && mark.sha256 !== null && entry === undefined && wantedEntry
+            ? {
+                  ...state.wanted,
+                  [mark.id]: {
+                      ...wantedEntry,
+                      failedSha256: mark.sha256,
+                      reason: rejectionText({ kind: 'load', version: mark.next }, mark.working),
+                  },
+              }
+            : state.wanted;
     log('%s: %s unfinished; %s is in use', mark.id, mark.next, mark.working);
-    writeInstallState(root, { ...state, plugins, loading: null });
+    writeInstallState(root, { ...state, plugins, wanted, loading: null });
 }
 
 /**

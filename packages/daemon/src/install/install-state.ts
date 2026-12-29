@@ -12,6 +12,7 @@ import {
     Sha256Schema,
 } from '@gameslate/sdk';
 import { replaceFile } from '../config/replace-file.js';
+import { ChoiceSchema } from './wanted-file.js';
 
 /*
  * What the daemon remembers about plugins the player added by URL (`installed.json` in the install
@@ -75,15 +76,36 @@ export const LoadingMarkSchema = z.object({
     sha256: Sha256Schema.nullable().default(null),
 });
 
+/** A plugin the installer's choice still has to install (PLUGINS-26): the permissions shown for it
+ * when the choice was read, and why it isn't installed yet (the core's words), or null. */
+export const WantedEntrySchema = z.object({
+    permissions: z.array(PluginPermissionSchema),
+    reason: z.string().max(300).nullable(),
+    /** the zip of this plugin that stopped the process while it loaded, with no record to keep it
+     * at: not fetched again by the start (PLUGINS-64); Try again or another pin clears it */
+    failedSha256: Sha256Schema.nullable().default(null),
+});
+export type WantedEntry = z.infer<typeof WantedEntrySchema>;
+
 export const InstallStateSchema = z.object({
     plugins: z.record(PluginIdSchema, InstalledPluginSchema),
     /** preset ids the player hid */
     hidden: z.array(PluginIdSchema),
     loading: LoadingMarkSchema.nullable().default(null),
+    /** the installer's choice as last read (PLUGINS-26): null before any file was read */
+    chosen: ChoiceSchema.nullable().default(null),
+    /** each chosen id still to install */
+    wanted: z.record(PluginIdSchema, WantedEntrySchema).default({}),
 });
 export type InstallState = z.infer<typeof InstallStateSchema>;
 
-export const NOTHING_INSTALLED: InstallState = { plugins: {}, hidden: [], loading: null };
+export const NOTHING_INSTALLED: InstallState = {
+    plugins: {},
+    hidden: [],
+    loading: null,
+    chosen: null,
+    wanted: {},
+};
 
 /** The auto-update switch a plugin added by URL starts with: that of the one it replaces, unless
  * that was an index install, which has none. */
