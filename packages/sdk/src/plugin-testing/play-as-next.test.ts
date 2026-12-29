@@ -94,6 +94,26 @@ describe('MISSIONS-72: a walkthrough of several stories', () => {
         });
     });
 
+    it('ends at a last step that is over only once its story is left', () => {
+        const never = { not: { variant: 'first' } };
+        const ending: Catalogue = {
+            ...base,
+            walkthrough: {
+                chapters: [
+                    {
+                        id: 'c',
+                        title: 'The cave',
+                        steps: [
+                            step('a', 'Go in', 'first'),
+                            { ...step('z', 'See it through', 'first'), done: never },
+                        ],
+                    },
+                ],
+            },
+        };
+        expect(playAsNext(ending, { variant: 'first' }).seen).toEqual(['a', 'z']);
+    });
+
     it('throws when every step waits for a story and none is given', () => {
         expect(() => playAsNext(stories)).toThrow(/give the story to play/);
     });

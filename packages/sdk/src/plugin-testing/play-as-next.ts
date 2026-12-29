@@ -171,7 +171,8 @@ export function playAsNext(
         if (!step.done) break;
     }
     guard(
-        !cat.walkthrough ||
+        seen.length > 0 ||
+            !cat.walkthrough ||
             walkthroughNow(cat.walkthrough, state, createEvaluationContext(cat, state)).chapters
                 .length > 0,
         'no step of the walkthrough is there: give the story to play',
