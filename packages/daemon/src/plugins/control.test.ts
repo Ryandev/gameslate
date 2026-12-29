@@ -33,6 +33,7 @@ import {
     pluginFolderProblem,
     type PcGameFolders,
 } from '../game-folders/game-folders.js';
+import { posixHost } from '../game-folders/folder-host.js';
 import { cantTellText } from '../game-folders/windows-known-folders.js';
 import {
     folderInputs,
@@ -912,8 +913,9 @@ describe("PluginControl while the system can't say where the player's own files 
         fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
         let problem: string | null = CANT_TELL;
         let asked = 0;
+        const host = { ...posixHost, buildFoldersProblem: () => problem };
         const c = control({
-            gameFolders: () => ({ ...pcFolders(), buildFoldersProblem: problem }),
+            gameFolders: () => ({ ...pcFolders(), host, buildFoldersProblem: problem }),
             refreshFolders: () => {
                 asked++;
                 problem = null;

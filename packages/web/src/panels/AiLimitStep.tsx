@@ -3,7 +3,7 @@
  * choose one. */
 import { useEffect, useRef, useState } from 'react';
 import { AI_KIND_INFO, limitExempt, type LlmSettings } from '../ai/ai-settings.js';
-import { dollarsForQuestions, tokensForQuestions } from '../ai/ai-models.js';
+import { dollarsForQuestions, tokensForQuestions, type AskedModel } from '../ai/ai-models.js';
 import {
     dollarsAs,
     estimateMix,
@@ -85,14 +85,14 @@ type LimitChoice = Preset | 'own';
 const QUESTIONS: Record<Preset, number> = { fifty: 50, twoHundred: 200 };
 const PRESETS: readonly Preset[] = ['fifty', 'twoHundred'];
 
-/** The preset a daily limit is, if it is one. */
-const presetOf = (tokensPerDay: number | undefined): Preset | undefined =>
-    PRESETS.find(p => tokensForQuestions(QUESTIONS[p]) === tokensPerDay);
+/** The preset a daily limit is, if it is one for the chosen model. */
+const presetOf = (s: AskedModel & Limits): Preset | undefined =>
+    PRESETS.find(p => tokensForQuestions(QUESTIONS[p], s) === s.tokensPerDay);
 
 /** The finished step's line: the limits as the player chose them. */
-export function limitSummary(s: Limits): { label: string; value: string } {
+export function limitSummary(s: AskedModel & Limits): { label: string; value: string } {
     const { tokensPerDay: day, tokensPerMonth: month } = s;
-    const preset = presetOf(day);
+    const preset = presetOf(s);
     const daily =
         preset !== undefined
             ? `About ${QUESTIONS[preset]} questions`
@@ -112,20 +112,22 @@ export function limitSummary(s: Limits): { label: string; value: string } {
 
 /** What so many questions cost at most, at the chosen model's price or, with Fast AI responses on,
  * the dearer of the two; none without every price. */
-function costOf(questions: number, prices: Prices): string | undefined {
+function costOf(questions: number, asked: AskedModel, prices: Prices): string | undefined {
     const { lookup, fast } = prices;
     if (lookup.kind !== 'price') return undefined;
     if (fast !== undefined && fast.lookup.kind !== 'price') return undefined;
     const dollars = Math.max(
-        dollarsForQuestions(questions, lookup.price),
-        fast?.lookup.kind === 'price' ? dollarsForQuestions(questions, fast.lookup.price) : 0,
+        dollarsForQuestions(questions, asked, lookup.price),
+        fast?.lookup.kind === 'price'
+            ? dollarsForQuestions(questions, { ...asked, model: fast.model }, fast.lookup.price)
+            : 0,
     );
     return dollars === 0 ? 'No charge' : dollarsAs('Up to about', dollars);
 }
 
-const optionsFor = (prices: Prices): ChoiceOption<LimitChoice>[] => [
+const optionsFor = (asked: AskedModel, prices: Prices): ChoiceOption<LimitChoice>[] => [
     ...PRESETS.map(p => {
-        const help = costOf(QUESTIONS[p], prices);
+        const help = costOf(QUESTIONS[p], asked, prices);
         return {
             value: p,
             label: `About ${QUESTIONS[p]} questions`,
@@ -155,7 +157,7 @@ export interface LimitFieldsProps extends Prices {
 /** The daily and monthly limit in tokens, each with its estimate in dollars. */
 function OwnLimits(props: LimitFieldsProps) {
     const { settings: s, required } = props;
-    const mix = estimateMix(props.usage);
+    const mix = estimateMix(props.usage, s);
     const field = (label: string, key: keyof Limits, period: LimitPeriod) => (
         <LimitField
             label={label}
@@ -220,13 +222,15 @@ export function LimitFields(props: LimitFieldsProps) {
      * preset an arrow key passed on the way to it, which nobody chose (SETTINGS-34) */
     const before = useRef<Limits>({ tokensPerDay, tokensPerMonth });
     const isSet = tokensPerDay !== undefined || tokensPerMonth !== undefined;
-    const chosen: LimitChoice | null = own
-        ? 'own'
-        : (presetOf(tokensPerDay) ?? (isSet ? 'own' : null));
+    const chosen: LimitChoice | null = own ? 'own' : (presetOf(s) ?? (isSet ? 'own' : null));
     const choose = (choice: LimitChoice, how: ChoiceMade) => {
         setOwn(choice === 'own');
         if (choice === 'own') onLimits(before.current, 'passed');
-        else onLimits({ tokensPerDay: tokensForQuestions(QUESTIONS[choice]), tokensPerMonth }, how);
+        else
+            onLimits(
+                { tokensPerDay: tokensForQuestions(QUESTIONS[choice], s), tokensPerMonth },
+                how,
+            );
     };
     return (
         <>
@@ -234,7 +238,7 @@ export function LimitFields(props: LimitFieldsProps) {
             <ChoiceRows
                 labelledBy={props.labelledBy}
                 look="settings"
-                options={optionsFor(props)}
+                options={optionsFor(s, props)}
                 value={chosen}
                 onChange={choose}
                 onKeep={chosen === 'own' ? undefined : props.onKeep}

@@ -1,5 +1,7 @@
 import { findTablePrice, type ModelPrice } from './ai-prices.js';
 import { AI_KIND_INFO, limitExempt, type LlmSettings } from './ai-settings.js';
+import { questionTokens, type AskedModel } from './ai-models.js';
+import { thinkingTokens } from './ai-thinking.js';
 import { dayKey, type LimitPeriod, type UsageRecord } from './llm-usage.js';
 
 /*
@@ -14,7 +16,6 @@ export const MIN_MIX_REPLIES = 10;
  * the tokens are input; the words below say this assumption wherever it is used. */
 const ASSUMED_INPUT_SHARE = 0.9;
 const ASSUMED_WORDS = "assuming 9 in 10 tokens are input, as GameSlate's chats mostly are";
-
 const PER_MILLION = 1_000_000;
 const SMALLEST_DOLLARS = 0.01;
 
@@ -24,11 +25,23 @@ export interface EstimateMix {
     words: string;
 }
 
+/** For a model that always thinks (SETTINGS-850): a question's own share, in the same tenths. */
+function thinkingMix(s: AskedModel): EstimateMix {
+    const { input, output } = questionTokens(s);
+    const tenths = Math.round((10 * input) / (input + output));
+    return {
+        inputShare: tenths / 10,
+        words: `assuming ${tenths} in 10 tokens are input, as this model thinks before it answers and that is charged as output`,
+    };
+}
+
 /** The input share to estimate with: this device's own once it has enough replies. */
-export function estimateMix(rec: UsageRecord): EstimateMix {
+export function estimateMix(rec: UsageRecord, s: AskedModel): EstimateMix {
     const total = rec.mixInputTokens + rec.mixOutputTokens;
     if (rec.mixReplies < MIN_MIX_REPLIES || total === 0) {
-        return { inputShare: ASSUMED_INPUT_SHARE, words: ASSUMED_WORDS };
+        return thinkingTokens(s.kind, s.model) === 0
+            ? { inputShare: ASSUMED_INPUT_SHARE, words: ASSUMED_WORDS }
+            : thinkingMix(s);
     }
     const inputShare = rec.mixInputTokens / total;
     return {

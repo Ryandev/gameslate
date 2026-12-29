@@ -99,12 +99,11 @@ describe('STEAMENTRY-14: Enter on a real row, a page whose body is still loading
         vi.unstubAllGlobals();
     });
 
-    it('never puts the focus on the crumb "Settings": the first control of the body takes it once it is there', async () => {
+    it('a body with nothing to press yet has the way back in focus, and the first control takes it when it comes', async () => {
         const r = settings();
         keys();
         const row = r.container.querySelector<HTMLElement>('[data-page="storage"]');
         row?.focus();
-        /* Enter on the row: the key, then the click a browser makes for it */
         act(
             () =>
                 void row?.dispatchEvent(
@@ -112,17 +111,18 @@ describe('STEAMENTRY-14: Enter on a real row, a page whose body is still loading
                 ),
         );
         act(() => row?.click());
+        /* STEAMENTRY-18: something is in focus while it loads: the page's way back */
         const crumb = r.container.querySelector('.settings-crumbs a');
         expect(crumb).not.toBeNull();
-        expect(document.activeElement).not.toBe(crumb);
-        expect(document.activeElement?.closest('.settings-crumbs')).toBeNull();
+        expect(document.activeElement).toBe(crumb);
         await act(async () => {
             release?.();
             await new Promise(done => setTimeout(done, 0));
         });
         const body = r.container.querySelector('.settings-card-body');
-        expect(body?.querySelector('button, a[href], input, summary')).not.toBeNull();
-        expect(document.activeElement).toBe(body?.querySelector('button, a[href], input, summary'));
+        const first = body?.querySelector('button, a[href], input, summary');
+        expect(first).not.toBeNull();
+        expect(document.activeElement).toBe(first);
     });
 });
 
@@ -341,6 +341,23 @@ describe('STEAMENTRY-17: a held Enter presses nothing the page has just put in f
         expect(enter(first as Element, false).defaultPrevented).toBe(false);
     });
 
+    it('on a page that opens on a choice row: the repeats pick nothing, the first press does', () => {
+        const onChangeLlmSettings = vi.fn();
+        const r = render(
+            <SettingsPage {...settingsProps()} onChangeLlmSettings={onChangeLlmSettings} />,
+        );
+        document.body.append(r.container);
+        keys();
+        r.click(r.container.querySelector<HTMLElement>('[data-page="ai"]') ?? undefined);
+        const row = document.activeElement;
+        guardNotNull(row, 'nothing is in focus');
+        expect(row.matches('.choice-row input[type="radio"]')).toBe(true);
+        for (let i = 0; i < 3; i++) enter(row, true);
+        expect(onChangeLlmSettings).not.toHaveBeenCalled();
+        enter(row, false);
+        expect(onChangeLlmSettings).toHaveBeenCalledOnce();
+    });
+
     it('on a code just made: the repeats do not press Done', () => {
         const api = pairingApi({
             code: {
@@ -395,5 +412,67 @@ describe('STEAMENTRY-17: a held Enter presses nothing the page has just put in f
         document.body.append(outside);
         settings();
         expect(enter(outside, true).defaultPrevented).toBe(false);
+    });
+});
+
+describe('STEAMENTRY-18: a page inside a page has its first control in focus too', () => {
+    const game = {
+        gameId: 'oot',
+        title: 'Ocarina of Time',
+        plugin: { id: 'soh', name: 'Ship of Harkinian' },
+        status: 'allowed',
+        problem: null,
+        filesAgain: false,
+        switches: {
+            read: { on: true, usable: true },
+            live: { on: true, usable: true },
+            folders: [],
+        },
+    };
+    beforeEach(() => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string) =>
+                Promise.resolve(
+                    String(url).startsWith('/api/permissions')
+                        ? new Response(JSON.stringify({ problem: null, games: [game] }))
+                        : new Response('{}', { status: 404 }),
+                ),
+            ),
+        );
+    });
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        window.location.hash = '';
+    });
+    const settle = () =>
+        act(async () => {
+            await new Promise(done => setTimeout(done, 10));
+        });
+
+    it("from the Permissions list, by a key, a game's own page takes the focus on its first control", async () => {
+        window.location.hash = '#settings/permissions';
+        const r = settings();
+        keys();
+        await settle();
+        const go = [...r.container.querySelectorAll<HTMLElement>('a.settings-row')].find(a =>
+            a.textContent?.includes('Ocarina of Time'),
+        );
+        go?.focus();
+        act(() => go?.click());
+        await settle();
+        expect(window.location.hash).toBe('#settings/permissions/oot');
+        const body = r.container.querySelector('.settings-card-body');
+        expect(body?.contains(document.activeElement)).toBe(true);
+    });
+
+    it("a game's page opened by its address, in the Steam entry, has it too", async () => {
+        window.history.replaceState(null, '', '/?steam');
+        window.location.hash = '#settings/permissions/oot';
+        const r = settings();
+        await settle();
+        const body = r.container.querySelector('.settings-card-body');
+        expect(body?.contains(document.activeElement)).toBe(true);
+        window.history.replaceState(null, '', '/');
     });
 });

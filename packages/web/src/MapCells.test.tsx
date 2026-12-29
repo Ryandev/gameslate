@@ -233,3 +233,66 @@ describe('MAP-27: a rendered picture shows only the cells the level allows', () 
         expect(container.innerHTML).toBe('');
     });
 });
+
+/* MAP-590: a picture of another shape than the outline says where each cell of it is */
+describe('MAP-590: a picture is cut to the area its drawing gives a cell', () => {
+    const plan = parseVectorFloorplan(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">' +
+            '<g fill="#13263e"><path data-cell="hall" d="M0 0L1 0L1 1Z"/>' +
+            '<path data-cell="tower" d="M5 5L6 5L6 6Z"/><path data-cell="well" d="M8 8L9 8L9 9Z"/></g>' +
+            '<g data-cell-areas="" fill="none" stroke="none">' +
+            '<path data-cell="hall" d="M0 0L2 0L2 2Z"/><path data-cell="tower" d="M5 5L7 5L7 7Z"/>' +
+            '<path data-cell="nook" d="M3 3L4 3L4 4Z"/><path data-cell="n1_1" d="M5 5L9 5L9 9Z"/></g></svg>',
+    );
+    const layer = {
+        id: 'castle',
+        name: 'Castle',
+        exploredWhen: { hall: { flag: 'hall' }, tower: { flag: 'tower' }, well: { flag: 'well' } },
+        secretWhen: { nook: { flag: 'nook' } },
+    } as unknown as MapLayer;
+    const drawn = (flags: Record<string, boolean>, level: SpoilerLevel = 'left') => {
+        const { container } = render(
+            <BaseMap
+                kind="rendered-cells"
+                view={{ layer, vbW: 10, vbH: 10, angles: { yawDeg: 0, pitchDeg: 90 } }}
+                gameId="game"
+                assetRev=""
+                imageExt="webp"
+                tilted={false}
+                renderedUrl="/local-assets/game/maps/castle.webp"
+                rawSvgUrl="maps/castle.svg"
+                plan={plan}
+                cellView={cellViewFor(layer, state({ flags }), level)}
+                onCenterYLoaded={() => {}}
+            />,
+        );
+        const real = container.querySelector('.map-ground > svg');
+        const at = (within: string) =>
+            [...(real?.querySelectorAll<SVGElement>(`${within} [data-cell]`) ?? [])].map(
+                e => `${e.getAttribute('data-cell') ?? ''} ${e.getAttribute('d') ?? ''}`,
+            );
+        const fog = real?.querySelector<SVGElement>('g.map-unexplored [data-cell="tower"]');
+        return { cut: at('clipPath'), fog: at('g.map-unexplored'), ink: fog?.style.fill };
+    };
+
+    it('MAP-590: the picture and the fog take the area, not what the plan draws', () => {
+        const d = drawn({ hall: true, tower: false, well: true, nook: false });
+        expect(d.cut).toEqual(['well M8 8L9 8L9 9Z', 'hall M0 0L2 0L2 2Z']);
+        expect(d.fog).toEqual(['tower M5 5L7 5L7 7Z']);
+        expect(d.ink).toBe('var(--plan-line-muted)');
+        const found = drawn({ hall: true, tower: false, well: false, nook: false }, 'found');
+        expect(found).toMatchObject({ cut: ['hall M0 0L2 0L2 2Z'], fog: [] });
+    });
+
+    it('MAP-590: a secret with an area and no shape is nothing until it opens, then its picture', () => {
+        const shut = drawn({ hall: true, tower: true, well: true, nook: false });
+        expect([...shut.cut, ...shut.fog].join()).not.toContain('nook');
+        const open = drawn({ hall: true, tower: true, well: true, nook: true });
+        expect(open.cut).toContain('nook M3 3L4 3L4 4Z');
+    });
+
+    it('MAP-590: an area of a cell the layer says nothing of (a list’s, MAP-29) uncovers no picture', () => {
+        const d = drawn({ hall: true, tower: false, well: false, nook: false });
+        expect([...d.cut, ...d.fog].join()).not.toContain('n1_1');
+    });
+});

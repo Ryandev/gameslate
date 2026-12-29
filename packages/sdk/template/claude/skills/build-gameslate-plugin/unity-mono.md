@@ -77,6 +77,14 @@ memory without checking its shape first. Walking a chain, count steps, not names
 - **Open the app early.** 440 passing tests missed the absent `registry/games/<id>/manifest.json` (no map at
   all), lines too thick for a phone, and pins that gave hidden places away
   (all from Hollow Knight, 2026-12-28 and 29; not released, and only its first room read in the game).
+- **Object names aren't unique.** Hollow Knight calls a hundred pickups "Shiny Item": key each by its room, its parent and
+  its name, and test the whole table against the files.
+- **A thing's record is made when its room is first left,** so no record means unknown in a room been in, and
+  still there in one never entered. Only things the game brings later need a record to be drawn.
+- **Find how the game itself hides a nook.** Hollow Knight saves the cover it lifts: a pin under a cover waits for that
+  record, and needs no list of secrets.
+- **Prove pickups against the save's own counts, over every shared save,** and explain each shortfall by a named shop or
+  person. Then list what no save has taken: that part isn't proved.
 - **A copied save puts the player beside almost anything:** Hollow Knight's dream gate, written into the copy, set
   them down in the room to test. On a bench the first key only stands them up. Never the owner's save (2026-12-29).
 - **A second system's version of a game you already read:** first compare the two, before any run. Disassemble both

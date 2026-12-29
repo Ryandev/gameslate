@@ -26,6 +26,7 @@ import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folde
 import { RunningFolders } from '../game-folders/running-folders.js';
 import { BuildQuestion } from '../plugins/build-question.js';
 import { assetJobFor, PluginControl } from '../plugins/control.js';
+import { listingThread } from '../plugins/listing-thread.js';
 import { coalescedAssetsUpdated } from '../plugins/assets-announcer.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { fileGrantsForgettingFolders } from '../plugins/found-folders.js';
@@ -212,36 +213,31 @@ function pluginControl(
         'onLiveSources' | 'onAssetsUpdated' | 'currentLocation' | 'install' | 'reading'
     >,
 ): PluginControl {
-    const running = new RunningFolders(
-        paths.configDir,
-        line => console.error(line),
-        pid => {
-            const processes = processesOf(currentOs());
-            return {
-                exePath: () => processes.exePath(pid),
-                environment: () => processes.environment(pid),
-            };
-        },
-    );
+    const log = (line: string) => console.error(line);
+    const entryFile = fileURLToPath(import.meta.url);
+    const running = new RunningFolders(paths.configDir, log, pid => {
+        const processes = processesOf(currentOs());
+        return {
+            exePath: () => processes.exePath(pid),
+            environment: () => processes.environment(pid),
+        };
+    });
     return new PluginControl({
         loaded: plugins,
-        buildQuestion: new BuildQuestion(paths.configDir, line => console.error(line)),
-        blocks: new ReadingBlocks(paths.configDir, line => console.error(line)),
-        fileGrants: new FileGrants(paths.configDir, line => console.error(line)),
+        buildQuestion: new BuildQuestion(paths.configDir, log),
+        blocks: new ReadingBlocks(paths.configDir, log),
+        fileGrants: new FileGrants(paths.configDir, log),
         coreVersion: CORE_VERSION,
-        entryFile: fileURLToPath(import.meta.url),
+        entryFile,
         consent,
         /* with no desk the control reads the answers file itself (SETTINGS-290, 296) */
-        consents:
-            consent === undefined
-                ? new ReadingConsents(paths.configDir, line => console.error(line))
-                : undefined,
+        consents: consent === undefined ? new ReadingConsents(paths.configDir, log) : undefined,
         localAssetsDir: paths.localAssetsDir,
         downloads: downloadCache(paths),
-        log: line => console.error(line),
-        gameFolders: () =>
-            gameFolderRoots(os.homedir(), line => console.error(line), undefined, running),
+        log,
+        gameFolders: () => gameFolderRoots(os.homedir(), log, undefined, running),
         runningFolders: running,
+        listingDisk: listingThread({ entryFile, home: os.homedir(), running, log }),
         refreshFolders: () => refreshKnownFolders(),
         ...hooks,
     });

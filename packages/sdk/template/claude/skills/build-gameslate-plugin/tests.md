@@ -355,3 +355,15 @@ Read before you write the plugin's tests.
   phrases ("charged beam", "white door") with the item each takes, held against every place, found eight that listed too little.
 - **Every step of the walkthrough has a place on the Map or a reason written in a test's list.** Late in Metroid Prime, Next
   said "Find the way down" and nothing on the Map showed where.
+- **A rule that removes marks needs a test listing what it removed,** each with why: Legend of Mana lost four real doors
+  to a rule whose test only looked at what was left (gameslate-ps1 LOM-27, 2026-12-29).
+- **`describe.runIf(false)` still runs its body.** Open a disc or a run inside the tests, or CI fails where there is none (2026-12-29).
+- **What was read off a run's screen by eye goes in a file beside its snapshot,** and the test holds the state to it. Let it say which steps
+  the picture shows done and still to do, so one run proves a step ticks (Resident Evil 2, 2026-12-29).
+- **One evaluation context per state:** it keeps its answers, so a shared one gave every later state the first one's (2026-12-29).
+- **A speedrunner's practice save skips flags no player skips:** use it to hold counts and order, never to say a step can't
+  be missed (2026-12-29).
+- **Run the overlap tool after each file of text, not at the end:** 48 shared runs in one go took a second pass (2026-12-29).
+- **Search every source for a tip's facts before calling it held by one:** two of ours said one only because the key words differed.
+- **A Windows build id is the raw bytes, not the GUID as printed:** its first three fields are the other way round.
+  Read it with the core's own parser on the real exe; a test that only strips the dashes proves nothing (Twilight Princess, 2026-12-29).

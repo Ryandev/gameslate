@@ -1846,3 +1846,22 @@ map, MAP-518), never from a game's name.
   for again at MAP-585's pace and drawn when they come; a drawing that isn't there (404) is not. A
   painted picture that failed is said as MAP-586's is, and a floor that hides rooms and has no
   drawing to cut by says "This map couldn't be loaded from the PC." instead of standing empty.
+
+### A picture of another shape than the outline (Hollow Knight's own map drawings)
+
+A game's own drawing of its rooms isn't the shape of the rooms' real ground, so a picture cut to the
+outline would lose its lines, and in places it lies apart from where the player stands.
+
+- **MAP-590** Where a drawing has a `cellAreas` area for a cell its layer names a condition for
+  (`exploredWhen`, `secretWhen`, `drawnWhen`), the picture and its fog (MAP-27) are cut to that area and
+  not to the shapes the Outline draws of the cell. A cell with no area is cut as before. An area of a
+  cell the layer names no condition for cuts nothing and uncovers nothing: it is there for a list's
+  marks (MAP-29), as Castlevania: Symphony of the Night's are, whose Map doesn't change.
+- **MAP-591** A map layer may say it opens in Outline (`opensAs: 'outline'`). With a picture, it opens there
+  whatever mode was picked on other maps, and the switch still offers every mode it has. A layer that says
+  nothing opens as before (MAP-212). _(the maintainer, 2026-12-29, of Hollow Knight: the game's own drawings
+  first, except in Dirtmouth and Howling Cliffs, with Render still there to switch to)_
+- **MAP-592** The pick on maps that open in Outline is kept apart from the general one, by the bottom button
+  and Map Options alike: none until the player picks there, then it holds on every such map and
+  after a reload. Neither pick changes the other.
+- **MAP-593** `opensAs` takes `outline` alone; the registry refuses any other value.

@@ -258,3 +258,12 @@ Read before you decide from a save bit, a spawn mark or a freed object that some
   map too, and test every pin whose flag another shares (SOTN-57, 2026-12-24).
 - **Read each yes or no field in a brand-new save before it ticks anything:** one that is already set there
   ticks a thing the player has never seen (Hollow Knight, 2026-12-29).
+- **Look for the game's own register before mapping flags by hand** (Twilight Princess, 2026-12-29). A fortune teller, a
+  map seller or a 100% screen needs one bit a thing: its 45 Pieces of Heart, thought to be kept only as a count,
+  have six bytes of their own. Where there is none, what stops a thing coming back is a bit too: a Poe's switch.
+- **Hold rows against a count the save keeps itself, over every save you have,** and look into each that differs.
+  Counting switches found one Poe that gives no soul, and two saves with a soul more than the Poes beaten.
+- **A stage's rooms walked in are saved bits:** they prove a story step that raises no flag. An item the game hands on
+  keeps its "got it" bit after the item is gone, so a step rests on the bit and Items on the slot.
+- **Item numbers over 0x7f may be another table's bits less 0x80,** and one stage file may be several holes, told
+  apart by layer: two chests at one spot there were two things.

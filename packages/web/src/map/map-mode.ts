@@ -1,3 +1,4 @@
+import type { MapLayer } from '@gameslate/sdk';
 import type { PlanKind } from './plan-lines.js';
 
 /*
@@ -46,6 +47,26 @@ export const withMapMode = <T extends object>(
     mapMode,
     preferRenderedMaps: mapMode !== 'outline',
 });
+
+/** What the player picked, of all the ways a map can open: a pick on a map that opens in Outline
+ * (its layer's `opensAs`) is its own, so that neither changes the other (MAP-592). */
+export interface MapModePicks {
+    mapMode?: MapMode;
+    outlineFirstMode?: MapMode;
+}
+type OpensAs = MapLayer['opensAs'];
+
+/** The mode picked for a map that opens this way: Outline where it says so and nothing was picked (MAP-591). */
+export const modePicked = (picks: MapModePicks, opensAs: OpensAs): MapMode | undefined =>
+    opensAs === 'outline' ? (picks.outlineFirstMode ?? 'outline') : picks.mapMode;
+
+/** The options with this mode picked on a map that opens this way (MAP-592). */
+export const withModePicked = <T extends MapModePicks>(
+    options: T,
+    mode: MapMode,
+    opensAs: OpensAs,
+): T =>
+    opensAs === 'outline' ? { ...options, outlineFirstMode: mode } : withMapMode(options, mode);
 
 /**
  * Whether Hybrid's lines are drawn: in Hybrid, and flat. Tilted or turned they can't follow the

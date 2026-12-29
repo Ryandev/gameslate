@@ -133,6 +133,16 @@ interface Found {
     candidates: Candidate[];
 }
 
+/** What another thread needs to answer for the same folders (`RunningFolders.seed`). */
+export interface RunningFoldersSeed {
+    configDir: string;
+    salt: string;
+    found: Array<[string, Found]>;
+    /** the record as it was read for the seed: a folder agreed to and forgotten while the other
+     * thread looks must not be in what it finds */
+    record: Read;
+}
+
 /* the candidate and the folder judged are one place, as the rule spells it (a link swapped in since
  * the check leads elsewhere) */
 const sameFolder = (judged: string, candidate: string, pc: PcGameFolders): boolean =>
@@ -146,10 +156,12 @@ export const declaredPatterns = (game: Game): string[] => [
 export class RunningFolders {
     private readonly file: string;
     private logged: string | null = null;
-    /* new for each run of the daemon: an alias is for the page open now, never a name to keep */
-    private readonly salt = crypto.randomUUID();
     private readonly loggedRefusals = new Set<string>();
     private readonly found = new Map<string, Found>();
+    /* the record as `onOneRead` read it, while its work runs */
+    private held: Read | null = null;
+    /* the record another thread's copy was given: it never reads the file */
+    private given: Read | null = null;
     /* counts each time what was found for a game is set or dropped (stamp()) */
     private foundChanges = 0;
     /* the notes last logged for each game: asked again at every refresh, said when they change */
@@ -160,6 +172,8 @@ export class RunningFolders {
         private readonly log: (line: string) => void,
         /** the process's own file and environment, from the OS layer */
         private readonly view: (pid: number) => ProgramView,
+        /* new for each run of the daemon: an alias is for the page open now, never a name to keep */
+        private readonly salt: string = crypto.randomUUID(),
     ) {
         this.file = path.join(configDir, FILE);
     }
@@ -170,6 +184,8 @@ export class RunningFolders {
     }
 
     private read(): Read {
+        const known = this.held ?? this.given;
+        if (known) return known;
         const loaded = load(this.file);
         if (loaded.kind === 'ok') {
             this.logged = null;
@@ -179,6 +195,39 @@ export class RunningFolders {
         if (line !== this.logged) this.log(line);
         this.logged = line;
         return loaded;
+    }
+
+    /** `work` with one read of the record for everything it asks: a list asks for every game and
+     * folder (365 reads an answer, 2026-12-29). Only for work that reads, and in one go. */
+    onOneRead<T>(work: () => T): T {
+        this.held = this.read();
+        try {
+            return work();
+        } finally {
+            this.held = null;
+        }
+    }
+
+    /** What the PC found games running from and the record of now, for a thread that looks at their
+     * folders (plugins/listing-thread.ts): names and offers come out the same. */
+    seed(): RunningFoldersSeed {
+        return {
+            configDir: this.configDir,
+            salt: this.salt,
+            found: [...this.found],
+            record: this.read(),
+        };
+    }
+
+    /** The record `seed` came from as it was then, naming folders alike. */
+    static from(seed: RunningFoldersSeed, log: (line: string) => void): RunningFolders {
+        const nothingRuns = () => {
+            throw new Error('this record looks at no program');
+        };
+        const running = new RunningFolders(seed.configDir, log, nothingRuns, seed.salt);
+        running.given = seed.record;
+        for (const [gameId, found] of seed.found) running.found.set(gameId, found);
+        return running;
     }
 
     /** The record as it is now with how often what was found changed: the same text, the same

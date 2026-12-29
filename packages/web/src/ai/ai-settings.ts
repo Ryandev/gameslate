@@ -75,7 +75,7 @@ export const AI_KIND_INFO: Record<AiKind, AiKindInfo> = {
         keyLabel: 'API key',
         editableAddress: false,
         defaultAddress: () => ANTHROPIC_ADDRESS,
-        defaultModel: 'claude-sonnet-5-5',
+        defaultModel: 'claude-sonnet-5-6',
         fastModel: ANTHROPIC_FAST_MODEL,
         usage: 'device',
         prices: 'table',

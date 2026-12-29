@@ -543,3 +543,14 @@ and a common word that is also an item's name ("Cucco") holds back whoever has i
 - **A boss's pin has a plain label ("Boss"), and the name goes in `holds` with `holdsRevealWhen`.** A goal's copy of a
   pin carries no `collectedBy`, `context` or `holds`, or one beating ticks two (2026-12-27).
 - **A step held by a key goes back when the game takes the key:** pair the key with the mark its use sets, and have the test's walk drop each key as it is used (Silent Hill, 2026-12-29).
+- **Several stories in one walkthrough** (Resident Evil 2, 2026-12-29): a shared step is one step, another story's counts as done through
+  `{ variant }`, and each chapter's last step is shared by every story in it, or Next takes the chapter for finished. What a story can go on
+  without goes in `optional` chapters: a skipped step in a main one holds Next there.
+- **Compare a mark with its script by the item as well as the number:** games use one number for different things in different stories.
+- **A guide may tie a prize to a place the game doesn't** (Twilight Princess, 2026-12-29): both ours gave each howling
+  stone its own skill, but the code teaches the next of one list, whichever is met. Read who gives it before a row says where.
+- **Rows that name places are for the original game only:** give them `when` the original, and in any other a row that
+  ticks without a place. The app holds a walkthrough back in a shuffled game, not a list's `where` or a side quest.
+- **The app heads a list by `locationId`'s own name, over `locationName`,** and a row with neither by its own name.
+  A thing in a nameless hole goes under the place above it, without the hole's pin; a list with no places needs one heading.
+- **The first actor of a name in a room may stand there for a film:** name its layer, and look at the spot.

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { withModePicked } from '../map/map-mode.js';
 import {
     activePanelFromSaved,
     chatOptionsFromSaved,
@@ -46,6 +47,18 @@ describe('saved preferences', () => {
             expect(options.preferRenderedMaps).toBe(mode !== 'outline');
         },
     );
+
+    it('MAP-592: a pick on a map that opens in Outline is there after a reload, and none is none', () => {
+        const picked = withModePicked(
+            mapOptionsFromSaved({ mapMode: 'hybrid' }),
+            'render',
+            'outline',
+        );
+        const reloaded = mapOptionsFromSaved(JSON.parse(JSON.stringify(picked)));
+        expect(reloaded).toMatchObject({ mapMode: 'hybrid', outlineFirstMode: 'render' });
+        for (const saved of [{}, { mapMode: 'render' }, { outlineFirstMode: 'sepia' }])
+            expect(mapOptionsFromSaved(saved)).not.toHaveProperty('outlineFirstMode');
+    });
 
     it('MAP-316: "Ways to other floors" starts on, and a saved choice is kept', () => {
         expect(mapOptionsFromSaved({}).showFloorExits).toBe(true);
