@@ -1,9 +1,9 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { z } from 'zod';
 import { deviceName } from './names.js';
 import { guard } from '@gameslate/sdk';
+import { readPairingFile, type DeviceRecord, type PrimaryRecord } from './pairing-file.js';
 import { codeMsLeft, type Pending } from './pending-code.js';
 import { makeShortDigits, showShortCode, typedDigits } from './short-code.js';
 
@@ -46,38 +46,6 @@ const tokenPattern = (bytes: number) =>
 const CODE_PATTERN = tokenPattern(CODE_BYTES);
 const SECRET_PATTERN = tokenPattern(SECRET_BYTES);
 
-const DeviceRecordSchema = z
-    .object({
-        id: z.string().regex(/^[0-9a-f]{16}$/),
-        secretHash: z.string().regex(/^[0-9a-f]{64}$/),
-        name: z.string().max(64),
-        pairedAt: z.number(),
-        lastSeen: z.number(),
-    })
-    .strict();
-type DeviceRecord = z.infer<typeof DeviceRecordSchema>;
-
-const PrimarySchema = z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('pc'), claimedAt: z.number() }).strict(),
-    z
-        .object({
-            kind: z.literal('device'),
-            id: z.string().regex(/^[0-9a-f]{16}$/),
-            claimedAt: z.number(),
-        })
-        .strict(),
-]);
-type PrimaryRecord = z.infer<typeof PrimarySchema>;
-
-const PairingFileSchema = z
-    .object({
-        devices: z.array(DeviceRecordSchema),
-        primary: PrimarySchema.optional(),
-        /* the one-time reset of a GameSlate paired before the primary device is done (PAIRING-66) */
-        migrated: z.literal(true).optional(),
-    })
-    .strict();
-
 /** Who the primary device is (PAIRING-59, 64): none yet, the PC's own page, or a paired device. */
 export type Main = { kind: 'none' } | { kind: 'pc' } | { kind: 'device'; id: string };
 
@@ -92,7 +60,11 @@ export type ClaimOutcome =
 /** A paired device as the PC's own page lists it: never its secret or hash. */
 export interface PairedDevice {
     id: string;
+    /** the PC's own guess from the browser */
     name: string;
+    /** the name typed for it, when one was: for the pages and the terminal PAIRING-140 names, and
+     * no log */
+    givenName?: string;
     /** wall-clock ms */
     lastSeen: number;
     /** whether it is the primary device (PAIRING-59) */
@@ -333,6 +305,23 @@ export class PairingStore {
             .sort((a, b) => b.lastSeen - a.lastSeen);
     }
 
+    /** Gives a device its typed name, already read by the rule (PAIRING-138), or takes it away
+     * (null). Whether there is a device by that id. A file that can't be written throws and
+     * changes nothing. */
+    rename(id: string, givenName: string | null): boolean {
+        const device = this.devicesById.get(id);
+        if (device === undefined) return false;
+        const before = device.givenName;
+        device.givenName = givenName ?? undefined;
+        try {
+            this.save();
+        } catch (e) {
+            device.givenName = before;
+            throw e;
+        }
+        return true;
+    }
+
     /** Remove: the device's secret is forgotten at once (PAIRING-14). Whether there was one. The
      * primary device isn't removed here: callers check `isMain` first (PAIRING-60). */
     remove(id: string): boolean {
@@ -476,6 +465,7 @@ export class PairingStore {
                 id: d.id,
                 secretHash: d.secretHash,
                 name: d.name,
+                ...givenNameOf(d),
                 pairedAt: d.pairedAt,
                 lastSeen: d.lastSeen,
             });
@@ -498,47 +488,14 @@ export class PairingStore {
     }
 }
 
+/* absent, not undefined, where no name was typed */
+const givenNameOf = (d: Pick<DeviceRecord, 'givenName'>) =>
+    d.givenName === undefined ? {} : { givenName: d.givenName };
+
 const listed = (d: DeviceRecord, main: boolean): PairedDevice => ({
     id: d.id,
     name: d.name,
+    ...givenNameOf(d),
     lastSeen: d.lastSeen,
     main,
 });
-
-/* No file is no device paired yet. One that can't be read is never taken as none: that would
- * unpair every device silently, so it stops the start and says what to do. */
-function readPairingFile(file: string): {
-    devices: DeviceRecord[];
-    primary?: PrimaryRecord;
-    migrated: boolean;
-} {
-    let text: string;
-    try {
-        text = fs.readFileSync(file, 'utf8');
-    } catch (e) {
-        if (e instanceof Error && 'code' in e && e.code === 'ENOENT')
-            return { devices: [], migrated: true };
-        throw e;
-    }
-    let json: unknown;
-    try {
-        json = JSON.parse(text);
-    } catch {
-        /* Recovered: unparseable text becomes undefined, which fails the schema check below and
-         * throws the can't-be-read error */
-        json = undefined;
-    }
-    const parsed = PairingFileSchema.safeParse(json);
-    guard(
-        parsed.success,
-        `GameSlate's paired devices (${file}) can't be read. Remove the file to unpair every device, then pair them again.`,
-    );
-    const { primary, devices } = parsed.data;
-    /* a primary device with no record is a file edited by hand: never taken as "none", which would
-     * hand GameSlate to the next device that loads it */
-    guard(
-        primary?.kind !== 'device' || devices.some(d => d.id === primary.id),
-        `GameSlate's paired devices (${file}) name a primary device that isn't listed. Remove the file to start fresh, then pair them again.`,
-    );
-    return { ...parsed.data, migrated: parsed.data.migrated === true || primary !== undefined };
-}

@@ -1,11 +1,15 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PairingView } from '@gameslate/sdk';
-import type { MakeMainResult } from '../hooks/usePairing.js';
+import {
+    managesDevices,
+    type MakeMainResult,
+    type ManagingView,
+    type PairingApi,
+} from '../hooks/usePairing.js';
 import { pairingApi } from '../testing/pairing.js';
 import { render } from '../testing/render.js';
 import { OFFER_ARMS_MS } from './MakeMainDialog.js';
-import { PairingSection } from './PairingSection.js';
+import { DeviceList } from './DeviceList.js';
 
 /* PAIRING-79: Make primary on the PC's own Devices list. */
 
@@ -16,7 +20,7 @@ const device = (id: string, over: { main?: boolean; seen?: number } = {}) => ({
     connected: false,
     main: over.main ?? false,
 });
-const VIEW: PairingView = {
+const VIEW: ManagingView = {
     asker: 'pc',
     devices: [
         device('a-old', { main: true }),
@@ -24,6 +28,15 @@ const VIEW: PairingView = {
     ],
     pending: [],
     main: 'device',
+};
+const viewOf = (api: PairingApi): ManagingView => {
+    if (!managesDevices(api.view)) throw new Error('not a page that manages devices');
+    return api.view;
+};
+/** Opens every device's row: its buttons are under it (SETTINGS-844). */
+const openRows = (r: ReturnType<typeof render>) => {
+    for (const row of r.container.querySelectorAll<HTMLButtonElement>('button.device-row'))
+        r.click(row);
 };
 const flat = (t: string) => t.replace(/\s+/g, ' ');
 const dialog = (r: ReturnType<typeof render>) =>
@@ -52,8 +65,9 @@ const OLD_MAIN = { id: 'a-old', name: 'iPad · Safari' };
 async function toTheOffer(
     api = pairingApi({ view: VIEW, makeMain: vi.fn(() => Promise.resolve(movedFrom(OLD_MAIN))) }),
 ) {
-    const r = render(<PairingSection api={api} />);
+    const r = render(<DeviceList view={viewOf(api)} api={api} />);
     document.body.append(r.container);
+    openRows(r);
     r.click(r.button('Make primary'));
     await press('Make primary');
     return { api, r };
@@ -61,26 +75,30 @@ async function toTheOffer(
 
 describe('Make primary (PAIRING-79)', () => {
     it('PAIRING-79: every device but the primary one has Make primary, and the primary device has none', () => {
-        const r = render(<PairingSection api={pairingApi({ view: VIEW })} />);
-        const rows = [...r.container.querySelectorAll('[aria-label="Devices"] li')];
+        const r = render(<DeviceList view={VIEW} api={pairingApi({ view: VIEW })} />);
+        openRows(r);
+        const rows = [...r.container.querySelectorAll('[aria-labelledby="your-devices"] > li')];
         expect(rows.map(row => row.textContent?.includes('Make primary'))).toEqual([false, true]);
     });
 
     it("PAIRING-79: the primary device's own page, which isn't the PC's, offers no Make primary", () => {
-        const view: PairingView = {
+        const view: ManagingView = {
             asker: 'primary',
             name: 'iPad · Safari',
             devices: VIEW.asker === 'pc' ? VIEW.devices : [],
             pending: [],
         };
-        const r = render(<PairingSection api={pairingApi({ view })} />);
+        const r = render(<DeviceList view={view} api={pairingApi({ view })} />);
+        openRows(r);
+        expect(r.text()).toContain('Rename');
         expect(r.text()).not.toContain('Make primary');
     });
 
     it('PAIRING-79: asks first in a Settings popup, naming the device, when it was last seen and that the old one stays paired, with Cancel the focus', () => {
         const api = pairingApi({ view: VIEW });
-        const r = render(<PairingSection api={api} />);
+        const r = render(<DeviceList view={viewOf(api)} api={api} />);
         document.body.append(r.container);
+        openRows(r);
         r.click(r.button('Make primary'));
         const text = flat(dialog(r)?.textContent ?? '');
         /* both devices are named alike, so the second is numbered (SETTINGS-741) */
@@ -104,8 +122,9 @@ describe('Make primary (PAIRING-79)', () => {
 
     it('PAIRING-79: Cancel sends nothing and closes the question', () => {
         const api = pairingApi({ view: VIEW });
-        const r = render(<PairingSection api={api} />);
+        const r = render(<DeviceList view={viewOf(api)} api={api} />);
         document.body.append(r.container);
+        openRows(r);
         r.click(r.button('Make primary'));
         r.click(r.button('Cancel'));
         expect(api.makeMain).not.toHaveBeenCalled();
@@ -115,8 +134,9 @@ describe('Make primary (PAIRING-79)', () => {
 
     it('PAIRING-79: Escape closes the question alone, not the page behind it', () => {
         const api = pairingApi({ view: VIEW });
-        const r = render(<PairingSection api={api} />);
+        const r = render(<DeviceList view={viewOf(api)} api={api} />);
         document.body.append(r.container);
+        openRows(r);
         r.click(r.button('Make primary'));
         const behind = vi.fn();
         window.addEventListener('keydown', behind);
@@ -156,13 +176,13 @@ describe('Make primary (PAIRING-79)', () => {
             main,
             lastSeen: seen,
         });
-        const before: PairingView = {
+        const before: ManagingView = {
             asker: 'pc',
             devices: [dev('b-old', true, 5_000_000), dev('a-new', false, 1_000_000)],
             pending: [],
             main: 'device',
         };
-        const after: PairingView = {
+        const after: ManagingView = {
             asker: 'pc',
             /* the old primary device reconnected and moved up, and another iPad paired meanwhile */
             devices: [
@@ -180,12 +200,13 @@ describe('Make primary (PAIRING-79)', () => {
                 Promise.resolve(movedFrom({ id: 'b-old', name: 'iPad · Safari' })),
             ),
         });
-        const r = render(<PairingSection api={api} />);
+        const r = render(<DeviceList view={viewOf(api)} api={api} />);
         document.body.append(r.container);
+        openRows(r);
         r.click(r.button('Make primary'));
         await press('Make primary');
         expect(flat(dialog(r)?.textContent ?? '')).toContain('iPad · Safari 2 (last seen');
-        r.rerender(<PairingSection api={{ ...api, view: after }} />);
+        r.rerender(<DeviceList view={after} api={api} />);
         const text = flat(dialog(r)?.textContent ?? '');
         expect(text).toContain('Remove the old primary device?');
         /* the words are the list's for that id now, not the copy taken at the press */
@@ -203,8 +224,9 @@ describe('Make primary (PAIRING-79)', () => {
                 }),
             ),
         });
-        const r = render(<PairingSection api={api} />);
+        const r = render(<DeviceList view={viewOf(api)} api={api} />);
         document.body.append(r.container);
+        openRows(r);
         r.click(r.button('Make primary'));
         await press('Make primary');
         expect(dialog(r)?.querySelector('[role="alert"]')?.textContent).toBe(
@@ -222,8 +244,9 @@ describe('Make primary (PAIRING-79)', () => {
             view: VIEW,
             makeMain: vi.fn(() => new Promise<MakeMainResult>(resolve => (answer = resolve))),
         });
-        const r = render(<PairingSection api={api} />);
+        const r = render(<DeviceList view={viewOf(api)} api={api} />);
         document.body.append(r.container);
+        openRows(r);
         r.click(r.button('Make primary'));
         await press('Make primary');
         await press('Make primary');
@@ -268,8 +291,9 @@ describe('Make primary (PAIRING-79)', () => {
         const api = pairingApi({
             view: { ...VIEW, main: 'pc', devices: [device('b-new')] },
         });
-        const r = render(<PairingSection api={api} />);
+        const r = render(<DeviceList view={viewOf(api)} api={api} />);
         document.body.append(r.container);
+        openRows(r);
         r.click(r.button('Make primary'));
         expect(flat(r.text())).toContain("The PC's own browser stops being the primary device.");
         await press('Make primary');

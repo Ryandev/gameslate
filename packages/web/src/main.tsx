@@ -10,6 +10,7 @@ import './pad/pad.css';
 import './panels/settings-shell.css';
 import './panels/settings-plugins.css';
 import './panels/needs-you.css';
+import './panels/settings-share.css';
 import { guard } from '@gameslate/sdk';
 
 const rootElement = document.getElementById('app');

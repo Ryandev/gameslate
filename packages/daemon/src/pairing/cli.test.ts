@@ -213,6 +213,30 @@ describe('gameslate pairing', () => {
             expect(t.lines.join('\n')).toContain('is the primary device now');
         });
 
+        it('PAIRING-139: a typed name is in quotes with the guess after it, in the list and in the question', async () => {
+            const base = view('device');
+            const named = {
+                ...base,
+                devices: base.devices.map((d, i) => ({
+                    ...d,
+                    givenName: i === 0 ? 'Joshua’s iPad' : 'The PC',
+                })),
+            };
+            const t = io({ '/api/pairing': { status: 200, body: named } }, 'n');
+            await runPairing(['list'], 4310, t.deps);
+            expect(t.lines[1]).toBe(
+                '  aaaaaaaaaaaaaaaa  "Joshua’s iPad" (iPad · Safari)  last seen 2026-12-28 21:05  primary device',
+            );
+            await runPairing(['main', 'bbbbbbbbbbbbbbbb'], 4310, t.deps);
+            expect(t.asked).toEqual([
+                'Make "The PC" (iPad · Safari) (last seen 2026-12-28 20:05) the primary device? "Joshua’s iPad" (iPad · Safari) stays paired but is no longer the primary device. [y/N] ',
+            ]);
+            await runPairing(['main', 'aaaaaaaaaaaaaaaa'], 4310, t.deps);
+            expect(t.lines.at(-1)).toBe(
+                '"Joshua’s iPad" (iPad · Safari) is already the primary device.',
+            );
+        });
+
         it('PAIRING-112: main <id> for the device that already is the primary device says so at once, asks nothing and posts nothing', async () => {
             const t = io({ '/api/pairing': { status: 200, body: view('device') } }, 'y');
             expect(await runPairing(['main', 'aaaaaaaaaaaaaaaa'], 4310, t.deps)).toBe(0);

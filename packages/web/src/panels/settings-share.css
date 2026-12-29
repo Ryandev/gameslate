@@ -1,0 +1,70 @@
+/* Settings → Share with another device and its Help (SETTINGS-843 to 848, PAIRING-141 to 143): what
+ * these pages add to the shell's look (settings-shell.css). */
+
+/* a device's row (SETTINGS-740, 844): the text takes the room, the pill and the chevron keep theirs */
+.device-row .plugin-row-text {
+    flex: 1;
+}
+.device-row .settings-row-title {
+    flex: none;
+    overflow-wrap: anywhere;
+}
+.device-row > svg {
+    flex: none;
+    color: var(--muted);
+}
+.device-row[aria-expanded='true'] > svg {
+    transform: rotate(180deg);
+}
+.device-kind,
+.device-seen {
+    font-size: 15px;
+}
+.device-kind {
+    color: var(--muted);
+    font-size: 14px;
+}
+.device-pill {
+    flex: none;
+    padding: 2px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.device-open {
+    padding: 4px 16px 14px;
+}
+/* one line of buttons of one width; where a word would be cut they wrap (SETTINGS-743) */
+.device-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.device-actions .settings-btn {
+    flex: 1 0 auto;
+    min-height: 44px;
+    padding-inline: 12px;
+    font-size: 15px;
+}
+.device-rename {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.device-rename label {
+    font-size: 15px;
+    font-weight: 600;
+}
+/* 16 px: iOS zooms the page to a field with smaller text */
+.device-rename .fm-input {
+    min-height: 44px;
+    font-size: 16px;
+}
+.device-refusal {
+    margin: 0;
+    color: var(--danger-text);
+    font-size: 15px;
+}

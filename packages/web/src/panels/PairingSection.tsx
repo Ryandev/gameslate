@@ -3,30 +3,23 @@
  * Factory reset; on another device, whether it's paired and whether it is the primary device. The
  * primary device is the first to load GameSlate (the maintainer, 2026-12-22). */
 import { useEffect, useRef, useState } from 'react';
-import type { PairedDeviceView, PairingCode, PairingView } from '@gameslate/sdk';
+import type { PairingCode, PairingView } from '@gameslate/sdk';
 import { usedKeys } from '../gamepad/keyedInput.js';
 import { useLatest } from '../hooks/useLatest.js';
-import { managesDevices, type PairingApi } from '../hooks/usePairing.js';
-import { numberedDevices } from './device-names.js';
-import { IDLE, MakeMainDialog, type MakeMainFlow } from './MakeMainDialog.js';
-import { RemoveDeviceDialog } from './RemoveDeviceDialog.js';
-import { SettingsButton } from './SettingsButton.js';
+import { managesDevices, type ManagingView, type PairingApi } from '../hooks/usePairing.js';
+import { DeviceList } from './DeviceList.js';
+import { DeviceRow } from './DeviceRow.js';
 import { QrCode } from './ShareSheet.js';
+
+type PairedView = Extract<PairingView, { asker: 'paired' }>;
 
 /** What an unpaired device is told where it can't change something (PAIRING-17). */
 export const UNPAIRED_NOTE =
     'Only a paired device can change plugins or build maps. Add this device from GameSlate on the PC: Settings → Share with another device → Add a device.';
 export const PAIRED_NOTE = 'This device is paired: it can install plugins and build maps.';
-export const MAIN_NOTE =
-    'This is the primary device: it can add and remove devices, and install plugins and build maps.';
 export const NOT_MAIN_NOTE = "This isn't the primary device.";
 export const NO_MAIN_NOTE =
     'GameSlate has no primary device yet: the first device to open it becomes the primary device.';
-
-const lastSeen = (d: PairedDeviceView) =>
-    d.connected
-        ? 'Connected now'
-        : `Last seen ${new Date(d.lastSeen).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`;
 
 /** Said in place of the digits once wrong tries have used up the typed half; the link still works. */
 export const TYPED_USED_UP_NOTE = 'The typed code no longer works: make a new code to type one.';
@@ -34,7 +27,7 @@ export const TYPED_USED_UP_NOTE = 'The typed code no longer works: make a new co
 /** The code just made: its QR code, and the landing link to open first (PAIRING-11). */
 function NewCode(props: {
     code: PairingCode;
-    pending: Extract<PairingView, { asker: 'pc' | 'primary' }>['pending'];
+    pending: ManagingView['pending'];
     onClose: () => void;
 }) {
     const { code } = props;
@@ -126,66 +119,13 @@ function FactoryReset(props: { onReset: () => Promise<unknown> }) {
     );
 }
 
-/** Who the primary device is, when the PC's own page says (PAIRING-64). */
-function mainLine(view: Extract<PairingView, { asker: 'pc' | 'primary' }>): string | null {
-    if (view.asker === 'primary') return MAIN_NOTE;
-    if (view.main === 'pc') return "The primary device is this PC's own browser.";
-    const main = view.devices.find(d => d.main);
-    return main === undefined ? null : `The primary device is ${main.name}.`;
-}
-
-/** One device in the list, a settings row (SETTINGS-740): its name and, if it is the primary device,
- * a pill; when it was seen on a line below; Remove, which asks first (SETTINGS-742), and, on the
- * PC's own page, Make primary (PAIRING-79: the route is the PC's alone). */
-function DeviceRow(props: {
-    device: PairedDeviceView;
-    onRemove: () => void;
-    onMakeMain: (() => void) | null;
-}) {
-    const { device: d } = props;
-    return (
-        <li className="settings-row device-row">
-            <span className="plugin-row-text">
-                <span className="device-title">
-                    <span className="settings-row-title">{d.name}</span>
-                    {d.main && <span className="device-pill">Primary device</span>}
-                </span>
-                <span className="plugin-row-line pairing-seen">{lastSeen(d)}</span>
-            </span>
-            {/* the primary device is removed by a factory reset only (PAIRING-60) */}
-            {!d.main && (
-                <span className="device-buttons">
-                    <SettingsButton kind="danger" onClick={props.onRemove}>
-                        Remove
-                    </SettingsButton>
-                    {props.onMakeMain !== null && (
-                        <SettingsButton kind="plain" onClick={props.onMakeMain}>
-                            Make primary
-                        </SettingsButton>
-                    )}
-                </span>
-            )}
-        </li>
-    );
-}
-
 /** The page that manages devices: Add a device, then the devices and pending codes, then
  * Factory reset. */
-function Managing(props: {
-    view: Extract<PairingView, { asker: 'pc' | 'primary' }>;
-    api: PairingApi;
-}) {
+function Managing(props: { view: ManagingView; api: PairingApi }) {
     const { api } = props;
-    /* the names as the list shows them: two of one name are numbered (SETTINGS-741) */
-    const devices = numberedDevices(props.view.devices);
-    const view = { ...props.view, devices };
-    const main = mainLine(view);
-    const [flow, setFlow] = useState<MakeMainFlow>(IDLE);
-    const [removing, setRemoving] = useState<string | null>(null);
-    const removed = devices.find(d => d.id === removing);
+    const { view } = props;
     return (
         <div className="pairing-pc">
-            {main !== null && <p className="qr-help">{main}</p>}
             {api.code === null ? (
                 <button type="button" className="tool-btn" onClick={api.add}>
                     <span>Add a device</span>
@@ -193,38 +133,7 @@ function Managing(props: {
             ) : (
                 <NewCode code={api.code} pending={view.pending} onClose={api.closeCode} />
             )}
-            {devices.length > 0 && (
-                <section className="settings-group">
-                    <ul className="settings-list" aria-label="Devices">
-                        {devices.map(d => (
-                            <DeviceRow
-                                key={d.id}
-                                device={d}
-                                onRemove={() => setRemoving(d.id)}
-                                onMakeMain={
-                                    view.asker === 'pc'
-                                        ? () => setFlow({ kind: 'asking', id: d.id })
-                                        : null
-                                }
-                            />
-                        ))}
-                    </ul>
-                </section>
-            )}
-            {removed !== undefined && (
-                <RemoveDeviceDialog
-                    device={removed}
-                    onRemove={api.remove}
-                    onDone={() => setRemoving(null)}
-                />
-            )}
-            <MakeMainDialog
-                flow={flow}
-                devices={devices}
-                pcIsMain={view.asker === 'pc' && view.main === 'pc'}
-                api={api}
-                setFlow={setFlow}
-            />
+            <DeviceList view={props.view} api={api} />
             {view.pending.length > 0 && (
                 <ul className="pairing-list" aria-label="Pending codes">
                     {view.pending.map(p => (
@@ -253,6 +162,32 @@ function Managing(props: {
     );
 }
 
+/** A paired device's own row, to name itself (PAIRING-137): it is shown no other. */
+function ThisDevice(props: { view: PairedView; api: PairingApi }) {
+    const { view, api } = props;
+    return (
+        <section className="settings-group">
+            <h2 className="settings-group-title" id="this-device">
+                This device
+            </h2>
+            <ul className="settings-list" aria-labelledby="this-device">
+                <DeviceRow
+                    device={{
+                        name: view.name,
+                        givenName: view.givenName,
+                        title: view.givenName ?? view.name,
+                        main: false,
+                        seen: 'Connected now',
+                    }}
+                    onRename={name => api.rename(null, name)}
+                    onMakeMain={null}
+                    onRemove={null}
+                />
+            </ul>
+        </section>
+    );
+}
+
 /** Pairing in Share, while other devices may connect. */
 export function PairingSection(props: { api: PairingApi }) {
     const { view, error } = props.api;
@@ -268,6 +203,7 @@ export function PairingSection(props: { api: PairingApi }) {
         <>
             {managesDevices(view) && <Managing view={view} api={props.api} />}
             {view?.asker === 'paired' && <p className="qr-help">{PAIRED_NOTE}</p>}
+            {view?.asker === 'paired' && <ThisDevice view={view} api={props.api} />}
             {view?.asker === 'unpaired' && <p className="qr-help">{UNPAIRED_NOTE}</p>}
             {(view?.asker === 'paired' || view?.asker === 'unpaired') && (
                 <p className="qr-help">{view.hasMain ? NOT_MAIN_NOTE : NO_MAIN_NOTE}</p>

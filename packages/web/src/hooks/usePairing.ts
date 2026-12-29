@@ -43,6 +43,10 @@ export interface PairingApi {
     /** the PC's own page makes a paired device the primary device (PAIRING-79): what the PC did, or
      * why not in its words */
     makeMain: (id: string) => Promise<MakeMainResult>;
+    /** gives a device a name, or with an empty one takes it away: `id` from a page that manages
+     * devices, null for this device itself (PAIRING-137). Resolves null once the PC has kept it,
+     * else why not in its words */
+    rename: (id: string | null, name: string) => Promise<string | null>;
     /** resolves null once the PC has reset, else why it didn't (also in `error`) */
     reset: () => Promise<string | null>;
     /** reads who this page is again, and claims if GameSlate has since lost its primary device (a
@@ -50,10 +54,11 @@ export interface PairingApi {
     recheck: () => void;
 }
 
+/** What a page that manages devices is shown: the devices and the codes waiting. */
+export type ManagingView = Extract<PairingView, { asker: 'pc' | 'primary' }>;
+
 /** Whether this page manages devices (PAIRING-60): the PC's own page or the primary device. */
-export const managesDevices = (
-    view: PairingView | undefined,
-): view is Extract<PairingView, { asker: 'pc' | 'primary' }> =>
+export const managesDevices = (view: PairingView | undefined): view is ManagingView =>
     view?.asker === 'pc' || view?.asker === 'primary';
 
 /* GameSlate has no primary device, so this page's opening claims it (PAIRING-59) */
@@ -185,6 +190,20 @@ const makeMainWith =
             })
             .catch((e: unknown): MakeMainResult => ({ kind: 'refused', said: messageOf(e) }));
 
+/* a name for a device: a refusal is said in the row that asked, so the page's pairing error is left
+ * alone. A read already on its way holds the old name, and is ignored once this settles */
+const renameWith =
+    (o: ReadOrder, show: (json: unknown) => unknown): PairingApi['rename'] =>
+    (id, name) =>
+        ask('/api/pairing/rename', id === null ? { name } : { id, name })
+            .then(json => {
+                o.settledAt = ++o.seq;
+                /* show sets the view; the view it returns is not needed here */
+                void show(json);
+                return null;
+            })
+            .catch(messageOf);
+
 /** The order of a page's reads and its claim: see `usePairing`. */
 interface ReadOrder {
     seq: number;
@@ -301,6 +320,7 @@ export function usePairing(
         cancel: id => change('cancel', { id }),
         remove: id => change('remove', { id }),
         makeMain: makeMainWith(show),
+        rename: renameWith(order.current, show),
         reset: () => resetPc(show, fail),
         recheck: () => {
             /* only the PC's own page gets the right to claim back (PAIRING-59, 62) */

@@ -115,6 +115,19 @@ describe('the lines printed by status and at start', () => {
         expect(lines).not.toContain('No primary device');
     });
 
+    it('PAIRING-140: names the primary device by the guess alone: the start-up lines go to the PC’s log', () => {
+        const named: PairingView = {
+            ...PC,
+            main: 'device',
+            devices: [{ ...device('b', true), givenName: 'Joshua’s iPad' }],
+        };
+        for (const network of [ON, OFF]) {
+            const lines = statusLines(network, named, 4310);
+            expect(lines).toContain('  Primary device: iPad · Safari');
+            expect(lines.join('\n')).not.toContain('Joshua');
+        }
+    });
+
     it('PAIRING-20: refuses an answer meant for another device, which carries no fingerprint', () => {
         expect(() => statusLines({ ...ON, authority: null }, PC, 4310)).toThrow(
             'GameSlate didn’t take this as the PC itself.',

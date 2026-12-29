@@ -2593,23 +2593,23 @@ itself a Mac reading "iPad") needs the device to tell the PC it has a touch scre
 what the pairing request carries; it is not built here and waits for a decision.
 
 - **SETTINGS-740** Each paired device is a settings row, like the Plugins and Games rows: its name,
-  with "Primary device" as a pill beside it when it is the primary device, and when it was last seen on
-  a line below the name, never run on after it. Remove and Make primary are Settings buttons on the
-  row, 44 px or more to touch, and the row wraps them under the text where they don't fit
-  (#983 item 4).
-- **SETTINGS-743** On a narrow screen a device row never squeezes its text: the name and the last
-  seen line keep a width of their own (200 px) and the buttons wrap under them as soon as both
-  don't fit the row, at any width, not at one screen size: a 390 px phone showed "Mac · Safari 2"
-  over two lines and the last seen line over four (#983 item 4, a real-browser finding). Proved
-  by: a web test that reads the stylesheet's rules for the row: the row wraps, the text's basis is
-  200 px with a minimum width, and the buttons wrap; the layout itself is checked in a browser.
+  the "Primary device" pill at the row's end when it is the primary device, and when it was last seen
+  on a line below the name, never run on after it. Remove and Make primary are Settings buttons,
+  44 px or more to touch, under the row once it is opened (SETTINGS-844; until 2026-12-29 they
+  stood on it, #983 item 4).
+- **SETTINGS-743** On a narrow screen a device's buttons never squeeze its text: they are under it,
+  and wrap where a word of theirs would be cut; beside the text are only the pill and the chevron,
+  which keep their own width, and a long name breaks rather than push them off the row. (Until
+  2026-12-29 the buttons stood beside the text: a 390 px phone showed "Mac · Safari 2" over two
+  lines and the last seen line over four, #983 item 4.) Proved by: a web test that reads the
+  stylesheet's rules for the row; the layout itself is checked in a browser.
 - **SETTINGS-741** Two devices the PC has given the same name are told apart by number, in the
   order of the devices' ids, which doesn't change, while the list stays drawn by last seen: a
   device keeps its number when the list reorders, and a question or the offer after Make primary that
   is open names its device by id from the list as it is now, so it never gives the words of another
   device ("Mac · Safari", "Mac · Safari 2"). A name nobody else has is left as it is. The
-  number is in the list, the Remove and Make primary questions, and the line naming the primary device
-  (#983 item 5). Proved by: a test that swaps the list's order while each popup is open and finds
+  number is in the list and in the Remove and Make primary questions (#983 item 5); two devices given
+  one typed name are numbered alike. Proved by: a test that swaps the list's order while each popup is open and finds
   the name still that of the same id.
 - **SETTINGS-742** Remove asks first, in the app's own popup, naming the device ("Remove iPad ·
   Safari?"), with Cancel on the left and Remove on the right. Nothing is removed until Remove is
@@ -2806,17 +2806,17 @@ place your accordian & maybe we add an i button next to 'Turn this off on public
   (the PC's own words, the disc's) is still said there. A device that can't add others (paired, not
   the primary) has "To add a device, use the primary device or the PC." in place of the button, and
   **This device**, its own row._
-- _SETTINGS-844 (not built: `pairing.md`'s step 3) A device is a row that opens on a press and closes on the next: its name, the
+- **SETTINGS-844** A device is a row that opens on a press and closes on the next: its name, the
   guessed kind under a typed name, "Connected now" or when it was last seen ("Last seen yesterday,
   18:18"), the **Primary device** pill, a chevron. Open, it has **Rename**, and for a device that
   isn't the primary **Remove** and, on the PC, **Make primary** between them; each still asks as
   before (SETTINGS-742, PAIRING-79). When the PC's own browser is the primary the list starts with
-  a row **This PC** that has the pill and does not open._
-- _SETTINGS-845 (not built: `pairing.md`'s step 3) Rename puts a field, **Name**, in place of the buttons, holding the typed
+  a row **This PC** that has the pill and does not open.
+- **SETTINGS-845** Rename puts a field, **Name**, in place of the buttons, holding the typed
   name or nothing, with the guess as its hint, and the focus in it. Save or Enter sends it; the
   field stays with what was typed and the PC's words under it when the PC refuses; Cancel or Escape
   puts it away. The focus then goes back to **Rename**. The field and the buttons are 44 px or
-  more, and the text 16 px or more, so iOS doesn't zoom._
+  more, and the text 16 px or more, so iOS doesn't zoom.
 - _SETTINGS-846 (not built: step 4) **Help** is a page of Settings, first in the Help group, `#settings/help`. Under
   "Sharing with other devices" it has three questions, all closed, one answered at a time: "Is it
   safe on public Wi-Fi?", "It won't connect", "What is the primary device?". The i of Share opens it

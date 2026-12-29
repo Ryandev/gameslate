@@ -508,7 +508,8 @@ labels with it.
   `touch` stays "Mac"; any other system ignores it (an Android with `touch: true` reads Android).
 - **PAIRING-122** `touch` decides no level: the same device is told the same by the gate (what an
   unpaired device may reach, what a paired one may) with it, without it and with a wrong one.
-- **PAIRING-123** The name stays the PC's own fixed words: no text of the device's is shown, with
+- **PAIRING-123** The guessed name stays the PC's own fixed words (a name the player types is
+  PAIRING-137 to 140, beside it): no text of the device's is shown, with
   `touch` or without (a hostile `User-Agent` and `touch: true` read a fixed label only), and
   "iPad · Safari" and "Mac · Safari" are two names, so the Devices list's numbering of same names
   never joins an iPad and a Mac.
@@ -540,7 +541,7 @@ its own route and criteria.
 | "Too many wrong pairing codes… try again in N minutes" and the `CODE_REFUSED` words | the core's own words | the device that sent the code |
 | The device cookie, set when a code is spent | the core (a random 256-bit secret) | that device's browser or icon, `Secure; HttpOnly`, as PAIRING-26 |
 | `touch`, one boolean, in the claim's and the pair's body | the device's browser (`navigator.maxTouchPoints > 1`) | the PC over TLS only; it picks "iPad" in place of "Mac" in the device's name and decides no level (PAIRING-120 to 124) |
-| The confirmation of Make primary: the two devices' names | the core, from each device's own `User-Agent`, which that device controls | the PC's own page and `gameslate pairing`'s terminal only |
+| The confirmation of Make primary: the two devices' names | the core, from each device's own `User-Agent`, which that device controls; before it the typed name, if any (`pairing.md`, PAIRING-138, 139) | the PC's own page and `gameslate pairing`'s terminal only |
 | The `hello`, the live state and every broadcast of the WebSocket | the core and the game's memory, through the plugins' packs | a paired device or the PC only; never an unpaired one (PAIRING-69) |
 
 **Anything a plugin controls is hostile.** No field above holds plugin text: the unpaired page and

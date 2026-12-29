@@ -11,11 +11,13 @@ const PairedDeviceSchema = z
         id: z.string(),
         /** the core's summary of the device's browser ("iPad · Safari") */
         name: z.string(),
+        /** the name typed for it, when one was (PAIRING-139) */
+        givenName: z.string().optional(),
         /** wall-clock ms */
         lastSeen: z.number(),
         /** whether it has a connection open now */
         connected: z.boolean(),
-        /** whether it is the primary device, the primary (PAIRING-59, 64) */
+        /** whether it is the primary device (PAIRING-59, 64) */
         main: z.boolean(),
     })
     .strict();
@@ -55,7 +57,14 @@ export const PairingViewSchema = z.discriminatedUnion('asker', [
             pending: z.array(PendingCodeSchema),
         })
         .strict(),
-    z.object({ asker: z.literal('paired'), name: z.string(), hasMain: z.boolean() }).strict(),
+    z
+        .object({
+            asker: z.literal('paired'),
+            name: z.string(),
+            givenName: z.string().optional(),
+            hasMain: z.boolean(),
+        })
+        .strict(),
     z.object({ asker: z.literal('unpaired'), hasMain: z.boolean() }).strict(),
 ]);
 export type PairingView = z.infer<typeof PairingViewSchema>;

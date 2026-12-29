@@ -12,8 +12,10 @@ import { ZodError } from 'zod';
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
 import { monotonicMs, wallClockMs } from '@gameslate/sources';
 import { landingLink, secureLink, type NetworkAccess } from '../network/network-access.js';
-import { DEVICE_COOKIE, DEVICE_LIFETIME_MS, PairingStore, type PairedDevice } from './store.js';
+import { deviceCookie, deviceCookieOf } from './device-cookie.js';
+import { PairingStore, type PairedDevice } from './store.js';
 import { makeMainRoute } from './make-main-route.js';
+import { renameRoute } from './rename-route.js';
 import type { Route, Who } from '../http/routes.js';
 import { wayOf } from '../tls/landing-routes.js';
 import { RESET_PAGE_PATH, serveResetPage } from './reset-page.js';
@@ -31,6 +33,7 @@ export const FIRST_BOOT_PATH = '/api/first-boot';
  *   POST /api/pairing/cancel   { id }   cancel a pending code                 primary, the PC
  *   POST /api/pairing/remove   { id }   remove a device, closing its sockets  primary, the PC
  *   POST /api/pairing/main     { id }   make a paired device the primary device (PAIRING-79)  the PC only
+ *   POST /api/pairing/rename   { id?, name }  name a device (PAIRING-137)     primary, the PC; a paired device itself
  *   POST /api/pairing/reset    {}       Factory reset: every device, the primary one too, and every code goes   primary, the PC
  *   POST /api/pairing/pair     { code } spend a code: sets the device cookie  over TLS only
  *   POST /api/pairing/claim    {}       the first load makes the primary      once (PAIRING-59)
@@ -68,8 +71,6 @@ export const ONLY_PC = 'Only GameSlate on the PC itself can do this: open it in 
 export const CODE_REFUSED =
     "That code didn't work. Check the eight digits, or get a new code on the PC.";
 
-/* the cookie lasts as long as the PC keeps the device, the browsers' 400-day cap (PAIRING-15) */
-const COOKIE_MAX_AGE_S = DEVICE_LIFETIME_MS / 1000;
 const MAX_BODY_CHARS = 200;
 
 /** Why `asker` may not use a route or send a message marked `who`, or null when it may
@@ -87,22 +88,6 @@ export function refusalFor(who: Who, asker: Asker): string | null {
         case 'pc':
             return asker.kind === 'pc' ? null : ONLY_PC;
     }
-}
-
-/** The device cookie's value in a Cookie header, or undefined. */
-export function deviceCookieOf(header: string | undefined): string | undefined {
-    if (header === undefined) return undefined;
-    for (const part of header.split(';')) {
-        const at = part.indexOf('=');
-        if (at < 0) continue;
-        if (part.slice(0, at).trim() === DEVICE_COOKIE) return part.slice(at + 1).trim();
-    }
-    return undefined;
-}
-
-/** The Set-Cookie that pairs this device (PAIRING-26). */
-export function deviceCookie(secret: string): string {
-    return `${DEVICE_COOKIE}=${secret}; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=${COOKIE_MAX_AGE_S}`;
 }
 
 export interface PairingOptions {
@@ -248,6 +233,10 @@ export class Pairing {
             })),
             this.firstBootRoute(),
             makeMainRoute(this, this.opts.store, ONLY_PC),
+            renameRoute(this, this.opts.store, {
+                onlyPaired: ONLY_PAIRED,
+                onlyPrimary: ONLY_PRIMARY,
+            }),
             {
                 method: 'GET',
                 path: RESET_PAGE_PATH,
@@ -350,6 +339,7 @@ export class Pairing {
             : {
                   asker: 'paired',
                   name: device.name,
+                  ...(device.givenName === undefined ? {} : { givenName: device.givenName }),
                   hasMain: this.opts.store.main().kind !== 'none',
               };
     }
@@ -436,10 +426,11 @@ export class Pairing {
         req: http.IncomingMessage,
         res: http.ServerResponse,
         run: (body: unknown) => void,
+        maxChars = MAX_BODY_CHARS,
     ): Promise<void> {
         let body: Awaited<ReturnType<typeof readRequestBody>>;
         try {
-            body = await readRequestBody(req, MAX_BODY_CHARS);
+            body = await readRequestBody(req, maxChars);
         } catch (e) {
             /* Recovered: a body that could not be read is answered by abortedBody, which replies
              * for that failure */

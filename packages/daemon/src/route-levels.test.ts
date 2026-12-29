@@ -208,6 +208,7 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/pairing/reset': 'primary',
             /* PAIRING-79: the PC moves the primary device */
             'POST /api/pairing/main': 'pc',
+            'POST /api/pairing/rename': 'paired',
             'POST /api/pairing/pair': 'anyone',
             /* PAIRING-59: the first load's claim */
             'POST /api/pairing/claim': 'anyone',

@@ -993,7 +993,8 @@ PAIRING-21):
   `gameslate status` and the start-up lines say "No primary device yet: the first device to open
   GameSlate becomes it. Open `<link>`." (the link PAIRING-52 prints) or "Primary device: `<name>`"
   (a device's name as PAIRING-13, or "this PC's own browser"); the Devices list marks the primary
-  device "Primary device" (PAIRING-13), and every other device's Settings says whether this device
+  device "Primary device" (PAIRING-13), or starts with "This PC" when that is the PC's own browser,
+  and every other device's Settings says whether this device
   is the primary one. After a factory reset it says "No primary device yet" until a device loads
   GameSlate (PAIRING-62, 65). PAIRING-20's line "This PC's own browser manages devices" becomes
   that line.
@@ -1055,7 +1056,8 @@ PAIRING-21):
   link's fragment, and the app sends it to the PC over https, then takes it out of the address
   bar.
 - **PAIRING-13** The Devices list on the PC's own page lists each paired device:
-  - its name (the core's summary of its browser, such as "iPad · Safari");
+  - its name (the core's summary of its browser, such as "iPad · Safari", and above it the name
+    typed for it, if any: PAIRING-139);
   - "Last seen" (a time, or "Connected now").
 
   Below them, each pending code with its minutes left and Cancel.
@@ -1447,27 +1449,27 @@ tells no page the phone's name). The page itself is `settings.md`, SETTINGS-843 
   page, the README and these specs. None uses its old name, "main" and then "device". The command
   `gameslate pairing main` keeps its name, as somebody may have it written down. Proved by: a scan
   of the tracked and new files for the old words (`tests/primary-device-words.test.ts`).
-- _PAIRING-137 (not built: step 3) `POST /api/pairing/rename` gives a device a name. The PC and the
+- **PAIRING-137** `POST /api/pairing/rename` gives a device a name. The PC and the
   primary device name any paired device, by its id. Any other paired device names itself only: the
   PC takes which one from the device's session, and a request of its that carries an id, its own
   included, is refused and changes nothing. An unpaired device is refused. An id that isn't paired
-  any more is refused in those words. Proved by: route tests with a row for each asker._
-- _PAIRING-138 (not built: step 3) The PC checks the name when it is saved, whatever the page checked:
+  any more is refused in those words. Proved by: route tests with a row for each asker.
+- **PAIRING-138** The PC checks the name when it is saved, whatever the page checked:
   spaces at its ends are dropped, then it is 1 to 40 characters of plain text with something to
   see in it. A control character, a line break, a text-direction character or any other hidden
   character is refused, not removed, in the words "A name is 1 to 40 characters, with no line
   breaks or hidden characters." The two joiners that emoji and some scripts need are kept. An
   empty name takes the typed name away, and the device reads as the PC guessed it again. Proved
-  by: a table of names, the escape codes of a terminal among them._
-- _PAIRING-139 (not built: step 3) The typed name is kept apart from the guess, in a field of its own in
+  by: a table of names, the escape codes of a terminal among them.
+- **PAIRING-139** The typed name is kept apart from the guess, in a field of its own in
   `pairing.json`, and the guess is always shown beside it: in the devices list, in the questions
   that name a device, and in the terminal. A rename changes nothing else of the device, lasts over
   a restart, and one that can't be written is refused and changes nothing. A `pairing.json` from
-  before reads as it did. Proved by: store, command and page tests._
-- _PAIRING-140 (not built: step 3) The typed name goes to the PC's page, the primary device's page, that
+  before reads as it did. Proved by: store, command and page tests.
+- **PAIRING-140** The typed name goes to the PC's page, the primary device's page, that
   device's own page and `gameslate pairing`'s terminal, and nowhere else: not `gameslate status`
   or the start-up lines (the PC's log keeps those), no log line, no problem report, and not to
-  another paired device or an unpaired one. Proved by: tests that name a device and read each._
+  another paired device or an unpaired one. Proved by: tests that name a device and read each.
 - _PAIRING-141 (not built: step 4) **Add a device** is a page of its own, `#settings/share/add`, in two
   numbered steps. 1, "Scan this with your phone's camera": one QR code, of the landing page by the
   PC's address (its `.local` name where the PC has none), the address under it, and in small print

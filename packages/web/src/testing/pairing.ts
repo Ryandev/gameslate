@@ -15,6 +15,7 @@ export function pairingApi(over: Partial<PairingApi> = {}): PairingApi {
         cancel: vi.fn(),
         remove: vi.fn(),
         makeMain: vi.fn(() => Promise.resolve({ kind: 'made' as const, before: null })),
+        rename: vi.fn(() => Promise.resolve(null)),
         reset: vi.fn(() => Promise.resolve(null)),
         recheck: vi.fn(),
         ...over,

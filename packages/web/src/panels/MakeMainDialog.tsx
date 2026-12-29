@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import type { PairedDeviceView } from '@gameslate/sdk';
 import type { PairingApi } from '../hooks/usePairing.js';
-import { listedDevice } from './device-names.js';
+import { listedDevice, type ListedDevice } from './device-names.js';
 import { SettingsPopup } from './SettingsPopup.js';
 
 /* how long the offer's Remove stays disabled after it appears: a double-click on Make primary must
@@ -17,8 +17,8 @@ export const seenWhen = (d: PairedDeviceView): string =>
     new Date(d.lastSeen).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 /** What Remove does to a device: the Make primary offer's and the Devices list's popups say it alike. */
-export const removeGoes = (d: PairedDeviceView): string =>
-    `${d.name} (last seen ${seenWhen(d)}) is unpaired and must be paired again to come back.`;
+export const removeGoes = (d: ListedDevice): string =>
+    `${d.label} (last seen ${seenWhen(d)}) is unpaired and must be paired again to come back.`;
 
 /** What is on screen: nothing, the question about a device, or the offer to Remove the old primary
  * device. */
@@ -31,11 +31,11 @@ export type OldMain = { id: string; name: string };
 export const IDLE: MakeMainFlow = { kind: 'idle' };
 
 /* what goes and what stays when a device becomes the primary device */
-function consequences(old: PairedDeviceView | undefined, pcIsMain: boolean) {
+function consequences(old: ListedDevice | undefined, pcIsMain: boolean) {
     if (old !== undefined)
         return {
-            goes: `${old.name} is no longer the primary device.`,
-            stays: `${old.name} stays paired.`,
+            goes: `${old.label} is no longer the primary device.`,
+            stays: `${old.label} stays paired.`,
         };
     if (pcIsMain)
         return {
@@ -52,8 +52,8 @@ function consequences(old: PairedDeviceView | undefined, pcIsMain: boolean) {
  * refusal is said here in the open box (SETTINGS-432), not in the page's error, which the next
  * read clears. */
 function Question(props: {
-    device: PairedDeviceView;
-    old: PairedDeviceView | undefined;
+    device: ListedDevice;
+    old: ListedDevice | undefined;
     pcIsMain: boolean;
     api: Pick<PairingApi, 'makeMain'>;
     setFlow: (flow: MakeMainFlow) => void;
@@ -75,7 +75,7 @@ function Question(props: {
     };
     return (
         <SettingsPopup
-            title={`Make ${device.name} the primary device?`}
+            title={`Make ${device.label} the primary device?`}
             {...consequences(old, props.pcIsMain)}
             confirm="Make primary"
             kind="next"
@@ -105,7 +105,7 @@ function Question(props: {
 function Offer(props: {
     old: OldMain;
     /* the page's list: the old primary device's name and last seen are read from it when it holds it */
-    devices: readonly PairedDeviceView[];
+    devices: readonly ListedDevice[];
     api: Pick<PairingApi, 'remove'>;
     onDone: () => void;
 }) {
@@ -140,7 +140,7 @@ function Offer(props: {
 /** The question or the offer for `flow`, over the devices the PC lists. */
 export function MakeMainDialog(props: {
     flow: MakeMainFlow;
-    devices: readonly PairedDeviceView[];
+    devices: readonly ListedDevice[];
     pcIsMain: boolean;
     api: Pick<PairingApi, 'makeMain' | 'remove'>;
     setFlow: (flow: MakeMainFlow) => void;

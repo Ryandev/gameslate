@@ -5,7 +5,6 @@ import { mayChangeOf } from '../hooks/usePairing.js';
 import { pairingApi } from '../testing/pairing.js';
 import { render } from '../testing/render.js';
 import {
-    MAIN_NOTE,
     NOT_MAIN_NOTE,
     NO_MAIN_NOTE,
     PAIRED_NOTE,
@@ -42,6 +41,9 @@ const ON_PC: PairingView = {
     main: 'pc',
 };
 
+const devicesIn = (r: ReturnType<typeof render>) => [
+    ...r.container.querySelectorAll('[aria-labelledby="your-devices"] > li'),
+];
 const flat = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ');
 
 describe('PairingSection on the PC', () => {
@@ -115,17 +117,18 @@ describe('PairingSection on the PC', () => {
     it('PAIRING-13, 14: lists each device by name and when it was last seen, with Remove', () => {
         const api = pairingApi({ view: ON_PC });
         const r = render(<PairingSection api={api} />);
-        const rows = [...r.container.querySelectorAll('[aria-label="Devices"] li')];
+        const rows = devicesIn(r);
+        /* the PC's own browser is the primary device here, so its row comes first */
         expect(rows.map(row => row.querySelector('.settings-row-title')?.textContent)).toEqual([
+            'This PC',
             'iPad · Safari',
             'Android · Chrome',
         ]);
-        expect(rows[0]?.querySelector('.pairing-seen')?.textContent).toMatch(/^Last seen .*2026/);
-        expect(rows[1]?.querySelector('.pairing-seen')?.textContent).toBe('Connected now');
-        const remove = rows[0]?.querySelector('button');
-        if (!remove) throw new Error('no Remove');
+        expect(rows[1]?.querySelector('.device-seen')?.textContent).toMatch(/^Last seen .*2026/);
+        expect(rows[2]?.querySelector('.device-seen')?.textContent).toBe('Connected now');
+        r.click(rows[1]?.querySelector('button') ?? undefined);
         /* it asks first (SETTINGS-742, DeviceList.test.tsx): a press alone removes nothing */
-        r.click(remove);
+        r.click(r.button('Remove'));
         expect(api.remove).not.toHaveBeenCalled();
     });
 
@@ -202,35 +205,35 @@ describe('the primary device (PAIRING-60, 64)', () => {
         pending: [],
     };
 
-    it('PAIRING-60: the primary device is offered Add a device and the Devices list, and says it is the primary one', () => {
+    it('PAIRING-60: the primary device is offered Add a device and the Devices list, which marks it', () => {
         const api = pairingApi({ view: MAIN_PHONE });
         const r = render(<PairingSection api={api} />);
-        expect(r.text()).toContain(MAIN_NOTE);
         r.click(r.button('Add a device'));
         expect(api.add).toHaveBeenCalled();
-        const rows = [...r.container.querySelectorAll('[aria-label="Devices"] li')];
-        expect(rows).toHaveLength(2);
+        expect(devicesIn(r)).toHaveLength(2);
+        expect(devicesIn(r)[0]?.textContent).toContain('Primary device');
     });
 
     it('PAIRING-64: the Devices list marks the primary device, which has no Remove: another device has one', () => {
-        const api = pairingApi({ view: MAIN_PHONE });
-        const r = render(<PairingSection api={api} />);
-        const [main, other] = [...r.container.querySelectorAll('[aria-label="Devices"] li')];
+        const r = render(<PairingSection api={pairingApi({ view: MAIN_PHONE })} />);
+        const [main, other] = devicesIn(r);
         expect(main?.textContent).toContain('Primary device');
-        expect(main?.querySelector('button')).toBeNull();
         expect(other?.textContent).not.toContain('Primary device');
-        expect(other?.querySelector('button')?.textContent).toBe('Remove');
+        r.click(main?.querySelector('button') ?? undefined);
+        expect(r.button('Remove')).toBeUndefined();
+        r.click(other?.querySelector('button') ?? undefined);
+        expect(r.button('Remove')).not.toBeUndefined();
     });
 
     it("PAIRING-64: the PC's own page says when it is the primary device", () => {
         const r = render(<PairingSection api={pairingApi()} />);
-        expect(r.text()).toContain("The primary device is this PC's own browser.");
+        expect(r.text()).toContain('This PCPrimary device');
         const none = render(
             <PairingSection
                 api={pairingApi({ view: { asker: 'pc', devices: [], pending: [], main: 'none' } })}
             />,
         );
-        expect(none.text()).not.toContain('The primary device');
+        expect(none.text()).not.toContain('Primary device');
     });
 
     it('PAIRING-64: the PC’s own page names a device that is the primary device', () => {
@@ -254,7 +257,7 @@ describe('the primary device (PAIRING-60, 64)', () => {
                 })}
             />,
         );
-        expect(r.text()).toContain('The primary device is iPhone · Safari.');
+        expect(r.text()).toContain('Connected nowPrimary device');
     });
 
     it('PAIRING-64: a device says there is no primary device when there is none, not that it is not it', () => {
@@ -289,16 +292,20 @@ describe('PairingSection on another device', () => {
         expect(r.container.querySelector('button')).toBeNull();
     });
 
-    it('PAIRING-27: a paired device is told it is paired, and offered nothing to manage', () => {
-        const r = render(
-            <PairingSection
-                api={pairingApi({
-                    view: { asker: 'paired', name: 'iPad · Safari', hasMain: true },
-                })}
-            />,
-        );
-        expect(r.text()).toBe(`${PAIRED_NOTE}${NOT_MAIN_NOTE}`);
-        expect(r.container.querySelector('button')).toBeNull();
+    it('PAIRING-27, 137: a paired device is told it is paired, may name itself, and is offered nothing else to manage', () => {
+        const api = pairingApi({ view: { asker: 'paired', name: 'iPad · Safari', hasMain: true } });
+        const r = render(<PairingSection api={api} />);
+        expect(r.text()).toContain(`${PAIRED_NOTE}`);
+        expect(r.text()).toContain(`${NOT_MAIN_NOTE}`);
+        r.click(r.container.querySelector<HTMLButtonElement>('.device-row') ?? undefined);
+        expect([...r.container.querySelectorAll('button')].map(b => b.textContent)).toEqual([
+            'iPad · SafariConnected now',
+            'Rename',
+        ]);
+        r.click(r.button('Rename'));
+        r.click(r.button('Save'));
+        /* the page sends no id: the PC knows which device asks */
+        expect(api.rename).toHaveBeenCalledExactlyOnceWith(null, '');
     });
 
     it('says nothing until the PC answers, then its reason when it fails', () => {

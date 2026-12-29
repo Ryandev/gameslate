@@ -19,6 +19,7 @@ const SHEETS = [
     './settings-shell.css',
     './settings-plugins.css',
     './needs-you.css',
+    './settings-share.css',
 ];
 
 const load = (files: readonly string[]) => {
@@ -97,6 +98,7 @@ describe('no other rule draws a different ring (STEAMENTRY-03)', () => {
             './settings-shell.css',
             './settings-plugins.css',
             './needs-you.css',
+            './settings-share.css',
             '../styles.css',
         ]) {
             const css = readFileSync(path.resolve(__dirname, f), 'utf8').replace(
