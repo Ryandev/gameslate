@@ -9,13 +9,11 @@ import { RESET_PAGE_PATH } from '../packages/daemon/src/pairing/reset-page.js';
 
 /*
  * The gaming PC's "Reset GameSlate pairing" Steam shortcut (PAIRING-19): deploy/gs-reset-pairing
- * writes ChimeraOS's shortcut file and opens the Reset page in GNOME Web, run here with a scratch
+ * marks its shortcut deleted (gs-steam-entry replaced it) and opens the Reset page in GNOME Web, run here with a scratch
  * HOME and stand-ins for systemctl, ss and epiphany on PATH.
  */
 
 const SCRIPT = fileURLToPath(new URL('../deploy/gs-reset-pairing', import.meta.url));
-const readRepo = (file: string) =>
-    fs.readFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), 'utf8');
 
 const DAEMON_PID = 4242;
 let root = '';
@@ -83,26 +81,17 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
 describe('the "Reset GameSlate pairing" shortcut (PAIRING-19)', () => {
-    it("PAIRING-19: `shortcut add` writes ChimeraOS's shortcut, running this script", () => {
-        const added = run(['shortcut', 'add']);
-        expect(added.status).toBe(0);
+    it('PAIRING-19: `shortcut remove` marks the shortcut deleted, which ChimeraOS drops from Steam', () => {
+        expect(run(['shortcut', 'remove']).status).toBe(0);
+        /* ChimeraOS matches a shortcut by its name and command */
         expect(parse(fs.readFileSync(shortcutFile(), 'utf8'))).toEqual([
             {
                 name: 'Reset GameSlate pairing',
                 cmd: `"${home()}/.local/bin/gs-reset-pairing"`,
                 dir: home(),
                 hidden: false,
+                deleted: true,
             },
-        ]);
-    });
-
-    it('PAIRING-19: `shortcut remove` marks the same shortcut deleted, which ChimeraOS drops from Steam', () => {
-        run(['shortcut', 'add']);
-        const [added] = parse(fs.readFileSync(shortcutFile(), 'utf8')) as object[];
-        expect(run(['shortcut', 'remove']).status).toBe(0);
-        /* ChimeraOS matches a shortcut by its name and command */
-        expect(parse(fs.readFileSync(shortcutFile(), 'utf8'))).toEqual([
-            { ...added, deleted: true },
         ]);
     });
 
@@ -155,23 +144,12 @@ describe('the "Reset GameSlate pairing" shortcut (PAIRING-19)', () => {
     it('refuses to write a shortcut for a home folder with a quote in it', () => {
         fs.renameSync(home(), `${home()}'s`);
         const bin = fakes(RUNNING);
-        const refused = spawnSync('bash', [SCRIPT, 'shortcut', 'add'], {
+        const refused = spawnSync('bash', [SCRIPT, 'shortcut', 'remove'], {
             encoding: 'utf8',
             env: { PATH: `${bin}:${process.env.PATH ?? ''}`, HOME: `${home()}'s` },
         });
         expect(refused.status).toBe(1);
         expect(fs.existsSync(path.join(`${home()}'s`, '.local/share/chimera'))).toBe(false);
-    });
-
-    it('PAIRING-19: install-chimeraos.sh installs it and adds the shortcut; a deploy keeps it current', () => {
-        const install = readRepo('deploy/install-chimeraos.sh');
-        expect(install).toContain(
-            'scp "$ROOT_DIR/deploy/gs-reset-pairing" "$HOST:~/.local/bin/gs-reset-pairing"',
-        );
-        expect(install).toContain('"$HOME/.local/bin/gs-reset-pairing" shortcut add');
-        const deploy = readRepo('tools/deploy-chimeraos.mjs');
-        expect(deploy).toContain("'gs-reset-pairing',");
-        expect(deploy).toContain('~/.local/bin/gs-reset-pairing shortcut add');
     });
 
     it('parses as bash', () => {

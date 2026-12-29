@@ -110,7 +110,8 @@ main() {
 
   for path in deploy/linux/verify-release.mjs deploy/linux/install-release.sh deploy/linux/print-address.mjs \
     deploy/linux/node-pin deploy/update-keys/root.json deploy/update-keys/release-key.json \
-    deploy/gameslate.service deploy/gameslate LICENSE THIRD_PARTY_NOTICES.md; do
+    deploy/gameslate.service deploy/gameslate LICENSE THIRD_PARTY_NOTICES.md \
+    deploy/gs-steam-entry deploy/gs-steam-entry.mjs; do
     # refs/tags/: a branch that shares the tag's name can't stand in for it
     fetch "$RAW/refs/tags/$TAG/$path" "$WORK/raw/${path##*/}"
   done

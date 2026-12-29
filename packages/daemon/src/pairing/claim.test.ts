@@ -828,6 +828,17 @@ describe('a reset by who asks it (PAIRING-18, 62)', () => {
         await s.fromPc({ path: '/api/pairing/reset', body: {} });
     });
 
+    it("PAIRING-59, 62: after a reset the PC's page claims again though its browser kept a removed device's cookie", async () => {
+        const cookie = await claimAsPhone();
+        await s.fromPc({ path: '/api/pairing/reset', body: {} });
+        const claimed = await s.fromPc({ ...CLAIM, headers: { cookie } });
+        expect(claimed.status).toBe(200);
+        /* the PC is known by being this computer, so its browser is given nothing to keep */
+        expect(claimed.headers['set-cookie']).toBeUndefined();
+        expect(await mainSeenByPc(s)).toBe('pc');
+        await s.fromPc({ path: '/api/pairing/reset', body: {} });
+    });
+
     it("PAIRING-19, 62: the Steam page asks when the PC's own browser is the main device, though no device is paired, and says nothing to reset when no one is", async () => {
         expect((await s.fromPc(CLAIM)).status).toBe(200);
         const asking = await s.fromPc({ path: RESET_PAGE_PATH });
