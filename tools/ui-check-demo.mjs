@@ -62,6 +62,7 @@ import { showingEverything } from './demo-spoilers.mjs';
 import { checkSpoilers } from './ui-check-spoilers.mjs';
 import { checkHostSwitch } from './ui-check-host-switch.mjs';
 import { checkRing } from './ui-check-ring.mjs';
+import { checkPairCode } from './ui-check-pair-code.mjs';
 import { demoRun, partsAtOnce, verdict } from './demo-parts.mjs';
 import { endDemo } from './demo-stamp.mjs';
 import { collectPageErrors } from './ui-check-csp.mjs';
@@ -433,6 +434,7 @@ async function checkShellPart(browser, demo, at) {
     await checkShellScreens(demo, { ...where, browser, safari, root: ROOT });
     await checkHostSwitch({ chromium: browser.raw, webkit: safari.raw }, where);
     await checkRing({ chromium: browser.raw, webkit: safari.raw }, where);
+    await checkPairCode({ chromium: browser.raw, webkit: safari.raw }, where);
 }
 
 const parts = [
