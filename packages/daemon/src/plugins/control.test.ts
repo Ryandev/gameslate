@@ -668,6 +668,7 @@ describe('PluginControl: the address a plugin was added from', () => {
                 installer: {
                     info: () => installed,
                     knownList: () => [],
+                    wanted: () => ({}),
                     damaged: null,
                 } as unknown as PluginInstaller,
                 routes: { routes: () => [] } as unknown as InstallRoutes,
@@ -1925,5 +1926,43 @@ describe('assetJobFor', () => {
             ],
             outDir: '/out/g',
         });
+    });
+});
+
+describe('PLUGINS-95: GET /api/plugins says where the chosen plugins stand, in one word', () => {
+    const entry = (reason: string | null) => ({ permissions: [], reason, failedSha256: null });
+    const withInstaller = (installer: object) =>
+        control({
+            install: {
+                installer: {
+                    info: () => null,
+                    knownList: () => [],
+                    damaged: null,
+                    ...installer,
+                } as unknown as PluginInstaller,
+                routes: { routes: () => [] } as unknown as InstallRoutes,
+            },
+        });
+    const chosenOf = (wanted: object) => withInstaller({ wanted: () => wanted }).listing().chosen;
+
+    it('PLUGINS-95: one not tried yet, or one on its way beside a failed one, is coming', () => {
+        expect(chosenOf({ demo: entry(null) })).toBe('coming');
+        expect(chosenOf({ demo: entry(null), other: entry('HTTP 500') })).toBe('coming');
+    });
+
+    it('PLUGINS-95: every one failed is failed; none wanted, and a PC with no installer, are null', () => {
+        expect(chosenOf({ demo: entry('HTTP 500'), other: entry('HTTP 404') })).toBe('failed');
+        expect(chosenOf({})).toBeNull();
+        expect(control({}).listing().chosen).toBeNull();
+    });
+
+    it('PLUGINS-95: the answer holds no id and no failure words of a wanted plugin', () => {
+        const wanted = {
+            'secret-id': entry('GET https://example.test/x.zip?token=SECRET123: HTTP 500'),
+        };
+        const text = JSON.stringify(withInstaller({ wanted: () => wanted }).listing());
+        expect(text).not.toContain('SECRET123');
+        expect(text).not.toContain('secret-id');
+        expect(PluginsResponseSchema.parse(JSON.parse(text)).chosen).toBe('failed');
     });
 });

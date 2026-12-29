@@ -1504,9 +1504,11 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   is started. One that has an answer of its own is counted like any build.
 - **SETTINGS-256** Asks first: main on and no Allow held, or an update pause; with at least one switch
   that could read once the player says yes. A game answered Never reads nothing and is Blocked.
-- **SETTINGS-257** What `anyone` sees is unchanged: `GET /api/plugins` gains no field, a game's
-  `blocked` keeps its meaning (blocked, or a file that can't be used), and no route level moves.
-  The status is only on a `paired` route.
+- **SETTINGS-257** What `anyone` sees is unchanged: `GET /api/plugins` gains no field but one,
+  `chosen` (PLUGINS-95), a single word (`coming`, `failed` or none) for the front page's plugin line,
+  worked out on the PC and never an id or a plugin's or a failure's words: a device that isn't paired
+  has no use for which plugins somebody chose. A game's `blocked` keeps its meaning (blocked, or a
+  file that can't be used), and no route level moves. The status is only on a `paired` route.
 - **SETTINGS-258** A switch never records an Allow. Nothing a switch does writes to the answers kept,
   except the removals SETTINGS-259 and SETTINGS-272 name.
 - **SETTINGS-259** Turning the main switch on for a game answered Never forgets that Never and no more:
@@ -2138,7 +2140,7 @@ the Games page's link from "A game" to its permissions waits for that page to la
 - **SETTINGS-415** After Remove, a game with maps must agree to its plugin's files again before a map
   is built (SETTINGS-276, 292). Each game in the paired `GET /api/permissions` carries `filesAgain`
   (the PC's own mark, exact: true only while it holds that game's mark, false after its own files
-  answer, never another game's; `GET /api/plugins` gains nothing, SETTINGS-257). A paired screen's
+  answer, never another game's; `GET /api/plugins` gains nothing for it, SETTINGS-257). A paired screen's
   game page shows, while it is true, the plugin's files with "Agree to these files", and the
   answer is sent with the game's id (`POST /api/plugins/files` with `gameId`), which clears that
   game's mark only. _(The Map's and the cog's own build buttons still refuse with the PC's
