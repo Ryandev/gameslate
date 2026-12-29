@@ -145,3 +145,23 @@ describe('the daemon asks the OS for its folders and endpoint (OSDIR-01, OSDIR-0
         }
     });
 });
+
+describe('PLUGINS-80: where the installer choice file is', () => {
+    const forWindows = (env: NodeJS.ProcessEnv) =>
+        daemonPaths({
+            env,
+            home: HOME,
+            uid: undefined,
+            dirs: osFor('win32').dirs,
+            here: '/opt/gameslate',
+        });
+
+    it("PLUGINS-80: beside the install's top folder when the launcher names it, else in the data folder", () => {
+        expect(forWindows({ GAMESLATE_APP_DIR: '/home/user/GameSlate' }).wantedFile).toBe(
+            path.join('/home/user/GameSlate', 'plugins-wanted.json'),
+        );
+        expect(forWindows({}).wantedFile).toBe(
+            path.join(HOME, '.local', 'share', 'gameslate', 'plugins-wanted.json'),
+        );
+    });
+});

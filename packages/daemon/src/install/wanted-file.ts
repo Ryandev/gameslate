@@ -22,10 +22,19 @@ export const ChoiceSchema = z.object({
 });
 export type Choice = z.infer<typeof ChoiceSchema>;
 
+/** The file: the choice, and a mark saying it is no choice of the player's (PLUGINS-81): `fromZip`
+ * for the zip a tester unpacks by hand, `byDefault` for the installer's "all" when nobody chose. */
+const FileSchema = ChoiceSchema.extend({
+    fromZip: z.literal(true).optional(),
+    byDefault: z.literal(true).optional(),
+});
+
 /** What the file said: `missing` means nothing is wanted, `unreadable` installs nothing; neither
  * is ever "all" (PLUGINS-26). */
 export type WantedRead =
-    { kind: 'missing' } | { kind: 'unreadable'; reason: string } | { kind: 'read'; choice: Choice };
+    | { kind: 'missing' }
+    | { kind: 'unreadable'; reason: string }
+    | { kind: 'read'; choice: Choice; fromZip: boolean; byDefault: boolean };
 
 const codeOf = (e: unknown): string => (e instanceof Error && 'code' in e ? String(e.code) : '');
 
@@ -54,13 +63,14 @@ export function readWantedFile(file: string, maxIds: number): WantedRead {
         /* Reported: held as `choiceProblem`, for Settings → Plugins to say */
         return { kind: 'unreadable', reason: "the file isn't JSON" };
     }
-    const parsed = ChoiceSchema.safeParse(raw);
+    const parsed = FileSchema.safeParse(raw);
     if (!parsed.success) {
         const issue = parsed.error.issues[0];
         const where = issue?.path.join('.') || 'the file';
         return { kind: 'unreadable', reason: `${where} ${issue?.message ?? 'is not valid'}` };
     }
-    const { ids } = parsed.data;
+    const { fromZip, byDefault, ...choice } = parsed.data;
+    const { ids } = choice;
     if (new Set(ids).size !== ids.length)
         return { kind: 'unreadable', reason: 'an id is repeated' };
     if (ids.length > maxIds) {
@@ -69,5 +79,5 @@ export function readWantedFile(file: string, maxIds: number): WantedRead {
             reason: `it names more plugins than GameSlate holds (${maxIds})`,
         };
     }
-    return { kind: 'read', choice: parsed.data };
+    return { kind: 'read', choice, fromZip: fromZip === true, byDefault: byDefault === true };
 }
