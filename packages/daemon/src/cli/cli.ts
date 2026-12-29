@@ -162,13 +162,22 @@ async function runExtractAssets(
         return 1;
     }
     /* the same question every reader and builder asks: is this game Blocked? (SETTINGS-296) */
-    if (pluginControl(paths, plugins, undefined, QUIET_HOOKS).gameBlocked(game.id)) {
+    const control = pluginControl(paths, plugins, undefined, QUIET_HOOKS);
+    if (control.gameBlocked(game.id)) {
         console.error(`Reading ${game.title} is blocked in Settings, so no maps are built.`);
         return 1;
     }
+    /* the folders its plugin offers are built from only when no files are named, so the game's
+     * hold on them stands for those, as in the cog (SETTINGS-670) */
+    const pluginId = plugins.plugins.find(p => p.manifest.games.some(g => g.id === game.id))
+        ?.manifest.id;
+    const held = pluginId !== undefined && control.mapsHeld({ pluginId, gameId: game.id });
     for (const line of readsText(game.inputs)) console.log(line);
     const pc = gameFolderRoots(os.homedir(), line => console.error(line));
-    const inputs = extractInputs(game, args.slice(2), pc, folderCheck(paths.configDir, pc));
+    const folderOk = folderCheck(paths.configDir, pc);
+    const inputs = extractInputs(game, args.slice(2), pc, folder =>
+        held ? "this game's folders are off in Permissions" : folderOk(folder),
+    );
     if (typeof inputs === 'string') {
         console.error(inputs);
         return 1;

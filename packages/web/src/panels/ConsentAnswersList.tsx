@@ -1,5 +1,6 @@
-import type { PluginsResponse } from '@gameslate/sdk';
 import { useConsentAnswers, type ConsentAnswersApi } from '../hooks/useConsentAnswers.js';
+import { usePermissions } from '../hooks/usePermissions.js';
+import type { PermissionsListing } from '../settings/permissions-state.js';
 import type { ConsentAnswers } from '../session/consent-messages.js';
 
 /*
@@ -19,17 +20,25 @@ const WORDS: Record<ConsentAnswers['answers'][number]['answer'], string> = {
 export type BlockedGames = ReadonlySet<string>;
 export const blockedKey = (pluginId: string, gameId: string) => `${pluginId}\u0000${gameId}`;
 
-/** The games the loaded plugins offer that the player blocked (or whose block file can't be used,
- * which blocks every game: the daemon says it in each game's `blocked`). */
-export const blockedGamesOf = (data: PluginsResponse | null): BlockedGames =>
+/** The games Permissions says are Blocked: the PC's own status (SETTINGS-296), which counts the
+ * main switch, live reading and the folders alike (SETTINGS-710). */
+export const blockedGamesOf = (listing: PermissionsListing): BlockedGames =>
     new Set(
-        (data?.plugins ?? []).flatMap(p =>
-            p.games.filter(g => g.blocked).map(g => blockedKey(p.id, g.id)),
-        ),
+        listing.games
+            .filter(g => g.status === 'blocked')
+            .map(g => blockedKey(g.plugin.id, g.gameId)),
     );
 
 /* a block is said in place of an Allow, which the block overrides (SETTINGS-668) */
 const BLOCKED_WORDS = 'Blocked, so nothing is read (you allowed it before)';
+/* until the PC has said, an Allow is neither read nor blocked as far as this page knows (SETTINGS-711) */
+const UNKNOWN_WORDS = 'Not known yet whether it is blocked';
+
+function wordsOf(row: ConsentAnswers['answers'][number], blocked: BlockedGames | null): string {
+    if (row.answer === 'never') return WORDS.never;
+    if (blocked === null) return UNKNOWN_WORDS;
+    return blocked.has(blockedKey(row.plugin.id, row.game.id)) ? BLOCKED_WORDS : WORDS[row.answer];
+}
 
 function Rows({
     rows,
@@ -38,7 +47,7 @@ function Rows({
 }: {
     rows: ConsentAnswers['answers'];
     forget: ConsentAnswersApi['forget'];
-    blocked: BlockedGames;
+    blocked: BlockedGames | null;
 }) {
     return rows.map(r => (
         <p key={blockedKey(r.plugin.id, r.game.id)} className="plugin-job-note">
@@ -46,9 +55,7 @@ function Rows({
             {' with '}
             {r.plugin.name}
             {': '}
-            {r.answer !== 'never' && blocked.has(blockedKey(r.plugin.id, r.game.id))
-                ? BLOCKED_WORDS
-                : WORDS[r.answer]}{' '}
+            {wordsOf(r, blocked)}{' '}
             <button
                 type="button"
                 className="text-link-btn"
@@ -70,7 +77,8 @@ export function ConsentAnswersList({
     blocked = NONE_BLOCKED,
 }: {
     api: ConsentAnswersApi;
-    blocked?: BlockedGames;
+    /** null: the PC has not said which games are blocked */
+    blocked?: BlockedGames | null;
 }) {
     const { answers, problem, error, forget } = api;
     const offered = answers?.filter(a => a.offered) ?? [];
@@ -113,6 +121,8 @@ export function ConsentAnswersList({
 }
 
 /** The list for this screen, read from the PC: only a screen that may change settings draws it. */
-export function ConsentAnswers({ blocked }: { blocked: BlockedGames }) {
+export function ConsentAnswers() {
+    const listing = usePermissions(true).data;
+    const blocked = listing === null ? null : blockedGamesOf(listing);
     return <ConsentAnswersList api={useConsentAnswers(true)} blocked={blocked} />;
 }
