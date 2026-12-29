@@ -56,6 +56,15 @@ describe('CollectiblesSheet', () => {
         expect(sheet('found', false)).toEqual({ names: ['Got it'], note: 'More not found yet' });
         expect(sheet('all', true)).toEqual({ names: ['Not yet'], note: undefined });
     });
+
+    it('ITEMS-101: a list whose rows have no place draws their names once, with no heading', () => {
+        const r = render(sheetElement('all', false));
+        expect(r.container.querySelectorAll('.collect-group .sec-kicker')).toHaveLength(0);
+        /* the sheet's default Missing filter leaves the found row out */
+        expect([...r.container.querySelectorAll('.collect-name')].map(e => e.textContent)).toEqual([
+            'Not yet',
+        ]);
+    });
 });
 
 describe('ITEMS-32: a row’s needed items under the row’s own Needs label', () => {

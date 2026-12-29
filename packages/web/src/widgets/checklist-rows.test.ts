@@ -11,7 +11,9 @@ import { scopeAt } from '../testing/spoilers.js';
 import {
     checklistRows,
     checklistRowsShown,
+    entryHasPlace,
     entryPlaceName,
+    groupRows,
     splitUnseen,
 } from './checklist-rows.js';
 
@@ -232,5 +234,65 @@ describe('a "?" row and its place (ITEMS-82, ITEMS-83, SPOILERS-50, SPOILERS-52)
         const split = splitUnseen(masked('left'), true);
         expect(split.placed).toEqual([]);
         expect(split.rest).toHaveLength(masked('left').length);
+    });
+});
+
+/* ITEMS-101 (#1115): rows with no place stand together, with no heading of their own */
+describe('entryHasPlace and groupRows (ITEMS-101)', () => {
+    const manifest = {
+        locations: { corneria: { name: 'Corneria' }, venom: { name: 'Venom' } },
+    } as unknown as GameManifest;
+    const entry = (e: CollectibleEntry): CollectibleEntry => e;
+    it.each([
+        ['a registry place by locationId', { id: 'a', name: 'Gem', locationId: 'venom' }, true],
+        ['a locationName', { id: 'a', name: 'Gem', locationName: 'Lake' }, true],
+        ['a row named for a registry place (a planet)', { id: 'a', name: 'Corneria' }, true],
+        ['nothing: a plain name no place has', { id: 'a', name: 'Gem' }, false],
+        ['a locationId the registry lacks', { id: 'a', name: 'Gem', locationId: 'x' }, false],
+    ])('says whether %s is a place', (_, e, expected) => {
+        expect(entryHasPlace(manifest)(entry(e))).toBe(expected);
+    });
+    it('knows no registry place without a manifest', () => {
+        expect(entryHasPlace(null)(entry({ id: 'a', name: 'Corneria' }))).toBe(false);
+    });
+
+    const rows = (...names: [string, string | undefined][]) =>
+        names.map(([name, place]) => ({
+            entry: entry({ id: name, name, ...(place ? { locationName: place } : {}) }),
+        }));
+    const group = (list: ReturnType<typeof rows>, here?: string) =>
+        groupRows(
+            list,
+            e => e.locationName ?? e.name,
+            here,
+            e => e.locationName !== undefined,
+        );
+    const ids = (list: { entry: { id: string } }[]) => list.map(r => r.entry.id);
+
+    it('puts every row of a list with no place together, with no heading', () => {
+        const { groups, placeless } = group(rows(['A', undefined], ['B', undefined]));
+        expect(groups).toEqual([]);
+        expect(ids(placeless)).toEqual(['A', 'B']);
+    });
+    it('keeps the placed rows under their headings and the placeless ones apart, in order', () => {
+        const { groups, placeless } = group(
+            rows(['A', undefined], ['B', 'Lake'], ['C', undefined], ['D', 'Hill'], ['E', 'Lake']),
+            'Hill',
+        );
+        expect(groups.map(([g, l]) => [g, ids(l)])).toEqual([
+            ['Hill', ['D']],
+            ['Lake', ['B', 'E']],
+        ]);
+        expect(ids(placeless)).toEqual(['A', 'C']);
+    });
+    it('gives a row named for its own place the heading it has today', () => {
+        const { groups, placeless } = groupRows(
+            rows(['Corneria', undefined]),
+            e => e.name,
+            undefined,
+            () => true,
+        );
+        expect(groups.map(([g]) => g)).toEqual(['Corneria']);
+        expect(placeless).toEqual([]);
     });
 });
