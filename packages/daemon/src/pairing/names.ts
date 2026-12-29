@@ -5,8 +5,8 @@
  * being paired is not trusted yet").
  */
 
-/* first match wins: an iPad that reports itself as a Mac can't be told apart here, and reads
- * "Mac" */
+/* first match wins: an iPad that reports itself as a Mac reads "Mac" here; `deviceName`'s touch
+ * word makes it an iPad */
 const SYSTEMS: readonly (readonly [RegExp, string])[] = [
     [/\biPhone\b/, 'iPhone'],
     [/\biPad\b/, 'iPad'],
@@ -30,10 +30,13 @@ const BROWSERS: readonly (readonly [RegExp, string])[] = [
 const pick = (table: readonly (readonly [RegExp, string])[], text: string) =>
     table.find(([pattern]) => pattern.test(text))?.[1];
 
-/** "iPad · Safari", "Android · Chrome", "Windows", or "Device". */
-export function deviceName(userAgent: string | undefined): string {
+/** "iPad · Safari", "Android · Chrome", "Windows", or "Device". An iPad that reports itself as a
+ * Mac reads "iPad" when the device says it has a touch screen (PAIRING-111): `touch` only picks
+ * between these fixed words. */
+export function deviceName(userAgent: string | undefined, touch?: boolean): string {
     if (userAgent === undefined) return 'Device';
-    const system = pick(SYSTEMS, userAgent);
+    const found = pick(SYSTEMS, userAgent);
+    const system = found === 'Mac' && touch === true ? 'iPad' : found;
     const browser = pick(BROWSERS, userAgent);
     if (system === undefined) return browser ?? 'Device';
     return browser === undefined ? system : `${system} · ${browser}`;

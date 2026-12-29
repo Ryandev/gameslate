@@ -33,6 +33,11 @@ export async function fetchWithin(...args: Parameters<typeof fetch>): Promise<Re
     }
 }
 
+/** Whether this device has a touch screen: the one word of its own that the claim and the spent
+ * code carry, so an iPad that reads as a Mac is named an iPad (PAIRING-114). The landing page's
+ * own rule. */
+export const hasTouchScreen = (): boolean => navigator.maxTouchPoints > 1;
+
 /** The code a `#pair=…` link carries, taken out of the address bar; null when there is none. */
 export function takePairingCode(
     loc: Pick<Location, 'hash' | 'pathname' | 'search'>,
@@ -82,7 +87,7 @@ export async function spendPairingCode(
         res = await send('/api/pairing/pair', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code }),
+            body: JSON.stringify({ code, touch: hasTouchScreen() }),
         });
     } catch (e) {
         /* Recovered: an unreachable PC is returned as 'unreached' with the reason, which the pairing page shows. */
