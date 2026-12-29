@@ -2,6 +2,7 @@ import type { MapLayer } from '@gameslate/sdk';
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { FADE_MS, useFloorCrossfade, type Outgoing } from '../hooks/useFloorCrossfade.js';
 import { prefersReducedMotion } from '../hooks/prefersReducedMotion.js';
+import { isWholeMap } from '../hooks/mapZoomGestures.js';
 import { BaseMap, type BaseMapProps } from './MapLayers.js';
 import {
     heldView,
@@ -113,8 +114,10 @@ export function MapBaseFloors(props: {
     const { camera } = props;
     /* while following the player the follow decides the view */
     const holdsView = () => !camera.camRef.current.follow;
+    const showsWhole = () => isWholeMap(camera.camRef.current.zoom);
     const keepPlace = (from: MapLayer, to: MapLayer, transition: FloorTransition) => {
-        if (transition.kind !== 'marry' || !holdsView()) return;
+        /* the whole map stays whole, in the middle: there is no spot to keep (MAP-583) */
+        if (transition.kind !== 'marry' || !holdsView() || showsWhole()) return;
         const held = heldView(from, to, {
             ...camera.stageCenterPoint(),
             zoom: camera.camRef.current.zoom,
@@ -132,6 +135,7 @@ export function MapBaseFloors(props: {
                 camera.centerOnMapPoint(at.u, at.v, 0);
             return;
         }
+        if (showsWhole()) return;
         const middle = recentreIfOffFloor(to, props.viewBox, camera.stageCenterPoint());
         if (middle) camera.centerOnMapPoint(middle.u, middle.v, 0);
     };

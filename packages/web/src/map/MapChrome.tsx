@@ -77,6 +77,8 @@ type CameraToolsProps = {
     follow: boolean;
     onToggleFollow: () => void;
     zoomPct: number;
+    /** the whole map, dragged from its middle */
+    offMiddle: boolean;
     onResetView: () => void;
 };
 
@@ -100,7 +102,7 @@ function ViewModeButtons(props: CameraToolsProps) {
             {!props.hasMeshLayer && props.isTiltedOrRotated && (
                 <button
                     type="button"
-                    className="tool-btn active"
+                    className="tool-btn active map-tool-passing"
                     title="Reset North orientation"
                     onClick={() => props.setAngles({ yawDeg: 0, pitchDeg: 90 })}
                 >
@@ -124,7 +126,8 @@ function ViewModeButtons(props: CameraToolsProps) {
 }
 
 /**
- * Tilt / North, Render, Outline or Hybrid, follow the player, and back to the whole map once zoomed.
+ * Tilt / North, Render, Outline or Hybrid, follow the player, and back to the whole map once zoomed or
+ * dragged off its middle.
  * No + and − buttons: the map zooms by pinch, double-tap or double-click, the wheel, and + and −
  * with the keyboard on it (MAP-43); without them the row stays one row on a phone (MAP-44).
  */
@@ -132,6 +135,19 @@ export function CameraTools(props: CameraToolsProps) {
     const zoomText = `${Math.round(props.zoomPct / 10) / 10}×`;
     return (
         <div className="panel-tools">
+            {/* first in the row, which is held at its right end: one that came last would push the
+             * others toward the map, and the map's room would shrink (MAP-583) */}
+            {(props.zoomPct > 103 || props.offMiddle) && (
+                <button
+                    type="button"
+                    className="tool-btn mono-btn map-tool-passing"
+                    aria-label={`${zoomText}: back to the whole map`}
+                    title="Back to the whole map (pinch, double-tap, the wheel, or + and − zoom it)"
+                    onClick={props.onResetView}
+                >
+                    {zoomText}
+                </button>
+            )}
             <ViewModeButtons {...props} />
             <button
                 type="button"
@@ -142,17 +158,6 @@ export function CameraTools(props: CameraToolsProps) {
                 <IconLocate />
                 <span>Follow</span>
             </button>
-            {props.zoomPct > 103 && (
-                <button
-                    type="button"
-                    className="tool-btn mono-btn"
-                    aria-label={`${zoomText}: back to the whole map`}
-                    title="Back to the whole map (pinch, double-tap, the wheel, or + and − zoom it)"
-                    onClick={props.onResetView}
-                >
-                    {zoomText}
-                </button>
-            )}
         </div>
     );
 }

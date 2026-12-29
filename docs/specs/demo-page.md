@@ -201,7 +201,7 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   the app on the live line as the daemon would send them: a whole state first, then patches of
   what changed (as the daemon's `diffGameState` makes them), nothing when nothing did. A build
   whose plugin has no live code keeps the recording, and the page says so; a start that fails, a
-  guest switched off for breaking a limit, views that cannot be read, and an engine that was
+  guest switched off for breaking a limit (while it is off, DEMO-76), views that cannot be read, and an engine that was
   aborted each say why on the page (the status line), and a plugin that cannot start yet because
   the engine has not set up what it reads is asked again for 20 s before that is said. Where the plugin build comes from: the released plugin has no reader for the
   engine yet, so the Pages build takes the plugin from a **pinned commit** of its repository
@@ -218,6 +218,14 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   request does hold is the pieces (`liveWiring.test.ts`, `liveRunner.test.ts`, `liveEngine.test.tsx`). That is a build-time fetch;
   the visitor's browser makes no request beyond its own origin. Moving the pin to a release is a
   one-line change once the maintainer has published and pinned one.
+- **DEMO-76** The live reading recovers by itself as the PC app's does. The sandbox's time limit is
+  kept on a clock, so a busy computer alone can break it: the plugin then gets a fresh runtime
+  within the sandbox's own restart budget (`packages/sdk/src/host/restart-budget.ts`: the first at once,
+  the next after 30 s, then twice as long each time) and the app goes on following the game. The
+  page says the reading stopped only while it is stopped: not for an overrun the very next poll
+  mends, and no more once a reading arrives. A plugin that breaks its limits every time stays
+  reported. A first start that runs out of time is tried once more, then said. _(2026-12-29:
+  a visitor's busy computer broke the limit once and the demo said for good that the reading had stopped.)_
 - **DEMO-07** The plugin's own asset code can build a place's map from the engine's WAD with no
   disk: the files it would write to the PC's folder are written to memory instead, the same
   files, under the same read limits, built by the same holding of assets that wait on another
