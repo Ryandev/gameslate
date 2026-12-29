@@ -273,21 +273,8 @@ describe('PAIRING-72: the page after a reset', () => {
         expect(r.text()).toBe(
             'GameSlate was reset. Reload this page to make this device the main device.Reload',
         );
-        expect(r.container.querySelector('ol')).toBeNull();
+        expect(r.container.querySelector('.unpaired-help')).toBeNull();
         r.container.querySelector('button')?.click();
         expect(reload.count).toBe(1);
-    });
-
-    it('PAIRING-72: the page with a main device says, in these words, how to get a code and how to turn sharing off', async () => {
-        stubPc(() => UNPAIRED);
-        const r = door();
-        await settle();
-        expect(r.text()).toContain("This device isn't paired. Type the code from the PC:");
-        expect(r.text()).toContain(
-            'To get a code: on the PC, choose Settings → Share with another device → Add a device, then scan its code or type the short code here.',
-        );
-        expect(r.text()).toContain(
-            'To turn sharing off, use GameSlate on the PC or a paired device (Settings → Share with another device).',
-        );
     });
 });

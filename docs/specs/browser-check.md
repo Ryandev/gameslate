@@ -35,6 +35,13 @@ showed an empty page with no reason.
   test is the same text as the check's (a test fails when they drift).
 - **BROWSER-08** The website says: "Chrome, Edge or Safari, in a version from the last two
   years. Firefox may work, but we haven't tested it."
+- **BROWSER-09** What the app calls exists in every browser the check lets in (Safari 15.4 and
+  up): `packages/web/src/polyfills.ts`, loaded first by every entry point, adds `URL.canParse` and
+  `AbortSignal.timeout` where they're missing and never replaces a browser's own. Lint refuses a
+  newer static call (`Object.groupBy`, `Promise.withResolvers` and the like) in the web app. With
+  `URL.canParse` missing, Settings → Chat AI still lists the models and its Test still answers on a
+  secure page. _(the maintainer, 2026-12-29: Test said "URL.canParse is not a function" and the
+  model had no list; "wheres your polyfills?")_
 - **BROWSER-10** (#1091) No file the browser reads holds a regular expression lookbehind (`(?<=` or
   `(?<!`), in a literal or in a `new RegExp` string: the web app and the sdk files it imports.
   Safari reads lookbehind only from 16.4 and a literal it can't read blanks the whole page, yet the

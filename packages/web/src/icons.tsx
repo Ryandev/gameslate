@@ -159,6 +159,14 @@ export function IconUnknown({ size = 14 }: { size?: number }) {
     );
 }
 
+export function IconChevronDown({ size = 14 }: { size?: number }) {
+    return (
+        <StrokeIcon size={size} strokeWidth="2">
+            <path d="m6 9 6 6 6-6" />
+        </StrokeIcon>
+    );
+}
+
 export function IconClose({ size = 13 }: { size?: number }) {
     return (
         <StrokeIcon size={size} strokeWidth="2">
