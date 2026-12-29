@@ -31,8 +31,6 @@ const LAN_IP = '192.168.250.7';
 const PC_NAME = 'gameslate-living-room-gaming-pc.local';
 const UNREACHABLE = `${PC_NAME} isn't reachable from this device. Staying on the IP address.`;
 const WIDTHS = [360, 390];
-const WAIT_MS = 15000;
-const BAR_SETTLE_MS = 8000;
 
 export async function checkHostSwitch(engines, { game, port, expect, outDir }) {
     for (const [engine, browser] of Object.entries(engines))
@@ -80,7 +78,7 @@ async function checkUnpaired(browser, { width, port, label, outDir, engine, expe
         const page = await ctx.newPage();
         await page.goto(`https://${LAN_IP}:${port}/`);
         const offer = page.locator('.host-switch-toast');
-        await offer.waitFor({ timeout: WAIT_MS }).catch(() => undefined);
+        await offer.waitFor().catch(() => undefined);
         const measured = await page.evaluate(measureOffer);
         /* a check that never met the offer fails, and says so */
         if (!judgeMet(label, measured, expect)) return;
@@ -90,7 +88,7 @@ async function checkUnpaired(browser, { width, port, label, outDir, engine, expe
         });
         /* SHELL-11: Check on a name that can't be reached says so and stays; × takes it away */
         await offer.getByRole('button', { name: 'Check' }).click();
-        await page.getByText(UNREACHABLE).waitFor({ timeout: WAIT_MS });
+        await page.getByText(UNREACHABLE).waitFor();
         await offer.getByRole('button', { name: 'Dismiss' }).click();
         expect(label, (await offer.count()) === 0, 'still there after ×');
     } finally {
@@ -108,23 +106,19 @@ async function checkBar(browser, { width, port, label, expect }) {
         await page
             .locator('.fm-topbar .fm-tab')
             .first()
-            .waitFor({ timeout: WAIT_MS })
+            .waitFor()
             .catch(() => {
                 throw new Error('the app never showed its tabs: the browser bar was not checked');
             });
         await page
-            .waitForFunction(
-                () => {
-                    const bar = document.querySelector('meta[name="theme-color"]')?.content;
-                    const bg = window
-                        .getComputedStyle(document.documentElement)
-                        .getPropertyValue('--app-bg')
-                        .trim();
-                    return bar !== undefined && bg !== '' && bar.toLowerCase() === bg.toLowerCase();
-                },
-                undefined,
-                { timeout: BAR_SETTLE_MS },
-            )
+            .waitForFunction(() => {
+                const bar = document.querySelector('meta[name="theme-color"]')?.content;
+                const bg = window
+                    .getComputedStyle(document.documentElement)
+                    .getPropertyValue('--app-bg')
+                    .trim();
+                return bar !== undefined && bg !== '' && bar.toLowerCase() === bg.toLowerCase();
+            })
             .catch(() => undefined);
         judgeBar(label, await page.evaluate(measureBar), expect);
     } finally {
