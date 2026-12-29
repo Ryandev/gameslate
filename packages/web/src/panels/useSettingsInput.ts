@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 import type { SettingsPlace } from '../settings/settings-route.js';
 import { isTextEntry, useArrowFocus } from '../gamepad/arrowFocus.js';
 import { useKeptFocus } from '../gamepad/keptFocus.js';
+import { useSwitchSounds } from '../gamepad/switchSound.js';
 import { DIALOGS, openDialog, pressAway } from '../gamepad/dialogs.js';
 import { usePad } from '../gamepad/usePad.js';
 import { isSteamEntry } from '../gamepad/steamEntry.js';
@@ -34,6 +35,7 @@ export function useSettingsInput(
     usePad();
     useArrowFocus(page);
     useKeptFocus(page);
+    useSwitchSounds(page);
     /* the Steam entry's first control is put in focus by SettingsPage (STEAMENTRY-18, 19); a pad's
      * moves then show the ring */
     useEffect(() => {

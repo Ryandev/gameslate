@@ -172,6 +172,21 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   `tools/ui-check-steam-qr.mjs` (both sizes, both engines, by keys alone; its judge is tested in
   `tests/ui-check-steam-qr.test.ts`). _(the maintainer, #1088, 2026-12-29)_
 
+- **STEAMENTRY-22** In the Steam entry (`?steam`) a short, quiet sound plays when a switch goes on and
+  a different one when it goes off: two notes rising for on, two falling for off, made in the page
+  (WebAudio, no sound file), at about a twentieth of full volume. It plays when the switch is drawn
+  in its new state, which is the PC's answer (the pages draw a switch from what the PC says),
+  and not when it is pressed; a switch the PC changed by itself, with no press lately, makes none,
+  and a phone or an ordinary browser never makes any. The page makes and wakes its audio context at the
+  first key or click, since a browser may allow sound only after a real one; where audio can't start
+  the switch works as before, silently. The maintainer's words: "I think we need an audio clue for
+  toggles". Held by `packages/web/src/gamepad/switchSound.test.tsx` and `tools/ui-check-steam-sound.mjs`
+  (at both sizes, both engines; its judge is tested in `tests/ui-check-steam-sound.test.ts`); **every
+  test of sound runs muted**: a fake context records the notes asked for and makes none, and the check
+  replaces the page's before it starts. Not claimed to be heard until the maintainer has heard it in
+  Steam: that a controller's A alone lets WebKitGTK play it is not proved (#1088). _(the maintainer,
+  #1088, 2026-12-29)_
+
 ## The sizes
 
 - _STEAMENTRY-05 (not built: #1025, step 2) Settings suits **1280 x 800** (a Steam Deck, by

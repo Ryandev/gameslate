@@ -64,6 +64,7 @@ import { checkHostSwitch } from './ui-check-host-switch.mjs';
 import { checkRing } from './ui-check-ring.mjs';
 import { checkPairCode } from './ui-check-pair-code.mjs';
 import { checkSteamQr } from './ui-check-steam-qr.mjs';
+import { checkSteamSound } from './ui-check-steam-sound.mjs';
 import { checkSteamSettings } from './ui-check-steam-settings.mjs';
 import { demoRun, partsAtOnce, verdict } from './demo-parts.mjs';
 import { endDemo } from './demo-stamp.mjs';
@@ -439,6 +440,7 @@ async function checkShellPart(browser, demo, at) {
     await checkPairCode({ chromium: browser.raw, webkit: safari.raw }, where);
     await checkSteamSettings({ chromium: browser.raw, webkit: safari.raw }, where);
     await checkSteamQr({ chromium: browser.raw, webkit: safari.raw }, where);
+    await checkSteamSound({ chromium: browser.raw, webkit: safari.raw }, where);
 }
 
 const parts = [
