@@ -214,6 +214,9 @@ export interface Os {
     /** what the player is told when the OS refused to open an emulator for reading (WINMEM-07): the
      * refusal's cause is the OS's own, so the wording is too; `gone` is never said */
     refusalText(exeName: string, refusal: OpenRefused): string;
+    /** whether `filePath` names the file `name`, in the OS's own rules: Windows ignores letter case and
+     * splits a path on both separators; Linux compares exactly, on a slash (SETTINGS-120) */
+    isFileNamed(filePath: string, name: string): boolean;
     /** how the daemon reads the game disc the player named (WINMEM-12) */
     ownReader: 'process-memory' | 'network-commands';
     /** reading PC games by their own program: Windows only, and only after the player's yes */

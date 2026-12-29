@@ -130,3 +130,49 @@ describe('gameslate-plugin overlap with files it cannot read', () => {
         SPAWN_TEST_TIMEOUT_MS,
     );
 });
+
+describe('gameslate-plugin overlap --order', () => {
+    const run = (...args: string[]) =>
+        spawnSync(process.execPath, [bin, 'overlap', ...args], { encoding: 'utf8' });
+
+    it(
+        'OVERLAP-15, OVERLAP-17: lists a retelling in the source order, says what it misses, and exits 0',
+        () => {
+            const dir = path.join(tmp, 'order-sources');
+            fs.mkdirSync(dir);
+            fs.writeFileSync(
+                path.join(dir, 'site-a.txt'),
+                'Garrick the troll guards the bridge. First he swings his club overhead, then he stomps the planks, and finally he roars loudly before charging forward.',
+            );
+            const guide = path.join(tmp, 'order.md');
+            fs.writeFileSync(
+                guide,
+                'Intro.\n\nInitially the troll swings his cudgel overhead, afterwards he stamps the planks, lastly he roars loudly then charges forward.\n',
+            );
+            const r = run(dir, guide, '--order');
+            expect(r.stderr).toBe('');
+            expect(r.stdout).toContain(guide + ':3: ');
+            expect(r.stdout).toContain('follows site-a.txt:');
+            expect(r.stdout).toContain('1 passage(s) to read in order against 1 source file(s)');
+            expect(r.stdout).toMatch(/misses .*synonyms/);
+            expect(r.status).toBe(0);
+        },
+        SPAWN_TEST_TIMEOUT_MS,
+    );
+
+    it(
+        'OVERLAP-16: warns on a source with few whole sentences',
+        () => {
+            const dir = path.join(tmp, 'order-scan');
+            fs.mkdirSync(dir);
+            fs.writeFileSync(
+                path.join(dir, 'scan.txt'),
+                Array.from({ length: 200 }, (_, i) => 'word' + i).join(' '),
+            );
+            const r = run(dir, path.join(tmp, 'guide.md'), '--order');
+            expect(r.stdout).toContain('warning: scan.txt has very few whole sentences');
+            expect(r.status).toBe(0);
+        },
+        SPAWN_TEST_TIMEOUT_MS,
+    );
+});

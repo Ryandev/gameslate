@@ -52,28 +52,40 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
 
 ## Settings by keyboard and gamepad alone
 
-- _STEAMENTRY-03 (not built: #1025, step 1) **Settings, and every pop-up on it, is worked with a
-  keyboard or a gamepad alone.** The arrows, the D-pad or the left stick (past half) move the
+- **STEAMENTRY-03** Settings, and every pop-up on it, is worked with a
+  keyboard or a gamepad alone. The arrows, the D-pad or the left stick (past half) move the
   focus to the next control in that direction; Enter or A presses the one in focus; Escape or B
   goes back (closes the pop-up, or goes up a page). The focus is always drawn, a ring that can be
-  seen from a couch, on every control, and a control the focus moves to is scrolled into view.
+  seen from a couch, on every control, and it keeps 3:1 against what is behind it (a dark outline on
+  a light band, so a pale card and a dark one alike); a control the focus moves to is scrolled into view.
   Nothing needs a pointer, and touch and mouse go on working as they do. Held by:
-  `packages/web/src/settings/*.test.tsx` (every Settings page and pop-up: focus moves through all
-  its controls by arrow keys and by a fake pad, the last control is reached, the press and the
-  back, the ring present on each focused control), and `tools/ui-check-settings-focus.mjs` in both
-  engines at both sizes (the ring is drawn and not clipped)._
-- _STEAMENTRY-04 (not built: #1025, step 1) **PAIRING-68's rules for stray presses hold on every
-  question, and each question starts on its safe answer** (SETTINGS-161: Cancel has the focus):
+  `packages/web/src/panels/SettingsPad.test.tsx` (through Settings itself: the arrow keys move the
+  focus down and up the page and stop at its ends, with nothing focused an arrow takes the first
+  control, Escape goes back a page and on the list is left to the shell, a question's arrows reach
+  its other button and Escape closes it, a text field keeps its arrows, a sheet's Escape closes
+  only the sheet, the ring rule is 3 px and high contrast; and a fake `navigator.getGamepads` on
+  the real clock and animation frame: the D-pad moves, A presses, B goes back), and the ring's 3:1
+  against what is behind it, measured on Settings' pages in Chromium and WebKit by
+  `tools/ui-check-ring.mjs` (the judge `tools/ui-check-ring-judge.mjs`, tested in
+  `tests/ui-check-ring.test.ts`). Where it is drawn
+  and not clipped at both sizes is step 2's `tools/ui-check-settings-size.mjs`.
+
+- **STEAMENTRY-04** PAIRING-68's rules for stray presses hold on every
+  question, and each question starts on its safe answer (SETTINGS-161: Cancel has the focus):
   **a press in the first half second after the page or a question opens, shows again or regains
   focus is ignored** (the A that launched the entry never answers one); a button held when the
   page loads, shows again or gains focus does nothing until it is let go; a pad the browser lists
   late must let go first; an A in the frame that moved the focus is dropped; B wins over A; and
   **nothing is read from the pad while the page is hidden or unfocused.** The pad is read in
-  **one module** (not per page), which the reset page's script (PAIRING-68) is retired into: the
-  rules move, they do not change. Held by: `packages/web/src/gamepad/pad.test.ts` (a fake
-  `getGamepads` and animation frame with the pad in any slot: PAIRING-68's own rows, plus a
-  question opened in the half second, and the page hidden then shown with a button held), and
-  the Settings tests of STEAMENTRY-03._
+  **one module** (`packages/web/src/gamepad/`, not per page), which the reset page's script
+  (PAIRING-68) is retired into when the entry replaces that page (STEAMENTRY-13): the rules move,
+  they do not change. Held by: `packages/web/src/gamepad/padRules.test.ts` (PAIRING-68's rows on made-up readings, the
+  pad in any slot: the stick and D-pad directions, the held button at load, the half second, a
+  question opening or the page showing again settling afresh, the late pad, B over A, a move with A in
+  one frame), `packages/web/src/panels/SettingsPad.test.tsx` (on the real clock through Settings:
+  the A that opened Settings or a question and a press in its first half second answer nothing, a
+  question opens on its safe answer (Cancel, or Close on a notice), and nothing is read from the pad
+  while the page is hidden or has lost the focus).
 
 ## The sizes
 
