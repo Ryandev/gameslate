@@ -190,6 +190,6 @@ what waits is in italics, with why.
   security table, OSPROC-04 to 06, `os-processes.md`, `docs/os.md`, the launch decision in
   `docs/plugin-architecture.md`, the Windows tester's README, the website's "It only reads the game
   you play" and the comments in `windows-memory.ts`, `windows-processes.ts` and `process-attach.ts`
-  say it too. The security table says what state reaches: any device on the home network, paired or
-  not (PAIRING-16), and the AI when Chat is on, not "nothing leaves the PC". _(The memory-reader
+  say it too. The security table says what state reaches: a paired device on the home network
+  (PAIRING-69), and the AI when Chat is on, not "nothing leaves the PC". _(The memory-reader
   line of `.claude/agents/review-security.md` is the maintainer's to change.)_

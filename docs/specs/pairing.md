@@ -3,9 +3,9 @@
 Once other devices may connect (`network-access.md`), GameSlate talks to them over https. The
 PC makes its own certificate authority, GameSlate's certificate, and a server certificate it
 signs; each device installs and trusts GameSlate's certificate from the http landing page (an
-iPhone or iPad must; elsewhere it's offered). Any device may view. Only a **paired** device may
-change what the PC runs or reads: installing, updating or removing plugins, building maps, and
-updates. The **primary** is the first device to load GameSlate, from anywhere on the network
+iPhone or iPad must; elsewhere it's offered). A device that is not paired gets the unpaired page and
+nothing else (only-paired.md). Only a **paired** device may see or change anything of the player's,
+what the PC runs or reads included: plugins, map builds and updates. The one exception is the very first device to open GameSlate on a new install or after a factory reset: it becomes the main device. Open GameSlate on the PC first and that is the PC. The **primary** is the first device to load GameSlate, from anywhere on the network
 (decided 2026-12-22, #194, PAIRING-59): it pairs the others, and always may. Issue #17.
 
 Built: the certificate maker (PAIRING-28, 29), https on GameSlate's port and the landing page
@@ -202,7 +202,7 @@ What bounds it, and what doesn't:
   `network-access.md` ("Decided here"), which #17's 2026-12-18 comment proposes for pairing; the
   maintainer didn't decide them. While the switch is off, nothing listens on the network, so no
   device can reach GameSlate to pair. Turning it on stays an act only the PC can do. Turning it
-  off stays allowed from any device that can connect, paired or not, and it cuts every network
+  off is allowed from a paired device or the PC (PAIRING-82), and it cuts every network
   connection (NETWORK-04).
 - **How the gaming PC approves a device.** That comment left this "to settle when #17 is
   designed". Settled by the maintainer on 2026-12-18 (above): the PC's own browser is the
@@ -653,8 +653,8 @@ PAIRING-21):
   ignore scheme and port). What stops a rewritten landing page using it is the PC's Origin rule
   on TLS (PAIRING-25). A browser that sent no Origin on a cross-scheme request would get past
   it; every current browser sends one on a POST and a WebSocket upgrade.
-- **Unpaired devices.** Any device that can connect still sees everything, and changes pins,
-  notes and the spotlight (PAIRING-16).
+- **Unpaired devices.** Any device that can connect gets the unpaired page and no more: it sees
+  and changes nothing of the player's (PAIRING-69).
 - **Other accounts on the PC.** Anyone signed in to the PC reaches loopback, and loopback is the
   PC (PAIRING-10).
 - **The first load wins (decided 2026-12-22, #194).** Until a device loads GameSlate, any device
@@ -1060,7 +1060,7 @@ PAIRING-21):
 
   Below them, each pending code with its minutes left and Cancel.
 - **PAIRING-14** Remove cuts the device off at once. Its open connections close,
-  and its next change is refused. Its next visit finds it unpaired, viewing only.
+  and its next change is refused. Its next visit finds it unpaired, with the unpaired page and nothing else (PAIRING-69).
 - **PAIRING-40** A removed device finds out within a second or so, with no reload. Remove
   closes its live connection (PAIRING-14), the page connects again at once, and each time the
   connection comes back Settings asks the PC again who it is, and drops every button PAIRING-17
@@ -1285,8 +1285,8 @@ PAIRING-21):
   your browser checks it's really your PC. On one that went past the warning instead, it
   can't: that keeps out other people on your Wi-Fi who are only looking, not someone set on
   getting in. Install the certificate only from your own Wi-Fi, and only on your own devices: a
-  device that trusts it would trust any site the PC signs for. Any device on your Wi-Fi can see what GameSlate shows and change pins and notes; only
-  devices you pair can install plugins or build maps. If your browser warns about the
+  device that trusts it would trust any site the PC signs for. A device sees nothing of GameSlate until you pair it on the PC; only a paired device can open
+  it, change pins and notes, or install plugins and build maps. If your browser warns about the
   certificate again when you didn't change anything, don't continue. Your AI key is never sent
   to the PC." This replaces SETTINGS-22.
 - **PAIRING-22** The device secret, pairing codes and both certificates' private
