@@ -317,10 +317,12 @@ Linux the launch option is the player's yes to it, and the build question then f
 
 - **FIRSTRUN-100** When the PC found a folder for the game and refuses to read it (the game's page
   in Settings says why in a grey line: "that's your own files", for the Desktop, say), the empty Map
-  does not say the files weren't found: it says GameSlate found the game's folder and won't read
-  it, with the PC's reason in its words, and the way to the game's page. Only a game with no folder
+  does not say the files weren't found: it says once, in a sentence of its own, that GameSlate
+  found a folder (or folders) for the game and won't read it, then the PC's reason for each
+  folder as its own sentence (capitalised, one full stop, whether the PC's words begin "asks to
+  read ~/x: ..." or end in a stop), then the way to the game's page. Only a game with no folder
   at all, found or refused, says "couldn't find this game's files" (FIRSTRUN-15). (#1000, the
-  Desktop game on a Windows laptop, 29 Dec.)
+  Desktop game on a Windows laptop, 29 Dec; the sentences, the lead's order after review of #1023.)
 
 ### The two pop-ups, one after the other
 

@@ -1,7 +1,9 @@
 import {
     ANSWER_ELSEWHERE,
     FILES_NOT_FOUND,
-    foldersRefused,
+    FOLDERS_REFUSED_MORE,
+    foldersRefusedLead,
+    refusalSentence,
     type BuildQuestionFacts,
 } from './buildQuestionRules.js';
 
@@ -19,11 +21,17 @@ export function MapQuestionNote(props: {
             {said.kind === 'not-found' ? (
                 <>
                     {said.game.unoffered.length > 0 ? (
-                        said.game.unoffered.map(u => (
-                            <p key={u.folder} className="plugin-job-note">
-                                {foldersRefused(u.reason)}
+                        <>
+                            <p className="plugin-job-note">
+                                {foldersRefusedLead(said.game.unoffered.length)}
                             </p>
-                        ))
+                            <ul className="plugin-job-note build-question-reasons">
+                                {said.game.unoffered.map((u, i) => (
+                                    <li key={`${i}:${u.folder}`}>{refusalSentence(u.reason)}</li>
+                                ))}
+                            </ul>
+                            <p className="plugin-job-note">{FOLDERS_REFUSED_MORE}</p>
+                        </>
                     ) : (
                         <p className="plugin-job-note">{FILES_NOT_FOUND}</p>
                     )}

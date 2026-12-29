@@ -49,12 +49,17 @@ const job = (gameId: string, state: string) => ({
     failures: [],
 });
 
-const data = (running: ReturnType<typeof job> | null) =>
+const data = (running: ReturnType<typeof job> | null, own = false) =>
     questionData(
         questionPlugin({
             games: [
                 questionGame({ id: 'oot', title: 'Ocarina of Time' }),
-                questionGame({ id: 'mm', title: "Majora's Mask" }),
+                /* after a Not now the Map keeps its own Build maps button (FIRSTRUN-12) */
+                questionGame({
+                    id: 'mm',
+                    title: "Majora's Mask",
+                    build: { folder: '~/Games/mm', missing: false, declined: own, ended: null },
+                }),
             ],
         }),
         { job: running as never },
@@ -85,6 +90,17 @@ describe('a second game while the PC builds another (MAP-578)', () => {
         expect(t.text()).toContain('Maps for Ocarina of Time are being built on your PC');
         expect(t.text()).toContain("this game's can be built when that finishes");
         t.unmount();
+    });
+
+    it("MAP-578: while a build runs no Build maps button or ask of this game's is drawn, so the line that its build waits does not sit beside one", async () => {
+        /* the PC offers no build of its own while any build runs (questionFor), even after a Not now */
+        for (const own of [false, true]) {
+            const t = await shown(data(job('oot', 'running'), own));
+            expect(t.text()).toContain("this game's can be built when that finishes");
+            expect(t.container.textContent).not.toContain('Build maps');
+            expect(t.container.textContent).not.toContain('Allow and build');
+            t.unmount();
+        }
     });
 
     it('MAP-578: nothing is said when no build runs, when the other has ended, or for a build of this game', async () => {
