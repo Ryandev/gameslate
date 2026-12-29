@@ -96,4 +96,20 @@ describe('ChoiceRows', () => {
         press(r.container, 'Enter');
         expect(checked(r.container)).toBe('b');
     });
+
+    it('STEAMENTRY-03: Enter chooses the row in focus, which a focus from outside leaves unchosen', () => {
+        const r = render(<Group />);
+        r.click(r.container.querySelectorAll<HTMLElement>('.choice-row-desc')[1]);
+        const first = r.container.querySelector('input');
+        document.body.append(r.container);
+        first?.focus();
+        expect(document.activeElement).toBe(first);
+        expect(checked(r.container)).toBe('b');
+        press(r.container, 'Enter', { repeat: true });
+        press(r.container, 'Enter', { ctrlKey: true });
+        expect(checked(r.container)).toBe('b');
+        press(r.container, 'Enter');
+        expect(checked(r.container)).toBe('a');
+        r.container.remove();
+    });
 });

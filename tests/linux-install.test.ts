@@ -38,6 +38,8 @@ const REPO = path.resolve(import.meta.dirname, '..');
 const LINUX = path.join(REPO, 'deploy/linux');
 const STUB = fs.readFileSync(path.join(LINUX, 'install.sh'), 'utf8');
 const VERSION = '1.2.3';
+/* the entry in Steam and its helper (docs/specs/steam-entry.md) */
+const STEAM_ENTRY = ['gs-steam-entry', 'gs-steam-entry.mjs'];
 const NODE_VERSION = 'v24.24.0';
 const NODE_FILE = `node-${NODE_VERSION}-linux-x64.tar.gz`;
 const NOW = Date.parse('2026-12-23T12:00:00Z');
@@ -74,6 +76,8 @@ afterEach(() => {
 /* ---- a fake release ---------------------------------------------------------------------- */
 
 interface Tamper {
+    /** another gs-steam-entry, the same in the release and its tag */
+    steamEntry?: string;
     /** the daemon's own script, signed as it is (what `gameslate status` prints) */
     daemon?: string;
     /** changes the unpacked tree after the manifest was made from it */
@@ -193,6 +197,10 @@ function build(version: string, changes: Tamper = {}): Built {
         fs.cpSync(path.join(REPO, name), path.join(folder, name));
     write(path.join(folder, 'bin/n64-gameslate'), '#!/bin/sh\n');
     fs.cpSync(path.join(REPO, 'deploy/gameslate'), path.join(folder, 'bin/gameslate'));
+    for (const name of STEAM_ENTRY)
+        fs.cpSync(path.join(REPO, 'deploy', name), path.join(folder, name));
+    if (tamper.steamEntry !== undefined)
+        write(path.join(folder, 'gs-steam-entry'), tamper.steamEntry);
     fs.cpSync(path.join(REPO, 'deploy/gameslate.service'), path.join(folder, 'gameslate.service'));
     fs.cpSync(path.join(LINUX, 'install-release.sh'), path.join(folder, 'install-release.sh'));
     fs.cpSync(path.join(LINUX, 'print-address.mjs'), path.join(folder, 'print-address.mjs'));
@@ -275,6 +283,10 @@ function build(version: string, changes: Tamper = {}): Built {
         ['deploy/update-keys/root.json', Buffer.from(rootText)],
         ['deploy/gameslate.service', read(REPO, 'deploy/gameslate.service')],
         ['deploy/gameslate', read(REPO, 'deploy/gameslate')],
+        ...STEAM_ENTRY.map(name => [`deploy/${name}`, read(REPO, 'deploy', name)] as const),
+        ...(tamper.steamEntry === undefined
+            ? []
+            : [['deploy/gs-steam-entry', Buffer.from(tamper.steamEntry)] as const]),
         [
             'deploy/update-keys/release-key.json',
             Buffer.from(tamper.tagStatement ?? statementString),
@@ -394,6 +406,7 @@ const REAL_TOOLS = [
     'chmod',
     'basename',
     'dirname',
+    'readlink',
     'gzip',
     'find',
     'sort',
@@ -1767,6 +1780,52 @@ describe('the network switch', () => {
         expect(copy).toContain('# gaming-pc-only: end');
         expect(copy).toContain('delete');
         expect(readme).not.toMatch(/as the `gameslate.service` below does/);
+    });
+
+    it('STEAMENTRY-07: the entry is offered at the end where Steam is, added only on a yes, and a refusal never fails the install', async () => {
+        server.publish(build(VERSION));
+        const pc = newPc(server);
+        const config = path.join(pc.home, '.local/share/Steam/userdata/7/config');
+        fs.mkdirSync(config, { recursive: true });
+        const list = path.join(config, 'shortcuts.vdf');
+        const steam = {
+            GS_STEAM_MINIBROWSER: '/bin/sh',
+            GS_STEAM_EPIPHANY: '',
+            GS_STEAM_OS_RELEASE: '/dev/null',
+            GS_STEAM_PROC: path.join(pc.state, 'proc'),
+            GS_STEAM_TTY: path.join(pc.state, 'tty'),
+        };
+        fs.mkdirSync(steam.GS_STEAM_PROC);
+        const command = path.join(pc.home, '.local/share/gameslate/gs-steam-entry');
+        /* no terminal: how to add it later, and nothing written */
+        const unasked = await pc.run(steam);
+        expect(unasked.code, unasked.err).toBe(0);
+        expect(unasked.out).toContain(`${command} shortcut add`);
+        expect(fs.existsSync(list)).toBe(false);
+        /* a list it can't read: said, left alone, and the install is still a good one */
+        fs.writeFileSync(steam.GS_STEAM_TTY, 'y\n');
+        fs.writeFileSync(list, 'not a list');
+        const unreadable = await pc.run(steam);
+        expect(unreadable.code, unreadable.err).toBe(0);
+        expect(unreadable.out).toContain("Steam's list of games can't be read");
+        expect(fs.readFileSync(list, 'utf8')).toBe('not a list');
+        fs.rmSync(list);
+        const asked = await pc.run(steam);
+        expect(asked.code, asked.err).toBe(0);
+        expect(asked.out).toContain('Added GameSlate to Steam');
+        expect(fs.readFileSync(list).includes(`"${command}"`)).toBe(true);
+        expect(asked.out.trimEnd().endsWith('FAKE install-open ran')).toBe(true);
+    });
+
+    it('STEAMENTRY-07: Ctrl-C at the question ends the question, and the install goes on to its last step', async () => {
+        /* a terminal's Ctrl-C reaches the installer and what it runs alike */
+        server.publish(
+            build(VERSION, { steamEntry: '#!/bin/sh\nkill -INT "$PPID"\nkill -INT $$\nsleep 5\n' }),
+        );
+        const run = await newPc(server).run();
+        expect(run.code, run.err).toBe(0);
+        expect(run.out).toContain("GameSlate wasn't offered to Steam. It works without it.");
+        expect(run.out.trimEnd().endsWith('FAKE install-open ran')).toBe(true);
     });
 
     it('LINUXINSTALL-26: with the switch off, the end of the install names it where the QR would be', async () => {

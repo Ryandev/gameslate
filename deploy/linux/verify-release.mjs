@@ -43,12 +43,14 @@ export const SIGNED_FILES = [
 ];
 export const SIGNED_FOLDERS = ['web', 'plugins'];
 /** What the manifest can't vouch for, and the tag's own copy it must equal: what the installer
- * runs or installs (the installer, the command and the unit; print-address.mjs shows the QR). */
+ * runs or installs (the installer, the command, the unit and the entry in Steam; print-address.mjs shows the QR). */
 export const TAG_COPIES = {
     'install-release.sh': 'install-release.sh',
     'print-address.mjs': 'print-address.mjs',
     'gameslate.service': 'gameslate.service',
     'bin/gameslate': 'gameslate',
+    'gs-steam-entry': 'gs-steam-entry',
+    'gs-steam-entry.mjs': 'gs-steam-entry.mjs',
     LICENSE: 'LICENSE',
     'THIRD_PARTY_NOTICES.md': 'THIRD_PARTY_NOTICES.md',
 };
