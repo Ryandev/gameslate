@@ -7,6 +7,7 @@ import { findNextStep } from '../guide.js';
 import { entryName, namesMatcher } from '../spoilers.js';
 import { createEvaluationContext } from '../status.js';
 import type { GameState } from '../types.js';
+import { walkthroughNow } from '../walkthrough-now.js';
 
 /*
  * For a plugin's own tests, never its `live.ts`: the walk a pack's tests play over its catalogue.
@@ -134,13 +135,21 @@ function gatedNames(cat: Catalogue): Gated[] {
  * Plays `input`'s walkthrough as Next: `seen` is the step ids in the order Next showed them, `told`
  * a line for each held-back thing a step's title names. Throws when a step's `done` can't be made
  * to hold, since it would stay next.
+ *
+ * A game with several stories is played once for each: `story` is what makes a story the one played
+ * (`{ variant: 'second' }`), held from the start. A walkthrough whose steps all wait for a story
+ * throws when none is given, rather than pass on nothing played (MISSIONS-72).
  */
-export function playAsNext(input: Catalogue): { seen: string[]; told: string[] } {
+export function playAsNext(
+    input: Catalogue,
+    story?: Condition,
+): { seen: string[]; told: string[] } {
     const cat = resolveNamedConditions(input);
     const seen: string[] = [];
     const told: string[] = [];
     const state = newGame(cat);
     const play: Play = { state, missions: new Map(cat.missions.map(m => [m.id, m.done])) };
+    if (story) make(story, true, play);
     const gated = gatedNames(cat);
     const nextNow = () =>
         cat.walkthrough &&
@@ -161,5 +170,11 @@ export function playAsNext(input: Catalogue): { seen: string[]; told: string[] }
         /* a last fight the game never saves: nothing comes up after it */
         if (!step.done) break;
     }
+    guard(
+        !cat.walkthrough ||
+            walkthroughNow(cat.walkthrough, state, createEvaluationContext(cat, state)).chapters
+                .length > 0,
+        'no step of the walkthrough is there: give the story to play',
+    );
     return { seen, told };
 }

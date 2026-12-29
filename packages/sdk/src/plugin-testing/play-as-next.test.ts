@@ -61,6 +61,44 @@ describe('playAsNext', () => {
     });
 });
 
+describe('MISSIONS-72: a walkthrough of several stories', () => {
+    const step = (id: string, title: string, variant?: string) => ({
+        id,
+        title,
+        text: 'Do it.',
+        done: { flag: id },
+        ...(variant ? { when: { variant } } : {}),
+    });
+    const stories: Catalogue = {
+        ...base,
+        walkthrough: {
+            chapters: [
+                {
+                    id: 'c',
+                    title: 'The cave',
+                    steps: [
+                        step('a', 'Go in', 'first'),
+                        step('b', 'Find Orrin', 'second'),
+                        step('d', 'Go out', 'second'),
+                    ],
+                },
+            ],
+        },
+    };
+
+    it('plays the story it is given, and no other', () => {
+        expect(playAsNext(stories, { variant: 'first' })).toEqual({ seen: ['a'], told: [] });
+        expect(playAsNext(stories, { variant: 'second' })).toEqual({
+            seen: ['b', 'd'],
+            told: ['b: "Find Orrin" names reference warden'],
+        });
+    });
+
+    it('throws when every step waits for a story and none is given', () => {
+        expect(() => playAsNext(stories)).toThrow(/give the story to play/);
+    });
+});
+
 describe('where playAsNext is offered', () => {
     it('TEMPLATE-15: is an export of its own, and not of the main or plugin entries', () => {
         const pkg = JSON.parse(fs.readFileSync(path.join(SDK, 'package.json'), 'utf8'));

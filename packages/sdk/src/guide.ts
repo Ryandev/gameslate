@@ -12,6 +12,7 @@ import { PadIdSchema } from './pads/index.js';
 import { padProblems, ReferenceRowSchema, rowNeedRefs, rowRevealSites } from './ref-pad.js';
 import { rowPinOrderProblems, rowPinSites, RowPinsSchema } from './row-pins.js';
 import type { GameState } from './types.js';
+import { walkthroughNow } from './walkthrough-now.js';
 
 /*
  * The guide half of a catalogue: the Reference (items, secrets, rules, songs) and the
@@ -169,6 +170,9 @@ export const WalkthroughStepSchema = z
         revealWhen: PackConditionSchema.optional(),
         /** who or what it is about, one or two pictures the pack already has (MISSIONS-43, sdk 0.45.0) */
         shows: z.array(StepShowSchema).min(1).max(2).optional(),
+        /** which story of the game it belongs to: it is there only while this holds, and not while it
+         * can't be read (MISSIONS-67, `walkthroughNow`) */
+        when: PackConditionSchema.optional(),
     })
     .strict();
 export type WalkthroughStep = z.infer<typeof WalkthroughStepSchema>;
@@ -183,6 +187,9 @@ export const WalkthroughChapterSchema = z
         optional: z.boolean().optional(),
         /** its title is safe to show before it's reached once this holds (SPOILERS-06, sdk 0.6.0) */
         revealWhen: PackConditionSchema.optional(),
+        /** which story of the game it belongs to: it is there only while this holds, and not while it
+         * can't be read (MISSIONS-67, `walkthroughNow`) */
+        when: PackConditionSchema.optional(),
         steps: z.array(WalkthroughStepSchema).min(1),
     })
     .strict();
@@ -268,16 +275,16 @@ function chapterBehind(chapter: WalkthroughChapter, state: GameState, ctx: Evalu
  * Untracked steps are passed over while a tracked one is open: nothing says the player still has
  * them to do. With none open, the first step with no done condition after the furthest one done
  * (the game's last fights, which it never saves), marked untracked. null: nothing left after that either.
+ * Only what is there now is asked (`walkthroughNow`, MISSIONS-68).
  */
 export function findNextStep(
     walkthrough: Walkthrough,
     state: GameState,
     ctx: EvaluationContext,
 ): NextStep | null {
-    const found = pickNextStep(walkthrough, state, ctx);
-    return found
-        ? { ...found, passedOver: passedOverBefore(walkthrough, state, ctx, found) }
-        : null;
+    const now = walkthroughNow(walkthrough, state, ctx);
+    const found = pickNextStep(now, state, ctx);
+    return found ? { ...found, passedOver: passedOverBefore(now, state, ctx, found) } : null;
 }
 
 type NextPick = Omit<NextStep, 'passedOver'>;
@@ -430,8 +437,10 @@ export function guideConditionSites(
         for (const site of filterChoiceSites(sec)) sites.push(site);
     }
     for (const ch of walkthrough?.chapters ?? []) {
+        if (ch.when) sites.push([`walkthrough ${ch.id}.when`, ch.when]);
         if (ch.revealWhen) sites.push([`walkthrough ${ch.id}.revealWhen`, ch.revealWhen]);
         for (const st of ch.steps) {
+            if (st.when) sites.push([`walkthrough ${ch.id}/${st.id}.when`, st.when]);
             if (st.done) sites.push([`walkthrough ${ch.id}/${st.id}`, st.done]);
             if (st.revealWhen)
                 sites.push([`walkthrough ${ch.id}/${st.id}.revealWhen`, st.revealWhen]);

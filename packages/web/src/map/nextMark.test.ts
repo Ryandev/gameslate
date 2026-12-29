@@ -1,4 +1,9 @@
-import { createEvaluationContext, type GameManifest, type Walkthrough } from '@gameslate/sdk';
+import {
+    createEvaluationContext,
+    type Condition,
+    type GameManifest,
+    type Walkthrough,
+} from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { packData, state } from '../testing/fixtures.js';
 import { scopeAt } from '../testing/spoilers.js';
@@ -139,6 +144,28 @@ describe('MAP-392: it says no more than NEXT does', () => {
             expect(nextPinId({ ...a, scope: { ...a.scope, view: () => view } })).toBeNull();
         },
     );
+});
+
+describe('MISSIONS-68: a step of another story is never marked', () => {
+    const [forest] = walkthrough.chapters;
+    const stories = (when: Condition): Walkthrough => ({
+        chapters: forest
+            ? [{ ...forest, steps: forest.steps.map(s => (s.pinId ? { ...s, when } : s)) }]
+            : [],
+    });
+    const marks = (when: Condition) => {
+        const asked = ask({ inventory: ['sword'], wt: stories(when) });
+        return [nextPinId(asked), nextNaming(asked)?.title, nextNamingAnywhere(asked)?.title];
+    };
+    it('nor named, while its when is unmet or unread', () => {
+        expect(marks({ has: 'sword' })).toEqual([
+            'shield_chest',
+            'Get the shield',
+            'Get the shield',
+        ]);
+        expect(marks({ has: 'slingshot' })).toEqual([null, undefined, undefined]);
+        expect(marks({ flag: 'never_read' })).toEqual([null, undefined, undefined]);
+    });
 });
 
 describe('MAP-393: a step with no pin marks nothing', () => {
