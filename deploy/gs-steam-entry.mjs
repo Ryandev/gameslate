@@ -319,13 +319,14 @@ function readRecord(file) {
 
 /* A record that can't be read is named once and moved aside, then every run goes on as with a lost
  * one (STEAMENTRY-25): left in place it would refuse every later run. */
-function setAsideDamagedRecord(file, say) {
+export function setAsideDamagedRecord(file, say) {
     try {
         readRecord(file);
     } catch (e) {
         /* Reported: said on the run's own output, and the damaged file is kept beside it to look at */
         say(e instanceof Error ? e.message : String(e));
-        fs.rmSync(`${file}.damaged`, { force: true });
+        /* straight over an older one: the rename replaces it in one step, so a rename that fails leaves the
+         * older file where it was, and one that works loses only what a newer damage replaces */
         fs.renameSync(file, `${file}.damaged`);
     }
 }
@@ -432,7 +433,16 @@ export function run([verb, command, name, art, recordFile], { home, procRoot, ui
         );
     const files = shortcutFiles(home);
     const picture = numbersOf => {
-        setAsideDamagedRecord(recordFile, say);
+        try {
+            setAsideDamagedRecord(recordFile, say);
+        } catch (e) {
+            /* Recovered: pictures are an extra and never fail the run; a record that can't be moved aside
+             * (or read) leaves every account's pictures as they are, and the reason is said */
+            say(
+                `${name}'s pictures were left as they are: ${e instanceof Error ? e.message : String(e)}`,
+            );
+            return;
+        }
         pictureAll(files, numbersOf, { name, art, recordFile, say });
     };
     const numbers = {

@@ -219,7 +219,9 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   A picture of any other bytes under those names stays.
 - **STEAMENTRY-25** **A damaged record is named once and replaced.** The run says the record is
   damaged, moves it to `steam-pictures.json.damaged` (kept to look at; an older one there is
-  replaced) and goes on as with a lost record. Chosen so a damaged file doesn't stay damaged and
+  replaced by the move itself, so a move that fails leaves it where it was) and goes on as with a lost
+  record. A record that can't be moved aside (or read) never fails the run: it is said, and the pictures
+  are left as they are. Chosen so a damaged file doesn't stay damaged and
   refuse every later run; the cost is that pictures of an older version, whose bytes no longer
   match what we ship, are taken for the player's and stay.
 - **STEAMENTRY-26** **An uninstall that can't run its Node still takes ours out.** On ChimeraOS
