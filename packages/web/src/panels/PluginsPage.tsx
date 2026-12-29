@@ -4,7 +4,7 @@ import type { PluginsApi } from '../hooks/usePlugins.js';
 import { usePluginPlace } from '../hooks/usePluginPlace.js';
 import type { PluginPlace } from '../settings/settings-route.js';
 import type { ConsentAnswer, ConsentState } from '../session/consent-messages.js';
-import { ConsentAnswers, blockedGamesOf } from './ConsentAnswersList.js';
+import { ConsentAnswers } from './ConsentAnswersList.js';
 import { ConsentDialogs, promptsOf } from './ConsentDialog.js';
 import { KnownPluginPage } from './KnownPluginPage.js';
 import { SwitchInWords } from './PanelChrome.js';
@@ -242,7 +242,7 @@ export function PluginsPage(props: PluginsPageProps) {
                     )}
                     {/* SETTINGS-119: what the player answered, with Forget, read from the PC on its
                      * own: it shows before the plugins have been read */}
-                    {onList && mayChange && <ConsentAnswers blocked={blockedGamesOf(data)} />}
+                    {onList && mayChange && <ConsentAnswers />}
                 </div>
             </SwitchInWords.Provider>
         </MayChange.Provider>

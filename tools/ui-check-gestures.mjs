@@ -446,9 +446,10 @@ export async function checkPinGroups(page, game, expect) {
     );
     expect(game, (await bubbles.count()) === 0, 'pin groups stayed after zooming in');
     expect(game, (await shownPinCount(page)) === total, 'zooming in lost or added pins');
-    await page
-        .locator('button[aria-label*="reset" i]')
-        .first()
-        .click()
-        .catch(() => undefined);
+    /* no such button is a failure at once: a click swallowed here waited out two minutes on every
+     * run after the button was renamed (#914) */
+    const back = page.locator('button[aria-label$="back to the whole map"]');
+    const offered = (await back.count()) === 1;
+    expect(game, offered, 'the zoomed map has no button back to the whole map');
+    if (offered) await back.click();
 }

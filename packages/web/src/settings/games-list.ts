@@ -78,7 +78,7 @@ export interface MapsHeadline {
     buttonWords: string | null;
 }
 
-const BUILD_NOW = 'Each area is built the first time you reach it, with a short wait.';
+const BUILD_NOW = 'Your PC builds them slowly while you play, starting with where you are.';
 const BUILD_WORDS =
     'Makes every map now, so there’s no waiting later. It takes a while and uses more disk space.';
 const REBUILD_WORDS = 'Makes every map again. It takes a while.';
@@ -90,6 +90,18 @@ export const buildsMaps = (game: PluginGame): boolean =>
     game.sources.length > 0 ||
     game.unoffered.length > 0 ||
     game.found != null;
+
+/* the PC starts no build by itself after a Not now or a cancelled or failed run (FIRSTRUN-12, MAP-81) */
+function notBuiltHeadline(game: PluginGame, folder: string | null): MapsHeadline {
+    const byItself = game.build?.declined !== true && game.build?.ended == null;
+    return {
+        headline: byItself ? 'Maps are built as you play' : 'Maps are not built',
+        button: 'Build',
+        folder,
+        now: byItself ? BUILD_NOW : 'Your PC won’t build them by itself.',
+        buttonWords: BUILD_WORDS,
+    };
+}
 
 /** Whether the game's last build ended with failures: this session's job for it, or the build
  * record's own word after a restart (SETTINGS-676). A cancelled build is not one. */
@@ -173,13 +185,7 @@ function mapsHeadlineOf(game: PluginGame, job: JobStatus | null): MapsHeadline {
                 buttonWords: REBUILD_WORDS,
             };
         case 'none':
-            return {
-                headline: 'Maps are built as you play',
-                button: 'Build',
-                folder,
-                now: BUILD_NOW,
-                buttonWords: BUILD_WORDS,
-            };
+            return notBuiltHeadline(game, folder);
         case 'unknown':
             return {
                 headline: `Can’t tell whether maps are built: ${game.maps.reason}`,

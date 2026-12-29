@@ -145,6 +145,14 @@ yarn release-plugins --remote …  # the demo on the pins and the pin commit's c
 (`GAMESLATE_DEMO_GAMES`) or approving screenshots (`GAMESLATE_APPROVE_BASELINES`) runs here, and
 says so; so does one whose PC can't be reached.
 
+**In parts** (#914, DEMO-69 to 74, `tools/demo-parts.mjs`): the demo, here and there, runs each game
+as a part beside the others, with a demo daemon, a port and a Chromium of its own, over one build
+and one WebKit. Four run at once on the PC, fewer on a smaller or busier machine (a part for every 4
+threads and 2.5 GB free); `GAMESLATE_DEMO_PARTS=1` runs a demo here in turn, to tell a check that minds
+company from one that is broken. The log's `part <name> ended after N s` lines say where the time
+went. What the parts share is a trap for a new check: WebKit's clipboard (take it through
+`withClipboard`), and a module's own variables, which every part writes.
+
 **Before a plugin's release** (REMOTE-32 to 35), build the plugin in its own repo, then, from a core
 checkout:
 

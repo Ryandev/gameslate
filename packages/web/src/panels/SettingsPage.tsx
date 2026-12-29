@@ -30,6 +30,7 @@ import { GamesPage } from './GamesPage.js';
 import { gamesOf } from '../settings/games-list.js';
 import { PermissionsPage } from './PermissionsPage.js';
 import { useKeptGameRow } from '../hooks/useKeptGameRow.js';
+import { useGamesKept, type GamesKept } from '../hooks/useGamesKept.js';
 import { PermissionStates } from './GamePermissionRow.js';
 import {
     filesAgainOf,
@@ -218,7 +219,9 @@ export function SettingsPage(props: SettingsPageProps) {
     const updates = useUpdates();
     const needs = useSettingsNeeds(props, updates.data);
     const permissions = useSettingsPermissions(place, game.place.game, props.pairing.view);
+    const gamesKept = useGamesKept(place);
     const { rows, settled } = useSettingsRows(props, share, updates, {
+        gamesKept,
         needs: <NeedsYouPage rows={needs.rows} onGo={go} onDismiss={needs.dismiss} />,
         permissions: (
             <PermissionsPage
@@ -299,14 +302,14 @@ function useSettingsRows(
     props: SettingsPageProps,
     share: ReturnType<typeof useShare>,
     updates: ReturnType<typeof useUpdates>,
-    bodies: { needs: ReactNode; permissions: ReactNode },
+    bodies: { needs: ReactNode; permissions: ReactNode; gamesKept: GamesKept },
 ): { rows: ReadonlyMap<SettingsPageId, Row>; settled: boolean } {
     const disc = useDisc(props.connStatus === 'live');
     const mayChange = mayChangeOf(props.pairing.view);
     const made: Record<Exclude<SettingsPageId, 'updates'>, Row> = {
         needs: { title: 'Needs you', body: bodies.needs },
         permissions: { title: 'Permissions', body: bodies.permissions },
-        ...firstRows(props, share, disc, mayChange),
+        ...firstRows(props, share, disc, { mayChange, gamesKept: bodies.gamesKept }),
         ...lastRows(props),
     };
     const updatesRow = updatesRowOf(updates, mayChange);
@@ -326,8 +329,9 @@ function firstRows(
     props: SettingsPageProps,
     share: ReturnType<typeof useShare>,
     disc: ReturnType<typeof useDisc>,
-    mayChange: boolean | undefined,
+    ctx: { mayChange: boolean | undefined; gamesKept: GamesKept },
 ): RowsOf<'connection' | 'games' | 'plugins' | 'share' | 'spoilers'> {
+    const { mayChange } = ctx;
     const plugins = props.plugins.data?.plugins;
     return {
         games: {
@@ -338,6 +342,7 @@ function firstRows(
                     api={props.plugins}
                     playingId={props.isGameRunning ? (props.gameId ?? null) : null}
                     mayChange={mayChange}
+                    kept={ctx.gamesKept}
                 />
             ),
         },

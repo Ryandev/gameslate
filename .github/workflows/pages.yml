@@ -207,6 +207,7 @@ jobs:
 
       - name: Install the browser the page check uses
         run: yarn playwright install --with-deps chromium
+        timeout-minutes: 5
 
       # the front page's pictures of the app, taken from the demo just built (docs/specs/site.md)
       - name: Take the front page's pictures

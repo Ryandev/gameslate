@@ -770,7 +770,12 @@ describe('SettingsPage', () => {
         });
 
         it.each([
-            ['maps are built as you play', {}, 'Maps are built as you play', 'Each area is built'],
+            [
+                'maps are built as you play',
+                {},
+                'Maps are built as you play',
+                'Your PC builds them slowly',
+            ],
             [
                 'every map is built',
                 {
@@ -804,7 +809,7 @@ describe('SettingsPage', () => {
                     now !== null,
                 );
                 /* the line that is true of one headline stays under that one */
-                expect(r.text().includes('Each area is built the first time')).toBe(
+                expect(r.text().includes('builds them slowly while you play')).toBe(
                     headline === 'Maps are built as you play',
                 );
                 leave(r);
@@ -1485,11 +1490,13 @@ describe('SettingsPage', () => {
     ])(
         'SETTINGS-119: Plugins lists what was answered, with Forget, on %s: %s',
         async (_who, asker, lists) => {
-            const fetched = vi.fn((_url: string) =>
+            const fetched = vi.fn((url: string) =>
                 Promise.resolve(
                     new Response(
                         JSON.stringify({
                             problem: null,
+                            /* the permissions' own list, which Plugins reads for what is blocked */
+                            games: url === '/api/permissions' ? [] : undefined,
                             answers: [
                                 {
                                     plugin: { id: 'a', name: 'Plugin A' },
