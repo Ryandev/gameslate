@@ -69,9 +69,9 @@ describe('Anthropic requests', () => {
             spend: SPEND,
         });
         expect(full.body).toMatchObject({
-            model: 'claude-sonnet-5-5',
-            max_tokens: 2048,
-            thinking: { type: 'between_tools' },
+            model: 'claude-sonnet-5-6',
+            max_tokens: 4096,
+            output_config: { effort: 'low' },
         });
     });
 
@@ -98,7 +98,7 @@ describe('Anthropic requests', () => {
         const test = testRequest(anthropic, SPEND);
         expect(test.url).toBe(chat.url);
         expect(test.headers).toEqual(chat.headers);
-        expect(test.body).toMatchObject({ stream: true, max_tokens: 2048, model: anthropic.model });
+        expect(test.body).toMatchObject({ stream: true, max_tokens: 4096, model: anthropic.model });
     });
 });
 

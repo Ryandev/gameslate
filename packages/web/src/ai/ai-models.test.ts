@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { findTablePrice } from './ai-prices.js';
+import { AI_KIND_INFO } from './ai-settings.js';
 import {
     dollarsForQuestions,
     listedAs,
     modelName,
     otherSuggested,
-    QUESTION_TOKENS,
+    questionTokens,
     SUGGESTED_MODELS,
     suggestedIn,
     tokensForQuestions,
@@ -16,12 +17,20 @@ describe('the models Settings suggests (SETTINGS-835)', () => {
         for (const kind of ['gemini', 'anthropic', 'openai'] as const) {
             const costs = SUGGESTED_MODELS.filter(m => m.kind === kind).map(m => {
                 const price = findTablePrice(kind, m.model, '2026-12-29');
-                return price === null ? null : dollarsForQuestions(1, price);
+                return price === null ? null : dollarsForQuestions(1, m, price);
             });
             expect(costs).toHaveLength(2);
             expect(costs).not.toContain(null);
             expect(Number(costs[0])).toBeLessThan(Number(costs[1]));
         }
+    });
+
+    it("SETTINGS-835: Anthropic's are its current quick one and the default", () => {
+        expect(SUGGESTED_MODELS.filter(m => m.kind === 'anthropic').map(m => m.model)).toEqual([
+            'claude-haiku-5-5',
+            AI_KIND_INFO.anthropic.defaultModel,
+        ]);
+        expect(AI_KIND_INFO.anthropic.defaultModel).toBe('claude-sonnet-5-6');
     });
 
     it('SETTINGS-835: only the words the maintainer approved are said of a model', () => {
@@ -51,14 +60,24 @@ describe('the models Settings suggests (SETTINGS-835)', () => {
     });
 });
 
+const FLASH = { kind: 'gemini', model: 'gemini-3.8-flash' } as const;
+
 describe('what a question comes to (SETTINGS-836)', () => {
     it('SETTINGS-836: 2,900 tokens sent and 200 back, as measured', () => {
-        expect(QUESTION_TOKENS).toEqual({ input: 2900, output: 200 });
-        expect(tokensForQuestions(50)).toBe(155_000);
+        expect(questionTokens(FLASH)).toEqual({ input: 2900, output: 200 });
+        expect(tokensForQuestions(50, FLASH)).toBe(155_000);
+    });
+
+    it('SETTINGS-836, SETTINGS-850: a model that always thinks sends back its thinking too, in the limit and the cost', () => {
+        const sonnet = { kind: 'anthropic', model: 'claude-sonnet-5-6' } as const;
+        expect(questionTokens(sonnet)).toEqual({ input: 2900, output: 1224 });
+        expect(tokensForQuestions(50, sonnet)).toBe(206_200);
+        const price = { inputPerMTok: 2, outputPerMTok: 10 };
+        expect(dollarsForQuestions(100, sonnet, price)).toBeCloseTo(0.58 + 1.224);
     });
 
     it('SETTINGS-836: priced sent and back apart', () => {
         const price = { inputPerMTok: 1, outputPerMTok: 10 };
-        expect(dollarsForQuestions(100, price)).toBeCloseTo(0.29 + 0.2);
+        expect(dollarsForQuestions(100, FLASH, price)).toBeCloseTo(0.29 + 0.2);
     });
 });

@@ -2,7 +2,13 @@
 import { useState } from 'react';
 import type { ModelPrice } from '../ai/ai-prices.js';
 import { AI_KIND_INFO, type AiKind, type LlmSettings } from '../ai/ai-settings.js';
-import { dollarsForQuestions, listedAs, modelName, suggestedIn } from '../ai/ai-models.js';
+import {
+    dollarsForQuestions,
+    listedAs,
+    modelName,
+    suggestedIn,
+    type AskedModel,
+} from '../ai/ai-models.js';
 import { providerName } from '../ai/ai-busy.js';
 import { dollarsAs } from '../ai/llm-estimate.js';
 import type { ModelList } from '../ai/llm-stream.js';
@@ -11,8 +17,8 @@ import { ChoiceRows, type ChoiceMade, type ChoiceOption } from './ChoiceRows.js'
 const PRICED_QUESTIONS = 100;
 
 /** What a model costs, for a suggestion with no approved words of its own. */
-const costLine = (price: ModelPrice): string =>
-    `${dollarsAs('About', dollarsForQuestions(PRICED_QUESTIONS, price))} for ${PRICED_QUESTIONS} questions`;
+const costLine = (asked: AskedModel, price: ModelPrice): string =>
+    `${dollarsAs('About', dollarsForQuestions(PRICED_QUESTIONS, asked, price))} for ${PRICED_QUESTIONS} questions`;
 
 type PriceOf = (model: string) => ModelPrice | null;
 
@@ -35,7 +41,7 @@ function suggestedRows(
 ): ChoiceOption<string>[] {
     const rows = suggestedIn(list.kind, list.ids).map(m => {
         const price = priceOf(m.id);
-        const help = m.says ?? (price === null ? undefined : costLine(price));
+        const help = m.says ?? (price === null ? undefined : costLine(m, price));
         return { value: m.id, label: m.name, ...(help === undefined ? {} : { help }) };
     });
     if (rows.length === 0 || chosen === '' || rows.some(r => r.value === chosen)) return rows;

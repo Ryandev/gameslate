@@ -332,3 +332,5 @@ Read before you read the game's actor list, or put enemies or people on a map or
   an entry 20 choices, and one over loses the whole notes file: cap both in the builder, and give the made-up world
   an enemy that is everywhere. Held-back enemies aren't drawn or counted, so no line says "see who waits there"
   (Blasphemous, 2026-12-27).
+- **"Drawn" doesn't mean "a person":** compare the marks with the screen in a room that has statues and doors, and on a
+  black one while a room loads, not only in a town (gameslate-ps1 CC-32, LOM-29, 2026-12-29).

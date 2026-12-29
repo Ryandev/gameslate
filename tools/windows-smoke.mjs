@@ -31,6 +31,13 @@ export async function smokeTest(
     const listenOn = port ?? (await demoPort());
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-smoke-home-'));
     const app = path.join(dir, 'app');
+    /* The zip's own choice is "all" (PLUGINS-85): left there, each CI run would download every
+     * plugin before the page answered. A choice of none, in this unpacked copy, fetches nothing
+     * (PLUGINS-26, 61); the zip itself is not touched. */
+    fs.writeFileSync(
+        path.join(dir, 'plugins-wanted.json'),
+        JSON.stringify({ installId: 'smoke-test', ids: [] }),
+    );
     const [command, ...args] = start;
     const child = spawn(command, args, {
         cwd: dir,

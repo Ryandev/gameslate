@@ -222,7 +222,7 @@ async function streamEvents(
         new AiBusyError({ kind: settings.kind, model, why });
     const limit = patience(
         { silenceMs: firstWordsMs(settings.kind), capMs: FIRST_WORDS_CAP_MS },
-        () => cannotAnswer('silent'),
+        heardAny => cannotAnswer(heardAny ? 'wordless' : 'silent'),
         signal,
     );
     let begun = false;

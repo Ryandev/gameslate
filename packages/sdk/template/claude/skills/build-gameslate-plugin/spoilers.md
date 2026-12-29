@@ -182,3 +182,5 @@ Read before you name anything the player may not have met: missions, checklist r
   Mahanon". A quest or Ref entry that shortens a place's name takes a `revealWhen`, and a pin an `area`. Test it
   as Xenogears' XG-28 does: decode the first minutes and match what Ref and Side Quests draw against a list of
   late names (gameslate-ps1, 2026-12-29).
+- **A quest told as two, left and done, gives both the same `revealWhen`,** or the done one's title names the other
+  before its time; and a section of quests all held back takes one too, or a new game shows a page of "?" (2026-12-29).

@@ -93,6 +93,7 @@ describe('the wait for the first words (SETTINGS-839)', () => {
         expect(out.failed).toBeNull();
         await pass(1000);
         expect(out.failed).toBeInstanceOf(AiBusyError);
+        expect(String(out.failed)).toContain('Google was still at work');
     });
 
     it('SETTINGS-839: a slow answer that comes after 100 seconds of silence is kept', async () => {
@@ -121,6 +122,11 @@ describe('the wait for the first words (SETTINGS-839)', () => {
             expect(out.failed).toBeNull();
             await pass(1);
             expect(out.failed).toBeInstanceOf(AiBusyError);
+            /* signs of life came, so "sent nothing back" would be untrue */
+            expect(String(out.failed)).toContain(
+                'was still at work, but no words of an answer came',
+            );
+            expect(String(out.failed)).not.toContain('nothing back');
             expect(FIRST_WORDS_CAP_MS).toBe(600_000);
         },
     );
@@ -129,6 +135,7 @@ describe('the wait for the first words (SETTINGS-839)', () => {
         const out = ask('gemini', () => new Promise(() => undefined));
         await pass(FIRST_WORDS_MS);
         expect(String(out.failed)).toContain("m didn't answer in time");
+        expect(String(out.failed)).toContain('Google sent nothing back');
         expect(String(out.failed)).not.toMatch(/turning requests away|is busy/);
     });
 
@@ -213,6 +220,11 @@ describe('what counts as busy (SETTINGS-840)', () => {
         expect(busyTitle(silent)).toBe("Gemini 3.8 Flash didn't answer in time");
         expect(busyWords(silent)).toBe(
             'Google sent nothing back. It may still charge for the question.',
+        );
+        const wordless = { ...gemini, why: 'wordless' } as const;
+        expect(busyTitle(wordless)).toBe("Gemini 3.8 Flash didn't answer in time");
+        expect(busyWords(wordless)).toBe(
+            'Google was still at work, but no words of an answer came. It may still charge for the question.',
         );
         expect(busyWords({ kind: 'local', model: 'm', why: 'silent' })).toBe(
             'Your AI server sent nothing back.',

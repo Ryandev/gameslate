@@ -84,6 +84,14 @@ describe('settings saved on the device', () => {
         expect(llmSettingsFromSaved(own, HOST).baseUrl).toBe('http://box.lan:4000/v1');
     });
 
+    it.each(['claude-sonnet-5-5', 'claude-haiku-4-5', 'claude-opus-5-5'])(
+        'SETTINGS-850: %s, saved on the device, stays as the player chose it',
+        model => {
+            const saved = { ...settingsForKind('anthropic', HOST), apiKey: 'k', model };
+            expect(llmSettingsFromSaved(saved, HOST).model).toBe(model);
+        },
+    );
+
     it('starts as an Anthropic API key with nothing saved, or something unreadable', () => {
         for (const raw of [undefined, null, 42, { kind: 'nope' }]) {
             expect(llmSettingsFromSaved(raw, HOST)).toEqual(settingsForKind('anthropic', HOST));

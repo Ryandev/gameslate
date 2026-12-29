@@ -73,6 +73,31 @@ describe('smokeTest', () => {
     }, 60_000);
 });
 
+describe('smokeTest, the zip holds a choice of every plugin', () => {
+    it('PLUGINS-93: replaces the unpacked copy\'s "all" with a choice of none before GameSlate starts, so a CI run fetches no plugin', async () => {
+        const seen = path.join(os.tmpdir(), `gs-smoke-choice-seen-${process.pid}`);
+        const dir = unpacked(`
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+const choice = fs.readFileSync(path.join(process.env.GAMESLATE_APP_DIR, 'plugins-wanted.json'), 'utf8');
+http.createServer((req, res) => {
+    fs.writeFileSync(${JSON.stringify(seen)}, choice);
+    res.writeHead(200, { 'content-type': 'text/html' });
+    res.end('<!doctype html><html></html>');
+}).listen(Number(process.env.GAMESLATE_PORT), '127.0.0.1');
+`);
+        fs.writeFileSync(
+            path.join(dir, 'plugins-wanted.json'),
+            JSON.stringify({ installId: 'zip', ids: ['demo'], fromZip: true }),
+        );
+        await smokeTest(dir, { start: standIn(dir) });
+        const said = JSON.parse(fs.readFileSync(seen, 'utf8'));
+        fs.rmSync(seen);
+        expect(said).toEqual({ installId: 'smoke-test', ids: [] });
+    }, 60_000);
+});
+
 describe('smokeTest, a GameSlate that never listens', () => {
     it('WINDOWS-24: fails once its budget is spent, and stops it', async () => {
         const dir = unpacked('setInterval(() => {}, 1000);');

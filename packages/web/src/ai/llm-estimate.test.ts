@@ -12,7 +12,36 @@ import { addReplyUsage, emptyUsage } from './llm-usage.js';
 const DAY = new Date(2026, 11, 12, 10);
 const HOST = 'pc.local';
 const sonnet = { ...settingsForKind('anthropic', HOST), model: 'claude-sonnet-5-5' };
-const ASSUMED = estimateMix(emptyUsage(DAY));
+const ASSUMED = estimateMix(emptyUsage(DAY), sonnet);
+
+describe('the mix assumed for a model that always thinks (SETTINGS-37, 850)', () => {
+    const thinker = { ...sonnet, model: 'claude-sonnet-5-6' };
+
+    it('SETTINGS-37: more of its tokens are output, and the line says why', () => {
+        const mix = estimateMix(emptyUsage(DAY), thinker);
+        expect(mix.inputShare).toBe(0.7);
+        /* 0.7 at $2 and 0.3 at $10, of 200,000 */
+        expect(
+            limitEstimateLine(
+                thinker,
+                { period: 'day', limit: 200_000 },
+                lookUpPrice(thinker, undefined, DAY),
+                mix,
+            ),
+        ).toBe(
+            "About $0.88 a day at claude-sonnet-5-6's prices: an estimate, assuming 7 in 10 tokens are input, as this model thinks before it answers and that is charged as output.",
+        );
+    });
+
+    it("SETTINGS-39: the device's own replies still say more than the assumption", () => {
+        let rec = emptyUsage(DAY);
+        for (let i = 0; i < MIN_MIX_REPLIES; i++)
+            rec = addReplyUsage(rec, { inputTokens: 80, outputTokens: 20 }, DAY, {
+                completed: true,
+            });
+        expect(estimateMix(rec, thinker).inputShare).toBe(0.8);
+    });
+});
 
 describe('where a price comes from', () => {
     it('SETTINGS-37: Anthropic, OpenAI and Gemini from the table; never a guess for an unknown model', () => {
@@ -96,9 +125,9 @@ describe('the mix of input and output', () => {
         for (let n = 1; n < MIN_MIX_REPLIES; n++) {
             rec = addReplyUsage(rec, { inputTokens: 600, outputTokens: 400 }, DAY);
         }
-        expect(estimateMix(rec)).toEqual(ASSUMED);
+        expect(estimateMix(rec, sonnet)).toEqual(ASSUMED);
         rec = addReplyUsage(rec, { inputTokens: 600, outputTokens: 400 }, DAY);
-        expect(estimateMix(rec)).toEqual({
+        expect(estimateMix(rec, sonnet)).toEqual({
             inputShare: 0.6,
             words: "from this device's replies so far (60% input)",
         });

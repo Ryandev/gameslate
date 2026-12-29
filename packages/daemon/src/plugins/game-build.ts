@@ -3,7 +3,9 @@ import type { BuildAsk, PluginManifest } from '@gameslate/sdk';
 import { lookEveryTime, type FolderChecksAt } from '../game-folders/folder-checks.js';
 import { folderResolver, type PcGameFolders } from '../game-folders/game-folders.js';
 import { lastRunOf } from '../assets/build-record.js';
+import { folderIsBlocked, mapsHeldFor, type BlocksNow } from '../attach/reading-blocks.js';
 import type { PluginControl } from './control.js';
+import type { ListingLook } from './listing-look.js';
 
 type Game = PluginManifest['games'][number];
 
@@ -15,6 +17,8 @@ export interface AskedOf {
     paired: boolean;
     pc: PcGameFolders;
     checks?: FolderChecksAt;
+    /** the blocks as the answer being made read them; without them they are read now */
+    blocks?: BlocksNow;
 }
 
 const checksOf = (at: AskedOf): FolderChecksAt => at.checks ?? lookEveryTime(at.pc);
@@ -31,21 +35,26 @@ const checksOf = (at: AskedOf): FolderChecksAt => at.checks ?? lookEveryTime(at.
  * (MAP-88): a source that builds only some of the maps (an N64 ROM "for icons") builds none of the
  * rest, and would record the game as built. */
 export function buildFolder(control: PluginControl, game: Game, at: AskedOf): string | undefined {
-    const { opts } = control;
     const { pc } = at;
+    /* the player's blocks are read now, never from what was kept (SETTINGS-644) */
+    const blocks = at.blocks ?? control.opts.blocks.now();
+    if (blocks.kind === 'problem') return undefined;
     /* a game held from building maps has no folder, one that appears while the daemon runs too
      * (SETTINGS-670): the Map must not ask for a build the PC refuses */
-    if (control.mapsHeld({ pluginId: at.pluginId, gameId: game.id })) return undefined;
+    if (mapsHeldFor(blocks, at.pluginId, game.id)) return undefined;
     const { buildable } = checksOf(at).of(game, at);
-    /* the player's blocks are read now, never from what was kept (SETTINGS-644) */
-    return buildable.find(folder => opts.blocks.folderProblem(folder, folderResolver(pc)) === null);
+    return buildable.find(folder => !folderIsBlocked(blocks.folders, folder, folderResolver(pc)));
 }
 
 /** How the last run of this asset code ended when it was the player's no: a cancel or a failure
  * (MAP-81, MAP-85), kept on disk, or in memory when the disk would not take it (MAP-105). A run
  * cut short, or a new asset code, is not one. */
-export function endedOf(control: PluginControl, gameId: string, sha256: string): BuildAsk['ended'] {
-    const last = lastRunOf(path.join(control.opts.localAssetsDir, gameId));
+export function endedOf(
+    control: PluginControl,
+    gameId: string,
+    sha256: string,
+    last = lastRunOf(path.join(control.opts.localAssetsDir, gameId)),
+): BuildAsk['ended'] {
     if (last && !last.unfinished && last.sha256 === sha256) {
         if (last.outcome === 'failed' || last.outcome === 'cancelled') return last.outcome;
     }
@@ -53,16 +62,22 @@ export function endedOf(control: PluginControl, gameId: string, sha256: string):
 }
 
 /** The PC's answer for one game that can build maps. */
-export function gameBuildOf(control: PluginControl, game: Game, at: AskedOf): BuildAsk | undefined {
+export function gameBuildOf(
+    control: PluginControl,
+    game: Game,
+    asked: { pluginId: string; paired: boolean; look: ListingLook; blocks: BlocksNow },
+): BuildAsk | undefined {
+    const { look } = asked;
+    const at = { ...asked, pc: look.pc, checks: look.checks };
     const installed = control.loadedPlugins().assets.get(game.id)?.assetCode;
     if (!installed) return undefined;
     /* what a paired screen is offered, so a folder that waits for its own yes (GAMEDIR-07) is
      * not "not found" to a screen that cannot be offered it */
-    const choices = checksOf(at).of(game, { pluginId: at.pluginId, paired: true }).choices;
+    const choices = look.checks.of(game, { pluginId: at.pluginId, paired: true }).choices;
     return {
         folder: buildFolder(control, game, at) ?? null,
         missing: choices.sources.length === 0 && !choices.found,
         declined: control.opts.buildQuestion?.isDeclined(game.id, at.pluginId) ?? false,
-        ended: endedOf(control, game.id, installed.sha256),
+        ended: endedOf(control, game.id, installed.sha256, look.lastRun(game.id)),
     };
 }

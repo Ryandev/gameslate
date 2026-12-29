@@ -224,7 +224,9 @@
   one. LiteLLM and Other say "No price known for this model"; a model the table or list doesn't
   have says so by name. A price is never guessed. A model that costs nothing says "No charge at
   <model>'s prices." With Fast AI responses on, the estimate is at the dearer of the
-  chosen and the fast model's prices, and says that fast replies cost less only where they do. The list's prices are used only for the address and key it was
+  chosen and the fast model's prices, and says that fast replies cost less only where they do. Until
+  the device has replies of its own to go by, 9 in 10 tokens are taken to be input, and 7 in 10 for a
+  model that always thinks (SETTINGS-850), whose line says why. The list's prices are used only for the address and key it was
   fetched for. _(the maintainer, 2026-12-12; the names, free models, fast replies and the list's
   address, review 2026-12-12)_
 - **SETTINGS-38** The price table names each provider's pricing page and the day it was read,
@@ -1503,9 +1505,11 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   is started. One that has an answer of its own is counted like any build.
 - **SETTINGS-256** Asks first: main on and no Allow held, or an update pause; with at least one switch
   that could read once the player says yes. A game answered Never reads nothing and is Blocked.
-- **SETTINGS-257** What `anyone` sees is unchanged: `GET /api/plugins` gains no field, a game's
-  `blocked` keeps its meaning (blocked, or a file that can't be used), and no route level moves.
-  The status is only on a `paired` route.
+- **SETTINGS-257** What `anyone` sees is unchanged: `GET /api/plugins` gains no field but one,
+  `chosen` (PLUGINS-95), a single word (`coming`, `failed` or none) for the front page's plugin line,
+  worked out on the PC and never an id or a plugin's or a failure's words: a device that isn't paired
+  has no use for which plugins somebody chose. A game's `blocked` keeps its meaning (blocked, or a
+  file that can't be used), and no route level moves. The status is only on a `paired` route.
 - **SETTINGS-258** A switch never records an Allow. Nothing a switch does writes to the answers kept,
   except the removals SETTINGS-259 and SETTINGS-272 name.
 - **SETTINGS-259** Turning the main switch on for a game answered Never forgets that Never and no more:
@@ -2137,7 +2141,7 @@ the Games page's link from "A game" to its permissions waits for that page to la
 - **SETTINGS-415** After Remove, a game with maps must agree to its plugin's files again before a map
   is built (SETTINGS-276, 292). Each game in the paired `GET /api/permissions` carries `filesAgain`
   (the PC's own mark, exact: true only while it holds that game's mark, false after its own files
-  answer, never another game's; `GET /api/plugins` gains nothing, SETTINGS-257). A paired screen's
+  answer, never another game's; `GET /api/plugins` gains nothing for it, SETTINGS-257). A paired screen's
   game page shows, while it is true, the plugin's files with "Agree to these files", and the
   answer is sent with the game's id (`POST /api/plugins/files` with `gameId`), which clears that
   game's mark only. _(The Map's and the cog's own build buttons still refuse with the PC's
@@ -2397,7 +2401,8 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
   timer, and a slow answer that outlasts several polling periods still counts one request. _(#919)_
 - **SETTINGS-642** The PC does not look at the disk again for every request of the list. A game's
   folder checks (which folders are offered or refused, the folder found for a running game, the
-  folders a build could read) are kept for 2 seconds: 50 requests in that time look at the folders
+  folders a build could read), what its maps folder says is built and whether a plugin has notices are
+  kept for 2 seconds: 50 requests in that time, one after another or at once, look at the disk
   once, not 50 times. What the list says of a build's progress (`job`) is never read from them. The
   Permissions page's list and every decision whether a game may be read or built are not kept: they
   look each time. The list may be up to 2 seconds behind the disk (SETTINGS-679); a build's start
@@ -2407,7 +2412,9 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
   in the very next request, with nothing to wait for. _(#919)_
 - **SETTINGS-644** Blocks are never part of what is kept. A game or folder blocked or allowed shows
   in the very next list, and a blocked folder is never the one a build would use, whatever was kept
-  before; the list makes that answer with no look at the disk of its own. _(#919, PRINCIPLES "We
+  before; the list makes that answer with no look at the disk of its own, but for a folder blocked
+  under a name the last look never followed: that list waits for a new look, which finds where the
+  name leads. _(#919, PRINCIPLES "We
   ask first")_
 - **SETTINGS-645** A control that is saving an answer (Block reading, Allow, a switch on a game's
   permissions) says "Saving…" and cannot be pressed again until the PC has answered; when it
@@ -2432,13 +2439,31 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
   Block / Allow, Remove permissions, Read the live game, and Build maps from your game files; not
   only some of them. _(#919)_
 - **SETTINGS-701** One answer of the Permissions page's list, or one question whether a game is
-  blocked, finds the PC's own folders once, however many games and folders it covers; the next answer
+  blocked, finds the PC's own folders, and looks at each folder and file, once, however many games it covers; the next answer
   finds them again (SETTINGS-642), so nothing a decision reads is older than the decision. _(2026-12-28:
   with 45 games it found them 46 times, about 11,000 looks at the disk; a game's page in Settings asks
   every 5 seconds, and on a Windows PC building maps each held every page for about half a second)_
-- **SETTINGS-655** The PC stamps a game's folder checks (SETTINGS-642) when the look is done, not
-  when it began, so a look that takes longer than the 2 seconds is still reused by the requests that
-  follow it; and one request looks at a game at most once however many times its list asks. _(#919)_
+- **SETTINGS-655** A look that takes longer than the 2 seconds serves every request made in its first
+  2 seconds, however long it then takes, so pages asking together never queue a look each; one made
+  later waits for the next look (SETTINGS-679), which all such requests share. A game no installed
+  plugin builds maps for is asked only which of its folders exist. _(#919; until 2026-12-29 it said a
+  look was kept from when it ended, which SETTINGS-679 had already ended for the list)_
+- **SETTINGS-851** The daemon is never held while the disk is looked at for the list: the look is made
+  on a thread of its own, and until it is there the live game is read and every other page, request
+  and the health check are answered. The daemon's own thread reads only the player's records (blocks,
+  permissions, grants, agreed folders), each a fixed number of times however many games there are.
+  The list is made when the look is there, from the blocks and grants as they are then, and a device
+  removed meanwhile gets none of it. A look that fails is said to the page that asked and in the
+  log, and the next request looks again; one the disk hasn't answered in 2 minutes is given up, and
+  no other begins until that thread has ended. _(2026-12-29: on a PC busy with other work the look, 71,000 disk calls for
+  12 plugins, held everything for up to 21.8 seconds during play)_
+- **SETTINGS-852** One look asks the disk each thing once (a folder's entries, a file's size, where a
+  path leads), however many games and rules want it. Looks are made one at a time: a request that
+  can't use the one under way (something changed since it began, SETTINGS-643) waits for the next,
+  and is never given what was found before the change.
+- **SETTINGS-853** A build that ended, whatever its end, and a game's maps deleted, show in the very
+  next list, as SETTINGS-643's changes do. A build run by hand in a terminal shows within the 2
+  seconds.
 
 ### One place changes a permission: a plugin's page is links (#895 item 7)
 
@@ -2583,10 +2608,9 @@ blocks are on the game's permissions page, the build is on the game's page under
   Permissions address before Settings swaps it out; that render is no return to the list, so it
   neither applies nor spends the kept place.
 
-- **SETTINGS-679** What the PC kept of a game's folders is never older than 2 seconds in any part:
-  a check made from the PC's folders late in their life expires when those folders do, not 2
-  seconds after its own look, so the list may be up to 2 seconds behind the disk and never
-  nearly 4. A build's start always looks again (#927).
+- **SETTINGS-679** What the PC kept of a game's folders is never older than 2 seconds in any part,
+  counted from when the look at the disk began to when the page asked, so the list may be up to 2
+  seconds behind the disk and never nearly 4. A build's start always looks again (#927).
 - **SETTINGS-680** A refusal the PC gave to a switch (Block reading, Allow, a game's Remove) is
   kept for the page, not for the screen showing it: leaving Permissions before the answer comes
   and returning shows the reason, and only a success of that same control clears it, never another
@@ -2837,7 +2861,9 @@ What goes out: the key, to its own provider only (SETTINGS-25), in requests that
   says "Not in <provider>'s list now" when the list doesn't have it.
 - **SETTINGS-836** Step 4, "Most it may use in a day", offers "About 50 questions", "About 200
   questions" and "Set my own limit", none marked until the player picks (SETTINGS-34). The limit is
-  kept in tokens, at 2,900 sent and 200 back a question, as measured in a game of Majora's Mask.
+  kept in tokens, at 2,900 sent and 200 back a question, as measured in a game of Majora's Mask, and
+  for a model that always thinks its thinking too (SETTINGS-850). A saved limit never changes with the
+  model: where it is no longer "About 50 questions" of the chosen one, it reads as its tokens.
   Each says "Up to about $X" at the chosen model's price, or with Fast AI responses on at the dearer
   of the two models'; a model with no known price shows no dollars. A monthly limit is kept when a row is picked and set under "Set my own limit", which
   starts from the limits there were, never from a row an arrow key passed.
@@ -2862,7 +2888,8 @@ What goes out: the key, to its own provider only (SETTINGS-25), in requests that
   Settings. Turned away (503, 504, 529, or an overload in the stream), it says "<model> is busy" and
   "<provider> is turning requests away for now. Your key is fine."; given up on (SETTINGS-839),
   "<model> didn't answer in time" and "<provider> sent nothing back. It may still charge for the
-  question.". Both have "Try again" and, when the provider's list has the other suggestion, "Use <it>
+  question.", or, when a ping or a thinking model's event had come, "<provider> was still at work, but
+  no words of an answer came. It may still charge for the question.". Each has "Try again" and, when the provider's list has the other suggestion, "Use <it>
   for now", which changes the model and asks again. When the model is Fast AI responses' own, the
   card offers the chosen model instead, for that question alone. A 429 may be the player's own quota:
   it keeps the provider's words.
@@ -2883,3 +2910,12 @@ What goes out: the key, to its own provider only (SETTINGS-25), in requests that
   why when it doesn't. Enter also closes the step when Change opened it. _(review,
   2026-12-29: the step closed under a key half typed, and the rest of it went into the model's
   field)_
+- **SETTINGS-850** An Anthropic model that thinks before it answers is asked in the way its
+  documentation takes, so no question is refused for it and no reply is cut short by thinking. Haiku
+  5.5, Opus 5, Sonnet 5 and Sonnet 5.5 are told not to think first; Opus 5.6 and 5.5, Sonnet 5.6, Fable
+  and Mythos always do, so they are asked for low effort. Their reply's cap has room for the thinking,
+  as has that of a model GameSlate doesn't know. Anthropic charges thinking as output, so costs and
+  limits count 1,024 tokens of it a question, the room Anthropic says to add for a chat; it is not
+  measured. The models suggested are Haiku 5.5 and Sonnet 5.6, which a device with no model starts on;
+  one saved before stays as it was chosen. _(the lead, 2026-12-29: Opus 5.5 was sent a word for it that
+  the documentation says it refuses)_

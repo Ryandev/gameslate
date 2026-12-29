@@ -447,6 +447,27 @@ describe('MAP-579: a map layer’s drawnWhen', () => {
     });
 });
 
+describe('MAP-593: a map layer’s opensAs', () => {
+    it('MAP-593: is Outline or left out', () => {
+        const read = (opensAs: unknown) =>
+            LocalManifestSchema.safeParse({
+                schemaVersion: 1,
+                locations: {
+                    e1m1: {
+                        name: 'Hangar',
+                        map: { viewBox: [10, 10], layers: [{ ...layer, opensAs }] },
+                    },
+                },
+            });
+        const parsed = read('outline');
+        expect(parsed.success && parsed.data.locations.e1m1?.map?.layers[0]?.opensAs).toBe(
+            'outline',
+        );
+        expect(read(undefined).success).toBe(true);
+        expect(read('render').success).toBe(false);
+    });
+});
+
 describe('MAP-31: a map layer’s place names', () => {
     const local = (placeNames: unknown) =>
         LocalManifestSchema.safeParse({

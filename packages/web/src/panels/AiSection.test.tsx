@@ -743,7 +743,8 @@ describe('the usage limit a paid AI needs', () => {
     });
 
     it("SETTINGS-37: beside each limit, an estimate in dollars at the model's prices", () => {
-        const r = setup({ ...settingsForKind('anthropic', HOST), apiKey: 'k' });
+        const claude = { ...settingsForKind('anthropic', HOST), apiKey: 'k' };
+        const r = setup({ ...claude, model: 'claude-sonnet-5-5' });
         ownLimit(r);
         type(r.field('Daily limit (tokens)'), '200,000');
         expect(noteBy(r, 'Daily limit (tokens)')).toBe(
