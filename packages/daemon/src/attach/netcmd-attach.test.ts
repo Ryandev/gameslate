@@ -13,7 +13,7 @@ import { allowingDesk } from '../testing/consent.js';
 import { switchedOffSource } from '../testing/switched-off-source.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import { directAttachOn } from '../cli/commands.js';
-import { ImageHashes } from '../pack/image-hashes.js';
+import { IMAGE_SHA1, KnownImageHashes } from '../testing/known-image-hashes.js';
 import { LOOK_INTERVAL_MS, NetcmdAttach, netcmdSettings } from './netcmd-attach.js';
 import { exposedPortWarning } from './netcmd-exposure.js';
 
@@ -54,7 +54,6 @@ function platformFor(attach: () => Promise<NetcmdMemory | null>, buildId = BUILD
         id: 'test',
         label: 'Test console',
         identify: args => (args[0] === DISC ? image : null),
-        ownsBuildId: () => true,
     };
     const image: ConsoleImage = {
         platform,
@@ -76,7 +75,7 @@ const plugin: PinnedSource = {
     supportedBuildIds: new Map([[BUILD, { region: 'US' }]]),
     executableHints: [],
     createSession: () => ({ poll: () => null, close: () => {} }),
-    pins: new Map([[BUILD, { kind: 'unsaid' }]]),
+    pins: new Map([[BUILD, { kind: 'image', sha1s: [IMAGE_SHA1] }]]),
 };
 
 function fakeDaemon() {
@@ -108,7 +107,7 @@ function attachWith(
     const log = vi.fn();
     const attach = new NetcmdAttach(daemon, allowingDesk(), [opts.source ?? plugin], {
         settings: { disc: DISC, port: 55355 },
-        hashes: new ImageHashes({ file: null, log: () => {} }),
+        hashes: new KnownImageHashes(),
         problem: () => null,
         log,
         ...(opts.clock === 'default' ? {} : { now: () => clock }),
@@ -228,7 +227,7 @@ describe('the attach loop', () => {
         const attachOverNetcmd = vi.fn(() => Promise.resolve(memoryGiving([])));
         const attach = new NetcmdAttach(daemon, allowingDesk(), [pinned], {
             settings: { disc: DISC, port: 55355 },
-            hashes: new ImageHashes({ file: null, log: () => {} }),
+            hashes: new KnownImageHashes(),
             problem: () => null,
             log: () => {},
             platforms: [platformFor(attachOverNetcmd)],

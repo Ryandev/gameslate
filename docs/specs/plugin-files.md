@@ -160,8 +160,8 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   lists once.
 - _FILES-14 (not built: lands with contract 6) From the next contract (6), `files` is required
   of every location of a plugin with asset code, and `subfolders` and `extensions` are refused.
-  A contract-5 plugin still loads under a contract-6 core, as the previous contract does
-  (SETTINGS-50's rule), declared as FILES-12 says; a contract-7 core refuses it._
+  A contract-5 plugin is refused by a contract-6 core, as a plugin of any other contract is
+  (SETTINGS-50, SETTINGS-832): the previous contract no longer loads._
 
 ### The folder rule still comes first (`packages/daemon/src/game-folders/game-folders.ts`, `game-folders/disc-search.ts`)
 

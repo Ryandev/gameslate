@@ -7,8 +7,13 @@ import type {
     PluginView,
 } from '@gameslate/sdk';
 import { WINDOWS_PROGRAMS, type WindowsProgram } from '../attach/windows-programs.js';
-import { declaredFiles, fileLines, pluginPermissions } from '@gameslate/sdk';
-import { PERMISSION_CONTEXT, updateNotices } from '../config/build-pins.js';
+import {
+    declaredFiles,
+    fileLines,
+    pluginPermissions,
+    worksWhere as sdkWorksWhere,
+} from '@gameslate/sdk';
+import { PERMISSION_CONTEXT } from '../config/build-pins.js';
 import { folderResolver, type PcGameFolders } from '../game-folders/game-folders.js';
 import { agreedLines } from '../game-folders/agreed-folders.js';
 import { lookEveryTime, type FolderChecksAt } from '../game-folders/folder-checks.js';
@@ -67,16 +72,30 @@ function withoutAddress(info: InstalledInfo | null, paired: boolean): InstalledI
 }
 
 /** Whether a Windows PC can read any of the plugin's games (FIRSTRUN-32): one read inside an
- * emulator (an image build, or a contract-4 build that says no kind and is read by name), or a
+ * emulator (an image build), or a
  * program the core's own list names for it. A native program the list doesn't name isn't read. */
 export function readsOnWindows(
     manifest: PluginManifest,
     programs: readonly WindowsProgram[] = WINDOWS_PROGRAMS,
 ): boolean {
-    const emulated = manifest.games.some(g =>
-        (g.builds ?? []).some(b => b.kind === 'image' || b.kind === undefined),
-    );
+    const emulated = manifest.games.some(g => (g.builds ?? []).some(b => b.kind === 'image'));
     return emulated || programs.some(p => p.pluginId === manifest.id);
+}
+
+const withWhere = (where: ReturnType<typeof worksWhere>) => (where === undefined ? {} : { where });
+
+/** Where a PC game works (SETTINGS-833): the sdk's rule, with the core's Windows list asked for the
+ * builds it names for this plugin and game. */
+export function worksWhere(
+    pluginId: string,
+    game: PluginManifest['games'][number],
+    programs: readonly WindowsProgram[] = WINDOWS_PROGRAMS,
+) {
+    return sdkWorksWhere(game.builds ?? [], buildId =>
+        programs.some(
+            p => p.pluginId === pluginId && p.gameId === game.id && p.buildId === buildId,
+        ),
+    );
 }
 
 /* each folder the cog offers a game of the plugin that builds maps, with the game it is for */
@@ -129,7 +148,7 @@ export function pluginViewOf(
         name: manifest.name,
         version: manifest.version,
         untested: untestedToSay(manifest.testedWith, ctx.coreVersion),
-        updateNotices: updateNotices(manifest),
+        updateNotices: [],
         installed: withoutAddress(ctx.install?.installer.info(manifest.id, dir) ?? null, paired),
         notices: hasNotices(manifest.id, dir, ctx.log),
         author: manifest.author ?? null,
@@ -165,6 +184,7 @@ export function pluginViewOf(
                 blocked: gameBlocked(g.id),
                 ...(loaded.assets.has(g.id) ? { lookedFor: lookedForLines(g) } : {}),
                 maps: ctx.mapsBuilt(g.id),
+                ...withWhere(worksWhere(manifest.id, g)),
                 ...(loaded.assets.has(g.id)
                     ? withBuild(
                           gameBuildOf(ctx.control, g, {

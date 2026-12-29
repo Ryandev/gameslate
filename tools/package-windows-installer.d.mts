@@ -12,4 +12,18 @@ export function isccArgs(o: {
     sourceDir: string;
     outDir: string;
     script: string;
+    pluginsInclude?: string;
 }): string[];
+export interface OfferedPlugin {
+    id: string;
+    name: string;
+    games: string[];
+    permissions: string[];
+    files?: string[];
+}
+export function readOffer(text: string): OfferedPlugin[];
+export function pluginsInclude(offer: readonly OfferedPlugin[]): string;
+export function readPluginOffer(
+    sourceDir: string,
+    exec: (file: string, args: string[], options: { encoding: 'utf8' }) => string,
+): OfferedPlugin[];

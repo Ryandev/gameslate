@@ -131,7 +131,7 @@ describe('the warnings the daemon writes from what it saw', () => {
     });
 
     it('SETTINGS-110: how a build matched comes from the manifest kind', () => {
-        expect(factsOf(base()).matchedBy).toBe('header');
+        expect(factsOf(base()).matchedBy).toBe('build-id');
         expect(factsOf(base({ buildId: 'nope' })).matchedBy).toBeNull();
     });
 

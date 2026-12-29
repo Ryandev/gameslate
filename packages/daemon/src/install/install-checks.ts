@@ -1,5 +1,5 @@
 import createDebug from 'debug';
-import { PREVIOUS_SDK_API, SDK_API, type PluginManifest } from '@gameslate/sdk';
+import { SDK_API, type PluginManifest } from '@gameslate/sdk';
 import { claimProblem } from '../plugins/loader.js';
 import { zipManifest, zipMismatch } from './fetch-plugin.js';
 import { RejectedVersion } from './install-rejected.js';
@@ -63,7 +63,7 @@ export function pcProblemOf(
     manifest: PluginManifest,
     folderProblem: (manifest: PluginManifest) => string | null,
 ): string | null {
-    if (manifest.sdkApi !== SDK_API && manifest.sdkApi !== PREVIOUS_SDK_API) {
+    if (manifest.sdkApi !== SDK_API) {
         return `built for plugin contract ${manifest.sdkApi}, this core speaks ${SDK_API}`;
     }
     return folderProblem(manifest);

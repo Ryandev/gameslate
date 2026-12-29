@@ -201,12 +201,6 @@ describe('the PlayStation 3 platform', () => {
             /^EBOOT\.BIN: a PS3 game's memory is found by its executable's header/,
         );
     });
-
-    it('owns build ids of its form only', () => {
-        expect(platform.ownsBuildId('BLES00932.01.00')).toBe(true);
-        expect(platform.ownsBuildId('BLES00932')).toBe(false);
-        expect(platform.ownsBuildId('BLES00932.1.0')).toBe(false);
-    });
 });
 
 describe('the PlayStation 3 platform on the file system', () => {

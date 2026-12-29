@@ -52,14 +52,65 @@ export function folderFiles(zip, version) {
     return files;
 }
 
-/** The compiler's arguments: the version and folder as defines, the output folder, the script. */
-export const isccArgs = ({ version, sourceDir, outDir, script }) => [
+/** The compiler's arguments: the version and folder as defines, the plugin page's include, the
+ * output folder, the script. */
+export const isccArgs = ({ version, sourceDir, outDir, script, pluginsInclude }) => [
     '/Q',
     `/DAppVersion=${version}`,
     `/DSourceDir=${sourceDir}`,
+    ...(pluginsInclude === undefined ? [] : [`/DPluginsInclude=${pluginsInclude}`]),
     `/O${outDir}`,
     script,
 ];
+
+const PLUGIN_ID = /^[a-z0-9][a-z0-9-]*$/;
+/* what would end a Pascal string or line, or open the preprocessor's `{#`, in the include */
+const isControl = char => char.charCodeAt(0) < 0x20 || char.charCodeAt(0) === 0x7f;
+
+const isText = value =>
+    typeof value === 'string' && !value.includes('{#') && ![...value].some(isControl);
+
+const BYTE_ORDER_MARK = String.fromCharCode(0xfeff);
+
+/** The offer `gameslate installer-offer` prints (PLUGINS-84), checked: plugin ids, no id twice,
+ * and text that can't break out of the include's strings. */
+export function readOffer(text) {
+    const offer = JSON.parse(text);
+    if (!Array.isArray(offer)) throw new Error('the plugin offer is not a list');
+    const seen = new Set();
+    for (const p of offer) {
+        if (typeof p?.id !== 'string' || !PLUGIN_ID.test(p.id))
+            throw new Error(`the plugin offer holds ${JSON.stringify(p?.id)}, not a plugin id`);
+        if (seen.has(p.id)) throw new Error(`the plugin offer holds ${p.id} twice`);
+        seen.add(p.id);
+        const lists = [p.games, p.permissions, p.files ?? []];
+        if (!isText(p.name) || lists.some(l => !Array.isArray(l) || !l.every(isText)))
+            throw new Error(`the plugin offer's text for ${p.id} can't go in the installer`);
+    }
+    return offer;
+}
+
+const quoted = text => `'${text.replaceAll("'", "''")}'`;
+
+/** The Pascal routine `LoadOffer` the installer script includes (PLUGINS-82): a call for each
+ * plugin and one for each of its permission lines. UTF-8 with a byte order mark, which Inno
+ * Setup reads as such, so a name outside ASCII stays true. */
+export function pluginsInclude(offer) {
+    const calls = offer.flatMap(p => [
+        `  AddOffered(${quoted(p.id)}, ${quoted(p.name)}, ${quoted(p.games.join(', '))});`,
+        ...[...p.permissions, ...(p.files ?? [])].map(
+            line => `  AddOfferedPermission(${quoted(line)});`,
+        ),
+    ]);
+    return `${BYTE_ORDER_MARK}procedure LoadOffer();\r\nbegin\r\n${calls.map(c => `${c}\r\n`).join('')}end;\r\n`;
+}
+
+/** Asks the unpacked build for its offer: the zip's own `app/gameslate.mjs` is run with this
+ * Node, and prints the index's plugins in the core's words (so the installer fetches nothing). */
+export function readPluginOffer(sourceDir, exec) {
+    const bundle = path.join(sourceDir, 'app', 'gameslate.mjs');
+    return readOffer(exec(process.execPath, [bundle, 'installer-offer'], { encoding: 'utf8' }));
+}
 
 /* Inno Setup's compiler, installed portable from the pinned download (its own installer's
  * /PORTABLE=1 registers nothing), into a fresh folder each build: the download is checked against
@@ -106,7 +157,14 @@ async function main() {
     try {
         const iscc = await innoCompiler(pin, path.join(outDir, 'cache'), innoDir);
         const script = path.join(repoRoot, 'deploy', 'windows', 'GameSlate.iss');
-        execFileSync(iscc, isccArgs({ version, sourceDir, outDir, script }), { stdio: 'inherit' });
+        /* beside the unpacked folder, so it is never an installed file */
+        const include = path.join(outDir, 'installer', 'plugins-offer.inc');
+        fs.writeFileSync(include, pluginsInclude(readPluginOffer(sourceDir, execFileSync)));
+        execFileSync(
+            iscc,
+            isccArgs({ version, sourceDir, outDir, script, pluginsInclude: include }),
+            { stdio: 'inherit' },
+        );
     } finally {
         fs.rmSync(innoDir, { recursive: true, force: true });
     }

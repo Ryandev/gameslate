@@ -72,7 +72,7 @@ used the zip to run the undo there before deleting the zip.
   page, and never an administrator prompt (`PrivilegesRequired=lowest`, no override dialog). It
   installs to `%LOCALAPPDATA%\Programs\GameSlate` and adds the Start menu entry "GameSlate".
 - **INSTALLER-03** Advanced install shows the install location, then a "Create a desktop icon"
-  tickbox that starts unticked, then installs.
+  tickbox that starts unticked, then the "Game plugins" page (PLUGINS-82), then installs.
 - **INSTALLER-04** The Start menu entry and the desktop icon run `GameSlate.cmd --open`, which
   carries nothing in the address, no token (PAIRING-47, 48; decided 2026-12-22, #194): with no
   GameSlate on its port it starts GameSlate (to the tray) and the launcher, not the daemon, opens

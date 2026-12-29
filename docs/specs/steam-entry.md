@@ -109,6 +109,34 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   question opens on its safe answer (Cancel, or Close on a notice), and nothing is read from the pad
   while the page is hidden or has lost the focus).
 
+- **STEAMENTRY-14** A page opened from a row of Settings' list by a key or a controller has its
+  first control in focus, ringed, so the player sees where they are without pressing a key first
+  (the first control of the page's own body, not the breadcrumb or the bars above it); opened by a
+  touch or a click it is as it was, with nothing outlined. Whether it was a key is the last input
+  seen: a key press (a controller's moves are key presses) or the controller's A (`data-input`);
+  a touch or a mouse press says otherwise. A page whose body is still loading puts the first
+  control in focus when it comes, and the breadcrumb never has it. _(the lead, #1073, 2026-12-29)_
+- **STEAMENTRY-15** When a pairing code comes up in Share ("Add a device"), the QR, the typed code,
+  its words and Done are wholly on the screen at **1280 x 800 and on a phone (390 wide)** at once:
+  Settings is one column (SETTINGS-156), so the QR is sized by the height of the screen as well as
+  its width (never under 180 px, so it scans, the page scrolling where it must), and the block is scrolled into view when it appears;
+  the block ends clear of the bottom of the window, Done at least 8 px above it (12 px of room is left), never flush on the edge; for a key or a
+  controller Done is in focus with its ring. Held by the page's tests and
+  `tools/ui-check-pair-code.mjs` (both sizes, both engines; its judge is tested in `tests/ui-check-pair-code.test.ts`).
+  _(the lead, #1073, 2026-12-29; the room at the bottom, #1075, 2026-12-29)_
+- **STEAMENTRY-16** An arrow key moves the focus to the nearest row (or column) in its direction,
+  and in it to the control nearest across: from "Copy link", Down is "Add a device" on the next row,
+  to its left, never "Factory reset…" below it. Up and Down never move to a control beside the one
+  in focus (on the same line, a few px taller or shorter) while any control lies on another line that way. "Factory reset…" and the other links of the pairing
+  group are drawn in the link colour of Settings' cards, readable on the dark card, and no nearer
+  to land on than any other control. _(the lead, #1073, 2026-12-29)_
+
+- **STEAMENTRY-17** A held Enter (or Space) presses nothing in Settings after its first press: a
+  repeated key press (`event.repeat`) never activates a control of the page or of a question over it,
+  since a browser clicks the focused button for every repeat and the control in focus may be one the
+  page has just put there (STEAMENTRY-14, 15); a controller's A arrives as Enter from Steam's layouts.
+  _(the lead, #1075, 2026-12-29)_
+
 ## The sizes
 
 - _STEAMENTRY-05 (not built: #1025, step 2) Settings suits **1280 x 800** (a Steam Deck, by

@@ -2,7 +2,7 @@ import { PluginManifestSchema } from '@gameslate/sdk';
 import type { GamePlugin } from '@gameslate/sources';
 import { describe, expect, it } from 'vitest';
 import { pluginPermissions } from '@gameslate/sdk';
-import { headerOnlyGames, permissionContextFor, pinnedSources } from './build-pins.js';
+import { permissionContextFor, pinnedSources } from './build-pins.js';
 
 const sha = 'a'.repeat(64);
 const manifest = (sdkApi: number, builds?: unknown[]) =>
@@ -40,22 +40,6 @@ describe('pinnedSources', () => {
             "p's manifest lists no builds for g",
         );
         expect(() => pinnedSources(manifest(5, []), [source('other')])).toThrow(/for other/);
-    });
-});
-
-describe('headerOnlyGames', () => {
-    const n64Like = [{ ownsBuildId: (id: string) => id.includes('.') }];
-    it('SETTINGS-50: names the contract-4 games whose builds a platform owns, and none at contract 5', () => {
-        expect(headerOnlyGames(manifest(4, [{ id: 'NTST.2', name: 'T' }]), n64Like)).toEqual([
-            'Game',
-        ]);
-        expect(headerOnlyGames(manifest(4, [{ id: 'abc', name: 'g.elf' }]), n64Like)).toEqual([]);
-        expect(
-            headerOnlyGames(
-                manifest(5, [{ id: 'NTST.2', name: 'T', kind: 'image', sha1: 'c'.repeat(40) }]),
-                n64Like,
-            ),
-        ).toEqual([]);
     });
 });
 

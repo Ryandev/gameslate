@@ -2,7 +2,7 @@ import createDebug from 'debug';
 import { fileSha1 } from '../common/file-sha1.js';
 import { readFileAt } from '../common/file-start.js';
 import type { ConsoleImage, Platform } from '../platform.js';
-import { readXbox360Disc, XBOX360_BUILD_ID, xbox360BuildId } from './xbox360-disc.js';
+import { readXbox360Disc, xbox360BuildId } from './xbox360-disc.js';
 import { xbox360MemoryOf } from './xbox360-memory.js';
 import { xexVersionText, type Xex } from './xex.js';
 import { guard } from '@gameslate/sdk';
@@ -137,7 +137,6 @@ export function createXbox360Platform(files: Xbox360Files = {}): Platform<Xbox36
             }
             return null;
         },
-        ownsBuildId: id => XBOX360_BUILD_ID.test(id),
     };
     return platform;
 }
