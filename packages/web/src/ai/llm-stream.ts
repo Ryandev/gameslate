@@ -4,6 +4,7 @@ import {
     AI_KIND_INFO,
     hideKey,
     keyedHeaders,
+    modelFor,
     type AiEndpoint,
     type LlmSettings,
     type SpendCheck,
@@ -22,6 +23,16 @@ import {
     type TokenUsage,
 } from './ai-protocols.js';
 import type { ModelPrice } from './ai-prices.js';
+import {
+    AiBusyError,
+    firstWordsMs,
+    FREE_REQUEST_MS,
+    isBusyStatus,
+    patience,
+    providerName,
+    type BusyModel,
+    type Patience,
+} from './ai-busy.js';
 import { sanitizeChatHistoryForLlm, type ChatTurn } from './llm.js';
 
 /*
@@ -48,19 +59,26 @@ export function ssePayload(rawLine: string): unknown {
     }
 }
 
-/** Splits a byte stream into lines (the last one may lack a newline) and hands each payload on. */
-async function consumeSse(resp: Response, onPayload: (payload: unknown) => void): Promise<void> {
+/** Splits a byte stream into lines (the last one may lack a newline) and hands each payload on;
+ * each starts the wait for the first words again (a keep-alive comment doesn't). */
+async function consumeSse(
+    resp: Response,
+    limit: Patience,
+    onPayload: (payload: unknown) => void,
+): Promise<void> {
     if (!resp.body) return;
     const reader = resp.body.getReader();
     const decoder = new TextDecoder();
     let buf = '';
     const processLine = (line: string): void => {
         const payload = ssePayload(line);
-        if (payload !== undefined) onPayload(payload);
+        if (payload === undefined) return;
+        limit.heard();
+        onPayload(payload);
     };
     try {
         for (;;) {
-            const { value, done } = await reader.read();
+            const { value, done } = await limit.wait(reader.read());
             if (done) {
                 buf += decoder.decode();
                 if (buf.trim()) processLine(buf);
@@ -129,7 +147,7 @@ export async function streamLlmReply(params: StreamParams): Promise<Partial<Toke
     try {
         return await streamUnscrubbed(params);
     } catch (err) {
-        if (params.signal?.aborted) throw err;
+        if (params.signal?.aborted || err instanceof AiBusyError) throw err;
         throw new Error(hideKey(params.settings, messageOf(err)));
     }
 }
@@ -163,24 +181,54 @@ async function streamUnscrubbed(params: StreamParams): Promise<Partial<TokenUsag
         fast: Boolean(params.fast),
         spend: params.spend,
     });
-    const resp = await send(params.fetchFn ?? fetch, req, signal);
-    const failure = resp.ok ? '' : providerErrorText(resp.status, await resp.text());
-    guard(resp.ok, () => failure);
     let usage: Partial<TokenUsage> | null = null;
-    const handle = (event: StreamEvent) => {
-        if (!event) return;
-        /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed event's own field; a guard() closure can't narrow it */
-        if ('error' in event) throw new Error(event.error);
+    const busy = { kind: settings.kind, model: modelFor(settings, Boolean(params.fast)) };
+    await streamEvents({ settings, req, busy, fetchFn: params.fetchFn ?? fetch, signal }, event => {
         if ('usage' in event) {
             usage = mergeUsage(usage, event.usage);
             params.onUsage?.(usage);
         } else params.onChunk(event.text);
-    };
-    await consumeSse(resp, payload => parseEvent(settings, payload).forEach(handle));
+    });
     return usage;
 }
 
-export type TestResult = { ok: true } | { ok: false; message: string };
+interface StreamCall {
+    settings: LlmSettings;
+    req: ProviderRequest;
+    /** what is busy when the provider turns the request away, or says nothing (SETTINGS-839) */
+    busy: BusyModel;
+    fetchFn: FetchFn;
+    signal?: AbortSignal | undefined;
+}
+
+/** Sends a request that streams and hands on its text and usage; a refusal, an error in the
+ * stream, or silence for too long before the first words throws. */
+async function streamEvents(
+    { settings, req, busy, fetchFn, signal }: StreamCall,
+    onEvent: (event: { text: string } | { usage: Partial<TokenUsage> }) => void,
+): Promise<void> {
+    const limit = patience(firstWordsMs(settings.kind), () => new AiBusyError(busy), signal);
+    const handle = (event: StreamEvent) => {
+        if (!event) return;
+        if ('error' in event) throw event.busy ? new AiBusyError(busy) : new Error(event.error);
+        if ('text' in event) limit.enough();
+        onEvent(event);
+    };
+    try {
+        const resp = await limit.wait(send(fetchFn, req, limit.signal));
+        if (isBusyStatus(resp.status)) throw new AiBusyError(busy);
+        const failure = resp.ok
+            ? ''
+            : providerErrorText(resp.status, await limit.wait(resp.text()));
+        guard(resp.ok, () => failure);
+        await consumeSse(resp, limit, payload => parseEvent(settings, payload).forEach(handle));
+    } finally {
+        limit.enough();
+    }
+}
+
+/** `busy` when the model can't answer now: the settings are fine (SETTINGS-840). */
+export type TestResult = { ok: true } | { ok: false; message: string; busy?: BusyModel };
 
 /** SETTINGS-16: one short request; "Connected", or the provider's own words. */
 export async function testConnection(
@@ -189,7 +237,7 @@ export async function testConnection(
     fetchFn: FetchFn = fetch,
 ): Promise<TestResult> {
     const result = await testUnscrubbed(s, spend, fetchFn);
-    return result.ok ? result : { ok: false, message: hideKey(s, result.message) };
+    return result.ok ? result : { ...result, message: hideKey(s, result.message) };
 }
 
 async function testUnscrubbed(
@@ -198,24 +246,21 @@ async function testUnscrubbed(
     fetchFn: FetchFn,
 ): Promise<TestResult> {
     try {
-        const resp = await send(fetchFn, testRequest(s, spend));
-        if (!resp.ok) {
-            return { ok: false, message: providerErrorText(resp.status, await resp.text()) };
-        }
         let text = '';
-        await consumeSse(resp, payload => {
-            for (const event of parseEvent(s, payload)) {
-                /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed event's own field; a guard() closure can't narrow it */
-                if (event && 'error' in event) throw new Error(event.error);
-                if (event && 'text' in event) text += event.text;
-            }
+        const busy = { kind: s.kind, model: modelFor(s, false) };
+        await streamEvents({ settings: s, req: testRequest(s, spend), busy, fetchFn }, event => {
+            if ('text' in event) text += event.text;
         });
         return text.trim()
             ? { ok: true }
             : { ok: false, message: 'The AI answered, but its reply had no text.' };
     } catch (err) {
         /* Recovered: the failure is returned as a failed test with its message, which the settings show. */
-        return { ok: false, message: messageOf(err) };
+        return {
+            ok: false,
+            message: messageOf(err),
+            ...(err instanceof AiBusyError ? { busy: err.busy } : {}),
+        };
     }
 }
 
@@ -224,24 +269,58 @@ async function testUnscrubbed(
 const chatModelId = (s: AiEndpoint, id: string) =>
     s.kind === 'gemini' ? id.replace(/^models\//, '') : id;
 
-/** The models, and their prices where the list gives them (OpenRouter, SETTINGS-37). */
+/** The models, and their prices where the list gives them (OpenRouter, SETTINGS-37). `refused`
+ * when the provider turned the key itself away, not only the list. */
 export type ModelList =
     | { kind: 'listed'; ids: string[]; prices?: Record<string, ModelPrice> }
-    | { kind: 'unlisted'; reason: string };
+    | { kind: 'unlisted'; reason: string; refused?: true };
+
+/* what a key the provider doesn't take answers: 401, and Google's 400 ("API key not valid"). Not
+ * 403: a key allowed to chat but not to list models is a working key (OpenAI's restricted keys) */
+const REFUSED_STATUS: ReadonlySet<number> = new Set([400, 401]);
+const refusal = (status: number) => (REFUSED_STATUS.has(status) ? { refused: true as const } : {});
+
+/** A request that costs nothing, its whole answer read inside the time it may take. */
+async function askFree(e: AiEndpoint, req: FreeProviderRequest, fetchFn: FetchFn) {
+    const limit = patience(
+        FREE_REQUEST_MS,
+        () => new Error(`${providerName(e.kind)} didn't answer.`),
+    );
+    try {
+        const resp = await limit.wait(send(fetchFn, req, limit.signal));
+        return { ok: resp.ok, status: resp.status, body: await limit.wait(resp.text()) };
+    } finally {
+        limit.enough();
+    }
+}
+
+/**
+ * SETTINGS-834: whether the provider takes the key, with its models, asked without spending
+ * anything: the model list answers for the key too. OpenRouter lists its models to anyone, so
+ * there the key's own usage page answers for it.
+ */
+export async function checkKey(e: AiEndpoint, fetchFn: FetchFn): Promise<ModelList> {
+    if (AI_KIND_INFO[e.kind].usage !== 'openrouter-key') return listModels(e, fetchFn);
+    const [list, key] = await Promise.all([listModels(e, fetchFn), fetchProviderUsage(e, fetchFn)]);
+    return key.kind === 'unavailable' && key.refused
+        ? { kind: 'unlisted', reason: key.reason, refused: true }
+        : list;
+}
 
 /** SETTINGS-15: the provider's models, or why there's no list (typing a name still works). */
 export async function listModels(s: AiEndpoint, fetchFn: FetchFn = fetch): Promise<ModelList> {
     const list = await listUnscrubbed(s, fetchFn);
-    return list.kind === 'listed' ? list : { kind: 'unlisted', reason: hideKey(s, list.reason) };
+    return list.kind === 'listed' ? list : { ...list, reason: hideKey(s, list.reason) };
 }
 
 async function listUnscrubbed(s: AiEndpoint, fetchFn: FetchFn): Promise<ModelList> {
     try {
-        const resp = await send(fetchFn, modelsRequest(s));
-        if (!resp.ok) {
-            return { kind: 'unlisted', reason: providerErrorText(resp.status, await resp.text()) };
+        const { ok, status, body } = await askFree(s, modelsRequest(s), fetchFn);
+        if (!ok) {
+            const reason = providerErrorText(status, body);
+            return { kind: 'unlisted', reason, ...refusal(status) };
         }
-        const json: unknown = await resp.json();
+        const json: unknown = JSON.parse(body);
         const ids = parseModelList(json);
         if (!ids) return { kind: 'unlisted', reason: "the answer wasn't a model list" };
         const sorted = ids.map(id => chatModelId(s, id)).sort();
@@ -288,7 +367,7 @@ export interface ProviderMeter {
 export type ProviderUsage =
     | { kind: 'reported'; text: string; meter: null }
     | { kind: 'reported'; text: string | null; meter: ProviderMeter }
-    | { kind: 'unavailable'; reason: string }
+    | { kind: 'unavailable'; reason: string; refused?: true }
     | { kind: 'device' };
 
 const credits = (n: number) => n.toFixed(2);
@@ -392,18 +471,13 @@ async function usageUnscrubbed(s: AiEndpoint, fetchFn: FetchFn): Promise<Provide
             ? `${s.baseUrl.trim().replace(/\/+$/, '')}/key`
             : `${liteLlmRoot(s.baseUrl)}/key/info`;
     try {
-        const resp = await send(fetchFn, {
-            method: 'GET',
-            url,
-            headers: keyedHeaders(s, { method: 'GET', url }),
-        });
-        if (!resp.ok) {
-            return {
-                kind: 'unavailable',
-                reason: providerErrorText(resp.status, await resp.text()),
-            };
+        const headers = keyedHeaders(s, { method: 'GET', url });
+        const { ok, status, body } = await askFree(s, { method: 'GET', url, headers }, fetchFn);
+        if (!ok) {
+            const reason = providerErrorText(status, body);
+            return { kind: 'unavailable', reason, ...refusal(status) };
         }
-        const json: unknown = await resp.json();
+        const json: unknown = JSON.parse(body);
         const reported = source === 'openrouter-key' ? openRouterUsage(json) : liteLlmUsage(json);
         return (
             reported ?? {

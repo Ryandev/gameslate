@@ -1,5 +1,5 @@
 import type { MapTrail } from '@gameslate/sdk';
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import type {
     AskCompanion,
     ChatOptions,
@@ -26,6 +26,8 @@ interface ChatPanelProps extends PanelChromeProps {
     turns: DisplayTurn[];
     onClearChat: () => void;
     streaming: boolean;
+    /** under a question the model was too busy to answer (SETTINGS-840); null otherwise */
+    busyCard?: ReactNode;
     /** kept by the app so a half-typed question survives switching panels */
     draft: string;
     onChangeDraft: (next: string) => void;
@@ -265,6 +267,7 @@ export function ChatPanel(props: ChatPanelProps) {
                         </div>
                     ),
                 )}
+                {props.busyCard}
             </div>
 
             <div className="chat-footer">

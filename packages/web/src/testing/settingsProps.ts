@@ -21,6 +21,7 @@ export function settingsProps(over: Partial<SettingsPageProps> = {}): SettingsPa
         aiUsage: emptyUsage(new Date()),
         chatOptions: { hintTier: 1, drawMapTrails: false },
         onChangeChatOptions: () => undefined,
+        onStartChat: () => undefined,
         plugins: pluginsApi(),
         pairing: pairingApi(),
         spoilers: {

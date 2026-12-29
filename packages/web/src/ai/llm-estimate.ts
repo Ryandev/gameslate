@@ -72,10 +72,10 @@ export function lookUpPrice(
     }
 }
 
-/* the amount as the line opens: about so much, or under a cent */
-const aboutDollars = (n: number): string => {
+/** An amount after its lead ("About $0.56", "Up to about $0.15"), or that it is under a cent. */
+export const dollarsAs = (lead: string, n: number): string => {
     if (n < SMALLEST_DOLLARS) return 'Under $0.01';
-    return `About $${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    return `${lead} $${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
 
 /** What `tokens` would cost at `price` with this mix. */
@@ -115,7 +115,7 @@ export function limitEstimateLine(
             const dollars = estimateDollars(limit, lookup.price, mix);
             if (dollars === 0) return `No charge at ${model}'s prices.`;
             const fast = fastModel ? ` Fast replies use ${fastModel}, which costs less.` : '';
-            return `${aboutDollars(dollars)} a ${period} at ${model}'s prices: an estimate, ${mix.words}.${fast}`;
+            return `${dollarsAs('About', dollars)} a ${period} at ${model}'s prices: an estimate, ${mix.words}.${fast}`;
         }
     }
 }

@@ -494,6 +494,7 @@ describe("the provider's usage figures", () => {
         expect(await fetchProviderUsage(openrouter, refused)).toEqual({
             kind: 'unavailable',
             reason: 'Unauthorized',
+            refused: true,
         });
         const none = fakeFetch(() => new Response('{}'));
         expect(await fetchProviderUsage(anthropic, none)).toEqual({ kind: 'device' });
@@ -513,9 +514,17 @@ describe('the key in a failure', () => {
         const test = await testConnection(s, SPEND, fakeFetch(echoed));
         expect(test).toEqual({ ok: false, message: 'Invalid key: [key hidden]' });
         const list = await listModels(s, fakeFetch(echoed));
-        expect(list).toEqual({ kind: 'unlisted', reason: 'Invalid key: [key hidden]' });
+        expect(list).toEqual({
+            kind: 'unlisted',
+            reason: 'Invalid key: [key hidden]',
+            refused: true,
+        });
         const usage = await fetchProviderUsage(s, fakeFetch(echoed));
-        expect(usage).toEqual({ kind: 'unavailable', reason: 'Invalid key: [key hidden]' });
+        expect(usage).toEqual({
+            kind: 'unavailable',
+            reason: 'Invalid key: [key hidden]',
+            refused: true,
+        });
         await expect(ask(s, fakeFetch(echoed))).rejects.toThrow('Invalid key: [key hidden]');
     });
 

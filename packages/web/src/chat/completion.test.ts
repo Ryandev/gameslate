@@ -340,7 +340,7 @@ describe('runCompletion when the stream goes wrong', () => {
 
     it('SETTINGS-11: a reply that fails before any count is one uncounted reply', async () => {
         vi.stubGlobal('fetch', () =>
-            Promise.resolve(new Response('{"error":"down"}', { status: 503 })),
+            Promise.resolve(new Response('{"error":"down"}', { status: 500 })),
         );
         const onReplyUsage = vi.fn();
         await expect(
@@ -406,6 +406,21 @@ describe('runCompletion when the stream goes wrong', () => {
         ).rejects.toThrow('AI stream returned empty output');
     });
 
+    it('SETTINGS-840: asks the model it is told to, instead of the chosen one', async () => {
+        const fetchSpy = vi.fn((_url: unknown, _init?: RequestInit) =>
+            Promise.resolve(sse([chunk('Hi.')])),
+        );
+        vi.stubGlobal('fetch', fetchSpy);
+        await runCompletion(ctx({ llmSettings: READY, manifest, gameState: state() }), {
+            ...req,
+            model: 'the-other-one',
+        });
+        const body = fetchSpy.mock.calls[0]?.[1]?.body;
+        expect(JSON.parse(typeof body === 'string' ? body : '{}')).toMatchObject({
+            model: 'the-other-one',
+        });
+    });
+
     it("hands the question's stop signal to the request", async () => {
         const fetchSpy = vi.fn((_url: unknown, _init?: RequestInit) =>
             Promise.resolve(sse([chunk('Hi.')])),
@@ -416,7 +431,12 @@ describe('runCompletion when the stream goes wrong', () => {
             ...req,
             signal: stop.signal,
         });
-        expect(fetchSpy.mock.calls[0]?.[1]?.signal).toBe(stop.signal);
+        /* the request has a signal of its own, which the wait for the first words can pull too
+         * (SETTINGS-839) */
+        const sent = fetchSpy.mock.calls[0]?.[1]?.signal;
+        expect(sent?.aborted).toBe(false);
+        stop.abort();
+        expect(sent?.aborted).toBe(true);
     });
 });
 

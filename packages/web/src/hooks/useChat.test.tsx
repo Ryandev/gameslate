@@ -2,6 +2,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { chatKeyForGame } from '../settings/appConfig.js';
 import type { CompletionRequest, CompletionResult } from '../chat/completion.js';
+import { AiBusyError } from '../ai/ai-busy.js';
 import type { ChatDeps } from './useChat.js';
 import { useChat } from './useChat.js';
 import { renderHook } from '../testing/renderHook.js';
@@ -143,6 +144,62 @@ describe('useChat', () => {
         const { hook } = setup(() => Promise.reject(new Error('offline')));
         await act(() => hook.result.current.askCompanion('where now?'));
         expect(hook.result.current.chatTurns.at(-1)?.content).toBe('Error: offline');
+    });
+
+    describe('a busy model (SETTINGS-840)', () => {
+        const FLASH = { kind: 'gemini', model: 'gemini-3.8-flash' } as const;
+        const busyOnce = () => {
+            const asked: CompletionRequest[] = [];
+            const s = setup(req => {
+                asked.push(req);
+                return asked.length === 2
+                    ? Promise.reject(new AiBusyError(FLASH))
+                    : Promise.resolve(reply('Up the ladder.'));
+            });
+            return { ...s, asked, chat: () => s.hook.result.current };
+        };
+        const says = (chat: () => ReturnType<typeof useChat>) =>
+            chat().chatTurns.map(t => t.content);
+
+        it('SETTINGS-840: keeps the question with no error under it, and asks it again with the other model', async () => {
+            const { chat, asked } = busyOnce();
+            await act(() => chat().askCompanion('first?'));
+            await act(() => chat().askCompanion('second?', { tier: 1 }));
+            expect(chat().busy).toEqual(FLASH);
+            expect(chat().streaming).toBe(false);
+            expect(says(chat)).toEqual(['first?', 'Up the ladder.', 'second?']);
+            await act(async () => {
+                chat().askAgain('gemini-3.5-flash-lite');
+                await Promise.resolve();
+            });
+            expect(chat().busy).toBeNull();
+            /* once, not twice, and on the same turns before it */
+            expect(says(chat)).toEqual(['first?', 'Up the ladder.', 'second?', 'Up the ladder.']);
+            expect(asked[2]).toMatchObject({
+                prompt: 'second?',
+                tier: 1,
+                model: 'gemini-3.5-flash-lite',
+            });
+            expect(asked[2]?.priorTurns).toEqual(asked[1]?.priorTurns);
+        });
+
+        it('SETTINGS-840: Try again names no model, and the card goes with a new question or a cleared chat', async () => {
+            const again = busyOnce();
+            await act(() => again.chat().askCompanion('first?'));
+            await act(() => again.chat().askCompanion('second?'));
+            await act(async () => {
+                again.chat().askAgain();
+                await Promise.resolve();
+            });
+            expect(again.asked[2]?.prompt).toBe('second?');
+            expect(again.asked[2]?.model).toBeUndefined();
+            localStorage.clear();
+            const cleared = busyOnce();
+            await act(() => cleared.chat().askCompanion('first?'));
+            await act(() => cleared.chat().askCompanion('second?'));
+            act(() => cleared.chat().clearChat());
+            expect(cleared.chat().busy).toBeNull();
+        });
     });
 
     it('a corrupt saved turn is dropped, not the whole conversation', () => {

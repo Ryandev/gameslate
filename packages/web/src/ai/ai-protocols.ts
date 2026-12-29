@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isBusyStatus } from './ai-busy.js';
 import type { ModelPrice } from './ai-prices.js';
 import {
     AI_KIND_INFO,
@@ -30,7 +31,11 @@ export interface TokenUsage {
 
 /** One streamed event: a text delta, the reply's usage, an error, or nothing to act on. */
 export type StreamEvent =
-    { text: string } | { usage: Partial<TokenUsage> } | { error: string } | null;
+    | { text: string }
+    | { usage: Partial<TokenUsage> }
+    /** `busy`: the provider said it is overloaded, not that anything is wrong (SETTINGS-839) */
+    | { error: string; busy?: true }
+    | null;
 
 export interface ProviderRequest {
     url: string;
@@ -97,7 +102,7 @@ export function chatRequest(
     };
 }
 
-/** The Test button's request (SETTINGS-16): a chat request like any other, streamed with the
+/** Test's request (SETTINGS-16): a chat request like any other, streamed with the
  * same options, so Test can't pass where chat would fail. */
 export function testRequest(s: LlmSettings, spend: SpendCheck): ProviderRequest {
     return chatRequest(s, {
@@ -210,6 +215,20 @@ const AnthropicEventSchema = z.union([
     z.object({ type: z.literal('message_delta'), usage: z.unknown().optional() }),
 ]);
 const MessageSchema = z.object({ message: z.string() });
+/* an overload told inside a stream that began well: Anthropic's by its type
+ * (platform.claude.com/docs/en/build-with-claude/streaming, "Error events"), the others' by the
+ * status they would have answered with */
+const OverloadSchema = z.union([
+    z.object({ type: z.literal('overloaded_error') }),
+    z.object({ code: z.number().refine(isBusyStatus) }),
+]);
+const streamError = (raw: unknown, otherwise: string): { error: string; busy?: true } => {
+    const detail = MessageSchema.safeParse(raw);
+    return {
+        error: detail.success ? detail.data.message : otherwise,
+        ...(OverloadSchema.safeParse(raw).success ? { busy: true as const } : {}),
+    };
+};
 
 /* input counts every input token, cached or not; output is the running total so far */
 function anthropicUsage(raw: unknown): StreamEvent {
@@ -231,10 +250,8 @@ export function parseAnthropicEvent(payload: unknown): StreamEvent {
     const r = AnthropicEventSchema.safeParse(payload);
     if (!r.success) return null;
     switch (r.data.type) {
-        case 'error': {
-            const detail = MessageSchema.safeParse(r.data.error);
-            return { error: detail.success ? detail.data.message : 'Claude stream error' };
-        }
+        case 'error':
+            return streamError(r.data.error, 'Claude stream error');
         case 'content_block_delta':
             return r.data.delta.text ? { text: r.data.delta.text } : null;
         case 'message_start':
@@ -284,8 +301,7 @@ export function parseOpenAiEvent(payload: unknown, reportsCost = false): StreamE
     if (!r.success) return [];
     /* servers that copy the format send `error: null` on good chunks */
     if (r.data.error !== undefined && r.data.error !== null) {
-        const detail = MessageSchema.safeParse(r.data.error);
-        return [{ error: detail.success ? detail.data.message : 'AI stream error' }];
+        return [streamError(r.data.error, 'AI stream error')];
     }
     const out: StreamEvent[] = [];
     const content = r.data.choices?.[0]?.delta?.content;

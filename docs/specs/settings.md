@@ -66,16 +66,22 @@
   question and the reply at about four characters a token, and Settings says how many tokens
   were estimated that way. _(the maintainer, 2026-12-12: replaces the quota line of 2026-12-11;
   "optional limits" replaced the same day by SETTINGS-34; the estimate, review 2026-12-12)_
-- **SETTINGS-12** Chat AI starts with a row per type under "Type of AI key" (SETTINGS-354), not a dropdown: Anthropic API key; OpenAI API
-  key; Google Gemini; OpenRouter; LiteLLM (self-hosted); Ollama / LM Studio (local); Other
-  OpenAI-compatible. _(the maintainer, 2026-12-12; Google Gemini added the same day)_
+- **SETTINGS-12** Chat AI starts with a row per type under "Which AI do you use?" (SETTINGS-354),
+  not a dropdown: Google Gemini; Anthropic API key; OpenAI API key; OpenRouter; LiteLLM
+  (self-hosted); Ollama / LM Studio (local); Other OpenAI-compatible. A line under a name says what
+  is free or whose server it is. _(the maintainer, 2026-12-12; Google Gemini added the same day; the
+  question and the order from the picture the maintainer approved, 2026-12-29)_
 - **SETTINGS-13** Each type shows only the fields it needs: a key (none for Ollama / LM Studio;
   optional for Other), an address (LiteLLM, Ollama / LM Studio, Other; filled in where there's a
-  usual one), a model. _(the maintainer, 2026-12-12)_
-- **SETTINGS-15** The model field lists the provider's models where the provider offers a list;
-  typing a name is always possible. _(the maintainer, 2026-12-12)_
-- **SETTINGS-16** A Test button sends one short request and shows "Connected" or the provider's
-  own error words. _(the maintainer, 2026-12-12)_
+  usual one). The model and the limit are asked after it (SETTINGS-837). _(the maintainer,
+  2026-12-12)_
+- **SETTINGS-15** The model is picked from rows, out of the provider's own list. A name is typed only
+  where there is no list, and the field says why there is none. _(the maintainer, 2026-12-29: asked
+  to type a name with no list to pick from, "we need to rethink this workflow"; replaces
+  "typing a name is always possible", 2026-12-12)_
+- **SETTINGS-16** Once the setup is finished, "Ask it a test question" sends one short request, only
+  when tapped, and shows "Connected" or the provider's own error words. _(the maintainer, 2026-12-12;
+  a small link since the key is checked by itself, SETTINGS-834, 2026-12-29)_
 - **SETTINGS-17** The key and these settings stay on that device; they are never sent to the
   gaming PC. _(the maintainer, 2026-12-12)_
 - **SETTINGS-18** A key saved on a device before carries over as the matching type (an
@@ -179,8 +185,8 @@
   link-local address, a `.local` name, or the PC itself), and the section says why ("This AI
   runs on your own machine: no charge."); at any other address it needs a limit like the rest,
   and says the address may charge. It refuses a paid provider's own address outright (choose that
-  provider's type). An empty field means "not chosen", never "unlimited", and no limit is filled
-  in for the player: they type it.
+  provider's type). An empty field means "not chosen", never "unlimited", and no limit is chosen
+  for the player: no row is marked until they pick one (SETTINGS-836) or type their own.
   _(the maintainer, 2026-12-12, decided: "not infinite & force the user to choose, maybe if you
   specify as tokens, provide an estimate for what that number is in dollars"; replaces
   SETTINGS-11's optional limits)_
@@ -188,17 +194,17 @@
   negative, a fraction or anything else is refused with a message by the field ("A limit is a
   whole number of tokens, more than 0.") and is not a limit. _(the maintainer, 2026-12-12)_
 - **SETTINGS-36** The limit is enforced at the one door (SETTINGS-24): a request that spends (a
-  chat reply, the Test button) is refused there before it is sent, whoever asks, when a type
+  chat reply, the test question) is refused there before it is sent, whoever asks, when a type
   that charges has no limit or a limit is reached. Only a GET of the model list or the key's
   usage (a path ending `/models`, `/key` or `/key/info`) goes through the door for requests that
   cost nothing; anything else needs the limit check. Chat says "Set a usage limit in Settings →
   Chat AI to start chatting." in place of the question box, with a button to Settings, where
   Chat AI opens by itself, tagged "Limit needed", and one line in ordinary muted text (red means
   a limit reached) says "One limit is enough, daily or monthly: chat sends nothing until one is
-  set." until one is. A device that saved a key before limits were required stops the same way
+  set." beside the two fields of "Set my own limit" until one is. A device that saved a key before limits were required stops the same way
   until one is set. _(the maintainer, 2026-12-12; the line's colour, the allowlist and the
   reached limit at the door, review 2026-12-12)_
-- **SETTINGS-37** Beside each limit with a value, an estimate in dollars: "About $X a day / a
+- **SETTINGS-37** Beside each limit the player types, an estimate in dollars: "About $X a day / a
   month at <model>'s prices: an estimate, …". Prices come from OpenRouter's model list
   (its per-token prompt and completion prices) or, for Anthropic, OpenAI and Google Gemini, from
   one table in the web app of their current main chat models, each price from the provider's own
@@ -1885,8 +1891,8 @@ rule: one choice out of a short, fixed list shows every choice at once, one mark
 line of explanation where it has one. No dropdown (`docs/game-skins.md`, UI checklist). The Map's
 floors and places stay tabs, a dropdown only where they don't fit (the maintainer, 2026-12-25).
 
-- **SETTINGS-354** Settings → Spoilers "How much to show" and Settings → Chat AI "Type of AI key"
-  are rows, one per choice, drawn by ONE shared component (`ChoiceRows`) that the first-open
+- **SETTINGS-354** Settings → Spoilers "How much to show" and Settings → Chat AI "Which AI do
+  you use?" are rows, one per choice, drawn by ONE shared component (`ChoiceRows`) that the first-open
   spoiler question uses too. On a Settings page the rows wear Settings' own look, not the pop-up's.
 - **SETTINGS-355** A tap anywhere on a row picks it at once, with no Save. Rows are at least 44 px
   high, in one column, and neither clip nor scroll sideways at 360 px.
@@ -2787,3 +2793,52 @@ only hex, from the plugin's list or from the player's own file, is ever shown.)_
   `SH@image:A` can't share a key, and the second is no update to the first. _(the lead,
   2026-12-29, #1067: the second would read a game by its header alone, under an allowance for one
   exact image)_
+
+## Setting up Chat AI in steps
+
+On 2026-12-29 the maintainer's browser asked them to type a model's name, with no list: "we need to
+rethink this workflow". They approved a picture of four steps. SETTINGS-12, 13, 15, 16, 34, 36 and
+37 are corrected to match; what a limit is and where it is enforced did not change.
+
+What goes out: the key, to its own provider only (SETTINGS-25), in requests that cost nothing
+(SETTINGS-36's list); nothing new goes to the PC (SETTINGS-26).
+
+- **SETTINGS-834** Step 2 takes the key, with a link to the provider's own key page and "It stays on
+  this device." Once the key has sat unchanged for a moment it is checked by itself, with requests
+  that cost nothing: the model list, and for OpenRouter, whose list answers anyone, the key's own
+  usage too. The finished line says "Key works" ("Connected" for a server that may need no key). A
+  key the provider refuses (400 or 401) keeps the step open with the provider's own words. A check
+  that couldn't be made (no network, a key that may not list models) says "Saved, not checked", why,
+  and "Check again", and doesn't stop the setup: only a refusal says the key is wrong.
+- **SETTINGS-835** Step 3 suggests two models for a type with a price table, each only while the
+  provider's own list has it, and "Show all models" lists every one as rows, with a field that
+  narrows them. The suggestions are one table (`ai-models.ts`), each with a price row. A line under a
+  name is one the maintainer approved ("Quick. Can get puzzles wrong", "Better answers, slower") or
+  what 100 questions cost; never our own claim of quality. A device with no model yet starts on the
+  second suggestion; a chosen model that isn't suggested has a row of its own, which says so when the
+  list doesn't have it.
+- **SETTINGS-836** Step 4, "Most it may use in a day", offers "About 50 questions", "About 200
+  questions" and "Set my own limit", none marked until the player picks (SETTINGS-34). The limit is
+  kept in tokens, at 2,900 sent and 200 back a question, as measured in a game of Majora's Mask.
+  Each says "Up to about $X" at the chosen model's price; a model with no known price shows no
+  dollars. A monthly limit is kept when a row is picked and set under "Set my own limit", which
+  starts from the limits there were, never from a row an arrow key passed.
+- **SETTINGS-837** A finished step is one line, what was chosen, with Change. The AI and the key stay
+  open together until the key is taken, and only then come the model and the limit, together until
+  both are chosen. A step opened with Change, or one where an arrow key or typing may have more to
+  come, stays open until a tap on a row, Enter or Done. A device set up before opens with every step
+  finished.
+- **SETTINGS-838** When the control in focus goes because its step closed, the focus moves to the
+  next open step, or to Start chatting, so a keyboard or a controller never starts again from the
+  top of the page.
+- **SETTINGS-839** Chat and the test question give up when a provider says nothing for 45 seconds
+  before its first words (300 for a server of the player's own, which may be loading the model); an
+  event from a model still thinking starts the wait again, a keep-alive comment doesn't. A request
+  that costs nothing gives up after 20. _(a request hung for more than 45 seconds, 2026-12-29)_
+- **SETTINGS-840** A model that can't answer now (503, 504, 529, "overloaded" in the stream, or
+  SETTINGS-839's silence) is shown, in Chat under the question and in Settings, as "<model> is busy"
+  and "<provider> is turning requests away for now. Your key is fine.", with "Try again" and, when
+  the provider's list has the other suggestion, "Use <it> for now", which changes the model and asks
+  again. A 429 may be the player's own quota: it keeps the provider's words.
+- **SETTINGS-841** "Start chatting" is dim until every step is finished, then opens Chat. While no
+  game runs it says that Chat opens once one is.

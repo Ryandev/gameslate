@@ -15,6 +15,10 @@ export interface ChoiceOption<T extends string> {
     help?: string;
 }
 
+/** `picked`: a tap, Space, Enter or a controller's A. `passed`: an arrow key moved the choice here,
+ * perhaps on its way to another row. */
+export type ChoiceMade = 'picked' | 'passed';
+
 const ARROW_STEP: Record<string, number> = {
     ArrowDown: 1,
     ArrowRight: 1,
@@ -30,8 +34,11 @@ export function ChoiceRows<T extends string>(props: {
     legend?: string;
     labelledBy?: string;
     options: readonly ChoiceOption<T>[];
-    value: T;
-    onChange: (value: T) => void;
+    /** the row marked; null while none is chosen */
+    value: T | null;
+    onChange: (value: T, how: ChoiceMade) => void;
+    /** a tap on the row already marked: nothing changes, but the player has chosen it */
+    onKeep?: () => void;
     look: 'ask' | 'settings';
 }) {
     guard(
@@ -54,7 +61,7 @@ export function ChoiceRows<T extends string>(props: {
          * from Steam's layouts (STEAMENTRY-03) */
         if (e.key === 'Enter' && !e.repeat) {
             const here = options[focused];
-            if (here) props.onChange(here.value);
+            if (here) props.onChange(here.value, 'picked');
             return;
         }
         const step = ARROW_STEP[e.key];
@@ -69,7 +76,7 @@ export function ChoiceRows<T extends string>(props: {
         const next = options[(at + step + options.length) % options.length];
         if (!next) return;
         e.preventDefault();
-        props.onChange(next.value);
+        props.onChange(next.value, 'passed');
         inputs[options.indexOf(next)]?.focus();
     };
     return (
@@ -91,7 +98,8 @@ export function ChoiceRows<T extends string>(props: {
                             value={o.value}
                             checked={chosen}
                             aria-describedby={o.help === undefined ? undefined : `${id}-${i}-help`}
-                            onChange={() => props.onChange(o.value)}
+                            onChange={() => props.onChange(o.value, 'picked')}
+                            onClick={chosen ? props.onKeep : undefined}
                         />
                         <span className="choice-row-text">
                             <span className="choice-row-name">{o.label}</span>

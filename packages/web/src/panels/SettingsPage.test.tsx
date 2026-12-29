@@ -50,6 +50,7 @@ function props(over: Partial<SettingsPageProps> = {}): SettingsPageProps {
         llmSettings: settingsForKind('anthropic', 'pc.local'),
         onChangeLlmSettings: () => undefined,
         aiUsage: emptyUsage(new Date()),
+        onStartChat: () => undefined,
         chatOptions: { hintTier: 1, drawMapTrails: false },
         onChangeChatOptions: () => undefined,
         plugins,

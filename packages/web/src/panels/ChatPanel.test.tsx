@@ -41,6 +41,19 @@ describe('ChatPanel', () => {
     });
 });
 
+describe('a model too busy to answer', () => {
+    it('SETTINGS-840: its card sits in the feed, under the question', () => {
+        const r = render(
+            <ChatPanel
+                {...props}
+                turns={[{ role: 'user', content: 'Where now?' }]}
+                busyCard={<p id="busy">busy</p>}
+            />,
+        );
+        expect(r.container.querySelector('.chat-feed')?.lastElementChild?.id).toBe('busy');
+    });
+});
+
 describe('Chat with no AI set up', () => {
     it("CHAT-05: the note takes the question box's place; the suggested questions stay", () => {
         const chip = { id: 'c', label: 'Where is the exit?', prompt: 'Where is the exit?' };

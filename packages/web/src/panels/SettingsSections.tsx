@@ -39,6 +39,8 @@ export interface SettingsPageProps {
     aiUsage: UsageRecord;
     chatOptions: ChatOptions;
     onChangeChatOptions: (next: ChatOptions) => void;
+    /** opens Chat, from Chat AI's Start chatting (SETTINGS-841) */
+    onStartChat: () => void;
     plugins: PluginsApi;
     /** who this page is to the PC (docs/specs/pairing.md) */
     pairing: PairingApi;

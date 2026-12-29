@@ -73,6 +73,9 @@ export interface CompletionRequest {
     /** the map pin the question is about (never set for a general nudge) */
     focusedLandmark?: MapLandmark;
     fast?: boolean;
+    /** answers with this model instead of the chosen one: the question asked again while that
+     * one is busy, before the new choice has reached the page (SETTINGS-840) */
+    model?: string | undefined;
     skipActions?: boolean;
     multiWayfind?: boolean;
     offMapTarget?: boolean;
@@ -265,9 +268,13 @@ async function liveReply(
  * so (with the registry's offline hints); at the player's limit it stops, saying why.
  */
 export async function runCompletion(
-    ctx: CompletionContext,
+    saved: CompletionContext,
     req: CompletionRequest,
 ): Promise<CompletionResult> {
+    const ctx =
+        req.model === undefined
+            ? saved
+            : { ...saved, llmSettings: { ...saved.llmSettings, model: req.model } };
     const problem = settingsProblem(ctx.llmSettings);
     if (problem) return noAiReply(ctx, req, problem);
     /* PAIRING-38: said first, in place of a network error: no limit or state would let it through */

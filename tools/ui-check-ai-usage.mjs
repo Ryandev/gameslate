@@ -2,8 +2,8 @@
  * SETTINGS-32 in the browser: Chat AI's usage bars, on a device that has used 950 of a
  * 1,000-token daily limit and has a 100,000-token monthly one. Runs in a second tab of the same
  * context (which shares its storage), so the page under test keeps its state; afterwards the
- * limits are cleared (the demo sets none) and the count and the open sections are put back as
- * they were. Each game's theme is measured: the bars take its colours.
+ * AI settings and the count are put back as they were. The key is made up and its provider is
+ * answered here. Each game's theme is measured: the bars take its colours.
  */
 
 import path from 'node:path';
@@ -11,6 +11,9 @@ import { contrast } from './css-colour.mjs';
 import { openSettingsPage } from './ui-check-nav.mjs';
 
 const USAGE_KEY = 'gameslate.aiUsage';
+const SETTINGS_KEY = 'gameslate.llmSettings';
+const PROVIDER = 'https://api.openai.com';
+const MODEL = 'gpt-4o';
 const DAY_LIMIT = 1000;
 const MONTH_LIMIT = 100_000;
 const USED = 950;
@@ -65,17 +68,42 @@ function measureBars() {
     };
 }
 
+/* a finished setup but for its limits, which are typed here (SETTINGS-836) */
+const SEEDED_AI = JSON.stringify({
+    kind: 'openai',
+    apiKey: 'sk-ui-demo-made-up',
+    baseUrl: `${PROVIDER}/v1`,
+    model: MODEL,
+});
+
+const answerForSeededAi = page =>
+    page.route(`${PROVIDER}/**`, route =>
+        route.fulfill({
+            headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+            json: { data: [{ id: MODEL }] },
+        }),
+    );
+
 async function setLimits(page, day, month) {
+    await page.locator('.choice-row', { hasText: 'Set my own limit' }).click();
     await page.getByLabel('Daily limit (tokens)').fill(day);
     await page.getByLabel('Monthly limit (tokens)').fill(month);
 }
 
 export async function checkAiUsageBars(page, game, expect, outDir) {
     /* the device's own count, put back as it was afterwards */
-    const before = await page.evaluate(key => localStorage.getItem(key), USAGE_KEY);
+    const before = await page.evaluate(
+        keys => keys.map(key => [key, localStorage.getItem(key)]),
+        [USAGE_KEY, SETTINGS_KEY],
+    );
     await page.evaluate(seedUsage, { key: USAGE_KEY, used: USED });
+    await page.evaluate(
+        ([key, value]) => localStorage.setItem(key, value),
+        [SETTINGS_KEY, SEEDED_AI],
+    );
     const tab = await page.context().newPage();
     try {
+        await answerForSeededAi(tab);
         await tab.goto(page.url());
         await tab.waitForSelector('[data-panel-tab]');
         await openSettingsPage(tab, 'ai');
@@ -126,13 +154,12 @@ export async function checkAiUsageBars(page, game, expect, outDir) {
         await tab
             .locator('.ai-usage')
             .screenshot({ path: path.join(outDir, `demo-${game}-ai-usage.png`) });
-        await setLimits(tab, '', '');
     } finally {
         await tab.close();
-        await page.evaluate(
-            ([key, value]) =>
-                value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value),
-            [USAGE_KEY, before],
-        );
+        await page.evaluate(kept => {
+            for (const [key, value] of kept)
+                if (value === null) localStorage.removeItem(key);
+                else localStorage.setItem(key, value);
+        }, before);
     }
 }
