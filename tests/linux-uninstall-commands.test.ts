@@ -15,6 +15,11 @@ describe('the Linux uninstall commands', () => {
         expect(installer).toContain('BIN="$HOME/.local/bin"');
         expect(installer).toContain('UNIT_DIR="$HOME/.config/systemd/user"');
         expect(installer).toContain('SERVICE=gameslate.service');
+        /* the folder holds the tool that takes the entry out of Steam: it goes only once that worked */
+        expect(LINUX_UNINSTALL_COMMANDS.split('\n').at(-1)).toBe(
+            '~/.local/share/gameslate/gs-steam-entry shortcut remove && rm -rf ~/.local/share/gameslate',
+        );
+        expect(installer).toContain('PROGRAM_FILES="gs-steam-entry gs-steam-entry.mjs ');
         expect(LINUX_UNINSTALL_COMMANDS).toContain('disable --now gameslate.service');
         expect(LINUX_UNINSTALL_COMMANDS).toContain('~/.config/systemd/user/gameslate.service');
         expect(LINUX_UNINSTALL_COMMANDS).toContain('~/.local/bin/gameslate');

@@ -26,8 +26,8 @@ scp "$ROOT_DIR/tools/harness/remote-agent.py" "$HOST:~/.local/share/gameslate/ha
 scp -r "$ROOT_DIR/packages/web/dist/"* "$HOST:~/.local/share/gameslate/web/"
 scp "$ROOT_DIR/deploy/gameslate.service" "$HOST:~/.config/systemd/user/gameslate.service"
 scp "$ROOT_DIR/deploy/gameslate" "$HOST:~/.local/bin/gameslate"
-# the "Reset GameSlate pairing" Steam shortcut's script (PAIRING-19)
-scp "$ROOT_DIR/deploy/gs-reset-pairing" "$HOST:~/.local/bin/gs-reset-pairing"
+# the entry in Steam (STEAMENTRY-01), and the command of the one it replaced (PAIRING-19)
+scp "$ROOT_DIR/deploy/gs-steam-entry" "$ROOT_DIR/deploy/gs-steam-entry.mjs" "$ROOT_DIR/deploy/gs-reset-pairing" "$HOST:~/.local/bin/"
 
 echo "==> Configuring Node runtime, GameSlate CLI, Steam wrappers (PD + SoH + 2S2H + TS2), and systemd service on $HOST..."
 ssh "$HOST" "NODE_VER='$NODE_VER' NODE_SHA256='$NODE_SHA256' bash -s" <<'REMOTE'
@@ -51,10 +51,11 @@ if [ ! -x "$HOME/.local/share/gameslate/node/bin/node" ]; then
 fi
 
 chmod +x "$HOME/.local/bin/gameslate"
-chmod +x "$HOME/.local/bin/gs-reset-pairing"
-# "Reset GameSlate pairing" in Steam (PAIRING-19): ChimeraOS adds it at Steam's next start, so
-# nothing restarts Steam here; `gs-reset-pairing shortcut remove` takes it out again
-"$HOME/.local/bin/gs-reset-pairing" shortcut add
+chmod +x "$HOME/.local/bin/gs-steam-entry" "$HOME/.local/bin/gs-reset-pairing"
+# the entry in Steam (STEAMENTRY-01): ChimeraOS adds it at Steam's next start, so nothing restarts
+# Steam here; `gs-steam-entry shortcut remove` takes it out again. Where Steam is open and the entry
+# can't be added yet, it says so and the install goes on
+"$HOME/.local/bin/gs-steam-entry" shortcut add || true
 
 install_elf_wrapper() {
   local dir="$1"

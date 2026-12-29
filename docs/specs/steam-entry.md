@@ -9,46 +9,64 @@ Settings and its questions work by keyboard and gamepad alone. (This replaces th
 `/tv` and `/api/tv`, the page's code and QR parts and its first draft's ids, which are gone.) The
 Map, Items, Missions and the rest by gamepad come later and are not part of this.
 
-**Nothing here is built**, so every criterion is in italics (the trace asks no test of it until it
-is built; each names the test or check that will hold it). **Not claimed to work until seen on a
-real controller and on a Steam Deck (#193).** The steps, each its own pull request: (1) Settings
+**Built: step 1's STEAMENTRY-03 and 04, and step 3's STEAMENTRY-01, 02, 07 and 08.** The rest is in
+italics (the trace asks no test of it until it is built; each names the test or check that will hold
+it). **Not claimed to work until seen on a real controller and on a Steam Deck (#193).** The steps, each its own pull request: (1) Settings
 by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
 
 ## The entry in Steam
 
-- _STEAMENTRY-01 (not built: #1025, step 3) The gaming PC (ChimeraOS) has one GameSlate entry in
-  Steam where it had "Reset GameSlate pairing". The install writes ChimeraOS's shortcut file for
-  the new entry (`chimera.gameslate-app.yaml`, named by the product name) and marks the old
-  one's file (`chimera.gameslate.yaml`, its name and command unchanged, since ChimeraOS knows a
-  shortcut by its command and name) deleted, which ChimeraOS takes out of Steam at its next
-  start, the way uninstall does (`uninstall.md`, PAIRING-19). The old command `gs-reset-pairing`
-  stays as a forwarder to the new one until Steam has dropped the old entry, so a press on it
-  still opens something. Uninstall marks both deleted. Nothing restarts Steam. Held by: a test of
-  the script run against a stand-in shortcuts folder (the new file written, the old one marked
-  deleted, run twice the same, `remove` marks both, an installed old file taken out), in
-  `tests/steam-entry-shortcut.test.ts`._
-- _STEAMENTRY-02 (not built: #1025, step 3) The entry opens **the app on the PC's own origin at
-  Settings** (`http://localhost:<the unit's port>/#settings`), **full screen with no address bar,
-  tabs or buttons of the browser**, with the focus on the first button of the page. **The browser:** the lead's headless run on the gaming PC (2026-12-29)
-  found that GNOME Web's application mode closes at once there (ChimeraOS has no DynamicLauncher
-  portal), and that WebKitGTK's own viewer, `/usr/lib/webkitgtk-6.0/MiniBrowser --full-screen
-  "http://localhost:$port/#settings"`, fills a 1280 x 720 gamescope screen with the app at Settings
-  and no address bar, tabs or buttons, with no default-browser question. The entry names
-  **MiniBrowser first, checked for at each start** (a package may leave it out), and falls back to
-  GNOME Web with its bar, **said in words, never claimed bar-free**: `--private-instance` with its
-  own settings (`ask-for-default` off, as `gs-reset-pairing` sets it today) so its first-run
-  question is not asked, the player's own browser untouched. **Not seen yet, so nothing is claimed:**
-  a gamepad reaching the page in MiniBrowser, what a link out of the app does there, whether its
-  storage lasts between starts (if not, the PC comes back as a new browser each time, which
-  STEAMENTRY-11 must allow for), and Steam's Exit Game; the lead runs all four once step 1 has a
-  build. Its links go nowhere outside the page: a link to another site (the licence links in About,
-  say) opens no window, tab or other program; and **Steam's Exit Game still closes it.** The entry opens the page only when the
-  port's listener is GameSlate's own service, and when it cannot (stopped, another program's
-  port, no port named) it says why in a page of its own words on the TV and how to close it, as
-  PAIRING-19's shortcut does. Held by: the script test of the command it runs (a stand-in
-  browser records its arguments: full screen, the address; and the fallback's) and of the three
-  refusals, and the lead's headless run on the PC (the bar gone, a link opening nothing, Exit
-  Game closing it), which is what the claim waits on._
+- **STEAMENTRY-01** The gaming PC (ChimeraOS) has one GameSlate entry in Steam where it had "Reset
+  GameSlate pairing". `gs-steam-entry shortcut add`, which `install-chimeraos.sh` and the deploy
+  run, writes ChimeraOS's shortcut file for the new entry (`chimera.gameslate-app.yaml`, named by
+  the product name) and marks the old one's file (`chimera.gameslate.yaml`, its name and command
+  unchanged, since ChimeraOS knows a shortcut by both) deleted, which ChimeraOS takes out of Steam
+  at its next start. The old command `gs-reset-pairing` stays, and still opens the Factory reset
+  page, so a press on the old entry before then opens something; it can no longer add its entry.
+  `gs-steam-entry shortcut remove` marks both deleted. Nothing restarts Steam. A change of the
+  product's name must also mark the entry under the old name deleted. Held by:
+  `tests/steam-entry-shortcut.test.ts`. Not seen yet: the entry in the gaming PC's own Steam.
+- **STEAMENTRY-02** The entry opens **the app on the PC's own origin at Settings**
+  (`http://localhost:<the unit's port>/?steam#settings`), **full screen with no address bar, tabs or
+  buttons of the browser**.
+  - **The browser** is WebKitGTK's own viewer, MiniBrowser, looked for at each start where
+    distributions keep it (it is on no PATH): the `webkitgtk-6.0` folder, then `webkit2gtk-4.1`,
+    under `/usr/lib`, `/usr/libexec` and `/usr/lib/<arch>`, as Arch, Fedora and Ubuntu package it.
+    Only the 6.0 one has been seen working. Where there is none, GNOME Web opens instead **with
+    its bar**, and adding the entry says so: with its own settings and profile, so its first-run
+    question is not asked, the last run's tabs don't come back and the player's own browser is
+    untouched.
+  - **What the app keeps on that screen lasts** between starts, in a folder of its own that only
+    this user can open (`~/.local/share/gameslate/steam-browser`, 0700). No cookie is kept: the
+    daemon knows the PC by its being this computer (PAIRING-59), after a Factory reset too.
+  - **A link out of the app is not followed.** MiniBrowser would open a second window over the app,
+    which a controller can't close. The page says where it leads instead ("Open this on your phone
+    or computer: github.com/…", ten seconds), only when it was opened by the entry (`?steam`): a
+    phone or an ordinary browser follows its links as before. A link whose address holds more
+    than a place (a problem report, with its text) says to open it in GameSlate elsewhere, and
+    counts as not pressed. Not covered: links inside a guide the player added, a page of its own
+    that the app can't see into.
+  - The entry opens the app only when the port's listener is GameSlate's own service. When it can't
+    (stopped, still starting, another program's port, no port named) it says why in a page of its
+    own words on the TV and how to close it, as PAIRING-19's shortcut does.
+  - The browser is the process Steam started, so ending that one ends all of it.
+
+  The focus on the first button is STEAMENTRY-03's. Held by: `tests/steam-entry-shortcut.test.ts`,
+  `packages/web/src/hooks/useSteamEntryLinks.test.tsx` and `claim.test.ts` (PAIRING-59, 62).
+  **Seen** headless on the gaming PC (2026-12-29, WebKitGTK 2.48.3): the app at Settings
+  over the whole screen with no bars, its settings kept between starts, the page for a stopped
+  GameSlate, GNOME Web with its bar, and no process left once the entry's was stopped. With
+  STEAMENTRY-03 in, at 1280 x 800 and at 1920 x 1080, by the arrows, Enter and Escape alone: the
+  first button outlined as it opens, Escape on the front page staying there, the pages, a choice, the
+  Factory reset question (on Cancel, closed by Escape) and a device's code reached, and links in the
+  yellow bar and in About opening no window and saying where they lead.
+  **A controller:** the page gets an ordinary pad (an Xbox 360 one, simulated inside the browser's
+  own process), listed only from its first press, which it finds already held. It never gets Steam
+  Input's own virtual pad: libmanette 0.2, which every WebKitGTK browser reads pads through, leaves
+  that one out by its id. So Settings must work by the arrows, Enter and Escape alone, which Steam's
+  layouts can send. The old reset page, in GNOME Web with the same library, was worked by D-pad from
+  Steam on that PC (the maintainer, 2026-12-25); whether by the pad or by Steam's keys isn't known.
+  **Not seen:** a real controller in MiniBrowser, and Steam's own Exit Game.
 
 ## Settings by keyboard and gamepad alone
 
@@ -107,36 +125,39 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
 
 ## Putting it on a PC
 
-- _STEAMENTRY-07 (not built: #1025, step 3) **ChimeraOS** gets the entry from
-  `install-chimeraos.sh` and the Linux install (STEAMENTRY-01). **Any other Linux install**
-  (`deploy/linux/install-release.sh`) offers to add the entry where Steam is, and adds it so Steam
-  is never disturbed:
+- **STEAMENTRY-07** **ChimeraOS** gets the entry from `install-chimeraos.sh` and the deploy
+  (STEAMENTRY-01). **Any other Linux install** (`deploy/linux/install-release.sh`) offers to add the
+  entry where Steam is, and adds it so Steam is never disturbed:
   - Steam keeps its non-Steam entries in `userdata/<id>/config/shortcuts.vdf`, **a file it
-    rewrites when it closes**, so an entry written while Steam runs is lost. The install adds the
-    entry **only when Steam is not running**; when it is, it says so plainly ("Steam is open.
-    Close it, then run `gs-steam-entry shortcut add`") and adds nothing. **It never closes or
-    restarts Steam.**
-  - It copies the file first (`shortcuts.vdf.gameslate-backup`, kept), writes the new file beside
-    it and moves it into place in one step, and keeps every entry already in it. If the file
-    cannot be read as Steam's format it changes nothing and says why.
-  - The entry is the command `gs-steam-entry` under the product's name. `gs-steam-entry
-    shortcut remove` (and uninstall) takes out only that entry, by its command and name, the
-    same way, again only while Steam is closed.
+    rewrites when it closes**, so an entry written while Steam runs is lost. The entry is added
+    **only when Steam is not running** (looked at again just before the file is replaced); when it
+    is, that is said ("Steam is open. Close it, then run: …/gs-steam-entry shortcut add") and
+    nothing is added. **Steam is never closed or restarted.**
+  - The file is copied first (`shortcuts.vdf.gameslate-backup`, kept: the list as it was before the
+    last change), the new one written beside it and moved into place in one step. Every other entry
+    keeps its bytes and its order, which is checked before the move; after a removal the ones
+    behind it move up a number, as Steam numbers them. A file that can't be read to its last byte,
+    or that changed meanwhile, is left alone and the reason said; with several accounts, one
+    unreadable list stops all of them.
+  - The entry is the command `~/.local/share/gameslate/gs-steam-entry` under the product's name, in
+    the list of every account that has signed in here. `gs-steam-entry shortcut remove` (in the last
+    of SETTINGS-770's commands) takes out only that entry, the same way, again only while Steam is
+    closed. It is known by its command alone: a player can rename it in Steam.
   - It asks first ("Add GameSlate to Steam so it opens from the TV?"), the answer defaulting to
-    no; a run with no one to ask adds nothing.
+    no; a run with no terminal to ask at adds nothing and says how to. Once it is there it isn't
+    asked again. Nothing about Steam can fail the install.
+  - Steam as a Flatpak can't start a program outside it, so nothing is offered there.
 
-  Held by: a script test against a stand-in Steam folder (add; add twice; every other entry kept
-  byte for byte; Steam running adds nothing; an unreadable file changes nothing; remove takes out
-  only ours), in `tests/steam-entry-steam.test.ts`; and the Steam Deck run of #193, not claimed
-  until seen._
-- _STEAMENTRY-08 (not built: #1025, step 3) **SteamOS.** Game mode has no browser, and the Deck's
-  desktop has no GNOME Web by default, so the entry has nothing to open the app in. The install
-  **does not offer the entry** on SteamOS unless MiniBrowser or GNOME Web is installed (`MiniBrowser`
-  or `epiphany` on the path), and says so plainly: "This PC has no browser GameSlate can use, so
-  it can't be opened from Steam here." Which browser the entry could use on a Deck instead (a Flatpak, the one the
-  player already has) is for #193 to find on a Deck; nothing is claimed about it. Held by: a
-  script test of the three answers (either browser present: offered; absent: the sentence and nothing
-  written; SteamOS with it: as ChimeraOS)._
+  Held by: `tests/steam-entry-steam.test.ts` (made-up Steam folders and lists),
+  `tests/steam-entry-shortcut.test.ts` (the question) and `tests/linux-install.test.ts` (the
+  install). Not seen yet: a real Steam reading the list it wrote; the Steam Deck is #193's.
+- **STEAMENTRY-08** **A PC with no browser for it.** SteamOS's game mode has no browser, and the
+  Deck's desktop has no GNOME Web by default. Where neither MiniBrowser nor GNOME Web is installed,
+  on SteamOS or any other Linux, the entry **is not offered** and that is said: "This PC has no
+  browser GameSlate can use, so it can't be opened from Steam here." With one, SteamOS is offered it
+  as any Linux is. Which browser the entry could use on a Deck instead (a Flatpak, the one the player
+  already has) is for #193 to find on a Deck; nothing is claimed about it. Held by: both script
+  tests.
 - _STEAMENTRY-09 (not built: #1025) **Windows has the tray** (TRAY-13 and the tray's other
   items) and is not in this ticket: no entry is added for it. Held by: no test (a statement of
   what is left out)._
@@ -223,5 +244,5 @@ PC reaches loopback, and loopback is the PC (PAIRING-10).
 2. **How the page knows it may offer Restart:** pick: the row shows on the PC's own page on a
    non-Windows PC (`pcOs` of `GET /api/network`, which the page already reads), and a PC not under
    the unit answers the refusal in the popup, so no new field is added.
-3. **The bar:** settled by the lead's headless run (MiniBrowser, full screen); the four things not
-   seen yet are listed in STEAMENTRY-02 and claimed by nothing.
+3. **The bar:** settled by the lead's headless run (MiniBrowser, full screen); what is still not
+   seen is listed in STEAMENTRY-02 and claimed by nothing.

@@ -31,6 +31,9 @@ export const RELEASE_FILES = [
      * (docs/specs/linux-install.md): deploy/linux/verify-release.mjs checks both against the tag */
     ['deploy/linux/install-release.sh', 'install-release.sh'],
     ['deploy/linux/print-address.mjs', 'print-address.mjs'],
+    /* the entry in Steam (docs/specs/steam-entry.md) */
+    ['deploy/gs-steam-entry', 'gs-steam-entry'],
+    ['deploy/gs-steam-entry.mjs', 'gs-steam-entry.mjs'],
     ['LICENSE', 'LICENSE'],
     ['PLUGIN-EXCEPTION.md', 'PLUGIN-EXCEPTION.md'],
     ['THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'],

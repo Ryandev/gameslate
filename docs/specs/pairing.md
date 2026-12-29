@@ -1197,11 +1197,11 @@ PAIRING-21):
   `gs-reset-pairing` keep the old name until a rename that carries an installed shortcut over is
   decided), answered with
   only the keys Steam's desktop configuration gives a controller (open question 4):
-  - `install-chimeraos.sh` and the deploy install `gs-reset-pairing` and write ChimeraOS's
-    shortcut file for it (`chimera.gameslate.yaml`), which ChimeraOS adds to Steam at Steam's
-    next start: nothing restarts Steam. `gs-reset-pairing shortcut remove` marks it deleted,
-    which ChimeraOS takes out of Steam the same way (the gaming PC's removal steps,
-    `uninstall.md`).
+  - _Replaced in Steam on 2026-12-29 by the entry that opens the app (`steam-entry.md`,
+    STEAMENTRY-01)._ `install-chimeraos.sh` and the deploy still install `gs-reset-pairing`, so a
+    press on the old shortcut opens this page until ChimeraOS drops it at Steam's next start, but
+    no longer add the shortcut: the new entry's install marks its file (`chimera.gameslate.yaml`)
+    deleted, as `gs-reset-pairing shortcut remove` does. Nothing restarts Steam.
   - The shortcut opens `http://localhost:<the unit's port>/reset-pairing` in a private GNOME
     Web with its own settings, so the "Set as Default Browser?" question doesn't take the
     first press and the player's own settings are untouched; and only when the port's listener

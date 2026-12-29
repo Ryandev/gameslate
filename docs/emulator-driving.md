@@ -1205,6 +1205,13 @@ recipe: under `ptrace_scope=1` only the launch wrapper may ptrace the emulator. 
 Dreamcast game, dump the RAM beside the run instead (below); for the others, read memory through
 the daemon while the recipe holds the game still.
 
+**A program that draws only when something changes** (a browser, a menu) needs a nudge for its
+picture: gamescope writes a screenshot with the next frame it draws, so on a still screen the file
+comes only after the next key press and shows what that press did. Ask for the screenshot, then flip
+the `GAMESCOPE_COMPOSITE_FORCE` property on its root window (1, then 0): it draws the same picture
+again and writes it. Reading the window's own pixels through X (`XGetImage`) can be many presses
+behind: on 2026-12-29 that looked like a browser that had frozen.
+
 **RAM for evidence** (`gameslate drive ram <pid> <out.bin>`, `common/ram-dump.ts`): Dolphin and
 Flycast keep the console's memory in a shared-memory object (`/dev/shm/dolphin-emu.<pid>`,
 `/dev/shm/dcnzorz_mem`) that they unlink once mapped but keep open, so

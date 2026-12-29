@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# GameSlate's one entry in Steam (docs/specs/steam-entry.md, STEAMENTRY-01, 02, 07, 08).
+#   gs-steam-entry                  open the app at Settings, full screen (what the entry runs)
+#   gs-steam-entry shortcut add     put the entry in Steam
+#   gs-steam-entry shortcut remove  take it out again (removing GameSlate from the PC)
+#   gs-steam-entry offer            ask first, then add (the Linux install)
+# On ChimeraOS the entry is ChimeraOS's own shortcut file, which it reads at Steam's next start.
+# Elsewhere it is a line of Steam's own shortcuts.vdf, written by gs-steam-entry.mjs beside this,
+# only while Steam is closed. Nothing here starts, closes or restarts Steam.
+set -euo pipefail
+umask 077
+SELF="$(readlink -f "$0")"
+# the display name (packages/daemon/src/brand.ts; tests/steam-entry-shortcut.test.ts holds them equal)
+NAME="GameSlate"
+DATA="$HOME/.local/share/gameslate"
+NODE="$DATA/node/bin/node"
+UNIT=gameslate.service
+SHORTCUTS="${XDG_DATA_HOME:-$HOME/.local/share}/chimera/shortcuts"
+SHORTCUT_FILE="$SHORTCUTS/chimera.gameslate-app.yaml"
+# the entry this one replaces, as gs-reset-pairing wrote it: ChimeraOS knows it by cmd and name
+OLD_FILE="$SHORTCUTS/chimera.gameslate.yaml"
+OLD_NAME="Reset GameSlate pairing"
+OLD_CMD="$HOME/.local/bin/gs-reset-pairing"
+# the page's browser profile: the app's settings on this screen last from one start to the next
+PROFILE="$DATA/steam-browser"
+NO_BROWSER="This PC has no browser $NAME can use, so it can't be opened from Steam here."
+
+usage() { sed -n '3,6p' "$0"; exit 2; }
+
+is_chimeraos() { grep -qx 'ID=chimeraos' "${GS_STEAM_OS_RELEASE:-/etc/os-release}" 2> /dev/null; }
+
+# WebKitGTK's own viewer, which no distribution puts on the PATH: Arch, Fedora and Ubuntu's folders,
+# the GTK 4 build before the GTK 3 one (the same program, with the same options).
+# GS_STEAM_MINIBROWSER and GS_STEAM_EPIPHANY are the tests' stand-ins, and the only place looked in when set; GS_STEAM_USR is theirs for /usr
+find_minibrowser() {
+  local usr="${GS_STEAM_USR:-/usr}" api f
+  if [ -n "${GS_STEAM_MINIBROWSER+set}" ]; then
+    if [ -x "$GS_STEAM_MINIBROWSER" ]; then echo "$GS_STEAM_MINIBROWSER"; fi
+    return 0
+  fi
+  for api in webkitgtk-6.0 webkit2gtk-4.1; do
+    for f in "$usr/lib/$api/MiniBrowser" "$usr/libexec/$api/MiniBrowser" "$usr"/lib/*/"$api/MiniBrowser"; do
+      if [ -x "$f" ]; then echo "$f"; return 0; fi
+    done
+  done
+  command -v MiniBrowser || true
+}
+find_epiphany() {
+  if [ -n "${GS_STEAM_EPIPHANY+set}" ]; then
+    if [ -x "$GS_STEAM_EPIPHANY" ]; then echo "$GS_STEAM_EPIPHANY"; fi
+    return 0
+  fi
+  command -v epiphany || true
+}
+
+# exec, so the browser is the process Steam started: Exit Game ends it, and it takes its own
+# network and page processes with it (seen headless on the gaming PC, 2026-12-29)
+browse() {
+  local browser
+  mkdir -p "$PROFILE"
+  chmod 700 "$PROFILE"
+  browser=$(find_minibrowser)
+  if [ -n "$browser" ]; then
+    # MiniBrowser keeps its storage under these two; without them it would share the player's own
+    XDG_DATA_HOME="$PROFILE/data" XDG_CACHE_HOME="$PROFILE/cache" exec "$browser" --full-screen "$1"
+  fi
+  browser=$(find_epiphany)
+  [ -n "$browser" ] || { echo "$NO_BROWSER" >&2; exit 1; }
+  # GNOME Web has no way to hide its bar here. Its own settings, so "Set as default browser?" takes
+  # no press and the player's own GNOME Web isn't touched; the last run's tabs aren't opened again
+  mkdir -p "$PROFILE/web-config/glib-2.0/settings" "$PROFILE/web-profile"
+  printf '[org/gnome/epiphany]\nask-for-default=false\n' > "$PROFILE/web-config/glib-2.0/settings/keyfile"
+  rm -f "$PROFILE/web-profile/session_state.xml"
+  GSETTINGS_BACKEND=keyfile XDG_CONFIG_HOME="$PROFILE/web-config" exec "$browser" --private-instance --profile="$PROFILE/web-profile" "$1"
+}
+
+# why the app can't open, on the TV as well as stderr: from Steam no one sees stderr, and an entry
+# that closes at once says nothing. A file of its own, in this script's own words
+refuse() {
+  echo "$1" >&2
+  mkdir -p "$PROFILE"
+  local text="$1"
+  text=${text//&/&amp;}
+  text=${text//</&lt;}
+  printf '<!doctype html><meta charset="utf-8"><title>%s</title><body style="background:#121311;color:#ecebe4;font:1.6rem system-ui,sans-serif;padding:3rem 2rem"><h1>%s</h1><p>%s</p><p>To close this, press the Steam button and choose Exit Game.</p>\n' "$NAME" "$NAME" "$text" > "$PROFILE/refused.html"
+  browse "file://$PROFILE/refused.html"
+}
+
+# the port GameSlate's unit listens on, from its own environment (deploy/gameslate.service); the
+# last assignment, as systemd takes it
+unit_port() {
+  systemctl --user show -p Environment --value "$UNIT" | tr ' ' '\n' | sed -n 's/^GAMESLATE_PORT=//p' | tail -n1
+}
+
+open_app() {
+  local port pid listeners
+  port=$(unit_port) || refuse "This PC couldn't say how $NAME's service is set up."
+  [ -n "$port" ] || refuse "$NAME's service names no port (GAMESLATE_PORT in $UNIT)."
+  pid=$(systemctl --user show -p MainPID --value "$UNIT") || refuse "This PC couldn't say whether $NAME is running."
+  [ -n "$pid" ] && [ "$pid" != 0 ] || refuse "$NAME isn't running. Start it (or restart the PC), then try again."
+  # only GameSlate's own listener: another program on the port could fill the TV with a page of its
+  # own. Read whole first: `ss | grep -q` under pipefail can fail on ss's SIGPIPE
+  listeners=$(ss -ltnpH "sport = :$port") || refuse "This PC couldn't say which program is on port $port."
+  [ -n "$listeners" ] || refuse "$NAME is still starting. Close this, then try again in a minute."
+  case "$listeners" in *"pid=$pid,"*) ;; *) refuse "Port $port isn't $NAME's, so this won't open it." ;; esac
+  # ?steam tells the app no other window can be closed here (packages/web/src/gamepad/steamEntry.ts)
+  browse "http://localhost:$port/?steam#settings"
+}
+
+# a ChimeraOS shortcut file with one entry (chimera_app/shortcuts.py: a shortcut's id is its cmd and
+# name, and `deleted: true` drops it from Steam), moved into place whole
+chimera_file() { # <file> <name> <command> [deleted]
+  {
+    echo "- name: $2"
+    echo "  cmd: '\"$3\"'"
+    echo "  dir: '$HOME'"
+    echo "  hidden: false"
+    if [ "${4:-}" = deleted ]; then echo "  deleted: true"; fi
+  } > "$1.new"
+  mv -f "$1.new" "$1"
+}
+
+chimera_shortcut() { # kept | deleted
+  # its values are single-quoted, so a path holding a quote or a line break is refused
+  case "$HOME$SELF" in *"'"* | *'"'* | *$'\n'*) echo "can't write a shortcut for a home folder with a quote or a line break in it" >&2; exit 1 ;; esac
+  mkdir -p "$SHORTCUTS"
+  chimera_file "$SHORTCUT_FILE" "$NAME" "$SELF" "$1"
+  if [ -e "$OLD_FILE" ]; then chimera_file "$OLD_FILE" "$OLD_NAME" "$OLD_CMD" deleted; fi
+  if [ "$1" = kept ]; then echo "\"$NAME\" shows in Steam after its next start."
+  else echo "\"$NAME\" goes from Steam at its next start."; fi
+}
+
+steam_shortcuts() { "$NODE" "$(dirname "$SELF")/gs-steam-entry.mjs" "$1" "$SELF" "$NAME"; }
+
+have_browser() { [ -n "$(find_minibrowser)$(find_epiphany)" ]; }
+
+add() {
+  if ! have_browser; then echo "$NO_BROWSER"; return 0; fi
+  if is_chimeraos; then chimera_shortcut kept; else steam_shortcuts add; fi
+  if [ -z "$(find_minibrowser)" ]; then echo "It opens in GNOME Web, which keeps its bar at the top."; fi
+}
+
+# the Linux install's question: nothing is asked where the entry couldn't be added, and a run with no
+# terminal adds nothing. The install's own stdin is the script being piped, so the answer is the terminal's
+offer() {
+  local tty="${GS_STEAM_TTY:-/dev/tty}" answer='' ready=0 said=''
+  # 3: there is no Steam here to add it to, or it is there already; anything else but 0 says why not
+  if ! is_chimeraos; then said=$(steam_shortcuts check 2>&1) || ready=$?
+  elif [ -e "$SHORTCUT_FILE" ] && ! grep -q '^  deleted: true$' "$SHORTCUT_FILE"; then ready=3; fi
+  if [ "$ready" = 3 ]; then return 0; fi
+  if ! have_browser; then echo "$NO_BROWSER"; return 0; fi
+  if [ "$ready" != 0 ]; then echo "$said"; return 0; fi
+  if ! { exec 3< "$tty"; } 2> /dev/null; then
+    echo "To open $NAME from Steam, run: $SELF shortcut add"
+    return 0
+  fi
+  printf 'Add %s to Steam so it opens from the TV? [y/N] ' "$NAME"
+  read -r answer <&3 || true
+  exec 3<&-
+  case "$answer" in
+    [yY] | [yY][eE][sS]) add ;;
+    *) echo "Not added. To add it later, run: $SELF shortcut add" ;;
+  esac
+}
+
+case "${1:-}" in
+  '') open_app ;;
+  offer) offer ;;
+  shortcut)
+    case "${2:-}" in
+      add) add ;;
+      remove) if is_chimeraos; then chimera_shortcut deleted; else steam_shortcuts remove; fi ;;
+      *) usage ;;
+    esac
+    ;;
+  *) usage ;;
+esac
