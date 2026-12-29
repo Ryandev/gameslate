@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
     MAPS_SINCE_SDK,
     PluginManifestSchema,
+    type PluginManifest,
     PREVIOUS_SDK_API,
     SDK_API,
     SDK_VERSION,
@@ -288,6 +289,79 @@ describe('loadPlugins', () => {
         const { ids, lines } = await load([root]);
         expect(ids).toEqual(['demo']);
         expect(lines.join('\n')).toMatch(/wasn't tested with core 9\.9\.9/);
+    });
+
+    describe('PLUGINS-50: plugins shipped with this core say nothing of what they were tested with', () => {
+        const pinnedList = (manifests: PluginManifest[]) =>
+            manifests.map(manifest => ({
+                id: manifest.id,
+                repo: 'developer/local',
+                version: manifest.version,
+                url: `https://github.com/developer/local/releases/download/v${manifest.version}/${manifest.id}.zip`,
+                sha256: '0'.repeat(64),
+                manifest,
+            }));
+        async function loadWith(root: string, pin: (found: PluginManifest[]) => PluginManifest[]) {
+            const found = fs.readdirSync(root).flatMap(name => {
+                const read = readPluginManifest(path.join(root, name));
+                return 'manifest' in read ? [read.manifest] : [];
+            });
+            const lines: string[] = [];
+            const second = await loadPlugins([root], {
+                coreVersion: '9.9.9',
+                log: l => lines.push(l),
+                gameFolders: GAME_FOLDERS,
+                known: pinnedList(pin(found)),
+            });
+            return { lines, ids: second.plugins.map(p => p.manifest.id), second };
+        }
+        const stale = (lines: string[]) => lines.filter(l => /wasn't tested with core/.test(l));
+
+        it('PLUGINS-50: nine pinned plugins tested with an older core log no such line', async () => {
+            const root = tmp();
+            for (let i = 0; i < 9; i++)
+                writePlugin(root, {
+                    id: `ours-${i}`,
+                    games: [`game-${i}`],
+                    sourceGames: [`game-${i}`],
+                    testedWith: ['1.0.0'],
+                });
+            const { lines, ids } = await loadWith(root, all => all);
+            expect(ids).toHaveLength(9);
+            expect(stale(lines)).toEqual([]);
+        });
+
+        it('PLUGINS-50: a plugin that is not pinned keeps its line, and one pinned beside it does not', async () => {
+            const root = tmp();
+            writePlugin(root, {
+                id: 'ours',
+                games: ['g1'],
+                sourceGames: ['g1'],
+                testedWith: ['1.0.0'],
+            });
+            writePlugin(root, {
+                id: 'added',
+                games: ['g2'],
+                sourceGames: ['g2'],
+                testedWith: ['1.0.0'],
+            });
+            const { lines } = await loadWith(root, all => all.filter(m => m.id === 'ours'));
+            expect(stale(lines)).toHaveLength(1);
+            expect(stale(lines)[0]).toContain('added 1.0.0');
+        });
+
+        it('PLUGINS-50: a pinned plugin whose minSdk is above the core still fails loudly', async () => {
+            const root = tmp();
+            writePlugin(root, {
+                id: 'ours',
+                games: ['g1'],
+                testedWith: ['1.0.0'],
+                minSdk: '99.0.0',
+            });
+            const { lines, ids } = await loadWith(root, all => all);
+            expect(ids).toEqual([]);
+            expect(lines.join('\n')).toMatch(/needs a newer GameSlate/);
+        });
     });
 
     /* "Closing the sandbox" item 4: what is read is what the player agreed to */
