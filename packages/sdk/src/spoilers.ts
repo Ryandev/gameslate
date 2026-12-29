@@ -125,7 +125,8 @@ export function namesMatcher(names: Iterable<string>): (text: string) => boolean
         .sort((a, b) => b.length - a.length)
         .map(escapeRegExp);
     if (usable.length === 0) return () => false;
-    const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${usable.join('|')})(?![\\p{L}\\p{N}])`, 'iu');
+    /* the start or one character that isn't a letter or digit, in place of a lookbehind (BROWSER-09) */
+    const re = new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${usable.join('|')})(?![\\p{L}\\p{N}])`, 'iu');
     return text => re.test(foldQuotes(text));
 }
 

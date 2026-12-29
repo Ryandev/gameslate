@@ -249,8 +249,13 @@ function cardText(
 }
 
 /* A sentence ends at `.`, `?` or `!` before a space or the end, so "5.5 m" stays whole. */
-const SENTENCE_BREAK = /(?<=[.?!])\s+/;
+const SENTENCE_BREAK = /([.?!])\s+/;
 
+/* no lookbehind (BROWSER-09): the split keeps each mark, which is put back on its sentence */
 function firstSentences(text: string, count: number): string {
-    return text.trim().split(SENTENCE_BREAK).slice(0, count).join(' ');
+    const parts = text.trim().split(SENTENCE_BREAK);
+    const sentences: string[] = [];
+    for (let i = 0; i < parts.length; i += 2)
+        sentences.push(`${parts[i] ?? ''}${parts[i + 1] ?? ''}`);
+    return sentences.slice(0, count).join(' ');
 }

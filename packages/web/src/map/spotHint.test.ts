@@ -407,7 +407,12 @@ describe('spot card text from the map data', () => {
         ['an exclamation mark', 'Look up! A ledge. Jump.', 2, 'Look up! A ledge.'],
         ['more sentences asked for than there are', 'In sector 9. West.', 5, 'In sector 9. West.'],
         ['no full stop at all', 'In sector 9 behind the wall', 1, 'In sector 9 behind the wall'],
-    ])('cuts after whole sentences, with %s', (_, context, cardSentences, card) => {
+        ['a run of spaces', 'Go west.   Then north. Stop.', 1, 'Go west.'],
+        ['a line break', 'Go west.\nThen north. Stop.', 2, 'Go west. Then north.'],
+        ['doubled marks', 'Really?! Yes.. Go on.', 2, 'Really?! Yes..'],
+        ['a full stop with no space after it', 'See v1.2.3 now. Go.', 1, 'See v1.2.3 now.'],
+        ['surrounding space', '  Go west. Then north.  ', 1, 'Go west.'],
+    ])('BROWSER-10: cuts after whole sentences, with %s', (_, context, cardSentences, card) => {
         const categories = [{ id: 'c', label: 'C', shownByDefault: true, cardSentences }];
         const lm = pin('p', { category: 'c', context });
         expect(buildSpotHint(ctx({ pinCategories: categories }), lm).tier1).toBe(card);

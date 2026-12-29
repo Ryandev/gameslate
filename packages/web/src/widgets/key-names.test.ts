@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { splitOnNames } from './key-names.js';
 
-describe('splitOnNames', () => {
+describe('splitOnNames (BROWSER-10)', () => {
     it.each([
         ['no names', 'Beat your shadow', [], [['Beat your shadow', false]]],
         [
@@ -31,6 +31,50 @@ describe('splitOnNames', () => {
                 ['Buy a ', false],
                 ['Bomb (30)', true],
                 [' here', false],
+            ],
+        ],
+        [
+            'a name at the start and the end',
+            'Bow and Bow',
+            ['Bow'],
+            [
+                ['Bow', true],
+                [' and ', false],
+                ['Bow', true],
+            ],
+        ],
+        [
+            'a name inside words',
+            'Crossbow, Bowser, 2Bow',
+            ['Bow'],
+            [['Crossbow, Bowser, 2Bow', false]],
+        ],
+        [
+            'a name right after a failed match',
+            'Bowser, the Bow',
+            ['Bow'],
+            [
+                ['Bowser, the ', false],
+                ['Bow', true],
+            ],
+        ],
+        [
+            'two names with nothing between them',
+            '(A)(B) here',
+            ['(A)', '(B)'],
+            [
+                ['(A)', true],
+                ['(B)', true],
+                [' here', false],
+            ],
+        ],
+        [
+            'a name after an accented letter',
+            'éBow Bow',
+            ['Bow'],
+            [
+                ['éBow ', false],
+                ['Bow', true],
             ],
         ],
         ['a one-letter name, which would mark half the words', 'A key', ['A'], [['A key', false]]],
