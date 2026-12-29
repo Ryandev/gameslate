@@ -129,6 +129,9 @@ export function nextControl(
      * up and down, those on another line (one beside, a few px taller or shorter, is not below) */
     const sideways = dir === 'left' || dir === 'right';
     const preferred = forward.filter(el => linesOverlap(from, el) === sideways);
+    /* Right and Left stay on their line: with nothing beside, they move nowhere, not to a button on a lower
+     * line that happens to lie to the right of the row's middle (a wide one is not "right") */
+    if (sideways && preferred.length === 0) return null;
     const ahead = (preferred.length > 0 ? preferred : forward).map(el => ({
         el,
         gap: gapBetween(from, el, dir),

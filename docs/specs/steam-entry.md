@@ -129,7 +129,8 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   to its left, never "Factory reset…" below it. Up and Down never move to a control beside the one
   in focus (on the same line, a few px taller or shorter) while any control lies on another line that way. "Factory reset…" and the other links of the pairing
   group are drawn in the link colour of Settings' cards, readable on the dark card, and no nearer
-  to land on than any other control. _(the lead, #1073, 2026-12-29)_
+  to land on than any other control. Right and Left move along their line only: with nothing beside the
+  control in focus they move nowhere, not to a button on a lower line. _(the lead, #1073, 2026-12-29; #1088 round 4)_
 
 - **STEAMENTRY-17** A held Enter (or Space) presses nothing in Settings after its first press: a
   repeated key press (`event.repeat`) never activates a control of the page or of a question over it,

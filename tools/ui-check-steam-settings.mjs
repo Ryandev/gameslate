@@ -147,6 +147,20 @@ async function reach(what, step) {
 /* every control of the page the arrows reach, from where the focus is: Down to the end, then Up, and at
  * each stop one step Right and one Left (a control beside another is reached sideways, STEAMENTRY-16).
  * Returns how many were reached and the names of those not. */
+/* one step Right and one Left from where the focus is, noting what they reach; then the focus is put back
+ * where it was BY SCRIPT. The opposite key is not a way back: Right from a row with a button far right on
+ * another line, then Left, need not return, and the walk would go on from a place it never chose (the
+ * Thinkpad's n1088c run lost its way this way on Plugins, Supported games and the AI page). */
+async function probeSideways(page, note, read) {
+    const here = await page.evaluateHandle(() => document.activeElement);
+    for (const side of ['ArrowRight', 'ArrowLeft']) {
+        await page.keyboard.press(side);
+        note(await read());
+        await here.evaluate(el => el.focus({ preventScroll: true }));
+    }
+    await here.dispose();
+}
+
 async function arrowsReach(page, names) {
     const seen = new Set();
     const read = () => page.evaluate(readControls);
@@ -161,13 +175,7 @@ async function arrowsReach(page, names) {
             await page.keyboard.press(key);
             const here = note(await read());
             if (here === before) break;
-            for (const [side, back] of [
-                ['ArrowRight', 'ArrowLeft'],
-                ['ArrowLeft', 'ArrowRight'],
-            ]) {
-                await page.keyboard.press(side);
-                if (note(await read()) !== here) await page.keyboard.press(back);
-            }
+            await probeSideways(page, note, read);
         }
     }
     return { reached: seen.size, missing: names.filter((_, i) => !seen.has(i)) };
