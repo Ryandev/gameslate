@@ -85,6 +85,8 @@ Read before you write the plugin's tests.
 - **A gated test opens its disc or archive inside the test, never while the file loads,** and is run
   once without it before the commit: one that read its archive at the top of the file failed wherever
   there is none, CI included (Zelda 0.8.41, 2026-12-27).
+- **The core's demo opens the pages of a few games only,** so its pass says nothing of yours: draw your own from real
+  saves, on a phone and an iPad, after the last change to what they show (2026-12-29).
 - **Run `yarn build` before taking pictures or handing back:** the typecheck and every test pass on a spread
   in a call's arguments (`any(...x)`) that the build refuses; write `{ any: [...x] }` (three times by
   2026-12-28).
@@ -305,6 +307,7 @@ Read before you write the plugin's tests.
 
 - **Next's test loops over every value the story can hold,** not the ones the steps name, and checks both sides
   of each boundary: the step before is done, this one is Next.
+- **The story's last step ends on any of the game's endings,** not only the first (Hollow Knight, 2026-12-29).
 - **A step ends on the thing done.** Not on standing near it, not on holding what can be traded or used up,
   and one that ends when a scene has played is tested with the scene left part way.
 - **What does the step still ask for after the moment that ticks it?** Its words fold away then, so a second action or a thing to
@@ -330,3 +333,7 @@ Read before you write the plugin's tests.
   the bad one alone the test passes while the order is wrong (2026-12-29).
 - **A fixture named after a moment holds what the game has at that moment,** and a test of a value that wobbles
   uses numbers of its own, not ones read in a run (2026-12-29).
+- **`toMatchObject({ flags: {} })` passes for any flags.** "Nothing is claimed on the title screen" needs `toEqual`.
+- **Walk the whole walkthrough step by step in a test,** once doing everything and once skipping all that can be
+  missed: it found seven places where Silent Hill's Next stuck or went back (2026-12-29).
+- **A game not registered yet is outside the tests that loop over the games:** run their checks on it by name.

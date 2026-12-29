@@ -9,6 +9,11 @@ Feasibility notes for the next GameSlate titles, assessed 2026-11-27 against wha
   memory reads, and never read memory of anti-cheat-protected processes.
 - Single-player games only: nothing for PvP or competitive network play (`docs/which-games.md`).
 
+**Next new games (the maintainer, 2026-12-29):** Silent Hill (PlayStation, needs the maintainer's disc),
+then Twilight Princess: the PC port Dusklight first ("ok, fine for dusklight"), after a short trial of
+reading it on Linux and Windows, then the GameCube disc in an emulator. North American GameCube first; the
+Wii version is mirrored and a job of its own.
+
 ## What's installed
 
 | Game | Steam AppID | Install | Data we can use |
@@ -88,7 +93,7 @@ the same WAD-style approach as Doom.
 |---|---|---|
 | **Stardew Valley** | 413150 | A **SMAPI** mod streams state over the LAN, and maps come from the game's own map files. Very high companion value: bundles, villager schedules and birthdays, crops, museum. |
 | **Celeste** | 504230 | An **Everest** mod streams position, chapter and room, plus strawberries and cassettes collected. That's a natural fit for the collectibles checklist UI. |
-| **FEZ** | 224760 | The **HAT** mod loader. Cubes, anti-cubes and secrets make a strong case for a collectibles checklist and map. |
+| **FEZ** | 224760 | Read from memory, no mod: the Linux version carries its own Mono (4.0.5) and its 161 levels parse (studied 2026-12-29, not built). Its Windows version is unchecked. After Silent Hill and Twilight Princess: about 48 players on Steam that day. |
 | **Blasphemous** | 774361 | Its **modding API** (BepInEx-based) exposes collectibles and map rooms. |
 
 ### Medium: closed Source engine titles (same plan as Black Mesa: `-netconport` + BSP, no memory reads, VAC)
@@ -143,7 +148,7 @@ not position or inventory.
 - [ ] **Duke Nukem 3D + Blood:** shared Build `.MAP` extractor (sectors → floorplans, keys/secrets/items); native ports EDuke32 / NBlood (or Raze for both)
 - [ ] **Half-Life + expansions:** spike Xash3D FWGS on the Steam data; BSP v30 map extractor
 - [ ] **Stardew Valley:** spike a SMAPI mod streaming state to the daemon (cooperative, no memory reads)
-- [ ] **Celeste / FEZ:** spike Everest / HAT mods for position + collectibles → reuse the collectibles checklist
+- [ ] **Celeste:** spike the Everest mod for position + collectibles → reuse the collectibles checklist
 - [ ] **GoldenEye XBLA:** spike Xenia guest-memory reads; reuse Perfect Dark stage/setup pipeline
 
 ## Housekeeping
