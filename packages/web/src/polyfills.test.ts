@@ -64,7 +64,11 @@ describe('polyfills (BROWSER-09)', () => {
         const reply = () =>
             Promise.resolve(new Response('data: {"choices":[{"delta":{"content":"OK"}}]}\n'));
         expect(
-            await testConnection(s, { usage: emptyUsage(new Date()), now: new Date() }, reply),
+            await testConnection(
+                s,
+                { usage: emptyUsage(new Date()), now: new Date(), count: () => undefined },
+                reply,
+            ),
         ).toEqual({ ok: true });
     });
 

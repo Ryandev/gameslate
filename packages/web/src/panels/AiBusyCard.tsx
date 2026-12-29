@@ -1,23 +1,29 @@
 /* The card for a model too busy to answer (SETTINGS-840), in Settings → Chat AI and in Chat. */
 import { useEffect, useState } from 'react';
 import { busyTitle, busyWords, type BusyModel } from '../ai/ai-busy.js';
-import { otherSuggested, type OfferedModel } from '../ai/ai-models.js';
-import type { LlmSettings } from '../ai/ai-settings.js';
+import { otherSuggested, shortName, type OfferedModel } from '../ai/ai-models.js';
+import { AI_KIND_INFO, type LlmSettings } from '../ai/ai-settings.js';
 import { listModels, type FetchFn, type ModelList } from '../ai/llm-stream.js';
 import type { Chat } from '../hooks/useChat.js';
 import { useLatest } from '../hooks/useLatest.js';
 
-/** The model to offer meanwhile: a suggestion the provider's list has. None once the settings are
- * for another AI, or when the busy model was Fast responses' own, which choosing a model doesn't
- * change. */
+/** The model to offer meanwhile: a suggestion the provider's list has, or, when it is Fast
+ * responses' own that is busy, the model the player chose. None once the settings are for another
+ * AI. */
 function offerFor(
     busy: BusyModel,
     s: LlmSettings,
     models: ModelList | null,
-): OfferedModel | undefined {
-    if (models?.kind !== 'listed') return undefined;
-    if (busy.kind !== s.kind || busy.model !== s.model.trim()) return undefined;
-    return otherSuggested(s.kind, models.ids, busy.model);
+): Pick<OfferedModel, 'id' | 'short'> | undefined {
+    const chosen = s.model.trim();
+    if (busy.kind !== s.kind) return undefined;
+    if (busy.model !== chosen) {
+        const isFast = busy.model === AI_KIND_INFO[s.kind].fastModel;
+        return isFast && chosen !== ''
+            ? { id: chosen, short: shortName(s.kind, chosen) }
+            : undefined;
+    }
+    return models?.kind === 'listed' ? otherSuggested(s.kind, models.ids, busy.model) : undefined;
 }
 
 export function AiBusyCard(props: {
@@ -49,6 +55,10 @@ export function AiBusyCard(props: {
     );
 }
 
+/* the card goes with the press: a focus on it stays in the conversation, not the question box, whose
+ * keyboard would cover the answer on a phone (SETTINGS-838) */
+const focusFeed = () => document.activeElement?.closest<HTMLElement>('.chat-feed')?.focus();
+
 /** The card under a question Chat got no answer to. Chat holds no model list, so the card asks for
  * it, a request that costs nothing, before it offers another model. */
 export function ChatBusy(props: {
@@ -77,10 +87,14 @@ export function ChatBusy(props: {
             settings={settings}
             models={models}
             onUse={model => {
-                props.onChangeSettings({ ...settings, model });
+                if (model !== settings.model.trim()) props.onChangeSettings({ ...settings, model });
+                focusFeed();
                 askAgain(model);
             }}
-            onTryAgain={() => askAgain()}
+            onTryAgain={() => {
+                focusFeed();
+                askAgain();
+            }}
         />
     );
 }

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { settingsForKind, type LlmSettings } from './ai-settings.js';
+import { AI_KIND_INFO, settingsForKind, type AiKind, type LlmSettings } from './ai-settings.js';
 import { emptyUsage } from './llm-usage.js';
 import {
+    checkKey,
     fetchProviderUsage,
     liteLlmMeter,
     liteLlmUsageText,
@@ -40,7 +41,7 @@ const sseResponse = (chunks: string[], init?: ResponseInit): Response =>
     );
 
 /* nothing used yet: the door's limit check passes (SETTINGS-36) */
-const SPEND = { usage: emptyUsage(new Date()), now: new Date() };
+const SPEND = { usage: emptyUsage(new Date()), now: new Date(), count: () => undefined };
 
 const fakeFetch = (resp: () => Response | Promise<Response>) =>
     vi.fn<FetchFn>(() => Promise.resolve(resp()));
@@ -64,10 +65,10 @@ describe('ssePayload', () => {
         ['data:', undefined],
         [': keep-alive', undefined],
         ['event: ping', undefined],
-    ])('%j → %j', (line, expected) => expect(ssePayload(line)).toEqual(expected));
+    ])('%j → %j', (line, expected) => expect(ssePayload(anthropic, line)).toEqual(expected));
 
     it("throws on a data line that isn't JSON, saying what came", () => {
-        expect(() => ssePayload('data: {not json')).toThrow(
+        expect(() => ssePayload(anthropic, 'data: {not json')).toThrow(
             "The AI sent a line that isn't JSON: {not json",
         );
     });
@@ -502,8 +503,106 @@ describe("the provider's usage figures", () => {
     });
 });
 
+describe('whether a key is wrong (SETTINGS-842)', () => {
+    const at = (kind: AiKind) => ({
+        ...settingsForKind(kind, HOST),
+        baseUrl: AI_KIND_INFO[kind].editableAddress
+            ? `http://${HOST}:9/v1`
+            : settingsForKind(kind, HOST).baseUrl,
+        apiKey: 'k',
+    });
+    const saying = (status: number, message: string) =>
+        fakeFetch(() => Response.json({ error: { message } }, { status }));
+
+    it.each<[AiKind, number, string, boolean]>([
+        ['openai', 400, 'Bad request.', true],
+        ['anthropic', 400, 'Bad request.', true],
+        ['gemini', 400, 'API key not valid. Please pass a valid API key.', true],
+        ['gemini', 400, 'User location is not supported for the API use.', false],
+        ['gemini', 401, 'Unauthorized.', true],
+        ['litellm', 400, 'Invalid API key format.', false],
+        ['openai-compatible', 400, 'Bad request.', false],
+        ['litellm', 401, 'No.', true],
+        ['openai', 403, 'This key may not list models.', false],
+    ])(
+        'SETTINGS-842: %s answering %d "%s": refused is %s',
+        async (kind, status, words, refused) => {
+            expect(await checkKey(at(kind), saying(status, words))).toEqual({
+                kind: 'unlisted',
+                reason: words,
+                ...(refused ? { refused: true } : {}),
+            });
+        },
+    );
+
+    it("SETTINGS-842, SETTINGS-25: another AI's key is refused with nothing sent", async () => {
+        const fetchFn = fakeFetch(() => Response.json({ data: [] }));
+        const list = await checkKey({ ...at('openai'), apiKey: 'AIzaSyMadeUp' }, fetchFn);
+        expect(list).toEqual({
+            kind: 'unlisted',
+            reason: 'This looks like a Google key: pick Google Gemini above.',
+            refused: true,
+        });
+        expect(fetchFn).not.toHaveBeenCalled();
+    });
+});
+
+describe('what the test question counts (SETTINGS-11)', () => {
+    const counted = async (settings: LlmSettings, resp: () => Response | Promise<Response>) => {
+        const count = vi.fn();
+        await testConnection(settings, { ...SPEND, count }, fakeFetch(resp));
+        return count.mock.calls;
+    };
+    const TEXT = 'data: {"choices":[{"delta":{"content":"OK"}}]}\n';
+    const USAGE = 'data: {"choices":[],"usage":{"prompt_tokens":9,"completion_tokens":1}}\n';
+
+    it('SETTINGS-11: its reported tokens, as any reply', async () => {
+        expect(await counted(openrouter, () => sseResponse([TEXT, USAGE]))).toEqual([
+            [{ inputTokens: 9, outputTokens: 1 }, expect.objectContaining({ completed: true })],
+        ]);
+    });
+
+    it('SETTINGS-11: an estimate when none are reported or the connection is lost; nothing when refused', async () => {
+        const estimated = (completed: boolean) => [
+            [null, { completed, estimatedTokens: expect.any(Number) }],
+        ];
+        expect(await counted(openrouter, () => sseResponse([TEXT]))).toEqual(estimated(true));
+        const lost = () => Promise.reject(new TypeError('Failed to fetch'));
+        expect(await counted(openrouter, lost)).toEqual(estimated(false));
+        expect(await counted(openrouter, () => new Response('', { status: 429 }))).toEqual([]);
+    });
+});
+
 /* SETTINGS-28: a provider that echoes the key back never gets it shown */
 describe('the key in a failure', () => {
+    /* the cut of a long message must not leave half a key, which no longer looks like one */
+    const LONG_KEY = 'made-up-key-0123456789-abcdefghij';
+    const own = { ...limited('openai-compatible', HOST), apiKey: LONG_KEY, model: 'm' };
+    const server = { ...own, baseUrl: `http://${HOST}:9/v1` };
+
+    it.each([
+        ['its message', JSON.stringify({ error: { message: `${'x'.repeat(290)}${LONG_KEY}` } })],
+        ['a plain page', `${'x'.repeat(290)}${LONG_KEY}`],
+    ])('SETTINGS-28: a key cut in two at the end of %s does not show', async (_where, body) => {
+        const failing = fakeFetch(() => new Response(body, { status: 500 }));
+        const list = await listModels(server, failing);
+        expect(JSON.stringify(list)).toContain('xxx');
+        expect(JSON.stringify(list)).not.toContain('made-up');
+        const failed: unknown = await ask(server, failing).catch((e: unknown) => e);
+        expect(String(failed)).toContain('xxx');
+        expect(String(failed)).not.toContain('made-up');
+    });
+
+    it("SETTINGS-28: nor one cut in two in a stream's bad line", async () => {
+        const line = `data: ${'x'.repeat(70)}${LONG_KEY}\n`;
+        const failed: unknown = await ask(
+            server,
+            fakeFetch(() => sseResponse([line])),
+        ).catch((e: unknown) => e);
+        expect(String(failed)).toContain("isn't JSON: xxx");
+        expect(String(failed)).not.toContain('made-up');
+    });
+
     const echoed = () =>
         new Response(JSON.stringify({ error: { message: 'Invalid key: k-echo-123456' } }), {
             status: 401,

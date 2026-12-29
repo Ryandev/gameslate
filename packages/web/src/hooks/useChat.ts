@@ -126,6 +126,10 @@ function useBusyQuestion(gameId: string | null) {
     return { busy, setBusy, askWith };
 }
 
+/* a model named for a question answers it, not the fast one (SETTINGS-840) */
+const isFast = (options: ChatOptions, asked: AskOptions): boolean =>
+    Boolean(options.fastMode) && asked.model === undefined;
+
 /** What the page holds once an ask has failed: the error as its answer, or, from a busy model, the
  * question alone, for the card that asks it again. */
 function afterFailure(err: unknown, turns: DisplayTurn[], asked: Omit<BusyQuestion, 'model'>) {
@@ -183,7 +187,7 @@ export function useChat(deps: ChatDeps) {
                     }
                 },
                 focusedLandmark,
-                fast: Boolean(deps.chatOptions.fastMode),
+                fast: isFast(deps.chatOptions, opts),
                 skipActions: false,
                 offMapTarget,
                 model: opts.model,

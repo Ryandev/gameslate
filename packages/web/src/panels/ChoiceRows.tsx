@@ -60,6 +60,9 @@ export function ChoiceRows<T extends string>(props: {
         /* a browser gives Enter no meaning on a radio button, and a controller's A comes as Enter
          * from Steam's layouts (STEAMENTRY-03) */
         if (e.key === 'Enter' && !e.repeat) {
+            /* used here: a pick may close this question, and the browser would press whatever has the
+             * focus next with the same Enter (SETTINGS-838) */
+            e.preventDefault();
             const here = options[focused];
             if (here) props.onChange(here.value, 'picked');
             return;

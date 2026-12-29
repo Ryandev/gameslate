@@ -86,18 +86,24 @@ export function estimateDollars(tokens: number, price: ModelPrice, mix: Estimate
     return tokens * perToken;
 }
 
-/** The limit an estimate is for; `fastModel` names the cheaper model fast replies use, when
- * Fast AI responses is on (SETTINGS-37: the estimate prices every token at the chosen model). */
+/** Fast AI responses' own model and its price, while they are on. */
+export interface FastReplies {
+    model: string;
+    lookup: PriceLookup;
+}
+
+/** The limit an estimate is for. With Fast AI responses on, every token is priced at the dearer of
+ * the two models (SETTINGS-37). */
 export interface EstimatedLimit {
     period: LimitPeriod;
     limit: number | undefined;
-    fastModel?: string;
+    fast?: FastReplies;
 }
 
 /** The line beside a limit field; null with no limit typed, no charge, or the price loading. */
 export function limitEstimateLine(
     s: Pick<LlmSettings, 'kind' | 'model'>,
-    { period, limit, fastModel }: EstimatedLimit,
+    { period, limit, fast }: EstimatedLimit,
     lookup: PriceLookup,
     mix: EstimateMix,
 ): string | null {
@@ -114,8 +120,16 @@ export function limitEstimateLine(
         case 'price': {
             const dollars = estimateDollars(limit, lookup.price, mix);
             if (dollars === 0) return `No charge at ${model}'s prices.`;
-            const fast = fastModel ? ` Fast replies use ${fastModel}, which costs less.` : '';
-            return `${dollarsAs('About', dollars)} a ${period} at ${model}'s prices: an estimate, ${mix.words}.${fast}`;
+            const estimate = (n: number, at: string) =>
+                `${dollarsAs('About', n)} a ${period} at ${at}'s prices: an estimate, ${mix.words}.`;
+            if (fast === undefined) return estimate(dollars, model);
+            if (fast.lookup.kind !== 'price')
+                return `${estimate(dollars, model)} Fast replies use ${fast.model}, whose price isn't known.`;
+            const fastDollars = estimateDollars(limit, fast.lookup.price, mix);
+            if (fastDollars > dollars)
+                return `${estimate(fastDollars, fast.model)} Fast replies use it, and it costs more than ${model}.`;
+            const less = fastDollars < dollars ? ', which costs less' : '';
+            return `${estimate(dollars, model)} Fast replies use ${fast.model}${less}.`;
         }
     }
 }

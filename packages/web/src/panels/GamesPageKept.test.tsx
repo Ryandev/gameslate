@@ -57,6 +57,7 @@ const mount = () =>
             llmSettings={settingsForKind('anthropic', 'pc.local')}
             onChangeLlmSettings={() => undefined}
             aiUsage={emptyUsage(new Date())}
+            onReplyUsage={() => undefined}
             onStartChat={() => undefined}
             chatOptions={{ hintTier: 1, drawMapTrails: false }}
             onChangeChatOptions={() => undefined}

@@ -376,25 +376,94 @@ describe('runCompletion when the stream goes wrong', () => {
             expect(onReplyUsage).not.toHaveBeenCalled();
         });
 
-        it('SETTINGS-11: given up on with nothing received: nothing at all', async () => {
+        const ESTIMATED = { completed: false, estimatedTokens: expect.any(Number) };
+
+        it.each([
+            ['with nothing received', ''],
+            ['once it had begun', `data: ${THINKING}\n\n`],
+        ])('SETTINGS-11: given up on %s: an estimated reply', async (_when, events) => {
             vi.useFakeTimers();
-            const { onReplyUsage, done } = asked(() => Promise.resolve(silentAfter('')));
+            const { onReplyUsage, done } = asked(() => Promise.resolve(silentAfter(events)));
             await vi.advanceTimersByTimeAsync(FIRST_WORDS_MS);
             expect(await done).toBe('failed');
+            expect(onReplyUsage).toHaveBeenCalledExactlyOnceWith(null, ESTIMATED);
+        });
+
+        it.each([
+            ['before the answer opened', () => Promise.reject(new TypeError('Failed to fetch'))],
+            [
+                'inside the answer, before a word',
+                () =>
+                    Promise.resolve(
+                        new Response(
+                            new ReadableStream({ start: c => c.error(new TypeError('lost')) }),
+                        ),
+                    ),
+            ],
+        ])('SETTINGS-11: a connection lost %s: an estimated reply', async (_when, fetchFn) => {
+            const { onReplyUsage, done } = asked(fetchFn);
+            expect(await done).toBe('failed');
+            expect(onReplyUsage).toHaveBeenCalledExactlyOnceWith(null, ESTIMATED);
+        });
+
+        it('SETTINGS-11: turned away only after it had begun may be charged: an estimated reply', async () => {
+            const over = JSON.stringify({ error: { message: 'x', code: 503 } });
+            const { onReplyUsage, done } = asked(() => Promise.resolve(sse([THINKING, over])));
+            expect(await done).toBe('failed');
+            expect(onReplyUsage).toHaveBeenCalledExactlyOnceWith(null, ESTIMATED);
+        });
+
+        it('SETTINGS-11, SETTINGS-36: questions that time out reach the limit, and then none is sent', async () => {
+            vi.useFakeTimers({ now: NOW });
+            const fetchFn = vi.fn(() => new Promise<Response>(() => undefined));
+            vi.stubGlobal('fetch', fetchFn);
+            let aiUsage = emptyUsage(NOW);
+            const settings = { ...READY, tokensPerDay: 2000, tokensPerMonth: undefined };
+            const once = async () => {
+                const done = runCompletion(
+                    ctx({
+                        llmSettings: settings,
+                        aiUsage,
+                        onReplyUsage: (usage, end) => {
+                            aiUsage = addReplyUsage(aiUsage, usage, NOW, end);
+                        },
+                        manifest,
+                        gameState: state(),
+                    }),
+                    req,
+                ).then(
+                    r => r.cleanText,
+                    () => 'failed',
+                );
+                await vi.advanceTimersByTimeAsync(FIRST_WORDS_MS);
+                return done;
+            };
+            let last = 'failed';
+            for (let i = 0; i < 50 && last === 'failed'; i++) last = await once();
+            expect(last).toMatch(/limit/i);
+            expect(aiUsage.dayTokens).toBeGreaterThanOrEqual(2000);
+            const sent = fetchFn.mock.calls.length;
+            expect(sent).toBeGreaterThan(0);
+            await once();
+            expect(fetchFn).toHaveBeenCalledTimes(sent);
+        });
+
+        it('SETTINGS-11: a question refused here, before it was sent, counts nothing', async () => {
+            const fetchFn = vi.fn(() => Promise.resolve(sse([])));
+            vi.stubGlobal('fetch', fetchFn);
+            const onReplyUsage = vi.fn();
+            const wrongKey = { ...READY, apiKey: 'AIzaSyMadeUp' };
+            await expect(
+                runCompletion(
+                    ctx({ llmSettings: wrongKey, onReplyUsage, manifest, gameState: state() }),
+                    req,
+                ),
+            ).rejects.toThrow('This looks like a Google key');
+            expect(fetchFn).not.toHaveBeenCalled();
             expect(onReplyUsage).not.toHaveBeenCalled();
         });
 
-        it('SETTINGS-11: given up on once it had begun, which may be charged: one uncounted reply', async () => {
-            vi.useFakeTimers();
-            const { onReplyUsage, done } = asked(() =>
-                Promise.resolve(silentAfter(`data: ${THINKING}\n\n`)),
-            );
-            await vi.advanceTimersByTimeAsync(FIRST_WORDS_MS);
-            expect(await done).toBe('failed');
-            expect(onReplyUsage).toHaveBeenCalledWith(null, { completed: false });
-        });
-
-        it('SETTINGS-11: stopped by the player before a word, which may be charged: one uncounted reply', async () => {
+        it('SETTINGS-11: stopped by the player before a word, which may be charged: an estimated reply', async () => {
             const stop = new AbortController();
             const { onReplyUsage, done } = asked(
                 () =>
@@ -405,7 +474,7 @@ describe('runCompletion when the stream goes wrong', () => {
             );
             stop.abort();
             expect(await done).toBe('failed');
-            expect(onReplyUsage).toHaveBeenCalledWith(null, { completed: false });
+            expect(onReplyUsage).toHaveBeenCalledExactlyOnceWith(null, ESTIMATED);
         });
     });
 

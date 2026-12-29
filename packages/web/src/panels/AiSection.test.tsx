@@ -369,7 +369,7 @@ describe('the Chat AI section', () => {
         );
         await flush();
         r.click(r.button(TEST));
-        expect(r.button('Asking…')?.disabled).toBe(true);
+        expect(r.button('Asking…')?.getAttribute('aria-disabled')).toBe('true');
         r.change('Model');
         type(r.field('Model'), 'claude-other');
         await act(async () => {

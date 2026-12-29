@@ -1,5 +1,5 @@
-/* Settings → Chat AI, steps 1 and 2: which AI, and its key and address (SETTINGS-12, 13, 834). */
-import { useEffect, useId, useRef, useState } from 'react';
+/* Settings → Chat AI, steps 1 and 2: which AI, and its key and address (SETTINGS-12, 13, 842). */
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import {
     AI_KIND_INFO,
     keyFieldValue,
@@ -85,6 +85,14 @@ export function KindRows(props: {
 /** An address typed but not yet handed on, with the saved address it was typed over. */
 export type PendingAddress = { over: string; text: string } | null;
 
+/* the field uses the Enter itself: left to the browser, the same press would also reach whatever the
+ * closing step puts the focus on (SETTINGS-838) */
+const onEnterKey = (done: () => void) => (e: KeyboardEvent) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    done();
+};
+
 /** The address as typed, handed to the settings when the field loses focus or Enter is pressed;
  * what's typed meanwhile is reported, so a button can hand it on first (iOS Safari doesn't always
  * blur a field when a button is tapped). */
@@ -92,6 +100,8 @@ function AddressField(props: {
     value: string;
     onCommit: (next: string) => void;
     onDraft: (pending: PendingAddress) => void;
+    /** hands the address on too, from what `onDraft` last said */
+    onEnter: () => void;
     /** PAIRING-38: why this page can't reach the saved address, said under it */
     unreachable: string | null;
 }) {
@@ -120,9 +130,7 @@ function AddressField(props: {
                     props.onDraft({ over: props.value, text: e.currentTarget.value });
                 }}
                 onBlur={commit}
-                onKeyDown={e => {
-                    if (e.key === 'Enter') commit();
-                }}
+                onKeyDown={onEnterKey(props.onEnter)}
                 aria-describedby={props.unreachable === null ? undefined : 'ai-address-note'}
             />
             {props.unreachable !== null && (
@@ -134,15 +142,61 @@ function AddressField(props: {
     );
 }
 
-/** SETTINGS-834: the check while it runs, or the provider's words for a key it doesn't take. */
-function CheckLine(props: { checking: boolean; models: ModelList | null }) {
-    const refused = props.models?.kind === 'unlisted' && props.models.refused === true;
-    if (!props.checking && !refused) return null;
-    const words = props.models?.kind === 'unlisted' ? props.models.reason : 'Checking…';
+/** The check of the key (SETTINGS-842): why it couldn't be made, and asking again. */
+export interface KeyCheck {
+    /** null when it said yes or no; kept while it is asked again */
+    reason: string | null;
+    checking: boolean;
+    checkAgain: () => void;
+}
+
+/** The provider's words for a key it doesn't take. */
+export const refusalOf = (models: ModelList | null): string | null =>
+    models?.kind === 'unlisted' && models.refused === true ? models.reason : null;
+
+/** Stays while it asks, so the focus on it does too (SETTINGS-838). */
+function CheckAgain({ checking, checkAgain }: KeyCheck) {
     return (
-        <p className={`ai-check${refused ? ' is-error' : ''}`} role="status">
-            {words}
-        </p>
+        <button
+            type="button"
+            className="text-link-btn"
+            aria-disabled={checking}
+            onClick={checkAgain}
+        >
+            Check again
+        </button>
+    );
+}
+
+/** Under the finished key's line, while the check couldn't be made. */
+export function UncheckedNote(check: KeyCheck) {
+    if (check.reason === null) return null;
+    return (
+        <div className="ai-links ai-step-note">
+            <span className="ai-small">{check.checking ? 'Checking…' : check.reason}</span>
+            <CheckAgain {...check} />
+        </div>
+    );
+}
+
+/** The check while it runs, the provider's words for a key it doesn't take, or why it couldn't be
+ * checked, with the ways on. */
+function CheckLine({ check, refusal }: { check: KeyCheck; refusal: string | null }) {
+    const { checking, reason } = check;
+    const words = checking ? 'Checking…' : (refusal ?? reason);
+    if (words === null) return null;
+    return (
+        <>
+            <p className={`ai-check${refusal === null ? '' : ' is-error'}`} role="status">
+                {words}
+            </p>
+            {reason !== null && (
+                <div className="ai-links">
+                    <CheckAgain {...check} />
+                    <span className="ai-small">Not checked. Done goes on without it.</span>
+                </div>
+            )}
+        </>
     );
 }
 
@@ -164,7 +218,7 @@ export function keyStepTitle(kind: AiKind): string {
     return key === 'none' ? 'Its address' : 'Its address and key';
 }
 
-function KeyField({ settings: s, onSet }: SettingsEdit) {
+function KeyField({ settings: s, onSet, onEnter }: SettingsEdit & { onEnter: () => void }) {
     const info = AI_KIND_INFO[s.kind];
     const staysId = useId();
     return (
@@ -182,6 +236,7 @@ function KeyField({ settings: s, onSet }: SettingsEdit) {
                     value={keyFieldValue(s)}
                     aria-describedby={staysId}
                     onChange={e => onSet(withApiKey(s, e.currentTarget.value))}
+                    onKeyDown={onEnterKey(onEnter)}
                 />
             </label>
             <p id={staysId} className="ai-small">
@@ -194,12 +249,14 @@ function KeyField({ settings: s, onSet }: SettingsEdit) {
 /** SETTINGS-13: the fields this type needs, and no others. */
 export function KeyFields(
     props: SettingsEdit & {
-        models: ModelList | null;
-        checking: boolean;
+        check: KeyCheck;
+        refusal: string | null;
         onAddressDraft: (pending: PendingAddress) => void;
+        /** the player has finished here */
+        onEnter: () => void;
     },
 ) {
-    const { settings: s, onSet } = props;
+    const { settings: s, onSet, onEnter } = props;
     const info = AI_KIND_INFO[s.kind];
     const keyPage = KEY_PAGE[s.kind];
     const [helpOpen, setHelpOpen] = useState(false);
@@ -213,11 +270,12 @@ export function KeyFields(
                     value={s.baseUrl}
                     onCommit={baseUrl => onSet({ ...s, baseUrl })}
                     onDraft={props.onAddressDraft}
+                    onEnter={onEnter}
                     unreachable={unreachable}
                 />
             )}
-            {info.key !== 'none' && <KeyField settings={s} onSet={onSet} />}
-            {unreachable === null && <CheckLine checking={props.checking} models={props.models} />}
+            {info.key !== 'none' && <KeyField settings={s} onSet={onSet} onEnter={onEnter} />}
+            {unreachable === null && <CheckLine check={props.check} refusal={props.refusal} />}
             <div className="ai-links">
                 {keyPage !== undefined && (
                     <a className="ai-link" href={keyPage} target="_blank" rel="noreferrer">

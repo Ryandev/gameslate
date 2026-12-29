@@ -1,7 +1,7 @@
 /* Settings → Chat AI, step 3: the model, from the provider's own list (SETTINGS-15, 835). */
 import { useState } from 'react';
 import type { ModelPrice } from '../ai/ai-prices.js';
-import type { AiKind, LlmSettings } from '../ai/ai-settings.js';
+import { AI_KIND_INFO, type AiKind, type LlmSettings } from '../ai/ai-settings.js';
 import { dollarsForQuestions, listedAs, modelName, suggestedIn } from '../ai/ai-models.js';
 import { providerName } from '../ai/ai-busy.js';
 import { dollarsAs } from '../ai/llm-estimate.js';
@@ -16,6 +16,17 @@ const costLine = (price: ModelPrice): string =>
 
 type PriceOf = (model: string) => ModelPrice | null;
 
+/** The chosen model's own row, which says so when the list doesn't have it. */
+function chosenRow(
+    { kind, ids }: { kind: AiKind; ids: readonly string[] },
+    chosen: string,
+): ChoiceOption<string> {
+    const own = { value: chosen, label: modelName(kind, chosen) };
+    if (listedAs(kind, ids, chosen) !== undefined) return own;
+    const whose = AI_KIND_INFO[kind].editableAddress ? 'your AI server' : providerName(kind);
+    return { ...own, help: `Not in ${whose}'s list now` };
+}
+
 /** The suggested rows, and the chosen model's own when it isn't one of them. */
 function suggestedRows(
     list: { kind: AiKind; ids: readonly string[] },
@@ -28,12 +39,7 @@ function suggestedRows(
         return { value: m.id, label: m.name, ...(help === undefined ? {} : { help }) };
     });
     if (rows.length === 0 || chosen === '' || rows.some(r => r.value === chosen)) return rows;
-    const own = { value: chosen, label: modelName(list.kind, chosen) };
-    const listed = listedAs(list.kind, list.ids, chosen) !== undefined;
-    return [
-        ...rows,
-        listed ? own : { ...own, help: `Not in ${providerName(list.kind)}'s list now` },
-    ];
+    return [...rows, chosenRow(list, chosen)];
 }
 
 interface RowsProps {
@@ -43,11 +49,16 @@ interface RowsProps {
     onKeep: () => void;
 }
 
-/** Every model the provider lists, as rows, narrowed by what is typed. */
-function AllModels({ ids, ...rows }: RowsProps & { ids: readonly string[] }) {
+/** Every model the provider lists, as rows, narrowed by what is typed; above them the chosen one
+ * when the list doesn't have it. */
+function AllModels({ kind, ids, ...rows }: RowsProps & { kind: AiKind; ids: readonly string[] }) {
     const [filter, setFilter] = useState('');
     const words = filter.trim().toLowerCase();
-    const shown = ids.filter(id => id.toLowerCase().includes(words));
+    const { chosen } = rows;
+    const missing =
+        chosen !== '' && !ids.includes(chosen) ? [chosenRow({ kind, ids }, chosen)] : [];
+    const all = [...missing, ...ids.map(id => ({ value: id, label: id }))];
+    const shown = all.filter(row => row.value.toLowerCase().includes(words));
     return (
         <>
             <input
@@ -68,9 +79,9 @@ function AllModels({ ids, ...rows }: RowsProps & { ids: readonly string[] }) {
                 <div className="ai-all-models">
                     <ChoiceRows
                         look="settings"
-                        options={shown.map(id => ({ value: id, label: id }))}
+                        options={shown}
                         labelledBy={rows.labelledBy}
-                        value={rows.chosen}
+                        value={chosen}
                         onChange={rows.onChange}
                         onKeep={rows.onKeep}
                     />
@@ -99,7 +110,10 @@ function TypedModel(props: {
                 value={props.model}
                 onChange={e => props.onModel(e.currentTarget.value, 'passed')}
                 onKeyDown={e => {
-                    if (e.key === 'Enter') props.onKeep();
+                    if (e.key !== 'Enter') return;
+                    /* used here: the same press must not reach what gets the focus (SETTINGS-838) */
+                    e.preventDefault();
+                    props.onKeep();
                 }}
             />
             <span className="ai-field-note">
@@ -151,6 +165,7 @@ export function ModelFields(props: ModelFieldsProps) {
         <>
             <AllModels
                 labelledBy={labelledBy}
+                kind={s.kind}
                 ids={ids}
                 chosen={chosen}
                 onKeep={onKeep}

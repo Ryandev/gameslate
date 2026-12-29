@@ -74,10 +74,15 @@ export const otherSuggested = (
 ): OfferedModel | undefined =>
     suggestedIn(kind, ids).find(m => m.model !== tableModelId(kind, model));
 
+const suggestionFor = (kind: AiKind, model: string): SuggestedModel | undefined =>
+    SUGGESTED_MODELS.find(m => m.kind === kind && m.model === tableModelId(kind, model));
+
 /** A model's name for the player: a suggested one's own, else the id as the provider writes it. */
 export const modelName = (kind: AiKind, model: string): string =>
-    SUGGESTED_MODELS.find(m => m.kind === kind && m.model === tableModelId(kind, model))?.name ??
-    model.trim();
+    suggestionFor(kind, model)?.name ?? model.trim();
+/** The same for a button that already names another model. */
+export const shortName = (kind: AiKind, model: string): string =>
+    suggestionFor(kind, model)?.short ?? model.trim();
 
 /**
  * What one Chat question came to, measured in a game of Majora's Mask (December 2026): about 2,900

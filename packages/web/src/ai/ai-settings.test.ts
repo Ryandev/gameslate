@@ -205,6 +205,31 @@ describe('where the AI key may go', () => {
         ).toBe('Bearer sk-test-key');
     });
 
+    it.each([
+        ['openai', 'AIzaSyMadeUp', 'This looks like a Google key: pick Google Gemini above.'],
+        ['gemini', 'sk-ant-api03-x', 'This looks like an Anthropic key: pick Anthropic above.'],
+        ['openai', 'sk-or-v1-x', 'This looks like an OpenRouter key: pick OpenRouter above.'],
+        ['litellm', ' AIzaSyMadeUp ', 'This looks like a Google key: pick Google Gemini above.'],
+    ] as const)("SETTINGS-25: %s is never sent another AI's key (%s)", (kind, apiKey, says) => {
+        const s = { ...keyed(kind, 'http://192.168.1.9:4000/v1'), apiKey };
+        const at = AI_KIND_INFO[kind].editableAddress
+            ? s.baseUrl
+            : settingsForKind(kind, HOST).baseUrl;
+        expect(keyDestinationProblem(s, `${at}/models`, PAGE)).toBe(says);
+        expect(() => keyedHeaders(s, { method: 'GET', url: `${at}/models` }, PAGE)).toThrow(says);
+        expect(() => spendingHeaders(s, `${at}/chat/completions`, SPEND, PAGE)).toThrow(says);
+    });
+
+    it.each([
+        ['gemini', 'AIzaSyMadeUp'],
+        ['anthropic', 'sk-ant-api03-x'],
+        ['openrouter', 'sk-or-v1-x'],
+        ['openai', 'sk-proj-x'],
+    ] as const)('SETTINGS-25: %s still gets its own key', (kind, apiKey) => {
+        const s = { ...keyed(kind), apiKey };
+        expect(keyDestinationProblem(s, `${s.baseUrl}/v1/models`, PAGE)).toBeNull();
+    });
+
     it('SETTINGS-26: never sends it to the gaming PC, even when the address is the page', () => {
         const toPc = keyed('openai-compatible', `${PAGE}/v1`);
         expect(() => spendingHeaders(toPc, `${PAGE}/v1/chat/completions`, SPEND, PAGE)).toThrow(

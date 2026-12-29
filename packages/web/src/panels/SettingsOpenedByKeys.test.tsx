@@ -334,9 +334,9 @@ describe('STEAMENTRY-17: a held Enter presses nothing the page has just put in f
     it('on a page opened by a key: the repeats do not click its first control, the first press does', () => {
         const r = settings();
         keys();
-        r.click(r.container.querySelector<HTMLElement>('[data-page="spoilers"]') ?? undefined);
+        r.click(r.container.querySelector<HTMLElement>('[data-page="about"]') ?? undefined);
         const first = document.activeElement;
-        expect(first).not.toBeNull();
+        expect(first?.closest('.settings-card-body')).not.toBeNull();
         expect(enter(first as Element, true).defaultPrevented).toBe(true);
         expect(enter(first as Element, false).defaultPrevented).toBe(false);
     });

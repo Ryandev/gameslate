@@ -53,7 +53,7 @@ export const KIND_LINE: Partial<Record<AiKind, string>> = {
     'openai-compatible': 'Any server that speaks the same format',
 };
 
-/** Where a provider gives out its keys (SETTINGS-834): a type with one address of its own. */
+/** Where a provider gives out its keys (SETTINGS-842): a type with one address of its own. */
 export const KEY_PAGE: Partial<Record<AiKind, string>> = {
     anthropic: 'https://platform.claude.com/keys/api-keys',
     openai: 'https://platform.openai.com/api-keys',

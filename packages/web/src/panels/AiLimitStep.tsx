@@ -4,7 +4,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { AI_KIND_INFO, limitExempt, type LlmSettings } from '../ai/ai-settings.js';
 import { dollarsForQuestions, tokensForQuestions } from '../ai/ai-models.js';
-import { dollarsAs, estimateMix, limitEstimateLine, type PriceLookup } from '../ai/llm-estimate.js';
+import {
+    dollarsAs,
+    estimateMix,
+    limitEstimateLine,
+    type FastReplies,
+    type PriceLookup,
+} from '../ai/llm-estimate.js';
 import { formatCount, type LimitPeriod, type UsageRecord } from '../ai/llm-usage.js';
 import { ChoiceRows, type ChoiceMade, type ChoiceOption } from './ChoiceRows.js';
 
@@ -61,7 +67,10 @@ function LimitField(props: {
                     props.onChange(tokensOf(parseLimitInput(e.currentTarget.value)));
                 }}
                 onKeyDown={e => {
-                    if (e.key === 'Enter' && input.kind === 'limit') props.onEnter();
+                    if (e.key !== 'Enter' || input.kind !== 'limit') return;
+                    /* used here: the same press must not reach what gets the focus (SETTINGS-838) */
+                    e.preventDefault();
+                    props.onEnter();
                 }}
             />
             {refused && <span className="ai-field-note is-error">{REFUSED_WORDS}</span>}
@@ -101,16 +110,22 @@ export function limitSummary(s: Limits): { label: string; value: string } {
     };
 }
 
-/** What so many questions cost at most, at the chosen model's price; none without a price. */
-function costOf(questions: number, lookup: PriceLookup): string | undefined {
+/** What so many questions cost at most, at the chosen model's price or, with Fast AI responses on,
+ * the dearer of the two; none without every price. */
+function costOf(questions: number, prices: Prices): string | undefined {
+    const { lookup, fast } = prices;
     if (lookup.kind !== 'price') return undefined;
-    const dollars = dollarsForQuestions(questions, lookup.price);
+    if (fast !== undefined && fast.lookup.kind !== 'price') return undefined;
+    const dollars = Math.max(
+        dollarsForQuestions(questions, lookup.price),
+        fast?.lookup.kind === 'price' ? dollarsForQuestions(questions, fast.lookup.price) : 0,
+    );
     return dollars === 0 ? 'No charge' : dollarsAs('Up to about', dollars);
 }
 
-const optionsFor = (lookup: PriceLookup): ChoiceOption<LimitChoice>[] => [
+const optionsFor = (prices: Prices): ChoiceOption<LimitChoice>[] => [
     ...PRESETS.map(p => {
-        const help = costOf(QUESTIONS[p], lookup);
+        const help = costOf(QUESTIONS[p], prices);
         return {
             value: p,
             label: `About ${QUESTIONS[p]} questions`,
@@ -120,12 +135,15 @@ const optionsFor = (lookup: PriceLookup): ChoiceOption<LimitChoice>[] => [
     { value: 'own' as const, label: 'Set my own limit' },
 ];
 
-export interface LimitFieldsProps {
+interface Prices {
+    lookup: PriceLookup;
+    /** Fast AI responses' model and price, while they are on (SETTINGS-37) */
+    fast: FastReplies | undefined;
+}
+
+export interface LimitFieldsProps extends Prices {
     settings: LlmSettings;
     usage: UsageRecord;
-    lookup: PriceLookup;
-    /** Fast AI responses' model, while they are on (SETTINGS-37) */
-    fastModel: string | undefined;
     required: boolean;
     pageHost: string | undefined;
     labelledBy: string;
@@ -149,7 +167,7 @@ function OwnLimits(props: LimitFieldsProps) {
                 {
                     period,
                     limit: s[key],
-                    ...(props.fastModel === undefined ? {} : { fastModel: props.fastModel }),
+                    ...(props.fast === undefined ? {} : { fast: props.fast }),
                 },
                 props.lookup,
                 mix,
@@ -216,7 +234,7 @@ export function LimitFields(props: LimitFieldsProps) {
             <ChoiceRows
                 labelledBy={props.labelledBy}
                 look="settings"
-                options={optionsFor(props.lookup)}
+                options={optionsFor(props)}
                 value={chosen}
                 onChange={choose}
                 onKeep={chosen === 'own' ? undefined : props.onKeep}

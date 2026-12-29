@@ -245,7 +245,9 @@ describe("providerErrorText: the provider's own words", () => {
         [500, '', 'The AI answered 500 with no message.'],
         /* a long message is cut like a long page */
         [400, JSON.stringify({ error: { message: 'm'.repeat(1000) } }), 'm'.repeat(300)],
-    ])('%i %s', (status, body, expected) => expect(providerErrorText(status, body)).toBe(expected));
+    ])('%i %s', (status, body, expected) =>
+        expect(providerErrorText(limited('openai', HOST), status, body)).toBe(expected),
+    );
 });
 
 describe('parseModelPrices', () => {

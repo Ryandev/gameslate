@@ -3,6 +3,7 @@ import { act, useState } from 'react';
 import { vi } from 'vitest';
 import type { LlmSettings } from '../ai/ai-settings.js';
 import type { FetchFn } from '../ai/llm-stream.js';
+import type { OnReplyUsage } from '../ai/reply-count.js';
 import { emptyUsage, type UsageRecord } from '../ai/llm-usage.js';
 import { AiSection } from '../panels/AiSection.js';
 import type { ChatOptions } from '../settings/appConfig.js';
@@ -24,6 +25,7 @@ interface HarnessProps {
     chatOptions?: ChatOptions;
     onChange?: (s: LlmSettings) => void;
     onStartChat?: () => void;
+    onReplyUsage?: OnReplyUsage;
     isGameRunning?: boolean;
 }
 
@@ -39,6 +41,7 @@ function Harness(props: HarnessProps) {
             chatOptions={props.chatOptions ?? { hintTier: 2, drawMapTrails: true }}
             onChangeChatOptions={() => undefined}
             aiUsage={props.usage ?? emptyUsage(new Date())}
+            onReplyUsage={props.onReplyUsage ?? (() => undefined)}
             fetchFn={props.fetchFn}
             isGameRunning={props.isGameRunning ?? true}
             onStartChat={props.onStartChat ?? (() => undefined)}

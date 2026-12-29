@@ -31,6 +31,7 @@ export function SettingsSlot(props: {
             llmSettings={prefs.llmSettings}
             onChangeLlmSettings={prefs.setLlmSettings}
             aiUsage={prefs.aiUsage}
+            onReplyUsage={prefs.addAiUsage}
             chatOptions={prefs.chatOptions}
             onChangeChatOptions={prefs.setChatOptions}
             spoilers={spoilerSettingsOf(m)}

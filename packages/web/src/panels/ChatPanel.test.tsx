@@ -50,7 +50,10 @@ describe('a model too busy to answer', () => {
                 busyCard={<p id="busy">busy</p>}
             />,
         );
-        expect(r.container.querySelector('.chat-feed')?.lastElementChild?.id).toBe('busy');
+        const feed = r.container.querySelector('.chat-feed');
+        expect(feed?.lastElementChild?.id).toBe('busy');
+        /* SETTINGS-838: it can take the focus when the card goes */
+        expect(feed?.getAttribute('tabindex')).toBe('-1');
     });
 });
 

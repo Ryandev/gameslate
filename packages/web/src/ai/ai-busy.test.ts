@@ -3,6 +3,7 @@ import {
     AiBusyError,
     busyTitle,
     busyWords,
+    FIRST_WORDS_CAP_MS,
     FIRST_WORDS_MS,
     FREE_REQUEST_MS,
     OWN_SERVER_FIRST_WORDS_MS,
@@ -79,22 +80,56 @@ describe('the wait for the first words (SETTINGS-839)', () => {
         expect(out.failed).toBeInstanceOf(AiBusyError);
     });
 
-    it("SETTINGS-839: a thinking model's event starts the wait again, a keep-alive comment doesn't", async () => {
-        const thinking = openStream();
-        const out = ask('gemini', thinking.fetchFn);
+    it.each([
+        ['a thinking event', EVENT],
+        ['a keep-alive comment', ': keep-alive'],
+        ["Anthropic's ping", 'data: {"type":"ping"}'],
+    ])('SETTINGS-839: %s starts the wait again', async (_what, line) => {
+        const { fetchFn, say } = openStream();
+        const out = ask('gemini', fetchFn);
         await pass(FIRST_WORDS_MS - 1000);
-        thinking.say(EVENT);
+        say(line);
         await pass(FIRST_WORDS_MS - 1000);
         expect(out.failed).toBeNull();
         await pass(1000);
         expect(out.failed).toBeInstanceOf(AiBusyError);
+    });
 
-        const alive = openStream();
-        const kept = ask('gemini', alive.fetchFn);
-        await pass(FIRST_WORDS_MS - 1000);
-        alive.say(': keep-alive');
-        await pass(1000);
-        expect(kept.failed).toBeInstanceOf(AiBusyError);
+    it('SETTINGS-839: a slow answer that comes after 100 seconds of silence is kept', async () => {
+        const { fetchFn, say } = openStream();
+        const out = ask('gemini', fetchFn);
+        await pass(100_000);
+        say(TEXT);
+        await pass(0);
+        expect(out).toEqual({ text: 'Hi', failed: null });
+    });
+
+    it.each<[AiKind, string]>([
+        ['gemini', ': keep-alive'],
+        ['anthropic', 'data: {"type":"ping"}'],
+    ])(
+        'SETTINGS-839: %s sending only "%s" is waited on for ten minutes in all, and no longer',
+        async (kind, line) => {
+            const { fetchFn, say } = openStream();
+            const out = ask(kind, fetchFn);
+            for (let waited = 0; waited < FIRST_WORDS_CAP_MS - 60_000; waited += 60_000) {
+                say(line);
+                await pass(60_000);
+            }
+            say(line);
+            await pass(59_999);
+            expect(out.failed).toBeNull();
+            await pass(1);
+            expect(out.failed).toBeInstanceOf(AiBusyError);
+            expect(FIRST_WORDS_CAP_MS).toBe(600_000);
+        },
+    );
+
+    it('SETTINGS-839: silence says the model did not answer in time, never that requests are turned away', async () => {
+        const out = ask('gemini', () => new Promise(() => undefined));
+        await pass(FIRST_WORDS_MS);
+        expect(String(out.failed)).toContain("m didn't answer in time");
+        expect(String(out.failed)).not.toMatch(/turning requests away|is busy/);
     });
 
     it('SETTINGS-839: once the words have started a pause ends nothing', async () => {
@@ -148,23 +183,39 @@ describe('what counts as busy (SETTINGS-840)', () => {
         expect(String(out.failed)).toContain('Their words.');
     });
 
-    it('SETTINGS-840: an "overloaded" sent inside the stream is busy', async () => {
+    it.each<[AiKind, string]>([
+        [
+            'anthropic',
+            '{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}',
+        ],
+        ['openrouter', '{"error":{"code":503,"message":"x"}}'],
+        ['openai', '{"error":{"code":"server_is_overloaded","message":"x"}}'],
+        ['openai', '{"error":{"type":"service_unavailable_error","message":"x"}}'],
+    ])('SETTINGS-840: %s sending %s inside the stream is busy', async (kind, error) => {
         const { fetchFn, say } = openStream();
-        const out = ask('anthropic', fetchFn);
+        const out = ask(kind, fetchFn);
         await pass(0);
-        say('data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}');
+        say(`data: ${error}`);
         await pass(0);
         expect(out.failed).toBeInstanceOf(AiBusyError);
     });
 
     it("SETTINGS-840: the words name the model and the provider, never the key; a server that needs none isn't told its key is fine", () => {
-        const gemini = { kind: 'gemini', model: 'gemini-3.8-flash' } as const;
+        const gemini = { kind: 'gemini', model: 'gemini-3.8-flash', why: 'turned-away' } as const;
         expect(busyTitle(gemini)).toBe('Gemini 3.8 Flash is busy');
         expect(busyWords(gemini)).toBe(
             'Google is turning requests away for now. Your key is fine.',
         );
-        expect(busyWords({ kind: 'local', model: 'm' })).toBe(
+        expect(busyWords({ kind: 'local', model: 'm', why: 'turned-away' })).toBe(
             'Your AI server is turning requests away for now.',
+        );
+        const silent = { ...gemini, why: 'silent' } as const;
+        expect(busyTitle(silent)).toBe("Gemini 3.8 Flash didn't answer in time");
+        expect(busyWords(silent)).toBe(
+            'Google sent nothing back. It may still charge for the question.',
+        );
+        expect(busyWords({ kind: 'local', model: 'm', why: 'silent' })).toBe(
+            'Your AI server sent nothing back.',
         );
     });
 });

@@ -3,6 +3,7 @@ import { isBusyStatus } from './ai-busy.js';
 import type { ModelPrice } from './ai-prices.js';
 import {
     AI_KIND_INFO,
+    hideKey,
     keyedHeaders,
     modelFor,
     spendingHeaders,
@@ -104,10 +105,15 @@ export function chatRequest(
 
 /** Test's request (SETTINGS-16): a chat request like any other, streamed with the
  * same options, so Test can't pass where chat would fail. */
+const TEST_SYSTEM = 'Reply with the word OK.';
+const TEST_QUESTION = 'OK?';
+/** All the test question sends. */
+export const TEST_WORDS: readonly string[] = [TEST_SYSTEM, TEST_QUESTION];
+
 export function testRequest(s: LlmSettings, spend: SpendCheck): ProviderRequest {
     return chatRequest(s, {
-        systemPrompt: 'Reply with the word OK.',
-        turns: [{ role: 'user', content: 'OK?' }],
+        systemPrompt: TEST_SYSTEM,
+        turns: [{ role: 'user', content: TEST_QUESTION }],
         fast: false,
         spend,
     });
@@ -174,8 +180,11 @@ const ErrorWordsSchema = z.union([
 ]);
 const ERROR_TEXT_MAX = 300;
 
-/** The provider's own words for a failed call (SETTINGS-16): its error message, else its text. */
-export function providerErrorText(status: number, bodyText: string): string {
+/** The provider's own words for a failed call (SETTINGS-16): its error message, else its text. The
+ * key is taken out before the cut: half a key left at the end no longer looks like one
+ * (SETTINGS-28). */
+export function providerErrorText(e: AiEndpoint, status: number, bodyText: string): string {
+    const shown = (words: string) => hideKey(e, words).slice(0, ERROR_TEXT_MAX);
     let json: unknown;
     try {
         json = JSON.parse(bodyText);
@@ -188,10 +197,9 @@ export function providerErrorText(status: number, bodyText: string): string {
         const d = r.data;
         const words =
             'message' in d ? d.message : typeof d.error === 'string' ? d.error : d.error.message;
-        return words.slice(0, ERROR_TEXT_MAX);
+        return shown(words);
     }
-    const text = bodyText.trim().slice(0, ERROR_TEXT_MAX);
-    return text || `The AI answered ${status} with no message.`;
+    return shown(bodyText.trim()) || `The AI answered ${status} with no message.`;
 }
 
 /* usage is read apart from the event it rides on: a count in an odd shape costs the count,
@@ -221,6 +229,10 @@ const MessageSchema = z.object({ message: z.string() });
 const OverloadSchema = z.union([
     z.object({ type: z.literal('overloaded_error') }),
     z.object({ code: z.number().refine(isBusyStatus) }),
+    /* OpenAI's overload, by the code and the type its docs give the 503
+     * (developers.openai.com/api/docs/guides/error-codes); they don't show one inside a stream */
+    z.object({ code: z.literal('server_is_overloaded') }),
+    z.object({ type: z.literal('service_unavailable_error') }),
 ]);
 const streamError = (raw: unknown, otherwise: string): { error: string; busy?: true } => {
     const detail = MessageSchema.safeParse(raw);

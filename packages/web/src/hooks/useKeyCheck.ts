@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { endpointId, hasNeededKey, type AiEndpoint, type LlmSettings } from '../ai/ai-settings.js';
-import { checkKey, type FetchFn, type ModelList } from '../ai/llm-stream.js';
+import { checkKey, uncheckedReason, type FetchFn, type ModelList } from '../ai/llm-stream.js';
 import { useLatest } from './useLatest.js';
 
 /* the address and key must sit unchanged this long before anything is asked of the provider */
@@ -49,12 +49,14 @@ export interface EndpointModels {
 export const currentModels = (models: EndpointModels | null, s: AiEndpoint): ModelList | null =>
     models !== null && models.endpoint === endpointId(s) ? models.list : null;
 
-/** The key checked by itself once entered (SETTINGS-834): the provider's models for these
- * settings, why there are none, or null while it isn't known yet. */
+/** The key checked by itself once entered (SETTINGS-842): the provider's models for these
+ * settings, why there are none, or null while it isn't known yet. `unchecked` is why the check
+ * couldn't be made, still said while it is made again. */
 export function useKeyCheck(s: LlmSettings, fetchFn: FetchFn) {
     const endpoint = useSettledEndpoint(s);
     const [models, setModels] = useState<EndpointModels | null>(null);
-    const [tries, setTries] = useState(0);
+    const [again, setAgain] = useState({ tries: 0, of: '', reason: '' });
+    const { tries } = again;
     useEffect(() => {
         setModels(null);
         if (!endpoint) return undefined;
@@ -68,9 +70,17 @@ export function useKeyCheck(s: LlmSettings, fetchFn: FetchFn) {
             live = false;
         };
     }, [endpoint, fetchFn, tries]);
+    const current = currentModels(models, s);
+    const checkingAgain = current === null && again.of === endpointId(s);
+    const unchecked = checkingAgain ? again.reason : uncheckedReason(current);
     return {
         endpoint,
-        models: currentModels(models, s),
-        checkAgain: () => setTries(n => n + 1),
+        models: current,
+        unchecked,
+        checkAgain: () => {
+            /* one at a time: a second press while it asks changes nothing */
+            if (current === null || unchecked === null) return;
+            setAgain({ tries: tries + 1, of: endpointId(s), reason: unchecked });
+        },
     };
 }

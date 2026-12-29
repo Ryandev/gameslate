@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { HIDDEN, hideKeyShapes, wrongAiForKey } from './key-shapes.js';
 import { limitMessage, limitState, type UsageRecord } from './llm-usage.js';
 import { isOwnNetworkAddress } from '../connection/own-network.js';
 import * as page from '../connection/secure-page.js';
@@ -361,6 +362,9 @@ function keyOrigin(e: AiEndpoint): string | null {
     return originOf(info.editableAddress ? e.baseUrl : info.defaultAddress(''));
 }
 
+/** Why this key is another AI's than the one it was typed for (SETTINGS-25); null when it isn't. */
+export const otherAiKeyProblem = (e: AiEndpoint): string | null => wrongAiForKey(e.kind, e.apiKey);
+
 /** Why a request to `url` may not carry this endpoint's key, in the player's words; null when
  * it may. `pageOrigin` is the gaming PC's page (SETTINGS-26). */
 export function keyDestinationProblem(
@@ -373,6 +377,8 @@ export function keyDestinationProblem(
     if (target === null || allowed === null || target !== allowed) {
         return `Your AI key only goes to ${allowed ?? 'the address in Settings'}, so GameSlate didn't send this request to ${target ?? url}.`;
     }
+    const otherAi = otherAiKeyProblem(e);
+    if (otherAi !== null) return otherAi;
     /* SETTINGS-34: a paid provider's own server is never "local", so it can't skip the limit */
     if (e.kind === 'local' && FIXED_HOSTS.has(new URL(target).hostname)) {
         return `${new URL(target).hostname} is a paid provider, not a server of your own: choose its own type in Settings → Chat AI.`;
@@ -493,19 +499,12 @@ function headersFor(e: AiEndpoint, url: string, pageOrigin: string): Record<stri
     return { 'content-type': 'application/json', ...auth };
 }
 
-/* key shapes the providers issue (Anthropic and OpenAI `sk-…`, OpenRouter `sk-or-…`, Google
- * `AIza…`) and any bearer token a server echoes back */
-const KEY_SHAPES = /\b(sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{30,})|(Bearer\s+)\S+/g;
-const HIDDEN = '[key hidden]';
-
 /** Text to show the player (a provider's error, a network failure), with the key and anything
  * shaped like one taken out (SETTINGS-28). */
 export function hideKey(e: AiEndpoint, text: string): string {
     const key = e.apiKey.trim();
     const withoutKey = key.length >= 4 ? text.split(key).join(HIDDEN) : text;
-    return withoutKey.replace(KEY_SHAPES, (_m, shaped: string | undefined, bearer?: string) =>
-        shaped ? HIDDEN : `${bearer ?? ''}${HIDDEN}`,
-    );
+    return hideKeyShapes(withoutKey);
 }
 
 /** The settings for a `#carry=` link (hostSwitch.ts), without the key (SETTINGS-27): whether

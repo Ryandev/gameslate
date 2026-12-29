@@ -1,5 +1,5 @@
 /*
- * SETTINGS-834 to 841 in the browser: Settings → Chat AI set up from nothing to a chat, on a 360 px
+ * SETTINGS-835 to 842 in the browser: Settings → Chat AI set up from nothing to a chat, on a 360 px
  * phone and a 390 px one in Chromium and on an iPad in WebKit, with a made-up key and a Gemini that
  * is answered here (no demo calls out). It turns every question to one model away with
  * a 503, so the busy card shows in both. At every stage: nothing scrolls sideways, and every row,
@@ -32,14 +32,23 @@ const CORS = {
     'access-control-allow-headers': '*',
     'access-control-allow-methods': '*',
 };
+const LIST_DOWN = 'The list is down for now.';
 const ANSWER = 'The demo provider answered.';
 
-/** Gemini, answered here; the models asked, in order. A chat with FLASH is turned away. */
+/** Gemini, answered here; the models asked, in order. A chat with FLASH is turned away, and so is
+ * the list while `listDown`. */
 async function fakeGemini(ctx) {
-    const asked = [];
+    const gemini = { asked: [], listDown: false };
+    const { asked } = gemini;
     await ctx.route('https://generativelanguage.googleapis.com/**', async route => {
         const req = route.request();
         if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+        if (req.method() === 'GET' && gemini.listDown)
+            return route.fulfill({
+                status: 500,
+                headers: CORS,
+                json: { error: { message: LIST_DOWN } },
+            });
         if (req.method() === 'GET')
             return route.fulfill({
                 headers: CORS,
@@ -59,7 +68,7 @@ async function fakeGemini(ctx) {
             body: `data: ${text}\n\ndata: [DONE]\n\n`,
         });
     });
-    return asked;
+    return gemini;
 }
 
 /** Run in the page: what is too short for a finger, and how far the page runs sideways. */
@@ -88,7 +97,60 @@ const openSteps = page => page.locator(`${STEPS}.is-open h3`).allInnerTexts();
 const finishedSteps = page => page.locator(`${STEPS}.is-done .ai-step-value`).allInnerTexts();
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 
-async function walk(page, asked, { say, stage }) {
+/**
+ * SETTINGS-838: a browser clicks what has the focus once a key's press is over, so an Enter that
+ * closes a step must not also press the Start chatting it leaves the focus on. Only a real press
+ * shows it.
+ */
+async function enterStays(page, say) {
+    const closedBy = async what => {
+        await page.keyboard.press('Enter');
+        /* longer than the click takes to come, and than a second press is held back (300 ms) */
+        await page.waitForTimeout(400);
+        const left = await page.evaluate(() => ({
+            chat: document.querySelector('.composer-input') !== null,
+            focus: document.activeElement?.className ?? '',
+            open: document.querySelectorAll('.ai-section .ai-step.is-open').length,
+        }));
+        say(!left.chat, `Enter ${what} also pressed Start chatting`);
+        say(
+            left.open === 0 && left.focus.includes('ai-start'),
+            `Enter ${what} left ${left.open} steps open and the focus on "${left.focus}"`,
+        );
+    };
+    await button(page, 'Change Daily limit').click();
+    await page.locator('input[value="fifty"]').focus();
+    await page.keyboard.press('ArrowDown');
+    await closedBy('on a limit');
+    await button(page, 'Change Daily limit').click();
+    await page.locator('.choice-row', { hasText: 'Set my own limit' }).click();
+    await page.getByLabel('Daily limit (tokens)').fill('155000');
+    await closedBy('in the limit field');
+}
+
+/**
+ * SETTINGS-842: a key typed by hand whose check fails halfway keeps its step and the focus, so the
+ * rest of it lands in its own field and never in the model's, in clear.
+ */
+async function halfTyped(page, gemini, { say, stage }) {
+    const field = page.locator('.ai-steps input[type="password"]');
+    gemini.listDown = true;
+    await field.focus();
+    await page.keyboard.type(KEY.slice(0, 9));
+    await page.getByText(LIST_DOWN).waitFor({ timeout: STEP_MS });
+    await page.keyboard.type(KEY.slice(9));
+    say((await field.inputValue()) === KEY, 'the rest of a half-typed key left its field');
+    await page.getByText(LIST_DOWN).waitFor({ timeout: STEP_MS });
+    const shown = await page.locator('.ai-section input:not([type="password"])').count();
+    const rows = await page.locator('.ai-section input[type="radio"]').count();
+    say(shown === rows, 'a text field opened while the key was typed');
+    await stage('key-not-checked');
+    gemini.listDown = false;
+    await button(page, 'Check again').click();
+}
+
+async function walk(page, gemini, { say, stage }) {
+    const { asked } = gemini;
     const same = (what, got, want) =>
         say(
             JSON.stringify(got) === JSON.stringify(want),
@@ -103,8 +165,8 @@ async function walk(page, asked, { say, stage }) {
     ]);
     await stage('1-nothing-set');
 
-    /* the key pasted: checked by itself (SETTINGS-834, 835, 836) */
-    await page.locator('.ai-steps input[type="password"]').fill(KEY);
+    /* the key typed: checked by itself (SETTINGS-842, 835, 836) */
+    await halfTyped(page, gemini, { say, stage });
     await page.getByText('Show all models').waitFor({ timeout: STEP_MS });
     same('finished with a key', await finishedSteps(page), ['Google Gemini', 'Key works']);
     same('open with a key', await openSteps(page), ['Model', 'Most it may use in a day']);
@@ -130,6 +192,7 @@ async function walk(page, asked, { say, stage }) {
     ]);
     say(await button(page, 'Start chatting').isEnabled(), 'Start chatting stays dim when finished');
     await stage('4-all-done');
+    await enterStays(page, say);
 
     /* busy in Chat, then in Settings (SETTINGS-840, 841) */
     await button(page, 'Start chatting').click();
@@ -160,7 +223,7 @@ export async function checkAiSetup(engines, { url, expect, outDir }) {
         });
         const say = (ok, msg) => expect(`Chat AI's setup, ${screen.name}`, ok, msg);
         try {
-            const asked = await fakeGemini(ctx);
+            const gemini = await fakeGemini(ctx);
             const page = await ctx.newPage();
             await page.goto(url);
             await page.waitForSelector('[data-panel-tab]');
@@ -178,7 +241,7 @@ export async function checkAiSetup(engines, { url, expect, outDir }) {
                 await page.screenshot({ path: file });
                 await page.setViewportSize({ width, height });
             };
-            await walk(page, asked, { say, stage });
+            await walk(page, gemini, { say, stage });
         } catch (err) {
             /* Recovered: a stage never reached is this check's failure, and the others still run */
             say(false, `stopped: ${err instanceof Error ? err.message.split('\n')[0] : err}`);

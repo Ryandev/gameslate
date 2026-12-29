@@ -147,7 +147,7 @@ describe('useChat', () => {
     });
 
     describe('a busy model (SETTINGS-840)', () => {
-        const FLASH = { kind: 'gemini', model: 'gemini-3.8-flash' } as const;
+        const FLASH = { kind: 'gemini', model: 'gemini-3.8-flash', why: 'turned-away' } as const;
         const busyOnce = () => {
             const asked: CompletionRequest[] = [];
             const s = setup(req => {
@@ -181,6 +181,19 @@ describe('useChat', () => {
                 model: 'gemini-3.5-flash-lite',
             });
             expect(asked[2]?.priorTurns).toEqual(asked[1]?.priorTurns);
+        });
+
+        it('SETTINGS-840: a named model answers it even with Fast AI responses on; the next question is fast again', async () => {
+            const { chat, asked, deps } = busyOnce();
+            deps.chatOptions = { ...deps.chatOptions, fastMode: true };
+            await act(() => chat().askCompanion('first?'));
+            await act(() => chat().askCompanion('second?'));
+            await act(async () => {
+                chat().askAgain('claude-sonnet-5-5');
+                await Promise.resolve();
+            });
+            await act(() => chat().askCompanion('third?'));
+            expect(asked.map(a => a.fast)).toEqual([true, true, false, true]);
         });
 
         it('SETTINGS-840: Try again names no model, and the card goes with a new question or a cleared chat', async () => {

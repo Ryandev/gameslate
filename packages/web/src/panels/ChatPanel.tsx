@@ -238,7 +238,8 @@ export function ChatPanel(props: ChatPanelProps) {
     const chatOff = useChatOff();
     return (
         <section className="standalone-panel chat-panel">
-            <div className="chat-feed" ref={props.chatLogRef}>
+            {/* takes the focus when the busy card in it goes (SETTINGS-838) */}
+            <div className="chat-feed" ref={props.chatLogRef} tabIndex={-1}>
                 {props.titleStrip}
                 {/* the hint style and the options sit in the column under the title (SHELL-14) */}
                 <HintStyleBar options={props.options} onChange={props.onChangeOptions} />

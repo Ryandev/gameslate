@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { settingsForKind, type LlmSettings } from '../ai/ai-settings.js';
+import { settingsForKind, type AiKind, type LlmSettings } from '../ai/ai-settings.js';
 import type { FetchFn } from '../ai/llm-stream.js';
 import { listing, urlOf } from '../testing/aiSection.js';
 import { render } from '../testing/render.js';
@@ -16,12 +16,17 @@ const saved: LlmSettings = {
     tokensPerDay: 1000,
 };
 
-async function show(fetchFn: FetchFn, model = FLASH, settings = saved) {
+async function show(
+    fetchFn: FetchFn,
+    model = FLASH,
+    settings = saved,
+    kind: AiKind = settings.kind,
+) {
     const onChangeSettings = vi.fn();
     const askAgain = vi.fn();
     const r = render(
         <ChatBusy
-            busy={{ kind: 'gemini', model }}
+            busy={{ kind, model, why: 'turned-away' }}
             settings={settings}
             onChangeSettings={onChangeSettings}
             askAgain={askAgain}
@@ -53,6 +58,39 @@ describe('the busy card in Chat (SETTINGS-840)', () => {
         expect(onChangeSettings).not.toHaveBeenCalled();
     });
 
+    it('SETTINGS-840: a busy fast model offers the chosen one, for this question', async () => {
+        const claude: LlmSettings = {
+            ...settingsForKind('anthropic', 'gamingpc.local'),
+            apiKey: 'k',
+            model: 'claude-sonnet-5-5',
+            tokensPerDay: 1000,
+        };
+        const { r, onChangeSettings, askAgain } = await show(
+            listing(['claude-sonnet-5-5']),
+            'claude-haiku-4-5',
+            claude,
+        );
+        r.click(r.button('Use Sonnet 5.5 for now'));
+        expect(askAgain).toHaveBeenCalledWith('claude-sonnet-5-5');
+        expect(onChangeSettings).not.toHaveBeenCalled();
+    });
+
+    it.each([USE, 'Try again'])(
+        'SETTINGS-838: "%s" hands the focus to the conversation before the card goes',
+        async name => {
+            const { r } = await show(listing([FLASH, LITE]));
+            const feed = document.createElement('div');
+            feed.className = 'chat-feed';
+            feed.tabIndex = -1;
+            feed.append(r.container);
+            document.body.append(feed);
+            r.button(name)?.focus();
+            r.click(r.button(name));
+            expect(document.activeElement).toBe(feed);
+            feed.remove();
+        },
+    );
+
     it.each([
         ['the list lacks it', listing([FLASH]), FLASH, saved],
         ['there is no list', () => Promise.reject(new Error('offline')), FLASH, saved],
@@ -62,11 +100,12 @@ describe('the busy card in Chat (SETTINGS-840)', () => {
             listing([FLASH, LITE]),
             FLASH,
             { ...settingsForKind('openai', 'gamingpc.local'), apiKey: 'k' },
+            'gemini',
         ],
-    ] as Array<[string, FetchFn, string, LlmSettings]>)(
+    ] as Array<[string, FetchFn, string, LlmSettings, AiKind?]>)(
         'SETTINGS-840: offers no other model when %s',
-        async (_why, fetchFn, model, settings) => {
-            const { r } = await show(fetchFn, model, settings);
+        async (...[, fetchFn, model, settings, kind]) => {
+            const { r } = await show(fetchFn, model, settings, kind);
             expect(r.button(/^Use /)).toBeUndefined();
             expect(r.button('Try again')).toBeDefined();
         },

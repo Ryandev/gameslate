@@ -1,8 +1,9 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { settingsForKind, type AiKind, type LlmSettings } from '../ai/ai-settings.js';
+import { AI_KIND_INFO, settingsForKind, type AiKind, type LlmSettings } from '../ai/ai-settings.js';
 import type { FetchFn } from '../ai/llm-stream.js';
 import {
+    blur,
     flush,
     HOST,
     listing,
@@ -16,7 +17,7 @@ import {
     type Section,
 } from '../testing/aiSection.js';
 
-/* Settings → Chat AI as four steps (SETTINGS-834 to 841). */
+/* Settings → Chat AI as four steps (SETTINGS-835 to 842). */
 
 const KEY = 'AIza-a-made-up-key';
 const LITE = 'gemini-3.5-flash-lite';
@@ -48,11 +49,11 @@ afterEach(() => {
     document.body.replaceChildren();
 });
 
-describe('the key is checked by itself (SETTINGS-834)', () => {
+describe('the key is checked by itself (SETTINGS-842)', () => {
     const refusing = (status: number, message: string) =>
         vi.fn<FetchFn>(() => Promise.resolve(Response.json({ error: { message } }, { status })));
 
-    it('SETTINGS-834: a pasted key is checked with the free model list alone, and its step closes', async () => {
+    it('SETTINGS-842: a pasted key is checked with the free model list alone, and its step closes', async () => {
         const fetchFn = listing(GEMINI);
         const r = setup(gemini({ apiKey: '' }), fetchFn);
         expect(r.text()).toContain('It stays on this device.');
@@ -71,14 +72,14 @@ describe('the key is checked by itself (SETTINGS-834)', () => {
         ['anthropic', 'Get a key from Anthropic', 'https://platform.claude.com/keys/api-keys'],
         ['openai', 'Get a key from OpenAI', 'https://platform.openai.com/api-keys'],
         ['openrouter', 'Get a key from OpenRouter', 'https://openrouter.ai/keys'],
-    ] as const)("SETTINGS-834: %s links to the provider's own key page", (kind, words, url) => {
+    ] as const)("SETTINGS-842: %s links to the provider's own key page", (kind, words, url) => {
         const link = setup(settingsForKind(kind, HOST)).container.querySelector('a.ai-link');
         expect([link?.textContent, link?.getAttribute('href')]).toEqual([words, url]);
         expect(link?.getAttribute('rel')).toBe('noreferrer');
     });
 
     it.each([400, 401])(
-        "SETTINGS-834: a key refused with %d keeps the step open with the provider's words",
+        "SETTINGS-842: a key refused with %d keeps the step open with the provider's words",
         async status => {
             const r = setup(gemini(), refusing(status, 'API key not valid.'));
             await flush();
@@ -91,7 +92,7 @@ describe('the key is checked by itself (SETTINGS-834)', () => {
         },
     );
 
-    it('SETTINGS-834: a check that could not be made says so and lets the setup go on', async () => {
+    it('SETTINGS-842: a check that could not be made says so and lets the setup go on', async () => {
         const fetchFn = refusing(403, 'This key may not list models.');
         const r = setup(gemini(), fetchFn);
         await flush();
@@ -104,7 +105,132 @@ describe('the key is checked by itself (SETTINGS-834)', () => {
         expect(r.finished()).toContain('Key: Key works');
     });
 
-    it("SETTINGS-834: OpenRouter lists its models to anyone, so the key's own usage answers for it", async () => {
+    it('SETTINGS-842: a key half typed when its check fails keeps its step, and the rest of it lands there', async () => {
+        const r = setup(gemini({ apiKey: '' }), refusing(403, 'This key may not list models.'));
+        document.body.append(r.container);
+        const key = r.field('API key');
+        act(() => key?.focus());
+        type(key, 'AIza-a-made');
+        await flush();
+        expect(r.open()).toEqual(['Which AI do you use?', 'Paste your key']);
+        expect(document.activeElement).toBe(key);
+        expect(r.container.querySelector('.ai-check')?.textContent).toBe(
+            'This key may not list models.',
+        );
+        expect(startButton(r)).toBeUndefined();
+        type(key, KEY);
+        await flush();
+        expect(lastSaved(r)).toMatchObject({ apiKey: KEY, model: '' });
+        expect(r.text()).not.toContain('a-made');
+        press(key, 'Enter');
+        expect(r.finished()).toContain('Key: Saved, not checked');
+        expect(r.open()).toEqual([MODEL, LIMIT]);
+    });
+
+    it('SETTINGS-842: Done goes on with a key that could not be checked; a letter more opens the question again', async () => {
+        const r = setup(gemini({ apiKey: '' }), noFetch());
+        type(r.field('API key'), KEY);
+        expect(r.button('Done')).toBeUndefined();
+        await flush();
+        r.click(r.button('Done'));
+        expect(r.finished()).toContain('Key: Saved, not checked');
+        r.change('Key');
+        type(r.field('API key'), `${KEY}2`);
+        await flush();
+        expect(r.open()).toContain('Paste your key');
+        expect(r.finished()).toEqual([]);
+    });
+
+    it('SETTINGS-842: a letter typed and taken back leaves the step open', async () => {
+        const r = setup(ready, listing(GEMINI));
+        await flush();
+        r.change('Key');
+        type(r.field('API key'), `${KEY}2`);
+        type(r.field('API key'), KEY);
+        expect(r.open()).toContain('Paste your key');
+    });
+
+    it.each(['litellm', 'local', 'openai-compatible'] as const)(
+        'SETTINGS-842: %s keeps its address open while nothing answers there, until Done',
+        async kind => {
+            const r = setup(gemini({ apiKey: '' }), noFetch());
+            pick(r.container, kind);
+            if (kind === 'openai-compatible') {
+                type(r.field('Address'), `http://${HOST}:9/v1`);
+                blur(r.field('Address'));
+            }
+            if (AI_KIND_INFO[kind].key === 'required') type(r.field('Virtual key'), 'k');
+            await flush();
+            expect(r.field('Address')).not.toBeNull();
+            expect(r.container.querySelector('.ai-check')?.textContent).toContain('no network');
+            expect(startButton(r)).toBeUndefined();
+            r.click(r.button('Done'));
+            expect(r.field('Address')).toBeNull();
+            expect(r.finished()[1]).toMatch(/: Saved, not checked$/);
+        },
+    );
+
+    it('SETTINGS-842: a server that answers later closes its address by itself', async () => {
+        const fetchFn = noFetch();
+        const r = setup(gemini({ apiKey: '' }), fetchFn);
+        pick(r.container, 'local');
+        await flush();
+        expect(r.field('Address')).not.toBeNull();
+        fetchFn.mockImplementation(listing(['m']));
+        r.click(r.button('Check again'));
+        await flush();
+        expect(r.finished()).toContain('Server: Connected');
+    });
+
+    it("SETTINGS-842, SETTINGS-25: another AI's key is refused with the right one named, and nothing is sent", async () => {
+        const fetchFn = listing(['m']);
+        const r = setup(settingsForKind('openai', HOST), fetchFn);
+        type(r.field('API key'), KEY);
+        await flush();
+        expect(r.container.querySelector('.ai-check.is-error')?.textContent).toBe(
+            'This looks like a Google key: pick Google Gemini above.',
+        );
+        expect(r.finished()).toEqual([]);
+        expect(fetchFn).not.toHaveBeenCalled();
+    });
+
+    it('SETTINGS-842: OpenRouter\'s list without an answer about the key is not "Key works"', async () => {
+        const fetchFn = vi.fn<FetchFn>(url =>
+            Promise.resolve(
+                urlOf(url).endsWith('/key')
+                    ? Response.json({ error: { message: 'Down.' } }, { status: 500 })
+                    : Response.json({ data: [{ id: 'x/y' }] }),
+            ),
+        );
+        const r = setup(
+            { ...settingsForKind('openrouter', HOST), apiKey: 'k', model: 'x/y' },
+            fetchFn,
+        );
+        await flush();
+        expect(r.finished()).toContain('Key: Saved, not checked');
+        expect(r.text()).toContain('Down.');
+        expect(r.button('Check again')).toBeDefined();
+        /* the models are still there to pick from */
+        expect(r.finished()).not.toContain('Key: Key works');
+        expect(r.rows(MODEL)).toEqual(['x/y']);
+    });
+
+    it.each([
+        ['Key', 'API key', ready],
+        ['Server', 'Address', { ...settingsForKind('local', HOST), model: 'm' }],
+    ] as const)(
+        'SETTINGS-842: Enter in the field closes a %s step opened with Change',
+        async (step, field, settings) => {
+            const r = setup(settings, listing([...GEMINI, 'm']));
+            await flush();
+            r.change(step);
+            expect(r.field(field)).not.toBeNull();
+            press(r.field(field), 'Enter');
+            expect(r.open()).toEqual([]);
+        },
+    );
+
+    it("SETTINGS-842: OpenRouter lists its models to anyone, so the key's own usage answers for it", async () => {
         const fetchFn = vi.fn<FetchFn>(url =>
             Promise.resolve(
                 urlOf(url).endsWith('/key')
@@ -162,6 +288,24 @@ describe('the model (SETTINGS-835)', () => {
         expect(listed.rowLines(MODEL).at(-1)).toBe('');
     });
 
+    it.each([
+        ['openrouter', ['x/y', 'x/z'], "Not in OpenRouter's list now"],
+        ['litellm', ['x/y', 'x/z'], "Not in your AI server's list now"],
+        ['anthropic', ['claude-opus-5-5'], "Not in Anthropic's list now"],
+    ] as const)(
+        'SETTINGS-835: %s listing no suggestion keeps a row for a chosen model the list lacks',
+        async (kind, ids, says) => {
+            const r = setup(
+                { ...settingsForKind(kind, HOST), apiKey: 'k', model: 'gone' },
+                listing([...ids]),
+            );
+            await flush();
+            expect(r.rows(MODEL)).toEqual(['gone', ...ids]);
+            expect(r.rowLines(MODEL)).toEqual([says, ...ids.map(() => '')]);
+            expect(r.marked(MODEL)).toBe('gone');
+        },
+    );
+
     it('SETTINGS-835: Show all models lists every one, narrowed by what is typed', async () => {
         const r = setup(gemini(), listing(GEMINI));
         await flush();
@@ -214,6 +358,22 @@ describe('the most it may use in a day (SETTINGS-836)', () => {
         expect(monthly.finished()).toContain(
             'Daily limit: About 50 questions, and 5,000,000 tokens a month',
         );
+    });
+
+    it('SETTINGS-836, SETTINGS-37: with Fast AI responses on, a row costs the dearer of the two models', async () => {
+        const lines = async (model: string, fastMode: boolean) => {
+            const r = setup(
+                { ...settingsForKind('anthropic', HOST), apiKey: 'k', model },
+                listing(['claude-haiku-5-5', 'claude-sonnet-5-5']),
+                { chatOptions: { hintTier: 2, drawMapTrails: true, fastMode } },
+            );
+            await flush();
+            return r.rowLines(LIMIT)[1];
+        };
+        expect(await lines('claude-haiku-5-5', false)).toBe('Up to about $0.08');
+        expect(await lines('claude-haiku-5-5', true)).toBe('Up to about $0.78');
+        expect(await lines('claude-sonnet-5-5', false)).toBe('Up to about $1.56');
+        expect(await lines('claude-sonnet-5-5', true)).toBe('Up to about $1.56');
     });
 
     it('SETTINGS-836: a model with no known price shows no dollars', async () => {
@@ -338,6 +498,83 @@ describe('steps that finish and open again (SETTINGS-837, 838)', () => {
         expect(document.activeElement).toBe(startButton(r));
     });
 
+    it.each(['a row', 'the own-limit field'])(
+        'SETTINGS-838: Enter on %s is used there: the browser presses nothing else with it',
+        async where => {
+            const r = setup(ready, listing(GEMINI));
+            document.body.append(r.container);
+            await flush();
+            r.change('Daily limit');
+            if (where !== 'a row') pick(r.container, 'own');
+            const el =
+                where === 'a row'
+                    ? r.group(LIMIT)?.querySelector<HTMLInputElement>('input:checked')
+                    : r.field('Daily limit (tokens)');
+            const enter = new KeyboardEvent('keydown', {
+                key: 'Enter',
+                bubbles: true,
+                cancelable: true,
+            });
+            act(() => el?.focus());
+            act(() => void el?.dispatchEvent(enter));
+            expect(r.open()).toEqual([]);
+            expect(enter.defaultPrevented).toBe(true);
+        },
+    );
+
+    it('SETTINGS-838: a second press on what the setup has just focused does nothing for 300 ms', async () => {
+        const onStartChat = vi.fn();
+        const r = setup(ready, listing(GEMINI), { onStartChat });
+        document.body.append(r.container);
+        await flush();
+        r.change('Daily limit');
+        const row = r.group(LIMIT)?.querySelector<HTMLInputElement>('input:checked');
+        act(() => row?.focus());
+        press(row, 'Enter');
+        const start = startButton(r);
+        expect(document.activeElement).toBe(start);
+        /* a key or a controller clicks with no pointer */
+        act(() => start?.click());
+        await act(() => vi.advanceTimersByTimeAsync(299));
+        act(() => start?.click());
+        expect(onStartChat).not.toHaveBeenCalled();
+        await act(() => vi.advanceTimersByTimeAsync(1));
+        act(() => start?.click());
+        expect(onStartChat).toHaveBeenCalledOnce();
+    });
+
+    it('SETTINGS-838: a finger on it at once is a press of its own', async () => {
+        const onStartChat = vi.fn();
+        const r = setup(ready, listing(GEMINI), { onStartChat });
+        document.body.append(r.container);
+        await flush();
+        r.change('Daily limit');
+        const row = r.group(LIMIT)?.querySelector<HTMLInputElement>('input:checked');
+        act(() => row?.focus());
+        press(row, 'Enter');
+        const tap = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
+        act(() => void startButton(r)?.dispatchEvent(tap));
+        expect(onStartChat).toHaveBeenCalledOnce();
+    });
+
+    it('SETTINGS-838: Check again keeps the focus while it asks, then hands it on', async () => {
+        const fetchFn = noFetch();
+        const r = setup(gemini(), fetchFn);
+        document.body.append(r.container);
+        await flush();
+        expect(r.open()).toEqual([MODEL, LIMIT]);
+        const again = r.button('Check again');
+        act(() => again?.focus());
+        r.click(again);
+        expect(document.activeElement).toBe(again);
+        await flush();
+        expect(document.activeElement).toBe(again);
+        fetchFn.mockImplementation(listing(GEMINI));
+        r.click(again);
+        await flush();
+        expect(document.activeElement).toBe(r.group(MODEL)?.querySelector('input:checked'));
+    });
+
     it('SETTINGS-838: a focus outside the setup is left where it is', async () => {
         const r = setup(gemini({ apiKey: '' }), listing(GEMINI));
         const elsewhere = document.createElement('button');
@@ -417,6 +654,46 @@ describe('a busy model in Settings (SETTINGS-840)', () => {
         await flush();
         expect(modelsAsked(fetchFn)).toEqual([FLASH, FLASH]);
         expect(r.onChange).not.toHaveBeenCalled();
+    });
+
+    it('SETTINGS-838, SETTINGS-840: the focus goes to the card, and back to Start chatting on Try again', async () => {
+        const fetchFn = busyThenFine();
+        const r = setup(ready, fetchFn);
+        document.body.append(r.container);
+        await flush();
+        act(() => r.button(TEST)?.focus());
+        r.click(r.button(TEST));
+        /* a disabled button would drop the focus; a second tap still sends nothing */
+        const asking = r.button('Asking…');
+        expect(asking?.disabled).toBe(false);
+        expect(asking?.getAttribute('aria-disabled')).toBe('true');
+        r.click(asking);
+        await flush();
+        expect(modelsAsked(fetchFn)).toEqual([FLASH]);
+        expect(document.activeElement).toBe(r.button('Use 3.5 Flash-Lite for now'));
+        await flush();
+        act(() => r.button('Try again')?.focus());
+        r.click(r.button('Try again'));
+        expect(document.activeElement).toBe(startButton(r));
+        await flush();
+        expect(document.activeElement).toBe(startButton(r));
+    });
+
+    it('SETTINGS-11: the test question is counted like a reply', async () => {
+        const onReplyUsage = vi.fn();
+        const fetchFn = listing(
+            GEMINI,
+            () =>
+                new Response(
+                    'data: {"choices":[{"delta":{"content":"OK"}}],"usage":{"prompt_tokens":9,"completion_tokens":1}}\n',
+                ),
+        );
+        const r = setup(ready, fetchFn, { onReplyUsage });
+        await askTest(r);
+        expect(onReplyUsage).toHaveBeenCalledExactlyOnceWith(
+            { inputTokens: 9, outputTokens: 1 },
+            expect.objectContaining({ completed: true }),
+        );
     });
 
     it("SETTINGS-840: a 429 keeps the provider's words and is not called busy", async () => {

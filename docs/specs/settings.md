@@ -64,9 +64,11 @@
   it, saying why. A reply from an AI that may charge but reports no size (a stopped or cut
   stream, an "Other" server that ignores the usage request) is counted from its text, the
   question and the reply at about four characters a token, and Settings says how many tokens
-  were estimated that way. A question turned away before any answer (a 429, a 503, a time limit
-  with nothing received) uses none of the limit and is not called a reply without a count; one that
-  began and then failed, or that the player stopped, may be charged and is. _(the maintainer,
+  were estimated that way. Only a question the provider refused is free: an HTTP error status, or an
+  overload as the first event of the answer. One given up on (SETTINGS-839), whose connection was
+  lost once it was sent, or that the player stopped may be charged, so it counts, estimated when no
+  size came, and tries repeated without an answer reach the limit. The test question counts the
+  same way. _(the maintainer,
   2026-12-12: replaces the quota line of 2026-12-11; "optional limits" replaced the same day by
   SETTINGS-34; the estimate, review 2026-12-12; the question turned away, the lead 2026-12-29)_
 - **SETTINGS-12** Chat AI starts with a row per type under "Which AI do you use?" (SETTINGS-354),
@@ -84,7 +86,7 @@
   "typing a name is always possible", 2026-12-12)_
 - **SETTINGS-16** Once the setup is finished, "Ask it a test question" sends one short request, only
   when tapped, and shows "Connected" or the provider's own error words. _(the maintainer, 2026-12-12;
-  a small link since the key is checked by itself, SETTINGS-834, 2026-12-29)_
+  a small link since the key is checked by itself, SETTINGS-842, 2026-12-29)_
 - **SETTINGS-17** The key and these settings stay on that device; they are never sent to the
   gaming PC. _(the maintainer, 2026-12-12)_
 - **SETTINGS-18** A key saved on a device before carries over as the matching type (an
@@ -127,8 +129,11 @@
 - **SETTINGS-25** The key goes only to its own provider: Anthropic, OpenAI, Google Gemini and
   OpenRouter to their own fixed addresses; LiteLLM, Ollama / LM Studio and Other only to the
   address saved in Settings. Any other request is refused before it is sent, saying why in plain
-  words, and a request carrying the key never follows a redirect. _(the maintainer, 2026-12-12;
-  the redirect, review 2026-12-12)_
+  words, and a request carrying the key never follows a redirect. A key that is plainly another
+  AI's by its first letters (`AIza` Google's, `sk-ant-` Anthropic's, `sk-or-` OpenRouter's) is
+  refused before anything is sent: "This looks like a Google key: pick Google Gemini above."
+  _(the maintainer, 2026-12-12; the redirect, review 2026-12-12; another AI's key, review
+  2026-12-29)_
 - **SETTINGS-26** The key is never sent to the gaming PC: a request carrying it to GameSlate's own
   port is refused, under any of the PC's names (its address, its `.local` name).
   _(the maintainer, 2026-12-12)_
@@ -142,7 +147,8 @@
   holds (PAIRING-06). _(the maintainer, 2026-12-12; the older links, the address and
   the limits, review 2026-12-12)_
 - **SETTINGS-28** The key is never shown or logged: Settings masks it, and a provider's error or
-  a network failure is shown with the key (and anything shaped like a key) taken out.
+  a network failure is shown with the key (and anything shaped like a key) taken out, before a long
+  one is cut, so no part of a key is left at the cut.
   _(the maintainer, 2026-12-12)_
 - **SETTINGS-29** The page may reach https only at the four fixed-address providers; http stays
   open for a server of the player's own on the local network, which only the PC's own page
@@ -215,8 +221,8 @@
   `models/` prefix are read as the table's model; any other name is never matched to a near
   one. LiteLLM and Other say "No price known for this model"; a model the table or list doesn't
   have says so by name. A price is never guessed. A model that costs nothing says "No charge at
-  <model>'s prices." With Fast AI responses on, the estimate adds that fast replies use the
-  cheaper model and cost less. The list's prices are used only for the address and key it was
+  <model>'s prices." With Fast AI responses on, the estimate is at the dearer of the
+  chosen and the fast model's prices, and says that fast replies cost less only where they do. The list's prices are used only for the address and key it was
   fetched for. _(the maintainer, 2026-12-12; the names, free models, fast replies and the list's
   address, review 2026-12-12)_
 - **SETTINGS-38** The price table names each provider's pricing page and the day it was read,
@@ -2808,25 +2814,18 @@ rethink this workflow". They approved a picture of four steps. SETTINGS-12, 13, 
 What goes out: the key, to its own provider only (SETTINGS-25), in requests that cost nothing
 (SETTINGS-36's list); nothing new goes to the PC (SETTINGS-26).
 
-- **SETTINGS-834** Step 2 takes the key, with a link to the provider's own key page and "It stays on
-  this device." Once the key has sat unchanged for a moment it is checked by itself, with requests
-  that cost nothing: the model list, and for OpenRouter, whose list answers anyone, the key's own
-  usage too. The finished line says "Key works" ("Connected" for a server that may need no key). A
-  key the provider refuses (400 or 401) keeps the step open with the provider's own words. A check
-  that couldn't be made (no network, a key that may not list models) says "Saved, not checked", why,
-  and "Check again", and doesn't stop the setup: only a refusal says the key is wrong.
 - **SETTINGS-835** Step 3 suggests two models for a type with a price table, each only while the
   provider's own list has it, and "Show all models" lists every one as rows, with a field that
   narrows them. The suggestions are one table (`ai-models.ts`), each with a price row. A line under a
   name is one the maintainer approved ("Quick. Can get puzzles wrong", "Better answers, slower") or
   what 100 questions cost; never our own claim of quality. A device with no model yet starts on the
-  second suggestion; a chosen model that isn't suggested has a row of its own, which says so when the
-  list doesn't have it.
+  second suggestion; a chosen model that isn't suggested, whatever the type, has a row of its own, which
+  says "Not in <provider>'s list now" when the list doesn't have it.
 - **SETTINGS-836** Step 4, "Most it may use in a day", offers "About 50 questions", "About 200
   questions" and "Set my own limit", none marked until the player picks (SETTINGS-34). The limit is
   kept in tokens, at 2,900 sent and 200 back a question, as measured in a game of Majora's Mask.
-  Each says "Up to about $X" at the chosen model's price; a model with no known price shows no
-  dollars. A monthly limit is kept when a row is picked and set under "Set my own limit", which
+  Each says "Up to about $X" at the chosen model's price, or with Fast AI responses on at the dearer
+  of the two models'; a model with no known price shows no dollars. A monthly limit is kept when a row is picked and set under "Set my own limit", which
   starts from the limits there were, never from a row an arrow key passed.
 - **SETTINGS-837** A finished step is one line, what was chosen, with Change. The AI and the key stay
   open together until the key is taken, and only then come the model and the limit, together until
@@ -2835,15 +2834,36 @@ What goes out: the key, to its own provider only (SETTINGS-25), in requests that
   finished.
 - **SETTINGS-838** When the control in focus goes because its step closed, the focus moves to the
   next open step, or to Start chatting, so a keyboard or a controller never starts again from the
-  top of the page.
-- **SETTINGS-839** Chat and the test question give up when a provider says nothing for 45 seconds
-  before its first words (300 for a server of the player's own, which may be loading the model); an
-  event from a model still thinking starts the wait again, a keep-alive comment doesn't. A request
-  that costs nothing gives up after 20. _(a request hung for more than 45 seconds, 2026-12-29)_
-- **SETTINGS-840** A model that can't answer now (503, 504, 529, "overloaded" in the stream, or
-  SETTINGS-839's silence) is shown, in Chat under the question and in Settings, as "<model> is busy"
-  and "<provider> is turning requests away for now. Your key is fine.", with "Try again" and, when
-  the provider's list has the other suggestion, "Use <it> for now", which changes the model and asks
-  again. A 429 may be the player's own quota: it keeps the provider's words.
-- **SETTINGS-841** "Start chatting" is dim until every step is finished, then opens Chat. While no
-  game runs it says that Chat opens once one is.
+  top of the page; the same when the busy model's card comes or goes (in Chat it goes to the
+  conversation), and "Check again" and the test question keep it while they ask. The Enter that
+  closed a step presses nothing else, and neither does a second press by a key or a controller,
+  within 300 ms, on what the setup has just focused.
+- **SETTINGS-839** Chat and the test question give up when nothing at all arrives for 120 seconds
+  before the first words (300 for a server of the player's own, which may be loading the model).
+  Anything that arrives, a thinking model's event, a ping or a keep-alive comment, starts that wait
+  again, up to ten minutes in all. A request that costs nothing gives up after 20 seconds. _(a
+  request hung for more than 45 seconds, 2026-12-29; 45 seconds cut good slow answers, review the
+  same day)_
+- **SETTINGS-840** A model that can't answer now is shown on a card, in Chat under the question and in
+  Settings. Turned away (503, 504, 529, or an overload in the stream), it says "<model> is busy" and
+  "<provider> is turning requests away for now. Your key is fine."; given up on (SETTINGS-839),
+  "<model> didn't answer in time" and "<provider> sent nothing back. It may still charge for the
+  question.". Both have "Try again" and, when the provider's list has the other suggestion, "Use <it>
+  for now", which changes the model and asks again. When the model is Fast AI responses' own, the
+  card offers the chosen model instead, for that question alone. A 429 may be the player's own quota:
+  it keeps the provider's words.
+- **SETTINGS-841** "Start chatting" comes with the model and the limit, once the key step has its
+  answer: dim until both are chosen, then it opens Chat. Once every step is finished and while no game
+  runs, a line under it says that Chat opens once one is.
+- **SETTINGS-842** Step 2 takes the key, with a link to the provider's own key page and "It stays on
+  this device." Once the key has sat unchanged for a moment it is checked by itself, with requests
+  that cost nothing: the model list, and for OpenRouter, whose list answers anyone, the key's own
+  usage too. Only an answer that the key works closes the step by itself, and the line then says "Key
+  works" ("Connected" for a server that may need no key). A key the provider refuses keeps the step
+  open with the provider's own words: a 401, or a 400 from a provider at its own address, Google's
+  only when its words are about the key. A check that couldn't be made (no network, a server that is
+  down, a key that may not list models) keeps the step open too, with why, "Check again" and Done;
+  Done, or Enter in the key's or the address's field, goes on, and the line says "Saved, not
+  checked", with why and "Check again". Enter also closes the step when Change opened it. _(review,
+  2026-12-29: the step closed under a key half typed, and the rest of it went into the model's
+  field)_

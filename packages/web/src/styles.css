@@ -4368,6 +4368,10 @@ select {
     flex-direction: column;
     gap: 12px;
 }
+/* it only holds the place in the page while a card in it goes; the next key moves on from it */
+.chat-feed:focus {
+    outline: none;
+}
 
 .chat-empty-state {
     margin: auto 0;
@@ -4960,7 +4964,8 @@ select {
     cursor: pointer;
 }
 /* a question's quiet time (SHELL-69): the tap is waited on, not ignored */
-.text-link-btn:disabled {
+.text-link-btn:disabled,
+.text-link-btn[aria-disabled='true'] {
     opacity: 0.5;
     cursor: default;
 }
