@@ -181,7 +181,7 @@ describe('spoilerView: what a level draws of one thing', () => {
     });
 });
 
-describe('namesMatcher (SPOILERS-07)', () => {
+describe('namesMatcher (SPOILERS-07, BROWSER-11)', () => {
     const names = namesMatcher(['Bow', 'Fire Temple', 'Bottle (Milk)', 'Up']);
     it.each([
         ['a whole word', 'Get the Fairy Bow', true],
@@ -190,6 +190,14 @@ describe('namesMatcher (SPOILERS-07)', () => {
         ['not inside another word', 'Beat Bowser', false],
         ['not a name under three letters', 'Look up', false],
         ['nothing named', 'Talk to the guard', false],
+        ['at the very start', 'Bow and arrow', true],
+        ['at the very end', 'Get the Bow', true],
+        ['after punctuation', 'Get:Bow, now', true],
+        ['not after a letter', 'Crossbow', false],
+        ['not after a digit', 'Get 2Bow', false],
+        ['not after an accented letter', 'Get éBow', false],
+        ['not before an accented letter', 'Bowé is here', false],
+        ['a later match after a failed one', 'Bowser, then the Bow', true],
     ])('%s', (_c, text, named) => {
         expect(names(text)).toBe(named);
     });

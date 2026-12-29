@@ -148,6 +148,7 @@ function setup(opts: {
             blocksProblem: () => opts.blocksProblem ?? null,
             log: line => lines.push(line),
             hashes: new KnownImageHashes(),
+            steamLibraries: () => [],
         },
         readStat,
     );

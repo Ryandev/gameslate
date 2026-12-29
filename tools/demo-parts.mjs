@@ -57,6 +57,10 @@ export function oneAtATime() {
     };
 }
 
+/* the parts share one WebKit, whose pages share one clipboard: every check that copies takes its
+ * turn here, from its copy to its paste (DEMO-72) */
+export const withClipboard = oneAtATime();
+
 /**
  * Every part, then the shared browser closed. A promise a check left behind (a wait whose page has
  * closed) is one of `failures` too: the closing browser rejects those last, and `verdict` waits to

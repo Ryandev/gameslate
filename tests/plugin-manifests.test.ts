@@ -55,7 +55,12 @@ describe('the pinned plugin releases', () => {
             expect(m.sdkApi, m.id).toBe(SDK_API);
             for (const b of m.games.flatMap(g => g.builds ?? [])) {
                 expect(b.kind, `${m.id} ${b.id}`).toBeDefined();
-                if (b.kind === 'image') expect(b.sha1, `${m.id} ${b.id}`).toMatch(/^[0-9a-f]{40}$/);
+                if (b.kind !== 'image') continue;
+                /* one image, or a list of its good copies (SETTINGS-827) */
+                const images = b.sha1s ?? [b.sha1];
+                expect(images.length, `${m.id} ${b.id}`).toBeGreaterThan(0);
+                for (const sha1 of images)
+                    expect(sha1, `${m.id} ${b.id}`).toMatch(/^[0-9a-f]{40}$/);
             }
         }
     });

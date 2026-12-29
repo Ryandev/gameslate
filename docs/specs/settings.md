@@ -2025,7 +2025,9 @@ On the installed Linux service the daemon runs in its own user namespace, where 
 "Launch <game> through GameSlate" never showed. **Decided (the core session's pick, the lead's
 security review, 2026-12-28):** the sandbox in `deploy/gameslate.service` stays as it is; the
 command line only ever gives the notice and is never a way to read. Native ports are out: their
-names come from plugins, so a plugin could choose when a notice appears.
+names come from plugins, so a plugin could choose when a notice appears. **Widened (the lead,
+2026-12-29):** a Windows game under Proton is named too, by its file and never by its name
+(SHELL-73); a Linux program is still out.
 
 - **SETTINGS-530** A process whose program or mappings the system refuses (`EACCES`, `EPERM`: its
   `exe`, `maps` or anything else the match reads, even when the `exe` itself was readable) is its
@@ -2040,7 +2042,7 @@ names come from plugins, so a plugin could choose when a notice appears.
   before `openMemory`. The SETTINGS-104 refusal of GameSlate itself and of the listed programs is
   unchanged.
 - **SETTINGS-532** For a `path-refused` process the notice is chosen from its command line, and
-  only so: the base name of `argv[0]` is a known emulator's program (a platform's
+  only so (a Windows game's own rule is SHELL-73): the base name of `argv[0]` is a known emulator's program (a platform's
   `emulatorPrograms`) **and** one of the absolute arguments is a disc or ROM a loaded plugin
   supports; the base name splits on `/` and `\` (Wine gives `Z:\...\xenia_canary.exe`), proved for
   every emulator name each platform lists. Never a later argument's name, never an unpacked `sh -c`, never a relative argument, a
