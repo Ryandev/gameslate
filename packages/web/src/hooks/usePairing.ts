@@ -263,12 +263,15 @@ export function usePairing(
         return ask('/api/pairing')
             .then(json => {
                 if (ignored()) return undefined;
-                const next = show(json);
                 /* this load's first answer decides, whatever it says: a page opened while a
                  * main device existed never claims, e.g. after a reset (PAIRING-59, 62) */
                 const deciding = !claimed.current;
                 claimed.current = true;
-                if (deciding && mayClaim(next, gateSawNoMain.current)) return claim();
+                /* a page about to claim is not shown "unpaired" meanwhile: until the claim
+                 * answers it is not yet told who it is (FIRSTRUN-102) */
+                if (deciding && mayClaim(PairingViewSchema.parse(json), gateSawNoMain.current))
+                    return claim();
+                const next = show(json);
                 /* never a claim of its own: an unpaired page is shown the unpaired page, which
                  * says GameSlate was reset and waits for a reload (PAIRING-72) */
                 if (next.asker === 'unpaired') leave.current?.(next.hasMain);

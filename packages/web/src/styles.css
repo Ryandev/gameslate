@@ -6611,6 +6611,11 @@ button.guide-need {
     justify-content: center;
     font-size: 14px;
 }
+/* the quiet time (FIRSTRUN-101): the tap is waited on, not ignored */
+.spoiler-ask .spoiler-continue:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
 
 /* ITEMS-36, design rules 2 and 8: on the page, an item not held is the empty well a slot not
  * found yet is (the subtle fill, opaque for ITEMS-17, with a solid edge sunk in), its picture
