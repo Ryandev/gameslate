@@ -124,6 +124,28 @@ describe('ui-check-ring: a ring stays clear of the words beside its control', ()
             ringOverlapProblems([{ name: 'link', box: link, reach, texts: [words, wrapped] }]),
         ).toEqual([]);
     });
+    it('STEAMENTRY-03: a choice row’s own words, under its ring, are not neighbours; a neighbouring sentence under it is', () => {
+        const row = { left: 14, top: 100, right: 346, bottom: 150 };
+        const own = { left: 50, top: 110, right: 300, bottom: 140, own: true };
+        const sentence = { left: 14, top: 90, right: 346, bottom: 104 };
+        expect(ringOverlapProblems([{ name: 'row', box: row, reach: 0, texts: [own] }])).toEqual(
+            [],
+        );
+        expect(
+            ringOverlapProblems([{ name: 'row', box: row, reach: 0, texts: [own, sentence] }]),
+        ).toHaveLength(1);
+    });
+    it('STEAMENTRY-03: a pill 2 px wider than the space before it clears the full stop, 4 px does not', () => {
+        const stop = { left: 14, top: 40, right: 46, bottom: 56 };
+        const pill = (padding: number) => ({
+            name: 'link',
+            box: { left: 48 - padding, top: 38, right: 208, bottom: 58 },
+            reach: 0,
+            texts: [stop],
+        });
+        expect(ringOverlapProblems([pill(2)])).toEqual([]);
+        expect(ringOverlapProblems([pill(4)])).toHaveLength(1);
+    });
     it('STEAMENTRY-03: fails when no control was measured, and says so', () => {
         expect(ringOverlapProblems([])).toEqual(['ring overlap: no control was measured']);
     });
@@ -141,7 +163,7 @@ describe('ui-check-ring: how a banner link draws its ring', () => {
         expect(rule).toMatch(/outline:\s*3px solid var\(--ring-dark\)/);
         expect(rule).toMatch(/outline-offset:\s*-3px/);
         expect(rule).toMatch(/background:\s*var\(--ring-light\)/);
-        expect(rule).toMatch(/margin:\s*-2px -4px/);
+        expect(rule).toMatch(/margin:\s*-2px;/);
         expect(rule).toMatch(/box-shadow:\s*none/);
         /* dark on white, its own background, is what the ring is judged against */
         expect(

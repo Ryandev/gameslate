@@ -104,8 +104,9 @@ const OVERLAP_PX = 1;
 
 /**
  * The words a ring must stay clear of: for each focused control, the ring's box (its own box grown
- * by its reach) and the text rects of the line or row around it, apart from its own words.
- * @param {readonly { name: string, box: Rect, reach: number, texts: readonly Rect[] }[]} controls
+ * by its reach) and the text rects of the line it stands in; its own words (`own`: inside the control
+ * or its row) are never counted, as a ring inside its row lies over them by design.
+ * @param {readonly { name: string, box: Rect, reach: number, texts: readonly (Rect & { own?: boolean })[] }[]} controls
  * @returns {string[]} what is wrong; a failure when nothing was measured
  */
 export function ringOverlapProblems(controls) {
@@ -120,6 +121,7 @@ export function ringOverlapProblems(controls) {
         };
         const hit = c.texts.find(
             t =>
+                !t.own &&
                 Math.min(ring.right, t.right) - Math.max(ring.left, t.left) > OVERLAP_PX &&
                 Math.min(ring.bottom, t.bottom) - Math.max(ring.top, t.top) > OVERLAP_PX,
         );

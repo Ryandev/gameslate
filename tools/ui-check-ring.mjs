@@ -40,17 +40,22 @@ function measureRings(pageName) {
         return colours;
     };
     const rectOf = r => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
-    /* the words of the line or row around a control, apart from its own */
-    const textsAround = el => {
-        const around =
-            el.closest('p, li, .no-game, .unsupported-game, .consent-banner') ?? el.parentElement;
+    /* the words of the line a control stands in (a paragraph, a list item, a banner), apart from its
+     * own row: a control that stands on a line of its own has no neighbours, and a ring inside its
+     * own row covers none of the words of another */
+    const textsAround = own => {
+        const around = own.parentElement?.closest(
+            'p, li, .no-game, .unsupported-game, .consent-banner',
+        );
         const texts = [];
+        if (!around) return texts;
         const walker = document.createTreeWalker(around, 4 /* NodeFilter.SHOW_TEXT */);
         for (let t = walker.nextNode(); t; t = walker.nextNode()) {
-            if (el.contains(t) || !(t.textContent ?? '').trim()) continue;
+            if (!(t.textContent ?? '').trim()) continue;
             const range = document.createRange();
             range.selectNodeContents(t);
-            for (const r of range.getClientRects()) texts.push(rectOf(r));
+            for (const r of range.getClientRects())
+                texts.push({ ...rectOf(r), own: own.contains(t) });
         }
         return texts;
     };
@@ -67,7 +72,7 @@ function measureRings(pageName) {
         const drawn = el.matches('input[type="radio"]') ? (el.closest('label') ?? el) : el;
         const s = window.getComputedStyle(drawn);
         const inside = Number.parseFloat(s.outlineOffset) < 0;
-        const texts = textsAround(el);
+        const texts = textsAround(drawn);
         const spread = s.boxShadow.includes('inset')
             ? 0
             : Number.parseFloat((s.boxShadow.match(/-?[\d.]+px/g) ?? [])[3] ?? '0');

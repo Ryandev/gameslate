@@ -25,5 +25,10 @@ export function ringReach(m: {
     shadowSpread: number;
 }): number;
 export function ringOverlapProblems(
-    controls: readonly { name: string; box: Rect; reach: number; texts: readonly Rect[] }[],
+    controls: readonly {
+        name: string;
+        box: Rect;
+        reach: number;
+        texts: readonly (Rect & { own?: boolean })[];
+    }[],
 ): string[];
