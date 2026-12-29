@@ -163,9 +163,9 @@ None. No page has a form, stores anything or loads anything from another address
   runs in, how it was tested), its pictures (SITE-26) and its features, a group a tab, every group open.
   What the game doesn't have is left out, "partly" opens its reason, and what isn't built says "not
   yet". "Human tested" is said only where a record says a person played it. The window closes by its
-  button, Escape or a press outside it, and the focus goes back to the game's name. Two ports say what
-  their own features do: Randomizer isn't supported, said at the top, then versions, texture packs,
-  cheats, mods and Master Quest.
+  button, Escape or a press outside it, and the focus goes back to the game's name. Under the title
+  there is a line only where the title doesn't say which game it is: a port's, "The PC version of The
+  Legend of Zelda: Majora's Mask". What the buttons under it already say isn't said there again.
 - **SITE-25** "Play it now" plays the demo on the opening's own screens: the television and the tablet
   come up over the page, each says how its loading goes (in MB, of the 31 the page names), and the real
   game and the real app take their places. The game has the keyboard at once, the screen in use is
@@ -189,3 +189,7 @@ None. No page has a form, stores anything or loads anything from another address
   labels it names are the app's.
 - **SITE-30** The house style holds on every page: nobody is promised anything, no headline ends in a full
   stop, and no page says when it was last updated.
+- **SITE-31** Any game can have a **Notes** section, the last thing on its page: what a player should know
+  that its features can't say (`tools/site/game-notes.mjs`). A game with none has no section. The two Zelda
+  ports' say what their own features do, Randomizer first, then versions, texture packs, cheats, mods and
+  Master Quest; their cartridges' say what the cartridge lacks. _(the maintainer, 2026-12-29)_

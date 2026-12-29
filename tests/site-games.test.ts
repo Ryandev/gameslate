@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { FEATURE_LIST } from '../packages/sdk/src/game-support/support-features.js';
 import { WINDOWS_PROGRAMS } from '../packages/daemon/src/attach/windows-programs.js';
 import { galleryPages, gamePath, renderGamePage } from '../tools/site/game-page.mjs';
+import { notesOf } from '../tools/site/game-notes.mjs';
 import {
     inWords,
     siteGames,
@@ -272,21 +273,47 @@ describe("a game's page", () => {
         expect(page.querySelector('.grp[data-name="Chat"]')).toBeNull();
     });
 
-    it('SITE-24: says how a port’s own features do, Randomizer first, and only for the port', () => {
+    it('SITE-24: a line under the title only where the title doesn’t say which game it is', () => {
+        const under = (slug: string) =>
+            words(pageOf(entry(slug)).querySelector('#game-title')?.nextElementSibling);
+        expect(under('2-ship-2-harkinian')).toMatch(
+            /^The PC version of The Legend of Zelda: Majora.s Mask$/,
+        );
+        for (const e of entries.filter(x => x.title === x.gameTitle)) {
+            const next = pageOf(e).querySelector('#game-title')?.nextElementSibling;
+            expect(next?.className, e.title).toBe('chips');
+        }
+    });
+
+    it('SITE-31: Notes are the last thing on a game’s page, and a game with none has no section', () => {
+        for (const e of entries) {
+            const page = pageOf(e);
+            const notes = page.querySelector('.notes');
+            expect(notes !== null, e.title).toBe(notesOf(e).length > 0);
+            if (notes) expect(page.querySelector('article')?.lastElementChild).toBe(notes);
+        }
+        const bare = siteGames(made({}), READS).entries[0];
+        expect(notesOf(bare)).toEqual([]);
+        expect(pageOf(bare).querySelector('.notes')).toBeNull();
+        /* any game can have them, not only a port */
+        const [other] = siteGames(made({ gameId: 'chrono-trigger' }, 'ps1'), READS).entries;
+        expect(words(pageOf(other).querySelector('.notes h2'))).toBe('Notes');
+    });
+
+    it('SITE-31: a port’s notes say how its own features do, Randomizer first', () => {
         for (const slug of ['ship-of-harkinian', '2-ship-2-harkinian']) {
             const page = pageOf(entry(slug));
-            expect(words(page.querySelector('article'))).toMatch(/Randomizer isn’t supported\./);
             const terms = [...page.querySelectorAll('.notes dt')].map(t => words(t));
             expect(terms.slice(0, 3)).toEqual(['Randomizer', 'Versions', 'Texture packs']);
             expect(terms.includes('Master Quest')).toBe(slug === 'ship-of-harkinian');
+            expect(words(page.querySelector('.notes dd'))).toMatch(/^Not supported\./);
             /* every version the record has, and the Windows ones by name */
             const versions = words(page.querySelectorAll('.notes dd')[1]);
             for (const r of entry(slug).rows.filter(x => /\d/.test(x.version)))
                 expect(versions).toContain(/\d+(\.\d+)+/.exec(r.version)?.[0]);
         }
-        expect(
-            pageOf(entry('the-legend-of-zelda-ocarina-of-time')).querySelector('.notes'),
-        ).toBeNull();
+        const cartridge = pageOf(entry('the-legend-of-zelda-ocarina-of-time'));
+        expect(words(cartridge.querySelector('.notes'))).toMatch(/enemies have no health bar/);
     });
 });
 

@@ -4,6 +4,7 @@
  * article into a window of its own; with no script the link opens the page.
  */
 import { DEMO_PATH, NAME, SOH_PATH, esc, pageShell, siteFooter, siteHeader, to } from './shell.mjs';
+import { isZeldaPort, notesOf } from './game-notes.mjs';
 import { inWords } from './games.mjs';
 import { icon } from './icons.mjs';
 import { MAP_SUBGROUPS, MAP_SUBGROUP_LABEL } from './sdk.mjs';
@@ -109,38 +110,6 @@ const chips = entry => {
     }${gets}${verified(entry)}</div>`;
 };
 
-/* What each port's own features do (the maintainer, 2026-12-26). Sources: the plugin's README of
- * both games, "Limitations" and "Map", and docs/plan-4of5.md (Randomizer, 2026-12-12) */
-const PORT_NOTES = {
-    'ship-of-harkinian': [
-        [
-            'Randomizer',
-            'Not supported. The Map, your place and your items still show, but the walkthrough is hidden, and a pin can name what the ordinary game keeps there.',
-        ],
-        ['Versions', null],
-        [
-            'Texture packs',
-            'Supported: the maps and pictures are drawn from yours. A big pack makes the map build slower.',
-        ],
-        [
-            'Cheats and extras',
-            'Hearts, items and your place still come from the running game. We haven’t tested each one.',
-        ],
-        ['Mods that swap models', 'Not tested.'],
-        [
-            'Mods that change or add levels',
-            'Not tested. The pins and the walkthrough describe the original game.',
-        ],
-        [
-            'Master Quest',
-            'Partly. Your place, items and hearts show. In the dungeons the Map leaves out the chests, Gold Skulltulas, enemies and people, because Master Quest moves them, and the walkthrough is hidden.',
-        ],
-    ],
-};
-PORT_NOTES['2ship2harkinian'] = PORT_NOTES['ship-of-harkinian'].filter(
-    ([title]) => title !== 'Master Quest',
-);
-
 const versionsNote = entry => {
     const on = system =>
         entry.rows
@@ -149,41 +118,36 @@ const versionsNote = entry => {
     return `On Linux: ${inWords(on('Linux'))}. On Windows: ${inWords(on('Windows')) || 'none yet'}. Another version, or an unofficial build, isn’t read.`;
 };
 
+/* a game's notes, last on its page: a game with none has no section */
 const notes = (up, entry) => {
-    const own = entry.system === 'PC' ? PORT_NOTES[entry.gameId] : undefined;
-    if (!own) return '';
-    return `<section class="notes"><h2>Playing with mods?</h2><dl>${own
+    const own = notesOf(entry);
+    if (own.length === 0) return '';
+    const port = isZeldaPort(entry)
+        ? `<p><a href="${up}${SOH_PATH}">Everything about this port</a></p>`
+        : '';
+    return `<section class="notes" aria-labelledby="notes-t"><h2 id="notes-t">Notes</h2><dl>${own
         .map(([t, d]) => `<div><dt>${esc(t)}</dt><dd>${esc(d ?? versionsNote(entry))}</dd></div>`)
-        .join('')}</dl><p><a href="${up}${SOH_PATH}">Everything about this port</a></p></section>`;
+        .join('')}</dl>${port}</section>`;
 };
 
-const lead = entry => {
-    const port =
-        entry.system === 'PC' && entry.title !== entry.gameTitle && entry.gameId !== 'doom';
-    return `${port ? `${entry.gameTitle} on PC. ` : ''}${entry.played ? 'Human tested.' : 'AI tested.'} Use your own copy of the game.`;
-};
-/* the record is the port's: what the cartridge is known to lack is said, not left to the list */
-const cartridge = entry =>
-    entry.system === 'Nintendo 64' && PORT_NOTES[entry.gameId]
-        ? '<p class="soft">This list is the PC port’s. On the cartridge, enemies have no health bar, and the maps need the port’s own file (oot.o2r or mm.o2r).</p>'
+/* a port's own name doesn't say which game it is; every other title does, so it gets no line */
+const portOf = entry =>
+    entry.system === 'PC' && entry.title !== entry.gameTitle && entry.gameId !== 'doom'
+        ? `<p class="soft">The PC version of ${esc(entry.gameTitle)}</p>`
         : '';
 
 /** The article a game's page and its window share. `up` is the way to the site's root. */
 export function gameArticle(entry, pictures, up) {
-    const randomizer =
-        entry.system === 'PC' && PORT_NOTES[entry.gameId]
-            ? '<p class="soft"><b>Randomizer isn’t supported.</b> See the notes below.</p>'
-            : '';
     return `<article class="game" data-game="${esc(entry.slug)}">
 <h1 id="game-title" tabindex="-1">${esc(entry.title)}</h1>
-<p class="soft">${esc(lead(entry))}</p>${randomizer}${cartridge(entry)}
+${portOf(entry)}
 ${chips(entry)}
 ${gallery(up, pictures)}
-${notes(up, entry)}
 <div class="cols">${entry.groups
         .filter(g => g.of > 0)
         .map(group)
         .join('')}</div>
+${notes(up, entry)}
 </article>`;
 }
 

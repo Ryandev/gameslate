@@ -1270,7 +1270,7 @@ html:has(dialog[open]) {
     }
 }
 
-/* what a port's own features do */
+/* a game's notes, last on its page */
 .notes {
     margin-top: 24px;
     padding: 18px 22px;
