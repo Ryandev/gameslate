@@ -93,8 +93,6 @@ export const snesBuildId = (rom: SnesRom): string =>
 /** The build id's part every revision of a game shares. */
 export const snesGameId = (rom: SnesRom): string => `SNES-${rom.title}`;
 
-export const SNES_BUILD_ID = /^SNES-[A-Za-z0-9-]+\.[0-9A-F]{4}\.v\d{1,3}$/;
-
 /* Leaves out a copier's header. Only the whole length says whether there is one (a cartridge is a
  * whole number of kilobytes), so the file's size is given. */
 function withoutCopierHeader(fileBytes: number): Sha1Transform {

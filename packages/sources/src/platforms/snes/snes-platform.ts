@@ -7,7 +7,6 @@ import type { ConsoleImage, Platform } from '../platform.js';
 import { snesMemoryOf } from './snes-memory.js';
 import {
     readSnesRom,
-    SNES_BUILD_ID,
     SNES_HEAD_BYTES,
     snesBuildId,
     snesGameId,
@@ -103,7 +102,6 @@ export function createSnesPlatform(files: SnesFiles = {}): Platform<SnesImage> {
             }
             return null;
         },
-        ownsBuildId: id => SNES_BUILD_ID.test(id),
     };
     return platform;
 }
