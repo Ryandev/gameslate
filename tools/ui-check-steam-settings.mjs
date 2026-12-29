@@ -30,16 +30,47 @@ const MOST_PAGES = 5;
 const SWITCH = 'Let other devices on this network connect';
 const MAX_KEYS = 150;
 
-/* a game's own Permissions page, a page inside a page (STEAMENTRY-18) */
+/* a game's own Permissions page, a page inside a page (STEAMENTRY-18, 20) */
 function innerProblems(label, inner) {
     if (!inner.found)
         return [
             `${label}: the check never met its subject: no game's own Permissions page was reached`,
         ];
-    if (inner.focus === 'control') return [];
-    return [
-        `${label}: a game's own Permissions page: ${inner.focus === 'none' ? 'nothing is in focus' : "the focus is not on the page's first control"}`,
-    ];
+    const problems = [];
+    if (inner.focus !== 'control')
+        problems.push(
+            `${label}: a game's own Permissions page: ${inner.focus === 'none' ? 'nothing is in focus' : "the focus is not on the page's first control"}`,
+        );
+    if (!inner.pressed)
+        problems.push(
+            `${label}: the check never met its subject: the Permissions switch did not change when pressed`,
+        );
+    else if (!inner.kept)
+        problems.push(`${label}: the focus left the Permissions switch after the PC answered`);
+    if (!inner.left)
+        problems.push(
+            `${label}: a game's own Permissions page: Escape did not go back to the list`,
+        );
+    return problems;
+}
+
+/* what is wrong with one page of the list, opened by Enter */
+function pageProblems(label, p) {
+    const problems = [];
+    if (!p.opened) {
+        problems.push(`${label}: ${p.id}: the page did not open by Enter`);
+        return problems;
+    }
+    if (!p.left) problems.push(`${label}: ${p.id}: Escape did not go back to the list of pages`);
+    if (p.focus === 'none')
+        problems.push(`${label}: ${p.id}: nothing is in focus once it has loaded`);
+    else if (p.focus === 'other')
+        problems.push(`${label}: ${p.id}: the focus is not on the page's first control`);
+    if (p.reached < p.controls)
+        problems.push(
+            `${label}: ${p.id}: the arrows reach ${p.reached} of its ${p.controls} controls${p.missing?.length ? ` (not: ${p.missing.join(' | ')})` : ''}`,
+        );
+    return problems;
 }
 
 /** What the page measured of each Settings page opened by Enter and of the first focus, and of the
@@ -56,16 +87,7 @@ export function steamSettingsProblems(label, m) {
             `${label}: the check never met its subject: only ${m.pages.length} pages opened`,
         );
     problems.push(...innerProblems(label, m.inner));
-    for (const p of m.pages) {
-        if (p.focus === 'none')
-            problems.push(`${label}: ${p.id}: nothing is in focus once it has loaded`);
-        else if (p.focus === 'other')
-            problems.push(`${label}: ${p.id}: the focus is not on the page's first control`);
-        if (p.reached < p.controls)
-            problems.push(
-                `${label}: ${p.id}: the arrows reach ${p.reached} of its ${p.controls} controls${p.missing?.length ? ` (not: ${p.missing.join(' | ')})` : ''}`,
-            );
-    }
+    for (const p of m.pages) problems.push(...pageProblems(label, p));
     if (!m.sw.found || !m.sw.changed)
         problems.push(
             `${label}: the check never met its subject: the switch ${m.sw.found ? 'did not change' : 'was not found'}`,
@@ -151,47 +173,131 @@ async function arrowsReach(page, names) {
     return { reached: seen.size, missing: names.filter((_, i) => !seen.has(i)) };
 }
 
+const LIST = '.settings-row[data-page]';
+const LEAVE_MS = 3000;
+
+/* Escape once, as a pad's B comes: the list of pages is back within LEAVE_MS, or not. Where it is not,
+ * the run is put back at the list by its address (it goes on to the next page) and says so. */
+async function leave(page) {
+    await page.keyboard.press('Escape');
+    const left = await page
+        .locator(LIST)
+        .first()
+        .waitFor({ timeout: LEAVE_MS })
+        .then(() => true)
+        .catch(() => false);
+    if (left) return { left, lost: false };
+    await page.evaluate(() => {
+        window.location.hash = '#settings';
+    });
+    const back = await page
+        .locator(LIST)
+        .first()
+        .waitFor({ timeout: LEAVE_MS })
+        .then(() => true)
+        .catch(() => false);
+    return { left, lost: !back };
+}
+
 async function measurePages(page) {
     const pages = [];
-    const ids = await page.$$eval('.settings-row[data-page]', rows =>
-        rows.map(r => r.getAttribute('data-page')),
-    );
+    const ids = await page.$$eval(LIST, rows => rows.map(r => r.getAttribute('data-page')));
     for (const id of ids.filter(i => SETTINGS_PAGE_IDS.includes(i))) {
-        const row = page.locator(`.settings-row[data-page="${id}"]`);
-        await row.focus();
+        await page.locator(`.settings-row[data-page="${id}"]`).focus();
         await page.keyboard.press('Enter');
-        await page.locator('.settings-card').waitFor();
+        const opened = await page
+            .locator('.settings-card')
+            .waitFor({ timeout: LEAVE_MS })
+            .then(() => true)
+            .catch(() => false);
+        if (!opened) {
+            pages.push({ id, opened, left: true, focus: 'none', controls: 0, reached: 0 });
+            continue;
+        }
         await page.waitForTimeout(700);
         const at = await page.evaluate(readControls);
         const { reached, missing } = await arrowsReach(page, at.names);
-        pages.push({ id, focus: at.focus, controls: at.controls, reached, missing });
-        await page.keyboard.press('Escape');
-        await page.locator(`.settings-row[data-page="${id}"]`).waitFor();
+        const out = await leave(page);
+        pages.push({
+            id,
+            opened,
+            left: out.left,
+            focus: at.focus,
+            controls: at.controls,
+            reached,
+            missing,
+        });
+        if (out.lost) break;
     }
     return pages;
 }
 
-/* a page inside a page, by keys: a game's own Permissions page takes the focus like any other (STEAMENTRY-18) */
+/* the switch of a game's own Permissions page, pressed by Enter: the PC answers, the page draws again, and
+ * the focus is on a switch of the same words. It is put back as it was found. */
+async function pressPermissionSwitch(page) {
+    const sw = page.locator('.settings-card-body [role="switch"]').first();
+    if ((await sw.count()) === 0) return { pressed: false, kept: false };
+    const name = ((await sw.textContent()) ?? '').trim();
+    const was = await sw.getAttribute('aria-checked');
+    const same = () =>
+        page.evaluate(
+            ([label, before]) => {
+                const at = document.activeElement;
+                const now = [...document.querySelectorAll('[role="switch"]')].find(x =>
+                    (x.textContent ?? '').includes(label),
+                );
+                return {
+                    changed: now?.getAttribute('aria-checked') !== before,
+                    kept: at !== null && at === now,
+                };
+            },
+            [name.slice(0, 20), was],
+        );
+    await sw.focus();
+    await page.keyboard.press('Enter');
+    await page
+        .waitForFunction(
+            ([label, before]) =>
+                [...document.querySelectorAll('[role="switch"]')].some(
+                    x =>
+                        (x.textContent ?? '').includes(label) &&
+                        x.getAttribute('aria-checked') !== before,
+                ),
+            [name.slice(0, 20), was],
+            { timeout: STEP_MS },
+        )
+        .catch(() => null);
+    await page.waitForTimeout(800);
+    const out = await same();
+    if (out.changed) {
+        /* put back as found */
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(1200);
+    }
+    return { pressed: out.changed, kept: out.kept };
+}
+
+/* a page inside a page, by keys: a game's own Permissions page takes the focus like any other
+ * (STEAMENTRY-18), its switch keeps it (STEAMENTRY-20), and Escape goes back a level at a time */
 async function measureInner(page) {
     await page.locator('.settings-row[data-page="permissions"]').focus();
     await page.keyboard.press('Enter');
     const game = page.locator('.settings-card-body a.settings-row').first();
     const found = await game
-        .waitFor()
+        .waitFor({ timeout: STEP_MS })
         .then(() => true)
         .catch(() => false);
-    if (!found) return { found, focus: 'none' };
+    if (!found) return { found, focus: 'none', pressed: false, kept: false, left: true };
     await game.focus();
     await page.keyboard.press('Enter');
     await page.waitForTimeout(900);
     const { focus } = await page.evaluate(readControls);
-    /* back to the list of pages, for the switch */
-    for (let i = 0; i < 3; i++) {
-        if ((await page.locator('.settings-row[data-page="share"]').count()) > 0) break;
-        await page.keyboard.press('Escape');
-        await page.waitForTimeout(300);
-    }
-    return { found, focus };
+    const { pressed, kept } = await pressPermissionSwitch(page);
+    /* one level back is the Permissions list, a second the list of pages */
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(500);
+    const out = await leave(page);
+    return { found, focus, pressed, kept, left: out.left };
 }
 
 async function measureSwitch(page) {

@@ -4,12 +4,20 @@ export function steamSettingsProblems(
         first: { inBanner: boolean; onFirstItem: boolean };
         pages: {
             id: string;
+            opened: boolean;
+            left: boolean;
             focus: 'control' | 'way-back' | 'none' | 'other';
             controls: number;
             reached: number;
             missing?: string[];
         }[];
-        inner: { found: boolean; focus: 'control' | 'way-back' | 'none' | 'other' };
+        inner: {
+            found: boolean;
+            focus: 'control' | 'way-back' | 'none' | 'other';
+            pressed: boolean;
+            kept: boolean;
+            left: boolean;
+        };
         sw: { found: boolean; changed: boolean; kept: boolean };
     },
 ): string[];

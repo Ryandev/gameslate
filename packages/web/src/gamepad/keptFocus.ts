@@ -42,6 +42,9 @@ function describe(page: Element, el: HTMLElement): Held {
 export function findAgain(page: Element, held: Held): HTMLElement | null {
     const all = pageControlsOf(page);
     if (all.includes(held.el)) return held.el;
+    /* the control pressed is still in the page, only disabled while it saves: it takes the focus back
+     * when it is enabled, and a twin of the same words (two folders called "Games") is not it */
+    if (held.el.isConnected && page.contains(held.el)) return null;
     const same = all.filter(c => wordsOf(c) === held.words);
     return same[held.nth] ?? same[0] ?? null;
 }

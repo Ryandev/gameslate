@@ -7,6 +7,8 @@ import { steamSettingsProblems } from '../tools/ui-check-steam-settings.mjs';
 
 const page = (id: string, over = {}) => ({
     id,
+    opened: true,
+    left: true,
     focus: 'control' as const,
     controls: 3,
     reached: 3,
@@ -15,7 +17,13 @@ const page = (id: string, over = {}) => ({
 const good = {
     first: { inBanner: false, onFirstItem: true },
     pages: ['connection', 'plugins', 'share', 'storage', 'about'].map(id => page(id)),
-    inner: { found: true, focus: 'control' as const },
+    inner: {
+        found: true,
+        focus: 'control' as const,
+        pressed: true,
+        kept: true,
+        left: true,
+    },
     sw: { found: true, changed: true, kept: true },
 };
 
@@ -59,11 +67,42 @@ describe('ui-check-steam-settings: Settings by keys alone', () => {
     });
     it("fails a game's own Permissions page with nothing in focus, or one never reached", () => {
         expect(
-            steamSettingsProblems('x', { ...good, inner: { found: true, focus: 'none' } }),
+            steamSettingsProblems('x', {
+                ...good,
+                inner: { ...good.inner, focus: 'none' as const },
+            }),
         ).toEqual(["x: a game's own Permissions page: nothing is in focus"]);
         expect(
-            steamSettingsProblems('x', { ...good, inner: { found: false, focus: 'none' } })[0],
+            steamSettingsProblems('x', { ...good, inner: { ...good.inner, found: false } })[0],
         ).toContain('never met its subject');
+    });
+    it('fails a page that cannot be left, or does not open, and says which; the others are still judged', () => {
+        const m = {
+            ...good,
+            pages: [
+                page('games', { left: false }),
+                page('plugins', { opened: false }),
+                page('share', { focus: 'none' as const }),
+                ...good.pages.slice(3),
+            ],
+        };
+        expect(steamSettingsProblems('x', m)).toEqual([
+            'x: games: Escape did not go back to the list of pages',
+            'x: plugins: the page did not open by Enter',
+            'x: share: nothing is in focus once it has loaded',
+        ]);
+    });
+    it("fails a game's Permissions switch that was not pressed, or lost the focus, or a page not left", () => {
+        const inner = (over: object) => ({ ...good, inner: { ...good.inner, ...over } });
+        expect(steamSettingsProblems('x', inner({ pressed: false }))[0]).toContain(
+            'never met its subject',
+        );
+        expect(steamSettingsProblems('x', inner({ kept: false }))).toEqual([
+            'x: the focus left the Permissions switch after the PC answered',
+        ]);
+        expect(steamSettingsProblems('x', inner({ left: false }))).toEqual([
+            "x: a game's own Permissions page: Escape did not go back to the list",
+        ]);
     });
     it('names the controls the arrows do not reach', () => {
         const m = {

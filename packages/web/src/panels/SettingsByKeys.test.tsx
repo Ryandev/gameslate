@@ -286,6 +286,59 @@ describe('STEAMENTRY-20: a pressed switch keeps the focus when the page redraws 
     });
 });
 
+describe('STEAMENTRY-20: two switches of the same words (#1100)', () => {
+    /* two folders both shown as "Games": the one pressed is disabled while it saves, and the focus,
+     * dropped as a browser does, goes back to it, not to its twin */
+    function Twins() {
+        const page = useRef<HTMLDivElement>(null);
+        const [busy, setBusy] = useState(false);
+        const [on, setOn] = useState(false);
+        useArrowFocus(page);
+        useKeptFocus(page);
+        useEffect(() => {
+            const at = document.activeElement;
+            if (busy && at instanceof HTMLButtonElement && at.disabled) {
+                at.disabled = false;
+                at.blur();
+                at.disabled = true;
+            }
+        }, [busy]);
+        return (
+            <div ref={page}>
+                {[0, 1].map(i => (
+                    <button
+                        key={i}
+                        type="button"
+                        role="switch"
+                        aria-checked={i === 0 && on}
+                        aria-label="Games"
+                        disabled={i === 0 && busy}
+                        onClick={() => {
+                            setBusy(true);
+                            setTimeout(() => {
+                                setOn(true);
+                                setBusy(false);
+                            }, 5);
+                        }}
+                    >
+                        Games
+                    </button>
+                ))}
+            </div>
+        );
+    }
+    it('the pressed switch gets the focus back, not the twin of the same words', async () => {
+        const host = mount(<Twins />);
+        press('ArrowDown', document.body);
+        const first = host.querySelectorAll<HTMLElement>('[role="switch"]')[0] as HTMLElement;
+        first.focus();
+        press('Enter', first);
+        act(() => first.click());
+        await wait(40);
+        expect(document.activeElement).toBe(first);
+    });
+});
+
 describe('STEAMENTRY-20: Settings itself keeps the focus on a switch it draws again', () => {
     it('the Keep the screen awake switch, pressed by Enter and then replaced by a redraw, is in focus again', async () => {
         const host = mount(<SettingsPage {...settingsProps()} />);

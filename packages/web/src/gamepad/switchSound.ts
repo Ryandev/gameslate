@@ -140,7 +140,8 @@ export function useSwitchSounds(page: RefObject<HTMLElement | null>): void {
     useEffect(() => {
         const root = page.current;
         if (root === null || !isSteamEntry()) return undefined;
-        let pressed: { key: string; state: boolean; at: number; hash: string } | null = null;
+        /* every switch pressed lately, each by its key: two pressed within a moment each sound */
+        const pressed = new Map<string, { state: boolean; at: number; hash: string }>();
         /* a real key or click is what lets a browser start audio (WebKit's rule): make the context now,
          * at the first one, and not at the answer, which comes later and is no gesture */
         const unlock = () => {
@@ -153,23 +154,25 @@ export function useSwitchSounds(page: RefObject<HTMLElement | null>): void {
             const el = ev.target instanceof Element ? ev.target.closest('[role="switch"]') : null;
             const key = el === null ? null : keyOf(root, el);
             if (el === null || key === null) return;
-            pressed = {
-                key,
+            pressed.set(key, {
                 state: el.getAttribute('aria-checked') === 'true',
                 at: Date.now(),
                 hash: window.location.hash,
-            };
+            });
         };
         const watcher = new MutationObserver(() => {
-            if (pressed === null) return;
-            if (Date.now() - pressed.at > KEEP_MS || pressed.hash !== window.location.hash) {
-                pressed = null;
-                return;
+            if (pressed.size === 0) return;
+            const now = switchStates(root);
+            for (const [key, was] of pressed) {
+                if (Date.now() - was.at > KEEP_MS || was.hash !== window.location.hash) {
+                    pressed.delete(key);
+                    continue;
+                }
+                const state = now.get(key);
+                if (state === undefined || state === was.state) continue;
+                playSwitchSound(state);
+                pressed.delete(key);
             }
-            const now = switchStates(root).get(pressed.key);
-            if (now === undefined || now === pressed.state) return;
-            playSwitchSound(now);
-            pressed = null;
         });
         watcher.observe(root, {
             childList: true,

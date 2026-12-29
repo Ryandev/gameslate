@@ -72,8 +72,14 @@ export function useSettingsInput(
                 return;
             }
             const at = document.activeElement;
-            if (isTextEntry(at) && at instanceof HTMLElement) {
-                /* the first Escape leaves the field (what was typed stays), the second goes back */
+            const typed =
+                at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement
+                    ? at.value !== ''
+                    : true;
+            if (isTextEntry(at) && at instanceof HTMLElement && typed) {
+                /* the first Escape leaves the field (what was typed stays), the second goes back; a field
+                 * with nothing in it has nothing to leave, and the page's first focus may be there (a
+                 * search): Escape goes back at once */
                 ev.preventDefault();
                 at.blur();
                 return;

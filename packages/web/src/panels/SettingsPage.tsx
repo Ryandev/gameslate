@@ -224,7 +224,7 @@ export function SettingsPage(props: SettingsPageProps) {
     const row = place === null ? undefined : rows.get(place);
     const { busy } = useBusy(props.plugins.data, props.connStatus === 'live');
     const later = laterCrumbs(place, { plugin, game, permissions, data: props.plugins.data });
-    useKeptPlace(place, later.length, page);
+    useKeptPlace(place, later, page);
     useSettingsInput(page, { place, later, go });
     const heading = headingOf(place, later, row);
     return (

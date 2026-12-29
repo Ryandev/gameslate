@@ -276,6 +276,43 @@ describe('STEAMENTRY-22: a switch is known by its label, not by the words that c
     });
 });
 
+describe('STEAMENTRY-22: two different switches pressed within a moment each sound (#1100)', () => {
+    function Two() {
+        const page = useRef<HTMLDivElement>(null);
+        const [on, setOn] = useState([false, false]);
+        useSwitchSounds(page);
+        return (
+            <div ref={page}>
+                {on.map((v, i) => (
+                    <button
+                        key={i}
+                        type="button"
+                        role="switch"
+                        aria-checked={v}
+                        onClick={() =>
+                            setTimeout(() => setOn(a => a.map((x, j) => (j === i ? !x : x))), 20)
+                        }
+                    >
+                        <span className="opt-row-label">{i === 0 ? 'Read' : 'Follow'}</span>
+                    </button>
+                ))}
+            </div>
+        );
+    }
+    it('one sound for each', async () => {
+        const host = document.createElement('div');
+        document.body.append(host);
+        root = createRoot(host);
+        act(() => root?.render(<Two />));
+        const [a, b] = [...host.querySelectorAll<HTMLElement>('[role="switch"]')];
+        heard.push([]);
+        press(a as HTMLElement);
+        press(b as HTMLElement);
+        await wait(60);
+        expect(sounds()).toEqual([[...TONES.on], [...TONES.on]]);
+    });
+});
+
 describe('STEAMENTRY-22: a context a browser still holds, and one that will not wake', () => {
     it('a suspended context makes none (its notes would queue and sound together later), and is woken', () => {
         state = 'suspended';
