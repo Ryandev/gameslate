@@ -110,7 +110,7 @@ describe('the Render / Outline / Hybrid switch (MAP-211)', () => {
         const names = [...ui.container.querySelectorAll('button')].map(
             b => b.getAttribute('aria-label') ?? b.textContent,
         );
-        expect(names).toEqual(['Render', 'Follow', '2.5×: back to the whole map']);
+        expect(names).toEqual(['2.5×: back to the whole map', 'Render', 'Follow']);
         const readout = ui.button('2.5×');
         expect(readout?.title).toMatch(/^Back to the whole map/);
         ui.click(readout);

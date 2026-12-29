@@ -135,16 +135,8 @@ export function CameraTools(props: CameraToolsProps) {
     const zoomText = `${Math.round(props.zoomPct / 10) / 10}×`;
     return (
         <div className="panel-tools">
-            <ViewModeButtons {...props} />
-            <button
-                type="button"
-                className={`tool-btn ${props.follow ? 'active' : ''}`}
-                title="Follow player position"
-                onClick={props.onToggleFollow}
-            >
-                <IconLocate />
-                <span>Follow</span>
-            </button>
+            {/* first in the row, which is held at its right end: one that came last would push the
+             * others toward the map, and the map's room would shrink (MAP-583) */}
             {(props.zoomPct > 103 || props.offMiddle) && (
                 <button
                     type="button"
@@ -156,6 +148,16 @@ export function CameraTools(props: CameraToolsProps) {
                     {zoomText}
                 </button>
             )}
+            <ViewModeButtons {...props} />
+            <button
+                type="button"
+                className={`tool-btn ${props.follow ? 'active' : ''}`}
+                title="Follow player position"
+                onClick={props.onToggleFollow}
+            >
+                <IconLocate />
+                <span>Follow</span>
+            </button>
         </div>
     );
 }

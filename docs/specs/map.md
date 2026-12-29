@@ -1123,7 +1123,8 @@ one opened) are its state, not a spoiler: a mark is drawn when its flag is on, a
   screen (a phone on its side), the map takes the height between them instead when that makes it
   larger: up to 12 px from the top and foot, in the middle, and at least 12 px sideways of every
   button and the place name. Never smaller than between the bars. Rows that come and go in a bar (a route's banner, the level bar,
-  "not explored"), Reset view and North never change the map's size. A drag, by mouse or finger, moves the map at every
+  "not explored"), Reset view and North never change the map's size: those two come at
+  the left end of their row, so they push no other button toward the map. A drag, by mouse or finger, moves the map at every
   zoom, until an edge is 15% of the Map's width or height past that room (or clear of a taller bar,
   MAP-542); the pointer is the open hand. Zooming about a spot keeps the spot in place, and zooming
   all the way out, by any gesture, ends Follow and brings the map back to the middle evenly, without

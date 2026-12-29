@@ -6,14 +6,17 @@
  * packages/web/src/hooks/mapRoom.ts), which the map may lie under until it is dragged clear.
  * The judging is pure: tests/ui-check-map-room.test.ts runs it on made-up boxes.
  */
+import { MODE_BUTTON, MODE_BUTTON_MS, pageWithEverything } from './ui-check-map-tools.mjs';
 import { zoomByKeys } from './ui-check-map-zoom.mjs';
 import { openPanel } from './ui-check-nav.mjs';
 
+const SIDEWAYS = { width: 844, height: 390 };
 const SIZES = [
     ['iPad', { width: 1180, height: 820 }],
     ['phone', { width: 390, height: 844 }],
-    ['phone on its side', { width: 844, height: 390 }],
+    ['phone on its side', SIDEWAYS],
 ];
+const RESET = '.map-bar-bottom button[aria-label$="back to the whole map"]';
 const MAX_BAR_SHARE = 0.25;
 /* a box is rounded to a tenth of a pixel by the app */
 const SLACK_PX = 1;
@@ -146,6 +149,48 @@ const DRAGS = [
     { how: 'finger', drag: touchDrag, marker: true },
 ];
 
+/**
+ * MAP-583: Reset view coming and going never changes the map's size. On a phone on its side with every
+ * tool in the row (Tilt, Render, Follow), the row is what bounds the map. A rule that something never
+ * changes the size is measured in a browser, before and after it appears: leaving Reset out of the
+ * measuring passed its unit test while Reset pushed the measured buttons 47 px toward the map.
+ */
+async function checkResetKeepsSize({ browser, engine, game, url, expect }) {
+    const at = `MAP-583: ${engine}, phone on its side, Tilt showing`;
+    const page = await pageWithEverything(browser, url, game, SIDEWAYS);
+    if (!page) return expect(game, false, `${at}: no map layers to give the tools to`);
+    try {
+        await openPanel(page, 'Map');
+        await page.locator('.map-bar-bottom button[title^="Tilt 3D"]').waitFor({ timeout: 15000 });
+        await page.locator(MODE_BUTTON).waitFor({ timeout: MODE_BUTTON_MS });
+        await page.waitForTimeout(500);
+        const widthNow = () =>
+            page.$eval('.map-viewport', el => el.getBoundingClientRect().width.toFixed(1));
+        const from = await spotOn(page, false);
+        if (!from) return expect(game, false, `${at}: nowhere to start a drag`);
+        const before = await widthNow();
+        await mouseDrag(page, from);
+        await page.locator(RESET).waitFor({ timeout: 5000 });
+        await page.waitForTimeout(300);
+        const dragged = await widthNow();
+        await page.click(RESET);
+        await page.locator(RESET).waitFor({ state: 'detached', timeout: 5000 });
+        await page.waitForTimeout(300);
+        const after = await widthNow();
+        /* MAP-583 */
+        expect(
+            game,
+            before === dragged && dragged === after,
+            `${at}: the map is ${before} px wide, ${dragged} once dragged (Reset showing) and ${after} after Reset`,
+        );
+    } catch (e) {
+        /* Reported: a tool or Reset that never came is this check's failure, not the run's end */
+        expect(game, false, `${at}: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+        await page.context().close();
+    }
+}
+
 export async function checkMapRoom({ browser, engine, game, url, ready, expect }) {
     for (const [size, viewport] of SIZES) {
         const ctx = await browser.newContext({ viewport, hasTouch: true });
@@ -166,4 +211,5 @@ export async function checkMapRoom({ browser, engine, game, url, ready, expect }
             await ctx.close();
         }
     }
+    await checkResetKeepsSize({ browser, engine, game, url, expect });
 }
