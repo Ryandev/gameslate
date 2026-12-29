@@ -3,6 +3,7 @@ import path from 'node:path';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { guardNotNull } from '@gameslate/sdk';
+import { CODE_REFUSED_WORDS, LINK_REFUSED_WORDS } from '../connection/pairing-link.js';
 import type * as SecurePage from '../connection/secure-page.js';
 import { render } from '../testing/render.js';
 
@@ -243,6 +244,24 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         await typeAndSend(r.container, '12345678');
         expect(r.text()).toContain('That code is not right.');
         expect(reload.count).toBe(0);
+    });
+
+    it('PAIRING-133: a refused link’s code says to get a new code, a refused typed code says to check the digits', async () => {
+        stubPc(
+            () => UNPAIRED,
+            () => json({ error: CODE_REFUSED_WORDS }, 403),
+        );
+        history.replaceState(null, '', '/#pair=AAAAAAAAAAAAAAAAAAAAAA');
+        const linked = door();
+        await settle();
+        expect(linked.text()).toContain(LINK_REFUSED_WORDS);
+        expect(linked.text()).not.toContain('Check the eight digits');
+        linked.unmount();
+        history.replaceState(null, '', '/');
+        const typed = door();
+        await settle();
+        await typeAndSend(typed.container, '12345678');
+        expect(typed.text()).toContain(CODE_REFUSED_WORDS);
     });
 
     it('PAIRING-72: a device the PC then pairs leaves the page by itself: it asks again every few seconds', async () => {
