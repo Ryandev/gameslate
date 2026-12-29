@@ -658,3 +658,37 @@ describe('SETTINGS-45, SETTINGS-141, SETTINGS-597, MAP-119: older maps and a fai
         expect(r.text()).toContain('one part was skipped');
     });
 });
+
+describe('SETTINGS-833: a game page says where the game works', () => {
+    const wherePlugins = [
+        pluginView({
+            id: 'pc',
+            name: 'PC games',
+            games: [
+                { ...baseGame, id: 'lin', title: 'Linux Game', where: ['linux'] },
+                { ...baseGame, id: 'win', title: 'Windows Game', where: ['proton'] },
+                { ...baseGame, id: 'both', title: 'Both Game', where: ['linux', 'proton'] },
+                { ...baseGame, id: 'soh', title: 'Listed Game', where: ['proton', 'windows'] },
+                { ...baseGame, id: 'disc', title: 'Disc Game' },
+            ],
+        }),
+    ];
+    const line = async (id: string) => {
+        await at(`#settings/games/${id}`);
+        const r = page({ api: pluginsApi({ plugins: wherePlugins }) });
+        return r.container.querySelector('.game-works-with')?.textContent ?? null;
+    };
+
+    it.each([
+        ['lin', 'Works with: the Linux version (Steam on Linux and Steam Deck).'],
+        ['win', 'Works with: the Windows version, through Proton.'],
+        [
+            'both',
+            'Works with: the Linux version (Steam on Linux and Steam Deck); the Windows version, through Proton.',
+        ],
+        ['soh', 'Works with: the Windows version, through Proton; Windows.'],
+        ['disc', null],
+    ])('%s', async (id, words) => {
+        expect(await line(id)).toBe(words);
+    });
+});

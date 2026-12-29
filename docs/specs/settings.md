@@ -2764,6 +2764,18 @@ only hex, from the plugin's list or from the player's own file, is ever shown.)_
   installed; the game's own "now wants to read" question goes by build id and does not come back.
   _(the lead, 2026-12-29: the alternative, that adding a sha1 to a build already allowed is not
   asked, as #876 does for a Windows program, was not chosen)_
+- **SETTINGS-833** A PC game's page in Settings → Games says in plain words where the game works,
+  "Works with: …", made by the PC from the manifest's program builds (`programSystem`: a name ending
+  `.exe` is a Windows program, any other a Linux one) and the core's own Windows list
+  (`windows-programs.json`, WINGAME-03), never typed by a plugin: **the Linux version (Steam on Linux
+  and Steam Deck)** for a Linux program, **the Windows version, through Proton** for a Windows
+  program (any, listed or not), and **Windows** too when the core's list names that build for that
+  plugin and game (on real Windows the core reads only listed programs, and a Unity program is not
+  listed); several are joined with "; " and end in a full stop. A game with no program build (read in
+  an emulator, from a disc) has no line. The words are in one place
+  (`packages/web/src/settings/game-where.ts`); the PC's fact is `where` on the game in the plugin
+  listing. The support table's line and the site's are not built (#1050 item 1). _(the lead, #1050,
+  2026-12-29: the ticket's words)_
 - **SETTINGS-831** A sha1 the daemon keeps for an image, in its cache of hashes, is the file's own
   and is never keyed by what a plugin lists, so a second plugin's list, or a later update's, finds
   the same saved hash.

@@ -16,3 +16,29 @@ export const programSystem = (fileName: string): ProgramSystem =>
 /** The systems a list of program file names covers, each once. */
 export const programSystems = (fileNames: readonly string[]): Set<ProgramSystem> =>
     new Set(fileNames.map(programSystem));
+
+export type WorksWhere = 'linux' | 'proton' | 'windows';
+
+/**
+ * Where a PC game works (SETTINGS-833), from its manifest's builds: `linux` for a program not named
+ * `*.exe`, `proton` for one that is (the Windows version, which Proton runs), and `windows` too when
+ * `listed` says the core's own Windows list names such a build. Nothing for a game with no program
+ * build (read in an emulator, from a disc).
+ */
+export function worksWhere(
+    builds: readonly { id: string; name: string; kind?: string | undefined }[],
+    listed: (buildId: string) => boolean,
+): WorksWhere[] | undefined {
+    const programs = builds.filter(b => b.kind === 'program');
+    const windows = programs.filter(
+        b => programSystem(b.name) === ProgramSystemSchema.enum.Windows,
+    );
+    const where: WorksWhere[] = [
+        ...(programs.some(b => programSystem(b.name) === ProgramSystemSchema.enum.Linux)
+            ? (['linux'] as const)
+            : []),
+        ...(windows.length > 0 ? (['proton'] as const) : []),
+        ...(windows.some(b => listed(b.id)) ? (['windows'] as const) : []),
+    ];
+    return where.length > 0 ? where : undefined;
+}
