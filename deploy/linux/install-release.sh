@@ -3,6 +3,11 @@
 # after checking the release; run by hand from an unpacked tarball it installs that tarball:
 #
 #   sh install-release.sh --node <unpacked Node folder> --node-sha256 <its pinned sha256> [--allow-downgrade]
+#                         [--plugins <plugin ids separated by commas, or none>]
+#
+# --plugins records the plugins to add at GameSlate's first start in plugins-wanted.json (a new
+# choice each time it is given). Without it a first install records nothing unless the stub gave
+# --plugins-default (all of the release's plugins), and a later run leaves the recorded choice.
 #
 # Everything goes under your home folder, nothing needs root. Running it again changes only what
 # differs from this release (every file is compared, not a version number), and an update that
@@ -13,12 +18,17 @@ set -eu
 NODE_DIR=''
 NODE_SHA=''
 ALLOW_DOWNGRADE=''
+PLUGINS=''
+PLUGINS_SET=''
+PLUGINS_DEFAULT=''
 while [ $# -gt 0 ]; do
   case "$1" in
     --node) NODE_DIR="${2:-}"; shift 2 ;;
     --node-sha256) NODE_SHA="${2:-}"; shift 2 ;;
     --allow-downgrade) ALLOW_DOWNGRADE=yes; shift ;;
-    *) echo "usage: install-release.sh --node <folder> --node-sha256 <sha256> [--allow-downgrade]" >&2; exit 2 ;;
+    --plugins) PLUGINS="${2:-}"; PLUGINS_SET=yes; shift 2 ;;
+    --plugins-default) PLUGINS_DEFAULT="${2:-}"; shift 2 ;;
+    *) echo "usage: install-release.sh --node <folder> --node-sha256 <sha256> [--allow-downgrade] [--plugins <ids separated by commas, or none>]" >&2; exit 2 ;;
   esac
 done
 
@@ -26,6 +36,38 @@ die() {
   echo "GameSlate install: $*" >&2
   exit 1
 }
+
+# comma_space <a,b,c>: the list as it is said aloud, "a, b, c"
+comma_space() {
+  said=''
+  said_rest="$1,"
+  while [ -n "$said_rest" ]; do
+    said="${said:+$said, }${said_rest%%,*}"
+    said_rest="${said_rest#*,}"
+  done
+  echo "$said"
+}
+
+# check_plugin_list <list>: sets WANT_IDS to the list without repeats, or to the one word none.
+# The ids are the daemon's own rule (a lower-case word, digits and dashes): a list it would refuse is never written.
+check_plugin_list() {
+  [ -n "$1" ] || die "--plugins needs a list of plugin ids separated by commas, or the one word none. Nothing was changed."
+  if [ "$1" = none ]; then WANT_IDS=none; return 0; fi
+  WANT_IDS=''
+  list_rest="$1,"
+  while [ -n "$list_rest" ]; do
+    list_id="${list_rest%%,*}"
+    list_rest="${list_rest#*,}"
+    case "$list_id" in
+      none) die "'none' can't be listed beside plugin ids: give either a list or none. Nothing was changed." ;;
+      '' | -* | *[!a-z0-9-]*) die "'$list_id' isn't a plugin id: they are lower-case letters, digits and dashes, separated by commas, or the one word none. Nothing was changed." ;;
+    esac
+    case ",$WANT_IDS," in *",$list_id,"*) ;; *) WANT_IDS="${WANT_IDS:+$WANT_IDS,}$list_id" ;; esac
+  done
+}
+WANT_IDS=''
+if [ -n "$PLUGINS_SET" ]; then check_plugin_list "$PLUGINS"; PLUGINS="$WANT_IDS"; fi
+if [ -n "$PLUGINS_DEFAULT" ]; then check_plugin_list "$PLUGINS_DEFAULT"; PLUGINS_DEFAULT="$WANT_IDS"; fi
 
 [ -n "$NODE_DIR" ] && [ -x "$NODE_DIR/bin/node" ] || die "--node must name an unpacked Node folder."
 case "$NODE_SHA" in
@@ -202,6 +244,41 @@ remove_stale() {
 # a stale .old-* is not among them: it can be all that is left of the old install, and goes only once
 # this run's new install has answered
 remove_stale "$DATA"/.new-* "$BIN"/.gameslate.new-* "$BIN"/gameslate.back-* "$UNIT_DIR"/.gameslate.service.new-* "$UNIT_DIR"/.gameslate.service.desktop-* "$UNIT_DIR"/gameslate.service.back-*
+
+# --- the plugin choice (PLUGINS-05, 27): the daemon reads it once, when it starts ----------------------
+# Written when a list or none was given, or on a first install with nothing recorded (all of the
+# release's plugins). A run with no option leaves what is recorded: it never writes "all" over a choice.
+WANTED="$DATA/plugins-wanted.json"
+CHOICE=''
+if [ -n "$PLUGINS_SET" ]; then
+  CHOICE="$PLUGINS"
+elif [ -n "$PLUGINS_DEFAULT" ] && [ -z "$INSTALLED" ] && [ ! -e "$DATA/gameslate.mjs" ] && [ ! -e "$WANTED" ]; then
+  CHOICE="$PLUGINS_DEFAULT"
+fi
+if [ -n "$CHOICE" ]; then
+  INSTALL_ID="$("$NODE_DIR/bin/node" -e 'console.log(require("node:crypto").randomBytes(12).toString("hex"))' 2> /dev/null)" || INSTALL_ID=''
+  [ "${#INSTALL_ID}" = 24 ] || die "couldn't make a random number for the plugin choice. Nothing was changed."
+  QUOTED=''
+  if [ "$CHOICE" != none ]; then
+    choice_rest="$CHOICE,"
+    while [ -n "$choice_rest" ]; do
+      QUOTED="${QUOTED:+$QUOTED, }\"${choice_rest%%,*}\""
+      choice_rest="${choice_rest#*,}"
+    done
+  fi
+  WANTED_NEW="$DATA/.new-wanted-$$"
+  { printf '{"installId": "%s", "ids": [%s]}\n' "$INSTALL_ID" "$QUOTED" > "$WANTED_NEW" && mv -f "$WANTED_NEW" "$WANTED"; } ||
+    { rm -f "$WANTED_NEW"; die "couldn't write $WANTED (is the disk full?)."; }
+  # the daemon reads the file only as it starts: a choice made over a running install needs a restart
+  printf '' > "$RESTART_MARK" || die "couldn't write the restart mark in $DATA."
+  if [ "$CHOICE" = none ]; then
+    did "recorded that you want no plugins (add them later in Settings, Plugins)"
+  else
+    did "recorded the plugins GameSlate adds when it starts: $(comma_space "$CHOICE")"
+  fi
+elif [ -e "$WANTED" ]; then
+  unchanged "your plugin choice is kept"
+fi
 
 # --- the command and the unit, made ready beside their places before anything is stopped -------------
 # ready_file <source> <destination> <the copy made beside it> [mode]

@@ -22,6 +22,12 @@ The README's line names a release **tag**, never `main`: a tag can't move (the t
 `deploy/linux/install.sh` (the **stub**, POSIX `sh`) is the only thing the pipe runs. It fetches,
 checks and hands over; it holds no logic that matters after the checks.
 
+It also takes the player's choice of game plugins, `--plugins <ids separated by commas, or none>`
+or `GAMESLATE_PLUGINS` (all by default, no question), and hands it to the installer inside the
+tarball, which writes `plugins-wanted.json` beside the install's data. It fetches no plugin and
+runs no plugin code: what it adds is the tag's own copy of the core's index, read to check the ids
+(`plugins-separate.md`, PLUGINS-27).
+
 1. **This computer.** Linux, x86_64, not root, a home folder, a systemd user manager that
    answers, and `curl`, `tar`, `gzip`, `systemctl`, `mktemp`, `find`, `sort` and a sha256 tool
    (GNU `tar` runs `gzip` itself). Anything else stops it before a download.

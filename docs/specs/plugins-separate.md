@@ -157,14 +157,20 @@ that fails a check is used, and a failed list never lowers what the core's own i
   id, never replaces a choice already recorded (it must carry a marker the reader can see, and the
   reader keeps the recorded choice when it has one). The uninstaller removes
   the file with the install's folder (INSTALLER-07). (the maintainer, 2026-12-25, #547)_
-- _PLUGINS-27 (not built: #547) On Linux the one-line command takes the same choice, with the default
+- **PLUGINS-27** On Linux the one-line command takes the same choice, with the default
   still all and no question: `... | sh -s -- --plugins n64,idtech1` for a named list, `--plugins
   none` for a barebones install (or the environment variable `GAMESLATE_PLUGINS`, `none` or a
   comma-separated list, read by the stub). It writes `<dataDir>/plugins-wanted.json` as PLUGINS-05
   does: on a first install, or when a list or `none` was given. **Running the line again with no
   option never writes "all" over an earlier choice.** Every id is checked against the index's ids
   (the same check on Windows' `/PLUGINS=`): an id the index does not hold stops the install before
-  anything is written, with the ids it does hold in the message. (the maintainer, 2026-12-25, #547)_
+  anything is written, with the ids it does hold in the message. The stub takes the ids from the tag's
+  own copy of the index (`packages/daemon/src/install/known-plugins.json`) and checks their shape
+  (PLUGINS-05's rule) before it downloads anything; a run with no option on a first install records
+  every id of that index, and on an install already there records nothing. The same list given
+  again is a new choice (a new `installId`), and GameSlate is restarted so the daemon reads it
+  (the file is read only at its start). The installer inside the tarball takes `--plugins` too (for
+  a run by hand) and checks only the ids' shape. (the maintainer, 2026-12-25, #547)
 
 ### First start and the player's choice
 
@@ -226,7 +232,7 @@ that fails a check is used, and a failed list never lowers what the core's own i
 The criteria above that name the first run's page, the Plugins page, the cog's busy bar and the
 signed list (PLUGINS-06's list request, PLUGINS-07, the page lines of PLUGINS-25) stay italic until
 their screens are built. What the daemon does alone is held here, in narrower criteria that cite
-the ones they build on. Nothing writes `plugins-wanted.json` yet (step 3). Step 3 (PLUGINS-05): a
+the ones they build on. On Linux the stub writes `plugins-wanted.json` (PLUGINS-27); the Windows installer does not yet (step 3). Step 3 (PLUGINS-05): a
 wanted plugin's `permissions` are read from the daemon's own index when the file is read, so
 "it asks for more than you were shown" (PLUGINS-67) cannot catch a gap between the installer's
 screen and the daemon until the shown list is put in the file.

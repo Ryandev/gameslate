@@ -13,6 +13,11 @@
 #   6. only then the installer inside the tarball does the work
 # The shell does no cryptography beyond a sha256 comparison: signatures are Node's.
 #
+# --plugins <ids separated by commas, or none> (or GAMESLATE_PLUGINS) names the game plugins GameSlate
+# adds when it starts: all of the release's by default (docs/specs/plugins-separate.md, PLUGINS-27).
+# The stub fetches no plugin: it only writes the choice down, after checking every id against the
+# release's own list.
+#
 # GAMESLATE_VERSION=X.Y.Z installs that release rather than the latest (and may go back to an
 # older one than is installed: without it, an older release is refused).
 set -eu
@@ -57,9 +62,52 @@ cleanup() {
   rm -rf "$WORK"
 }
 
+# comma_space <a,b,c>: the list as it is said aloud, "a, b, c"
+comma_space() {
+  said=''
+  said_rest="$1,"
+  while [ -n "$said_rest" ]; do
+    said="${said:+$said, }${said_rest%%,*}"
+    said_rest="${said_rest#*,}"
+  done
+  echo "$said"
+}
+
 # The whole install is one function, called on the last line: a download cut short
 # (curl | sh runs what has arrived) defines nothing complete and runs nothing.
 main() {
+  # --- 0. the plugin choice, checked before anything else: a list that isn't ids stops here ------------
+  plugins_arg=''
+  plugins_set=''
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --plugins)
+        [ $# -ge 2 ] || die "--plugins needs a list of plugin ids separated by commas, or the one word none."
+        plugins_arg="$2"; plugins_set=yes; shift 2 ;;
+      --plugins=*) plugins_arg="${1#--plugins=}"; plugins_set=yes; shift ;;
+      *) die "this installer doesn't know the option '$1'. The one it takes is --plugins <plugin ids separated by commas, or none>." ;;
+    esac
+  done
+  if [ -z "$plugins_set" ] && [ -n "${GAMESLATE_PLUGINS:-}" ]; then plugins_arg="$GAMESLATE_PLUGINS"; plugins_set=yes; fi
+  WANT_IDS=''
+  if [ -n "$plugins_set" ]; then
+    [ -n "$plugins_arg" ] || die "--plugins needs a list of plugin ids separated by commas, or the one word none."
+    if [ "$plugins_arg" = none ]; then
+      WANT_IDS=none
+    else
+      list_rest="$plugins_arg,"
+      while [ -n "$list_rest" ]; do
+        list_id="${list_rest%%,*}"
+        list_rest="${list_rest#*,}"
+        case "$list_id" in
+          none) die "'none' can't be listed beside plugin ids: give either a list or none." ;;
+          '' | -* | *[!a-z0-9-]*) die "'$list_id' isn't a plugin id: they are lower-case letters, digits and dashes, separated by commas, or the one word none." ;;
+        esac
+        case ",$WANT_IDS," in *",$list_id,"*) ;; *) WANT_IDS="${WANT_IDS:+$WANT_IDS,}$list_id" ;; esac
+      done
+    fi
+  fi
+
   # --- 1. this computer ---------------------------------------------------------------------------
   [ "$(uname -s)" = "Linux" ] ||
     die "this installer is for Linux. Windows has GameSlate's Setup.exe (see the GitHub release); macOS isn't supported."
@@ -111,7 +159,7 @@ main() {
   for path in deploy/linux/verify-release.mjs deploy/linux/install-release.sh deploy/linux/print-address.mjs \
     deploy/linux/node-pin deploy/update-keys/root.json deploy/update-keys/release-key.json \
     deploy/gameslate.service deploy/gameslate LICENSE THIRD_PARTY_NOTICES.md \
-    deploy/gs-steam-entry deploy/gs-steam-entry.mjs; do
+    deploy/gs-steam-entry deploy/gs-steam-entry.mjs packages/daemon/src/install/known-plugins.json; do
     # refs/tags/: a branch that shares the tag's name can't stand in for it
     fetch "$RAW/refs/tags/$TAG/$path" "$WORK/raw/${path##*/}"
   done
@@ -139,6 +187,26 @@ main() {
   node_said="$("$WORK/node/bin/node" --version 2> /dev/null)" ||
     die "couldn't run the Node it unpacked in $WORK. If ${TMPDIR:-/tmp} is mounted 'noexec', run this again with TMPDIR set to a folder that isn't (mkdir -p \"\$HOME/tmp\", then TMPDIR=\"\$HOME/tmp\" in front of 'sh')."
   [ "$node_said" = "$NODE_VERSION" ] || die "the Node unpacked isn't $NODE_VERSION."
+
+  # --- 3b. the release's plugins: every id asked for must be one of them, before anything is downloaded ---
+  INDEX_IDS="$("$WORK/node/bin/node" -e 'const t = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); const ids = t.plugins.map(p => p.id); if (!ids.every(id => /^[a-z0-9][a-z0-9-]*$/.test(id))) process.exit(1); console.log(ids.join(","));' "$WORK/raw/known-plugins.json" 2> /dev/null)" ||
+    die "the release's list of plugins is unreadable."
+  if [ -n "$plugins_set" ] && [ "$WANT_IDS" != none ]; then
+    held_rest="$WANT_IDS,"
+    while [ -n "$held_rest" ]; do
+      held_id="${held_rest%%,*}"
+      held_rest="${held_rest#*,}"
+      case ",$INDEX_IDS," in
+        *",$held_id,"*) ;;
+        *)
+          if [ -n "$INDEX_IDS" ]; then
+            die "this release doesn't hold a plugin called '$held_id'. The plugins it holds: $(comma_space "$INDEX_IDS")."
+          fi
+          die "this release doesn't hold a plugin called '$held_id': it holds no plugins."
+          ;;
+      esac
+    done
+  fi
 
   # --- 4. the release's files ------------------------------------------------------------------------
   say "Downloading GameSlate $VERSION"
@@ -183,11 +251,12 @@ main() {
   say "The release checked out. Installing"
   set +e
   # a version the player named may be older than the installed one; the latest may not
+  if [ -n "$plugins_set" ]; then set -- --plugins "$WANT_IDS"; else set -- --plugins-default "${INDEX_IDS:-none}"; fi
   sh "$WORK/stage/gameslate-$VERSION/install-release.sh" --node "$WORK/node" --node-sha256 "$NODE_SHA" \
-    ${GAMESLATE_VERSION:+--allow-downgrade} < /dev/null
+    ${GAMESLATE_VERSION:+--allow-downgrade} "$@" < /dev/null
   status=$?
   set -e
   exit "$status"
 }
 
-main
+main "$@"
