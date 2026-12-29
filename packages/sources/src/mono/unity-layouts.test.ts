@@ -53,6 +53,23 @@ describe("MONO-18: which engine's memory is known", () => {
         ]);
     });
 
+    it('MONO-28: is told by UnityPlayer.dll in a game under Proton, and named so', () => {
+        const mono = new FakeMono(layout);
+        mono.buildId = engine.buildId;
+        mono.cls(mono.assembly('Game'), { name: 'Hero' });
+        const ask = (build: LoadedBuild) => {
+            mono.modules.set('UnityPlayer.dll', { base: 1n, build });
+            const answer = new MonoReader(mono, { now: () => 0 }).find(QUERY);
+            return answer.kind === 'found' ? answer.native : answer;
+        };
+        /* never the program's, though that one is known */
+        expect(ask(id(other))).toEqual(refused(`UnityPlayer.dll: build ${other}`));
+        expect(ask({ kind: 'unreadable' })).toEqual({
+            kind: 'waiting',
+            for: ['UnityPlayer.dll to be readable'],
+        });
+    });
+
     it('is waited for while UnityPlayer.so has not been mapped whole', () => {
         const [first, then] = nativeOf(other, { kind: 'unreadable' }, id(engine.buildId));
         expect(first).toEqual({ kind: 'waiting', for: ['UnityPlayer.so to be readable'] });
