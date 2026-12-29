@@ -66,6 +66,8 @@ export class PluginInstaller {
     /** why the saved state couldn't be read: every change is refused until it's fixed */
     readonly damaged: string | null = null;
     private queue: Promise<unknown> = Promise.resolve();
+    /** an earlier run's mark: the record's, as this installer started (PLUGINS-41) */
+    private startMark: InstallState['loading'] = null;
     /** plugins whose automatic update failed since the last check: not tried again until the next */
     private readonly retryAfterCheck = new Set<string>();
     /** the core's index of known plugins (SETTINGS-86) */
@@ -75,6 +77,7 @@ export class PluginInstaller {
         this.index = opts.known ?? known.KNOWN_PLUGINS;
         try {
             this.state = readInstallState(opts.root);
+            this.startMark = this.state.loading;
         } catch (e) {
             /* Recovered: unreadable install state is kept as 'damaged' and logged, so the
              * installer starts and says so */
@@ -345,7 +348,7 @@ export class PluginInstaller {
             const charged = chargeRejection(e, {
                 sha256: sha256Of(zip),
                 published,
-                url: source.url,
+                source,
                 find: id => this.find(id),
             });
             if (charged.save) this.save(charged.save.id, charged.save.entry);
@@ -436,12 +439,13 @@ export class PluginInstaller {
     }
 
     /* A mark still there is an install that never finished: settled first, or the operation is
-     * refused, naming the plugin (PLUGINS-33). */
+     * refused, naming the plugin (PLUGINS-33). An earlier run's stopped the process: its zip is
+     * recorded (PLUGINS-41). */
     private async settlePending(): Promise<void> {
         const mark = this.state.loading;
         if (mark === null) return;
         try {
-            settleInstall(this.opts.root, { recordFailure: false });
+            settleInstall(this.opts.root, { recordFailure: mark === this.startMark });
             this.state = readInstallState(this.opts.root);
         } catch (e) {
             log('%s: the unfinished install is still not settled: %s', mark.id, errorText(e));
