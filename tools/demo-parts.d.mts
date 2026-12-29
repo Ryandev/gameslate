@@ -12,6 +12,7 @@ export function inTurns<T, R>(
     work: (item: T) => Promise<R>,
 ): Promise<R[]>;
 export function oneAtATime(): <R>(work: () => Promise<R>) => Promise<R>;
+export const withClipboard: <R>(work: () => Promise<R>) => Promise<R>;
 export function demoRun(run: {
     parts: readonly { name: string; run: () => Promise<void> }[];
     atOnce: number;

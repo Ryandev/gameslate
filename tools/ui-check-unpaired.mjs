@@ -17,6 +17,7 @@
 
 import path from 'node:path';
 import { closeRouted } from './close-routed.mjs';
+import { withClipboard } from './demo-parts.mjs';
 import { serveAtHost } from './ui-check-host-switch.mjs';
 import {
     MIN_TOUCH_PX,
@@ -107,9 +108,11 @@ async function pasteInto(page, field, text) {
         document.body.append(from);
         from.select();
     }, text);
-    await page.keyboard.press('Control+C');
+    await withClipboard(async () => {
+        await page.keyboard.press('Control+C');
+        await field.press('Control+V');
+    });
     await page.evaluate(() => document.getElementById('copied-from').remove());
-    await field.press('Control+V');
 }
 
 /* Nothing the field draws shows, with its text selected or not: the boxes look the same without it. */
