@@ -267,7 +267,12 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   `GAMESLATE_VERSION` keeps the stub the player ran and takes only the verifier from the tag, so a
   new file the verifier needs, or a new way of calling it, would break older install lines: the
   stub's call is kept compatible with every verifier it can be run against, and a change to it needs
-  a new stub in the README's line.
+  a new stub in the README's line. The same goes for the plugin choice: the stub passes
+  `--plugins` or `--plugins-default` and reads the tag's `known-plugins.json`, so with
+  `GAMESLATE_VERSION` naming an older tag whose installer doesn't know those options, or a tag with no
+  `known-plugins.json`, the install stops ("doesn't know the option", or the list is unreadable)
+  before anything is changed: such a release is installed with the stub of its own day
+  (PLUGINS-27).
 - **LINUXINSTALL-39** The tarball is reproducible: `tools/package-release.mjs` packs with
   `tools/reproducible-tar.mjs` (sorted names, owner 0 with no names, time 0, mode 0755 for folders
   and executables and 0644 for the rest, a gzip header with no time and a fixed system byte), not

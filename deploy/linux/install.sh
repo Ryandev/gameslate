@@ -88,7 +88,7 @@ main() {
       *) die "this installer doesn't know the option '$1'. The one it takes is --plugins <plugin ids separated by commas, or none>." ;;
     esac
   done
-  if [ -z "$plugins_set" ] && [ -n "${GAMESLATE_PLUGINS:-}" ]; then plugins_arg="$GAMESLATE_PLUGINS"; plugins_set=yes; fi
+  if [ -z "$plugins_set" ] && [ -n "${GAMESLATE_PLUGINS+set}" ]; then plugins_arg="$GAMESLATE_PLUGINS"; plugins_set=yes; fi
   WANT_IDS=''
   if [ -n "$plugins_set" ]; then
     [ -n "$plugins_arg" ] || die "--plugins needs a list of plugin ids separated by commas, or the one word none."

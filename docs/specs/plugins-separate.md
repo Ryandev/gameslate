@@ -170,6 +170,24 @@ that fails a check is used, and a failed list never lowers what the core's own i
   again is a new choice (a new `installId`), and GameSlate is restarted so the daemon reads it
   (the file is read only at its start). The installer inside the tarball takes `--plugins` too (for
   a run by hand) and checks only the ids' shape. (the maintainer, 2026-12-25, #547)
+- **PLUGINS-86** On Linux the file is written with the swap, not before it: it is made beside its
+  place, moved in with the program, and a run that fails and puts the old install back puts the old
+  choice back too (a first install's file is removed), and the restart mark with it, so the message
+  "the old install is put back" is true of the choice as well. Held for a failed copy, a failed move
+  and a restart that fails, each with a choice given. (the lead, #1090, 2026-12-29)
+- **PLUGINS-87** A folder at `plugins-wanted.json`, or a link to one, stops the Linux install before
+  anything is written, saying so and that nothing was changed (as for the command and the unit).
+  (the lead, #1090, 2026-12-29)
+- **PLUGINS-88** The Linux default "all" is marked `"byDefault": true` (PLUGINS-81, 83) and is written
+  only on a first install, which is all of these: no version record, no `gameslate.mjs`, no
+  `plugins-wanted.json` and no `installed/installed.json` (a daemon that has run has recorded what it
+  holds, so removed plugins are not wanted again). Each of the four alone stops it, and a list or
+  `none` the player gave has no mark. (the lead, #1090, 2026-12-29)
+- **PLUGINS-89** A list or `none` given on Linux says, in its own lines, that until the zip stops
+  holding the plugins (PLUGINS-01) GameSlate still loads every plugin that came with the release, and
+  that nothing already installed is removed. (as PLUGINS-82; the lead, #1090, 2026-12-29)
+- **PLUGINS-90** `GAMESLATE_PLUGINS` set to nothing is refused in the same words as `--plugins=`: a
+  choice that is empty is never read as "all". (the lead, #1090, 2026-12-29)
 
 ### First start and the player's choice
 
@@ -231,7 +249,7 @@ that fails a check is used, and a failed list never lowers what the core's own i
 The criteria above that name the first run's page, the Plugins page, the cog's busy bar and the
 signed list (PLUGINS-06's list request, PLUGINS-07, the page lines of PLUGINS-25) stay italic until
 their screens are built. What the daemon does alone is held here, in narrower criteria that cite
-the ones they build on. The Windows installer (PLUGINS-80 to 84) and the Linux stub (PLUGINS-27) write `plugins-wanted.json`; the zip's own file (PLUGINS-85) is not built. A
+the ones they build on. The Windows installer (PLUGINS-80 to 84) and the Linux stub (PLUGINS-27, 86 to 90) write `plugins-wanted.json`; the zip's own file (PLUGINS-85) is not built. A
 wanted plugin's `permissions` are read from the daemon's own index when the file is read, so
 "it asks for more than you were shown" (PLUGINS-67) cannot catch a gap between the installer's
 screen and the daemon until the shown list is put in the file.
