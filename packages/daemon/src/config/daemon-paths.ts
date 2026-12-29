@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { OsDirs } from '@gameslate/sources';
 import { socketPathProblem } from '../ipc-server.js';
 import { PLUGINS_SUBDIR } from '../install/installer.js';
+import { WANTED_FILE } from '../install/wanted-file.js';
 
 /** Where the daemon (and `gameslate run`, the launch wrapper) finds and keeps its files. */
 export interface DaemonPathsFrom {
@@ -69,5 +70,8 @@ export function daemonPaths({ env, home, uid, dirs, here }: DaemonPathsFrom) {
         downloadsDir,
         pluginDirs,
         installedRoot,
+        /* the installer's choice of plugins (PLUGINS-05, 61): in the data folder on Linux; where the
+         * Windows installer puts it is step 3 */
+        wantedFile: path.join(installRoot, WANTED_FILE),
     };
 }

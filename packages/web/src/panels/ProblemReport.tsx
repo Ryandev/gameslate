@@ -9,6 +9,7 @@ import {
     type ProblemsResponse,
 } from '@gameslate/sdk';
 import { IconClose, IconCopy } from '../icons.js';
+import { keepFocusIn, useRestoreFocus } from './useModalFocus.js';
 import {
     buildReport,
     issueLink,
@@ -264,21 +265,29 @@ export function ReportSheet(props: {
     const box = useRef<HTMLTextAreaElement>(null);
     const report: Report = buildReport(data, note, CORE_VERSION);
     const { onClose, onSent } = props;
+    const sheet = useRef<HTMLElement>(null);
+    useRestoreFocus(sheet);
     useEffect(() => {
         const onKey = (ev: KeyboardEvent) => {
-            if (ev.key === 'Escape') onClose();
+            if (ev.key !== 'Escape') return;
+            /* closes the sheet and nothing else: the shell's own Escape leaves Settings (STEAMENTRY-03) */
+            ev.preventDefault();
+            ev.stopPropagation();
+            onClose();
         };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
     }, [onClose]);
     return (
         <div className="settings-backdrop" onClick={onClose}>
             <section
+                ref={sheet}
                 className="settings-modal problem-sheet"
                 role="dialog"
                 aria-modal="true"
                 aria-label="Report a problem"
                 onClick={e => e.stopPropagation()}
+                onKeyDown={ev => keepFocusIn(sheet, ev)}
             >
                 <div className="modal-header">
                     <h2>Report a problem</h2>

@@ -34,25 +34,31 @@ export interface Attach {
     pid: number | null;
     buildId: string | null;
     started: Started;
-    /** a PC game found running on Windows: the checked identity of that one run (WINGAME-10, 11).
-     * What an Allow covers, and the file's path, which the OS is never asked for again. */
+    /** a program the daemon itself found running (a PC game on Windows, WINGAME-10, 11; an
+     * emulator, SETTINGS-120): the identity of that one run. What an Allow covers, and the file's
+     * path, which the OS is never asked for again. Absent for a launch wrapper's. */
     run?: Run;
 }
 
-/** One run of a PC game: its start time (a FILETIME, as text) and the file's checked path. With
- * the attach's process id and build, it names the run. */
+/** One run of a program the daemon found: its start time (a FILETIME, as text) and the file's
+ * checked path. With the attach's process id and build, it names the run. */
 export interface Run {
     startTime: string;
-    path: string;
+    /** null when the reader can't know it (RetroArch's network commands): the question says so
+     * (SETTINGS-368) */
+    path: string | null;
+    /** the emulator reader that found it (SETTINGS-120); absent for a PC game's own program */
+    via?: 'emulator-memory' | 'network-commands';
 }
 
 export const sameRun = (a: Run | undefined, b: Run | undefined): boolean =>
-    a?.startTime === b?.startTime && a?.path === b?.path;
+    a?.startTime === b?.startTime && a?.path === b?.path && a?.via === b?.via;
 
 /** What a reader asks the desk about: exactly one run of one program (WINGAME-10). */
 export interface RunIdentity extends Run {
     gameId: string;
-    pid: number;
+    /** null when no process is known (RetroArch's network commands) */
+    pid: number | null;
     buildId: string;
 }
 

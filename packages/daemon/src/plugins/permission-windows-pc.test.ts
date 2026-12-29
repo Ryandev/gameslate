@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { PluginManifest } from '@gameslate/sdk';
 import { osFor, startGivenOs } from '@gameslate/sources';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { emulatorReadersAsk } from '../attach/consent-decision.js';
 import { ConsentDesk } from '../attach/consent-desk.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { ReadingConsents } from '../attach/reading-consents.js';
@@ -14,12 +14,6 @@ import { permissionListing } from './permission-host.js';
 
 /* SETTINGS-667 through the real caller (`permissionListing`, which the Permissions page's route
  * serves): which builds an Allow must cover depends on the PC the daemon runs on. */
-
-/* the one fact readerMayRead and the status share: whether an emulator reader can ask a question */
-vi.mock('../attach/consent-decision.js', async importOriginal => ({
-    ...(await importOriginal<Record<string, unknown>>()),
-    emulatorReadersAsk: vi.fn(() => false),
-}));
 
 const linux = osFor('linux');
 let windows = false;
@@ -44,7 +38,18 @@ afterEach(() => {
 
 type Build = { id: string; name: string; kind?: 'program' | 'image' };
 
-function statusWith(builds: readonly Build[], allowed: readonly string[]): string | undefined {
+type Inputs = PluginManifest['games'][number]['inputs'];
+
+const inputOf = (files: string[]): Inputs => [{ label: 'Copy', folders: ['~/Games/g'], files }];
+/* what the disc search looks for on Windows, and a cartridge's ROM, which it never does */
+const DISC = inputOf(['*.cue', '*.bin']);
+const CARTRIDGE = inputOf(['*.z64']);
+
+function statusWith(
+    builds: readonly Build[],
+    allowed: readonly string[],
+    inputs: Inputs = CARTRIDGE,
+): string | undefined {
     const config = path.join(home, '.config');
     fs.mkdirSync(config, { recursive: true });
     fs.writeFileSync(
@@ -68,7 +73,7 @@ function statusWith(builds: readonly Build[], allowed: readonly string[]): strin
             ...only,
             manifest: {
                 ...only.manifest,
-                games: only.manifest.games.map(g => ({ ...g, builds: [...builds] })),
+                games: only.manifest.games.map(g => ({ ...g, inputs, builds: [...builds] })),
             },
         };
     const blocks = new ReadingBlocks(config, () => {});
@@ -121,7 +126,7 @@ describe('SETTINGS-667: a build that cannot run on this PC is nothing to answer'
         expect(statusWith([LINUX, EXE], ['b2'])).toBe('partly-allowed');
     });
 
-    it('a Windows PC, the real Ship of Harkinian builds (two Linux programs and the console image) with its .exe allowed, is Allowed: no reader there can ask about the image', () => {
+    it('a Windows PC, the real Ship of Harkinian builds (two Linux programs and the console image) with its .exe allowed, is Allowed: no reader there finds a cartridge to ask about', () => {
         windows = true;
         const real = JSON.parse(
             fs.readFileSync(
@@ -131,10 +136,12 @@ describe('SETTINGS-667: a build that cannot run on this PC is nothing to answer'
                 ),
                 'utf8',
             ),
-        ) as { games: { id: string; builds: Build[] }[] };
+        ) as { games: { id: string; builds: Build[]; inputs: Inputs }[] };
         for (const game of real.games) {
             const exe: Build = { id: `${game.id}-exe`, name: 'soh.exe', kind: 'program' };
-            expect(statusWith([...game.builds, exe], [exe.id]), game.id).toBe('allowed');
+            expect(statusWith([...game.builds, exe], [exe.id], game.inputs), game.id).toBe(
+                'allowed',
+            );
             expect(game.builds.some(b => b.kind === 'image')).toBe(true);
         }
     });
@@ -144,14 +151,17 @@ describe('SETTINGS-667: a build that cannot run on this PC is nothing to answer'
         expect(statusWith([EXE, IMAGE], ['b2'])).toBe('partly-allowed');
     });
 
-    it('the day an emulator reader can ask on a Windows PC, the unanswered image counts again', () => {
+    it('SETTINGS-120: a Windows PC counts the unanswered image of a disc game: the emulator reader finds it and asks', () => {
         windows = true;
-        vi.mocked(emulatorReadersAsk).mockReturnValue(true);
-        try {
-            expect(statusWith([EXE, IMAGE], ['b2'])).toBe('partly-allowed');
-        } finally {
-            vi.mocked(emulatorReadersAsk).mockReturnValue(false);
-        }
+        expect(statusWith([EXE, IMAGE], ['b2'], DISC)).toBe('partly-allowed');
+        const second: Build = { id: 'b4', name: 'Disc 2', kind: 'image' };
+        expect(statusWith([IMAGE, second], ['b3'], DISC)).toBe('partly-allowed');
+        expect(statusWith([IMAGE, second], ['b3', 'b4'], DISC)).toBe('allowed');
+    });
+
+    it('SETTINGS-667: a Windows PC counts the image of a game with a cartridge folder and a disc folder: its disc can be found', () => {
+        windows = true;
+        expect(statusWith([EXE, IMAGE], ['b2'], [...CARTRIDGE, ...DISC])).toBe('partly-allowed');
     });
 
     it('a Windows PC: an image that was answered still needs no more, and an Allow for it counts', () => {

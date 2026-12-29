@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { writeBuildRecord } from './demo-build-record.mjs';
 import {
@@ -129,10 +130,10 @@ process.on('SIGTERM', () => {
     process.exit(0);
 });
 
-/* Room for a loaded machine: on 2026-12-06 the daemon took over 4 s to start beside other
- * agents' checks, and the demo connected to a socket that wasn't there yet, orphaning it. */
-const DAEMON_START_LIMIT_MS = 30000;
-const startedAt = Date.now();
+/* Room for a loaded machine: the daemon opens every plugin before it listens, 9 s of a 12 s start
+ * with twelve of them on a quiet laptop, and three demos of one run passed 30 s (2026-12-29). */
+const DAEMON_START_LIMIT_MS = 120_000;
+const startedAt = performance.now();
 for (;;) {
     if (daemon.exitCode !== null || daemon.signalCode !== null) {
         cleanup();
@@ -144,7 +145,7 @@ for (;;) {
     } catch {
         /* Not listening yet: keep polling. */
     }
-    if (Date.now() - startedAt > DAEMON_START_LIMIT_MS) {
+    if (performance.now() - startedAt > DAEMON_START_LIMIT_MS) {
         cleanup();
         throw new Error(`the demo daemon did not start within ${DAEMON_START_LIMIT_MS} ms`);
     }

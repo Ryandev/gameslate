@@ -53,7 +53,9 @@ and 0.2 ms for 2 MB, none failed in 400.
   code Windows can't give fails rather than read as "exited".
 - **WINMEM-02** Only a running emulator GameSlate knows is opened, by its executable's name
   (`retroarch.exe`, DuckStation's `duckstation-<frontend>-x64-Release[LTCG].exe`), never
-  GameSlate's own process. The running processes are listed from a Toolhelp snapshot, which
+  GameSlate's own process, and only once the player has allowed the disc's build (SETTINGS-120):
+  until then an emulator is opened with the limited query right alone, for its file's path and start
+  time, which reads none of its memory. The running processes are listed from a Toolhelp snapshot, which
   opens none; asked to open any other executable, the reader refuses before calling Windows.
   This reader is the emulators' only. A PC game on the core's own list is opened by its own
   reader, after the daemon has identified it and the player has said yes (asked for the exact run, and remembered for that game's exact
@@ -101,11 +103,12 @@ stays listed as readable, and the hole is as large as the thread's guard: one pa
 
 ### The daemon (`packages/daemon/src/attach/process-attach.ts`)
 
-- **WINMEM-06** Once an emulator's memory holds the game, the plugin's state streams to the
+- **WINMEM-06** Once the player has allowed the game (SETTINGS-120) and an emulator's memory holds
+  it, the plugin's state streams to the
   screens every 200 ms. When the emulator exits, its handle is closed and the screens are told
   the game stopped; so they are after three failed samples in a row. A launch wrapper connecting
   takes the game over without a stop, and a source switched off in the cog stops it.
-- **WINMEM-07** An emulator Windows won't open for GameSlate (it runs as administrator) is said
+- **WINMEM-07** An allowed game's emulator Windows won't open for GameSlate (it runs as administrator) is said
   on the screens: "`<game>`: `<exe>` runs as administrator, so GameSlate can't read it. Start it as
   yourself (not "Run as administrator")." It never offers starting GameSlate as administrator
   (the maintainer, 2026-12-18: GameSlate and its plugins would run with administrator rights). An emulator that exited between the list
@@ -158,8 +161,8 @@ Chat is on. The memory itself stays on the PC: the emulator's (and a listed PC g
 
 | What | Controlled by | Goes to, through |
 |---|---|---|
-| Which processes are opened | the core (a fixed list of executable names, WINMEM-02; for a PC game, the core's own list and the player's yes, WINGAME-01, 10) | Windows, `OpenProcess` |
-| The rights asked for | the core (`PROCESS_VM_READ` and `PROCESS_QUERY_INFORMATION`, WINMEM-01) | Windows |
+| Which processes are opened | the core (a fixed list of executable names, WINMEM-02) and the player's yes for the disc's build (SETTINGS-120; for a PC game, the core's own list and the yes, WINGAME-01, 10) | Windows, `OpenProcess` |
+| The rights asked for | the core: before the yes `PROCESS_QUERY_LIMITED_INFORMATION` only, after it `PROCESS_VM_READ` and `PROCESS_QUERY_INFORMATION` (WINMEM-01) | Windows |
 | The addresses read during the search | the core (the regions Windows lists) | the emulator's process, `ReadProcessMemory` |
 | The addresses read while streaming | the plugin chooses them; the platform bounds them to the console's RAM (`PsxMemory`: 2 MB from the base the search found) | same |
 | The bytes read | the emulator's memory: the game, and whatever runs in the emulator, so untrusted | the plugin's sandbox, as console RAM |
@@ -176,9 +179,9 @@ Chat is on. The memory itself stays on the PC: the emulator's (and a listed PC g
 - **The receiver may be the plugin's author**: no report or link leaves in this slice.
 - **The reach, compared with Linux.** On Linux the wrapper reads only the game it launched (ptrace
   rights from being the parent). On Windows any process of the player's own account can open
-  another of that account with these rights; GameSlate keeps to its list of emulators by name, and
-  to the PC games on its own list that the player has said yes to. A
-  program named `retroarch.exe` that isn't RetroArch is opened and searched for the disc's code;
+  another of that account with these rights; GameSlate keeps to its list of emulators by name and
+  the PC games on its own list, each only once the player has said yes. A
+  program named `retroarch.exe` that isn't RetroArch is, after that yes, opened and searched for the disc's code;
   the search's bytes go nowhere but the search, and only the 2 MB found to hold the game reach a
   plugin. It reads; it never writes, so it can't change the game or the emulator (unlike the GDB
   server, whose port any web page could write to).

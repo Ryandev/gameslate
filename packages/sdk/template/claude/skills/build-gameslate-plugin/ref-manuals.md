@@ -437,3 +437,5 @@ Read when you write a walkthrough, a Ref manual or hint text.
   only), or the two files import each other and one reads it before it exists (Demon's Souls, 2026-12-27).
 - **When a tip or a page's name changes, search the other tabs for the old words:** a boss's short tip on its card,
   "see People" in Side Quests after the page became Characters (2026-12-27).
+- **`overlap` at 0 doesn't clear a reworded sentence:** `--paraphrase` lists the ones to read beside their source
+  (2026-12-29).

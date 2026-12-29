@@ -64,6 +64,7 @@ function withDesk(
             say: () => {},
             reading: new ReadingNow(() => 0),
             unread: () => {},
+            changed: () => {},
             exePathOf: read,
         });
         check({ desk });
@@ -208,6 +209,7 @@ describe('WINGAME-13: reading now lists a PC game only when its reader has the m
                 say: () => {},
                 reading,
                 unread: () => {},
+                changed: () => {},
                 exePathOf: () => ({ kind: 'gone' }),
             });
             const base = { gameId: 'g', program: 'soh.exe', pid: 1, buildId: 'b1' };

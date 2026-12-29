@@ -13,11 +13,11 @@
   },
   "packages/daemon": {
     "errors": 0,
-    "warnings": 101
+    "warnings": 100
   },
   "packages/web": {
     "errors": 0,
-    "warnings": 85
+    "warnings": 82
   },
   "tools": {
     "errors": 0,

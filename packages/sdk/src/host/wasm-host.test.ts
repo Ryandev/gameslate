@@ -93,6 +93,15 @@ describe('the import allow-list', () => {
         expect(wasmModuleProblem(addModule(), new Set(), 1 << 30)).toBeNull();
     });
 
+    /* released plugins (the Zeldas') ask for the capabilities by this name, whatever the app is
+     * called now: tools/rename-to-mabel.mjs leaves it, and it goes once they are built again */
+    it('loads a module that imports from `gameslate`, as the released ones do', () => {
+        const { run } = guest(`return __gsWasm.call('released.wasm', 'f');`, [
+            mod('released.wasm', importingModule('gameslate', 'input_read')),
+        ]);
+        expect(run()).toBe(1);
+    });
+
     it.each([
         ['a WASI call', importingModule('wasi_snapshot_preview1', 'fd_write')],
         ['an env function', importingModule('env', 'eval')],

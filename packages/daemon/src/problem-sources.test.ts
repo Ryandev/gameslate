@@ -14,6 +14,7 @@ import type { PinnedSource } from './config/build-pins.js';
 import { ImageHashes } from './pack/image-hashes.js';
 import { sendState, WrapperProblems, type WrapperProblem } from './attach/launch-wrapper.js';
 import { NetcmdAttach } from './attach/netcmd-attach.js';
+import { allowingDesk } from './testing/consent.js';
 
 /* Where problem records come from besides the sandbox (docs/specs/reports.md): the RetroArch
  * reader, and a launch wrapper's link to the daemon. */
@@ -69,14 +70,15 @@ async function readerProblems(platform: Platform, plugins = [plugin]): Promise<P
             hasUnintroducedWrapper: () => false,
             reportUnsupported: vi.fn(),
             ingestGameState: vi.fn(),
-            readerMayRead: () => true,
             ingestGameStopped: vi.fn(),
             readingNow: { begin: vi.fn(), end: vi.fn() },
         },
+        allowingDesk(),
         plugins,
         {
             settings: { disc: DISC, port: 55355 },
             hashes: new ImageHashes({ file: null, log: () => {} }),
+            problem: () => null,
             log: () => {},
             open: () => Promise.reject(new Error('faked')),
             platforms: [platform],

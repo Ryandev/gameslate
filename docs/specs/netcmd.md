@@ -83,12 +83,14 @@ What the spike measured (RetroArch 1.22.2, the 2025-11 cores, SotN US) and this 
 
 - **NETCMD-11** The daemon reads over network commands only when the player names the disc
   RetroArch runs (`GAMESLATE_DISC`; the old name `GAMESLATE_NETCMD_DISC` is still read, DISC-04), and never on Windows (WINMEM-12); without it nothing
-  is sent to RetroArch's port. The
+  is sent to RetroArch's port. Until the player has allowed the disc's build only `VERSION` is sent, to
+  know a RetroArch is there to ask about (SETTINGS-120). The
   port is `GAMESLATE_NETCMD_PORT`, RetroArch's 55355 by default; a value that isn't a port stops
   the daemon with its name.
 - **NETCMD-12** The named disc is identified as a disc on an emulator's command line is: its
   build id, its plugin's pin (sha1), and an unverified revision said to the player.
-- **NETCMD-13** When a RetroArch answers and holds the disc's code, the game's plugin streams its
+- **NETCMD-13** When the player has allowed the game (SETTINGS-120) and a RetroArch answers and holds
+  the disc's code, the game's plugin streams its
   state to every screen, one sample at a time, 200 ms after the last one ended.
 - **NETCMD-14** When RetroArch's RAM stops holding the disc's code (another game, a reset to the
   BIOS) the game is reported stopped at once; when RetroArch stops answering, after three failed
@@ -116,7 +118,7 @@ Nothing new leaves the PC. The table lists what crosses each new boundary.
 | The command word (`VERSION`, `READ_CORE_MEMORY`, `READ_CORE_RAM`) | the core (a closed list, NETCMD-01) | RetroArch on this machine, UDP to `127.0.0.1:<port>` (NETCMD-02) |
 | A read's address and length | the plugin chooses the address (its reads), the core bounds both to RAM (NETCMD-03, 08) | same |
 | RetroArch's read replies | whatever holds `127.0.0.1:<port>` (RetroArch, or another program or account on this machine), so untrusted | the plugin, as RAM bytes, after NETCMD-04's checks; never into a message |
-| RetroArch's `VERSION` reply (the client can ask; the daemon doesn't today) | the same | taken only in a version's form (`1.22.2`), never shown |
+| RetroArch's `VERSION` reply (asked before the player's yes, SETTINGS-120, and of a disc in a version not checked, SHELL-33) | the same | taken only in a version's form (`1.22.2`), never shown |
 | A bad reply | the same | a local log line naming the read and the byte counts, never the reply's text; never in a report |
 | The disc's path | the player (`GAMESLATE_DISC`, or its old name) | the daemon reads the disc to identify it; the screens see only its file name in a notice, as today |
 | The port | the player (`GAMESLATE_NETCMD_PORT`) | nowhere |
@@ -130,7 +132,8 @@ Nothing new leaves the PC. The table lists what crosses each new boundary.
 - **Reach, compared with `/proc`.** `/proc` reads only a process descended from a connected
   launch wrapper. Network commands reach whichever RetroArch holds the port on this machine, but
   only its emulated console's RAM, only after the disc's pin and its code in RAM match
-  (NETCMD-10, 12), and only when the player named a disc (NETCMD-11).
+  (NETCMD-10, 12), and only when the player named a disc (NETCMD-11) and allowed its game
+  (SETTINGS-120).
 - **The open port is RetroArch's**, and it's open to the network in 1.22.2: anyone on the Wi-Fi
   can read and write the game's RAM, crash RetroArch, load a core from a path (on Windows a
   `\\host\share` path), or read past RAM's end. GameSlate doesn't open it. The Windows setup

@@ -34,7 +34,6 @@ import { NO_MISSION_LABELS } from './pack/mission-labels.js';
 import { PackCatalog } from './pack/pack-views.js';
 import type { PluginControl } from './plugins/control.js';
 import { ReadingNow } from './attach/reading-now.js';
-import { emulatorReadersAsk } from './attach/consent-decision.js';
 import { ReadingBlocks } from './attach/reading-blocks.js';
 import type { ConsentDesk } from './attach/consent-desk.js';
 import { buildOnLaunch } from './plugins/launch-build.js';
@@ -92,7 +91,8 @@ export class GameSlateDaemon {
     private readonly ipc: LaunchWrapperIpc;
     private bridgeStateEnricher: ((gameId: string, state: GameState) => GameState) | null = null;
     private wrapperListener: (() => void) | null = null;
-    private unreadListener: ((gameId: string) => void) | null = null;
+    private readonly unreadListeners = new Set<(gameId: string) => void>();
+    private readonly answersListeners = new Set<() => void>();
     private packs = new PackCatalog([], [], NO_MISSION_LABELS, new Map());
     private keptUnder: KeptUnder = { notKept: 'no game has streamed' };
     private registry: ReadonlyMap<string, string> = new Map();
@@ -205,9 +205,16 @@ export class GameSlateDaemon {
     }
 
     /** Told when the consent desk takes a game's answer away, in that step (WINGAME-08): a reader
-     * that holds a handle on the program closes it then, not at its next sample. */
-    onUnread(fn: ((gameId: string) => void) | null): void {
-        this.unreadListener = fn;
+     * that holds a handle on the program closes it then, not at its next sample. Every reader the
+     * daemon runs is told, each about its own game. */
+    onUnread(fn: (gameId: string) => void): void {
+        this.unreadListeners.add(fn);
+    }
+
+    /** Told when an answer, a block or the plugins changed, in that step: a reader still searching
+     * an emulator for a game, which no question is open about, closes it then (SETTINGS-120). */
+    onAnswersChanged(fn: () => void): void {
+        this.answersListeners.add(fn);
     }
 
     setBridgeStateEnricher(fn: ((gameId: string, state: GameState) => GameState) | null): void {
@@ -223,8 +230,9 @@ export class GameSlateDaemon {
             reading: this.readingNow,
             unread: gameId => {
                 this.endLiveSession(gameId);
-                this.unreadListener?.(gameId);
+                for (const told of this.unreadListeners) told(gameId);
             },
+            changed: () => this.answersListeners.forEach(told => told()),
         });
         this.policy = accessPolicy(os.hostname(), opts.extraHosts, () => this.network.httpsName);
         this.store = new PlayerStore(opts.configDir);
@@ -327,12 +335,6 @@ export class GameSlateDaemon {
             connect: this.connect,
             buildQuestion: this.buildQuestion,
         };
-    }
-
-    /** Whether the Windows emulator reader or RetroArch's may read a game: never, whatever was
-     * answered, until they ask the first-time question too (SETTINGS-120). */
-    readerMayRead(_gameId: string): boolean {
-        return emulatorReadersAsk();
     }
 
     /** Ingests a state sample read with the daemon's own loaded plugins. */
