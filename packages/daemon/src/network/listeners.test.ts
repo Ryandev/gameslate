@@ -121,7 +121,7 @@ describe('a port another program holds (LINUXINSTALL-38)', () => {
         expect(failure).toBeInstanceOf(PortTakenError);
         expect(failure instanceof PortTakenError && failure.port).toBe(port);
         expect(failure instanceof Error && failure.message).toBe(
-            `Another program is using port ${port}.`,
+            `Another program is using port ${port}`,
         );
     });
 });

@@ -79,7 +79,7 @@ export function routeByFirstByte(
 /** Another program holds the port (LINUXINSTALL-38): the message is the whole line a player reads. */
 export class PortTakenError extends Error {
     constructor(readonly port: number) {
-        super(`Another program is using port ${port}.`);
+        super(`Another program is using port ${port}`);
         this.name = 'PortTakenError';
     }
 }

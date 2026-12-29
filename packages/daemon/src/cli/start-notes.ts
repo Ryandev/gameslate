@@ -26,7 +26,7 @@ export async function startOrStop(
     } catch (error) {
         if (!(error instanceof PortTakenError)) throw error;
         /* Reported: the line below is what the player reads, and the exit code is the service's */
-        console.error(error.message);
+        console.error(`${error.message}.`);
         exit(PORT_TAKEN_EXIT);
     }
 }
