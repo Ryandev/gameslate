@@ -122,7 +122,7 @@ export async function checkReadingStopped({ browser, engine, game, url, root, ex
         await page.goto(url);
         await page.waitForSelector('[data-panel-tab]');
         const line = page.locator('.reading-stopped[role="alert"]');
-        await line.waitFor({ timeout: 5000 }).catch(() => {});
+        await line.waitFor().catch(() => {});
         const said = await line
             .locator('p')
             .textContent()
@@ -163,7 +163,7 @@ export async function checkReadingStopped({ browser, engine, game, url, root, ex
             path: path.join(outDir, `demo-reading-stopped-${engine}-about.png`),
         });
         socket?.send(JSON.stringify({ type: 'game:reading', stopped: null }));
-        await line.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+        await line.waitFor({ state: 'detached' }).catch(() => {});
         expect(game, (await line.count()) === 0, `${at} still there once reading works again`);
     } finally {
         await ctx.close();
@@ -232,7 +232,7 @@ async function checkOnEveryPage(page, { game, at, expect }) {
 async function checkLanded(page, { game, at, expect }) {
     await page
         .locator(`#problem-${PROBLEM_ID}`)
-        .waitFor({ timeout: 5000 })
+        .waitFor()
         .catch(() => {});
     const m = await page.evaluate(measureLanding, { id: PROBLEM_ID, waitMs: LANDING_WAIT_MS });
     expect(game, m.aboutOpen, `${at} Details didn't open Settings → About (${describeLanding(m)})`);

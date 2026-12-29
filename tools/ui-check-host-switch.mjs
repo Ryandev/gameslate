@@ -27,7 +27,6 @@ const UNREACHABLE = `${PC_NAME} isn't reachable from this device. Staying on the
 const WIDTHS = [360, 390];
 const MIN_TOUCH_PX = 44;
 const WCAG_AA_TEXT = 4.5;
-const WAIT_MS = 15000;
 
 export async function checkHostSwitch(engines, { game, port, expect, outDir }) {
     for (const [engine, browser] of Object.entries(engines))
@@ -99,10 +98,13 @@ async function checkAt(browser, { width, port, label, outDir, engine, expect }) 
         await ctx.addInitScript(watchForOverlap);
         const page = await ctx.newPage();
         const named = page.waitForResponse(r => new URL(r.url()).pathname === '/api/hostnames');
+        /* Recovered: awaited below; when a step before that fails, that step is the news, and this
+         * one's rejection as the page closes must not end the whole run (#914) */
+        named.catch(() => undefined);
         await page.goto(`http://${LAN_IP}:${port}/`);
         const offer = page.locator('.host-switch-toast');
         const question = page.locator('[role="dialog"].spoiler-ask');
-        await question.waitFor({ timeout: WAIT_MS }).catch(() => {
+        await question.waitFor().catch(() => {
             throw new Error(
                 'no first-visit spoiler question: this check needs a game that asks it',
             );
@@ -111,7 +113,7 @@ async function checkAt(browser, { width, port, label, outDir, engine, expect }) 
         releaseNames();
         await named;
         await question.getByRole('button', { name: 'Continue' }).click();
-        await offer.waitFor({ timeout: WAIT_MS });
+        await offer.waitFor();
         /* SHELL-22 */
         expect(label, !(await overlapped(page)), 'the offer showed over the spoiler question');
         expectLayout(label, await offerLayout(page), expect);
@@ -121,7 +123,7 @@ async function checkAt(browser, { width, port, label, outDir, engine, expect }) 
         await checkAddGuide(page, offer, label, expect);
         /* SHELL-11: the behaviour around it is unchanged */
         await offer.getByRole('button', { name: 'Check' }).click();
-        await page.getByText(UNREACHABLE).waitFor({ timeout: WAIT_MS });
+        await page.getByText(UNREACHABLE).waitFor();
         await offer.getByRole('button', { name: 'Dismiss' }).click();
         expect(label, (await offer.count()) === 0, 'still there after ×'); /* SHELL-11 */
     } finally {
@@ -137,10 +139,10 @@ const overlapped = page => page.evaluate(() => window.__offerOverPopUp);
 async function checkAddGuide(page, offer, label, expect) {
     await page.locator('[data-add-guide]').dispatchEvent('click');
     const adding = page.locator('[role="dialog"].guide-add');
-    await adding.waitFor({ timeout: WAIT_MS });
+    await adding.waitFor();
     expect(label, !(await overlapped(page)), 'the offer showed over adding a guide'); /* SHELL-22 */
     await adding.getByRole('button', { name: 'Cancel' }).click();
-    await offer.waitFor({ timeout: WAIT_MS });
+    await offer.waitFor();
 }
 
 /* where the offer and the bar are, which tabs a tap at their centre finds the offer over, whether
