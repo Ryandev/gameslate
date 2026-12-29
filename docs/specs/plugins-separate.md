@@ -294,6 +294,17 @@ that fails a check is used, and a failed list never lowers what the core's own i
 - **PLUGINS-43** A rejected zip is written to an installed plugin's record only when the record came
   from the same URL as the zip, whether or not a manifest was published for it. Held by
   `install-settle-late.test.ts`.
+- **PLUGINS-44** A plugin from the core's own list counts as the same source for every version of
+  it, though each version has a URL of its own: a rejected update is written at its record (the zip's
+  hash and the fixed words, saying the working version is in use), as it is for one added by link.
+  Held by `install-settle-folder.test.ts`.
+- **PLUGINS-45** A folder in `plugins/<id>` with no record is never deleted by a refused update: the
+  mark names the version its own `manifest.json` says, so it is put back whether the check refused
+  or stopped the process. A folder whose manifest can't be read is not replaced: the update is
+  refused before anything changes. Held by `install-settle-folder.test.ts`.
+- **PLUGINS-46** A version that stopped the process is recorded as failed whether or not there was
+  a working version in the mark (a folder that was gone, PLUGINS-42), so it isn't installed again
+  after every restart. Held by `install-settle-folder.test.ts`.
 
 ### The signed plugin list: any one plugin updates alone
 

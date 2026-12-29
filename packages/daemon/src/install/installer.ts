@@ -348,7 +348,7 @@ export class PluginInstaller {
             const charged = chargeRejection(e, {
                 sha256: sha256Of(zip),
                 published,
-                url: source.url,
+                source,
                 find: id => this.find(id),
             });
             if (charged.save) this.save(charged.save.id, charged.save.entry);

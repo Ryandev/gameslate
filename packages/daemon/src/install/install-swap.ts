@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import createDebug from 'debug';
-import type { PluginManifest } from '@gameslate/sdk';
+import { guard, type PluginManifest } from '@gameslate/sdk';
+import { readPluginManifest } from '@gameslate/sdk/host';
 import { RejectedVersion } from './install-rejected.js';
 import { settleInstall } from './install-recovery.js';
 import type { InstallState } from './install-state.js';
@@ -32,6 +33,19 @@ function checkPc(deps: SwapDeps, manifest: PluginManifest): void {
         log("%s %s can't be taken here: %s", id, version, pc);
         throw new RejectedVersion({ kind: 'checks', version, detail: pc, id, ofBytes: false });
     }
+}
+
+/* the version in use: the record's while its folder is there; the folder's own manifest when there
+ * is no record (PLUGINS-45), so a refused check puts it back and doesn't delete it; none when the
+ * folder is gone (PLUGINS-42). A folder whose manifest can't be read is refused, never replaced:
+ * nothing would say which version to put back. */
+function workingVersion(root: string, id: string, recorded: string | null): string | null {
+    const dir = currentDir(root, id);
+    if (!fs.existsSync(dir)) return null;
+    if (recorded !== null) return recorded;
+    const read = readPluginManifest(dir);
+    guard('manifest' in read, () => `${id} has a folder that can't be read, so it isn't replaced`);
+    return read.manifest.version;
 }
 
 /* the loader's checks on the staged folder, which run the plugin's code: after the mark, for a
@@ -97,7 +111,7 @@ export async function swapAndLoad(
     checkPc(deps, manifest);
     /* a recorded version with no folder isn't a working version: a failure then leaves nothing
      * of the new one, rather than the new one beside a record of an older one (PLUGINS-42) */
-    const working = fs.existsSync(currentDir(deps.root, id)) ? job.working : null;
+    const working = workingVersion(deps.root, id, job.working);
     dropWorkingCopy(deps.root, id);
     try {
         /* the mark first, before any of the plugin's code runs: a crash while it is checked or
