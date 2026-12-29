@@ -29,20 +29,24 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   `tests/steam-entry-shortcut.test.ts`._
 - _STEAMENTRY-02 (not built: #1025, step 3) The entry opens **the app on the PC's own origin at
   Settings** (`http://localhost:<the unit's port>/#settings`), **full screen with no address bar,
-  tabs or buttons of the browser**, with the focus on the first button of the page. The way to
-  try, proposed to the lead to run headless on the PC (GNOME Web 48.3, which lists both options;
-  neither is tried yet): `epiphany --application-mode --profile="$HOME/.local/share/gameslate/steam-entry"
-  "http://localhost:$port/#settings"`. The **own profile** keeps GNOME Web's own settings
-  (`ask-for-default` off, as `gs-reset-pairing` sets it today) so its first-run questions are not
-  asked each time, and leaves the player's own browser untouched. **If the bar cannot be
-  hidden this way, this spec says so and claims nothing about it**; the entry then keeps today's
-  `--private-instance` and the criterion stays unbuilt. Its links go nowhere outside the page:
-  a link to another site (the licence links in About, say) opens no window, tab or other
-  program; and **Steam's Exit Game still closes it.** The entry opens the page only when the
+  tabs or buttons of the browser**, with the focus on the first button of the page. **The browser:** the lead's headless run on the gaming PC (2026-12-29)
+  found that GNOME Web's application mode closes at once there (ChimeraOS has no DynamicLauncher
+  portal), and that WebKitGTK's own viewer, `/usr/lib/webkitgtk-6.0/MiniBrowser --full-screen
+  "http://localhost:$port/#settings"`, fills a 1280 x 720 gamescope screen with the app at Settings
+  and no address bar, tabs or buttons, with no default-browser question. The entry names
+  **MiniBrowser first, checked for at each start** (a package may leave it out), and falls back to
+  GNOME Web with its bar, **said in words, never claimed bar-free**: `--private-instance` with its
+  own settings (`ask-for-default` off, as `gs-reset-pairing` sets it today) so its first-run
+  question is not asked, the player's own browser untouched. **Not seen yet, so nothing is claimed:**
+  a gamepad reaching the page in MiniBrowser, what a link out of the app does there, whether its
+  storage lasts between starts (if not, the PC comes back as a new browser each time, which
+  STEAMENTRY-11 must allow for), and Steam's Exit Game; the lead runs all four once step 1 has a
+  build. Its links go nowhere outside the page: a link to another site (the licence links in About,
+  say) opens no window, tab or other program; and **Steam's Exit Game still closes it.** The entry opens the page only when the
   port's listener is GameSlate's own service, and when it cannot (stopped, another program's
   port, no port named) it says why in a page of its own words on the TV and how to close it, as
   PAIRING-19's shortcut does. Held by: the script test of the command it runs (a stand-in
-  browser records its arguments: application mode, the profile, the address) and of the three
+  browser records its arguments: full screen, the address; and the fallback's) and of the three
   refusals, and the lead's headless run on the PC (the bar gone, a link opening nothing, Exit
   Game closing it), which is what the claim waits on._
 
@@ -119,11 +123,11 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   until seen._
 - _STEAMENTRY-08 (not built: #1025, step 3) **SteamOS.** Game mode has no browser, and the Deck's
   desktop has no GNOME Web by default, so the entry has nothing to open the app in. The install
-  **does not offer the entry** on SteamOS unless GNOME Web is installed (`epiphany` on the
-  path), and says so plainly: "This PC has no GNOME Web, so GameSlate can't be opened from
-  Steam here." Which browser the entry could use on a Deck instead (a Flatpak, the one the
+  **does not offer the entry** on SteamOS unless MiniBrowser or GNOME Web is installed (`MiniBrowser`
+  or `epiphany` on the path), and says so plainly: "This PC has no browser GameSlate can use, so
+  it can't be opened from Steam here." Which browser the entry could use on a Deck instead (a Flatpak, the one the
   player already has) is for #193 to find on a Deck; nothing is claimed about it. Held by: a
-  script test of the three answers (GNOME Web present: offered; absent: the sentence and nothing
+  script test of the three answers (either browser present: offered; absent: the sentence and nothing
   written; SteamOS with it: as ChimeraOS)._
 - _STEAMENTRY-09 (not built: #1025) **Windows has the tray** (TRAY-13 and the tray's other
   items) and is not in this ticket: no entry is added for it. Held by: no test (a statement of
@@ -211,5 +215,5 @@ PC reaches loopback, and loopback is the PC (PAIRING-10).
 2. **How the page knows it may offer Restart:** pick: the row shows on the PC's own page on a
    non-Windows PC (`pcOs` of `GET /api/network`, which the page already reads), and a PC not under
    the unit answers the refusal in the popup, so no new field is added.
-3. **The bar:** whether GNOME Web's application mode hides everything on gamescope is unknown;
-   the lead's headless run decides, and STEAMENTRY-02 claims nothing until it does.
+3. **The bar:** settled by the lead's headless run (MiniBrowser, full screen); the four things not
+   seen yet are listed in STEAMENTRY-02 and claimed by nothing.
