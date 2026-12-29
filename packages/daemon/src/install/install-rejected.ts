@@ -50,10 +50,10 @@ export function rejectionText(
 }
 
 /**
- * Where a rejected zip is written down (PLUGINS-36): at the plugin its published manifest names,
- * with that manifest's version; with no published manifest (a zip added by its own URL), only at a
- * record that came from that same URL, never another plugin's, whatever id the zip says. The
- * zip's hash is kept only for a fault of its bytes (PLUGINS-38).
+ * Where a rejected zip is written down (PLUGINS-36, 43): at the plugin its published manifest
+ * names, with that manifest's version, or the id the zip says when there is none (a zip added by
+ * its own URL); in both cases only at a record that came from that same URL, never another
+ * plugin's. The zip's hash is kept only for a fault of its bytes (PLUGINS-38).
  */
 export function chargeRejection(
     e: RejectedVersion,
@@ -66,7 +66,8 @@ export function chargeRejection(
 ): { error: RejectedVersion; save: { id: string; entry: InstalledPlugin } | null } {
     const id = from.published?.id ?? e.rejection.id;
     const entry = id === null ? undefined : from.find(id);
-    const own = entry !== undefined && (from.published !== null || entry.url === from.url);
+    /* the same URL, with a published manifest or without: another URL's manifest may claim any id */
+    const own = entry !== undefined && entry.url === from.url;
     const rejection = {
         ...e.rejection,
         id,

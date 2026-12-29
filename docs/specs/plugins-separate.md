@@ -274,7 +274,26 @@ that fails a check is used, and a failed list never lowers what the core's own i
   that can't take the contract, a missing game folder). Held by `install-settle.test.ts`.
 - **PLUGINS-39** A version that stopped the process while loading is not installed again a minute
   after it is put back: the mark holds its zip's hash, and the start that settles it records that
-  hash and the fixed words (`it didn't load`). Held by `install-settle.test.ts`.
+  hash and the fixed words (`it didn't load`). Held by `install-settle-recovery.test.ts`. A disk
+  that fills during an update leaves the mark too, and the next start then blames that zip: accepted
+  (the player's Update still works, and a note in the mark that the load had begun would not tell a
+  full disk from a crash), decided by the lead on #996.
+- **PLUGINS-40** The mark is written before the plugin's code is run to check it, not after: a
+  version whose check stops the process is settled by the next start like one that stopped it while
+  loading, its zip recorded and not installed again by itself. What this PC can't take
+  (`pcProblem`) runs no plugin code and is still checked before the mark. Held by
+  `install-settle-late.test.ts`, with a check that never returns.
+- **PLUGINS-41** A mark an operation finds that came from an earlier run (the start couldn't settle
+  it, a folder being in use) is settled with its zip recorded, as the start would have. A mark this
+  run wrote itself is not settled that way: the installer records its own failures. Held by
+  `install-settle-late.test.ts` and, for the retry, `install-settle-recovery.test.ts`.
+- **PLUGINS-42** An update to a plugin whose recorded version has no folder is installed as a first
+  install: the mark says there was no working version, so one that doesn't load is removed, not
+  left in `plugins/` beside a record of a version that isn't there. Held by
+  `install-settle-late.test.ts`.
+- **PLUGINS-43** A rejected zip is written to an installed plugin's record only when the record came
+  from the same URL as the zip, whether or not a manifest was published for it. Held by
+  `install-settle-late.test.ts`.
 
 ### The signed plugin list: any one plugin updates alone
 

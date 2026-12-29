@@ -1,9 +1,10 @@
+import fs from 'node:fs';
 import createDebug from 'debug';
 import type { PluginManifest } from '@gameslate/sdk';
 import { RejectedVersion } from './install-rejected.js';
 import { settleInstall } from './install-recovery.js';
 import type { InstallState } from './install-state.js';
-import { dropWorkingCopy, loadedFrom, swapIn } from './install-files.js';
+import { currentDir, dropWorkingCopy, loadedFrom, swapIn } from './install-files.js';
 
 const log = createDebug('gameslate:install');
 
@@ -23,14 +24,20 @@ export interface SwapDeps {
     resync: () => void;
 }
 
-/* the checks on the staged folder, before anything moves */
-function checkStaged(deps: SwapDeps, staged: string, manifest: PluginManifest): void {
+/* what this PC can't take, whatever the zip: no plugin code runs, so no mark is needed yet */
+function checkPc(deps: SwapDeps, manifest: PluginManifest): void {
     const { id, version } = manifest;
     const pc = deps.pcProblem(manifest);
     if (pc) {
         log("%s %s can't be taken here: %s", id, version, pc);
         throw new RejectedVersion({ kind: 'checks', version, detail: pc, id, ofBytes: false });
     }
+}
+
+/* the loader's checks on the staged folder, which run the plugin's code: after the mark, for a
+ * plugin that stops the process there is settled by the next start (PLUGINS-40) */
+function checkStaged(deps: SwapDeps, staged: string, manifest: PluginManifest): void {
+    const { id, version } = manifest;
     let problem: string | null;
     try {
         problem = deps.inspect(staged, manifest);
@@ -69,9 +76,9 @@ async function settleAfterFailure(deps: SwapDeps): Promise<void> {
 }
 
 /**
- * Makes the staged folder the version in use and loads it (PLUGINS-09, 30 to 32). In order: the
- * checks; the stale working copy goes (no mark yet, so it is stale); the mark; the swap; the
- * reload; `commit`, which writes the record and the end of the mark in one write; and only then
+ * Makes the staged folder the version in use and loads it (PLUGINS-09, 30 to 32, 40). In order: what
+ * this PC can take; the stale working copy goes (no mark yet, so it is stale); the mark; the
+ * plugin's checks; the swap; the reload; `commit`, which writes the record and the end of the mark in one write; and only then
  * the working copy is deleted. A failure from the mark on is settled before it is thrown.
  */
 export async function swapAndLoad(
@@ -85,13 +92,18 @@ export async function swapAndLoad(
         commit: () => void;
     },
 ): Promise<void> {
-    const { manifest, working } = job;
+    const { manifest } = job;
     const { id, version } = manifest;
-    checkStaged(deps, job.staged, manifest);
+    checkPc(deps, manifest);
+    /* a recorded version with no folder isn't a working version: a failure then leaves nothing
+     * of the new one, rather than the new one beside a record of an older one (PLUGINS-42) */
+    const working = fs.existsSync(currentDir(deps.root, id)) ? job.working : null;
     dropWorkingCopy(deps.root, id);
     try {
-        /* the mark first: a crash while the new one loads leaves it for the next start */
+        /* the mark first, before any of the plugin's code runs: a crash while it is checked or
+         * while the new one loads leaves it for the next start (PLUGINS-40) */
         deps.write({ ...job.before, loading: { id, working, next: version, sha256: job.sha256 } });
+        checkStaged(deps, job.staged, manifest);
         /* whether a working copy was kept isn't needed: settling finds it by its folder */
         void swapIn(deps.root, job.staged, id, { keep: working !== null });
         try {
