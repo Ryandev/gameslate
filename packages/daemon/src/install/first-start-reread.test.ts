@@ -8,7 +8,7 @@ import { NOTHING_INSTALLED, STATE_FILE, type InstallState } from './install-stat
 
 /*
  * A choice recorded by a build that held plugins (so `wanted` was left empty), read by a build
- * that holds none (PLUGINS-86, 67): what the choice names and nothing has is wanted again.
+ * that holds none (PLUGINS-91, 67): what the choice names and nothing has is wanted again.
  */
 
 const recorded = (over: Partial<InstallState>) =>
@@ -21,8 +21,8 @@ const recorded = (over: Partial<InstallState>) =>
         }),
     );
 
-describe('PLUGINS-86: a recorded choice whose plugins are not here', () => {
-    it('PLUGINS-86: names ids, no plugin installed, nothing hidden or removed: both are fetched, and no new file is needed', async () => {
+describe('PLUGINS-91: a recorded choice whose plugins are not here', () => {
+    it('PLUGINS-91: names ids, no plugin installed, nothing hidden or removed: both are fetched, and no new file is needed', async () => {
         const { requests, make } = firstStartRig([pinFor('demo'), pinFor('other')]);
         recorded({});
         expect(fs.existsSync(wantedFile())).toBe(false);
@@ -34,7 +34,7 @@ describe('PLUGINS-86: a recorded choice whose plugins are not here', () => {
         expect(Object.keys(savedState().plugins).sort()).toEqual(['demo', 'other']);
     });
 
-    it('PLUGINS-86, 67: a hidden id, an id the player removed and an id the index no longer holds are not fetched', async () => {
+    it('PLUGINS-91, 67: a hidden id, an id the player removed and an id the index no longer holds are not fetched', async () => {
         const { requests, make } = firstStartRig([pinFor('demo'), pinFor('other')]);
         recorded({
             chosen: { installId: 'one', ids: ['demo', 'other', 'gone'] },
@@ -46,7 +46,7 @@ describe('PLUGINS-86: a recorded choice whose plugins are not here', () => {
         expect(savedState().wanted).toEqual({});
     });
 
-    it('PLUGINS-86, 67: a plugin the player removes after the fetch is not fetched again at the next start', async () => {
+    it('PLUGINS-91, 67: a plugin the player removes after the fetch is not fetched again at the next start', async () => {
         const { requests, make } = firstStartRig([pinFor('demo'), pinFor('other')]);
         recorded({});
         const installer = make();
@@ -59,7 +59,7 @@ describe('PLUGINS-86: a recorded choice whose plugins are not here', () => {
         expect(savedState().removed).toEqual(['demo']);
     });
 
-    it('PLUGINS-86: a plugin that is here is not fetched again', async () => {
+    it('PLUGINS-91: a plugin that is here is not fetched again', async () => {
         const pin = pinFor('demo');
         const { requests, make } = firstStartRig([pin, pinFor('other')]);
         await make().installKnown('demo', pin.entry.sha256);

@@ -55,7 +55,7 @@ export function adoptChoice(host: WantedHost, file: string): string | null {
         if (next !== host.state()) host.write(next);
     }
     if (read.kind !== 'unreadable') {
-        /* a build with no plugins reads a choice that a build with them left empty (PLUGINS-86) */
+        /* a build with no plugins reads a choice that a build with them left empty (PLUGINS-91) */
         const again = withChosenMissing(host.state(), host.index, id => host.isHere(id));
         if (again !== host.state()) host.write(again);
     }

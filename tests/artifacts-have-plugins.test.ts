@@ -5,7 +5,7 @@ import { RELEASE_FILES } from '../tools/package-release.mjs';
 import { TESTER_FILES } from '../tools/package-windows-tester.mjs';
 
 /*
- * PLUGINS-88: an artifact we package holds no plugin, so each has a writer of the
+ * PLUGINS-93: an artifact we package holds no plugin, so each has a writer of the
  * choice file `plugins-wanted.json` or a new install has no plugins and fetches none. A new
  * `tools/package-*.mjs` that is not in the table fails, so a new artifact says how it gets them.
  */
@@ -49,8 +49,8 @@ const ARTIFACTS: Array<{
 const holdsPlugins = (files: ReadonlyArray<readonly [string, string]>) =>
     files.some(([from, to]) => /(^|\/)plugins(\/|$)/.test(from) || /(^|\/)plugins(\/|$)/.test(to));
 
-describe('PLUGINS-88: every artifact holds plugins or has a writer of the choice', () => {
-    it('PLUGINS-88: every packer in tools/ is in the table', () => {
+describe('PLUGINS-93: every artifact holds plugins or has a writer of the choice', () => {
+    it('PLUGINS-93: every packer in tools/ is in the table', () => {
         const packers = fs
             .readdirSync(path.join(repoRoot, 'tools'))
             .filter(f => /^package-.*\.mjs$/.test(f))
@@ -58,7 +58,7 @@ describe('PLUGINS-88: every artifact holds plugins or has a writer of the choice
         expect(ARTIFACTS.map(a => a.packer).sort()).toEqual(packers);
     });
 
-    it.each(ARTIFACTS)('PLUGINS-88: $name holds no plugin, so something writes the choice', a => {
+    it.each(ARTIFACTS)('PLUGINS-93: $name holds no plugin, so something writes the choice', a => {
         expect(holdsPlugins(a.files)).toBe(false);
         expect([a.writer.file, ...(a.writer.also ?? [])].map(read).join('\n')).toMatch(
             a.writer.says,

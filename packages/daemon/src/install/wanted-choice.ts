@@ -39,7 +39,7 @@ export function withChoice(
     return { ...state, chosen: choice, wanted, removed: [] };
 }
 
-/** The state with each id of the recorded choice that is not here wanted again (PLUGINS-86): a
+/** The state with each id of the recorded choice that is not here wanted again (PLUGINS-91): a
  * choice read by a build that held plugins left them out of `wanted`, and a later build without
  * them has nothing to show for it. Not an id the player removed or hid, one already wanted, or
  * one the index no longer holds (PLUGINS-67). */
@@ -71,7 +71,7 @@ export function withChosenMissing(
     return added ? { ...state, wanted } : state;
 }
 
-/** The state with `id` noted as removed by the player, or as no longer removed (PLUGINS-86). */
+/** The state with `id` noted as removed by the player, or as no longer removed (PLUGINS-91). */
 export function withRemoved(state: InstallState, id: string, removed: boolean): InstallState {
     const others = state.removed.filter(r => r !== id);
     if (!removed && others.length === state.removed.length) return state;

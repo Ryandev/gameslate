@@ -7,7 +7,10 @@ import { STATE_FILE } from './install-state.js';
 
 /*
  * A plugin kept by an update of a Linux install (PLUGINS-72) is a bare folder in
- * `<dataDir>/plugins` with no install record. The core's newer pin is offered over it (PLUGINS-87).
+ * `<dataDir>/plugins` with no install record. The core's newer pin is offered over it (NOT BUILT, italic in the spec:
+ * these tests hold the harness's layout only, where the folder is under `installed/plugins`. A real Linux
+ * update keeps them in `<dataDir>/plugins`, which the offer does not look in, so nothing here claims it works
+ * on a real install; it is italic in the spec until it does).
  */
 
 /* a bare folder: installed once, then its record forgotten, as an older install left it */
@@ -19,8 +22,8 @@ async function keptCopy(version: string) {
     fs.rmSync(path.join(root, STATE_FILE));
 }
 
-describe('PLUGINS-87: a kept plugin older than the pin', () => {
-    it('PLUGINS-87: the newer pin is offered over a copy with no install record, and installs over it', async () => {
+describe('The kept-plugin offer, on the test harness layout only (not built on a real install): a kept plugin older than the pin', () => {
+    it('harness layout: the newer pin is offered over a copy with no install record, and installs over it', async () => {
         await keptCopy('0.9.0');
         const pin = pinFor('demo', { version: '1.0.0' });
         const s = setup({ known: [pin.entry] });
@@ -36,7 +39,7 @@ describe('PLUGINS-87: a kept plugin older than the pin', () => {
         expect(installer.info('demo', dir)?.index).toBeNull();
     });
 
-    it('PLUGINS-87: a kept copy as new as the pin gets no offer, and Install still says it is installed', async () => {
+    it('harness layout: a kept copy as new as the pin gets no offer, and Install still says it is installed', async () => {
         await keptCopy('1.0.0');
         const pin = pinFor('demo', { version: '1.0.0' });
         const s = setup({ known: [pin.entry] });
@@ -47,7 +50,7 @@ describe('PLUGINS-87: a kept plugin older than the pin', () => {
         );
     });
 
-    it('PLUGINS-87: Remove deletes a kept copy', async () => {
+    it('harness layout: Remove deletes a kept copy', async () => {
         await keptCopy('0.9.0');
         const pin = pinFor('demo', { version: '1.0.0' });
         const s = setup({ known: [pin.entry] });
@@ -56,7 +59,7 @@ describe('PLUGINS-87: a kept plugin older than the pin', () => {
         expect(fs.existsSync(path.join(root, 'plugins', 'demo'))).toBe(false);
     });
 
-    it('PLUGINS-87: a plugin loaded from another folder (a preset) gets no offer from here', () => {
+    it('harness layout: a plugin loaded from another folder (a preset) gets no offer from here', () => {
         const pin = pinFor('demo', { version: '1.0.0' });
         const s = setup({
             known: [pin.entry],

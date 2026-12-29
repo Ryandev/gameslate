@@ -96,7 +96,7 @@ export const InstallStateSchema = z.object({
     chosen: ChoiceSchema.nullable().default(null),
     /** each chosen id still to install */
     wanted: z.record(PluginIdSchema, WantedEntrySchema).default({}),
-    /** chosen ids the player removed: not wanted again until a new choice (PLUGINS-86) */
+    /** chosen ids the player removed: not wanted again until a new choice (PLUGINS-91) */
     removed: z.array(PluginIdSchema).default([]),
 });
 export type InstallState = z.infer<typeof InstallStateSchema>;

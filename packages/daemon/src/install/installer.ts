@@ -140,7 +140,7 @@ export class PluginInstaller {
             ?.manifest;
     }
 
-    /* a kept copy: nothing to update from, the core's newer pin over it (PLUGINS-87) */
+    /* a kept copy: nothing to update from, the core's newer pin over it (PLUGINS-92) */
     private keptInfo(id: string, dir: string): InstalledInfo | null {
         const manifest = this.opts
             .loaded()

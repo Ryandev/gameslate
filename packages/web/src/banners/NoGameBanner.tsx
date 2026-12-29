@@ -89,7 +89,7 @@ function WaitingLine(props: { reading: string | null; live: boolean }) {
     return <p>Waiting for {props.reading}…</p>;
 }
 
-/** The line when no game streams: no plugin is installed (PLUGINS-89), or the next steps (SHELL-25). */
+/** The line when no game streams: no plugin is installed (PLUGINS-94), or the next steps (SHELL-25). */
 function NoGameLine(props: {
     found: boolean;
     noPlugins: boolean;
@@ -146,7 +146,7 @@ export function NoGameBanner({
     asked?: boolean;
     /** the game the PC allowed and is reading, whose first data has not come (FIRSTRUN-22) */
     reading?: string | null;
-    /** the PC holds no plugin, so no game can be read (PLUGINS-89) */
+    /** the PC holds no plugin, so no game can be read (PLUGINS-94) */
     noPlugins?: boolean;
     /** opens Settings at Plugins */
     onOpenPlugins?: () => void;

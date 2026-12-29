@@ -6,14 +6,14 @@ import { NoGameBanner } from './NoGameBanner.js';
 import { ShellBanners } from './ShellBanners.js';
 
 /*
- * PLUGINS-89: with no plugin installed the page says so, with the way to Settings → Plugins, where
+ * PLUGINS-94: with no plugin installed the page says so, with the way to Settings → Plugins, where
  * it would say "No game streaming".
  */
 
 const NO_PLUGINS = 'No game plugins are installed. Add them in Settings → Plugins.';
 
-describe('PLUGINS-89: the no-game line when no plugin is installed', () => {
-    it('PLUGINS-89: says no plugins are installed, and its button opens Settings → Plugins', () => {
+describe('PLUGINS-94: the no-game line when no plugin is installed', () => {
+    it('PLUGINS-94: says no plugins are installed, and its button opens Settings → Plugins', () => {
         const open = vi.fn();
         const r = render(
             <NoGameBanner
@@ -32,7 +32,7 @@ describe('PLUGINS-89: the no-game line when no plugin is installed', () => {
         expect(open).toHaveBeenCalledTimes(1);
     });
 
-    it('PLUGINS-89: with a plugin installed the line is the usual one', () => {
+    it('PLUGINS-94: with a plugin installed the line is the usual one', () => {
         const r = render(
             <NoGameBanner
                 stream="not-streaming"
@@ -98,8 +98,8 @@ function shellWith(plugins: unknown[]) {
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe('PLUGINS-89: the shell asks the PC what it holds', () => {
-    it('PLUGINS-89: an empty plugin list from the PC says no plugins, and the button opens the Plugins page', async () => {
+describe('PLUGINS-94: the shell asks the PC what it holds', () => {
+    it('PLUGINS-94: an empty plugin list from the PC says no plugins, and the button opens the Plugins page', async () => {
         const { r, openSettings } = shellWith([]);
         await act(async () => {
             await new Promise(resolve => setTimeout(resolve, 20));
@@ -109,7 +109,7 @@ describe('PLUGINS-89: the shell asks the PC what it holds', () => {
         expect(openSettings).toHaveBeenCalledWith('plugins');
     });
 
-    it('PLUGINS-89: before the list has come the page claims nothing about plugins', () => {
+    it('PLUGINS-94: before the list has come the page claims nothing about plugins', () => {
         const { r } = shellWith([]);
         expect(r.text()).not.toContain('plugins are installed');
     });
