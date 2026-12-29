@@ -35,6 +35,9 @@ interface FileJob {
     /** page addresses (decimal) the worker treats as refused by the kernel: for tests, as a
      * plain file has no page it won't read */
     unreadablePages?: string[];
+    /** the process's list of mappings (`/proc/<pid>/maps`), when a region that is gone from it by
+     * the time it's read is to be left out of the search rather than fail it */
+    mapsPath?: string;
 }
 
 /** A search through a process's own reads (`ProcessMemory`), for one with no memory file. */
@@ -67,7 +70,7 @@ const { parentPort, workerData } = require('node:worker_threads');
 const fs = require('node:fs');
 const CHUNK = 16 * 1024 * 1024;
 const PAGE = 4096;
-const { memPath, regions, needle, maxHits, unreadablePages } = workerData;
+const { memPath, regions, needle, maxHits, unreadablePages, mapsPath } = workerData;
 const pattern = Buffer.from(needle);
 const buf = Buffer.allocUnsafe(CHUNK + pattern.length);
 const fd = fs.openSync(memPath, 'r');
@@ -98,6 +101,15 @@ function unreadableOffsets(r, at, want) {
         bad.push(off);
     }
     return bad;
+}
+/* whether a region is no longer readable to its end: freed while the search ran, so it can't hold
+ * the game's RAM (the memory job's regionGone) */
+function regionGone(r) {
+    if (mapsPath === undefined) return false;
+    return !fs.readFileSync(mapsPath, 'utf8').split('\\n').some(line => {
+        const m = /^([0-9a-f]+)-([0-9a-f]+) r/.exec(line);
+        return m && BigInt('0x' + m[1]) <= BigInt(r.start) && BigInt('0x' + m[2]) >= BigInt(r.end);
+    });
 }
 function scan(r, at, from, to) {
     const view = buf.subarray(from, to);
@@ -134,7 +146,14 @@ try {
                 continue;
             }
             let from = 0;
-            for (const off of unreadableOffsets(r, at, want)) {
+            let bad;
+            try {
+                bad = unreadableOffsets(r, at, want);
+            } catch (e) {
+                if (regionGone(r)) break;
+                throw e;
+            }
+            for (const off of bad) {
                 scan(r, at, from, off);
                 from = off + PAGE;
             }
@@ -292,7 +311,7 @@ export function searchJob(
     memPath: string,
     regions: readonly MemoryRegion[],
     needle: Uint8Array,
-    options: { unreadablePages?: bigint[] } = {},
+    options: { unreadablePages?: bigint[]; mapsPath?: string } = {},
 ): FileJob {
     return {
         kind: 'file',
@@ -310,6 +329,7 @@ export function searchJob(
         ...(options.unreadablePages
             ? { unreadablePages: options.unreadablePages.map(String) }
             : {}),
+        ...(options.mapsPath === undefined ? {} : { mapsPath: options.mapsPath }),
     };
 }
 

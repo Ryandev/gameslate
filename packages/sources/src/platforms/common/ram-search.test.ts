@@ -125,9 +125,10 @@ async function runSearch(
     memPath: string,
     regions: MemoryRegion[],
     unreadablePages: bigint[],
+    mapsPath?: string,
 ): Promise<bigint[] | Error> {
     const searches = new MemorySearches();
-    const job = () => searchJob(memPath, regions, NEEDLE, { unreadablePages });
+    const job = () => searchJob(memPath, regions, NEEDLE, { unreadablePages, mapsPath });
     searches.hits('k', job);
     let outcome: bigint[] | Error | undefined;
     await vi.waitFor(() => {
@@ -156,6 +157,40 @@ async function runFileSearch(
 }
 
 const WHOLE = { start: 0n, end: BigInt(PAGE * 4) };
+
+describe('a region freed while the search runs', () => {
+    /* the needle in the first page, and in the third, past the region that is gone */
+    const regions = [
+        { start: 0n, end: BigInt(PAGE) },
+        { start: BigInt(PAGE), end: BigInt(PAGE * 2) },
+        { start: BigInt(PAGE * 2), end: BigInt(PAGE * 4) },
+    ];
+    const mapped = (...lines: string[]) => [...lines, ''].join('\n');
+    const search = async (maps: string | undefined) => {
+        const { memPath, cleanup } = pagedFile();
+        const mapsPath = `${memPath}.maps`;
+        if (maps !== undefined) fs.writeFileSync(mapsPath, maps);
+        try {
+            return await runSearch(memPath, regions, [BigInt(PAGE)], maps && mapsPath);
+        } finally {
+            cleanup();
+        }
+    };
+
+    it.each([
+        ['unmapped', mapped('0-1000 rw-p 0 00:00 0', '2000-4000 rw-p 0 00:00 0')],
+        ['no longer readable', mapped('0-1000 rw-p 0 00:00 0', '1000-2000 ---p 0 00:00 0')],
+    ])('is left out when asked for: %s', async (_, maps) => {
+        expect(await search(maps)).toEqual([8n, BigInt(PAGE * 2 + 8)]);
+    });
+
+    it.each([
+        ['still mapped', mapped('0-4000 rw-p 0 00:00 0')],
+        ['with no list of mappings to ask', undefined],
+    ])('fails the search otherwise: %s', async (_, maps) => {
+        expect(String(await search(maps))).toMatch(/could not read the emulator memory at 0x1000/);
+    });
+});
 
 describe('a search over a page the kernel will not read (WINMEM-14 to 16, #849)', () => {
     it('WINMEM-14: skips one unreadable page of a private anonymous region and finds the RAM on both sides', async () => {
