@@ -2,7 +2,7 @@
     "id": "gamecube",
     "name": "GameCube",
     "author": "Ryandev",
-    "version": "0.8.38",
+    "version": "0.9.0",
     "minSdk": "0.46.0",
     "sdkApi": 5,
     "credits": [
@@ -20,6 +20,11 @@
             "name": "CryZe/WindWakerSaves and gc-saves.com",
             "for": "Shared memory-card saves the addresses were checked against (not included)",
             "url": "https://github.com/CryZe/WindWakerSaves"
+        },
+        {
+            "name": "PrimeDecomp/prime, in the fork rzkowskii/prime",
+            "for": "The Metroid Prime decompilation (CC0-1.0): RAM addresses, struct layouts, file formats and item ids, read at commit 65e6a7b",
+            "url": "https://github.com/rzkowskii/prime/tree/65e6a7b669ba86e1c62ab8a36e37738f6945cd3e"
         },
         {
             "name": "RetroArch and its Dolphin core",
@@ -60,6 +65,37 @@
                     "sha1": "baef7b91023a42336cb1e16677a205986fe54e34"
                 }
             ]
+        },
+        {
+            "id": "metroid-prime",
+            "title": "Metroid Prime",
+            "aliases": [
+                "mp1"
+            ],
+            "inputs": [
+                {
+                    "label": "Metroid Prime (US disc, GM8E01, first revision) as a plain disc image: .iso or .gcm",
+                    "folders": [
+                        "~/.local/share/chimera/content/ngc",
+                        "~/Emulation/roms/gc",
+                        "~/ROMs/gc",
+                        "~/roms/gc",
+                        "~/Games/GameCube"
+                    ],
+                    "extensions": [
+                        ".iso",
+                        ".gcm"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "GM8E01.00",
+                    "name": "GM8E01 rev 0 (Metroid Prime US)",
+                    "kind": "image",
+                    "sha1": "ac20c744db18fdf0339f37945e880708fd317231"
+                }
+            ]
         }
     ],
     "testedWith": [
@@ -67,10 +103,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "4b948cde11cf3cec3c91abe0ff3d864b2b35be98583f41d3ad1d4fb685f4c8c5"
+        "sha256": "8081058fe214d4a07ce38405aadbc06194067a931d2ba10ee7468e7d43873c13"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "0b3d6868ff5f8c99d7fdf6bc0f3102a6600c142f0c6c901f95bf015d23a8f941"
+        "sha256": "0d44916f59a0f365423f369fe4e50a87bf598efe791bfbd9917c9a07bff53176"
     }
 }
