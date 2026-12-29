@@ -70,3 +70,5 @@ memory without checking its shape first. Walking a chain, count steps, not names
 - **Open the app early.** 440 passing tests missed the absent `registry/games/<id>/manifest.json` (no map at
   all), lines too thick for a phone, and pins that gave hidden places away
   (all from Hollow Knight, 2026-12-28 and 29; not released, and only its first room read in the game).
+- **A copied save puts the player beside almost anything:** Hollow Knight's dream gate, written into the copy, set
+  them down in the room to test. On a bench the first key only stands them up. Never the owner's save (2026-12-29).
