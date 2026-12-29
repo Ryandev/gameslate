@@ -220,6 +220,9 @@ commands (`netcmd.md`) still take a named disc.
   file or folder it couldn't read (that player has a disc, and is told why it isn't read). So do a
   disc the player named that isn't there (DISC-04) and "GameSlate is loading its plugins."
   _(the lead, 2026-12-28, #870)_
+- **DISC-22** Two discs that both belong to blocked games are not "more than one game disc, keep
+  one": neither would be read, so one of them is given and the reader says why it isn't read
+  (SETTINGS-75). "More than one" is said only of discs of games that may be read. _(#1039)_
 
 ## Security design (`.claude/rules/security-design.md`)
 

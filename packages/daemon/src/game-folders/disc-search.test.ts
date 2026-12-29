@@ -16,6 +16,7 @@ import { gameFolderRoots, type PcGameFolders } from './game-folders.js';
 
 const BUILD = 'SLUS-00001.11111111';
 const OTHER = 'SLUS-00002.22222222';
+const THIRD = 'SLUS-00003.33333333';
 
 type Game = PluginManifest['games'][number];
 
@@ -111,6 +112,21 @@ describe('the disc search', () => {
             blockedDisc();
             const look = search().s.look(games, allowed, blocked);
             expect(look).toMatchObject({ kind: 'found', disc: { gameId: 'b' } });
+        });
+
+        it('DISC-22: two discs of two blocked games are not "more than one disc": one is given, so the reader says why it isn’t read', () => {
+            blockedDisc();
+            write('Games/Third/C.bin', `DISC:${THIRD}`);
+            const two = [...games, game('c', ['~/Games/Third'])];
+            const look = search().s.look(two, allowed, [...blocked, reader('c', [THIRD])]);
+            expect(look.kind).toBe('found');
+        });
+
+        it('DISC-22: two discs of two allowed games are still more than one', () => {
+            write('Games/PSX/Game.bin', `DISC:${BUILD}`);
+            write('Games/Other/B.bin', `DISC:${OTHER}`);
+            const look = search().s.look(games, [reader('g'), reader('b', [OTHER])], []);
+            expect(look.kind).toBe('several');
         });
 
         it('DISC-03: with no disc at all, the folders named are the allowed games’; with every game blocked, the blocked ones’', () => {
