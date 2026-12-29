@@ -31,6 +31,7 @@ const okWith = (liveOff: string[]): Now => ({
     filesAgain: none,
     heldLive: none,
     heldAssets: none,
+    noMaps: none,
 });
 
 /* the blocks as the gate sees them: each ask takes the next answer, and is counted */

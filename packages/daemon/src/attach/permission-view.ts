@@ -1,6 +1,11 @@
 import type { ConsentAnswers } from './consent-messages.js';
 import { shownText } from './consent-facts.js';
-import { folderIsBlocked, type FolderResolver, type ReadingBlocks } from './reading-blocks.js';
+import {
+    folderIsBlocked,
+    mapsHeldFor,
+    type FolderResolver,
+    type ReadingBlocks,
+} from './reading-blocks.js';
 import {
     permissionStatus,
     type AnswerKind,
@@ -79,7 +84,7 @@ export function permissionsListing(deps: PermissionViewDeps): PermissionsListing
                 on:
                     blocks.kind === 'ok' &&
                     !folderIsBlocked(blocks.folders, folder, deps.resolveFolder) &&
-                    !blocks.heldAssets.has(g.pluginId),
+                    !mapsHeldFor(blocks, g.pluginId, g.gameId),
                 sharedWith: offered
                     .filter(o => o.gameId !== g.gameId && o.folders.includes(folder))
                     .map(o => ({ gameId: o.gameId, title: shownText(o.title) })),

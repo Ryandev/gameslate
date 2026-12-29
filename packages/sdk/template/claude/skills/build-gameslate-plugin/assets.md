@@ -7,6 +7,13 @@ Read when the plugin has `assets.ts` or committed map data: extractors, pictures
   Mark a location `partial: true` when it builds only some of the game's assets: a complete
   build from any other location drops what it didn't build, so a cartridge source that makes
   only icons would wipe the maps a port's archive made (caught in review, 2026-12-10).
+  A folder a `partial` location lists is never asked about when the game runs from it, while one no
+  location lists is: so never list, as `partial`, a folder players are likely to use (Freedoom in
+  `~/Games/Freedoom`, 2026-12-29).
+  Name the exact files a build opens. `*.wad` also matched the port's own `dsda-doom.wad`, so a player was
+  asked, said yes, and got a failed build. A location without `files` never gets the running game's
+  folder offered. Run `yarn validate` after any change of folders, and test that a folder with only the
+  port's own files or a mod matches **no** location, not just the first.
   A pattern reaches one folder down, so a disc whose files sit in several folders needs a location
   and a build for each until core #401 lands. Mark the others `partial`, build the maps first (any
   other build first counts the game as built, so its start builds no maps), and say in the README
@@ -398,6 +405,8 @@ bundles; a package without a licence file fails the build) and copies the repo's
   export: `{ id, extractors: new Map([[gameId, factory]]) }`); a game's `assets.ts` elsewhere is
   never bundled, and `validate` prints `assets: none`. Perfect Dark's objective-text extractor sat
   unoffered for a release, blamed on underscores in its ids, which were valid (2026-12-05).
+- **Each part of a build gets its own list of files,** so a cache keyed on that list reads everything again
+  and runs into the read limit. Key it on names and sizes (Hollow Knight, 2026-12-29).
 - **Time one stage in the sandbox early:** native timings hid a tenfold slowdown. Map keys above
   31 bits, and unpacking arrays in inner loops, are slow there (gameslate-perfectdark,
   2026-12-23). A timed log piped through `sed` needs `sed -u`, or its lines come late with wrong times.
