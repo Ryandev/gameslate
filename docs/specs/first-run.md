@@ -336,6 +336,19 @@ Linux the launch option is the player's yes to it, and the build question then f
   at all, found or refused, says "couldn't find this game's files" (FIRSTRUN-15). (#1000, the
   Desktop game on a Windows laptop, 29 Dec; the sentences, the lead's order after review of #1023.)
 
+- **FIRSTRUN-101** The spoiler question's **Continue** takes no tap for the quiet time of the
+  read and build questions (FIRSTRUN-10, FIRSTRUN-16: 600 ms from the question's appearing, and
+  again for another game's question), shown as the other questions' buttons show it: a second
+  tap of "Not now" on the question before it cannot land on Continue and answer a question
+  nobody read. The level rows take taps at once; only Continue waits. _(#795, 1; the lead's
+  review of #791)_
+- **FIRSTRUN-102** The first device's page, between the PC's first answer ("not paired, no main
+  device") and the answer to its own claim, is not yet told who it is: the spoiler question is not
+  drawn in that window, so a page that is about to be the main device (and so asked to build,
+  FIRSTRUN-10) never shows the spoiler question before the build question. The claim's answer is
+  what the page then shows; a claim that is refused is followed by a new read, as before
+  (PAIRING-59). _(#795, 2)_
+
 ### The two pop-ups, one after the other
 
 - **FIRSTRUN-16** The read question (SETTINGS-107) of a game's first run is a pop-up, in place

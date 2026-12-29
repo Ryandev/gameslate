@@ -17,4 +17,15 @@ describe('the questions’ text buttons while they are held back', () => {
         expect(body).toMatch(/opacity:\s*0?\.[0-9]+/);
         expect(body).toMatch(/cursor:\s*(default|not-allowed)/);
     });
+
+    it('FIRSTRUN-101: the spoiler question’s Continue shows its quiet time the same way', () => {
+        const css = fs
+            .readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '');
+        const rule = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].find(
+            ([, sel]) => sel?.trim() === '.spoiler-ask .spoiler-continue:disabled',
+        );
+        expect(rule?.[2]).toMatch(/opacity:\s*0?\.[0-9]+/);
+        expect(rule?.[2]).toMatch(/cursor:\s*(default|not-allowed)/);
+    });
 });

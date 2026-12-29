@@ -1,5 +1,6 @@
 import { act, useLayoutEffect, useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { QUIET_MS } from '../hooks/useQuietAfter.js';
 import { render } from '../testing/render.js';
 import { spoilerPrefsFromSaved, type SpoilerPrefs } from '../spoilers/spoiler-prefs.js';
 import { SpoilerFirstOpen, SpoilerQuestion } from './SpoilerFirstOpen.js';
@@ -8,13 +9,21 @@ import { SpoilerFirstOpen, SpoilerQuestion } from './SpoilerFirstOpen.js';
 const appRoots: HTMLElement[] = [];
 afterEach(() => {
     for (const el of appRoots.splice(0)) el.remove();
+    vi.useRealTimers();
 });
+
+/* Continue is held for the quiet time (FIRSTRUN-101): the clock is the test's */
+const pastQuiet = () =>
+    act(() => {
+        vi.advanceTimersByTime(QUIET_MS + 1);
+    });
 
 /* The app as App.tsx draws it around the question: a page in a tab, the question rendered from
  * inside it here on purpose, to show the pop-up is drawn over the whole app wherever it's asked
  * from. `saved` holds what the device saved. */
 function openGame(start: SpoilerPrefs = spoilerPrefsFromSaved(null, null, null)) {
     const saved = { current: start };
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     function Harness({ gameId = 'g' }: { gameId?: string }) {
         const [prefs, setPrefs] = useState(start);
         return (
@@ -109,6 +118,7 @@ describe('SPOILERS-03: the first-open pop-up', () => {
         expect(radios().map(x => x.checked)).toEqual([false, false, true]);
         /* nothing saved before Continue */
         expect(saved.current.games).toEqual({});
+        pastQuiet();
         r.click(continueButton());
         expect(saved.current.games['g']?.level).toBe('all');
         expect(dialogs()).toEqual([]);
@@ -120,6 +130,7 @@ describe('SPOILERS-03: the first-open pop-up', () => {
 
     it('Continue untouched saves level 2', () => {
         const { r, saved } = openGame();
+        pastQuiet();
         r.click(continueButton());
         expect(saved.current.games['g']?.level).toBe('left');
     });
@@ -157,6 +168,7 @@ describe('SPOILERS-03: the first-open pop-up', () => {
 
     it('takes the focus and holds it: Tab goes round the level and Continue; the app behind is inert', () => {
         const { r, appRoot } = openGame();
+        pastQuiet();
         const chosen = radios()[1];
         /* the pop-up itself, so no focus ring sits on the chosen row before a key is pressed */
         expect(document.activeElement).toBe(theDialog());
@@ -169,6 +181,7 @@ describe('SPOILERS-03: the first-open pop-up', () => {
         expect(document.activeElement).toBe(chosen);
         expect(press('Tab', true).defaultPrevented).toBe(true);
         expect(document.activeElement).toBe(continueButton());
+        pastQuiet();
         r.click(continueButton());
         expect(appRoot.hasAttribute('inert')).toBe(false);
     });
@@ -205,6 +218,7 @@ describe('SPOILERS-03: the first-open pop-up', () => {
             spoilerPrefsFromSaved(null, { hideNotFound: false }, { hideNotReached: false }),
         );
         expect(radios().map(x => x.checked)).toEqual([false, false, true]);
+        pastQuiet();
         r.click(continueButton());
         expect(saved.current.games['g']?.level).toBe('all');
     });
@@ -218,9 +232,38 @@ describe('SPOILERS-03: the first-open pop-up', () => {
         ).toBe('Spoilers in Game h');
         /* g's unsaved pick doesn't carry over */
         expect(radios().map(x => x.checked)).toEqual([false, true, false]);
+        pastQuiet();
         r.click(continueButton());
         expect(saved.current.games).toEqual({ h: { level: 'left', reveals: [] } });
         expect(dialogs()).toHaveLength(0);
         expect(appRoot.hasAttribute('inert')).toBe(false);
+    });
+
+    it('FIRSTRUN-101: Continue takes no tap for the quiet time, while the rows take one at once', () => {
+        const { r, saved } = openGame();
+        expect(continueButton().disabled).toBe(true);
+        r.click(continueButton());
+        expect(dialogs()).toHaveLength(1);
+        expect(saved.current.games).toEqual({});
+        r.click(theDialog().querySelectorAll<HTMLElement>('.choice-row')[2]);
+        expect(radios().map(x => x.checked)).toEqual([false, false, true]);
+        act(() => {
+            vi.advanceTimersByTime(QUIET_MS - 1);
+        });
+        expect(continueButton().disabled).toBe(true);
+        act(() => {
+            vi.advanceTimersByTime(2);
+        });
+        expect(continueButton().disabled).toBe(false);
+        r.click(continueButton());
+        expect(saved.current.games['g']?.level).toBe('all');
+    });
+
+    it("FIRSTRUN-101: another game's question holds Continue again", () => {
+        const { switchTo } = openGame();
+        pastQuiet();
+        expect(continueButton().disabled).toBe(false);
+        switchTo('h');
+        expect(continueButton().disabled).toBe(true);
     });
 });
