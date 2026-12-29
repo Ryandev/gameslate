@@ -2499,9 +2499,13 @@ what the pairing request carries; it is not built here and waits for a decision.
   row, 44 px or more to touch, and the row wraps them under the text where they don't fit
   (#983 item 4).
 - **SETTINGS-741** Two devices the PC has given the same name are told apart by number, in the
-  order listed: "Mac · Safari", "Mac · Safari 2". A name nobody else has is left as it is. The
+  order of the devices' ids, which doesn't change, while the list stays drawn by last seen: a
+  device keeps its number when the list reorders, and a question or the offer after Make main that
+  is open names its device by id from the list as it is now, so it never gives the words of another
+  device ("Mac · Safari", "Mac · Safari 2"). A name nobody else has is left as it is. The
   number is in the list, the Remove and Make main questions, and the line naming the main device
-  (#983 item 5).
+  (#983 item 5). Proved by: a test that swaps the list's order while each popup is open and finds
+  the name still that of the same id.
 - **SETTINGS-742** Remove asks first, in the app's own popup, naming the device ("Remove iPad ·
   Safari?"), with Cancel on the left and Remove on the right. Nothing is removed until Remove is
   pressed: Cancel, Escape and a tap outside remove nothing (#983 item 6). The main device has no

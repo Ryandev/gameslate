@@ -17,7 +17,10 @@ const device = (id: string, over: { main?: boolean; seen?: number } = {}) => ({
 });
 const VIEW: PairingView = {
     asker: 'pc',
-    devices: [device('old', { main: true }), device('new', { seen: Date.UTC(2026, 11, 20, 18) })],
+    devices: [
+        device('a-old', { main: true }),
+        device('b-new', { seen: Date.UTC(2026, 11, 20, 18) }),
+    ],
     pending: [],
     main: 'device',
 };
@@ -118,11 +121,11 @@ describe('Make main (PAIRING-79)', () => {
     it('PAIRING-79: Make main asks the PC for that device, then offers Remove for the old main device, and Remove removes it', async () => {
         vi.useFakeTimers();
         const { api, r } = await toTheOffer();
-        expect(api.makeMain).toHaveBeenCalledWith('new');
+        expect(api.makeMain).toHaveBeenCalledWith('b-new');
         expect(flat(dialog(r)?.textContent ?? '')).toContain('Remove the old main device?');
         await act(() => vi.advanceTimersByTimeAsync(OFFER_ARMS_MS));
         await press('Remove');
-        expect(api.remove).toHaveBeenCalledWith('old');
+        expect(api.remove).toHaveBeenCalledWith('a-old');
         expect(dialog(r)).toBeNull();
     });
 
@@ -135,6 +138,43 @@ describe('Make main (PAIRING-79)', () => {
         await act(() => vi.advanceTimersByTimeAsync(OFFER_ARMS_MS));
         await press('Remove');
         expect(api.remove).toHaveBeenCalledTimes(1);
+    });
+
+    it('SETTINGS-741: the offer names the old main device by its id in the list as it is now, after the list reorders under it', async () => {
+        const dev = (id: string, main: boolean, seen: number) => ({
+            ...device(id),
+            main,
+            lastSeen: seen,
+        });
+        const before: PairingView = {
+            asker: 'pc',
+            devices: [dev('b-old', true, 5_000_000), dev('a-new', false, 1_000_000)],
+            pending: [],
+            main: 'device',
+        };
+        const after: PairingView = {
+            asker: 'pc',
+            /* the old main device reconnected and moved up, and another iPad paired meanwhile */
+            devices: [
+                dev('a-new', true, 9_000_000),
+                dev('b-old', false, 8_000_000),
+                dev('a-0', false, 7_000_000),
+            ],
+            pending: [],
+            main: 'device',
+        };
+        const api = pairingApi({ view: before });
+        const r = render(<PairingSection api={api} />);
+        document.body.append(r.container);
+        r.click(r.button('Make main'));
+        await press('Make main');
+        expect(flat(dialog(r)?.textContent ?? '')).toContain('iPad · Safari 2 (last seen');
+        r.rerender(<PairingSection api={{ ...api, view: after }} />);
+        const text = flat(dialog(r)?.textContent ?? '');
+        expect(text).toContain('Remove the old main device?');
+        /* the words are the list's for that id now, not the copy taken at the press */
+        expect(text).toContain('iPad · Safari 3 (last seen');
+        expect(text).not.toContain('iPad · Safari 2 (last seen');
     });
 
     it("PAIRING-79: a refusal is said in the open box, in the PC's words, with no offer, and is gone when asked again", async () => {
@@ -178,7 +218,7 @@ describe('Make main (PAIRING-79)', () => {
 
     it("PAIRING-79: with the PC's own browser as the main device the question says it stops being it, and no Remove follows", async () => {
         const api = pairingApi({
-            view: { ...VIEW, main: 'pc', devices: [device('new')] },
+            view: { ...VIEW, main: 'pc', devices: [device('b-new')] },
         });
         const r = render(<PairingSection api={api} />);
         document.body.append(r.container);

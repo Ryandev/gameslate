@@ -129,6 +129,25 @@ describe('Remove asks first', () => {
         expect(popup()).toBeNull();
     });
 
+    it('SETTINGS-741: an open Remove popup keeps naming its device by id when the list reorders under it', () => {
+        const api = pairingApi({ view: TWO_MACS });
+        const r = render(<PairingSection api={api} />);
+        document.body.append(r.container);
+        r.click(rowsOf(r)[1]?.querySelector('button') ?? undefined);
+        const title = () => document.querySelector('.settings-popup h2')?.textContent;
+        expect(title()).toBe('Remove Mac · Safari 2?');
+        /* the other Mac was seen since: the list now draws m2 first */
+        const [m1, m2, p1] = TWO_MACS.asker === 'pc' ? TWO_MACS.devices : [];
+        const swapped = view([m2, m1, p1].flatMap(d => (d === undefined ? [] : [d])));
+        r.rerender(<PairingSection api={{ ...api, view: swapped }} />);
+        expect(rowsOf(r).map(row => row.querySelector('.settings-row-title')?.textContent)).toEqual(
+            ['Mac · Safari 2', 'Mac · Safari', 'iPhone · Safari'],
+        );
+        expect(title()).toBe('Remove Mac · Safari 2?');
+        press('Remove');
+        expect(api.remove).toHaveBeenCalledWith('m2');
+    });
+
     it('SETTINGS-742: Cancel, Escape and a tap outside remove nothing', () => {
         const api = pairingApi({ view: TWO_MACS });
         const r = render(<PairingSection api={api} />);

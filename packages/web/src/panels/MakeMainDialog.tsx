@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import type { PairedDeviceView } from '@gameslate/sdk';
 import type { PairingApi } from '../hooks/usePairing.js';
+import { listedDevice } from './device-names.js';
 import { SettingsPopup } from './SettingsPopup.js';
 
 /* how long the offer's Remove stays disabled after it appears: a double-click on Make main must
@@ -94,12 +95,16 @@ function Question(props: {
     );
 }
 
+/* `asked` is the device as it was when Make main was pressed; the words use the list as it is now,
+ * for its numbers follow the ids and its last-seen moves (SETTINGS-741), and the copy only when the
+ * list no longer holds the device */
 function Offer(props: {
-    old: PairedDeviceView;
+    asked: PairedDeviceView;
+    devices: readonly PairedDeviceView[];
     api: Pick<PairingApi, 'remove'>;
     onDone: () => void;
 }) {
-    const { old } = props;
+    const old = listedDevice(props.devices, props.asked.id) ?? props.asked;
     const [armed, setArmed] = useState(false);
     useEffect(() => {
         const timer = window.setTimeout(() => setArmed(true), OFFER_ARMS_MS);
@@ -133,7 +138,15 @@ export function MakeMainDialog(props: {
     const { flow, devices, api, setFlow } = props;
     if (flow.kind === 'idle') return null;
     if (flow.kind === 'offer')
-        return <Offer key="offer" old={flow.old} api={api} onDone={() => setFlow(IDLE)} />;
+        return (
+            <Offer
+                key="offer"
+                asked={flow.old}
+                devices={devices}
+                api={api}
+                onDone={() => setFlow(IDLE)}
+            />
+        );
     const { id } = flow;
     const device = devices.find(d => d.id === id);
     if (device === undefined) return null;
