@@ -281,10 +281,19 @@
   "Not now", "Never", and the like) looks off while it is: dimmed and with no pointer, as the
   filled buttons beside it are, so a tap in that moment reads as waited on and not as ignored.
   _(the lead's review of #748, #764)_
+- **SHELL-71** Where the PC says its system is not Windows (`pcOs` `other`, from `/api/network`),
+  the first step of the no-game page's body is followed by the line to set as a Steam game's launch
+  options, "In Steam, set the game's launch options to `~/.local/bin/gameslate run -- %command%`",
+  with a Copy button. It is the line the daemon's own notice gives (`STEAM_LAUNCH_OPTION`) and
+  `docs/install-linux-manual.md` step 5. The clipboard is written only on the tap, and nothing is
+  sent. A Windows PC, and a PC that has not said yet, show no line. (the lead's order, #988,
+  2026-12-29) Proved by: a web test that renders the steps for a PC that says `other` and finds
+  the line and Copy writing it to the clipboard on a tap, one with `windows` and one with no
+  answer that find none; and a test that the line is the daemon's.
 - **SHELL-57** With no game live (and no known game in an unchecked version to say, SHELL-32), the
   page's body under the banner's message is not empty: "Nothing to show yet" and three short
   steps: "On your PC, start a game through GameSlate" (", such as <last played>" where there is
   one, drawn as text), "Keep this page open: it switches to the game by itself.", and "The Map
   then shows where you are, with the other pages beside it." No link, button or step beyond
   these, except the Connect card on the PC's own page (FIRSTRUN-01), which the checks count apart
-  and allow once; a live game and Settings have none of it. _(#707)_
+  and allow once, and the launch line of SHELL-71; a live game and Settings have none of it. _(#707)_

@@ -87,6 +87,27 @@ describe('NoGameSteps', () => {
             expect((await withOs(answer('windows', true))).first).toContain('GameSlate supports');
         });
 
+        it('SHELL-71: a PC that says it is not Windows shows the Steam launch line, and Copy writes it on a tap alone', async () => {
+            const writeText = vi.fn(() => Promise.resolve());
+            vi.stubGlobal('navigator', { clipboard: { writeText } });
+            const { r } = await withOs(answer('other', false));
+            expect(r.container.querySelector('.no-game-steps-launch')?.textContent).toContain(
+                "In Steam, set the game's launch options to ~/.local/bin/gameslate run -- %command%",
+            );
+            expect(writeText).not.toHaveBeenCalled();
+            act(() => r.click(r.button('Copy')));
+            await act(async () => {});
+            expect(writeText).toHaveBeenCalledWith('~/.local/bin/gameslate run -- %command%');
+        });
+
+        it('SHELL-71: a Windows PC, and a PC that has not answered, show no launch line', async () => {
+            for (const reply of [answer('windows', true), answer('windows', false), null]) {
+                const { r } = await withOs(reply);
+                expect(r.container.textContent).not.toContain('%command%');
+                expect(r.container.querySelector('.no-game-steps-launch')).toBeNull();
+            }
+        });
+
         it('SHELL-59: the PC is asked again when the link goes live, not only once', async () => {
             const { r, fetchMock } = await withOs(null, null, { live: false });
             expect(fetchMock).not.toHaveBeenCalled();
