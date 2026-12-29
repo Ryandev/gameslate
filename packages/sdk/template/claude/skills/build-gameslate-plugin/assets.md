@@ -428,3 +428,6 @@ bundles; a package without a licence file fails the build) and copies the repo's
   parts (size, gap to the body), then look at all of them: each finds what the other misses (2026-12-27).
 - **A margin belongs to the frame that draws a picture, not to the picture:** the same file is the Map's small
   dot, which a margin would shrink (2026-12-27).
+- **Look at every icon the build makes, on one sheet, beside its name.** Chrono Trigger's "star", "katana" and "item"
+  icons were a "#", a ")" and a "x" of the menu's font: the cells were guessed, and the tests checked only that
+  each had pixels (gameslate-ps1, 2026-12-29).

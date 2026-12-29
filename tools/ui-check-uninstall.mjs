@@ -95,6 +95,21 @@ export async function checkUninstallCovers(engines, port, expect) {
         }
 }
 
+/* A tap before the PC's answer is drawn opens the notice "try again in a moment", which goes by
+ * itself when the answer comes: the tap is made again then, as a player would. */
+async function openQuestion(card) {
+    const row = card.getByRole('button', { name: 'Uninstall GameSlate', exact: true });
+    const question = card.getByRole('dialog', { name: 'Uninstall GameSlate from this computer?' });
+    const notice = card.getByRole('dialog', { name: 'Uninstall GameSlate', exact: true });
+    await row.click();
+    await question.or(notice).waitFor();
+    if (await question.isVisible()) return question;
+    await notice.waitFor({ state: 'detached' });
+    await row.click();
+    await question.waitFor();
+    return question;
+}
+
 async function checkInWindow(browser, { win, url, label, engine, expect }) {
     const screen = { width: win.width, height: win.height };
     const ctx = await browser.newContext({ viewport: screen });
@@ -122,11 +137,8 @@ async function checkInWindow(browser, { win, url, label, engine, expect }) {
             scroller.append(room);
             scroller.scrollTop = 40;
         });
-        await card.getByRole('button', { name: 'Uninstall GameSlate', exact: true }).click();
-        await card
-            .getByRole('dialog', { name: 'Uninstall GameSlate from this computer?' })
-            .getByRole('button', { name: 'Uninstall', exact: true })
-            .click();
+        const question = await openQuestion(card);
+        await question.getByRole('button', { name: 'Uninstall', exact: true }).click();
         const cover = page.locator('.uninstall-cover');
         await cover.getByText(STARTING).waitFor();
         const shot = phase =>
