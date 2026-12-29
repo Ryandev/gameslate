@@ -35,11 +35,12 @@ import { useApplyTheme, useBarColour } from './theme.js';
 import { aiAsk } from './chat/canAsk.js';
 import { BuildAskedProvider } from './panels/BuildQuestionSlot.js';
 import { CardAskProvider } from './panels/ConnectCard.js';
+import { AddDeviceContext, addDeviceIn } from './panels/ConnectThen.js';
 import { NetworkProvider } from './panels/NetworkSwitch.js';
 import { ShellBanners } from './banners/ShellBanners.js';
 import { UnsupportedVersionScreen, versionToSay } from './banners/UnsupportedVersionScreen.js';
 import { consentHoldsGame, consentReadingGame } from './banners/ConsentBanners.js';
-import { NoGameSteps } from './banners/NoGameSteps.js';
+import { NoGameSteps, gameRunsUnread } from './banners/NoGameSteps.js';
 // prettier-ignore
 import { SpoilerQuestionSlot, spoilerQuestionFor } from './spoilers/SpoilerSlots.js';
 import { usePopUps } from './shellPopUps.js';
@@ -212,13 +213,6 @@ function pageShown(p: {
     return { currentPanel, page };
 }
 
-/** A game is running that the PC does not read, so the steps to start one are not for it
- * (FIRSTRUN-27): the PC says so by the line under the bar, which is how it tells Never, a blocked
- * game and an unsupported one alike (`unsupportedGame`), or by a plugin's failed read
- * (`readingStopped`). A streaming game has a page and needs neither. */
-const gameRunsUnread = (live: AppModel['live']): boolean =>
-    live.unsupportedGame !== null || live.readingStopped !== null;
-
 /** The page under the bar, every part of it reading the game's spoiler level (SPOILERS-05);
  * while a game opened here for the first time asks for its level, no page of it is drawn behind
  * the pop-up (SPOILERS-03). */
@@ -372,53 +366,55 @@ function Shell({ m, door }: { m: AppModel; door?: PairingDoor | undefined }) {
     const lastPlayed = lastPlayedOf(m, stream);
 
     return (
-        <div className="fm-shell is-tabbed-shell">
-            <TopBar
-                enabledPanels={live ? nav.enabledPanels : PANEL_ORDER}
-                current={page}
-                tabsDisabled={!live}
-                onSelect={select}
-                onOpenSettings={openSettings}
-                needsCount={cog.count}
-                busy={cog.busy}
-                said={cog.said}
-                logo={logoOf(m, live)}
-                tabIconSrc={tabIconOf(m, live)}
-                titles={tabTitlesOf(m, live)}
-                guides={guides.guides}
-                onAddGuide={() => guides.setAdding(true)}
-            />
-
-            <ShellBanners
-                m={m}
-                stream={stream}
-                lastPlayed={lastPlayed}
-                mayChange={mayChange}
-                pairing={pairing.view}
-                recheck={pairing.recheck}
-                hold={pops.hold}
-                readAway={pops.readAway}
-                onReadAway={pops.onReadAway}
-            />
-
-            <PageBody
-                m={m}
-                pairing={pairing}
-                page={page}
-                currentPanel={currentPanel}
-                chrome={chrome}
-                place={{ title: loc.placeTitle }}
-                guides={guides}
-                live={live}
-            />
-            {live && (
-                <GuideAddSlot
-                    guides={guides}
-                    gameTitle={m.manifest?.title ?? m.pack?.title ?? 'this game'}
+        <AddDeviceContext.Provider value={addDeviceIn(openSettings, pairing.add)}>
+            <div className="fm-shell is-tabbed-shell">
+                <TopBar
+                    enabledPanels={live ? nav.enabledPanels : PANEL_ORDER}
+                    current={page}
+                    tabsDisabled={!live}
+                    onSelect={select}
+                    onOpenSettings={openSettings}
+                    needsCount={cog.count}
+                    busy={cog.busy}
+                    said={cog.said}
+                    logo={logoOf(m, live)}
+                    tabIconSrc={tabIconOf(m, live)}
+                    titles={tabTitlesOf(m, live)}
+                    guides={guides.guides}
+                    onAddGuide={() => guides.setAdding(true)}
                 />
-            )}
-            {toast}
-            {live && pops.spoilerAsked && <SpoilerQuestionSlot m={m} />}
-        </div>
+
+                <ShellBanners
+                    m={m}
+                    stream={stream}
+                    lastPlayed={lastPlayed}
+                    mayChange={mayChange}
+                    pairing={pairing.view}
+                    recheck={pairing.recheck}
+                    hold={pops.hold}
+                    readAway={pops.readAway}
+                    onReadAway={pops.onReadAway}
+                />
+
+                <PageBody
+                    m={m}
+                    pairing={pairing}
+                    page={page}
+                    currentPanel={currentPanel}
+                    chrome={chrome}
+                    place={{ title: loc.placeTitle }}
+                    guides={guides}
+                    live={live}
+                />
+                {live && (
+                    <GuideAddSlot
+                        guides={guides}
+                        gameTitle={m.manifest?.title ?? m.pack?.title ?? 'this game'}
+                    />
+                )}
+                {toast}
+                {live && pops.spoilerAsked && <SpoilerQuestionSlot m={m} />}
+            </div>
+        </AddDeviceContext.Provider>
     );
 }

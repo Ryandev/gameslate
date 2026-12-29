@@ -1,5 +1,6 @@
 import { act, useLayoutEffect, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { addDeviceIn } from './panels/ConnectThen.js';
 import { LINK_GRACE_MS, useStreamStatus } from './banners/NoGameBanner.js';
 import type { AppModel } from './hooks/useAppModel.js';
 import { EVERYTHING_SCOPE } from './spoilers/spoiler-scope.js';
@@ -1183,5 +1184,14 @@ describe('SHELL-70: no offer to move to the .local name inside the app', () => {
             Object.defineProperty(window, 'location', { configurable: true, value: real });
             localStorage.clear();
         }
+    });
+});
+
+describe('SETTINGS-790: the Connect card’s Add a device', () => {
+    it('SETTINGS-790: opens Settings at Share with another device and makes the code there', () => {
+        const calls: string[] = [];
+        const open = vi.fn((page?: string) => void calls.push(`open ${page}`));
+        addDeviceIn(open, () => void calls.push('add'))();
+        expect(calls).toEqual(['open share', 'add']);
     });
 });

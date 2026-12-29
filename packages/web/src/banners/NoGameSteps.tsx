@@ -1,4 +1,5 @@
 import type { PairingView } from '@gameslate/sdk';
+import type { AppModel } from '../hooks/useAppModel.js';
 import { CopyButton } from '../panels/CopyButton.js';
 import { usePcOs, startsByItself, type PcRead } from '../hooks/usePcOs.js';
 import { ConnectCard, useCardAsk } from '../panels/ConnectCard.js';
@@ -8,6 +9,13 @@ const emulatorStep = (read: PcRead | undefined): string | null =>
     read?.pcOs === 'windows' && read.windowsGames !== true
         ? 'Start a PlayStation game in RetroArch or DuckStation. The first time, GameSlate asks to read it.'
         : null;
+
+/** A game is running that the PC does not read, so the steps to start one are not for it
+ * (FIRSTRUN-27): the PC says so by the line under the bar, which is how it tells Never, a blocked
+ * game and an unsupported one alike (`unsupportedGame`), or by a plugin's failed read
+ * (`readingStopped`). A streaming game has a page and needs neither. */
+export const gameRunsUnread = (live: AppModel['live']): boolean =>
+    live.unsupportedGame !== null || live.readingStopped !== null;
 
 /** Steam's launch options for a game GameSlate reads (SHELL-71): the daemon's `STEAM_LAUNCH_OPTION`
  * and docs/install-linux-manual.md say the same, and tests/steam-launch-option.test.ts holds them. */

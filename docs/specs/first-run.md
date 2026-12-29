@@ -174,6 +174,18 @@ Linux the launch option is the player's yes to it, and the build question then f
   connects (it does not pair, so there is no core-made name yet) and any device on the network can
   load the unpaired page, which shows nothing of the game. It names no device: a name a device sent is never shown, and the paired name
   (PAIRING-13) is not given to a card that appears before pairing.
+- **SETTINGS-790** Under the code's QR code, the card says "Then press Add a device for its code."
+  with an **Add a device** button. The first code only opens the set-up page on the phone
+  (FIRSTRUN-08: scanning connects, it does not pair), and a phone that has not been paired shows
+  "This device isn't paired" there (PAIRING-72); the code that pairs it is the second one, from
+  Add a device. The card is drawn only on the PC's own page once GameSlate has a main device
+  (before it, the first load claims, PAIRING-59, and the card waits), so the words are true
+  wherever it is shown. The button does what Settings → Share with another device → Add a device
+  does: it opens that page and makes the code there (the same `POST /api/pairing/add`, nothing new
+  sent); over a game, it closes the card first. (the lead's order, #988, 2026-12-29) Proved by: a
+  web test that finds the sentence and the button under the QR code and that the press calls
+  the handler once, none without a handler, and one that the shell's handler opens Settings at
+  Share and makes the code.
 - **FIRSTRUN-09** On an iPhone or iPad the certificate steps still follow the scan
   (PAIRING-31), and the landing page says how many there are before the first one ("4 short
   steps").

@@ -10,6 +10,7 @@ import {
 import { z } from 'zod';
 import type { PairingView } from '@gameslate/sdk';
 import { AddressFallback, QrCode, SecurityNote } from './ShareSheet.js';
+import { CodeNote, ConnectThen } from './ConnectThen.js';
 import {
     NetworkNote,
     NO_MAIN_CODE,
@@ -152,19 +153,6 @@ function Problems(props: { lines: readonly string[] }) {
     );
 }
 
-/** Where public Wi-Fi and Windows' own question are said once the code is up (FIRSTRUN-03,
- * NETWORK-13): short, as the way in from the tray never showed the longer note first. */
-export function CodeNote(props: { pcOs: 'windows' | 'other' }) {
-    return (
-        <p className="connect-line connect-wifi">
-            On public Wi-Fi, turn this off.
-            {props.pcOs === 'windows'
-                ? ' Windows may ask whether to allow GameSlate: choose Allow.'
-                : ''}
-        </p>
-    );
-}
-
 /** The card with the code (FIRSTRUN-01, 07, 08): what to scan, the code, its address and the
  * buttons beside it; the rest of what it means behind "About this connection". */
 function Code(props: {
@@ -226,6 +214,7 @@ function Code(props: {
                     </div>
                 </>
             )}
+            {link !== null && <ConnectThen />}
             {view && <CodeNote pcOs={view.pcOs} />}
             <details className="connect-about">
                 <summary>About this connection</summary>
