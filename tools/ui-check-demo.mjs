@@ -51,6 +51,7 @@ import { checkChecklistMarks } from './ui-check-marks.mjs';
 import { checkEntryFacts, FACTS_REACHED } from './ui-check-facts.mjs';
 import { checkCredits } from './ui-check-credits.mjs';
 import { checkPluginFiles, pluginFilesUnreached } from './ui-check-plugin-files.mjs';
+import { checkAiSetup } from './ui-check-ai-setup.mjs';
 import { checkAiUsageBars } from './ui-check-ai-usage.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
 import { mapPinchUnreached } from './ui-check-map-pinch.mjs';
@@ -446,6 +447,7 @@ async function checkShellPart(browser, demo, at) {
     await checkSteamQr({ chromium: browser.raw, webkit: safari.raw }, where);
     await checkSteamSound({ chromium: browser.raw, webkit: safari.raw }, where);
     await checkShareSheet({ chromium: browser.raw, webkit: safari.raw }, where);
+    await checkAiSetup({ chromium: browser, webkit: safari }, where);
 }
 
 const parts = [

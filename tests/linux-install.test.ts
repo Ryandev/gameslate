@@ -194,7 +194,6 @@ function build(version: string, changes: Tamper = {}): Built {
     write(path.join(folder, 'THIRD_PARTY_LICENSES.txt'), 'licences');
     write(path.join(folder, 'web/index.html'), `<html>${version}</html>`);
     write(path.join(folder, 'web/assets/app.js'), 'app');
-    write(path.join(folder, 'plugins/n64/manifest.json'), '{"id":"n64"}');
     write(path.join(folder, 'README.md'), 'README.md');
     write(path.join(folder, 'PLUGIN-EXCEPTION.md'), 'PLUGIN-EXCEPTION.md');
     for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.md'])
@@ -218,7 +217,6 @@ function build(version: string, changes: Tamper = {}): Built {
         'THIRD_PARTY_LICENSES.txt',
         'web/index.html',
         'web/assets/app.js',
-        'plugins/n64/manifest.json',
     ].map(rel => {
         const bytes = read(folder, rel);
         return { path: `app/${rel}`, size: bytes.length, sha256: sha256(bytes) };
@@ -655,7 +653,8 @@ describe('the stub and the installer, end to end', () => {
         const data = path.join(pc.home, '.local/share/gameslate');
         expect(read(data, 'gameslate.mjs').toString()).toContain(`fake daemon ${VERSION}`);
         expect(read(data, 'web/index.html').toString()).toContain(VERSION);
-        expect(fs.existsSync(path.join(data, 'plugins/n64/manifest.json'))).toBe(true);
+        /* PLUGINS-69: the tarball holds no plugin, so the install makes no plugins folder */
+        expect(fs.existsSync(path.join(data, 'plugins'))).toBe(false);
         expect(fs.readFileSync(path.join(data, '.gameslate-version'), 'utf8').trim()).toBe(VERSION);
         for (const folder of ['installed', 'local-assets', 'downloads'])
             expect(fs.statSync(path.join(data, folder)).isDirectory()).toBe(true);
@@ -1128,9 +1127,30 @@ describe('updates, reruns and what they leave behind', () => {
         fs.readdirSync(dataOf(pc)).filter(n => n.startsWith('.new-') || n.startsWith('.old-'));
     const active = (pc: Pc): boolean => fs.existsSync(path.join(pc.state, 'active'));
     const readOnlyFolders = (folder: string): void => {
-        for (const rel of ['web/assets', 'web', 'plugins/n64', 'plugins'])
-            fs.chmodSync(path.join(folder, rel), 0o555);
+        for (const rel of ['web/assets', 'web']) fs.chmodSync(path.join(folder, rel), 0o555);
     };
+
+    it('PLUGINS-72: an install made when the tarball held plugins keeps them through an update and a rerun, and says nothing of them', async () => {
+        server.publish(build('1.2.3'));
+        const pc = newPc(server);
+        expect((await pc.run()).code).toBe(0);
+        /* what an older tarball put in the data folder: two plugins, one with a player's file */
+        write(path.join(dataOf(pc), 'plugins/n64/manifest.json'), '{"id":"n64"}');
+        write(path.join(dataOf(pc), 'plugins/n64/live.js'), 'old code');
+        write(path.join(dataOf(pc), 'plugins/doom/manifest.json'), '{"id":"doom"}');
+        server.publish(build('1.3.0'));
+        const update = await pc.run();
+        expect(update.code, update.err).toBe(0);
+        expect(installed(pc)).toBe('1.3.0');
+        expect(read(dataOf(pc), 'plugins/n64/manifest.json').toString()).toBe('{"id":"n64"}');
+        expect(read(dataOf(pc), 'plugins/n64/live.js').toString()).toBe('old code');
+        expect(read(dataOf(pc), 'plugins/doom/manifest.json').toString()).toBe('{"id":"doom"}');
+        /* a rerun of the same release sees nothing to change: the folder isn't compared */
+        const again = await pc.run();
+        expect(again.code, again.err).toBe(0);
+        expect(again.out).toContain('Nothing to change');
+        expect(leftovers(pc)).toEqual([]);
+    });
 
     it('LINUXINSTALL-27: a tarball whose folders are read-only (mode 0555) installs and updates, and leaves no temporary folder', async () => {
         const pc = newPc(server);
@@ -1184,7 +1204,6 @@ describe('updates, reruns and what they leave behind', () => {
         expect(installed(pc)).toBe('1.2.3');
         expect(read(dataOf(pc), 'gameslate.mjs').toString()).toContain('fake daemon 1.2.3');
         expect(read(dataOf(pc), 'web/index.html').toString()).toContain('1.2.3');
-        expect(fs.existsSync(path.join(dataOf(pc), 'plugins/n64/manifest.json'))).toBe(true);
         expect(leftovers(pc)).toEqual([]);
         expect(active(pc)).toBe(true);
         /* and what it left is a real 1.2.3: running the line again for 1.2.3 changes nothing */
@@ -1655,10 +1674,6 @@ describe('updates, reruns and what they leave behind', () => {
             (data: string) => fs.rmSync(path.join(data, 'web/assets/app.js')),
         ],
         ['a file of web/ changed', (data: string) => write(path.join(data, 'web/index.html'), 'x')],
-        [
-            'an extra file in plugins/',
-            (data: string) => write(path.join(data, 'plugins/n64/x'), 'x'),
-        ],
         ['the daemon deleted', (data: string) => fs.rmSync(path.join(data, 'gameslate.mjs'))],
         ['Node deleted', (data: string) => fs.rmSync(path.join(data, 'node/bin/node'))],
         [
@@ -1683,8 +1698,6 @@ describe('updates, reruns and what they leave behind', () => {
             expect(again.out).toMatch(/installed (GameSlate|Node)/);
             expect(read(dataOf(pc), 'web/index.html').toString()).toContain(VERSION);
             expect(read(dataOf(pc), 'web/assets/app.js').toString()).toBe('app');
-            expect(read(dataOf(pc), 'plugins/n64/manifest.json').toString()).toBe('{"id":"n64"}');
-            expect(fs.existsSync(path.join(dataOf(pc), 'plugins/n64/x'))).toBe(false);
             expect(read(dataOf(pc), 'gameslate.mjs').toString()).toContain(
                 `fake daemon ${VERSION}`,
             );
@@ -2084,6 +2097,106 @@ describe('the choice of plugins (PLUGINS-27)', () => {
         }
     });
 
+    it.each([
+        ['folder', 'a folder'],
+        ['link', 'a link to a folder'],
+    ])(
+        'PLUGINS-87: a plain run (no choice) with %s at plugins-wanted.json stops too, and does not say the choice is kept',
+        async (how, _said) => {
+            withRelease();
+            const pc = newPc(server);
+            expect((await pc.run({}, [], STUB, ['--plugins', 'beta-game'])).code).toBe(0);
+            const wanted = wantedOf(pc);
+            fs.rmSync(wanted);
+            const target = path.join(pc.home, 'elsewhere');
+            if (how === 'folder') fs.mkdirSync(wanted);
+            else {
+                fs.mkdirSync(target, { recursive: true });
+                fs.symlinkSync(target, wanted);
+            }
+            const run = await pc.run();
+            expect(run.code, run.out).toBe(1);
+            expect(run.err).toContain(`${wanted} is a folder`);
+            expect(run.err).toContain('Nothing was changed');
+            expect(run.out).not.toContain('your plugin choice is kept');
+            expect(stateLeft(pc)).toEqual([]);
+        },
+    );
+
+    it('PLUGINS-87: "Nothing was changed" is true on a home with no install: the folder is refused before the data folder is touched', async () => {
+        withRelease();
+        const pc = newPc(server);
+        fs.mkdirSync(path.join(dataDirOf(pc), 'plugins-wanted.json'), { recursive: true });
+        const before = listing(pc.home);
+        const run = await pc.run({}, [], STUB, ['--plugins', 'none']);
+        expect(run.code).toBe(1);
+        expect(run.err).toContain('Nothing was changed');
+        expect(listing(pc.home)).toEqual(before);
+        const plain = await pc.run();
+        expect(plain.code).toBe(1);
+        expect(listing(pc.home)).toEqual(before);
+    });
+
+    it('LINUXINSTALL-41: a link to a file at plugins-wanted.json is never replaced by a plain file: a choice is refused, a plain run leaves it', async () => {
+        withRelease();
+        const pc = newPc(server);
+        expect((await pc.run({}, [], STUB, ['--plugins', 'beta-game'])).code).toBe(0);
+        const wanted = wantedOf(pc);
+        const target = path.join(pc.home, 'dotfiles-choice.json');
+        fs.renameSync(wanted, target);
+        fs.symlinkSync(target, wanted);
+        const kept = fs.readFileSync(target, 'utf8');
+        const before = listing(pc.home);
+        const run = await pc.run({}, [], STUB, ['--plugins', 'none']);
+        expect(run.code).toBe(1);
+        expect(run.err).toContain(`${wanted} is a link`);
+        expect(run.err).toContain('Nothing was changed');
+        expect(fs.lstatSync(wanted).isSymbolicLink()).toBe(true);
+        expect(fs.readFileSync(target, 'utf8')).toBe(kept);
+        expect(stateLeft(pc)).toEqual([]);
+        expect(listing(pc.home)).toEqual(before);
+        /* with no choice to write the link stays, and its choice is kept */
+        const plain = await pc.run();
+        expect(plain.code, plain.err).toBe(0);
+        expect(fs.lstatSync(wanted).isSymbolicLink()).toBe(true);
+        expect(plain.out).toContain('your plugin choice is kept');
+    });
+
+    it.each([
+        ['one the old daemon had recorded', '{"chosen":"old"}'],
+        ['none (the old daemon had not run)', undefined],
+    ])(
+        'LINUXINSTALL-40: a put-back after the new daemon recorded its choice puts back %s, with the old plugins-wanted.json',
+        async (_name, old) => {
+            const pc = await installedWith('beta-game');
+            const record = path.join(dataDirOf(pc), 'installed/installed.json');
+            if (old !== undefined) write(record, old);
+            const before = rawChoice(pc);
+            /* the new daemon reads its choice into installed.json, then never answers */
+            server.publish(
+                build('1.3.0', {
+                    daemon: [
+                        'import fs from "node:fs";',
+                        'if (process.argv[2] === "status") {',
+                        `  fs.writeFileSync(process.env.HOME + "/.local/share/gameslate/installed/installed.json", '{"chosen":"new"}');`,
+                        '  process.exit(1);',
+                        '}',
+                        '',
+                    ].join('\n'),
+                }),
+            );
+            const run = await pc.run({ GAMESLATE_WAIT_SECONDS: '1' }, [], STUB, [
+                '--plugins',
+                'none',
+            ]);
+            expect(run.code).toBe(1);
+            expect(run.err).toContain('The old install is put back');
+            expect(rawChoice(pc)).toBe(before);
+            expect(fs.existsSync(record) ? fs.readFileSync(record, 'utf8') : undefined).toBe(old);
+            expect(stateLeft(pc)).toEqual([]);
+        },
+    );
+
     it('PLUGINS-88: the default "all" is marked byDefault, and a list or none the player gave is not', async () => {
         withRelease();
         const first = newPc(server);
@@ -2465,9 +2578,9 @@ describe('verify-release.mjs', () => {
             "web/extra.js isn't in the signed manifest",
         ],
         [
-            'a plugin file added',
+            'a plugin folder added (the release holds none, PLUGINS-69)',
             (f: string) => write(path.join(f, 'plugins/n64/live.js'), 'x'),
-            "isn't in the signed manifest",
+            "plugins/n64/live.js is a file this release shouldn't hold",
         ],
         [
             'a signed file removed',
@@ -2582,7 +2695,7 @@ describe('verify-release.mjs', () => {
 
     it('LINUXINSTALL-16: knows every file the release list puts in the tarball', () => {
         for (const [, to] of RELEASE_FILES) {
-            const rel = to === 'plugins' || to === 'web' ? `${to}/x` : to;
+            const rel = to === 'web' ? `${to}/x` : to;
             expect(classify(rel), to).not.toBeNull();
         }
         expect(RELEASE_FILES.map(([, to]) => to)).toEqual(

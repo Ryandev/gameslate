@@ -446,3 +446,5 @@ Anything with a place to move through, a track or a board still gets one.
   every one that drops it: an early elevator ride cleared Metroid Prime's hint for the Varia Suit, and Next led past it into
   the heat (2026-12-29).
 - **Check a route tip against the doors on the disc,** as well as two walkthroughs: a tip began in a room that doesn't lead there.
+- **Next's mark carries the place's name, as Missions says it, never the prize's:** "Go to the Burn Dome" beside "Next: Morph
+  Ball Bomb" is two places to a player, and tells what is there (Metroid Prime, 2026-12-29).

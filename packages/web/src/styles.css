@@ -1385,6 +1385,19 @@ select {
     color: inherit;
     text-decoration: underline;
 }
+/* PLUGINS-95: the link-button runs on in the sentence (not a touch-sized row of its own) and its full
+ * stop does not wrap away from it */
+.no-game .no-game-run {
+    white-space: nowrap;
+}
+.no-game .no-game-run .text-link-btn {
+    min-height: 0;
+    padding: 0;
+    font: inherit;
+    font-weight: 600;
+    color: inherit;
+    text-decoration: underline;
+}
 
 /* SHELL-57: the next steps in the body while no game is live, plain ink on the page like the
  * unsupported-version screen below, every long word broken so nothing runs off a 360 px screen. */
@@ -4365,6 +4378,10 @@ select {
     flex-direction: column;
     gap: 12px;
 }
+/* it only holds the place in the page while a card in it goes; the next key moves on from it */
+.chat-feed:focus {
+    outline: none;
+}
 
 .chat-empty-state {
     margin: auto 0;
@@ -4793,13 +4810,6 @@ select {
     overflow-wrap: anywhere;
 }
 
-.ai-test-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
 .ai-test-result {
     font-size: 12.5px;
     line-height: 1.4;
@@ -4818,11 +4828,6 @@ select {
     margin: 0;
     font-size: 12.5px;
     line-height: 1.4;
-}
-
-.ai-help-link {
-    align-self: flex-start;
-    padding: 0;
 }
 
 .ai-usage {
@@ -4975,7 +4980,8 @@ select {
     cursor: pointer;
 }
 /* a question's quiet time (SHELL-69): the tap is waited on, not ignored */
-.text-link-btn:disabled {
+.text-link-btn:disabled,
+.text-link-btn[aria-disabled='true'] {
     opacity: 0.5;
     cursor: default;
 }

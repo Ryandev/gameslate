@@ -321,7 +321,10 @@ const outsideGit = Object.fromEntries(
 
 describe('no outbound request PRINCIPLES.md does not list', () => {
     it('PRINCIPLES-05: every network call in a tracked or new source file is in the allowlist', () => {
-        expect(unlistedCalls(ROOT, ALLOWED)).toEqual([]);
+        expect(
+            unlistedCalls(ROOT, ALLOWED),
+            'A module that asks for a test takes its fetch as a parameter with no default, handed down from a file already listed: that is not a new call. Never raise a count or add a file here for one; a request PRINCIPLES.md does not list is refused and raised with the maintainer.',
+        ).toEqual([]);
     });
 
     it('PRINCIPLES-05: the web page registry address is a relative one (the allowlist says it asks its own PC)', () => {

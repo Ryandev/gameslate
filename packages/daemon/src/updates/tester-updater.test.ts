@@ -7,7 +7,6 @@ import type { GameSlateDaemon } from '../server.js';
 import { fakeFetch, type FakeRoute } from '../testing/plugin-release.js';
 import {
     newKey,
-    presetManifest,
     publishRelease,
     signed,
     statementFile,
@@ -26,7 +25,7 @@ import { FIRST_CHECK_AFTER_MS } from './updater.js';
 let tmp = '';
 beforeEach(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-tester-updater-'));
-    fs.mkdirSync(path.join(tmp, 'app', 'plugins'), { recursive: true });
+    fs.mkdirSync(path.join(tmp, 'app'), { recursive: true });
 });
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -94,11 +93,6 @@ describe('startTesterUpdates, wired to the daemon and the launcher', () => {
 
     it('UPDATES-15, UPDATES-16: the routes are the updater’s, it waits while the daemon reads a game, then exits with the launcher’s code', async () => {
         vi.useFakeTimers({ now: Date.parse('2026-12-17T12:00:00Z') });
-        fs.mkdirSync(path.join(tmp, 'app', 'plugins', 'demo'));
-        fs.writeFileSync(
-            path.join(tmp, 'app', 'plugins', 'demo', 'manifest.json'),
-            JSON.stringify(presetManifest('demo', '1.0.0')),
-        );
         writeUpdateState(path.join(tmp, 'update'), { ...FIRST_STATE, on: true });
         const root = newKey();
         const key = newKey();

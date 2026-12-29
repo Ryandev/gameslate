@@ -18,9 +18,9 @@
     {
       "id": "gamecube",
       "repo": "Ryandev/gameslate-gamecube",
-      "version": "0.8.38",
-      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.38/gamecube-0.8.38.zip",
-      "sha256": "19f40714466b1269422164664f9d5e6d6654aa3f79469eddf0801ea38efb6c22"
+      "version": "0.9.0",
+      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.9.0/gamecube-0.9.0.zip",
+      "sha256": "8bcabdf0cacbb37e170b512cf8310f6e45b9fce488b374a8420a93881198af9c"
     },
     {
       "id": "hollow-knight",

@@ -4,7 +4,13 @@ import { downloadKnownZip, NetworkFailure, type FetchFn } from './fetch-plugin.j
 import { RejectedVersion } from './install-rejected.js';
 import type { InstallState } from './install-state.js';
 import { addedByPin, knownEntry, type KnownEntry } from './known-plugins.js';
-import { withChoice, withoutMark, withoutWanted, withReason } from './wanted-choice.js';
+import {
+    withChoice,
+    withChosenMissing,
+    withoutMark,
+    withoutWanted,
+    withReason,
+} from './wanted-choice.js';
 import { readWantedFile } from './wanted-file.js';
 
 /*
@@ -47,6 +53,11 @@ export function adoptChoice(host: WantedHost, file: string): string | null {
     if (read.kind === 'read' && !(noChoiceOfTheirs && host.state().chosen !== null)) {
         const next = withChoice(host.state(), read.choice, host.index, id => host.isHere(id));
         if (next !== host.state()) host.write(next);
+    }
+    if (read.kind !== 'unreadable') {
+        /* a build with no plugins reads a choice that a build with them left empty (PLUGINS-91) */
+        const again = withChosenMissing(host.state(), host.index, id => host.isHere(id));
+        if (again !== host.state()) host.write(again);
     }
     return read.kind === 'unreadable' ? read.reason : null;
 }

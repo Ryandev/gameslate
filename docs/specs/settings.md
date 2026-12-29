@@ -64,18 +64,30 @@
   it, saying why. A reply from an AI that may charge but reports no size (a stopped or cut
   stream, an "Other" server that ignores the usage request) is counted from its text, the
   question and the reply at about four characters a token, and Settings says how many tokens
-  were estimated that way. _(the maintainer, 2026-12-12: replaces the quota line of 2026-12-11;
-  "optional limits" replaced the same day by SETTINGS-34; the estimate, review 2026-12-12)_
-- **SETTINGS-12** Chat AI starts with a row per type under "Type of AI key" (SETTINGS-354), not a dropdown: Anthropic API key; OpenAI API
-  key; Google Gemini; OpenRouter; LiteLLM (self-hosted); Ollama / LM Studio (local); Other
-  OpenAI-compatible. _(the maintainer, 2026-12-12; Google Gemini added the same day)_
+  were estimated that way. Only a question the provider refused is free (an HTTP error status, or an
+  overload as the first event of the answer), or one that never left: the device was offline and no
+  answer came. One given up on (SETTINGS-839), whose connection was
+  lost once it was sent, or that the player stopped may be charged, so it counts, estimated when no
+  size came, and tries repeated without an answer reach the limit. The test question counts the
+  same way. _(the maintainer,
+  2026-12-12: replaces the quota line of 2026-12-11; "optional limits" replaced the same day by
+  SETTINGS-34; the estimate, review 2026-12-12; the question turned away, the lead 2026-12-29)_
+- **SETTINGS-12** Chat AI starts with a row per type under "Which AI do you use?" (SETTINGS-354),
+  not a dropdown: Google Gemini; Anthropic API key; OpenAI API key; OpenRouter; LiteLLM
+  (self-hosted); Ollama / LM Studio (local); Other OpenAI-compatible. A line under a name says what
+  is free or whose server it is. _(the maintainer, 2026-12-12; Google Gemini added the same day; the
+  question and the order from the picture the maintainer approved, 2026-12-29)_
 - **SETTINGS-13** Each type shows only the fields it needs: a key (none for Ollama / LM Studio;
   optional for Other), an address (LiteLLM, Ollama / LM Studio, Other; filled in where there's a
-  usual one), a model. _(the maintainer, 2026-12-12)_
-- **SETTINGS-15** The model field lists the provider's models where the provider offers a list;
-  typing a name is always possible. _(the maintainer, 2026-12-12)_
-- **SETTINGS-16** A Test button sends one short request and shows "Connected" or the provider's
-  own error words. _(the maintainer, 2026-12-12)_
+  usual one). The model and the limit are asked after it (SETTINGS-837). _(the maintainer,
+  2026-12-12)_
+- **SETTINGS-15** The model is picked from rows, out of the provider's own list. A name is typed only
+  where there is no list, and the field says why there is none. _(the maintainer, 2026-12-29: asked
+  to type a name with no list to pick from, "we need to rethink this workflow"; replaces
+  "typing a name is always possible", 2026-12-12)_
+- **SETTINGS-16** Once the setup is finished, "Ask it a test question" sends one short request, only
+  when tapped, and shows "Connected" or the provider's own error words. _(the maintainer, 2026-12-12;
+  a small link since the key is checked by itself, SETTINGS-842, 2026-12-29)_
 - **SETTINGS-17** The key and these settings stay on that device; they are never sent to the
   gaming PC. _(the maintainer, 2026-12-12)_
 - **SETTINGS-18** A key saved on a device before carries over as the matching type (an
@@ -118,8 +130,12 @@
 - **SETTINGS-25** The key goes only to its own provider: Anthropic, OpenAI, Google Gemini and
   OpenRouter to their own fixed addresses; LiteLLM, Ollama / LM Studio and Other only to the
   address saved in Settings. Any other request is refused before it is sent, saying why in plain
-  words, and a request carrying the key never follows a redirect. _(the maintainer, 2026-12-12;
-  the redirect, review 2026-12-12)_
+  words, and a request carrying the key never follows a redirect. A key that is plainly another
+  AI's by its first letters (`AIza` Google's, `sk-ant-` Anthropic's, `sk-or-` OpenRouter's) is
+  refused before anything is sent to a fixed address: "This looks like a Google key: pick Google
+  Gemini above." A server of the player's own may take any key, so none is refused there.
+  _(the maintainer, 2026-12-12; the redirect, review 2026-12-12; another AI's key, review
+  2026-12-29)_
 - **SETTINGS-26** The key is never sent to the gaming PC: a request carrying it to GameSlate's own
   port is refused, under any of the PC's names (its address, its `.local` name).
   _(the maintainer, 2026-12-12)_
@@ -133,7 +149,8 @@
   holds (PAIRING-06). _(the maintainer, 2026-12-12; the older links, the address and
   the limits, review 2026-12-12)_
 - **SETTINGS-28** The key is never shown or logged: Settings masks it, and a provider's error or
-  a network failure is shown with the key (and anything shaped like a key) taken out.
+  a network failure is shown with the key (and anything shaped like a key) taken out, before a long
+  one is cut, so no part of a key is left at the cut.
   _(the maintainer, 2026-12-12)_
 - **SETTINGS-29** The page may reach https only at the four fixed-address providers; http stays
   open for a server of the player's own on the local network, which only the PC's own page
@@ -179,8 +196,8 @@
   link-local address, a `.local` name, or the PC itself), and the section says why ("This AI
   runs on your own machine: no charge."); at any other address it needs a limit like the rest,
   and says the address may charge. It refuses a paid provider's own address outright (choose that
-  provider's type). An empty field means "not chosen", never "unlimited", and no limit is filled
-  in for the player: they type it.
+  provider's type). An empty field means "not chosen", never "unlimited", and no limit is chosen
+  for the player: no row is marked until they pick one (SETTINGS-836) or type their own.
   _(the maintainer, 2026-12-12, decided: "not infinite & force the user to choose, maybe if you
   specify as tokens, provide an estimate for what that number is in dollars"; replaces
   SETTINGS-11's optional limits)_
@@ -188,17 +205,17 @@
   negative, a fraction or anything else is refused with a message by the field ("A limit is a
   whole number of tokens, more than 0.") and is not a limit. _(the maintainer, 2026-12-12)_
 - **SETTINGS-36** The limit is enforced at the one door (SETTINGS-24): a request that spends (a
-  chat reply, the Test button) is refused there before it is sent, whoever asks, when a type
+  chat reply, the test question) is refused there before it is sent, whoever asks, when a type
   that charges has no limit or a limit is reached. Only a GET of the model list or the key's
   usage (a path ending `/models`, `/key` or `/key/info`) goes through the door for requests that
   cost nothing; anything else needs the limit check. Chat says "Set a usage limit in Settings →
   Chat AI to start chatting." in place of the question box, with a button to Settings, where
   Chat AI opens by itself, tagged "Limit needed", and one line in ordinary muted text (red means
   a limit reached) says "One limit is enough, daily or monthly: chat sends nothing until one is
-  set." until one is. A device that saved a key before limits were required stops the same way
+  set." beside the two fields of "Set my own limit" until one is. A device that saved a key before limits were required stops the same way
   until one is set. _(the maintainer, 2026-12-12; the line's colour, the allowlist and the
   reached limit at the door, review 2026-12-12)_
-- **SETTINGS-37** Beside each limit with a value, an estimate in dollars: "About $X a day / a
+- **SETTINGS-37** Beside each limit the player types, an estimate in dollars: "About $X a day / a
   month at <model>'s prices: an estimate, …". Prices come from OpenRouter's model list
   (its per-token prompt and completion prices) or, for Anthropic, OpenAI and Google Gemini, from
   one table in the web app of their current main chat models, each price from the provider's own
@@ -206,8 +223,10 @@
   `models/` prefix are read as the table's model; any other name is never matched to a near
   one. LiteLLM and Other say "No price known for this model"; a model the table or list doesn't
   have says so by name. A price is never guessed. A model that costs nothing says "No charge at
-  <model>'s prices." With Fast AI responses on, the estimate adds that fast replies use the
-  cheaper model and cost less. The list's prices are used only for the address and key it was
+  <model>'s prices." With Fast AI responses on, the estimate is at the dearer of the
+  chosen and the fast model's prices, and says that fast replies cost less only where they do. Until
+  the device has replies of its own to go by, 9 in 10 tokens are taken to be input, and 7 in 10 for a
+  model that always thinks (SETTINGS-850), whose line says why. The list's prices are used only for the address and key it was
   fetched for. _(the maintainer, 2026-12-12; the names, free models, fast replies and the list's
   address, review 2026-12-12)_
 - **SETTINGS-38** The price table names each provider's pricing page and the day it was read,
@@ -887,9 +906,9 @@ change what is read.
 - **SETTINGS-651** The same update does not make the Plugins list say "Update wants a new
   permission" on that PC.
 - **SETTINGS-652** Nor does Settings list a "Review" item for it ("It wants to read something new").
-- **SETTINGS-653** Nor does a GameSlate update list the plugin as asking for more (UPDATES-14), and
+- **SETTINGS-653** A GameSlate update names no plugin (PLUGINS-71), so it lists none as asking for more; and
   an index pin that only adds one is not a newer ask.
-- **SETTINGS-654** On Windows, where that program is what would be read, all four still ask for
+- **SETTINGS-654** On Windows, where that program is what would be read, an update of a plugin added by URL still asks for
   it; so does a PC that is not Windows for an update that adds a Windows program and anything
   else, which lists what is read there (the Linux build, or a game in an emulator even when its file
   is named `*.exe`), not the Windows program.
@@ -1123,8 +1142,8 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-711 | before the permissions answer, or while they keep failing, an Allow row says it isn't known whether it is blocked and never "Allowed to read"; a Never row is unchanged |
 | SETTINGS-651 | the Plugins list's answer for such an update carries no wants, so no "Update wants a new permission" (and the index pin's) |
 | SETTINGS-652 | Settings lists no "Review" item for it |
-| SETTINGS-653 | the GameSlate update's ask for a plugin leaves it out; an index pin adding only the `.exe` adds nothing |
-| SETTINGS-654 | on Windows the same updates still ask; on Linux an update adding a Windows program and a Linux build asks for the Linux build only |
+| SETTINGS-653 | an index pin adding only the `.exe` adds nothing (a GameSlate update names no plugin, PLUGINS-71) |
+| SETTINGS-654 | on Windows the same update still asks; on Linux an update adding a Windows program and a Linux build asks for the Linux build only |
 | SETTINGS-614 | Never stays refused after an update that adds the `.exe`, with no pause or question; the `.exe` itself asks at its own first start and nothing is read before the answer |
 | SETTINGS-113 | while unanswered a wrapper sends no state, a reader attaches nothing, a map build for the game is refused; another game of the plugin still reads; Allow resumes |
 | SETTINGS-114 | the toast text and link on a pause, once per pause, on a screen connecting later |
@@ -1247,11 +1266,10 @@ core: an older core carries older pins, and moving a PC to an older core is the 
   install (FILES-22). _(the maintainer, 2026-12-15, #36)_
 - **SETTINGS-98** Known plugins and a plugin's update are offered only to a screen that may
   change plugins (PAIRING-17); any other screen sees the list without Install. _(PAIRING-16)_
-- _SETTINGS-99 (not built) The release contains no plugin code, and its preset folders leave the
-  loader's list. (the maintainer, 2026-12-15, #36)_
-- _SETTINGS-100 (not built) A bundled preset moves to installed-from-the-index only when its id
-  and version equal an index pin; hidden presets become uninstalled. (the maintainer, 2026-12-15,
-  #36, review finding 5)_
+- _SETTINGS-99 (replaced by PLUGINS-69 and PLUGINS-70: the release holds no plugin code and the
+  bundle's folder leaves the loader's list; the maintainer, 2026-12-25 and 2026-12-28, #547)_
+- _SETTINGS-100 (withdrawn: no build holds a bundled preset to move, and a PC that has copies in its
+  data folder keeps them, PLUGINS-72; the maintainer, 2026-12-28, #547)_
 - _SETTINGS-101 (not built) A running game that an uninstalled known plugin serves shows one
   offer, Install or Not now; Not now silences it for that game until Settings; no request is made
   before Install. (the maintainer, 2026-12-15, #36)_
@@ -1488,9 +1506,11 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   is started. One that has an answer of its own is counted like any build.
 - **SETTINGS-256** Asks first: main on and no Allow held, or an update pause; with at least one switch
   that could read once the player says yes. A game answered Never reads nothing and is Blocked.
-- **SETTINGS-257** What `anyone` sees is unchanged: `GET /api/plugins` gains no field, a game's
-  `blocked` keeps its meaning (blocked, or a file that can't be used), and no route level moves.
-  The status is only on a `paired` route.
+- **SETTINGS-257** What `anyone` sees is unchanged: `GET /api/plugins` gains no field but one,
+  `chosen` (PLUGINS-95), a single word (`coming`, `failed` or none) for the front page's plugin line,
+  worked out on the PC and never an id or a plugin's or a failure's words: a device that isn't paired
+  has no use for which plugins somebody chose. A game's `blocked` keeps its meaning (blocked, or a
+  file that can't be used), and no route level moves. The status is only on a `paired` route.
 - **SETTINGS-258** A switch never records an Allow. Nothing a switch does writes to the answers kept,
   except the removals SETTINGS-259 and SETTINGS-272 name.
 - **SETTINGS-259** Turning the main switch on for a game answered Never forgets that Never and no more:
@@ -1885,8 +1905,8 @@ rule: one choice out of a short, fixed list shows every choice at once, one mark
 line of explanation where it has one. No dropdown (`docs/game-skins.md`, UI checklist). The Map's
 floors and places stay tabs, a dropdown only where they don't fit (the maintainer, 2026-12-25).
 
-- **SETTINGS-354** Settings → Spoilers "How much to show" and Settings → Chat AI "Type of AI key"
-  are rows, one per choice, drawn by ONE shared component (`ChoiceRows`) that the first-open
+- **SETTINGS-354** Settings → Spoilers "How much to show" and Settings → Chat AI "Which AI do
+  you use?" are rows, one per choice, drawn by ONE shared component (`ChoiceRows`) that the first-open
   spoiler question uses too. On a Settings page the rows wear Settings' own look, not the pop-up's.
 - **SETTINGS-355** A tap anywhere on a row picks it at once, with no Save. Rows are at least 44 px
   high, in one column, and neither clip nor scroll sideways at 360 px.
@@ -2122,7 +2142,7 @@ the Games page's link from "A game" to its permissions waits for that page to la
 - **SETTINGS-415** After Remove, a game with maps must agree to its plugin's files again before a map
   is built (SETTINGS-276, 292). Each game in the paired `GET /api/permissions` carries `filesAgain`
   (the PC's own mark, exact: true only while it holds that game's mark, false after its own files
-  answer, never another game's; `GET /api/plugins` gains nothing, SETTINGS-257). A paired screen's
+  answer, never another game's; `GET /api/plugins` gains nothing for it, SETTINGS-257). A paired screen's
   game page shows, while it is true, the plugin's files with "Agree to these files", and the
   answer is sent with the game's id (`POST /api/plugins/files` with `gameId`), which clears that
   game's mark only. _(The Map's and the cog's own build buttons still refuse with the PC's
@@ -2795,3 +2815,80 @@ only hex, from the plugin's list or from the player's own file, is ever shown.)_
   on a phone upright or a Steam Deck; where the window is too short for the whole pop-up, the pop-up
   scrolls and the code does not shrink. _(the lead, 2026-12-29, #1096: on a phone on its side the
   code was 0 px high, so there was nothing to scan)_
+
+## Setting up Chat AI in steps
+
+On 2026-12-29 the maintainer's browser asked them to type a model's name, with no list: "we need to
+rethink this workflow". They approved a picture of four steps. SETTINGS-12, 13, 15, 16, 34, 36 and
+37 are corrected to match; what a limit is and where it is enforced did not change.
+
+What goes out: the key, to its own provider only (SETTINGS-25), in requests that cost nothing
+(SETTINGS-36's list); nothing new goes to the PC (SETTINGS-26).
+
+- **SETTINGS-835** Step 3 suggests two models for a type with a price table, each only while the
+  provider's own list has it, and "Show all models" lists every one as rows, with a field that
+  narrows them. The suggestions are one table (`ai-models.ts`), each with a price row. A line under a
+  name is one the maintainer approved ("Quick. Can get puzzles wrong", "Better answers, slower") or
+  what 100 questions cost; never our own claim of quality. A device with no model yet starts on the
+  second suggestion; a chosen model that isn't suggested, whatever the type, has a row of its own, which
+  says "Not in <provider>'s list now" when the list doesn't have it.
+- **SETTINGS-836** Step 4, "Most it may use in a day", offers "About 50 questions", "About 200
+  questions" and "Set my own limit", none marked until the player picks (SETTINGS-34). The limit is
+  kept in tokens, at 2,900 sent and 200 back a question, as measured in a game of Majora's Mask, and
+  for a model that always thinks its thinking too (SETTINGS-850). A saved limit never changes with the
+  model: where it is no longer "About 50 questions" of the chosen one, it reads as its tokens.
+  Each says "Up to about $X" at the chosen model's price, or with Fast AI responses on at the dearer
+  of the two models'; a model with no known price shows no dollars. A monthly limit is kept when a row is picked and set under "Set my own limit", which
+  starts from the limits there were, never from a row an arrow key passed.
+- **SETTINGS-837** A finished step is one line, what was chosen, with Change. The AI and the key stay
+  open together until the key is taken, and only then come the model and the limit, together until
+  both are chosen. A step opened with Change, or one where an arrow key or typing may have more to
+  come, stays open until a tap on a row, Enter or Done. A device set up before opens with every step
+  finished.
+- **SETTINGS-838** When the control in focus goes because its step closed, the focus moves to the
+  next open step, or to Start chatting, so a keyboard or a controller never starts again from the
+  top of the page; the same when the busy model's card comes or goes (in Chat it goes to the
+  conversation), and "Check again" and the test question keep it while they ask. The Enter that
+  closed a step presses nothing else, and neither does a second press by a key or a controller,
+  within 300 ms, on what the setup has just focused.
+- **SETTINGS-839** Chat and the test question give up when nothing at all arrives for 120 seconds
+  before the first words (300 for a server of the player's own, which may be loading the model).
+  Anything that arrives, a thinking model's event, a ping or a keep-alive comment, starts that wait
+  again, up to ten minutes in all. A request that costs nothing gives up after 20 seconds. _(a
+  request hung for more than 45 seconds, 2026-12-29; 45 seconds cut good slow answers, review the
+  same day)_
+- **SETTINGS-840** A model that can't answer now is shown on a card, in Chat under the question and in
+  Settings. Turned away (503, 504, 529, or an overload in the stream), it says "<model> is busy" and
+  "<provider> is turning requests away for now. Your key is fine."; given up on (SETTINGS-839),
+  "<model> didn't answer in time" and "<provider> sent nothing back. It may still charge for the
+  question.", or, when a ping or a thinking model's event had come, "<provider> was still at work, but
+  no words of an answer came. It may still charge for the question.". Each has "Try again" and, when the provider's list has the other suggestion, "Use <it>
+  for now", which changes the model and asks again. When the model is Fast AI responses' own, the
+  card offers the chosen model instead, for that question alone. A 429 may be the player's own quota:
+  it keeps the provider's words.
+- **SETTINGS-841** "Start chatting" comes with the model and the limit, once the key step has its
+  answer: dim until both are chosen, then it opens Chat. Once every step is finished and while no game
+  runs, a line under it says that Chat opens once one is.
+- **SETTINGS-842** Step 2 takes the key, with a link to the provider's own key page and "It stays on
+  this device." Once the key has sat unchanged for a moment it is checked by itself, with requests
+  that cost nothing: the model list, and for OpenRouter, whose list answers anyone, the key's own
+  usage too. Only an answer that the key works closes the step by itself, and the line then says "Key
+  works" ("Connected" for a server that may need no key). A key the provider refuses keeps the step
+  open with the provider's own words: a 401, or a 400 from a provider at its own address, Google's
+  only when its words are about the key. A check that couldn't be made (no network, a server that is
+  down, a key that may not list models) keeps the step open too, with why, "Check again" and Done;
+  Done, or Enter in the key's or the address's field, goes on, and the line says "Saved, not
+  checked", with why and "Check again". Done stays while a changed address is checked, so the tap
+  that leaves the address field counts: the step closes once the server answers, and stays open with
+  why when it doesn't. Enter also closes the step when Change opened it. _(review,
+  2026-12-29: the step closed under a key half typed, and the rest of it went into the model's
+  field)_
+- **SETTINGS-850** An Anthropic model that thinks before it answers is asked in the way its
+  documentation takes, so no question is refused for it and no reply is cut short by thinking. Haiku
+  5.5, Opus 5, Sonnet 5 and Sonnet 5.5 are told not to think first; Opus 5.6 and 5.5, Sonnet 5.6, Fable
+  and Mythos always do, so they are asked for low effort. Their reply's cap has room for the thinking,
+  as has that of a model GameSlate doesn't know. Anthropic charges thinking as output, so costs and
+  limits count 1,024 tokens of it a question, the room Anthropic says to add for a chat; it is not
+  measured. The models suggested are Haiku 5.5 and Sonnet 5.6, which a device with no model starts on;
+  one saved before stays as it was chosen. _(the lead, 2026-12-29: Opus 5.5 was sent a word for it that
+  the documentation says it refuses)_

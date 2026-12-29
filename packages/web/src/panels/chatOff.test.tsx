@@ -62,7 +62,10 @@ describe('the AI chat in the demo page', () => {
                     chatOptions={{ hintTier: 2, drawMapTrails: true }}
                     onChangeChatOptions={() => undefined}
                     aiUsage={emptyUsage(new Date())}
+                    onReplyUsage={() => undefined}
                     pageHost="gamingpc.local"
+                    isGameRunning={false}
+                    onStartChat={() => undefined}
                 />
             </ChatOffContext.Provider>,
         );

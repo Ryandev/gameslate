@@ -830,7 +830,7 @@ checked before a deploy (2026-12-05, Mario Tennis after its `ramAnchor`):
 
 ```sh
 # a daemon of its own: another port, its own socket, and no direct attach, so only the wrapper reads
-GAMESLATE_PORT=4399 GAMESLATE_SOCK=/tmp/claude-1000/gst.sock GAMESLATE_DIRECT_ATTACH=0 \
+GAMESLATE_PLUGINS_DIR=dist/plugins GAMESLATE_PORT=4399 GAMESLATE_SOCK=/tmp/claude-1000/gst.sock GAMESLATE_DIRECT_ATTACH=0 \
     node dist/gameslate.mjs daemon &
 GAMESLATE_SOCK=/tmp/claude-1000/gst.sock node dist/gameslate.mjs run -- \
     ~/Apps/emulators/RetroArch-Linux-x86_64/RetroArch-Linux-x86_64.AppImage --config <scratch>/retroarch.cfg \
@@ -838,7 +838,7 @@ GAMESLATE_SOCK=/tmp/claude-1000/gst.sock node dist/gameslate.mjs run -- \
 ```
 
 Then read `ws://127.0.0.1:4399/ws`: the `hello` names `activeGameId` and `unsupportedBuild` (why a
-game that matched isn't read), and `state:full` the state. It uses `dist/plugins/` as built, so run
+game that matched isn't read), and `state:full` the state. The bundle reads no plugin folder of its own (PLUGINS-70): start the daemon with `GAMESLATE_PLUGINS_DIR=dist/plugins` (the plugins as built), so run
 `yarn build` (or `yarn verify`) after pinning a plugin. Notes:
 
 - The socket path must be short: a Unix socket's path is limited to 107 bytes, and a session's

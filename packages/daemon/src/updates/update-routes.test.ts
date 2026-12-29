@@ -8,7 +8,7 @@ import { handleHttp, type HttpContext } from '../http/http-routes.js';
 import { NO_MISSION_LABELS } from '../pack/mission-labels.js';
 import { PackCatalog } from '../pack/pack-views.js';
 import { fakeFetch } from '../testing/plugin-release.js';
-import { newKey, presetManifest } from '../testing/tester-release.js';
+import { newKey } from '../testing/tester-release.js';
 import { UpdateRoutes } from './update-routes.js';
 import { Updater } from './updater.js';
 import { noPairing } from '../testing/pairing.js';
@@ -26,17 +26,10 @@ afterEach(async () => {
 
 /* the daemon's request handler with only the update routes, over an updater with no network */
 async function serve(withUpdater: boolean, o: { noKey?: boolean } = {}) {
-    const plugins = path.join(tmp, 'app', 'plugins', 'demo');
-    fs.mkdirSync(plugins, { recursive: true });
-    fs.writeFileSync(
-        path.join(plugins, 'manifest.json'),
-        JSON.stringify(presetManifest('demo', '1.0.0')),
-    );
     const net = fakeFetch(new Map());
     const updater = withUpdater
         ? new Updater({
               updateDir: path.join(tmp, 'update'),
-              appPluginsDir: path.join(tmp, 'app', 'plugins'),
               installed: '2.3.0',
               rootKey: o.noKey ? null : newKey().publicKey,
               fetch: net.fetch,

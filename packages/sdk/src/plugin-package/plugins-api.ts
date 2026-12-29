@@ -299,6 +299,11 @@ export const PluginsResponseSchema = z.object({
     known: z.array(KnownPluginSchema),
     /** plugins found but not loaded, with the reason */
     refused: z.array(RefusedPluginSchema),
+    /** where the installer's chosen plugins stand (PLUGINS-26, 95), as one word the PC works out: some not
+     * installed yet and any of them has not failed (`coming`), all of them failed (`failed`), or none
+     * wanted (null). No id and no text of a plugin or a failure goes out. Absent from a PC that does
+     * not say: taken as null. */
+    chosen: z.enum(['coming', 'failed']).nullable().optional(),
     /** why plugins can't be added, updated or removed right now (the daemon's install record is
      * damaged), or null */
     installError: z.string().nullable(),

@@ -73,6 +73,22 @@ describe('the daemon unit sandbox', () => {
         expect(valuesOf('BindPaths')).toEqual([`${RUNTIME}/gameslate`]);
     });
 
+    it("PLUGINS-70: the plugin folders are the data folder's, the player's installs and the developer's, never the bundle's", () => {
+        expect(paths.pluginDirs).toEqual([
+            path.join(HOME, '.local/share/gameslate/plugins'),
+            path.join(HOME, '.local/share/gameslate/installed/plugins'),
+        ]);
+        const dev = daemonPaths({
+            env: { GAMESLATE_PLUGINS_DIR: '/work/dist/plugins' },
+            home: HOME,
+            uid: 1000,
+            dirs: osFor('linux').dirs,
+            here: '/opt/gameslate',
+        });
+        expect(dev.pluginDirs).toContain('/work/dist/plugins');
+        expect(dev.pluginDirs).not.toContain('/opt/gameslate/plugins');
+    });
+
     it('hides every place plugins may never read, but its own folders', () => {
         const own = [paths.configDir, path.join(HOME, '.local/share/gameslate')];
         const never = neverReadableIn(HOME)

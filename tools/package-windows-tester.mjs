@@ -4,7 +4,8 @@
  * (`yarn build`): GameSlate.exe, made from Node for Windows at the version pinned in
  * deploy/windows/node.json (checked by sha256; tools/windows-exe.mjs, WINDOWS-27, 28), koffi's native file for reading emulators' memory (built from source by the koffi
  * release workflow, pinned in deploy/windows/koffi.json by sha256: docs/specs/windows-memory.md,
- * WINMEM-10), the daemon bundle and its WebAssembly, the web app, the pinned plugins, the licences,
+ * WINMEM-10), the daemon bundle and its WebAssembly, the web app, the licences (no plugin: the
+ * first start adds them, docs/specs/plugins-separate.md, PLUGINS-69),
  * the launcher, the setup script and the tester's README, in release/GameSlate-<version>-windows.zip
  * with its .sha256. The build sits in `app/`, which an update replaces whole; the release
  * workflow signs a manifest of the zip (docs/specs/updates.md). The zip is written by hand (stored
@@ -29,7 +30,6 @@ export const TESTER_FILES = [
     ['dist/webp_enc.wasm', 'app/webp_enc.wasm'],
     ['dist/webp_enc.LICENSE', 'app/webp_enc.LICENSE'],
     ['dist/THIRD_PARTY_LICENSES.txt', 'app/THIRD_PARTY_LICENSES.txt'],
-    ['dist/plugins', 'app/plugins'],
     ['packages/web/dist', 'app/web'],
     /* the tray's icon, read from beside the bundle (docs/specs/windows-tray.md, TRAY-10) */
     ['deploy/windows/gameslate.ico', 'app/gameslate.ico'],
@@ -250,11 +250,30 @@ export function nodeZipFile(node, from) {
     return data;
 }
 
+/** The plugin ids of the index this tree holds (the core's own list, SETTINGS-86). */
+export function indexIds(repoRoot) {
+    const index = JSON.parse(
+        fs.readFileSync(
+            path.join(repoRoot, 'packages/daemon/src/install/known-plugins.json'),
+            'utf8',
+        ),
+    );
+    return index.plugins.map(p => p.id);
+}
+
+/** The zip's own `plugins-wanted.json` (PLUGINS-85, 81): every id of the index it was built from,
+ * marked as no choice of a player's. The same ids give the same file, so the zip stays reproducible. */
+export function zipChoiceFile(ids) {
+    const installId = `zip-${sha256Of(Buffer.from(ids.join(','))).slice(0, 16)}`;
+    return Buffer.from(`${JSON.stringify({ installId, ids, fromZip: true }, null, 2)}\n`, 'utf8');
+}
+
 /** The zip's entries under `root/`: the built tree's files, then GameSlate.exe (`node.exe`, made
  * by gameSlateExe) and Node's licence,
- * then koffi's (its file, checked against its pin, and its licence). Throws naming every file the
+ * then koffi's (its file, checked against its pin, and its licence), and the zip's own choice of
+ * plugins, `pluginIds` (outside `app/`, PLUGINS-05). Throws naming every file the
  * build didn't make, or that Node's zip lacks. */
-export function testerEntries(repoRoot, root, node, koffi) {
+export function testerEntries(repoRoot, root, node, { koffi, pluginIds }) {
     const missing = TESTER_FILES.filter(([from]) => !fs.existsSync(path.join(repoRoot, from)));
     if (missing.length > 0)
         throw new Error(
@@ -284,6 +303,7 @@ export function testerEntries(repoRoot, root, node, koffi) {
     /* beside the bundle: the daemon loads it from its own folder (WINMEM-09) */
     entries.push({ name: `${root}/app/koffi.node`, data: koffi.node });
     entries.push({ name: `${root}/app/koffi.LICENSE`, data: koffi.licence });
+    entries.push({ name: `${root}/plugins-wanted.json`, data: zipChoiceFile(pluginIds) });
     return entries;
 }
 
@@ -370,7 +390,9 @@ async function main() {
     const root = `GameSlate-${version}`;
     const node = { zip: nodeZip, pin };
     const exe = await gameSlateExe(repoRoot, node, version, { cacheDir });
-    const zip = zipEntries(testerEntries(repoRoot, root, { ...node, exe }, koffi));
+    const zip = zipEntries(
+        testerEntries(repoRoot, root, { ...node, exe }, { koffi, pluginIds: indexIds(repoRoot) }),
+    );
     const name = `${root}-windows.zip`;
     fs.mkdirSync(outDir, { recursive: true });
     fs.writeFileSync(path.join(outDir, name), zip);

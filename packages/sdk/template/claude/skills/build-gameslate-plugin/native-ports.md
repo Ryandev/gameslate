@@ -59,3 +59,6 @@ difference (memory-offsets.md, "The decomp route"; 2026-12-13).
   in a table test that fails on one added unread, and look in play at one never touched, which must
   read full. Why: a Skulltula sets 2 once its object has loaded, after 2 Ship noted the default 8, so
   it showed 2 of 8 untouched; a run that took the note for the truth had passed it (2026-12-25).
+- **Ask for the program's memory list again on every poll.** A port maps its heap after Mabel attaches: with the first list kept,
+  Dusklight read as "Menus" for a whole run with every item unknown (Twilight Princess, 2026-12-29). A made-up game in a test maps
+  its heap late too, or it hides this.

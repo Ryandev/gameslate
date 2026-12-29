@@ -334,11 +334,28 @@ describe('STEAMENTRY-17: a held Enter presses nothing the page has just put in f
     it('on a page opened by a key: the repeats do not click its first control, the first press does', () => {
         const r = settings();
         keys();
-        r.click(r.container.querySelector<HTMLElement>('[data-page="spoilers"]') ?? undefined);
+        r.click(r.container.querySelector<HTMLElement>('[data-page="about"]') ?? undefined);
         const first = document.activeElement;
-        expect(first).not.toBeNull();
+        expect(first?.closest('.settings-card-body')).not.toBeNull();
         expect(enter(first as Element, true).defaultPrevented).toBe(true);
         expect(enter(first as Element, false).defaultPrevented).toBe(false);
+    });
+
+    it('on a page that opens on a choice row: the repeats pick nothing, the first press does', () => {
+        const onChangeLlmSettings = vi.fn();
+        const r = render(
+            <SettingsPage {...settingsProps()} onChangeLlmSettings={onChangeLlmSettings} />,
+        );
+        document.body.append(r.container);
+        keys();
+        r.click(r.container.querySelector<HTMLElement>('[data-page="ai"]') ?? undefined);
+        const row = document.activeElement;
+        guardNotNull(row, 'nothing is in focus');
+        expect(row.matches('.choice-row input[type="radio"]')).toBe(true);
+        for (let i = 0; i < 3; i++) enter(row, true);
+        expect(onChangeLlmSettings).not.toHaveBeenCalled();
+        enter(row, false);
+        expect(onChangeLlmSettings).toHaveBeenCalledOnce();
     });
 
     it('on a code just made: the repeats do not press Done', () => {

@@ -3,6 +3,11 @@ import { usePcOs, startsByItself } from '../hooks/usePcOs.js';
 import { SETUP_URL } from '../settings/appConfig.js';
 import type { ConnStatus } from '../session/liveMessages.js';
 
+/** What the front page says of plugins in place of "No game streaming" (PLUGINS-94, 95): to add them,
+ * that the chosen ones are on their way, or that none could be installed; null for nothing to say.
+ * Declared here, not in the hook, so the AI prompt's import walk (SETTINGS-53) never reaches the plugin list. */
+export type NoPluginsLine = 'add' | 'coming' | 'failed' | null;
+
 /**
  * Whether the daemon streams a game to this screen. Unknown while connecting: until `hello`
  * arrives, a game may be streaming, so the screen claims neither. The App shows
@@ -89,6 +94,43 @@ function WaitingLine(props: { reading: string | null; live: boolean }) {
     return <p>Waiting for {props.reading}…</p>;
 }
 
+/** The line when no game streams: what the plugins are doing (PLUGINS-94, 95), or the next steps (SHELL-25). */
+function NoGameLine(props: {
+    found: boolean;
+    noPlugins: NoPluginsLine;
+    onOpenPlugins: (() => void) | undefined;
+}) {
+    if (props.noPlugins === 'coming') return <p>GameSlate's game plugins are on their way.</p>;
+    if (props.noPlugins !== null) {
+        const add = props.noPlugins === 'add';
+        return (
+            <p>
+                {add
+                    ? 'No game plugins are installed. Add them in'
+                    : 'No game plugins could be installed. See'}{' '}
+                {/* the last words and the full stop stay together on a phone */}
+                <span className="no-game-run">
+                    <button type="button" className="text-link-btn" onClick={props.onOpenPlugins}>
+                        Settings → Plugins
+                    </button>
+                    .
+                </span>
+            </p>
+        );
+    }
+    return (
+        <p>
+            No game streaming.{' '}
+            {props.found
+                ? 'Start a game GameSlate supports. The first time, it asks to read it.'
+                : 'Launch a game through GameSlate to start.'}{' '}
+            <a href={SETUP_URL} target="_blank" rel="noreferrer">
+                How to set up GameSlate
+            </a>
+        </p>
+    );
+}
+
 /**
  * What the screen says when no game streams to it (SHELL-25): that none does (the daemon may still
  * miss a game launched outside GameSlate, so it doesn't claim none runs), or that the PC can't be
@@ -102,6 +144,8 @@ export function NoGameBanner({
     lastPlayed,
     asked = false,
     reading = null,
+    noPlugins = null,
+    onOpenPlugins,
 }: {
     stream: StreamStatus;
     connStatus: ConnStatus;
@@ -115,6 +159,10 @@ export function NoGameBanner({
     asked?: boolean;
     /** the game the PC allowed and is reading, whose first data has not come (FIRSTRUN-22) */
     reading?: string | null;
+    /** what the PC's plugins are doing, when none is installed (PLUGINS-94, 95) */
+    noPlugins?: NoPluginsLine;
+    /** opens Settings at Plugins */
+    onOpenPlugins?: () => void;
 }) {
     const noGameNow = stream === 'not-streaming' && connStatus === 'live' && !gameUnread;
     const held = useNoGameHeld(connStatus, noGameNow);
@@ -127,15 +175,7 @@ export function NoGameBanner({
         <div className="no-game" role="status">
             <WaitingLine reading={reading} live={connStatus === 'live'} />
             {noGame && (
-                <p>
-                    No game streaming.{' '}
-                    {found
-                        ? 'Start a game GameSlate supports. The first time, it asks to read it.'
-                        : 'Launch a game through GameSlate to start.'}{' '}
-                    <a href={SETUP_URL} target="_blank" rel="noreferrer">
-                        How to set up GameSlate
-                    </a>
-                </p>
+                <NoGameLine found={found} noPlugins={noPlugins} onOpenPlugins={onOpenPlugins} />
             )}
             {unreachable && <p>Can't reach GameSlate on your PC. Trying again…</p>}
             {lastPlayed && <p>Last played: {lastPlayed}</p>}
