@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { isKeptName, readTypedName } from './given-name.js';
 
 const ESC = '\u001b';
+/* a black flag, the letters as tags, and the tag that ends them */
+const flag = (letters: string) =>
+    `\u{1F3F4}${[...letters].map(c => String.fromCodePoint(0xe0000 + (c.codePointAt(0) ?? 0))).join('')}\u{E007F}`;
 
 describe('a typed device name (PAIRING-138)', () => {
     it.each([
@@ -12,6 +15,11 @@ describe('a typed device name (PAIRING-138)', () => {
         ['40 pictures, each two units long', '🎮'.repeat(40), '🎮'.repeat(40)],
         ['a joined emoji', 'Kids 👨‍👩‍👧', 'Kids 👨‍👩‍👧'],
         ['a colour heart', 'Mum ❤️', 'Mum ❤️'],
+        ['a joined emoji with a colour heart in it', '❤️‍🔥', '❤️‍🔥'],
+        ['the flag of Scotland', `Mum ${flag('gbsct')}`, `Mum ${flag('gbsct')}`],
+        ['a keycap', 'Tablet 2️⃣', 'Tablet 2️⃣'],
+        ['a Burmese syllable with five marks', 'မြွှေး', 'မြွှေး'],
+        ['an accent written apart', 'Zoe\u0308', 'Zoe\u0308'],
         ['another script', 'טלפון של יוסי', 'טלפון של יוסי'],
         ['a script that needs a joiner', 'می‌خواهم', 'می‌خواهم'],
         ['marks a page would read as code', '<b>&"it"</b>', '<b>&"it"</b>'],
@@ -46,6 +54,16 @@ describe('a typed device name (PAIRING-138)', () => {
         ['a byte order mark', '\uFEFFiPad'],
         ['a soft hyphen', 'iP\u00ADad'],
         ['tag letters', 'iPad\u{E0041}'],
+        ['a flag that spells something else', flag('hello')],
+        ['a flag’s letters with no flag', flag('gbeng').slice(2)],
+        ['a flag’s letters with no end', flag('gbeng').slice(0, -2)],
+        ['a joiner at the end', 'iPad\u200D'],
+        ['a joiner at the start', '\u200CiPad'],
+        ['a joiner beside a space', 'iPad\u200D 2'],
+        ['two joiners in a row', 'iP\u200D\u200Dad'],
+        ['a colour picker with no picture', 'iPad\uFE0F'],
+        ['two colour pickers in a row', '❤\uFE0F\uFE0F'],
+        ['accents piled on a letter', `Z${'\u0301'.repeat(7)}oe`],
         ['half a pair', 'iPad\uD83D'],
         ['a private character', 'iPad\uE000'],
         ['a letter that draws nothing', '\u3164'],

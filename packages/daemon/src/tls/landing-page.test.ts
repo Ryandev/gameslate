@@ -151,13 +151,17 @@ describe('the landing page', () => {
         expect(visibleKinds()).toEqual([kind]);
     });
 
-    it('PAIRING-31: on an iPhone or iPad, the certificate is required, in four numbered steps', () => {
+    /* what trusting the certificate gives away, beside each Download */
+    const OWN_DEVICES =
+        'Install it only on your own devices: a device that has it trusts any site this PC signs for.';
+
+    it('PAIRING-31, PAIRING-21: on an iPhone or iPad, the certificate is required, in four numbered steps', () => {
         openAs(UA.ipadAsMac, 5);
         const steps = Array.from(document.querySelectorAll('[data-for="apple"] ol > li')).map(
             li => li.textContent,
         );
         expect(steps).toEqual([
-            `Tap Download GameSlate's certificate. When Safari asks to allow a configuration profile download, tap Allow, then Close.`,
+            `Tap Download GameSlate's certificate. When Safari asks to allow a configuration profile download, tap Allow, then Close. ${OWN_DEVICES}`,
             `Open Settings and tap Profile Downloaded, near the top. Check it is "${AUTHORITY}" and that Contains lists only a certificate; if it lists anything else, tap Cancel. Tap Install, enter your passcode, tap Install again, then Done.`,
             `Go to Settings → General → About → Certificate Trust Settings and turn on "${AUTHORITY}", then tap Continue.`,
             'Come back here. The page goes on by itself, or tap "Continue to the secure app".',
@@ -179,7 +183,7 @@ describe('the landing page', () => {
         );
     });
 
-    it('PAIRING-32: on Android or a computer, leads with Continue, says what the warning is, and offers the certificate', () => {
+    it('PAIRING-32, PAIRING-21: on Android or a computer, leads with Continue, says what the warning is, and offers the certificate', () => {
         openAs(UA.android, 5);
         const section = document.querySelector('[data-for="android computer"]');
         expect(section?.firstElementChild?.textContent).toBe('Continue to the secure app');
@@ -188,6 +192,7 @@ describe('the landing page', () => {
             'In Chrome: "Your connection is not private", then Advanced, then "Proceed to chimeraos.local (unsafe)".',
         );
         expect(text).toContain('Stop the warning coming back');
+        expect(text).toContain(OWN_DEVICES);
         for (const system of ['Android:', 'Windows:', 'macOS:', 'Firefox'])
             expect(text).toContain(system);
         expect(text).not.toContain('Profile Downloaded');

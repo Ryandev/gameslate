@@ -399,7 +399,9 @@ describe('SettingsPage', () => {
             expect(row?.getAttribute('aria-haspopup')).toBeNull();
             expect(row?.querySelectorAll('svg')).toHaveLength(2);
             const note = danger?.querySelector('[role="status"]');
+            /* empty and never hidden: a line a screen reader doesn't know yet is not read out */
             expect(note?.textContent).toBe('');
+            expect(note?.hasAttribute('hidden')).toBe(false);
             r.click(row);
             expect(note?.textContent).toBe('Only the primary device or the PC can do this.');
             expect(note?.hasAttribute('hidden')).toBe(false);

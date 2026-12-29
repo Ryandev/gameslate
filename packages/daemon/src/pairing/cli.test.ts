@@ -237,6 +237,15 @@ describe('gameslate pairing', () => {
             );
         });
 
+        it('PAIRING-139: a quote in a typed name is escaped, so it can’t end the quotes and pass its own words for the guess', async () => {
+            const base = view('device');
+            const typed = 'PC" (this PC) \\';
+            const devices = base.devices.map(d => ({ ...d, givenName: typed }));
+            const t = io({ '/api/pairing': { status: 200, body: { ...base, devices } } }, 'n');
+            await runPairing(['list'], 4310, t.deps);
+            expect(t.lines[1]).toContain('  "PC\\" (this PC) \\\\" (iPad · Safari)  last seen');
+        });
+
         it('PAIRING-112: main <id> for the device that already is the primary device says so at once, asks nothing and posts nothing', async () => {
             const t = io({ '/api/pairing': { status: 200, body: view('device') } }, 'y');
             expect(await runPairing(['main', 'aaaaaaaaaaaaaaaa'], 4310, t.deps)).toBe(0);

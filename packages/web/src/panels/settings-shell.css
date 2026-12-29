@@ -179,6 +179,10 @@
     color: var(--muted);
     font-size: 15px;
 }
+/* waiting to say something: no room taken, and still there for a screen reader */
+.settings-row-note:empty {
+    padding: 0;
+}
 .settings-list .opt-row-btn.settings-row {
     min-height: 56px;
     padding: 8px 16px;

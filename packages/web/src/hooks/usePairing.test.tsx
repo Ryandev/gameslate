@@ -333,7 +333,7 @@ describe('usePairing', () => {
         h.unmount();
     });
 
-    it('PAIRING-40: a re-read that fails leaves the page unknown, offering no change on the old answer', async () => {
+    it('PAIRING-40: a re-read that gets no answer keeps who this page is, and says it failed', async () => {
         let down = false;
         vi.stubGlobal(
             'fetch',
@@ -364,7 +364,7 @@ describe('usePairing', () => {
         conn = 'live';
         h.rerender();
         await settle();
-        expect(mayChangeOf(h.result.current.view)).toBeUndefined();
+        expect(mayChangeOf(h.result.current.view)).toBe(true);
         expect(h.result.current.error).toBe('Failed to fetch');
         h.unmount();
     });

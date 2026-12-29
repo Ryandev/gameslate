@@ -139,12 +139,15 @@ async function reset(port: number, yes: boolean, io: PairingRunIo): Promise<numb
 type PcView = Extract<PairingView, { asker: 'pc' }>;
 type Device = PcView['devices'][number];
 
+/* a quote of its own can't end the quotes early and write a kind of its own after them */
+const quoted = (name: string) => `"${name.replace(/["\\]/g, '\\$&')}"`;
+
 /* a typed name is in quotes and always has the PC's guess after it (PAIRING-139): it passed the
  * PC's rule, so it holds no escape code to rewrite this line with (PAIRING-138) */
 const called = (d: Device) =>
     d.givenName === undefined
         ? d.name
-        : deviceLabel({ name: d.name, givenName: `"${d.givenName}"` });
+        : deviceLabel({ name: d.name, givenName: quoted(d.givenName) });
 
 /* the devices as the PC lists them, asked through loopback as the PC's own page does */
 async function pcViewOf(port: number, io: PairingCliIo): Promise<PcView> {

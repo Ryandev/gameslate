@@ -48,7 +48,10 @@ export function AddDevice(props: {
     onDone: () => void;
 }) {
     const { code } = props;
-    const usedUp = props.pending.some(p => p.id === code.id && p.typedUsedUp === true);
+    const waiting = props.pending.find(p => p.id === code.id);
+    const usedUp = waiting?.typedUsedUp === true;
+    /* as the PC last counted them */
+    const minutes = Math.ceil((waiting ?? code).expiresInS / 60);
     const page = useRef<HTMLDivElement>(null);
     /* a new code: by key or controller the ring is on Done, or on what makes a new code, and the
      * page is seen from its first step (STEAMENTRY-15) */
@@ -78,7 +81,7 @@ export function AddDevice(props: {
                             <p className="add-small">Follow the steps on your phone first</p>
                             <Digits shortCode={code.shortCode} />
                             <p className="add-small">
-                                Works once, for {Math.round(code.expiresInS / 60)} minutes
+                                Works once, for {minutes} {minutes === 1 ? 'minute' : 'minutes'}
                             </p>
                         </>
                     )}

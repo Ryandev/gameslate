@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { NetworkAccessResponse, PairingView } from '@gameslate/sdk';
 import { usedKeys } from '../gamepad/keyedInput.js';
 import { managesDevices, type ManagingView, type PairingApi } from '../hooks/usePairing.js';
+import { useCodePage } from '../hooks/useCodePage.js';
 import { hashOfShareStep, type ShareStep } from '../settings/settings-route.js';
 import { AddDevice } from './AddDevice.js';
 import { DeviceList } from './DeviceList.js';
@@ -21,6 +22,8 @@ export const NO_MAIN_NOTE =
     'GameSlate has no primary device yet: the first device to open it becomes the primary device.';
 /** What a device that can't add others is told in the button's place. */
 export const ADD_ELSEWHERE = 'To add a device, use the primary device or the PC.';
+/** Said once, back on Share, when the code on screen ran out (PAIRING-141). */
+export const CODE_RAN_OUT = 'That code ran out.';
 export const PUBLIC_WIFI = 'Turn this off on public Wi-Fi.';
 
 type PairedView = Extract<PairingView, { asker: 'paired' }>;
@@ -163,6 +166,11 @@ function Devices(props: { view: PairingView; api: PairingApi }) {
     if (managesDevices(view))
         return (
             <>
+                {api.ranOut && (
+                    <p className="share-note" role="status">
+                        {CODE_RAN_OUT}
+                    </p>
+                )}
                 <SettingsButton kind="next" onClick={api.add}>
                     Add a device
                 </SettingsButton>
@@ -221,62 +229,27 @@ function ShareHome(props: ShareProps & { from: ShareStep | null }) {
     );
 }
 
-/* The code just made opens its own page, once; leaving that page takes the digits out of this
- * page's memory, and so does leaving Share. The address alone makes no code: with none it is
- * Share's own (PAIRING-141). */
-function useCodePage(
-    p: Pick<ShareProps, 'pairing' | 'step' | 'goStep'> & { lan: boolean | undefined },
-): void {
-    const { step, goStep, pairing, lan } = p;
-    const { code, closeCode } = pairing;
-    /* sharing went off: nobody can use the code, so its page goes too */
-    const id = lan === false ? null : (code?.id ?? null);
-    const opened = useRef<string | null>(null);
-    const close = useRef(closeCode);
-    close.current = closeCode;
-    useEffect(() => {
-        if (id === null) {
-            if (step === 'add') goStep(null, 'replace');
-            return;
-        }
-        if (step === 'add') opened.current = id;
-        else if (opened.current === id) close.current();
-        else {
-            opened.current = id;
-            goStep('add');
-        }
-    }, [id, step, goStep]);
-    const held = useRef(code);
-    held.current = code;
-    useEffect(
-        () => () => {
-            if (held.current !== null) close.current();
-        },
-        [],
-    );
-}
-
 /** Share, or the page under it that is open. */
 export function SharePage(props: ShareProps) {
     const { step, pairing, network } = props;
-    useCodePage({ ...props, lan: network.view?.lan });
+    const leaveCode = useCodePage({ ...props, lan: network.view?.lan });
     /* the step shown before this one, so Share knows what to put the focus back on */
     const from = useRef<ShareStep | null>(null);
     useEffect(() => {
         from.current = step;
     }, [step]);
     if (step === 'help') return <HelpPage open={WIFI_QUESTION} />;
-    if (step === 'add' && pairing.code !== null && network.view?.lan === true) {
-        const { code } = pairing;
+    const { view, code } = pairing;
+    if (step === 'add' && code !== null && managesDevices(view) && network.view?.lan === true) {
         return (
             <div className="settings-section share-page">
                 <Problems lines={pairing.error === null ? [] : [pairing.error]} />
                 <AddDevice
                     code={code}
-                    pending={managesDevices(pairing.view) ? pairing.view.pending : []}
+                    pending={view.pending}
                     network={network.view}
                     onRenew={pairing.renew}
-                    onDone={() => props.goStep(null, 'replace')}
+                    onDone={leaveCode}
                 />
             </div>
         );

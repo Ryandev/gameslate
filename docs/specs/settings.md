@@ -2914,16 +2914,18 @@ place your accordian & maybe we add an i button next to 'Turn this off on public
   name or nothing, with the guess as its hint, and the focus in it. Save or Enter sends it; the
   field stays with what was typed and the PC's words under it when the PC refuses; Cancel or Escape
   puts it away. The focus then goes back to **Rename**. The field and the buttons are 44 px or
-  more, and the text 16 px or more, so iOS doesn't zoom.
+  more, and the field's text 16 px or more, so iOS doesn't zoom.
 - **SETTINGS-846** **Help** is a page of Settings, first in the Help group, `#settings/help`. Under
   "Sharing with other devices" it has three questions, all closed, one answered at a time: "Is it
   safe on public Wi-Fi?", "It won't connect", "What is the primary device?". The i of Share opens it
   a step under Share, `#settings/share/help`, with the first question open and in view; the step
   before returns to Share. GameSlate's certificate to compare is in the first answer on the PC's own
-  page only, while other devices may connect (PAIRING-20).
+  page only, while other devices may connect (PAIRING-20). The answers hold on every device that can
+  read them: a new code is made "on the PC or the primary device".
 - **SETTINGS-847** The i is a link of 44 x 44 px or more, named "Is it safe on public Wi-Fi?", that no
   part of the switch's own row covers: a press on it never turns sharing off, by touch, key or
   controller.
 - **SETTINGS-848** Factory reset is in the Danger zone and nowhere else in the app. Where the device may
   not reset, its row keeps its place, icon and chevron, greyed, and a press says under it "Only the
-  primary device or the PC can do this." and opens nothing. Replaces SETTINGS-422's sentence.
+  primary device or the PC can do this." and opens nothing; that line is there, empty, before the
+  press, so a screen reader reads the words out. Replaces SETTINGS-422's sentence.

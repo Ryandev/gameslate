@@ -259,10 +259,12 @@ describe('Add a device (PAIRING-141)', () => {
         expect(r.said()).not.toContain('Doesn’t open?');
     });
 
-    it('PAIRING-141, PAIRING-115: Done, a step back and leaving Settings each take the digits off the page', () => {
+    it('PAIRING-141, PAIRING-115: Done, a step back and leaving Settings each take the digits off the page', async () => {
         const done = share();
         done.click(done.button('Add a device'));
         done.click(done.button('Done'));
+        await vi.waitFor(() => expect(window.location.hash).toBe('#settings/share'));
+        await act(async () => {});
         expect(done.api.closeCode).toHaveBeenCalledOnce();
         expect(done.said()).not.toContain('5678');
         expect(window.location.hash).toBe('#settings/share');
@@ -290,6 +292,12 @@ describe('Add a device (PAIRING-141)', () => {
         expect(r.api.add).not.toHaveBeenCalled();
         expect(r.container.querySelector('.add-view')).toBeNull();
         expect(r.button('Add a device')).toBeDefined();
+        expect(window.location.hash).toBe('#settings/share');
+    });
+
+    it('PAIRING-141: a device that may not add others is shown no code, though one is still held', () => {
+        const r = share({ api: { code: CODE, view: PAIRED } });
+        expect(r.container.querySelector('.add-view')).toBeNull();
         expect(window.location.hash).toBe('#settings/share');
     });
 

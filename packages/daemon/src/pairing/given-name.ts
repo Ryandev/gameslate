@@ -12,9 +12,17 @@ export const DEVICE_NAME_REFUSED = `A name is 1 to ${DEVICE_NAME_MAX} characters
 /* control and format characters (escape, line feed, text direction, tags), line and paragraph
  * separators, half of a pair, private use, and the letters that draw nothing */
 const HIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}\p{Co}\p{Default_Ignorable_Code_Point}]/u;
-/* what emoji and some scripts can't be written without: the two joiners and the two variation
- * selectors that pick a plain or a colour picture */
-const NEEDED = /\u200C|\u200D|\uFE0E|\uFE0F/g;
+/* a joiner between two things to see, which emoji and some scripts can't be written without; one
+ * at an end, beside a space or beside another is only hidden */
+const JOINER = /(?<=[\p{L}\p{M}\p{N}\p{P}\p{S}\uFE0F])[\u200C\u200D](?=[\p{L}\p{N}\p{P}\p{S}])/gu;
+/* the two selectors that pick a plain or a colour picture, once, straight after it */
+const PICKER = /(?<=[\p{N}\p{P}\p{S}])[\uFE0E\uFE0F]/gu;
+/* the flags of England, Scotland and Wales: a black flag, the country in tag letters and their end.
+ * Any other tag letters could spell a hidden message */
+const FLAG =
+    /\u{1F3F4}\u{E0067}\u{E0062}(?:\u{E0065}\u{E006E}\u{E0067}|\u{E0073}\u{E0063}\u{E0074}|\u{E0077}\u{E006C}\u{E0073})\u{E007F}/gu;
+/* accents piled on one letter run over the lines above and below; no script needs more than this */
+const PILED = /\p{M}{7}/u;
 /* a letter, digit, sign or picture: something to see; the blank Braille cell is a sign that isn't */
 const SEEN = /[\p{L}\p{N}\p{P}\p{S}]/u;
 const BLANK = /\u2800/g;
@@ -24,7 +32,8 @@ export type TypedName = { kind: 'name'; name: string } | { kind: 'cleared' } | {
 /** A typed name as it will be kept: spaces at its ends dropped; `cleared` when nothing is left. A
  * hidden character is refused, not removed, wherever it stands: a line break at the end too. */
 export function readTypedName(typed: string): TypedName {
-    if (HIDDEN.test(typed.replace(NEEDED, ''))) return { kind: 'refused' };
+    const plain = typed.replace(FLAG, '\u{1F3F4}').replace(JOINER, '').replace(PICKER, '');
+    if (HIDDEN.test(plain) || PILED.test(plain)) return { kind: 'refused' };
     const name = typed.trim();
     if (name === '') return { kind: 'cleared' };
     if ([...name].length > DEVICE_NAME_MAX) return { kind: 'refused' };

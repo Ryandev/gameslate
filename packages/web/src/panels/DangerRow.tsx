@@ -25,9 +25,10 @@ export function DangerRow(props: { title: string; onOpen: () => void; refusal?: 
                     <SettingsIcon name="chevron" size={16} />
                 </span>
             </button>
-            {/* there before it says anything, so a screen reader hears the words arrive */}
+            {/* there and empty before it says anything, never hidden: a screen reader hears words arrive
+             * only in a line it already knows */}
             {refusal !== undefined && (
-                <p className="settings-row-note" role="status" hidden={!asked}>
+                <p className="settings-row-note" role="status">
                     {asked ? refusal : ''}
                 </p>
             )}

@@ -1,18 +1,15 @@
 import fs from 'node:fs';
 import { z } from 'zod';
 import { guard } from '@gameslate/sdk';
-import { isKeptName } from './given-name.js';
 
-/* `pairing.json` as the store reads it (docs/specs/pairing.md, PAIRING-26, 59, 139). */
+/* `pairing.json` as the store reads it (docs/specs/pairing.md, PAIRING-26, 59). A GameSlate of
+ * another version reads it too, and strictly: a field added here stops that one's start. */
 
 const DeviceRecordSchema = z
     .object({
         id: z.string().regex(/^[0-9a-f]{16}$/),
         secretHash: z.string().regex(/^[0-9a-f]{64}$/),
         name: z.string().max(64),
-        /* the typed name (PAIRING-139). Recovered: one put into the file by hand that breaks the
-         * rule reads as none, for a bad name is no reason to unpair a device or stop the start */
-        givenName: z.string().refine(isKeptName).optional().catch(undefined),
         pairedAt: z.number(),
         lastSeen: z.number(),
     })

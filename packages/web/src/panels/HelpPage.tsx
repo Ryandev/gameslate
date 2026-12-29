@@ -24,6 +24,11 @@ function WifiAnswer({ network }: { network: NetworkAccessResponse | undefined })
                     : 'Turn the switch off there, and add devices only on your own Wi-Fi'}
             </li>
             <li>Only devices you pair can see your game, and what they send is encrypted</li>
+            <li>
+                Install the certificate only on your own devices: a device that has it trusts any
+                site this PC signs for
+            </li>
+            <li>A device that went past the browser’s warning can’t check it is really your PC</li>
             <li>If a browser warns about the certificate again later, don’t continue</li>
             {network !== undefined && !network.here && !network.fixed && (
                 <li>Turning it off disconnects this device too: only the PC can turn it back on</li>
@@ -74,7 +79,8 @@ export function HelpPage(props: { open: Question | null }) {
                         )}
                         <li>On an iPhone or iPad, install the certificate when the page asks</li>
                         <li>
-                            Code not working? Press <Whole>Add a device</Whole> again for a new one
+                            Code not working? Press <Whole>Add a device</Whole> again, on the PC or
+                            the primary device, for a new one
                         </li>
                     </ul>
                 </HelpEntry>

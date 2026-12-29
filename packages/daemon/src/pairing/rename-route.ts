@@ -10,8 +10,15 @@ import type { PairingStore } from './store.js';
  * primary device say which; any other paired device names itself, and which one that is comes from
  * its session, never from what it sends. */
 
-/* room for a long paste, so a name over the limit is told the rule and not "too large" */
-const MAX_RENAME_CHARS = 2000;
+/** How long a request's body may be, and what a longer one is answered. */
+export interface BodyLimit {
+    maxChars: number;
+    status: number;
+    error: string;
+}
+
+/* a pasted page of text is a name that breaks the rule, and is told so, not "too large" */
+const NAME_LIMIT: BodyLimit = { maxChars: 2000, status: 400, error: DEVICE_NAME_REFUSED };
 
 /** What the route needs of pairing. */
 export interface DeviceNamer {
@@ -21,7 +28,7 @@ export interface DeviceNamer {
         req: http.IncomingMessage,
         res: http.ServerResponse,
         run: (body: unknown) => void,
-        maxChars?: number,
+        limit: BodyLimit,
     ) => Promise<void>;
 }
 
@@ -89,7 +96,7 @@ export function renameRoute(
                     /* read again, so the device's own answer has its new name */
                     reply(res, 200, pairing.viewFor(pairing.askerOf(req)));
                 },
-                MAX_RENAME_CHARS,
+                NAME_LIMIT,
             );
         },
     };

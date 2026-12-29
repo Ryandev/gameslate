@@ -10,6 +10,7 @@ export function pairingApi(over: Partial<PairingApi> = {}): PairingApi {
         view,
         error: null,
         code: null,
+        ranOut: false,
         add: vi.fn(),
         renew: vi.fn(),
         closeCode: vi.fn(),

@@ -15,7 +15,7 @@ import { landingLink, secureLink, type NetworkAccess } from '../network/network-
 import { deviceCookie, deviceCookieOf } from './device-cookie.js';
 import { PairingStore, type PairedDevice } from './store.js';
 import { makeMainRoute } from './make-main-route.js';
-import { renameRoute } from './rename-route.js';
+import { renameRoute, type BodyLimit } from './rename-route.js';
 import type { Route, Who } from '../http/routes.js';
 import { wayOf } from '../tls/landing-routes.js';
 import { RESET_PAGE_PATH, serveResetPage } from './reset-page.js';
@@ -71,7 +71,7 @@ export const ONLY_PC = 'Only GameSlate on the PC itself can do this: open it in 
 export const CODE_REFUSED =
     "That code didn't work. Check the eight digits, or get a new code on the PC.";
 
-const MAX_BODY_CHARS = 200;
+const BODY_LIMIT: BodyLimit = { maxChars: 200, status: 413, error: 'too large' };
 
 /** Why `asker` may not use a route or send a message marked `who`, or null when it may
  * (PAIRING-16, 27, 60). */
@@ -426,17 +426,17 @@ export class Pairing {
         req: http.IncomingMessage,
         res: http.ServerResponse,
         run: (body: unknown) => void,
-        maxChars = MAX_BODY_CHARS,
+        limit: BodyLimit = BODY_LIMIT,
     ): Promise<void> {
         let body: Awaited<ReturnType<typeof readRequestBody>>;
         try {
-            body = await readRequestBody(req, maxChars);
+            body = await readRequestBody(req, limit.maxChars);
         } catch (e) {
             /* Recovered: a body that could not be read is answered by abortedBody, which replies
              * for that failure */
             return abortedBody(res)(e);
         }
-        if (body.kind === 'too-large') return reply(res, 413, { error: 'too large' });
+        if (body.kind === 'too-large') return reply(res, limit.status, { error: limit.error });
         let json: unknown;
         try {
             json = JSON.parse(body.text || '{}');

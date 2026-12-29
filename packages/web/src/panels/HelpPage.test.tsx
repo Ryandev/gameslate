@@ -80,6 +80,25 @@ describe('Help (SETTINGS-846)', () => {
         expect(wifi).not.toContain('disconnects');
     });
 
+    it('PAIRING-21, SETTINGS-846: says what the certificate gives away, and what going past the warning loses, on every page', async () => {
+        for (const network of [null, NETWORK_ON, { ...NETWORK_ON, here: false, fixed: true }]) {
+            const wifi = (await help(network)).answer(WIFI_QUESTION);
+            expect(wifi).toContain(
+                'Install the certificate only on your own devices: a device that has it trusts any site this PC signs for',
+            );
+            expect(wifi).toContain(
+                'A device that went past the browser’s warning can’t check it is really your PC',
+            );
+        }
+    });
+
+    it('SETTINGS-846: a code that fails is answered truly on a device that has no Add a device', async () => {
+        const phone = await help({ ...NETWORK_ON, here: false });
+        expect(phone.answer(CONNECT_QUESTION)).toContain(
+            'Press Add a device again, on the PC or the primary device, for a new one',
+        );
+    });
+
     it("PAIRING-20, SETTINGS-846: the certificate to compare is on the PC's own page only, while devices may connect", async () => {
         const pc = await help({ ...NETWORK_ON, authority: AUTHORITY });
         expect(pc.answer(WIFI_QUESTION)).toContain(AUTHORITY.fingerprint);

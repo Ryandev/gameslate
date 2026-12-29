@@ -304,7 +304,7 @@ describe('POST /api/pairing/rename (PAIRING-137)', () => {
 
     it('PAIRING-138: a name that breaks the rule is told the rule, a very long one too, and changes nothing', async () => {
         await fromPc(ROUTE, { id: own.id, name: 'Kept' });
-        for (const name of ['iPad\u001b[2K', 'a\nb', 'x'.repeat(41), 'x'.repeat(1500)]) {
+        for (const name of ['iPad\u001b[2K', 'a\nb', 'x'.repeat(41), 'x'.repeat(5000)]) {
             const refused = await fromDevice(ROUTE, { name }, own.cookie);
             expect(refused.status).toBe(400);
             expect(json(refused)).toEqual({ error: DEVICE_NAME_REFUSED });

@@ -1,0 +1,168 @@
+import { act } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PairingView } from '@gameslate/sdk';
+import { usePairing } from '../hooks/usePairing.js';
+import { useShareStep } from '../hooks/useShareStep.js';
+import { heldPc } from '../testing/heldPc.js';
+import { render } from '../testing/render.js';
+import { NETWORK_ON } from '../testing/shareNetwork.js';
+import { SharePage } from './SharePage.js';
+
+/* Share on the page's own pairing, with a PC that answers when the test says: what is on the
+ * screen through a lost answer, a demotion and a code's end (docs/specs/pairing.md, PAIRING-40, 141) */
+
+const READ = 'GET /api/pairing';
+const ADD = 'POST /api/pairing/add';
+const POLL_MS = 5000;
+const CODE = {
+    id: 'c1',
+    link: 'https://chimeraos.local:4310/#pair=AAAAAAAAAAAAAAAAAAAAAA',
+    shortCode: '1234 5678',
+    landingLink: 'http://chimeraos.local:4310/',
+    expiresInS: 900,
+};
+const primary = (leftS: number | null = null): PairingView => ({
+    asker: 'primary',
+    name: 'iPhone · Safari',
+    devices: [{ id: 'd1', name: 'iPhone · Safari', lastSeen: 0, connected: true, main: true }],
+    pending: leftS === null ? [] : [{ id: 'c1', expiresInS: leftS }],
+});
+
+function Page() {
+    const { step, go } = useShareStep();
+    const pairing = usePairing('live', 0);
+    return (
+        <SharePage
+            disc={null}
+            network={{ view: NETWORK_ON, error: null }}
+            setNetwork={() => undefined}
+            step={step}
+            goStep={go}
+            pairing={pairing}
+        />
+    );
+}
+
+async function open() {
+    const held = heldPc();
+    const r = render(<Page />);
+    document.body.append(r.container);
+    await held.last(READ).answer(primary());
+    const poll = async (view: PairingView) => {
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(POLL_MS);
+        });
+        await held.last(READ).answer(view);
+    };
+    return { ...r, ...held, poll };
+}
+const addPage = async () => {
+    const r = await open();
+    r.click(r.button('Add a device'));
+    await r.last(ADD).answer(CODE);
+    await r.last(READ).answer(primary(900));
+    expect(r.container.querySelector('.add-view')).not.toBeNull();
+    return r;
+};
+/* the browser goes a step back after the call that asked for it */
+const steppedBack = () =>
+    act(async () => {
+        await vi.waitFor(() => expect(window.location.hash).toBe('#settings/share'));
+        await new Promise(done => setImmediate(done));
+    });
+
+beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance', 'Date'] });
+    window.location.hash = '#settings/share';
+});
+afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    document.body.replaceChildren();
+    window.location.hash = '';
+});
+
+describe('Share while the PC answers late or not at all', () => {
+    it('PAIRING-40, SETTINGS-845: a name half typed is still there after a poll that got no answer', async () => {
+        const r = await open();
+        r.click(r.container.querySelector<HTMLButtonElement>('.device-row') ?? undefined);
+        r.click(r.button('Rename'));
+        const field = r.container.querySelector('input');
+        if (field === null) throw new Error('no name field');
+        act(() => {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+                field,
+                'Joshua’s iPh',
+            );
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(POLL_MS);
+        });
+        await r.last(READ).drop();
+        expect(r.container.querySelector('input')).toBe(field);
+        expect(field.value).toBe('Joshua’s iPh');
+        await r.poll(primary());
+        expect(r.container.querySelector('input')).toBe(field);
+        r.unmount();
+    });
+
+    it('PAIRING-141: a device made an ordinary one while its code is up loses the page', async () => {
+        const r = await addPage();
+        await r.poll({ asker: 'paired', name: 'iPhone · Safari', hasMain: true });
+        expect(r.container.querySelector('.add-view')).toBeNull();
+        expect(r.text()).not.toContain('5678');
+        await steppedBack();
+        expect(r.text()).toContain('To add a device, use the primary device or the PC.');
+        r.unmount();
+    });
+
+    it('PAIRING-141: the page counts the minutes left as the PC does, and Share says once that the code ran out', async () => {
+        const r = await addPage();
+        expect(r.text()).toContain('Works once, for 15 minutes');
+        await r.poll(primary(835));
+        expect(r.text()).toContain('Works once, for 14 minutes');
+        await r.poll(primary(60));
+        expect(r.text()).toContain('Works once, for 1 minute');
+        expect(r.text()).not.toContain('1 minutes');
+        vi.setSystemTime(Date.now() + 900_000);
+        await r.poll(primary());
+        await steppedBack();
+        expect(r.text()).toContain('That code ran out.');
+        r.click(r.button('Add a device'));
+        expect(r.text()).not.toContain('That code ran out.');
+        r.unmount();
+    });
+
+    it('PAIRING-141, SETTINGS-158: Done is the step back to Share, so the next one leaves Share', async () => {
+        window.location.hash = '#settings';
+        window.location.hash = '#settings/share';
+        const steps = window.history.length;
+        const r = await addPage();
+        expect(window.history.length).toBe(steps + 1);
+        r.click(r.button('Done'));
+        await steppedBack();
+        expect(r.button('Add a device')).toBeDefined();
+        await act(async () => {
+            window.history.back();
+            await vi.waitFor(() => expect(window.location.hash).toBe('#settings'));
+        });
+        r.unmount();
+    });
+
+    it('PAIRING-141: a code that comes once Help was opened, or Share left, opens nothing and is cancelled', async () => {
+        for (const go of ['help', 'leave'] as const) {
+            window.location.hash = '#settings/share';
+            const r = await open();
+            r.click(r.button('Add a device'));
+            if (go === 'help')
+                r.click(r.container.querySelector<HTMLElement>('.share-i') ?? undefined);
+            else act(() => r.unmount());
+            const hash = window.location.hash;
+            await r.last(ADD).answer(CODE);
+            expect(window.location.hash).toBe(hash);
+            expect(r.last('POST /api/pairing/cancel').body).toBe('{"id":"c1"}');
+            if (go === 'help') r.unmount();
+        }
+    });
+});

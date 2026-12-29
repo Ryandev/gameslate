@@ -1,10 +1,11 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import fs from 'node:fs';
 import path from 'node:path';
+import { DeviceNames } from './device-names.js';
 import { deviceName } from './names.js';
 import { guard } from '@gameslate/sdk';
 import { readPairingFile, type DeviceRecord, type PrimaryRecord } from './pairing-file.js';
 import { codeMsLeft, type Pending } from './pending-code.js';
+import { writePrivateJson } from './private-file.js';
 import { makeShortDigits, showShortCode, typedDigits } from './short-code.js';
 
 /*
@@ -114,6 +115,7 @@ export class PairingStore {
     private migrated = true;
     private throttles = new Map<string, Throttle>();
     private readonly file: string;
+    private readonly names: DeviceNames;
     private readonly random: (size: number) => Buffer;
 
     constructor(private readonly opts: PairingStoreOptions) {
@@ -123,7 +125,9 @@ export class PairingStore {
         for (const d of stored.devices) this.keep(d);
         this.primary = stored.primary ?? null;
         this.migrated = stored.migrated;
+        this.names = new DeviceNames(opts.configDir);
         this.dropUnseen();
+        this.names.keepOnly(this.devicesById);
     }
 
     /** Who the primary device is (PAIRING-59). */
@@ -205,7 +209,7 @@ export class PairingStore {
     }
 
     private listedNow(record: DeviceRecord): PairedDevice {
-        return listed(record, this.isMain(record.id));
+        return listed(record, this.names.find(record.id), this.isMain(record.id));
     }
 
     /** Add a device: a new one-time code and its typed half "1234 5678", both valid
@@ -306,19 +310,11 @@ export class PairingStore {
     }
 
     /** Gives a device its typed name, already read by the rule (PAIRING-138), or takes it away
-     * (null). Whether there is a device by that id. A file that can't be written throws and
-     * changes nothing. */
+     * (null), in a file of its own. Whether there is a device by that id. A file that can't be
+     * written throws and changes nothing. */
     rename(id: string, givenName: string | null): boolean {
-        const device = this.devicesById.get(id);
-        if (device === undefined) return false;
-        const before = device.givenName;
-        device.givenName = givenName ?? undefined;
-        try {
-            this.save();
-        } catch (e) {
-            device.givenName = before;
-            throw e;
-        }
+        if (!this.devicesById.has(id)) return false;
+        this.names.set(id, givenName);
         return true;
     }
 
@@ -465,37 +461,24 @@ export class PairingStore {
                 id: d.id,
                 secretHash: d.secretHash,
                 name: d.name,
-                ...givenNameOf(d),
                 pairedAt: d.pairedAt,
                 lastSeen: d.lastSeen,
             });
         }
-        fs.mkdirSync(this.opts.configDir, { recursive: true });
-        const fresh = `${this.file}.${process.pid}.new`;
-        const file = {
+        writePrivateJson(this.file, {
             devices,
             ...(this.primary === null ? {} : { primary: this.primary }),
             ...(this.migrated ? { migrated: true } : {}),
-        };
-        fs.writeFileSync(fresh, JSON.stringify(file, null, 2), { mode: 0o600 });
-        try {
-            fs.renameSync(fresh, this.file);
-        } catch (e) {
-            /* no copy of the devices' hashes left beside the file it couldn't replace */
-            fs.rmSync(fresh, { force: true });
-            throw e;
-        }
+        });
+        this.names.keepOnly(this.devicesById);
     }
 }
 
-/* absent, not undefined, where no name was typed */
-const givenNameOf = (d: Pick<DeviceRecord, 'givenName'>) =>
-    d.givenName === undefined ? {} : { givenName: d.givenName };
-
-const listed = (d: DeviceRecord, main: boolean): PairedDevice => ({
+const listed = (d: DeviceRecord, givenName: string | undefined, main: boolean): PairedDevice => ({
     id: d.id,
     name: d.name,
-    ...givenNameOf(d),
+    /* absent, not undefined, where no name was typed */
+    ...(givenName === undefined ? {} : { givenName }),
     lastSeen: d.lastSeen,
     main,
 });

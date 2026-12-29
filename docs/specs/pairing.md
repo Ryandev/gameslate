@@ -747,7 +747,7 @@ PAIRING-21):
 - **PAIRING-31** On an iPhone or iPad the certificate is required, and the
   landing page shows these steps, numbered (their pictures are PAIRING-37):
   1. Tap "Download GameSlate's certificate". When Safari asks to allow a configuration profile
-     download, tap Allow, then Close.
+     download, tap Allow, then Close. Beside it, whose devices it is for (PAIRING-21).
   2. Open Settings and tap Profile Downloaded, near the top. Check it is "GameSlate on `<pc>`
      `<date>`" and that Contains lists only a certificate; if it lists anything else, tap
      Cancel. Tap Install, enter your passcode, tap Install again, then Done.
@@ -1067,7 +1067,11 @@ PAIRING-21):
   connection comes back Settings asks the PC again who it is, and drops every button PAIRING-17
   keeps from an unpaired device. Settings also asks on opening, connected or not, and each time
   a pairing link pairs the page, so a device paired from a link in an open tab gets its
-  buttons at once too. (Decided here, 2026-12-18,
+  buttons at once too. A read the PC refuses leaves the page unknown, offering no change. One that
+  gets no answer at all (the Wi-Fi dropped for a moment) keeps what the PC last said, says that it
+  failed, and is asked again: what is half done on the page, a name being typed, stays, and the PC
+  still refuses what a removed device tries. _(review, 2026-12-29: one lost answer closed the row
+  being renamed, and the PC's page then stopped asking.)_ (Decided here, 2026-12-18,
   from the pairing review: until then it kept its buttons until Settings was opened again, and
   the PC refused each one.)
 - **PAIRING-41** Remove and Reset don't stop a map build a device already started: it runs to
@@ -1289,7 +1293,12 @@ PAIRING-21):
   device that trusts it would trust any site the PC signs for. A device sees nothing of GameSlate until you pair it on the PC; only a paired device can open
   it, change pins and notes, or install plugins and build maps. If your browser warns about the
   certificate again when you didn't change anything, don't continue. Your AI key is never sent
-  to the PC." This replaces SETTINGS-22.
+  to the PC." This replaces SETTINGS-22. What trusting the certificate gives away is also said where
+  it is about to be done, and in Help: beside every Download of the landing page, "Install it only on
+  your own devices: a device that has it trusts any site this PC signs for."; under "Is it safe on
+  public Wi-Fi?", the same of the certificate, and "A device that went past the browser's warning
+  can't check it is really your PC". _(security review, 2026-12-29: the notice had left Share, and
+  only the Connect card still said it)_
 - **PAIRING-22** The device secret, pairing codes and both certificates' private
   keys never appear in the journal, `GameSlate.log`, a problem report or any answer but their
   own: a code only in Add a device's answer to the PC, a secret only in the answer that sets the
@@ -1457,14 +1466,21 @@ tells no page the phone's name). The page itself is `settings.md`, SETTINGS-843 
   spaces at its ends are dropped, then it is 1 to 40 characters of plain text with something to
   see in it. A control character, a line break, a text-direction character or any other hidden
   character is refused, not removed, in the words "A name is 1 to 40 characters, with no line
-  breaks or hidden characters." The two joiners that emoji and some scripts need are kept. An
+  breaks or hidden characters." What emoji and some scripts can't be written without is kept, only where it
+  does that: a joiner between two characters to see, the picker of a plain or colour picture right
+  after it, the flags of England, Scotland and Wales. More than six accents piled on one letter are
+  refused too: they would run over the lines around it. A name too long to be read at all gets the same words. An
   empty name takes the typed name away, and the device reads as the PC guessed it again. Proved
   by: a table of names, the escape codes of a terminal among them.
-- **PAIRING-139** The typed name is kept apart from the guess, in a field of its own in
-  `pairing.json`, and the guess is always shown beside it: in the devices list, in the questions
-  that name a device, and in the terminal. A rename changes nothing else of the device, lasts over
-  a restart, and one that can't be written is refused and changes nothing. A `pairing.json` from
-  before reads as it did. Proved by: store, command and page tests.
+- **PAIRING-139** The typed name is kept apart from the guess, in a file of its own,
+  `device-names.json` (each device's id and its name, for the player alone, written whole or not at
+  all), and the guess is always shown beside it: in the devices list, in the questions
+  that name a device, and in the terminal, where a quote in the name is escaped so it can't end its own. A rename changes nothing else of the device, lasts over
+  a restart, and one that can't be written is refused and changes nothing. A name goes with its device: Remove, a
+  factory reset and the age limit take it out of the file, and one that couldn't be taken out then goes at the next start.
+  A names file that can't be read, or a name in it that breaks PAIRING-138's rule, shows the guess and
+  unpairs nobody. `pairing.json` keeps the shape it had: an older GameSlate reads it strictly and
+  would not start on a field it doesn't know, and never opens the names. Proved by: store, command and page tests.
 - **PAIRING-140** The typed name goes to the PC's page, the primary device's page, that
   device's own page and `gameslate pairing`'s terminal, and nowhere else: not `gameslate status`
   or the start-up lines (the PC's log keeps those), no log line, no problem report, and not to
@@ -1473,11 +1489,20 @@ tells no page the phone's name). The page itself is `settings.md`, SETTINGS-843 
   numbered steps. 1, "Scan this with your phone's camera": one QR code, of the landing page by the
   PC's address (its `.local` name where the PC has none), the address under it, and in small print
   "Doesn't open? Try" the `.local` name. 2, "Type this code when it asks", "Follow the steps on
-  your phone first": the eight digits, one to a box, and "Works once, for 15 minutes". Then Done.
+  your phone first": the eight digits, one to a box, and "Works once, for 15 minutes", which counts
+  down as the PC does. Then Done.
   No code is in the QR code or in either address (PAIRING-12, 101). The page opens only on a code just made:
   its address alone makes none and shows Share. Done, a step back or leaving Settings takes the
-  digits off the page. Replaces PAIRING-11's and 115's page. Proved by: page tests and
+  digits off the page; Done is itself the step back, so Back from Share doesn't return to a page
+  that is over. When the code runs out while it is shown, the page goes and Share says once "That
+  code ran out." The page goes too when this device may no longer add others. A second press of Add a
+  device while the first is on its way does nothing, and a code that comes after Share was left, or
+  Help opened, is cancelled and opens nothing. Replaces PAIRING-11's and 115's page. Proved by: page tests and
   `tools/ui-check-add-device.mjs`.
+- **PAIRING-145** A read of who is paired that began before this page's last change was answered
+  (a code made, cancelled or replaced, a device removed, renamed or made the primary, a reset) says
+  what the PC held before it, and is ignored: it never closes the page of a code just made nor
+  brings back a removed device. Proved by: hook tests that answer out of order.
 - **PAIRING-142** After five wrong tries (PAIRING-77) the boxes give way to "That code
   stopped working after five wrong tries." and **Make a new code**, which shows a new one and
   cancels the old. Proved by: a page test and a hook test.
