@@ -163,6 +163,8 @@ interface StreamParams {
     onChunk: (delta: string) => void;
     /** the usage so far, each time more arrives: a reply that fails midway still has a count */
     onUsage?: (usage: Partial<TokenUsage>) => void;
+    /** the AI took the question: something came that isn't a refusal, maybe before any text */
+    onStarted?: () => void;
     signal?: AbortSignal;
     fetchFn?: FetchFn;
 }
@@ -183,7 +185,8 @@ async function streamUnscrubbed(params: StreamParams): Promise<Partial<TokenUsag
     });
     let usage: Partial<TokenUsage> | null = null;
     const busy = { kind: settings.kind, model: modelFor(settings, Boolean(params.fast)) };
-    await streamEvents({ settings, req, busy, fetchFn: params.fetchFn ?? fetch, signal }, event => {
+    const { onStarted, fetchFn = fetch } = params;
+    await streamEvents({ settings, req, busy, fetchFn, signal, onStarted }, event => {
         if ('usage' in event) {
             usage = mergeUsage(usage, event.usage);
             params.onUsage?.(usage);
@@ -199,12 +202,13 @@ interface StreamCall {
     busy: BusyModel;
     fetchFn: FetchFn;
     signal?: AbortSignal | undefined;
+    onStarted?: (() => void) | undefined;
 }
 
 /** Sends a request that streams and hands on its text and usage; a refusal, an error in the
  * stream, or silence for too long before the first words throws. */
 async function streamEvents(
-    { settings, req, busy, fetchFn, signal }: StreamCall,
+    { settings, req, busy, fetchFn, signal, onStarted }: StreamCall,
     onEvent: (event: { text: string } | { usage: Partial<TokenUsage> }) => void,
 ): Promise<void> {
     const limit = patience(firstWordsMs(settings.kind), () => new AiBusyError(busy), signal);
@@ -221,7 +225,11 @@ async function streamEvents(
             ? ''
             : providerErrorText(resp.status, await limit.wait(resp.text()));
         guard(resp.ok, () => failure);
-        await consumeSse(resp, limit, payload => parseEvent(settings, payload).forEach(handle));
+        await consumeSse(resp, limit, payload => {
+            /* first, so an error in it throws before it counts as a start */
+            parseEvent(settings, payload).forEach(handle);
+            onStarted?.();
+        });
     } finally {
         limit.enough();
     }

@@ -146,6 +146,9 @@ async function walk(page, asked, { say, stage }) {
     await page.locator('.choice-row', { hasText: 'Gemini 3.8 Flash' }).click();
     await button(page, 'Ask it a test question').click();
     await page.locator('.ai-busy').waitFor({ timeout: STEP_MS });
+    /* SETTINGS-11: Chat's question to the busy model was turned away, so it used nothing */
+    const uncounted = await page.getByText('without a token count').count();
+    say(uncounted === 0, 'a question turned away is called a reply without a count');
     await stage('6-busy');
 }
 

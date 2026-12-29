@@ -189,6 +189,7 @@ async function streamReply(
     /* counted however the reply ends: a stream that fails midway was still paid for */
     let usage: Partial<TokenUsage> | null = null;
     let completed = false;
+    let started = false;
     const userMessage = userTurnText(req.prompt, req.asked);
     try {
         await streamLlmReply({
@@ -206,6 +207,9 @@ async function streamReply(
             onUsage: u => {
                 usage = u;
             },
+            onStarted: () => {
+                started = true;
+            },
         });
         completed = true;
     } finally {
@@ -213,13 +217,17 @@ async function streamReply(
         const history = sanitizeChatHistoryForLlm(req.priorTurns).map(t => t.content);
         const sent = [systemPrompt, ...history, userMessage];
         /* estimated only for a reply the AI answered (it finished, or sent text) and that may
-         * charge; a refusal before any reply (a 503) is left uncounted, as before */
+         * charge; one that began and
+         * then failed is left uncounted */
         const answered = completed || raw !== '';
         const estimate = answered && !limitExempt(ctx.llmSettings);
-        ctx.onReplyUsage(usage, {
-            completed,
-            ...(estimate ? { estimatedTokens: textTokens([...sent, raw]) } : {}),
-        });
+        /* a question turned away before any answer used nothing (SETTINGS-11); one the player
+         * stopped was sent, and may be charged */
+        if (completed || started || req.signal?.aborted)
+            ctx.onReplyUsage(usage, {
+                completed,
+                ...(estimate ? { estimatedTokens: textTokens([...sent, raw]) } : {}),
+            });
     }
     return raw;
 }

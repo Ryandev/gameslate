@@ -64,8 +64,11 @@
   it, saying why. A reply from an AI that may charge but reports no size (a stopped or cut
   stream, an "Other" server that ignores the usage request) is counted from its text, the
   question and the reply at about four characters a token, and Settings says how many tokens
-  were estimated that way. _(the maintainer, 2026-12-12: replaces the quota line of 2026-12-11;
-  "optional limits" replaced the same day by SETTINGS-34; the estimate, review 2026-12-12)_
+  were estimated that way. A question turned away before any answer (a 429, a 503, a time limit
+  with nothing received) uses none of the limit and is not called a reply without a count; one that
+  began and then failed, or that the player stopped, may be charged and is. _(the maintainer,
+  2026-12-12: replaces the quota line of 2026-12-11; "optional limits" replaced the same day by
+  SETTINGS-34; the estimate, review 2026-12-12; the question turned away, the lead 2026-12-29)_
 - **SETTINGS-12** Chat AI starts with a row per type under "Which AI do you use?" (SETTINGS-354),
   not a dropdown: Google Gemini; Anthropic API key; OpenAI API key; OpenRouter; LiteLLM
   (self-hosted); Ollama / LM Studio (local); Other OpenAI-compatible. A line under a name says what

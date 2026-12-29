@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadLlmSettings, settingsForKind } from '../ai/ai-settings.js';
 import { addReplyUsage, emptyUsage } from '../ai/llm-usage.js';
 import type { CompletionContext } from './completion.js';
+import { FIRST_WORDS_MS } from '../ai/ai-busy.js';
 import { errorText, offlineHintText, runCompletion } from './completion.js';
 import type { ChatTurn } from '../ai/llm.js';
 import { userTurnText } from '../prompt/prompt-data.js';
@@ -338,18 +339,74 @@ describe('runCompletion when the stream goes wrong', () => {
         );
     });
 
-    it('SETTINGS-11: a reply that fails before any count is one uncounted reply', async () => {
-        vi.stubGlobal('fetch', () =>
-            Promise.resolve(new Response('{"error":"down"}', { status: 500 })),
-        );
-        const onReplyUsage = vi.fn();
-        await expect(
-            runCompletion(
+    describe('SETTINGS-11: what a question that got no answer counts', () => {
+        afterEach(() => vi.useRealTimers());
+        const asked = (fetchFn: () => Promise<Response>, signal?: AbortSignal) => {
+            vi.stubGlobal('fetch', fetchFn);
+            const onReplyUsage = vi.fn();
+            const done = runCompletion(
                 ctx({ llmSettings: READY, onReplyUsage, manifest, gameState: state() }),
-                req,
-            ),
-        ).rejects.toThrow('down');
-        expect(onReplyUsage).toHaveBeenCalledWith(null, { completed: false });
+                { ...req, ...(signal === undefined ? {} : { signal }) },
+            ).then(
+                () => 'answered',
+                () => 'failed',
+            );
+            return { onReplyUsage, done };
+        };
+        const THINKING = JSON.stringify({ choices: [{ delta: {} }] });
+        /* the events, then silence */
+        const silentAfter = (events: string) =>
+            new Response(
+                new ReadableStream({ start: c => c.enqueue(new TextEncoder().encode(events)) }),
+            );
+
+        it.each([429, 500, 503])('SETTINGS-11: refused with %d: nothing at all', async status => {
+            const { onReplyUsage, done } = asked(() =>
+                Promise.resolve(new Response('{"error":"down"}', { status })),
+            );
+            expect(await done).toBe('failed');
+            expect(onReplyUsage).not.toHaveBeenCalled();
+        });
+
+        it('SETTINGS-11: turned away inside the stream before a word: nothing at all', async () => {
+            const { onReplyUsage, done } = asked(() =>
+                Promise.resolve(sse([JSON.stringify({ error: { message: 'x', code: 503 } })])),
+            );
+            expect(await done).toBe('failed');
+            expect(onReplyUsage).not.toHaveBeenCalled();
+        });
+
+        it('SETTINGS-11: given up on with nothing received: nothing at all', async () => {
+            vi.useFakeTimers();
+            const { onReplyUsage, done } = asked(() => Promise.resolve(silentAfter('')));
+            await vi.advanceTimersByTimeAsync(FIRST_WORDS_MS);
+            expect(await done).toBe('failed');
+            expect(onReplyUsage).not.toHaveBeenCalled();
+        });
+
+        it('SETTINGS-11: given up on once it had begun, which may be charged: one uncounted reply', async () => {
+            vi.useFakeTimers();
+            const { onReplyUsage, done } = asked(() =>
+                Promise.resolve(silentAfter(`data: ${THINKING}\n\n`)),
+            );
+            await vi.advanceTimersByTimeAsync(FIRST_WORDS_MS);
+            expect(await done).toBe('failed');
+            expect(onReplyUsage).toHaveBeenCalledWith(null, { completed: false });
+        });
+
+        it('SETTINGS-11: stopped by the player before a word, which may be charged: one uncounted reply', async () => {
+            const stop = new AbortController();
+            const { onReplyUsage, done } = asked(
+                () =>
+                    new Promise((_resolve, reject) => {
+                        stop.signal.addEventListener('abort', () => reject(new Error('stopped')));
+                    }),
+                stop.signal,
+            );
+            stop.abort();
+            expect(await done).toBe('failed');
+            expect(onReplyUsage).toHaveBeenCalledWith(null, { completed: false });
+        });
     });
 
     it('SETTINGS-11: a paid reply with no usage report is counted from its text, as an estimate', async () => {
