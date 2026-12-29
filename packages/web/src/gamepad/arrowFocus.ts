@@ -142,6 +142,14 @@ export function nextControl(
 
 /** The arrow keys move the focus inside `page` (or an open question). A key nothing can answer is left
  * to the browser, which scrolls with it. */
+/* where a key goes from `from`: on from the page's control in focus; with nothing of the page in focus,
+ * the first control of the page, not a toast or banner above it, which moving up reaches (STEAMENTRY-19) */
+function target(page: Element | null, from: HTMLElement | null, dir: Dir): HTMLElement | null {
+    const list = controlsOf(page);
+    if (from !== null && list.includes(from)) return nextControl(list, from, dir);
+    return (openModal(page) === null ? pageControlsOf(page) : list)[0] ?? null;
+}
+
 export function useArrowFocus(page: RefObject<HTMLElement | null>): void {
     useEffect(() => {
         const onKey = (ev: KeyboardEvent) => {
@@ -151,7 +159,7 @@ export function useArrowFocus(page: RefObject<HTMLElement | null>): void {
             const from =
                 document.activeElement instanceof HTMLElement ? document.activeElement : null;
             if (usesArrows(from, dir) && !padKeys.has(ev)) return;
-            const to = nextControl(controlsOf(page.current), from, dir);
+            const to = target(page.current, from, dir);
             if (to === null || to === from) return;
             to.focus();
             /* only a move that happened is the key's: a control that took no focus leaves the key to the browser */

@@ -137,6 +137,30 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   page has just put there (STEAMENTRY-14, 15); a controller's A arrives as Enter from Steam's layouts.
   _(the lead, #1075, 2026-12-29)_
 
+- **STEAMENTRY-18** Every page of Settings opened by a key or a controller (in the Steam entry and in
+  an ordinary browser alike) has its first control in focus, ringed, once the page has loaded, and
+  every control of it can be reached by the arrows and pressed. A page with no control to press
+  (Storage with no map to delete) has the way back in focus, so a key always has somewhere to
+  start and Escape and B go back; a control that arrives takes the focus from it, and nothing
+  the player has moved to is taken. The maintainer's words: "gamepad didn't work on the
+  settings->storage". Held by `packages/web/src/panels/SettingsByKeys.test.tsx` (each page, both
+  ways in) and `tools/ui-check-steam-settings.mjs` (1280 x 800 and 1920 x 1080, both engines, by keys
+  alone). _(the maintainer, #1088, 2026-12-29)_
+- **STEAMENTRY-19** On opening, the focus goes to the first item of Settings' list, never to a toast
+  or banner above it; the toast stays reachable by moving up from the first item, a key pressed
+  with nothing in focus goes to the first item and not to the toast, and a toast that arrives later
+  never takes the focus. The maintainer's words: "ON first load the active element is the toast
+  notification, make it the first item in the list if you can". Held by the same test and check.
+  _(the maintainer, #1088, 2026-12-29)_
+- **STEAMENTRY-20** After a switch is pressed by a key or a controller the focus stays on that switch,
+  also when the page draws it again from the PC's answer (the switch is disabled while the PC
+  answers, or a new one replaces it): the same control, or the one of the same words in the same
+  place, takes the focus back when nothing else has it, the press was lately and the page is the
+  same. A press by a finger forces nothing. The maintainer's words: "when toggling permissions the
+  active element reset to the top". Held by the same test (a switch disabled during the answer,
+  and one redrawn) and check (the network switch, its answer from the PC). _(the maintainer, #1088,
+  2026-12-29)_
+
 ## The sizes
 
 - _STEAMENTRY-05 (not built: #1025, step 2) Settings suits **1280 x 800** (a Steam Deck, by

@@ -1,5 +1,6 @@
 import { focusFirstControlWhenReady } from '../gamepad/firstControl.js';
 import { usedKeys } from '../gamepad/keyedInput.js';
+import { isSteamEntry } from '../gamepad/steamEntry.js';
 import {
     useEffect,
     useLayoutEffect,
@@ -145,27 +146,32 @@ function askedPlace({ problemFocus, pluginFocus }: SettingsPageProps): SettingsP
  * opened, which takes the focus again. */
 function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | null>) {
     const left = useRef<{ from: SettingsPageId; scrollTop: number } | null>(null);
-    const last = useRef<SettingsPlace>(null);
+    const last = useRef<SettingsPlace | undefined>(undefined);
     const stopFirst = useRef<() => void>(() => undefined);
     useEffect(() => () => stopFirst.current(), []);
     useLayoutEffect(() => {
         const el = page.current;
         if (el === null) return;
         stopFirst.current();
+        const started = last.current === undefined;
+        /* a key or a controller opened it (or the Steam entry did): the first control of the page, or of
+         * the list, is in focus, ringed (STEAMENTRY-14, 18, 19); a touch or a click leaves it as it was */
+        const focusFirst = () => {
+            if (usedKeys() || isSteamEntry()) stopFirst.current = focusFirstControlWhenReady(el);
+        };
         if (place === null) {
             const kept = left.current;
             left.current = null;
-            if (kept === null) return;
-            el.scrollTop = kept.scrollTop;
-            const row = el.querySelector<HTMLElement>(`[data-page="${kept.from}"]`);
-            row?.focus({ preventScroll: true });
-            /* a page that was short or long leaves the row off screen: the ring must show (STEAMENTRY-03) */
-            row?.scrollIntoView({ block: 'nearest' });
-        } else if (last.current === null) {
-            left.current = { from: place, scrollTop: el.scrollTop };
+            if (kept !== null) {
+                el.scrollTop = kept.scrollTop;
+                const row = el.querySelector<HTMLElement>(`[data-page="${kept.from}"]`);
+                row?.focus({ preventScroll: true });
+                /* a page that was short or long leaves the row off screen: the ring must show (STEAMENTRY-03) */
+                row?.scrollIntoView({ block: 'nearest' });
+            } else if (started) focusFirst();
+        } else if (last.current !== place) {
+            if (!last.current) left.current = { from: place, scrollTop: el.scrollTop };
             el.scrollTop = 0;
-            /* a key or a controller opened it: the first control of the page is in focus, ringed
-             * (STEAMENTRY-14); a touch or a click leaves the page as it was */
             if (usedKeys()) stopFirst.current = focusFirstControlWhenReady(el);
         }
         last.current = place;

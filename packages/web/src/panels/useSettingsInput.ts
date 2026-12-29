@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { SettingsPlace } from '../settings/settings-route.js';
-import { isTextEntry, pageControlsOf, useArrowFocus } from '../gamepad/arrowFocus.js';
+import { isTextEntry, useArrowFocus } from '../gamepad/arrowFocus.js';
+import { useKeptFocus } from '../gamepad/keptFocus.js';
 import { DIALOGS, openDialog, pressAway } from '../gamepad/dialogs.js';
 import { usePad } from '../gamepad/usePad.js';
 import { isSteamEntry } from '../gamepad/steamEntry.js';
@@ -32,14 +33,12 @@ export function useSettingsInput(
 ) {
     usePad();
     useArrowFocus(page);
-    /* opened by the Steam entry: the focus on the page's first button, the ring drawn at once */
+    useKeptFocus(page);
+    /* the Steam entry's first control is put in focus by SettingsPage (STEAMENTRY-18, 19); a pad's
+     * moves then show the ring */
     useEffect(() => {
-        if (!isSteamEntry()) return;
-        const at = document.activeElement;
-        if (at !== null && at !== document.body) return;
-        pageControlsOf(page.current)[0]?.focus();
-        document.documentElement.dataset.input = 'pad';
-    }, [page]);
+        if (isSteamEntry()) document.documentElement.dataset.input = 'pad';
+    }, []);
     /* a held Enter is not a press for the control the page has just put in focus: a browser clicks a
      * focused button for every repeat, and a controller's A comes as Enter from Steam's layouts
      * (STEAMENTRY-17); a text field types what is held. Only the first press of a hold activates anything in Settings. */

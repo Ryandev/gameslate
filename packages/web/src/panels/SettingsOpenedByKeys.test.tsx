@@ -99,12 +99,11 @@ describe('STEAMENTRY-14: Enter on a real row, a page whose body is still loading
         vi.unstubAllGlobals();
     });
 
-    it('never puts the focus on the crumb "Settings": the first control of the body takes it once it is there', async () => {
+    it('a body with nothing to press yet has the way back in focus, and the first control takes it when it comes', async () => {
         const r = settings();
         keys();
         const row = r.container.querySelector<HTMLElement>('[data-page="storage"]');
         row?.focus();
-        /* Enter on the row: the key, then the click a browser makes for it */
         act(
             () =>
                 void row?.dispatchEvent(
@@ -112,17 +111,18 @@ describe('STEAMENTRY-14: Enter on a real row, a page whose body is still loading
                 ),
         );
         act(() => row?.click());
+        /* STEAMENTRY-18: something is in focus while it loads: the page's way back */
         const crumb = r.container.querySelector('.settings-crumbs a');
         expect(crumb).not.toBeNull();
-        expect(document.activeElement).not.toBe(crumb);
-        expect(document.activeElement?.closest('.settings-crumbs')).toBeNull();
+        expect(document.activeElement).toBe(crumb);
         await act(async () => {
             release?.();
             await new Promise(done => setTimeout(done, 0));
         });
         const body = r.container.querySelector('.settings-card-body');
-        expect(body?.querySelector('button, a[href], input, summary')).not.toBeNull();
-        expect(document.activeElement).toBe(body?.querySelector('button, a[href], input, summary'));
+        const first = body?.querySelector('button, a[href], input, summary');
+        expect(first).not.toBeNull();
+        expect(document.activeElement).toBe(first);
     });
 });
 
