@@ -446,7 +446,7 @@ html.settings-popup-open .settings-page {
  * column (SETTINGS-156), so the room is the height: the QR is sized by it as well as the width, and
  * the block (its words, the QR, the typed code and Done) is scrolled into view when it appears */
 .settings-own .pairing-code .share-qr {
-    width: min(60vw, 34vh, 280px);
+    width: clamp(180px, min(60vw, 34vh), 280px);
 }
 /* STEAMENTRY-16: the pairing group's links (Factory reset…, Cancel) are the card's link colour, not the
  * page's dark trim */

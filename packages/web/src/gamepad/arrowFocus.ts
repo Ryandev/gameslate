@@ -125,10 +125,11 @@ export function nextControl(
         return list[list.indexOf(from) + (dir === 'down' || dir === 'right' ? 1 : -1)] ?? null;
     }
     const forward = list.filter(el => el !== from && offsets(from, el, dir).along > 1);
-    /* sideways, the controls on the same line come first: a wide one on a lower line is not "right" */
-    const sameLine = forward.filter(el => linesOverlap(from, el));
+    /* sideways, the controls on the same line come first (a wide one on a lower line is not "right");
+     * up and down, those on another line (one beside, a few px taller or shorter, is not below) */
     const sideways = dir === 'left' || dir === 'right';
-    const ahead = (sideways && sameLine.length > 0 ? sameLine : forward).map(el => ({
+    const preferred = forward.filter(el => linesOverlap(from, el) === sideways);
+    const ahead = (preferred.length > 0 ? preferred : forward).map(el => ({
         el,
         gap: gapBetween(from, el, dir),
         ...offsets(from, el, dir),

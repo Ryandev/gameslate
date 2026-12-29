@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { SettingsPlace } from '../settings/settings-route.js';
 import { isTextEntry, pageControlsOf, useArrowFocus } from '../gamepad/arrowFocus.js';
-import { openDialog, pressAway } from '../gamepad/dialogs.js';
+import { DIALOGS, openDialog, pressAway } from '../gamepad/dialogs.js';
 import { usePad } from '../gamepad/usePad.js';
 import { isSteamEntry } from '../gamepad/steamEntry.js';
 
@@ -39,6 +39,19 @@ export function useSettingsInput(
         if (at !== null && at !== document.body) return;
         pageControlsOf(page.current)[0]?.focus();
         document.documentElement.dataset.input = 'pad';
+    }, [page]);
+    /* a held Enter is not a press for the control the page has just put in focus: a browser clicks a
+     * focused button for every repeat, and a controller's A comes as Enter from Steam's layouts
+     * (STEAMENTRY-17). Only the first press of a hold activates anything in Settings. */
+    useEffect(() => {
+        const onKey = (ev: KeyboardEvent) => {
+            if (!ev.repeat || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+            const to = ev.target;
+            if (!(to instanceof Element)) return;
+            if (page.current?.contains(to) || to.closest(DIALOGS) !== null) ev.preventDefault();
+        };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
     }, [page]);
     const back = backFrom(at.place, at.later, at.go);
     const latest = useRef(back);

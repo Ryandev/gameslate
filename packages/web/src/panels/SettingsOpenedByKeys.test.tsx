@@ -9,6 +9,7 @@ import { pairingApi } from '../testing/pairing.js';
 import { render } from '../testing/render.js';
 import { settingsProps } from '../testing/settingsProps.js';
 import { PairingSection } from './PairingSection.js';
+import { useSettingsInput } from './useSettingsInput.js';
 import { SettingsPage } from './SettingsPage.js';
 
 /* STEAMENTRY-14, 15, 16 (#1073): what the page puts in focus when it opens or a code comes up, and
@@ -117,20 +118,19 @@ describe('STEAMENTRY-15: the code just made', () => {
         expect(r.container.querySelector('.pairing-code .pairing-short-code')).not.toBeNull();
     });
 
-    it('the css sizes the QR by the height as well as the width, in the one column of Settings', () => {
+    it('the css sizes the QR by the height as well as the width, with a floor of 180 px, in the one column of Settings', () => {
         const css = readFileSync(
             path.join(import.meta.dirname, 'settings-shell.css'),
             'utf8',
         ).replace(/\/\*[\s\S]*?\*\//g, '');
         expect(css).toMatch(
-            /\.settings-own \.pairing-code \.share-qr\s*\{\s*width: min\(60vw, 34vh, 280px\)/,
+            /\.settings-own \.pairing-code \.share-qr\s*\{\s*width: clamp\(180px, min\(60vw, 34vh\), 280px\)/,
         );
     });
 });
 
 describe('STEAMENTRY-16: Down from Copy link', () => {
-    const box = (el: HTMLElement, [left, top, width]: [number, number, number]) => {
-        const height = 44;
+    const box = (el: HTMLElement, [left, top, width]: [number, number, number], height = 44) => {
         el.getBoundingClientRect = () => new DOMRect(left, top, width, height);
         return el;
     };
@@ -191,6 +191,20 @@ describe('STEAMENTRY-16: Down from Copy link', () => {
         );
     });
 
+    it('Up and Down never move sideways: a control beside, a few px taller, is not below', () => {
+        const r = render(<Page />);
+        document.body.append(r.container);
+        layOut(r);
+        const row = [...r.container.querySelectorAll<HTMLElement>('button')];
+        const [show, copy] = [r.button('Show QR code'), r.button('Copy link')];
+        /* tops aligned at 100: a 44 px button beside a 50 px one, centres 3 px apart */
+        box(copy as HTMLElement, [256, 100, 200], 50);
+        expect(nextControl(row, show ?? null, 'down')).toBe(r.button('Add a device'));
+        /* with nothing else below, the one beside is still better than none */
+        const two = [show, copy].filter((b): b is HTMLButtonElement => b !== undefined);
+        expect(nextControl(two, show ?? null, 'down')).toBe(copy);
+    });
+
     it('beside each other on a row, the nearest across is still the one beside', () => {
         const r = render(<Page />);
         document.body.append(r.container);
@@ -212,5 +226,66 @@ describe('STEAMENTRY-16: Down from Copy link', () => {
         expect(css).toMatch(
             /\.settings-own \.pairing-pc \.text-link-btn\s*\{\s*color: var\(--accent-text\)/,
         );
+    });
+});
+
+describe('STEAMENTRY-17: a held Enter presses nothing the page has just put in focus', () => {
+    const enter = (to: Element, repeat: boolean) => {
+        const ev = new KeyboardEvent('keydown', {
+            key: 'Enter',
+            repeat,
+            bubbles: true,
+            cancelable: true,
+        });
+        act(() => void to.dispatchEvent(ev));
+        return ev;
+    };
+
+    it('on a page opened by a key: the repeats do not click its first control, the first press does', () => {
+        const r = settings();
+        keys();
+        r.click(r.container.querySelector<HTMLElement>('[data-page="spoilers"]') ?? undefined);
+        const first = document.activeElement;
+        expect(first).not.toBeNull();
+        expect(enter(first as Element, true).defaultPrevented).toBe(true);
+        expect(enter(first as Element, false).defaultPrevented).toBe(false);
+    });
+
+    it('on a code just made: the repeats do not press Done', () => {
+        const api = pairingApi({
+            code: {
+                id: 'c1',
+                link: 'https://pc.local:1/p/abc',
+                landingLink: 'https://pc.local:1/',
+                shortCode: '1234',
+                expiresInS: 600,
+            },
+        });
+        function Held() {
+            const page = useRef<HTMLDivElement>(null);
+            useSettingsInput(page, { place: 'share', later: [], go: () => undefined });
+            return (
+                <div ref={page}>
+                    <PairingSection api={api} />
+                </div>
+            );
+        }
+        const r = render(<Held />);
+        document.body.append(r.container);
+        keys();
+        const done = [...r.container.querySelectorAll('button')].find(
+            b => b.textContent === 'Done',
+        );
+        done?.focus();
+        expect(done).toBeDefined();
+        expect(enter(done as Element, true).defaultPrevented).toBe(true);
+        expect(api.closeCode).not.toHaveBeenCalled();
+    });
+
+    it('outside Settings a repeat is left alone', () => {
+        const outside = document.createElement('button');
+        document.body.append(outside);
+        settings();
+        expect(enter(outside, true).defaultPrevented).toBe(false);
     });
 });
