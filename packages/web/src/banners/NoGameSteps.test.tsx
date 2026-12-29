@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
@@ -85,6 +87,70 @@ describe('NoGameSteps', () => {
                 'Start a PlayStation game in RetroArch or DuckStation. The first time, GameSlate asks to read it.',
             );
             expect((await withOs(answer('windows', true))).first).toContain('GameSlate supports');
+        });
+
+        it('SHELL-71: a PC that says it is not Windows shows the Steam launch line, and Copy writes it on a tap alone', async () => {
+            const writeText = vi.fn(() => Promise.resolve());
+            vi.stubGlobal('navigator', { clipboard: { writeText } });
+            const { r } = await withOs(answer('other', false));
+            expect(r.container.querySelector('.no-game-steps-launch')?.textContent).toContain(
+                "In Steam, set the game's launch options to ~/.local/bin/gameslate run -- %command%",
+            );
+            expect(writeText).not.toHaveBeenCalled();
+            act(() => r.click(r.button('Copy')));
+            await act(async () => {});
+            expect(writeText).toHaveBeenCalledWith('~/.local/bin/gameslate run -- %command%');
+        });
+
+        it('SHELL-71: the line is one direct child of the body marked data-launch-line, which tools/ui-check-no-game-body.mjs counts apart', async () => {
+            const { r } = await withOs(answer('other', false));
+            const marked = r.container.querySelectorAll('.no-game-steps > [data-launch-line]');
+            expect(marked).toHaveLength(1);
+            expect(marked[0]?.className).toBe('no-game-steps-launch');
+        });
+
+        it('SHELL-71: where the browser has no clipboard (a phone at http://<ip>) or refuses the write, Copy does nothing and the line stays to select', async () => {
+            for (const nav of [
+                {},
+                { clipboard: { writeText: () => Promise.reject(new Error('no')) } },
+            ]) {
+                vi.stubGlobal('navigator', nav);
+                const { r } = await withOs(answer('other', false));
+                const errors: unknown[] = [];
+                const onError = (event: ErrorEvent) => {
+                    event.preventDefault();
+                    errors.push(event.error);
+                };
+                window.addEventListener('error', onError);
+                act(() => r.click(r.button('Copy')));
+                await act(async () => {});
+                window.removeEventListener('error', onError);
+                expect(errors).toEqual([]);
+                expect(r.container.textContent).toContain(
+                    '~/.local/bin/gameslate run -- %command%',
+                );
+                expect(r.container.textContent).not.toContain('Copied');
+            }
+        });
+
+        it('SHELL-71: Copy says Copied after a write and the 44 px rule is held on its class', async () => {
+            vi.stubGlobal('navigator', { clipboard: { writeText: () => Promise.resolve() } });
+            const { r } = await withOs(answer('other', false));
+            act(() => r.click(r.button('Copy')));
+            await act(async () => {});
+            expect(r.container.textContent).toContain('Copied');
+            const css = readFileSync(join(process.cwd(), 'packages/web/src/styles.css'), 'utf8');
+            expect(css).toMatch(
+                /\.no-game-steps-launch \.no-game-steps-copy \{\s*min-height: 44px;/,
+            );
+        });
+
+        it('SHELL-71: a Windows PC, and a PC that has not answered, show no launch line', async () => {
+            for (const reply of [answer('windows', true), answer('windows', false), null]) {
+                const { r } = await withOs(reply);
+                expect(r.container.textContent).not.toContain('%command%');
+                expect(r.container.querySelector('.no-game-steps-launch')).toBeNull();
+            }
         });
 
         it('SHELL-59: the PC is asked again when the link goes live, not only once', async () => {

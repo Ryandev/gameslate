@@ -1,4 +1,6 @@
+import { useEffect, useRef, useState } from 'react';
 import type { PairingView } from '@gameslate/sdk';
+import { IconCopy } from '../icons.js';
 import { usePcOs, startsByItself, type PcRead } from '../hooks/usePcOs.js';
 import { ConnectCard, useCardAsk } from '../panels/ConnectCard.js';
 
@@ -7,6 +9,44 @@ const emulatorStep = (read: PcRead | undefined): string | null =>
     read?.pcOs === 'windows' && read.windowsGames !== true
         ? 'Start a PlayStation game in RetroArch or DuckStation. The first time, GameSlate asks to read it.'
         : null;
+
+/** Steam's launch options for a game GameSlate reads (SHELL-71): the daemon's `STEAM_LAUNCH_OPTION`
+ * and docs/install-linux-manual.md say the same, and tests/steam-launch-option.test.ts holds them. */
+export const STEAM_LAUNCH_LINE = '~/.local/bin/gameslate run -- %command%';
+
+/** The line to paste into Steam, with a Copy button: the clipboard is written on the tap alone, and
+ * nothing is sent. */
+function LaunchLine() {
+    const [copied, setCopied] = useState(false);
+    const timer = useRef<number | undefined>(undefined);
+    /* the "Copied" timer ends with the page */
+    useEffect(() => () => window.clearTimeout(timer.current), []);
+    return (
+        <p className="no-game-steps-launch" data-launch-line="">
+            In Steam, set the game&apos;s launch options to{' '}
+            <code className="no-game-steps-launch-line">{STEAM_LAUNCH_LINE}</code>{' '}
+            <button
+                type="button"
+                className="tool-btn no-game-steps-copy"
+                onClick={() => {
+                    /* an insecure origin (a phone at http://<ip>) has no clipboard at all */
+                    const write = navigator.clipboard?.writeText(STEAM_LAUNCH_LINE);
+                    /* Recovered: a refused write leaves the button as it was; the line is on the page to select */
+                    write?.then(
+                        () => {
+                            setCopied(true);
+                            timer.current = window.setTimeout(() => setCopied(false), 1800);
+                        },
+                        () => undefined,
+                    );
+                }}
+            >
+                <IconCopy />
+                <span>{copied ? 'Copied' : 'Copy'}</span>
+            </button>
+        </p>
+    );
+}
 
 /**
  * The page's body while no game is live (SHELL-57): the next steps, under the banner's message
@@ -52,6 +92,8 @@ export function NoGameSteps(props: {
                 <li>Keep this page open: it switches to the game by itself.</li>
                 <li>The Map then shows where you are, with the other pages beside it.</li>
             </ol>
+            {/* SHELL-71: only where the PC says it is not Windows */}
+            {pc?.pcOs === 'other' && <LaunchLine />}
             {/* FIRSTRUN-01: where a first-time player sees it, before any game */}
             <ConnectCard
                 pairing={props.pairing}

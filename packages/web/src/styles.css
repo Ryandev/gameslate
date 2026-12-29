@@ -7197,6 +7197,14 @@ button.guide-need {
     display: none;
 }
 
+/* SHELL-71: the launch line's Copy is a phone tap target (44 px), and a long line wraps inside the screen */
+.no-game-steps-launch .no-game-steps-copy {
+    min-height: 44px;
+}
+.no-game-steps-launch-line {
+    overflow-wrap: anywhere;
+}
+
 /* The same offer on the unpaired page (SHELL-21): in the page's flow, there is no bar to lie over. */
 .host-switch-toast.is-inline {
     position: static;
