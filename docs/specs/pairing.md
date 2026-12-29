@@ -1303,10 +1303,10 @@ PAIRING-21):
   and its saved address is plain `http://`, Settings → Chat AI says under the address, as the
   address field's own note (not in red: the address may be the type's default): "This device
   opens GameSlate securely (https), so it can't reach an AI server at an http:// address. Chat
-  with this server from GameSlate in the PC's own browser." Chat, Test, the model list and the
-  usage figures send nothing there. Chat says the same words, in place of a network error,
-  before the usage limit and the game's state; in Settings, Test answers "Not sent: see the note
-  under Address." and the model field shows no "No model list" line, so the words are said once.
+  with this server from GameSlate in the PC's own browser." Chat, the check of the address, the
+  model list and the usage figures send nothing there. Chat says the same words, in place of a
+  network error, before the usage limit and the game's state; in Settings the step stays open at
+  the note, with no failed check beside it, so the words are said once.
   The PC's own page (plain http on loopback) says nothing and sends as before, and so does an
   https page whose address is the device's own loopback (`localhost`, `127.x.x.x`, `[::1]`),
   which a browser counts as secure. It doesn't ask for an https address, which SETTINGS-29

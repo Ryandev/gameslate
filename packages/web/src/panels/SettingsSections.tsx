@@ -4,6 +4,7 @@ import type { ChatOptions } from '../settings/appConfig.js';
 import { IconQr } from '../icons.js';
 import type { LlmSettings } from '../ai/ai-settings.js';
 import type { UsageRecord } from '../ai/llm-usage.js';
+import type { OnReplyUsage } from '../ai/reply-count.js';
 import { DiscLine, type DiscRead } from './DiscLine.js';
 import type { PairingApi } from '../hooks/usePairing.js';
 import type { ProblemFocus } from '../problem-focus.js';
@@ -37,8 +38,12 @@ export interface SettingsPageProps {
     llmSettings: LlmSettings;
     onChangeLlmSettings: (next: LlmSettings) => void;
     aiUsage: UsageRecord;
+    /** counts the test question like any reply (SETTINGS-11) */
+    onReplyUsage: OnReplyUsage;
     chatOptions: ChatOptions;
     onChangeChatOptions: (next: ChatOptions) => void;
+    /** opens Chat, from Chat AI's Start chatting (SETTINGS-841) */
+    onStartChat: () => void;
     plugins: PluginsApi;
     /** who this page is to the PC (docs/specs/pairing.md) */
     pairing: PairingApi;

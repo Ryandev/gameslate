@@ -51,6 +51,8 @@ export interface AskOptions {
      * entry's Ask, a reply's follow-up) is GameSlate's wording, sent as data (CHAT-10).
      */
     asked?: Asked;
+    /** The model to answer this one with (CompletionRequest.model). */
+    model?: string | undefined;
 }
 
 /** Sends a question to the AI companion (chat panel, or a concise answer where chat is off). */

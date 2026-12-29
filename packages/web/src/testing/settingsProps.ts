@@ -19,8 +19,10 @@ export function settingsProps(over: Partial<SettingsPageProps> = {}): SettingsPa
         llmSettings: settingsForKind('anthropic', 'pc.local'),
         onChangeLlmSettings: () => undefined,
         aiUsage: emptyUsage(new Date()),
+        onReplyUsage: () => undefined,
         chatOptions: { hintTier: 1, drawMapTrails: false },
         onChangeChatOptions: () => undefined,
+        onStartChat: () => undefined,
         plugins: pluginsApi(),
         pairing: pairingApi(),
         spoilers: {

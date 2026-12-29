@@ -8,6 +8,7 @@
  *   Anthropic      https://platform.claude.com/docs/en/about-claude/pricing
  *   OpenAI         https://developers.openai.com/api/docs/pricing
  *   Google Gemini  https://aistudio.google.com/docs/pricing
+ * Opus 5.6 and Sonnet 5.6 were added from Anthropic's page on 2026-12-29; no other row was read again.
  * GameSlate's prompts are short, so a short-prompt price is used where a page has two (OpenAI up
  * to 272K input tokens, Haiku 5.5 up to 100K, Gemini 3.1 Pro up to 200K).
  *
@@ -44,7 +45,9 @@ export const PRICE_SOURCES: Record<TableKind, string> = {
 
 export const PRICE_TABLE: readonly PriceRow[] = [
     { kind: 'anthropic', model: 'claude-fable-5-2', inputPerMTok: 8, outputPerMTok: 40 },
+    { kind: 'anthropic', model: 'claude-opus-5-6', inputPerMTok: 4, outputPerMTok: 20 },
     { kind: 'anthropic', model: 'claude-opus-5-5', inputPerMTok: 4, outputPerMTok: 20 },
+    { kind: 'anthropic', model: 'claude-sonnet-5-6', inputPerMTok: 2, outputPerMTok: 10 },
     { kind: 'anthropic', model: 'claude-sonnet-5-5', inputPerMTok: 2, outputPerMTok: 10 },
     { kind: 'anthropic', model: 'claude-haiku-5-5', inputPerMTok: 0.1, outputPerMTok: 0.5 },
     { kind: 'anthropic', model: 'claude-haiku-4-5', inputPerMTok: 1, outputPerMTok: 5 },
