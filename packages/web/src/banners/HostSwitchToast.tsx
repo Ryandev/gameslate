@@ -10,12 +10,16 @@ export function HostSwitchToast({
     popUpOpen,
     onCheck,
     onDismiss,
+    inline = false,
 }: {
     state: HostSwitchState;
     popUpOpen: boolean;
     onCheck: () => void;
     onDismiss: () => void;
+    /** drawn in the page's own flow, at its top, where there is no bar to lie over (SHELL-21) */
+    inline?: boolean;
 }) {
+    const box = inline ? 'host-switch-toast is-inline' : 'host-switch-toast';
     if (state.kind === 'hidden' || popUpOpen) return null;
     const close = (
         <button
@@ -30,7 +34,7 @@ export function HostSwitchToast({
     switch (state.kind) {
         case 'offer':
             return (
-                <div className="host-switch-toast" role="region" aria-label="Open by name">
+                <div className={box} role="region" aria-label="Open by name">
                     <p>
                         Open GameSlate at <strong>{state.names[0]}</strong>? It keeps working if the
                         IP address changes. Your browser may ask for permission to find devices on
@@ -44,19 +48,19 @@ export function HostSwitchToast({
             );
         case 'checking':
             return (
-                <div className="host-switch-toast" role="status">
+                <div className={box} role="status">
                     <p>Looking for {state.names[0]}…</p>
                 </div>
             );
         case 'found':
             return (
-                <div className="host-switch-toast" role="status">
+                <div className={box} role="status">
                     <p>Found it, switching…</p>
                 </div>
             );
         case 'unreachable':
             return (
-                <div className="host-switch-toast" role="status">
+                <div className={box} role="status">
                     <p>
                         {state.names[0]} isn't reachable from this device. Staying on the IP
                         address.

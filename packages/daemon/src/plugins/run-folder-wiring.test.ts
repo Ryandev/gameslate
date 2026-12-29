@@ -169,6 +169,27 @@ describe('GAMEDIR-40..43: from the Allow to a started build, through the real pa
     });
 });
 
+describe('SETTINGS-671: "Use this folder" ends the hold on the game’s maps, through the real parts', () => {
+    it('the game’s only folder was off: the yes makes the agreed folder on, the build starts from it and the page offers it', async () => {
+        const r = rig();
+        r.put('Games', 'g', 'oot.o2r');
+        expect(r.control.setFolderBlocked('~/Games/g', true)).toBeNull();
+        r.put('Apps', 'soh', 'oot.o2r');
+        r.see('Apps/soh');
+        r.allow();
+        expect(r.yes()).toBeNull();
+        const agreed = r.view().sources.find(s => s.folder !== '~/Games/g');
+        expect(agreed).toBeDefined();
+        expect(agreed?.blocked).toBe(false);
+        r.desk.gameStopped(r.gameId);
+        expect(r.control.startJob(r.gameId, agreed!.folder)).toBeNull();
+        await new Promise(x => setTimeout(x, 5));
+        expect(r.starts[0]!.inputs).toEqual([path.join(home, 'Apps/soh/oot.o2r')]);
+        /* the folder switched off before stays off */
+        expect(r.view().sources.find(s => s.folder === '~/Games/g')?.blocked).toBe(true);
+    });
+});
+
 describe('GAMEDIR-42: the move sentence, whole, only for a refusal of the place itself', () => {
     it.each(['Downloads', 'Desktop', 'Documents'])('%s: one sentence after the reason', place => {
         const r = rig();

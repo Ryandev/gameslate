@@ -13,7 +13,7 @@
  *     last game marked "Last played"
  *   - every game: a plugin's credits in its card's Credits dropdown and in About (SETTINGS-53)
  *   - Ship of Harkinian: the spoiler levels' question, each level, a Reveal (ui-check-spoilers)
- *   - the first game: the .local offer over the tabs, after the spoiler question (ui-check-host-switch)
+ *   - the first game: the .local offer on the unpaired page, and the browser bar in the app (ui-check-host-switch)
  * Screenshots land in `.harness/demo-*.png`.
  */
 
@@ -412,7 +412,7 @@ try {
             await checkPluginFiles(browser, where);
             const spoilerOpts = { ...where, safari: safari.raw };
             await checkSpoilers(browser.raw, spoilerOpts);
-            /* one game is enough: the offer is the shell's, the same for every game */
+            /* one game is enough: the offer and the bar are the shell's, the same for every game */
             if (game === games[0])
                 await checkHostSwitch({ chromium: browser.raw, webkit: safari.raw }, where);
             await checkGame(browser, game, demo);

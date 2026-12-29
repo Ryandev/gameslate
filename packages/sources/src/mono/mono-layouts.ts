@@ -7,7 +7,7 @@ import type { MonoObjects } from '@gameslate/sdk';
  */
 
 /** Unity's Mono libraries, the old one and the one since Unity 2018: on Linux, then in a Windows
- * game under Proton, which no layout is for, so it is refused and not waited for. */
+ * game under Proton. One no layout is for is refused, not waited for. */
 export const MONO_LIBRARIES: readonly string[] = [
     'libmono.so',
     'libmonobdwgc-2.0.so',
@@ -16,6 +16,8 @@ export const MONO_LIBRARIES: readonly string[] = [
 ];
 /** Whose build id names a library that has none of its own. */
 export const UNITY_PLAYER = 'UnityPlayer.so';
+/** The file that holds the engine, where the program doesn't: on Linux, then under Proton. */
+export const UNITY_PLAYERS: readonly string[] = [UNITY_PLAYER, 'UnityPlayer.dll'];
 
 /** A class's statics: a pointer in its method table, at one place or after the methods. */
 type Statics =
@@ -126,7 +128,7 @@ const UNITY_2017_4: MonoLayout = {
  * 6000.0.61f1 and 6000.0.87f1 (2026-12-24, `mono-source.test.ts`). The `asr` crate (Apache-2.0 or MIT)
  * measured the same on Linux for 2021.2.0f1.
  *
- * Not in `MONO_LAYOUTS`, so every Unity 6 game is still refused. A layout also needs the build id of
+ * Not in `MONO_LAYOUTS`, so every Unity 6 game for Linux is still refused. A layout also needs the build id of
  * the game's own `UnityPlayer.so` and where its library keeps the assembly list, which no source gives:
  * docs/specs/unity-mono.md, "Adding a Mono library".
  */
@@ -155,4 +157,36 @@ export const UNITY_6000_0_STRUCTS: MonoStructs = {
     objects: { stringLength: 0x10, stringChars: 0x14, arrayLength: 0x18, arrayItems: 0x20 },
 };
 
-export const MONO_LAYOUTS: readonly MonoLayout[] = [UNITY_2017_4];
+/*
+ * Unity 6000.0.61f1's `mono-2.0-bdwgc.dll`, the Mono of a Windows game under Proton, named by the GUID
+ * of its own PDB. The structs are the ones above but for a class's fields from `parent` on, 8 bytes
+ * later: Microsoft's compiler packs the bit fields before them another way. Read off the library's own
+ * accessors on 2026-12-28: the assembly list (`mono_assembly_foreach`), an assembly's image, and in
+ * `cls` the image, parent, nestedIn, name, namespace, field count and generic instance, the fields, a
+ * string's parts and an array's items. The rest was found in the running game. The whole of it then
+ * agreed with that library in a program of ours (`mono-library.test.ts`, 2026-12-29).
+ */
+const UNITY_6000_0_WINDOWS: MonoLayout = {
+    ...UNITY_6000_0_STRUCTS,
+    unity: '6000.0.61f1',
+    library: 'mono-2.0-bdwgc.dll',
+    identity: { file: 'mono-2.0-bdwgc.dll', buildId: '0b47e2fa04d39e4baf66252c55dae054' },
+    assemblyList: 0x740f90,
+    cls: {
+        bytes: 0x110,
+        finished: { at: 0x20, bit: 0x01 },
+        image: 0x40,
+        parent: 0x30,
+        nestedIn: 0x38,
+        name: 0x48,
+        namespace: 0x50,
+        fieldCount: 0x100,
+        genericInstance: { kindAt: 0x1b, kind: 3, madeFrom: 0xf0, definition: 0x00 },
+        fields: 0x98,
+        runtimeInfo: 0xd0,
+        nextInRow: 0x108,
+    },
+    statics: { kind: 'after-methods', methods: 0x48, methodCount: 0x5c },
+};
+
+export const MONO_LAYOUTS: readonly MonoLayout[] = [UNITY_2017_4, UNITY_6000_0_WINDOWS];

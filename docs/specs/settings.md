@@ -1549,7 +1549,10 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   offer stays blocked. Folders shared with other plugins' games are blocked too (a reduction).
   Switching a folder on, by the page or by the old `block-folder` route, ends the hold of every
   plugin whose games offer that folder, not only the game's own, and blocks each such plugin's other
-  folders; the folder is then still on at the next pass.
+  folders; the folder is then still on at the next pass. Ending the plugin's hold does not free its
+  other games: each game of the plugin that doesn't offer the chosen folder is held by its own
+  "build no maps" hold (SETTINGS-670) before the plugin's is dropped, so after an upgrade with
+  maps off, switching on one game's folder leaves the plugin's other games with no maps built.
 - **SETTINGS-287** An old plugin-wide route touches only what the same old switch could have
   changed: maps on unblocks only folders no other plugin's game offers (and maps off also stands
   as a hold, SETTINGS-286); live on turns the games on only when every game of the plugin is off,
@@ -2319,7 +2322,8 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
   folders a build could read) are kept for 2 seconds: 50 requests in that time look at the folders
   once, not 50 times. What the list says of a build's progress (`job`) is never read from them. The
   Permissions page's list and every decision whether a game may be read or built are not kept: they
-  look each time. _(#919)_
+  look each time. The list may be up to 2 seconds behind the disk (SETTINGS-679); a build's start
+  always looks again. _(#919)_
 - **SETTINGS-643** What is kept never outlives a change to it. A folder the player agreed to or
   forgot, a game's remembered folders, and plugins installed, updated, rolled back or removed show
   in the very next request, with nothing to wait for. _(#919)_
@@ -2420,7 +2424,24 @@ blocks are on the game's permissions page, the build is on the game's page under
   turns up later starts off; switching any folder on ends the hold, as SETTINGS-286 says, and the
   others stay off. While one folder is still on, no hold is set. The hold is the plugin's, as it was
   for its old switch, so the game's last folder counts only when no other game of the plugin has a
-  folder on.
+  folder on. _(changed by SETTINGS-670: the hold is the game's, not the plugin's)_
+- **SETTINGS-670** "Build no maps" is kept for each game, not for the plugin (#921): switching off the
+  last folder a game's maps are built from sets that game's hold, whatever the plugin's other games
+  still have on; a folder offered to that game later starts off, and is never built from, while another
+  game of the plugin builds on as before. Only switching on one of that game's own folders ends the
+  hold, and the game's other folders stay off. With a plugin of two games, switching off the first
+  game's only folder leaves the second game's folders and builds as they were.
+- **SETTINGS-671** "Use this folder" (GAMEDIR-08) is the choice of that folder: with a hold on the
+  game's maps (SETTINGS-670, or the plugin's old maps switch, SETTINGS-286), the yes ends it, the
+  agreed folder is on, and the game's other folders stay off. Without a hold nothing else changes.
+- **SETTINGS-672** The game's page and the Permissions page agree: a game whose maps are held (its
+  own hold or its plugin's) shows every folder blocked on the game's page too, so it says its maps
+  are switched off and offers no Build, as the Permissions page shows the folders off.
+- **SETTINGS-673** A game's hold is also kept for an older GameSlate (SETTINGS-295): it has no hold
+  per game, so its plugin's maps switch is put off beside it (wider than the hold, and only ever
+  a reduction). Nothing turns it on again there.
+- **SETTINGS-674** A game's Permissions page says why its folders can't be listed when the PC
+  could not look for them (`foldersError`), instead of showing none and saying nothing.
 
 
 - **SETTINGS-660** Settings → Spoilers with no game playing shows the same three choices as with one, the level a game
@@ -2459,6 +2480,17 @@ blocks are on the game's permissions page, the build is on the game's page under
 - **SETTINGS-664** "Reading now" names the matched build by its version when the plugin gives one,
   and by its name only when it gives none; the program's own file name is already in the line
   (#920).
+- **SETTINGS-679** What the PC kept of a game's folders is never older than 2 seconds in any part:
+  a check made from the PC's folders late in their life expires when those folders do, not 2
+  seconds after its own look, so the list may be up to 2 seconds behind the disk and never
+  nearly 4. A build's start always looks again (#927).
+- **SETTINGS-680** A refusal the PC gave to a switch (Block reading, Allow, a game's Remove) is
+  kept for the page, not for the screen showing it: leaving Permissions before the answer comes
+  and returning shows the reason, and only a success of that same control clears it, never another
+  control's (#927).
+- **SETTINGS-681** Opening Permissions again after a change never shows the list from before it:
+  a read that began before the last change is not the answer given to a page that opens, even
+  when the page that made the change was left while that read was going (#927).
 
 - **SETTINGS-676** A game whose maps are built and whose last build ended with failures (this
   game's job failed, or finished with parts failed, or the build record says the last run failed)
