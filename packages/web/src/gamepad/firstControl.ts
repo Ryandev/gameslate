@@ -4,6 +4,26 @@ import { DIALOGS } from './dialogs.js';
 /** How long a page's body may take to bring a control (a page that loads what it shows). */
 const WAIT_MS = 5000;
 
+/* what ends the wait: any press of the player's, a controller's A being a bare click */
+const ENDS = ['keydown', 'pointerdown', 'click'];
+
+/* nothing of the player's is in focus: nothing at all, or the button that opened Settings (the cog,
+ * outside the page); a control of the page or a question's is theirs */
+function isFree(page: HTMLElement): boolean {
+    const at = document.activeElement;
+    return (
+        at === null || at === document.body || (!page.contains(at) && at.closest(DIALOGS) === null)
+    );
+}
+
+/* the control placed stays the player's: one still there but disabled (a switch saving: the player's
+ * press did that, and the next press must not land elsewhere), or the front list's first item, which a row
+ * arriving later (what the PC is busy with) does not take the focus from */
+function keeps(placed: HTMLElement | null, isList: boolean): boolean {
+    if (placed === null) return false;
+    return isList || (placed.isConnected && placed.matches(':disabled'));
+}
+
 /**
  * Where a page opened by a key or a controller puts the focus (STEAMENTRY-18, 19): the first control
  * of the page's own body, at once if it has one, else when one appears; the front list's first item.
@@ -15,16 +35,7 @@ const WAIT_MS = 5000;
 export function focusFirstControlWhenReady(page: HTMLElement): () => void {
     const body = page.querySelector<HTMLElement>('.settings-card-body');
     const scope = body ?? page;
-    /* nothing of the player's is in focus: nothing at all, or the button that opened Settings (the cog,
-     * outside the page); a control of the page or a question's is theirs */
-    const nobody = () => {
-        const at = document.activeElement;
-        return (
-            at === null ||
-            at === document.body ||
-            (!page.contains(at) && at.closest(DIALOGS) === null)
-        );
-    };
+    const nobody = () => isFree(page);
     let fallback: HTMLElement | null = null;
     let placed: HTMLElement | null = null;
     let touched = false;
@@ -32,6 +43,7 @@ export function focusFirstControlWhenReady(page: HTMLElement): () => void {
         if (touched) return true;
         const mine = document.activeElement === fallback || document.activeElement === placed;
         if (!nobody() && !mine) return true;
+        if (keeps(placed, body === null)) return true;
         const first = pageControlsOf(scope)[0];
         if (first !== undefined) {
             /* a control that arrives before the one placed (the page drew more of itself) is the first */
@@ -53,13 +65,13 @@ export function focusFirstControlWhenReady(page: HTMLElement): () => void {
     const end = () => {
         watcher.disconnect();
         clearTimeout(timer);
-        for (const type of ['keydown', 'pointerdown']) window.removeEventListener(type, stop, true);
+        for (const type of ENDS) window.removeEventListener(type, stop, true);
     };
     const stop = () => {
         touched = true;
         end();
     };
-    for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, stop, true);
+    for (const type of ENDS) window.addEventListener(type, stop, true);
     watcher.observe(scope, {
         childList: true,
         subtree: true,

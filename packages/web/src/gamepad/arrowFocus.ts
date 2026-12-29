@@ -140,8 +140,6 @@ export function nextControl(
     return row[0]?.el ?? null;
 }
 
-/** The arrow keys move the focus inside `page` (or an open question). A key nothing can answer is left
- * to the browser, which scrolls with it. */
 /* where a key goes from `from`: on from the page's control in focus; with nothing of the page in focus,
  * the first control of the page, not a toast or banner above it, which moving up reaches (STEAMENTRY-19) */
 function target(page: Element | null, from: HTMLElement | null, dir: Dir): HTMLElement | null {
@@ -150,6 +148,8 @@ function target(page: Element | null, from: HTMLElement | null, dir: Dir): HTMLE
     return (openModal(page) === null ? pageControlsOf(page) : list)[0] ?? null;
 }
 
+/** The arrow keys move the focus inside `page` (or an open question). A key nothing can answer is left
+ * to the browser, which scrolls with it. */
 export function useArrowFocus(page: RefObject<HTMLElement | null>): void {
     useEffect(() => {
         const onKey = (ev: KeyboardEvent) => {

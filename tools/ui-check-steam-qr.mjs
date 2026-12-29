@@ -6,6 +6,7 @@
  * `tests/ui-check-steam-qr.test.ts`. A run that never reached the pop-up fails, and says so.
  */
 
+import { installMutedAudio } from './ui-check-muted-audio.mjs';
 import { closeRouted } from './close-routed.mjs';
 import { seedSpoilers, spoilerPrefs } from './demo-spoilers.mjs';
 import { openSettingsPage } from './ui-check-nav.mjs';
@@ -124,6 +125,8 @@ async function measureSize(browser, { port, game }, size) {
         viewport: { width: size.width, height: size.height },
         deviceScaleFactor: 1,
     });
+    /* the Steam entry's switches make a sound: none is made here (STEAMENTRY-22) */
+    await ctx.addInitScript(installMutedAudio, '');
     try {
         ctx.setDefaultTimeout(STEP_MS);
         await seedSpoilers(ctx, spoilerPrefs([game], 'all'));

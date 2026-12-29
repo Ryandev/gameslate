@@ -9,6 +9,7 @@
  */
 
 import { closeRouted } from './close-routed.mjs';
+import { installMutedAudio } from './ui-check-muted-audio.mjs';
 import { seedSpoilers, spoilerPrefs } from './demo-spoilers.mjs';
 import { openSettingsPage } from './ui-check-nav.mjs';
 
@@ -66,41 +67,6 @@ export function switchSoundProblems(label, { steam, presses, real }) {
     if (a.notes.length > 0 && b.notes.length > 0 && same)
         problems.push(`${label}: the sounds for on and off are the same`);
     return problems;
-}
-
-/* run before the page: records the notes and what the switch showed as each was asked for; makes nothing */
-function installMutedAudio(label) {
-    window.__notes = [];
-    const shown = () =>
-        [...document.querySelectorAll('[role="switch"]')]
-            .find(s => (s.textContent ?? '').includes(label))
-            ?.getAttribute('aria-checked') ?? null;
-    class Muted {
-        constructor() {
-            this.currentTime = 0;
-            this.state = 'running';
-            this.destination = {};
-        }
-        resume() {
-            return Promise.resolve();
-        }
-        createOscillator() {
-            return {
-                frequency: { value: 0 },
-                type: 'sine',
-                connect() {},
-                stop() {},
-                start() {
-                    window.__notes.push({ hz: this.frequency.value, shown: shown() });
-                },
-            };
-        }
-        createGain() {
-            return { gain: { setValueAtTime() {}, linearRampToValueAtTime() {} }, connect() {} };
-        }
-    }
-    window.AudioContext = Muted;
-    window.webkitAudioContext = Muted;
 }
 
 async function reach(what, step) {

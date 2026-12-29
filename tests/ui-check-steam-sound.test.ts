@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { switchSoundProblems } from '../tools/ui-check-steam-sound.mjs';
 
@@ -89,5 +91,20 @@ describe('ui-check-steam-sound: the switch sounds, muted, the answer held', () =
         expect(
             switchSoundProblems('x', { steam: true, presses: [quick, down], real: false })[0],
         ).toContain("while the PC's answer was held");
+    });
+});
+
+describe('STEAMENTRY-22: no check makes a real sound', () => {
+    it('every ui-check that opens the Steam entry (?steam) runs with the muted audio context', () => {
+        const dir = path.join(__dirname, '..', 'tools');
+        const opening = readdirSync(dir).filter(
+            f =>
+                /^ui-check-.*\.mjs$/.test(f) &&
+                f !== 'ui-check-muted-audio.mjs' &&
+                readFileSync(path.join(dir, f), 'utf8').includes('?steam'),
+        );
+        expect(opening).toContain('ui-check-steam-qr.mjs');
+        for (const f of opening)
+            expect(readFileSync(path.join(dir, f), 'utf8'), f).toContain('installMutedAudio');
     });
 });

@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 import { isTextEntry, pageControlsOf } from './arrowFocus.js';
+import { labelOf } from './controlLabel.js';
 import { usedKeys } from './keyedInput.js';
 
 /*
@@ -22,7 +23,7 @@ interface Held {
 }
 
 const wordsOf = (el: HTMLElement): string =>
-    `${el.tagName}|${el.getAttribute('role') ?? ''}|${el.getAttribute('aria-label') ?? el.textContent?.trim() ?? ''}`;
+    `${el.tagName}|${el.getAttribute('role') ?? ''}|${labelOf(el)}`;
 
 /* the control's place among those of the same words: the 3rd "Allow" stays the 3rd */
 function describe(page: Element, el: HTMLElement): Held {
@@ -58,6 +59,8 @@ export function useKeptFocus(page: RefObject<HTMLElement | null>): void {
         const onPress = (ev: Event) => {
             const el = ev.target;
             if (ev instanceof KeyboardEvent && ev.key !== 'Enter' && ev.key !== ' ') return;
+            /* a text field the player leaves is not given back to them */
+            if (isTextEntry(el instanceof Element ? el : null)) return;
             if (el instanceof HTMLElement && root.contains(el) && usedKeys()) {
                 held = describe(root, el);
                 pressedAt = Date.now();

@@ -15,6 +15,7 @@ const page = (id: string, over = {}) => ({
 const good = {
     first: { inBanner: false, onFirstItem: true },
     pages: ['connection', 'plugins', 'share', 'storage', 'about'].map(id => page(id)),
+    inner: { found: true, focus: 'control' as const },
     sw: { found: true, changed: true, kept: true },
 };
 
@@ -55,6 +56,14 @@ describe('ui-check-steam-settings: Settings by keys alone', () => {
             "x: about: the focus is not on the page's first control",
             'x: ai: the arrows reach 1 of its 3 controls',
         ]);
+    });
+    it("fails a game's own Permissions page with nothing in focus, or one never reached", () => {
+        expect(
+            steamSettingsProblems('x', { ...good, inner: { found: true, focus: 'none' } }),
+        ).toEqual(["x: a game's own Permissions page: nothing is in focus"]);
+        expect(
+            steamSettingsProblems('x', { ...good, inner: { found: false, focus: 'none' } })[0],
+        ).toContain('never met its subject');
     });
     it('names the controls the arrows do not reach', () => {
         const m = {

@@ -18,6 +18,7 @@ const heard: number[][] = [];
 let made = 0;
 let resumed = 0;
 let state = 'running';
+let refuseWake = false;
 
 function fake(): AudioLike {
     return {
@@ -28,6 +29,7 @@ function fake(): AudioLike {
         },
         resume: () => {
             resumed += 1;
+            return refuseWake ? Promise.reject(new Error('no gesture')) : Promise.resolve();
         },
         createOscillator: () => {
             const note = { frequency: { value: 0 } };
@@ -66,6 +68,7 @@ beforeEach(() => {
     made = 0;
     resumed = 0;
     state = 'running';
+    refuseWake = false;
     forgetAudio();
     window.history.replaceState(null, '', '/?steam');
     vi.stubGlobal('AudioContext', FakeAudioContext);
@@ -229,7 +232,140 @@ describe('STEAMENTRY-22: the switch sounds are made in the page, only in the Ste
     });
 });
 
+describe('STEAMENTRY-22: a switch is known by its label, not by the words that change as it works', () => {
+    /* as OptionToggle draws a row: its label, a line beside it that says "Saving…" while the PC answers,
+     * and (in the plugins' list) the state in words */
+    function Row(props: { answerMs: number }) {
+        const page = useRef<HTMLDivElement>(null);
+        const [on, setOn] = useState(false);
+        const [saving, setSaving] = useState(false);
+        useSwitchSounds(page);
+        return (
+            <div ref={page}>
+                <button
+                    type="button"
+                    role="switch"
+                    aria-checked={on}
+                    onClick={() => {
+                        setSaving(true);
+                        setTimeout(() => {
+                            setOn(v => !v);
+                            setSaving(false);
+                        }, props.answerMs);
+                    }}
+                >
+                    <span className="opt-row-label">Let GameSlate read this game</span>
+                    <span>{saving ? 'Saving…' : ''}</span>
+                    <span className="opt-word">{on ? '● On' : '○ Off'}</span>
+                </button>
+            </div>
+        );
+    }
+    it('a switch whose line says "Saving…" while the PC answers is still heard, on and off', async () => {
+        const host = document.createElement('div');
+        document.body.append(host);
+        root = createRoot(host);
+        act(() => root?.render(<Row answerMs={10} />));
+        const sw = host.querySelector<HTMLElement>('[role="switch"]') as HTMLElement;
+        heard.push([]);
+        press(sw);
+        await wait(40);
+        press(sw);
+        await wait(40);
+        expect(sounds()).toEqual([[...TONES.on], [...TONES.off]]);
+    });
+});
+
+describe('STEAMENTRY-22: a context a browser still holds, and one that will not wake', () => {
+    it('a suspended context makes none (its notes would queue and sound together later), and is woken', () => {
+        state = 'suspended';
+        playSwitchSound(true, fake());
+        expect(heard.flat()).toEqual([]);
+        expect(resumed).toBe(1);
+    });
+    it('a refusal to wake is no error', async () => {
+        state = 'suspended';
+        refuseWake = true;
+        const loose: unknown[] = [];
+        const note = (r: unknown) => loose.push(r);
+        process.on('unhandledRejection', note);
+        playSwitchSound(true, fake());
+        await wait(20);
+        process.off('unhandledRejection', note);
+        expect(loose).toEqual([]);
+    });
+});
+
 describe('STEAMENTRY-22: Settings itself makes the sound', () => {
+    const permissionGame = (readOn: boolean) => ({
+        gameId: 'oot',
+        title: 'Ocarina of Time',
+        plugin: { id: 'soh', name: 'Ship of Harkinian' },
+        status: readOn ? 'allowed' : 'blocked',
+        problem: null,
+        filesAgain: false,
+        switches: {
+            read: { on: readOn, usable: true },
+            live: { on: true, usable: true },
+            folders: [],
+        },
+    });
+    it('a Permissions switch, which says "Saving…" while the PC answers, is heard when drawn off', async () => {
+        let readOn = true;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string, init?: RequestInit) => {
+                if (!url.startsWith('/api/permissions'))
+                    return Promise.resolve(new Response('{}', { status: 404 }));
+                if (init?.method === 'POST') {
+                    readOn = false;
+                    return new Promise<Response>(done =>
+                        setTimeout(
+                            () =>
+                                done(
+                                    new Response(
+                                        JSON.stringify({
+                                            problem: null,
+                                            games: [permissionGame(false)],
+                                        }),
+                                    ),
+                                ),
+                            30,
+                        ),
+                    );
+                }
+                return Promise.resolve(
+                    new Response(
+                        JSON.stringify({ problem: null, games: [permissionGame(readOn)] }),
+                    ),
+                );
+            }),
+        );
+        window.location.hash = '#settings/permissions/oot';
+        const host = document.createElement('div');
+        document.body.append(host);
+        root = createRoot(host);
+        act(() => root?.render(<SettingsPage {...settingsProps()} />));
+        await wait(30);
+        const find = () =>
+            [...host.querySelectorAll<HTMLElement>('[role="switch"]')].find(x =>
+                (x.textContent ?? '').includes('Let GameSlate read this game'),
+            );
+        const sw = find();
+        expect(sw?.getAttribute('aria-checked')).toBe('true');
+        heard.push([]);
+        act(() => {
+            sw?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        });
+        act(() => sw?.click());
+        await wait(10);
+        expect(heard.flat()).toEqual([]);
+        await wait(80);
+        expect(find()?.getAttribute('aria-checked')).toBe('false');
+        expect(sounds()).toEqual([[...TONES.off]]);
+        window.location.hash = '';
+    });
+
     it('the Keep the screen awake switch, pressed and then drawn on, is heard once in the Steam entry', async () => {
         const host = document.createElement('div');
         document.body.append(host);

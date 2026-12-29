@@ -1,4 +1,4 @@
-import { act, useRef, useState } from 'react';
+import { act, useEffect, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pageControlsOf, useArrowFocus } from '../gamepad/arrowFocus.js';
@@ -176,6 +176,16 @@ describe('STEAMENTRY-20: a pressed switch keeps the focus when the page redraws 
         const [busy, setBusy] = useState(false);
         useArrowFocus(page);
         useKeptFocus(page);
+        /* a browser drops the focus from a button that has just been disabled; jsdom does not */
+        useEffect(() => {
+            const at = document.activeElement;
+            if (busy && at instanceof HTMLButtonElement && at.disabled) {
+                /* jsdom's blur() does nothing on a disabled button: enable it for the instant */
+                at.disabled = false;
+                at.blur();
+                at.disabled = true;
+            }
+        }, [busy]);
         const flip = (i: number) => {
             setBusy(true);
             setTimeout(() => {
@@ -225,6 +235,31 @@ describe('STEAMENTRY-20: a pressed switch keeps the focus when the page redraws 
             expect(document.activeElement).toBe(host.querySelectorAll('[role="switch"]')[1]);
         },
     );
+
+    it('a text field the player pressed Enter in and then left is not given back', async () => {
+        function Field() {
+            const page = useRef<HTMLDivElement>(null);
+            const [n, setN] = useState(0);
+            useKeptFocus(page);
+            return (
+                <div ref={page}>
+                    <input type="text" aria-label="Name" />
+                    <button type="button" onClick={() => setN(n + 1)}>
+                        Other {n}
+                    </button>
+                </div>
+            );
+        }
+        const host = mount(<Field />);
+        press('ArrowDown', document.body);
+        const field = host.querySelector('input') as HTMLInputElement;
+        field.focus();
+        press('Enter', field);
+        field.blur();
+        act(() => host.firstElementChild?.append(document.createElement('i')));
+        await wait(20);
+        expect(document.activeElement).toBe(document.body);
+    });
 
     it('by a finger: the focus is not forced back', async () => {
         const host = mount(<Switches redraw="remount" />);

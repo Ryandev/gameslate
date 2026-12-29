@@ -9,6 +9,7 @@ export function steamSettingsProblems(
             reached: number;
             missing?: string[];
         }[];
+        inner: { found: boolean; focus: 'control' | 'way-back' | 'none' | 'other' };
         sw: { found: boolean; changed: boolean; kept: boolean };
     },
 ): string[];

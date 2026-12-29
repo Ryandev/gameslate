@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 import { isSteamEntry } from './steamEntry.js';
+import { labelOf } from './controlLabel.js';
 import { KEEP_MS } from './keptFocus.js';
 
 /*
@@ -20,7 +21,7 @@ export interface AudioLike {
     currentTime: number;
     destination: unknown;
     state?: string;
-    resume?: () => void;
+    resume?: () => Promise<void> | void;
     createOscillator: () => {
         frequency: { value: number };
         type: string;
@@ -67,11 +68,28 @@ export const forgetAudio = (): void => {
     context = null;
 };
 
-/** Plays the sound of a switch going `on` or off; makes none if audio can't start (never throws). */
+/* wakes a context a browser holds until a gesture; a refusal is no sound, not an error */
+function wake(ctx: AudioLike): void {
+    try {
+        const woken = ctx.resume?.();
+        if (woken instanceof Promise) {
+            /* Reported: a context that can't wake stays suspended and plays nothing (checked at each play) */
+            woken.catch(() => undefined).finally(() => undefined);
+        }
+    } catch {
+        /* Recovered: a context that can't wake plays nothing */
+    }
+}
+
+/** Plays the sound of a switch going `on` or off; makes none if audio can't start (never throws). A
+ * context still held (suspended) makes none either: its notes would queue and sound together later. */
 export function playSwitchSound(on: boolean, ctx: AudioLike | null = audioContext()): void {
     if (ctx === null) return;
     try {
-        if (ctx.state === 'suspended') ctx.resume?.();
+        if (ctx.state !== undefined && ctx.state !== 'running') {
+            wake(ctx);
+            return;
+        }
         const notes = on ? TONES.on : TONES.off;
         notes.forEach((hz, i) => {
             const at = ctx.currentTime + i * NOTE_S;
@@ -92,15 +110,12 @@ export function playSwitchSound(on: boolean, ctx: AudioLike | null = audioContex
     }
 }
 
-const wordsOf = (el: Element): string =>
-    el.getAttribute('aria-label') ?? el.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-
-/* each switch of the page by its words and place among those with the same words, with its state */
+/* each switch of the page by its label and its place among those of the same label, with its state */
 function switchStates(root: Element): Map<string, boolean> {
     const seen = new Map<string, number>();
     const states = new Map<string, boolean>();
     for (const el of root.querySelectorAll('[role="switch"]')) {
-        const words = wordsOf(el);
+        const words = labelOf(el);
         const nth = seen.get(words) ?? 0;
         seen.set(words, nth + 1);
         states.set(`${words}#${nth}`, el.getAttribute('aria-checked') === 'true');
@@ -108,44 +123,53 @@ function switchStates(root: Element): Map<string, boolean> {
     return states;
 }
 
-/** The Steam entry's switch sounds, for the Settings page `page`. A sound is made only for a switch
- * the player pressed lately (`KEEP_MS`) by a key or a controller, that is now drawn in the other state,
- * on the same page; a state the PC changed by itself, or a page's first drawing, makes none. */
+/* the key of one switch, as `switchStates` gives it */
+function keyOf(root: Element, el: Element): string | null {
+    const words = labelOf(el);
+    const same = [...root.querySelectorAll('[role="switch"]')].filter(s => labelOf(s) === words);
+    const nth = same.indexOf(el);
+    return nth < 0 ? null : `${words}#${nth}`;
+}
+
+/** The Steam entry's switch sounds, for the Settings page `page`. The switch the player pressed (by a
+ * key, a controller or a touch) is followed by its label and place, so its words changing while the PC
+ * answers ("Saving…") or a redraw replacing it does not lose it; when it is next drawn in the other
+ * state, on the same page and lately, it sounds once. A state the PC changed by itself, or a page's first
+ * drawing, makes none. */
 export function useSwitchSounds(page: RefObject<HTMLElement | null>): void {
     useEffect(() => {
         const root = page.current;
         if (root === null || !isSteamEntry()) return undefined;
-        let before = switchStates(root);
-        let hash = window.location.hash;
-        let pressedAt = 0;
+        let pressed: { key: string; state: boolean; at: number; hash: string } | null = null;
         /* a real key or click is what lets a browser start audio (WebKit's rule): make the context now,
          * at the first one, and not at the answer, which comes later and is no gesture */
         const unlock = () => {
             const ctx = audioContext();
-            if (ctx?.state === 'suspended') ctx.resume?.();
+            if (ctx !== null && ctx.state !== undefined && ctx.state !== 'running') wake(ctx);
         };
         const onPress = (ev: Event) => {
             unlock();
             if (ev instanceof KeyboardEvent && ev.key !== 'Enter' && ev.key !== ' ') return;
-            if (ev.target instanceof Element && ev.target.closest('[role="switch"]') !== null)
-                pressedAt = Date.now();
+            const el = ev.target instanceof Element ? ev.target.closest('[role="switch"]') : null;
+            const key = el === null ? null : keyOf(root, el);
+            if (el === null || key === null) return;
+            pressed = {
+                key,
+                state: el.getAttribute('aria-checked') === 'true',
+                at: Date.now(),
+                hash: window.location.hash,
+            };
         };
         const watcher = new MutationObserver(() => {
-            const now = switchStates(root);
-            const same = hash === window.location.hash;
-            hash = window.location.hash;
-            const lately = Date.now() - pressedAt <= KEEP_MS;
-            if (same && lately) {
-                for (const [key, on] of now) {
-                    const was = before.get(key);
-                    if (was !== undefined && was !== on) {
-                        playSwitchSound(on);
-                        pressedAt = 0;
-                        break;
-                    }
-                }
+            if (pressed === null) return;
+            if (Date.now() - pressed.at > KEEP_MS || pressed.hash !== window.location.hash) {
+                pressed = null;
+                return;
             }
-            before = now;
+            const now = switchStates(root).get(pressed.key);
+            if (now === undefined || now === pressed.state) return;
+            playSwitchSound(now);
+            pressed = null;
         });
         watcher.observe(root, {
             childList: true,

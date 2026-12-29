@@ -397,3 +397,65 @@ describe('STEAMENTRY-17: a held Enter presses nothing the page has just put in f
         expect(enter(outside, true).defaultPrevented).toBe(false);
     });
 });
+
+describe('STEAMENTRY-18: a page inside a page has its first control in focus too', () => {
+    const game = {
+        gameId: 'oot',
+        title: 'Ocarina of Time',
+        plugin: { id: 'soh', name: 'Ship of Harkinian' },
+        status: 'allowed',
+        problem: null,
+        filesAgain: false,
+        switches: {
+            read: { on: true, usable: true },
+            live: { on: true, usable: true },
+            folders: [],
+        },
+    };
+    beforeEach(() => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string) =>
+                Promise.resolve(
+                    String(url).startsWith('/api/permissions')
+                        ? new Response(JSON.stringify({ problem: null, games: [game] }))
+                        : new Response('{}', { status: 404 }),
+                ),
+            ),
+        );
+    });
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        window.location.hash = '';
+    });
+    const settle = () =>
+        act(async () => {
+            await new Promise(done => setTimeout(done, 10));
+        });
+
+    it("from the Permissions list, by a key, a game's own page takes the focus on its first control", async () => {
+        window.location.hash = '#settings/permissions';
+        const r = settings();
+        keys();
+        await settle();
+        const go = [...r.container.querySelectorAll<HTMLElement>('a.settings-row')].find(a =>
+            a.textContent?.includes('Ocarina of Time'),
+        );
+        go?.focus();
+        act(() => go?.click());
+        await settle();
+        expect(window.location.hash).toBe('#settings/permissions/oot');
+        const body = r.container.querySelector('.settings-card-body');
+        expect(body?.contains(document.activeElement)).toBe(true);
+    });
+
+    it("a game's page opened by its address, in the Steam entry, has it too", async () => {
+        window.history.replaceState(null, '', '/?steam');
+        window.location.hash = '#settings/permissions/oot';
+        const r = settings();
+        await settle();
+        const body = r.container.querySelector('.settings-card-body');
+        expect(body?.contains(document.activeElement)).toBe(true);
+        window.history.replaceState(null, '', '/');
+    });
+});

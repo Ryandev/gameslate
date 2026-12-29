@@ -11,6 +11,7 @@
  * that never met its subject (no page to open, no switch that changed) fails, and says so.
  */
 
+import { installMutedAudio } from './ui-check-muted-audio.mjs';
 import { closeRouted } from './close-routed.mjs';
 import { seedSpoilers, spoilerPrefs } from './demo-spoilers.mjs';
 import { SETTINGS_PAGE_IDS } from './ui-check-nav.mjs';
@@ -29,8 +30,20 @@ const MOST_PAGES = 5;
 const SWITCH = 'Let other devices on this network connect';
 const MAX_KEYS = 150;
 
+/* a game's own Permissions page, a page inside a page (STEAMENTRY-18) */
+function innerProblems(label, inner) {
+    if (!inner.found)
+        return [
+            `${label}: the check never met its subject: no game's own Permissions page was reached`,
+        ];
+    if (inner.focus === 'control') return [];
+    return [
+        `${label}: a game's own Permissions page: ${inner.focus === 'none' ? 'nothing is in focus' : "the focus is not on the page's first control"}`,
+    ];
+}
+
 /** What the page measured of each Settings page opened by Enter and of the first focus, and of the
- * switch pressed: `first`, `pages` ({ id, focus: 'control' | 'way-back' | 'none' | 'other',
+ * switch pressed: `first`, `inner` (a game's own Permissions page, a page inside a page: { found, focus }), `pages` ({ id, focus: 'control' | 'way-back' | 'none' | 'other',
  * controls, reached }) and `sw` ({ found, changed, kept }). Returns the problems, none when well. */
 export function steamSettingsProblems(label, m) {
     const problems = [];
@@ -42,6 +55,7 @@ export function steamSettingsProblems(label, m) {
         problems.push(
             `${label}: the check never met its subject: only ${m.pages.length} pages opened`,
         );
+    problems.push(...innerProblems(label, m.inner));
     for (const p of m.pages) {
         if (p.focus === 'none')
             problems.push(`${label}: ${p.id}: nothing is in focus once it has loaded`);
@@ -157,6 +171,29 @@ async function measurePages(page) {
     return pages;
 }
 
+/* a page inside a page, by keys: a game's own Permissions page takes the focus like any other (STEAMENTRY-18) */
+async function measureInner(page) {
+    await page.locator('.settings-row[data-page="permissions"]').focus();
+    await page.keyboard.press('Enter');
+    const game = page.locator('.settings-card-body a.settings-row').first();
+    const found = await game
+        .waitFor()
+        .then(() => true)
+        .catch(() => false);
+    if (!found) return { found, focus: 'none' };
+    await game.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(900);
+    const { focus } = await page.evaluate(readControls);
+    /* back to the list of pages, for the switch */
+    for (let i = 0; i < 3; i++) {
+        if ((await page.locator('.settings-row[data-page="share"]').count()) > 0) break;
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(300);
+    }
+    return { found, focus };
+}
+
 async function measureSwitch(page) {
     await page.locator('.settings-row[data-page="share"]').focus();
     await page.keyboard.press('Enter');
@@ -206,6 +243,8 @@ async function measure(browser, { port, game }, size, mode) {
         viewport: { width: size.width, height: size.height },
         deviceScaleFactor: 1,
     });
+    /* the Steam entry's switches make a sound: none is made here (STEAMENTRY-22) */
+    await ctx.addInitScript(installMutedAudio, '');
     try {
         ctx.setDefaultTimeout(STEP_MS);
         await seedSpoilers(ctx, spoilerPrefs([game], 'all'));
@@ -221,8 +260,9 @@ async function measure(browser, { port, game }, size, mode) {
         await page.waitForTimeout(700);
         const first = (await page.evaluate(readControls)).first;
         const pages = await measurePages(page);
+        const inner = await measureInner(page);
         const sw = await measureSwitch(page);
-        return { first, pages, sw };
+        return { first, pages, inner, sw };
     } finally {
         await closeRouted(ctx);
     }
