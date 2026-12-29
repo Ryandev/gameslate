@@ -1,0 +1,39 @@
+import type { supportGroups } from '../../packages/sdk/src/game-support/support-stars.js';
+import type { SupportData } from './support.mjs';
+/** What the app was asked: `readsEmulators`, whether it reads emulators' games on Windows. */
+export interface AppReads {
+    readsEmulators: boolean;
+}
+export interface GameRow {
+    version: string;
+    system: string;
+    runsIn: string;
+    level: 'ok' | 'mid' | 'off';
+    tested: string;
+}
+export interface GameEntry {
+    slug: string;
+    gameId: string;
+    title: string;
+    gameTitle: string;
+    system: string;
+    runsIn: string;
+    emulator: boolean;
+    links: readonly (readonly [label: string, url: string])[];
+    stars: number;
+    groups: ReturnType<typeof supportGroups>;
+    played: boolean;
+    rows: GameRow[];
+    windows: 'In testing' | 'Missing';
+}
+export const SYSTEMS: readonly string[];
+export const LISTED: readonly string[];
+export function siteGames(
+    support: SupportData,
+    app: AppReads,
+): { systems: { system: string; entries: GameEntry[] }[]; entries: GameEntry[]; count: number };
+export function windowsPcGames(
+    support: SupportData,
+): { name: string; gameId: string; versions: string[] }[];
+export function inWords(list: readonly string[]): string;
+export function windowsReads(support: SupportData, app: AppReads): string;

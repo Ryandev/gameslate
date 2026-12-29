@@ -3,7 +3,8 @@
 Freedoom running in the visitor's browser, with the real GameSlate web app beside it, live. No
 daemon, nothing to install (#24). The visitor sees what a phone beside a PC would show. Since
 2026-12-19 (#86) it is the site's `demo/`; the site's root is the front page (`site.md`), held to
-the same policy (SITE-04).
+the same policy (SITE-04). The front page also plays it in place: `demo/?stage` shows only the game's
+screen and the app, put where the page around it says (SITE-25, `stage.ts`).
 
 Built in small slices; this file is written first and each slice turns its criteria from italic
 (not built) to bold with its test.

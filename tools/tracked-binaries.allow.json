@@ -16,6 +16,10 @@
     {
       "path": "^tools/fixtures/zelda-demo/2ship2harkinian/maps/woodfall_temple-demo-7\\.png$",
       "why": "the demo's made-up Render picture for Woodfall Temple's last floor: a 64 x 64 checkerboard with a stripe, drawn from numbers by tools/make-demo-render.mjs, holding no game material; tests/demo-render-picture.test.ts holds its exact bytes (MAP-571)"
+    },
+    {
+      "path": "^tools/site/assets/(both\\.(jpg|mp4)|game\\.jpg|map\\.jpg)$",
+      "why": "the front page's opening: our own recording of our demo playing Freedoom (BSD), whose licence and credits the site serves (DEMO-10)"
     }
   ]
 }

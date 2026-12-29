@@ -1,0 +1,348 @@
+// @vitest-environment jsdom
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { FEATURE_LIST } from '../packages/sdk/src/game-support/support-features.js';
+import { WINDOWS_PROGRAMS } from '../packages/daemon/src/attach/windows-programs.js';
+import { galleryPages, gamePath, renderGamePage } from '../tools/site/game-page.mjs';
+import {
+    inWords,
+    siteGames,
+    windowsPcGames,
+    windowsReads,
+    type GameEntry,
+} from '../tools/site/games.mjs';
+import { renderSitePage } from '../tools/site/page.mjs';
+import { readPictures } from '../tools/site/pictures.mjs';
+import { renderDetailsPage } from '../tools/site/sections.mjs';
+import { readSupport, type SupportData, type SupportGame } from '../tools/site/support.mjs';
+
+/* The site's list of games and each game's page (docs/specs/site.md, SITE-10, 11, 24, 26). */
+const ROOT = path.resolve(import.meta.dirname, '..');
+const support = readSupport();
+const READS = { readsEmulators: true };
+const NOT_YET = { readsEmulators: false };
+const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+const words = (el: Element | null | undefined) =>
+    (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+const { systems, entries, count } = siteGames(support, READS);
+const entry = (slug: string): GameEntry => {
+    const e = entries.find(x => x.slug === slug);
+    if (!e) throw new Error(`no ${slug} on the list`);
+    return e;
+};
+const pageOf = (e: GameEntry) => parse(renderGamePage(e, undefined));
+
+/* a made-up plugin with one game, for the rules */
+const made = (over: Partial<SupportGame>, pluginId = 'n64'): SupportData => ({
+    release: 'main',
+    plugins: [
+        {
+            id: pluginId,
+            repo: 'someone/made-up',
+            version: '1.0.0',
+            games: [
+                {
+                    gameId: 'made-up',
+                    title: 'Made Up',
+                    source: 'record',
+                    path: 'plugin/made-up/README.md',
+                    builds: [{ id: 'a', label: 'US ROM', verification: 'live_route' }],
+                    features: { yes: [], partial: {}, no: [], na: [] },
+                    ...over,
+                },
+            ],
+        },
+    ],
+});
+
+describe("the front page's games", () => {
+    const doc = parse(renderSitePage(support, READS));
+    const rows = [...doc.querySelectorAll('.sys details')].map(d => ({
+        system: words(d.querySelector('.sn')),
+        count: words(d.querySelector('.num')),
+        games: [...d.querySelectorAll('li a')].map(a => ({
+            title: words(a.querySelector('span')),
+            href: a.getAttribute('href'),
+            stars: a.querySelector('.stars')?.getAttribute('aria-label'),
+        })),
+    }));
+
+    it('SITE-10: lists each game with a build seen working, and no other, and counts each once', () => {
+        /* worked out here from the file, not through the page's own code */
+        const SEEN = ['live_played', 'live_route', 'tas_verified', 'shared_save'];
+        const games = support.plugins.flatMap(p => p.games);
+        const seen = games.filter(g => g.builds.some(b => SEEN.includes(b.verification)));
+        expect(seen.length).toBeGreaterThan(30);
+        expect(seen.length).toBeLessThan(games.length);
+        expect(new Set(entries.map(e => e.gameId))).toEqual(new Set(seen.map(g => g.gameId)));
+        expect(count).toBe(seen.length);
+        expect(words(doc.querySelector('#count'))).toBe(String(seen.length));
+        expect(doc.querySelector('#games h2')?.getAttribute('aria-label')).toBe(
+            `${seen.length} games supported`,
+        );
+        expect(rows.flatMap(r => r.games)).toHaveLength(entries.length);
+        for (const r of rows) expect(r.count).toBe(String(r.games.length));
+        /* a build only run in attract mode or only tested puts no game on it */
+        const only = (verification: string) =>
+            siteGames(made({ builds: [{ id: 'a', label: 'US ROM', verification }] }), READS).count;
+        expect(['attract_only', 'unit_only'].map(only)).toEqual([0, 0]);
+        expect(SEEN.map(only)).toEqual([1, 1, 1, 1]);
+    });
+
+    it('SITE-10: a port that also reads the cartridge is under both systems, with each one’s builds', () => {
+        const both = entries.filter(e => e.gameId === 'ship-of-harkinian');
+        expect(both.map(e => [e.system, e.title])).toEqual([
+            ['PC', 'Ship of Harkinian'],
+            ['Nintendo 64', 'The Legend of Zelda: Ocarina of Time'],
+        ]);
+        expect(both[0].rows.some(r => /9\.3\.3/.test(r.version))).toBe(true);
+        expect(both[1].rows.some(r => /9\.3\.3/.test(r.version))).toBe(false);
+    });
+
+    it('SITE-10: the most stars come first, and every game has an address of its own', () => {
+        for (const s of systems) {
+            const stars = s.entries.map(e => e.stars);
+            expect(stars).toEqual([...stars].sort((a, b) => b - a));
+        }
+        const slugs = entries.map(e => e.slug);
+        expect(new Set(slugs).size).toBe(slugs.length);
+        for (const s of slugs) expect(s).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+        expect(rows.flatMap(r => r.games.map(g => g.href)).sort()).toEqual(
+            entries.map(gamePath).sort(),
+        );
+        for (const g of rows.flatMap(r => r.games))
+            expect(g.stars).toMatch(/^(0|[1-5]|[0-4]\.5) out of 5 stars$/);
+    });
+
+    it('SITE-10: five stars need every feature and a playthrough, by the sdk’s rule', () => {
+        const yes = FEATURE_LIST.map(f => f.id);
+        const all = { yes, partial: {}, no: [], na: [] };
+        const starsOf = (over: Partial<SupportGame>) =>
+            siteGames(made(over), READS).entries[0].stars;
+        expect(starsOf({ features: all })).toBe(4.5);
+        expect(starsOf({ features: all, playthrough: 'Played to the end' })).toBe(5);
+        expect(
+            starsOf({ features: { ...all, yes: yes.slice(0, 20), no: yes.slice(20) } }),
+        ).toBeLessThan(3);
+    });
+
+    it('SITE-10: a plugin whose system nobody wrote down stops the build', () => {
+        expect(() => siteGames(made({}, 'a-new-console'), READS)).toThrow(/does not say/);
+    });
+});
+
+describe('what the site says of Windows', () => {
+    it('SITE-11: PlayStation games are named only while the app reads emulators there', () => {
+        expect(windowsReads(support, READS)).toMatch(/^PlayStation games, /);
+        expect(windowsReads(support, NOT_YET)).not.toMatch(/PlayStation/);
+        const cell = (app: typeof READS) =>
+            words(
+                [...parse(renderSitePage(support, app)).querySelectorAll('#works tr')].find(r =>
+                    /^Windows ?Windows 10/.test(words(r)),
+                ),
+            );
+        expect(cell(READS)).toContain('PlayStation games');
+        expect(cell(NOT_YET)).not.toMatch(/PlayStation/);
+        const windows = (app: typeof READS, system: string) =>
+            new Set(
+                siteGames(support, app)
+                    .entries.filter(e => e.system === system)
+                    .map(e => e.windows),
+            );
+        expect(windows(READS, 'PlayStation')).toEqual(new Set(['In testing']));
+        expect(windows(NOT_YET, 'PlayStation')).toEqual(new Set(['Missing']));
+        /* every other console's emulator is read on Linux only, whatever the app answers */
+        expect(windows(READS, 'Nintendo 64')).toEqual(new Set(['Missing']));
+        const details = (app: typeof READS) =>
+            words(parse(renderDetailsPage(support, app)).getElementById('on-windows'));
+        expect(details(READS)).toMatch(/PlayStation games in RetroArch or DuckStation/);
+        expect(details(READS)).toMatch(/only Castlevania: Symphony of the Night has been tried/);
+        expect(details(NOT_YET)).toMatch(/It reads no game in an emulator yet/);
+    });
+
+    it('SITE-11: the PC games it names are those on the core’s list of Windows programs, each version', () => {
+        const said = windowsPcGames(support);
+        expect(said.length).toBeGreaterThan(0);
+        expect(new Set(said.map(g => g.gameId))).toEqual(
+            new Set(WINDOWS_PROGRAMS.map(p => p.gameId)),
+        );
+        const listed = new Map(
+            support.plugins.flatMap(p => p.games.map(g => [g.gameId, g.builds] as const)),
+        );
+        for (const g of said) {
+            const ids = (listed.get(g.gameId) ?? [])
+                .filter(b => /Windows/.test(b.label))
+                .map(b => b.id);
+            expect(
+                WINDOWS_PROGRAMS.filter(p => p.gameId === g.gameId)
+                    .map(p => p.buildId)
+                    .sort(),
+            ).toEqual(ids.sort());
+            expect(g.versions).toHaveLength(ids.length);
+        }
+    });
+
+    it('SITE-11: words a list as people do', () => {
+        expect([['a'], ['a', 'b'], ['a', 'b', 'c']].map(inWords)).toEqual([
+            'a',
+            'a and b',
+            'a, b and c',
+        ]);
+    });
+});
+
+describe("a game's page", () => {
+    it('SITE-24: every build of every game is in its table, in the player’s words', () => {
+        const WORD: Record<string, string> = {
+            live_played: 'Human tested',
+            live_route: 'AI tested',
+            tas_verified: 'AI tested, in part',
+            shared_save: 'AI tested, in part',
+            attract_only: 'AI tested, in part',
+            unit_only: 'Untested',
+        };
+        const builds = new Map(
+            support.plugins.flatMap(p => p.games.map(g => [g.gameId, g.builds] as const)),
+        );
+        for (const [gameId, list] of builds) {
+            const mine = entries.filter(e => e.gameId === gameId);
+            if (mine.length === 0) continue;
+            const tested = mine
+                .flatMap(e => [...pageOf(e).querySelectorAll('.vm tbody tr')])
+                .filter(r => words(r.querySelector('td')) !== 'Any')
+                .map(r => words(r.querySelector('td:last-child')));
+            expect(tested.sort(), gameId).toEqual(list.map(b => WORD[b.verification]).sort());
+        }
+    });
+
+    it('SITE-24: "Human tested" only where a record says a person played it', () => {
+        const played = new Set(
+            support.plugins
+                .flatMap(p => p.games)
+                .filter(g => g.builds.some(b => b.verification === 'live_played'))
+                .map(g => g.gameId),
+        );
+        const said = entries.filter(e =>
+            /Human tested/.test(words(pageOf(e).querySelector('article'))),
+        );
+        expect(said.length).toBeGreaterThan(0);
+        expect(said.filter(e => !played.has(e.gameId)).map(e => e.title)).toEqual([]);
+        expect(entries.some(e => e.played)).toBe(true);
+        expect(entries.some(e => !e.played)).toBe(true);
+    });
+
+    it('SITE-24: leaves out what a game doesn’t have, gives a "partly" its reason, and says "not yet"', () => {
+        const [yes, partial, no, na] = FEATURE_LIST.filter(f => f.group === 'items');
+        const [e] = siteGames(
+            made({
+                features: {
+                    yes: [yes.id],
+                    partial: { [partial.id]: 'Only the relics' },
+                    no: [no.id],
+                    na: [na.id],
+                },
+            }),
+            READS,
+        ).entries;
+        const page = pageOf(e);
+        const items = page.querySelector('.grp[data-name="Items"]');
+        expect(items?.hasAttribute('open')).toBe(true);
+        expect(words(items?.querySelector('.n'))).toBe('1 of 3');
+        expect([...(items?.querySelectorAll('.sub > ul > li') ?? [])].map(li => words(li))).toEqual(
+            [yes.label, `${partial.label} partlyOnly the relics.`, `${no.label} not yet`],
+        );
+        expect(words(items?.querySelector('details p'))).toBe('Only the relics.');
+        expect(words(page.body)).not.toContain(na.label);
+        /* a group with nothing in it isn't drawn */
+        expect(page.querySelector('.grp[data-name="Chat"]')).toBeNull();
+    });
+
+    it('SITE-24: says how a port’s own features do, Randomizer first, and only for the port', () => {
+        for (const slug of ['ship-of-harkinian', '2-ship-2-harkinian']) {
+            const page = pageOf(entry(slug));
+            expect(words(page.querySelector('article'))).toMatch(/Randomizer isn’t supported\./);
+            const terms = [...page.querySelectorAll('.notes dt')].map(t => words(t));
+            expect(terms.slice(0, 3)).toEqual(['Randomizer', 'Versions', 'Texture packs']);
+            expect(terms.includes('Master Quest')).toBe(slug === 'ship-of-harkinian');
+            /* every version the record has, and the Windows ones by name */
+            const versions = words(page.querySelectorAll('.notes dd')[1]);
+            for (const r of entry(slug).rows.filter(x => /\d/.test(x.version)))
+                expect(versions).toContain(/\d+(\.\d+)+/.exec(r.version)?.[0]);
+        }
+        expect(
+            pageOf(entry('the-legend-of-zelda-ocarina-of-time')).querySelector('.notes'),
+        ).toBeNull();
+    });
+});
+
+describe("a game's pictures", () => {
+    const picture = (src: string) => ({ src, alt: `about ${src}` });
+    const pictures = {
+        credit: 'Pictures: somebody',
+        game: picture('g.png'),
+        map: { tablet: picture('m-t.png'), phone: picture('m-p.png') },
+        manual: { tablet: picture('r-t.png'), phone: picture('r-p.png') },
+    };
+
+    it('SITE-26: a view with no picture has no page, and a game with none has no gallery', () => {
+        expect(galleryPages(pictures).map(p => p.name)).toEqual(['', 'Map', 'Manual']);
+        expect(galleryPages(undefined)).toEqual([]);
+        const e = entry('doom');
+        const bare = pageOf(e);
+        expect(bare.querySelector('.gal, .credit, img[src*="shots/"]')).toBeNull();
+        const page = parse(renderGamePage(e, pictures));
+        expect(page.querySelectorAll('.pg')).toHaveLength(3);
+        expect(words(page.querySelector('.credit'))).toBe('Pictures: somebody');
+        /* the first shows the game with the app on both devices beside it */
+        const first = page.querySelectorAll('.pg')[0];
+        expect([...first.querySelectorAll('img')].map(i => i.getAttribute('src'))).toEqual([
+            '../../g.png',
+            '../../m-t.png',
+            '../../r-p.png',
+        ]);
+        /* a view with one device only draws that one */
+        const one = { credit: 'c', map: { tablet: picture('m-t.png') } };
+        const alone = parse(renderGamePage(e, one));
+        expect(alone.querySelectorAll('.dev')).toHaveLength(1);
+        expect(alone.querySelector('.mon')).toBeNull();
+    });
+
+    it('SITE-26: a folder’s own list gives a game its pictures, each with its words and credit', () => {
+        const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'site-pictures-'));
+        const list = (json: unknown) =>
+            fs.writeFileSync(path.join(folder, 'pictures.json'), JSON.stringify(json));
+        list({ 'made-up': { credit: 'c', map: { tablet: { file: 'a.webp', alt: 'A map' } } } });
+        const read = readPictures(folder);
+        expect(read['made-up'].map?.tablet).toEqual({ src: 'pictures/a.webp', alt: 'A map' });
+        expect(read['made-up'].game).toBeUndefined();
+        expect(Object.keys(read)).toContain('doom');
+        list({ 'made-up': { map: { tablet: { file: 'a.webp', alt: 'A map' } } } });
+        expect(() => readPictures(folder)).toThrow(/no credit/);
+        list({ 'made-up': { credit: 'c', game: { file: '../a.webp', alt: 'A game' } } });
+        expect(() => readPictures(folder)).toThrow(/needs a file name/);
+        list({ 'made-up': { credit: 'c', game: { file: 'a.webp' } } });
+        expect(() => readPictures(folder)).toThrow(/alt text/);
+        fs.rmSync(folder, { recursive: true });
+    });
+
+    it('SITE-26: the only pictures of a game in the repository are Freedoom’s', () => {
+        expect(Object.keys(readPictures(null))).toEqual(['doom']);
+        const files = execFileSync(
+            'git',
+            ['ls-files', '--cached', '--others', '--exclude-standard', 'tools/site'],
+            { cwd: ROOT, encoding: 'utf8' },
+        );
+        const media = files
+            .split('\n')
+            .filter(f => /\.(png|jpe?g|webp|gif|avif|mp4|webm)$/.test(f));
+        expect(media).toEqual([
+            'tools/site/assets/both.jpg',
+            'tools/site/assets/both.mp4',
+            'tools/site/assets/game.jpg',
+            'tools/site/assets/map.jpg',
+        ]);
+    });
+});

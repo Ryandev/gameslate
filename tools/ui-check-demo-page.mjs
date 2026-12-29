@@ -33,7 +33,7 @@ import {
 } from './ui-check-demo-layout.mjs';
 import { checkIslands } from './ui-check-demo-islands.mjs';
 import { inventoryNamesShown } from './ui-check-demo-names.mjs';
-import { checkSite, checkSohPage } from './ui-check-site.mjs';
+import { checkNoScript, checkPage, checkPlay, checkSite } from './ui-check-site.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, 'packages/web/dist-demo');
@@ -45,6 +45,8 @@ const TYPES = {
     '.json': 'application/json',
     '.svg': 'image/svg+xml',
     '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.mp4': 'video/mp4',
     '.txt': 'text/plain',
     '.woff2': 'font/woff2',
     '.wasm': 'application/wasm',
@@ -53,6 +55,8 @@ const TYPES = {
 /* the page is served below a folder, as GitHub Pages serves a project site: an address that
  * climbs out of it (an absolute /fonts/..) finds nothing here, as it would not there */
 const SUBPATH = '/gameslate/';
+/* the pages beside the front page: one game stands for all, which share their markup */
+const BESIDE = ['details/', 'warning.html', 'shipofharkinian/', 'games/ship-of-harkinian/'];
 const liveBuilt = fs.existsSync(path.join(DIST, 'plugin/live.js'));
 const engineBuilt = fs.existsSync(path.join(DIST, 'engine/engine.json'));
 
@@ -217,10 +221,10 @@ expect(
 const front = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
 /* SITE-04 */
 expect(
-    /^<!doctype html>\s*<html[^>]*>\s*<head>\s*<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none';/i.test(
+    /^<!doctype html>\s*<html[^>]*>\s*<head>\s*<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self';/i.test(
         front,
-    ) && !/<script/i.test(front),
-    'SITE-04: the front page has no policy of its own origin and no script as the first element of its head',
+    ) && !/<script(?! src="[a-z]+\.js" defer><\/script>)/i.test(front),
+    'SITE-04: the front page has no policy of its own origin as the first element of its head, or a script that is not its own file',
 );
 expect(
     /<head>\s*<meta http-equiv="Content-Security-Policy"/.test(html),
@@ -369,18 +373,21 @@ try {
     );
     for (const [width, height] of [
         [1440, 900],
+        [820, 1180],
         [390, 844],
     ]) {
         const site = await openAt(browser, siteBase, { width, height }, seen);
         await checkSite(site, width, expect);
-        await site.goto(new URL('shipofharkinian/', siteBase).href);
-        await checkSohPage(site, width, expect);
+        for (const rel of BESIDE) {
+            await site.goto(new URL(rel, siteBase).href);
+            await checkPage(site, width, rel, expect);
+        }
         await site.goto(siteBase);
         if (width === 390) {
             /* SITE-01: the button opens the demo, and the demo's header comes back */
             await site.getByTestId('try-demo').click();
             await site.waitForURL(base, { timeout: 10000 }).catch(() => {});
-            expect(site.url() === base, `SITE-01: "Try the live demo" opened ${site.url()}`);
+            expect(site.url() === base, `SITE-01: the demo's button opened ${site.url()}`);
             const back = await site.locator('.demo-kicker a').boundingBox();
             /* SITE-01: on a phone it is the way back (About is hidden there): a full tap height */
             expect(
@@ -393,6 +400,14 @@ try {
         }
         await site.close();
     }
+    const noScript = await browser.newContext({ javaScriptEnabled: false });
+    const plain = await noScript.newPage();
+    await plain.goto(siteBase);
+    await checkNoScript(plain, expect);
+    await noScript.close();
+    const play = await openAt(browser, siteBase, { width: 1440, height: 900 }, seen);
+    await checkPlay(play, { live: liveBuilt && engineBuilt, mapMs: MAP_MS }, expect);
+    await play.close();
     const tablet = await openAt(browser, base, { width: 1100, height: 800 }, seen);
     await checkStackedTablet(tablet);
     await tablet.close();

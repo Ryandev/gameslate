@@ -154,6 +154,12 @@ jobs:
           corepack enable
           yarn install --immutable
 
+      # the front page speaks of the release a player downloads: what main publishes is that
+      # release's, or nothing (docs/specs/site.md, SITE-28)
+      - name: Check the site may be published
+        if: github.ref == 'refs/heads/main'
+        run: node tools/site/ready.mjs
+
       # the daemon bundle and the preset plugins (each release checked against its sha256): the
       # demo's recording is taken from them
       - name: Build the app, the daemon and the plugins

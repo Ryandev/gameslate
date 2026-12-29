@@ -1,15 +1,33 @@
+export const NAME: string;
 export const DEMO_PATH: string;
+export const DETAILS_PATH: string;
+export const WARNING_PATH: string;
+export const SOH_PATH: string;
 export const REPO_URL: string;
 export const RELEASES_URL: string;
-export const INSTALL_URL: string;
-export const PLUGIN_DOCS_URL: string;
+export const ISSUES_URL: string;
+export const REPORT_URL: string;
+export const LINUX_BY_HAND_URL: string;
+export const PRINCIPLES_URL: string;
+export const PLUGIN_GUIDE_URL: string;
 export const SOH_REPO_URL: string;
+export const DISCORD_URL: string;
 export const SITE_CSP: string;
 export function esc(s: unknown): string;
+export function to(href: string): string;
+export function siteHeader(up: string): string;
+export function siteFooter(up: string): string;
 export function pageShell(page: {
     up: string;
     title: string;
     description: string;
-    nav: string;
+    body: string;
+    scripts?: readonly string[];
+    bodyClass?: string;
+}): string;
+export function textPage(page: {
+    up: string;
+    title: string;
+    description: string;
     main: string;
 }): string;

@@ -1,8 +1,50 @@
 /*
- * What tools/site-shots.mjs must see on the app before it takes a picture for the front page
- * (docs/specs/site.md, SITE-08 and SITE-09), so a picture and the words beside it say only what
- * the app shows: kept apart from the browser, so a test can hold it.
+ * The front page's pictures of the app, and what tools/site-shots.mjs must see on it before it takes one
+ * (docs/specs/site.md, SITE-05, 08, 09), so a picture and the words beside it say only what the app
+ * shows: kept apart from the browser, so a test can hold it.
  */
+
+/** The two devices, in CSS px: a phone and a tablet held sideways. */
+export const DEVICES = {
+    phone: { width: 390, height: 844 },
+    tablet: { width: 1180, height: 820 },
+};
+/* the Chat picture stops above the panel's foot, where the demo says its chat is off */
+const CHAT_HEIGHT = 490;
+const FOLLOW = { title: 'Follow player position', reads: /^Follow$/, active: true };
+const NOT_FOLLOWING = { ...FOLLOW, active: false };
+const TILT = { title: 'Tilt 3D geometry', reads: /^\d+°$/, active: true };
+const FLAT = { title: 'Tilt 3D geometry', reads: /^Tilt$/, active: false };
+const DRAWN = { title: 'Switch between Render, Outline and Hybrid', reads: /^Render$/ };
+const MISSION_QUOTES = ['Secret', 'Reach the exit', 'On Map'];
+
+/**
+ * The pictures, in the order they are taken, each on its `device`. `toggles` are Map toolbar buttons
+ * the tool presses before the picture (each by its title, as packages/web/src/map/MapChrome.tsx has it)
+ * and again after, in reverse; the picture is taken only once each button `reads` so (and is
+ * `active`, where given). `checks` are buttons it only reads. Follow leaves the map zoomed in, so
+ * the picture of the whole level comes first. `quotes` are words that must be in the picture, and
+ * `packQuotes` questions the pack must have. `height` crops it, `above` an element it stops above.
+ */
+export const SHOTS = [
+    { id: 'map', device: 'phone', panel: 'map', checks: [DRAWN, NOT_FOLLOWING, FLAT] },
+    { id: 'tilt', device: 'phone', panel: 'map', toggles: [FOLLOW, TILT], checks: [DRAWN] },
+    { id: 'items', device: 'phone', panel: 'inventory' },
+    { id: 'missions', device: 'phone', panel: 'missions', quotes: MISSION_QUOTES },
+    {
+        id: 'chat',
+        device: 'phone',
+        panel: 'chat',
+        quotes: ['Subtle', 'Guided', 'Direct'],
+        packQuotes: ['Where is the blue key?', 'How do I reach the exit?'],
+        above: '.chat-footer',
+        height: CHAT_HEIGHT,
+    },
+    { id: 'map-tablet', device: 'tablet', panel: 'map', checks: [DRAWN, NOT_FOLLOWING, FLAT] },
+    { id: 'items-tablet', device: 'tablet', panel: 'inventory' },
+    { id: 'missions-tablet', device: 'tablet', panel: 'missions', quotes: MISSION_QUOTES },
+];
+export const shotFile = shot => `${shot.id}.png`;
 
 /**
  * The problems with what the app showed for `shot` (one of SHOTS), each a sentence; none means

@@ -1,140 +1,284 @@
 // @vitest-environment jsdom
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
-    DEMO_PATH,
-    FEATURES,
-    TABS,
-    INSTALL_URL,
-    RELEASES_URL,
-    REPO_URL,
-    SHOTS,
-    TRUST,
-    renderSitePage,
-    stockThemeBlock,
-} from '../tools/site/page.mjs';
-import { stockTheme } from './stock-theme.js';
+import { PRODUCT_NAME } from '../tools/brand.mjs';
+import { renderGamePage } from '../tools/site/game-page.mjs';
+import { siteGames } from '../tools/site/games.mjs';
+import { BROWSERS, DEMO_MB, PLUGIN_COMMAND, renderSitePage } from '../tools/site/page.mjs';
+import { notReady } from '../tools/site/ready.mjs';
+import { renderDetailsPage } from '../tools/site/sections.mjs';
+import * as shell from '../tools/site/shell.mjs';
+import { renderSohPage } from '../tools/site/soh.mjs';
+import { readSupport } from '../tools/site/support.mjs';
+import { PRESS, renderWarningPage } from '../tools/site/warning.mjs';
+import { readsEmulatorsOnWindows } from '../tools/site/windows-reads.mjs';
+import { emulatorReadersAsk } from '../packages/daemon/src/attach/consent-decision.js';
+import { landingPage } from '../packages/daemon/src/tls/landing-page.js';
 
-/* The Pages site's front page (docs/specs/site.md), as built: what it says and what it loads. */
-const html = renderSitePage();
-const doc = new DOMParser().parseFromString(html, 'text/html');
-const text = (doc.body.textContent ?? '').replace(/\s+/g, ' ');
+/* The site's pages as built (docs/specs/site.md): what they say and what they load. */
+const ROOT = path.resolve(import.meta.dirname, '..');
+const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const support = readSupport();
+const APP = { readsEmulators: true };
+const { entries } = siteGames(support, APP);
+const PAGES: Record<string, string> = {
+    'the front page': renderSitePage(support, APP),
+    'the details': renderDetailsPage(support, APP),
+    'the warning page': renderWarningPage(),
+    'the Ship of Harkinian page': renderSohPage(support),
+    ...Object.fromEntries(
+        entries.map(e => [`${e.title} (${e.system})`, renderGamePage(e, undefined)]),
+    ),
+};
+const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
+const words = (el: Element | null | undefined) =>
+    (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+const doc = parse(PAGES['the front page']);
+const text = words(doc.body);
 const hrefs = [...doc.querySelectorAll('a')].map(a => a.getAttribute('href'));
+
+/* the web app's source without its tests, for the labels a page names */
+const web = (() => {
+    const files = fs.readdirSync(path.join(ROOT, 'packages/web/src'), {
+        recursive: true,
+        encoding: 'utf8',
+    });
+    return files
+        .filter(f => /\.tsx?$/.test(f) && !/\.test\./.test(f))
+        .map(f => read(path.join('packages/web/src', f)))
+        .join('\n');
+})();
 
 describe("the site's front page", () => {
     it('BROWSER-08: says which browsers it is for, and that Firefox is untested', () => {
-        expect(text).toContain(
-            "Chrome, Edge or Safari, in a version from the last two years. Firefox may work, but we haven't tested it.",
-        );
+        expect(text).toContain(BROWSERS);
+        expect(BROWSERS).toMatch(/Chrome, Edge or Safari/);
+        expect(BROWSERS).toMatch(/Firefox may work, but we haven’t tested it/);
     });
 
-    it('SITE-01: its first button is "Try the live demo", and opens the demo in its own folder', () => {
-        const first = doc.querySelector('main a.btn');
-        expect(first?.textContent).toBe('Try the live demo');
-        expect(first?.getAttribute('href')).toBe(DEMO_PATH);
-        expect(DEMO_PATH).toBe('demo/');
+    it('SITE-01: its first button plays the demo or opens it, and the page says what it downloads', () => {
+        const [play, link] = doc.querySelectorAll('.go .btn');
+        expect(words(play)).toBe('Play it now');
+        /* shown only by the script that can play it */
+        expect(play?.hasAttribute('hidden')).toBe(true);
+        expect(link?.getAttribute('href')).toBe(shell.DEMO_PATH);
+        expect(shell.DEMO_PATH).toBe('demo/');
+        expect(words(link?.querySelector('.mouse'))).toBe('Try the demo');
+        expect(words(link?.querySelector('.touch'))).toBe('Watch the demo');
+        expect(text).toContain(`about ${DEMO_MB} MB`);
+        expect(text).toContain(`uses about ${DEMO_MB} MB of data`);
     });
 
-    it('SITE-02: it names every feature that ships, and never macOS', () => {
-        const ids = [...TABS, ...FEATURES, ...TRUST].map(f => f.id);
-        expect(ids).toEqual([
-            'map',
-            'inventory',
-            'missions',
-            'reference',
-            'chat',
-            'guide',
-            'spoilers',
-            'screens',
-            'private',
-            'plugins',
-            'updates',
-            'platforms',
-        ]);
-        for (const words of [
-            /map that follows you/i,
-            /\bInventory\b/,
-            /\bMissions\b/,
-            /your own guide in a tab/i,
-            /\bRef\b/,
-            /own key/i,
-            /Spoilers/,
-            /phones and tablets/i,
-            /Private unless you ask/,
-            /plugin per game and console/i,
-            /Signed updates/,
-            /Windows and Linux/,
-        ])
-            expect(text).toMatch(words);
-        /* each tab's section and each card on the page, once */
-        expect(doc.querySelectorAll('section[data-tab]')).toHaveLength(TABS.length);
-        expect(doc.querySelectorAll('[data-feature]')).toHaveLength(FEATURES.length + TRUST.length);
-        expect(html).not.toMatch(/mac ?os|os x|apple silicon/i);
-        /* Chat sends the game's state to the AI the player picks: "nothing leaves" is never
-         * claimed without saying so */
+    it('SITE-02: names macOS only to say no and why, and never claims nothing leaves without naming Chat', () => {
+        const mac = [...doc.querySelectorAll('.works tr')].filter(r => /mac ?os/i.test(words(r)));
+        expect(mac.map(r => words(r.querySelector('.ans')))).toEqual(['No']);
+        expect(words(mac[0])).toMatch(/Apple stops one app from reading another/);
+        expect(words(mac[0])).toMatch(/A Mac can still be your second screen/);
+        expect(text.match(/mac ?os/gi)).toHaveLength(1);
+        const works = words(doc.getElementById('works'));
+        expect(works).toMatch(/Linux.*Yes.*Windows.*Testing/);
         const unqualified = text
             .split(/(?<=[.!?])\s+/)
-            .filter(s => /nothing\b[^.]*\bleaves|sends nothing/i.test(s) && !/\bChat\b/.test(s));
+            .filter(s => /nothing\b[^.]*\bleaves|sends nothing/i.test(s))
+            .filter(s => !/\bChat\b|leaves this page/.test(s));
         expect(unqualified).toEqual([]);
     });
 
-    it('SITE-03: it says how to get it on Windows and on Linux, and links the release, the install steps and the source', () => {
-        expect(hrefs).toEqual(expect.arrayContaining([RELEASES_URL, INSTALL_URL, REPO_URL]));
-        const get = doc.getElementById('get')?.textContent ?? '';
-        expect(get).toMatch(/Windows[\s\S]*Setup\.exe/);
-        expect(get).toMatch(/Linux[\s\S]*tar\.gz/);
+    it('SITE-03: it leads to the release, to the Linux steps and to the source', () => {
+        const get = [...doc.querySelectorAll('#install .dl a')].map(a => a.getAttribute('href'));
+        expect(get).toEqual([`${shell.DETAILS_PATH}#linux`, shell.RELEASES_URL]);
+        expect(parse(PAGES['the details']).querySelector('#linux code')).not.toBeNull();
+        expect(hrefs).toContain(shell.REPO_URL);
+        expect(hrefs).toContain(shell.DISCORD_URL);
     });
 
-    it('SITE-04: its policy is the first element of its head, its own origin only and no script; it has no script, and links leave only to the project', () => {
-        const head = doc.head.firstElementChild;
-        expect(head?.getAttribute('http-equiv')).toBe('Content-Security-Policy');
-        const csp = head?.getAttribute('content') ?? '';
-        expect(csp).toContain("default-src 'self'");
-        expect(csp).toContain("script-src 'none'");
-        expect(csp).not.toMatch(/https?:|\*/);
-        expect(doc.querySelectorAll('script')).toHaveLength(0);
-        expect(html).not.toMatch(/\son[a-z]+=/i);
-        /* what the page loads is its own */
-        for (const el of doc.querySelectorAll('[src], link[href]')) {
-            expect(el.getAttribute('src') ?? el.getAttribute('href')).not.toMatch(
-                /^(https?:)?\/\//,
-            );
+    it('SITE-22: reads whole with no script: every control that needs one is hidden in the page', () => {
+        for (const b of doc.querySelectorAll('button')) {
+            const inside = b.closest('[hidden], dialog, .pctl');
+            expect(inside, words(b) || b.getAttribute('aria-label') || '').not.toBeNull();
         }
-        /* where it links away: the project's own repository only */
-        for (const h of hrefs.filter(h => /^https?:/.test(h ?? ''))) {
-            expect(h?.startsWith(REPO_URL)).toBe(true);
-        }
-        /* and an outside link carries no referrer */
-        for (const a of doc.querySelectorAll('a[href^="http"]')) {
-            expect(a.getAttribute('rel')).toContain('noreferrer');
-        }
+        expect(read('tools/site/browser/site.css')).toMatch(
+            /\.touch,\s*\.only-wide,\s*\.pctl,[^{]*\{\s*display: none/,
+        );
+        /* the help's three tabs are all there, each under its name */
+        expect(
+            [...doc.querySelectorAll('.panels > div')].map(p => words(p.querySelector('.ptitle'))),
+        ).toEqual(['Fix a problem', 'Good to know', 'Does it work with…?']);
+        expect([...doc.querySelectorAll('.panels .off')]).toEqual([]);
     });
 
-    it('SITE-05: every picture is one the build takes from the demo, with a text alternative', () => {
-        const imgs = [...doc.querySelectorAll('img')].filter(i =>
-            i.getAttribute('src')?.startsWith('shots/'),
+    it('SITE-29: Quick answers names the app’s own labels, and each tab has its address', () => {
+        expect(
+            [...doc.querySelectorAll('.htabs button')].map(b => b.getAttribute('aria-controls')),
+        ).toEqual(['fix', 'know', 'works']);
+        const named = [...doc.querySelectorAll('#install li b, #help td b')].map(b => words(b));
+        expect(named).toEqual(
+            expect.arrayContaining([
+                'Connect a phone or tablet',
+                'Add a device',
+                'Supported games',
+                'Build',
+                'Keep the screen awake',
+            ]),
         );
-        expect(imgs.map(i => i.getAttribute('src')).sort()).toEqual(
-            SHOTS.map(s => `shots/${s.file}`).sort(),
-        );
-        for (const i of imgs) expect(i.getAttribute('alt')?.length).toBeGreaterThan(20);
-        for (const s of SHOTS) expect(s.alt).toMatch(/Freedoom/);
+        for (const n of named) expect(web, n).toContain(n);
+        expect(web).toContain('Add plugin');
+        expect(text).toContain('Add plugin');
     });
 
-    it("SITE-06: its sheet starts with the app's stock theme, every variable of it, as the app has it", () => {
-        const css = fs.readFileSync(
-            path.resolve(import.meta.dirname, '../packages/web/src/styles.css'),
-            'utf8',
-        );
-        const block = stockThemeBlock(css);
-        for (const [name, value] of stockTheme()) {
-            expect(block.replace(/\s+/g, ' ').toLowerCase()).toContain(`${name}: ${value}`);
+    it('SITE-07: the command that starts a plugin is the sdk’s own', () => {
+        expect(read('packages/sdk/README.md')).toContain(PLUGIN_COMMAND);
+        expect(words(doc.querySelector('.code pre'))).toBe(PLUGIN_COMMAND);
+    });
+});
+
+describe('every page of the site', () => {
+    it.each(Object.entries(PAGES))(
+        'SITE-04: %s has its policy first, runs and loads the site’s own files only, and sends no referrer',
+        (_, html) => {
+            const page = parse(html);
+            const head = page.head.firstElementChild;
+            expect(head?.getAttribute('http-equiv')).toBe('Content-Security-Policy');
+            const csp = head?.getAttribute('content') ?? '';
+            expect(csp).toBe(shell.SITE_CSP);
+            expect(csp).toMatch(/^default-src 'none'/);
+            expect(csp).not.toMatch(/https?:|\*|unsafe/);
+            for (const s of page.querySelectorAll('script')) {
+                expect(s.textContent).toBe('');
+                expect(s.getAttribute('src')).toMatch(/^[a-z]+\.js$/);
+            }
+            /* neither would the policy allow */
+            expect(page.querySelectorAll('style, [style]')).toHaveLength(0);
+            expect(html).not.toMatch(/\son[a-z]+=/i);
+            for (const el of page.querySelectorAll('[src], [poster], link[href]'))
+                for (const name of ['src', 'poster'])
+                    expect(el.getAttribute(name) ?? '').not.toMatch(/^(https?:)?\/\//);
+            for (const a of page.querySelectorAll('a[href^="http"]'))
+                expect(a.getAttribute('rel')).toContain('noreferrer');
+        },
+    );
+
+    it.each(Object.entries(PAGES))('SITE-30: %s keeps the house style', (_, html) => {
+        const page = parse(html);
+        const all = words(page.body);
+        expect(all).not.toMatch(/promise/i);
+        expect(all).not.toMatch(/last updated|updated on/i);
+        /* a game's own name may end as it likes */
+        for (const h of page.querySelectorAll('h1:not(#game-title), h2, h3'))
+            expect(words(h)).not.toMatch(/\.$/);
+        expect(page.querySelectorAll('h1')).toHaveLength(1);
+        expect(all).not.toMatch(/undefined|\[object|NaN/);
+    });
+
+    it('SITE-06: the font is served by the site, with its licence, and the sheet asks nobody else', () => {
+        const css = read('tools/site/browser/site.css');
+        const urls = [...css.matchAll(/url\(([^)]+)\)/g)].map(m => m[1]);
+        expect(urls.length).toBeGreaterThan(2);
+        for (const u of urls) expect(fs.existsSync(path.join(ROOT, 'tools/site', u)), u).toBe(true);
+        expect(read('tools/site/fonts/OFL.txt')).toMatch(/SIL OPEN FONT LICENSE/i);
+    });
+
+    it('SITE-23: under another name, no page keeps the old one but in addresses, commands and files', () => {
+        expect(shell.NAME).toBe(PRODUCT_NAME);
+        const script = `
+            const { renderSitePage } = await import('./tools/site/page.mjs');
+            const { renderDetailsPage } = await import('./tools/site/sections.mjs');
+            const { renderSohPage } = await import('./tools/site/soh.mjs');
+            const { renderWarningPage } = await import('./tools/site/warning.mjs');
+            const { renderGamePage } = await import('./tools/site/game-page.mjs');
+            const { siteGames } = await import('./tools/site/games.mjs');
+            const { readSupport } = await import('./tools/site/support.mjs');
+            const support = readSupport();
+            const app = { readsEmulators: true };
+            console.log(JSON.stringify([
+                renderSitePage(support, app), renderDetailsPage(support, app), renderSohPage(support),
+                renderWarningPage(), renderGamePage(siteGames(support, app).entries[0]),
+            ]));`;
+        const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
+            cwd: ROOT,
+            encoding: 'utf8',
+            env: { PATH: process.env.PATH, GAMESLATE_SITE_NAME: 'Othername' },
+            maxBuffer: 64 * 1024 * 1024,
+        });
+        const pages: string[] = JSON.parse(out);
+        expect(pages).toHaveLength(5);
+        for (const html of pages) {
+            const page = parse(html);
+            expect(page.title).toMatch(/Othername/);
+            for (const code of page.querySelectorAll('code, pre')) code.remove();
+            const shown = [
+                words(page.body),
+                page.title,
+                ...[...page.querySelectorAll('[alt], [aria-label], [content]')].map(e =>
+                    ['alt', 'aria-label', 'content'].map(n => e.getAttribute(n) ?? '').join(' '),
+                ),
+            ].join(' ');
+            expect(shown.match(/.{30}GameSlate.{20}/g) ?? []).toEqual([]);
         }
-        expect(() => stockThemeBlock('body { color: red }')).toThrow(/no :root block/);
-        /* and the app's fonts, from the site itself */
-        expect([...doc.querySelectorAll('link')].map(l => l.getAttribute('href'))).toContain(
-            'fonts/fonts.css',
+    });
+});
+
+describe('the page about the warning', () => {
+    const page = parse(PAGES['the warning page']);
+
+    it('SITE-27: names what to press as the app’s own page for a new device does', () => {
+        const app = words(
+            parse(
+                landingPage({
+                    authorityName: `${PRODUCT_NAME} on gaming-pc`,
+                    host: 'gaming-pc.local:4311',
+                    hostname: 'gaming-pc.local',
+                    namedHost: null,
+                }),
+            ).body,
         );
+        const bold = [...page.querySelectorAll('ol strong')].map(b => words(b));
+        expect(bold.length).toBeGreaterThan(12);
+        for (const b of bold)
+            expect(app.toLowerCase(), b).toContain(b.toLowerCase().replace(/’/g, "'"));
+        /* iPhone asks twice, and ends with Done */
+        expect(PRESS.apple.join(' ').match(/<strong>Install<\/strong>/g)).toHaveLength(2);
+        expect(app).toMatch(/Tap Install, enter your passcode, tap Install again, then Done/);
+    });
+
+    it('SITE-27: says what comes next, why, when to stop and how to undo it', () => {
+        const all = words(page.body);
+        expect(all).toMatch(/this device isn’t paired yet/);
+        expect(all).toMatch(/press Add a device/);
+        for (const h of ['Why does it happen?', 'When should I stop?', 'Can I undo it?'])
+            expect([...page.querySelectorAll('h2')].map(x => words(x))).toContain(h);
+        expect(
+            parse(PAGES['the front page']).querySelector('#fix a[href="warning.html"]'),
+        ).not.toBeNull();
+    });
+});
+
+describe('whether it may be published', () => {
+    const fine = { release: 'v2.5.0', version: '2.5.0', readsEmulators: true };
+
+    it('SITE-28: only with the release’s own support data, and once Windows reads PlayStation games', () => {
+        expect(notReady(fine)).toEqual([]);
+        expect(notReady({ ...fine, release: 'main' })).toHaveLength(1);
+        expect(notReady({ ...fine, release: 'v2.4.2' })[0]).toMatch(
+            /support-refresh\.mjs v2\.5\.0/,
+        );
+        expect(notReady({ ...fine, readsEmulators: false })[0]).toMatch(/PlayStation/);
+    });
+
+    it('SITE-28: the Pages workflow asks before it builds what main publishes', () => {
+        const pages = read('.github/workflows/pages.yml');
+        const asks = pages.indexOf('node tools/site/ready.mjs');
+        expect(asks).toBeGreaterThan(0);
+        expect(asks).toBeLessThan(pages.indexOf('run: yarn build:demo'));
+        expect(pages.slice(0, asks)).toMatch(/if: github\.ref == 'refs\/heads\/main'\s+run: $/);
+    });
+
+    it('SITE-11, SITE-28: the answer is the app’s own, and a decision that lost it stops the build', async () => {
+        expect(await readsEmulatorsOnWindows()).toBe(emulatorReadersAsk());
+        await expect(
+            readsEmulatorsOnWindows(path.join(ROOT, 'packages/daemon/src/brand.ts')),
+        ).rejects.toThrow(/no emulatorReadersAsk/);
     });
 });

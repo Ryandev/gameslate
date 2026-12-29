@@ -8,6 +8,7 @@ import {
 } from '../packages/daemon/src/attach/windows-programs.js';
 import { readSupport } from '../tools/site/support.mjs';
 import { renderSitePage } from '../tools/site/page.mjs';
+import { renderDetailsPage } from '../tools/site/sections.mjs';
 
 /* The first Windows game on the core's list (docs/specs/windows-games.md, WINGAME-22, 23): the
  * pages that tell a player what Windows reads must change in the same change. */
@@ -15,10 +16,14 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const read = (file: string) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 
 const PAGES = {
-    'the site front page': () => renderSitePage(readSupport()),
+    'the site front page': () => renderSitePage(readSupport(), { readsEmulators: true }),
+    "the site's details": () => renderDetailsPage(readSupport(), { readsEmulators: true }),
     'the README': () => read('README.md'),
     "the Windows tester's README": () => read('deploy/windows/README-tester.md'),
 };
+
+/* the site's front page says what Windows reads in a line, and leaves the rest to its details */
+const FULL = Object.entries(PAGES).filter(([name]) => name !== 'the site front page');
 
 /* One sentence at a time. Stale once a game is listed: a sentence that says PC ports are read on
  * Linux only without being about "the other PC ports" (a game on the list is read on Windows too),
@@ -80,7 +85,7 @@ describe('WINGAME-22: the first list entry comes with the words that say Windows
 
     it('WINGAME-22: the real pages are ready for an entry, and still say which ports Linux alone reads', () => {
         expect(stalePages([madeUp])).toEqual([]);
-        for (const page of Object.values(PAGES))
+        for (const [, page] of FULL)
             expect(page().replace(/\s+/g, ' ')).toMatch(
                 /the other PC ports are read on Linux only/,
             );
@@ -88,7 +93,7 @@ describe('WINGAME-22: the first list entry comes with the words that say Windows
 });
 
 describe('WINGAME-22: what the pages say of the PC games on Windows is true', () => {
-    it.each(Object.entries(PAGES))(
+    it.each(FULL)(
         'WINGAME-22: %s says enemies have health bars there, and that mods are not checked',
         (_, page) => {
             const text = page().replace(/\s+/g, ' ');
