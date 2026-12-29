@@ -115,14 +115,7 @@ const bareEntry = () => ({
     hidden: false,
 });
 const picture = (kind: string) => path.join(home(), `.local/share/gameslate/web/steam/${kind}.png`);
-const entry = () => ({
-    ...bareEntry(),
-    icon: picture('icon'),
-    poster: picture('poster'),
-    banner: picture('banner'),
-    background: picture('background'),
-    logo: picture('logo'),
-});
+const entry = () => ({ ...bareEntry(), icon: picture('icon') });
 /* as the installs before this one wrote it */
 const oldEntry = () => ({
     name: 'Reset GameSlate pairing',
@@ -141,7 +134,7 @@ const writeOld = () => {
 const read = (file: string): unknown => parse(fs.readFileSync(file, 'utf8'));
 
 describe("ChimeraOS's entry", () => {
-    it('STEAMENTRY-01, 18: `shortcut add` writes the entry with its five pictures, named by the product, and marks the old one deleted', () => {
+    it('STEAMENTRY-01, 23: `shortcut add` writes the entry with its icon and no other picture, named by the product, and marks the old one deleted', () => {
         writeOld();
         const added = run(['shortcut', 'add']);
         expect(added.stderr).toBe('');
@@ -159,7 +152,7 @@ describe("ChimeraOS's entry", () => {
         expect(fs.readdirSync(shortcuts())).toEqual(['chimera.gameslate-app.yaml']);
     });
 
-    it('STEAMENTRY-01, 18: `shortcut remove` marks both deleted, naming no picture, and leaves every other file alone', () => {
+    it('STEAMENTRY-01, 23: `shortcut remove` marks both deleted, naming no picture, and leaves every other file alone', () => {
         writeOld();
         const other = path.join(shortcuts(), 'chimera.native.yaml');
         fs.writeFileSync(other, '- name: a game\n');

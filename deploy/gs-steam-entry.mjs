@@ -5,11 +5,16 @@
  * player added, so: it is changed only while Steam is closed (Steam writes it whole when it
  * closes), copied first, spliced rather than rewritten, checked, and moved into place in one step.
  * A file this can't read to its last byte is left alone.
- * Its pictures (STEAMENTRY-23) are links in Steam's `grid` folder beside that file, which Steam reads
- * by name: a link of ours is known by where it leads, and nothing else there is touched.
- *   gs-steam-entry.mjs check|add|remove|unpicture <command> <name> <pictures' folder>
+ * Its pictures (STEAMENTRY-23) are copies in Steam's `grid` folder beside that file, which Steam reads
+ * by name. A record of ours holds the sha256 of each one written, so a picture the player put there
+ * is never replaced or removed.
+ *   gs-steam-entry.mjs <verb> <command> <name> <pictures' folder> <record of the pictures>
+ *     check|add|remove          the entry in Steam's list, and its pictures
+ *     picture|picture-chimera   only the pictures: of the entry in the list, or of ChimeraOS's to come
+ *     unpicture                 only the pictures, taken out
  * Exit 0: done (check: it can be added); 1: refused, the reason said; 3 (check): nothing to offer.
  */
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -47,17 +52,20 @@ export function scanShortcuts(buf) {
         at = end + 1;
         return value;
     };
-    /* skips a map's fields, handing each string field to `onText` */
-    const skipMap = onText => {
+    /* skips a map's fields, handing each string and 32-bit number to `onField` */
+    const skipMap = onField => {
         for (;;) {
             const type = byte();
             if (type === MAP_END) return;
             const key = text();
             const size = FIXED_BYTES.get(type);
             if (type === MAP) skipMap(() => undefined);
-            else if (type === STRING) onText(key, text());
-            else if (size !== undefined) at += size; /* past the end, the next byte() says so */
-            else throw unreadable(`a value of an unknown kind, ${type}`);
+            else if (type === STRING) onField(key, text());
+            else if (size !== undefined) {
+                /* past the end, the next byte() says so */
+                if (type === INT32 && at + size <= buf.length) onField(key, buf.readUInt32LE(at));
+                at += size;
+            } else throw unreadable(`a value of an unknown kind, ${type}`);
         }
     };
     if (byte() !== MAP || text().toLowerCase() !== 'shortcuts')
@@ -71,10 +79,12 @@ export function scanShortcuts(buf) {
         const key = text();
         const from = at;
         let exe = '';
+        let appid = null;
         skipMap((name, value) => {
-            if (name.toLowerCase() === 'exe') exe = value;
+            if (name.toLowerCase() === 'exe') exe = String(value);
+            if (name.toLowerCase() === 'appid' && typeof value === 'number') appid = value;
         });
-        entries.push({ key, exe, body: buf.subarray(from, at) });
+        entries.push({ key, exe, appid, body: buf.subarray(from, at) });
     }
     if (byte() !== MAP_END || at !== buf.length) throw unreadable('it goes on past its end');
     return { head: buf.subarray(0, head), entries };
@@ -92,10 +102,9 @@ const int = (key, value) => {
 /* Steam's own way to number a non-Steam game: its Exe as written, quotes and all, and its name */
 const steamId = (exe, name) => (zlib.crc32(exe + name) | 0x80000000) >>> 0;
 
-/** The names Steam looks for an entry's pictures by, as ChimeraOS's shortcuts.py works them out; the
- * long one is the old Big Picture's. */
-export function gridNames(command, name) {
-    const id = steamId(`"${command}"`, name);
+/** The names Steam looks for the pictures of the entry numbered `id` by, as ChimeraOS's shortcuts.py
+ * has them; the long one is the old Big Picture's. */
+function gridNames(id) {
     const bigPicture = (BigInt(id) << 32n) | 0x02000000n;
     return [
         [`${bigPicture}.png`, 'banner'],
@@ -279,48 +288,129 @@ export function changeFile(link, change, { command, assertSteamClosed }) {
 
 const gridOf = listFile => path.join(path.dirname(listFile), 'grid');
 
-/** Takes our pictures out of a `grid` folder: the links that lead into `art`, whatever their names
- * (the entry may have had another name); a picture the player chose is a file, or leads elsewhere. */
-export function unlinkPictures(grid, art) {
-    if (!fs.existsSync(grid)) return;
-    for (const name of fs.readdirSync(grid)) {
-        const file = path.join(grid, name);
-        const ours =
-            fs.lstatSync(file).isSymbolicLink() && path.dirname(fs.readlinkSync(file)) === art;
-        if (ours) fs.unlinkSync(file);
+const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+/* Steam keeps other things there under the same names: `<id>.json` is where a logo was moved to */
+const PICTURE = /\.(png|jpe?g|webp|gif|tga|bmp)$/i;
+const stem = file => path.parse(file).name;
+
+const isRecord = value =>
+    typeof value === 'object' &&
+    value !== null &&
+    Object.values(value).every(
+        files =>
+            typeof files === 'object' &&
+            files !== null &&
+            Object.values(files).every(Array.isArray),
+    );
+
+/* what was written where: { grid folder: { file: [sha256, …] } } */
+function readRecord(file) {
+    const bytes = readOrNull(file);
+    if (bytes === null) return {};
+    let record = null;
+    try {
+        record = JSON.parse(bytes.toString('utf8'));
+    } catch {
+        /* Recovered: text that isn't JSON is refused below, as any other damage is */
     }
+    if (!isRecord(record)) throw new Error(`${file}, the record of them, is damaged`);
+    return record;
 }
 
-/** Puts our pictures in a `grid` folder, but where the player has one of their own there. */
-export function linkPictures(grid, { command, name, art }) {
-    unlinkPictures(grid, art);
-    fs.mkdirSync(grid, { recursive: true });
-    const taken = new Set(fs.readdirSync(grid).map(file => path.parse(file).name));
-    for (const [file, kind] of gridNames(command, name)) {
-        if (!taken.has(path.parse(file).name))
-            fs.symlinkSync(path.join(art, `${kind}.png`), path.join(grid, file));
+/* the record with `files` for this folder, written only when that changes it */
+function saveRecord(file, record, grid, files) {
+    const { [grid]: before, ...others } = record;
+    if (JSON.stringify(before ?? {}) === JSON.stringify(files)) return;
+    const after = Object.keys(files).length > 0 ? { ...others, [grid]: files } : others;
+    writeWhole(file, Buffer.from(`${JSON.stringify(after, null, 2)}\n`), 0o600);
+}
+
+/* a file whose bytes are still those we wrote, or a link an earlier version made into `art` */
+function isOurPicture(file, written, art) {
+    const stat = fs.lstatSync(file);
+    if (stat.isSymbolicLink()) return path.dirname(fs.readlinkSync(file)) === art;
+    return (
+        stat.isFile() && written !== undefined && written.includes(sha256(fs.readFileSync(file)))
+    );
+}
+
+/**
+ * Makes our pictures in one `grid` folder exactly `wanted` (file name → bytes): new ones written,
+ * ours that aren't wanted taken out, and any the player put there left, ours under that name with it.
+ */
+function setPictures(grid, wanted, { art, recordFile }) {
+    const record = readRecord(recordFile);
+    const written = record[grid] ?? {};
+    const there = fs.existsSync(grid) ? fs.readdirSync(grid) : [];
+    const ours = there.filter(name => isOurPicture(path.join(grid, name), written[name], art));
+    const theirs = there.filter(name => !ours.includes(name) && PICTURE.test(name)).map(stem);
+    const due = [...wanted].filter(([name]) => !theirs.includes(stem(name)));
+    const noted = due.map(([name, bytes]) => [
+        name,
+        [...new Set([...(written[name] ?? []), sha256(bytes)])],
+    ]);
+    /* noted first, beside what was there: a run cut short leaves no picture taken for the player's */
+    saveRecord(recordFile, record, grid, { ...written, ...Object.fromEntries(noted) });
+    if (due.length > 0) fs.mkdirSync(grid, { recursive: true });
+    /* moved into place, so a link of ours is replaced and never written through */
+    for (const [name, bytes] of due) writeWhole(path.join(grid, name), bytes, 0o644);
+    for (const name of ours)
+        if (!due.some(([kept]) => kept === name)) fs.unlinkSync(path.join(grid, name));
+    saveRecord(recordFile, readRecord(recordFile), grid, Object.fromEntries(noted));
+}
+
+/* the numbers Steam's list has for our entry: they stay when its name changes */
+function numbersInList(listFile, command) {
+    const { entries } = scanShortcuts(readOrNull(realFile(listFile)) ?? EMPTY);
+    return entries.filter(isOurs(command)).map(({ appid }) => {
+        if (!appid) throw new Error("Steam's list has no number for the entry");
+        return appid;
+    });
+}
+
+/* Every account's pictures. They are an extra: one that can't be done is said, and neither stops
+ * another account's nor fails the run. Steam only reads them, so it may be open. */
+function pictureAll(files, numbersOf, { name, art, recordFile, say }) {
+    for (const file of files) {
+        try {
+            const wanted = numbersOf(file).flatMap(id =>
+                gridNames(id).map(([to, kind]) => [
+                    to,
+                    fs.readFileSync(path.join(art, `${kind}.png`)),
+                ]),
+            );
+            setPictures(gridOf(file), new Map(wanted), { art, recordFile });
+        } catch (e) {
+            /* Recovered: the entry works without its pictures; the reason is said */
+            const account = path.basename(path.dirname(path.dirname(file)));
+            say(
+                `${name}'s pictures were left as they are for the Steam account ${account}: ${e instanceof Error ? e.message : String(e)}`,
+            );
+        }
     }
 }
 
 const NOTHING_TO_OFFER = 3;
-
-/* every account's pictures, after its list: Steam only reads them, so they need no closed Steam */
-function picture(verb, files, entry) {
-    for (const file of files) {
-        if (verb === 'add') linkPictures(gridOf(file), entry);
-        else unlinkPictures(gridOf(file), entry.art);
-    }
-}
+const VERBS = ['check', 'add', 'remove', 'picture', 'picture-chimera', 'unpicture'];
 
 /** The command: says what it did through `say`, and returns the exit status. */
-export function run([verb, command, name, art], { home, procRoot, uid, say }) {
-    if (!['check', 'add', 'remove', 'unpicture'].includes(verb) || !command || !name || !art)
+export function run([verb, command, name, art, recordFile], { home, procRoot, uid, say }) {
+    if (!VERBS.includes(verb) || !command || !name || !art || !recordFile)
         throw new Error(
-            "usage: gs-steam-entry.mjs check|add|remove|unpicture <command> <name> <pictures' folder>",
+            `usage: gs-steam-entry.mjs ${VERBS.join('|')} <command> <name> <pictures' folder> <record of the pictures>`,
         );
     const files = shortcutFiles(home);
-    if (verb === 'unpicture') {
-        for (const file of files) unlinkPictures(gridOf(file), art);
+    const picture = numbersOf => pictureAll(files, numbersOf, { name, art, recordFile, say });
+    const numbers = {
+        add: file => numbersInList(file, command),
+        remove: () => [],
+        picture: file => numbersInList(file, command),
+        /* ChimeraOS adds the entry at Steam's next start, under the number it works out itself */
+        'picture-chimera': () => [steamId(`"${command}"`, name)],
+        unpicture: () => [],
+    };
+    if (verb.includes('picture')) {
+        picture(numbers[verb]);
         return 0;
     }
     if (files.length === 0) {
@@ -339,7 +429,7 @@ export function run([verb, command, name, art], { home, procRoot, uid, say }) {
     const due = files.filter(file => change(readOrNull(realFile(file)) ?? EMPTY) !== null);
     if (due.length === 0) {
         if (verb === 'check') return NOTHING_TO_OFFER;
-        picture(verb, files, entry);
+        picture(numbers[verb]);
         say(verb === 'add' ? `${name} is in Steam already.` : `${name} isn't in Steam.`);
         return 0;
     }
@@ -352,7 +442,7 @@ export function run([verb, command, name, art], { home, procRoot, uid, say }) {
     assertSteamClosed();
     if (verb === 'check') return 0;
     for (const file of due) changeFile(file, change, { command, assertSteamClosed });
-    picture(verb, files, entry);
+    picture(numbers[verb]);
     say(
         verb === 'add'
             ? `Added ${name} to Steam: it shows when Steam next opens.`

@@ -187,11 +187,27 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   test fails when a design changes and they aren't made again. The pictures say "mabel" while the
   entry's title is still the product name of `gs-steam-entry`, which changes with the rename. They are in the
   web app's folder (`web/steam`), which every bundle, install and deploy already brings before the
-  entry is added. **On ChimeraOS** the shortcut file names all five and ChimeraOS links them into
-  Steam at its next start. **Elsewhere** the list's entry has the icon, and the other four are links
-  in each account's `config/grid`, under the names ChimeraOS's code works out; an entry added before
-  it had pictures gets those links, but no icon. A picture the player chose there is kept and
-  used. `shortcut remove` takes out only the links that lead to these pictures, on ChimeraOS too.
+  entry is added. The entry itself names the icon; the
+  other four are **copied** into each account's `config/grid`, where Steam looks for them by the
+  entry's number. Copied, not linked, so nothing Steam writes there reaches the app's own folder
+  (decided by the lead, 2026-12-29); the links an earlier build left are replaced.
+  - **The player's own pictures stay.** `steam-pictures.json` in the app's data folder keeps the
+    sha256 of what was written, per account. Only a file whose bytes still match is replaced or
+    removed; with any other picture there under that name, of any kind, ours isn't put in. Steam's
+    `.json` beside them (where a logo was moved to) is no picture.
+  - **The number is the one in Steam's list**, never worked out again, so the pictures still match
+    after the entry or the product is renamed. ChimeraOS adds the entry only at Steam's next start,
+    so there it is the number ChimeraOS will give it (its command and name).
+  - **ChimeraOS's shortcut file names only the icon.** For the other four its code deletes the
+    player's own picture and links ours at every start. The icon has a milder form of that: no file
+    is deleted, but ChimeraOS sets the entry's icon back to ours at every start, over one the player
+    chose in Steam.
+  - **An update refreshes them** wherever the entry is, and so does `shortcut add`; one of ours
+    the player deleted comes back then. An entry added before it had pictures gets the four, but no
+    icon outside ChimeraOS. An account that first signs in later gets them at the next update.
+  - **They never stop anything:** a failure is said, the other accounts go on, and the add, the
+    update or `shortcut remove` (which takes out only ours) still ends well.
+
   Held by: `tests/steam-art.test.ts` and both script tests. Not seen yet: the pictures in a real
   Steam. _(the maintainer, 2026-12-29: "no icon for gameslate though")_
 - **STEAMENTRY-08** **A PC with no browser for it.** SteamOS's game mode has no browser, and the
