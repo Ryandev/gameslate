@@ -42,6 +42,12 @@ export function discPatterns(patterns: readonly string[]): string[] {
         return takesAnyType(p) || isDiscFile(p) ? [p] : [];
     });
 }
+
+/** Whether the search looks for this game's disc at all: some folder it declares holds a disc's
+ * file type (a game read from a cartridge's ROM has none). */
+export const hasDiscToFind = (game: Pick<Game, 'inputs'>): boolean =>
+    game.inputs.some(input => discPatterns(declaredFiles(input)).length > 0);
+
 /* a .cue is a few lines; the PS1 parser reads no more (psx-process.ts) */
 const MAX_CUE_BYTES = 65536;
 /* the most folders named where a disc goes */

@@ -51,9 +51,9 @@ waits for your yes. A plugin that later wants more asks again.
 - Held by: [FILES-09 and FILES-10](docs/specs/plugin-files.md): the PC refuses to start a build
   until you have said yes, not just the page.
 - Reading a game's memory has its own yes per plugin and game (the plan is in
-  [SETTINGS-107 to 118](docs/specs/settings.md)). It is only partly built: on Linux the launch
-  wrapper opens the game before GameSlate can ask, and the PC then drops what it read, and the
-  emulator readers don't ask yet (SETTINGS-120).
+  [SETTINGS-107 to 120](docs/specs/settings.md)). On Windows no game or emulator is opened for
+  reading before your yes. On Linux it is only partly built: the launch wrapper opens the game
+  before GameSlate can ask, and the PC then drops what it read.
 
 ### 3. Plugins are boxed in
 

@@ -88,8 +88,7 @@ describe('WINGAME-05: the PC-game reader the daemon starts', () => {
         const { loop, onUnread } = start();
         const attach = loop?.[0] as ProgramAttach;
         const unread = vi.spyOn(attach, 'unread');
-        const told = onUnread.mock.calls[0]?.[0] as (gameId: string) => void;
-        told('g');
+        for (const [told] of onUnread.mock.calls as [(gameId: string) => void][]) told('g');
         expect(unread).toHaveBeenCalledWith('g');
     });
 

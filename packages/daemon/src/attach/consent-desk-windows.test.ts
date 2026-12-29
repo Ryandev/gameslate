@@ -514,3 +514,58 @@ describe('WINGAME-11, GAMEDIR-12: a PC game’s folder is not looked up through 
         expect(r.exeLooked).toEqual([]);
     });
 });
+
+describe('SETTINGS-120: an emulator the daemon found, as the desk is asked about it', () => {
+    const EMU_RUN = {
+        startTime: '133000000000000001',
+        path: '/home/user/Emulators/retroarch.exe',
+        via: 'emulator-memory' as const,
+    };
+    const emulator = {
+        gameId: 'g',
+        program: 'retroarch.exe',
+        pid: 40,
+        buildId: 'n64rom',
+        run: EMU_RUN,
+    };
+    const emuRun = { ...EMU_RUN, gameId: 'g', pid: 40, buildId: 'n64rom' };
+
+    it('SETTINGS-120: its Allow reads exactly that run, and offers no folder of the emulator for maps', () => {
+        const r = rig();
+        r.desk.fromEmulator(emulator);
+        const prompt = firstPrompt(r.desk);
+        expect(prompt.file).toContain('retroarch.exe');
+        expect(prompt.warnings).toEqual([{ kind: 'outside-game-folders' }]);
+        expect(r.desk.mayReadRun(emuRun)).toBe(false);
+        r.desk.answer(prompt.promptId, 'allow');
+        expect(r.desk.mayReadRun(emuRun)).toBe(true);
+        expect(r.desk.mayReadRun({ ...emuRun, startTime: '2' })).toBe(false);
+        expect(r.folders).toEqual([]);
+        expect(r.exeLooked).toEqual([]);
+        /* no wrapper's state rides on it */
+        expect(r.desk.mayRead('g', null)).toBe(false);
+    });
+
+    it('SETTINGS-120, SETTINGS-110: a screen that may not change settings is not told the emulator’s file', () => {
+        const r = rig();
+        r.desk.fromEmulator(emulator);
+        expect(r.desk.stateFor({ canChange: false }).prompts[0]?.file).toBeNull();
+    });
+
+    it('SETTINGS-120: a PC game already asked about under the same game id keeps its question', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        const { promptId } = firstPrompt(r.desk);
+        r.desk.fromEmulator(emulator);
+        expect(firstPrompt(r.desk).promptId).toBe(promptId);
+        expect(r.desk.mayReadRun(emuRun)).toBe(false);
+    });
+
+    it('SETTINGS-120, WINGAME-10: an Allow for the PC game is not one for the emulator’s image', () => {
+        const r = rig();
+        r.desk.fromProgram(program());
+        r.desk.answer(firstPrompt(r.desk).promptId, 'allow');
+        expect(r.desk.standing('g', 'pcbuild').kind).toBe('read');
+        expect(r.desk.standing('g', 'n64rom').kind).toBe('ask');
+    });
+});

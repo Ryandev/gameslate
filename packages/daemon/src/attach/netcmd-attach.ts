@@ -18,6 +18,8 @@ import type { ImageHashes } from '../pack/image-hashes.js';
 import { exposedPortWarning, portExposure, type PortExposure } from './netcmd-exposure.js';
 import type { FoundVersion } from '../unsupported-version.js';
 import { matchConsole, type PluginMatch } from './process-match.js';
+import type { RunIdentity } from './consent-view.js';
+import { EmulatorQuestion, type EmulatorDesk } from './emulator-question.js';
 import type { ReadingNow } from './reading-now.js';
 import { waitsToRestart } from './restart-wait.js';
 import type { GameSlateDaemon } from '../server.js';
@@ -26,7 +28,8 @@ import { guard } from '@gameslate/sdk';
 /*
  * The daemon's own reader for a game in RetroArch, through its network commands on this machine
  * (docs/specs/netcmd.md): no launch wrapper and no /proc, so it works on Windows too. On only
- * when the player names the disc RetroArch runs (NETCMD-11).
+ * when the player names the disc RetroArch runs (NETCMD-11). Until the player has allowed the
+ * disc's build, RetroArch is asked its version and nothing else (SETTINGS-120).
  */
 
 /** The gap between one sample's end and the next's start: the launch wrapper's rate
@@ -36,6 +39,9 @@ export const NETCMD_POLL_MS = 200;
 export const LOOK_INTERVAL_MS = 1200;
 /* samples in a row that may fail before the game is taken as stopped (NETCMD-14) */
 const FAILED_SAMPLES = 3;
+/* looks in a row with no answer before RetroArch is taken as closed, and its question withdrawn */
+const UNANSWERED_LOOKS = 3;
+const PROGRAM = 'RetroArch';
 
 /** What the daemon is told to read: the disc and RetroArch's command port. */
 export interface NetcmdSettings {
@@ -78,13 +84,13 @@ type Daemon = Pick<
     | 'hasUnintroducedWrapper'
     | 'reportUnsupported'
     | 'ingestGameState'
-    | 'readerMayRead'
     | 'ingestGameStopped'
 > & { readingNow: Pick<ReadingNow, 'begin' | 'end'> };
 
 interface Streaming {
     plugin: PinnedSource;
     session: NetcmdSession;
+    run: RunIdentity;
     failures: number;
 }
 
@@ -97,9 +103,17 @@ export class NetcmdAttach {
     private noticeFound = false;
     private lastLogged: string | null = null;
     private readonly open: OpenTry;
+    /* the blocked games' sources: their disc is known, and RetroArch is asked for none of it */
+    private blocked: readonly PinnedSource[] = [];
+    private readonly question: EmulatorQuestion;
+    /* which RetroArch this is: no process is known, so each one that comes back after it stopped
+     * answering is another run, asked about again after a Not now (SETTINGS-108) */
+    private runNumber = 1;
+    private unanswered = 0;
 
     constructor(
         private readonly daemon: Daemon,
+        private readonly desk: EmulatorDesk,
         private plugins: readonly PinnedSource[],
         private readonly host: {
             settings: NetcmdSettings;
@@ -114,11 +128,13 @@ export class NetcmdAttach {
         },
     ) {
         this.open = host.open ?? openTryOn(host.settings.port);
+        this.question = new EmulatorQuestion(desk);
     }
 
     /** The sources it may read with (the cog's switches); stops one switched off. */
-    setPlugins(plugins: readonly PinnedSource[]): void {
+    setPlugins(plugins: readonly PinnedSource[], blocked: readonly PinnedSource[] = []): void {
         this.plugins = plugins;
+        this.blocked = blocked;
         if (this.streaming && !plugins.includes(this.streaming.plugin)) this.stop('stopped');
     }
 
@@ -126,13 +142,18 @@ export class NetcmdAttach {
      * screens aren't told this one stopped. Called before the wrapper's first message. */
     wrapperConnected(): void {
         this.stop('handed-over');
+        this.question.handedOver();
+    }
+
+    /** The desk took the answer away for `gameId` (Forget, Never, Block, a pause): reading stops
+     * now, and a sample still under way is dropped (SETTINGS-121). */
+    unread(gameId: string): void {
+        if (this.streaming?.plugin.gameId === gameId) this.stop('unread');
     }
 
     /** One step: a sample while a game streams, else a look for one. Run one at a time. */
     async tick(): Promise<void> {
-        if (this.daemon.hasIpcBridge() || this.daemon.hasUnintroducedWrapper()) {
-            return this.stop('handed-over');
-        }
+        if (this.wrapperThere()) return this.wrapperConnected();
         if (this.streaming) return this.sample(this.streaming);
         if (this.now() - this.lookedAt < LOOK_INTERVAL_MS) return;
         this.lookedAt = this.now();
@@ -141,7 +162,12 @@ export class NetcmdAttach {
 
     close(): void {
         this.stop('stopped');
+        this.question.ended();
         this.say(null);
+    }
+
+    private wrapperThere(): boolean {
+        return this.daemon.hasIpcBridge() || this.daemon.hasUnintroducedWrapper();
     }
 
     private now(): number {
@@ -152,12 +178,13 @@ export class NetcmdAttach {
     private async look(): Promise<void> {
         const match = matchConsole(
             { args: [this.host.settings.disc] },
-            this.plugins,
+            [...this.plugins, ...this.blocked],
             this.host.platforms ?? PLATFORMS,
             this.host.hashes,
         );
         const image = match?.console;
         if (!match?.plugin || !image) {
+            this.question.ended();
             this.recordUnread(match);
             return this.sayUnmatched(match, await this.retroArchAnswers(match));
         }
@@ -169,28 +196,29 @@ export class NetcmdAttach {
         }
         const plugin = match.plugin;
         if (waitsToRestart(plugin)) return;
+        const { gameId } = plugin;
+        const { buildId } = image;
+        if (this.blocked.includes(plugin) || !this.question.mayLook(gameId, buildId))
+            return this.askAbout(gameId, buildId);
         let memory: Awaited<ReturnType<NonNullable<typeof image.attachOverNetcmd>>>;
         try {
             memory = await image.attachOverNetcmd(this.open);
         } catch (e) {
-            /* Recovered: RetroArch not running, or its port off: expected, and said nowhere */
-            if (e instanceof NetcmdUnansweredError) return this.say(null);
-            /* the console's RAM not found is its own branch; anything else, reading failed */
-            this.record(
-                e instanceof NetcmdNoRamError ? 'memory-not-found' : 'attach-failed',
-                image.platform.id,
-            );
-            return this.say(`${plugin.gameId}: ${messageOf(e)}`);
+            /* Recovered: said on the screens, or expected (RetroArch not running) */
+            return this.attachFailed(e, gameId, image.platform.id);
         }
         /* RetroArch on its BIOS screen, or running another game */
         if (!memory) return this.say(null);
-        if (this.notReadable(plugin.gameId)) return memory.close();
+        this.unanswered = 0;
+        const run = this.runOf(gameId, buildId);
+        /* a wrapper came while RetroArch was asked, or the answer went */
+        if (this.wrapperThere() || !this.question.mayRead(run, PROGRAM)) return memory.close();
         const session = openNetcmdSession(plugin, memory);
         if (!session) return;
         this.say(null);
-        this.streaming = { plugin, session, failures: 0 };
+        this.streaming = { plugin, session, run, failures: 0 };
         this.daemon.readingNow.begin(plugin.gameId, {
-            program: 'RetroArch',
+            program: PROGRAM,
             pid: null,
             buildId: image.buildId,
             how: "through RetroArch's network commands",
@@ -199,10 +227,44 @@ export class NetcmdAttach {
         await this.warnIfExposed();
     }
 
-    /* a wrapper came while RetroArch was asked; or no answer is asked of this reader yet, so it
-     * reads nothing (SETTINGS-120) */
-    private notReadable(gameId: string): boolean {
-        return this.daemon.hasIpcBridge() || !this.daemon.readerMayRead(gameId);
+    /* Not allowed: the question is put while a RetroArch answers its version, and nothing of the
+     * game is asked of it (SETTINGS-120). */
+    private async askAbout(gameId: string, buildId: string): Promise<void> {
+        const there = await this.answersVersion();
+        if (this.wrapperThere()) return;
+        if (!there) return this.noAnswer();
+        this.unanswered = 0;
+        this.question.ask(this.runOf(gameId, buildId), PROGRAM);
+        this.say(this.question.blockedNotice(gameId, buildId));
+    }
+
+    private attachFailed(e: unknown, gameId: string, consoleId: string): void {
+        /* RetroArch not running, or its port off: expected, and said nowhere */
+        if (e instanceof NetcmdUnansweredError) {
+            this.noAnswer();
+            return this.say(null);
+        }
+        /* the console's RAM not found is its own branch; anything else, reading failed */
+        this.record(
+            e instanceof NetcmdNoRamError ? 'memory-not-found' : 'attach-failed',
+            consoleId,
+        );
+        this.say(`${gameId}: ${messageOf(e)}`);
+    }
+
+    private runOf(gameId: string, buildId: string): RunIdentity {
+        const startTime = String(this.runNumber);
+        return { gameId, buildId, pid: null, startTime, path: null, via: 'network-commands' };
+    }
+
+    /* RetroArch didn't answer this look: after enough of them it has closed, and its question
+     * goes with it */
+    private noAnswer(): void {
+        if (++this.unanswered < UNANSWERED_LOOKS) return;
+        this.unanswered = 0;
+        this.runNumber++;
+        this.question.ended();
+        this.say(null);
     }
 
     /* REPORTS-19: the reason is the branch that gave up, never the detail text; an image still
@@ -241,6 +303,8 @@ export class NetcmdAttach {
     }
 
     private async sample(s: Streaming): Promise<void> {
+        /* the answer, before every sample: a no is never read past (SETTINGS-120) */
+        if (!this.desk.mayReadRun(s.run)) return this.stop('unread');
         let state: Awaited<ReturnType<NetcmdSession['poll']>>;
         try {
             state = await s.session.poll();
@@ -257,7 +321,7 @@ export class NetcmdAttach {
             if (++s.failures >= FAILED_SAMPLES) this.stop('stopped');
             return;
         }
-        /* stopped while it ran (a wrapper connected, the source switched off) */
+        /* stopped while it ran (a wrapper connected, the source switched off, the answer went) */
         if (this.streaming !== s) return;
         s.failures = 0;
         if (state) {
@@ -270,7 +334,8 @@ export class NetcmdAttach {
         }
     }
 
-    private stop(why: 'stopped' | 'handed-over'): void {
+    /* `unread`: the desk took the yes away, and has told the screens itself (SETTINGS-121) */
+    private stop(why: 'stopped' | 'handed-over' | 'unread'): void {
         const s = this.streaming;
         if (!s) return;
         this.streaming = null;
@@ -294,7 +359,10 @@ export class NetcmdAttach {
     /* Whether RetroArch answers its one VERSION command (NETCMD-01), asked only of a game that
      * would be said in plain words */
     private async retroArchAnswers(match: PluginMatch | null): Promise<boolean> {
-        if (!match?.unsupportedVersion) return false;
+        return match?.unsupportedVersion ? this.answersVersion() : false;
+    }
+
+    private async answersVersion(): Promise<boolean> {
         let link: Awaited<ReturnType<OpenTry>>;
         try {
             link = await this.open();

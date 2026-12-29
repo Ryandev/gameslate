@@ -7,7 +7,10 @@ import { ImageHashes } from '../pack/image-hashes.js';
 import type * as netcmdAttach from './netcmd-attach.js';
 import { runNetcmdAttach } from './netcmd-attach.js';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
-import type { DiscLook } from '../game-folders/disc-search.js';
+import type { PinnedSource } from '../config/build-pins.js';
+import { DiscSearch, type DiscLook } from '../game-folders/disc-search.js';
+import { readerSources } from './block-watch.js';
+import type { DirectAttach } from './direct-attach.js';
 import {
     DISC_SEARCH_MS,
     namedDiscSource,
@@ -17,7 +20,7 @@ import {
 } from './own-readers.js';
 import type { ProblemLog } from '../problems/problem-log.js';
 import type * as processAttach from './process-attach.js';
-import { runProcessAttach, osEmulators } from './process-attach.js';
+import { ProcessAttach, runProcessAttach, osEmulators } from './process-attach.js';
 import type { GameSlateDaemon } from '../server.js';
 
 /* the loops are spied on, and koffi isn't loaded: which reader starts is the question */
@@ -89,9 +92,9 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
     it("on Windows, the emulator's memory and a listed PC game's: RetroArch's network commands never start", () => {
         const given = osFor('win32');
         const { readers, log, onUnread } = start('win32', given);
-        /* the emulator's reader, and the PC-game reader the consent desk tells when an answer goes */
+        /* the emulator's reader and the PC-game reader, each told when an answer goes (SETTINGS-120) */
         expect(readers).toHaveLength(2);
-        expect(onUnread).toHaveBeenCalledTimes(1);
+        expect(onUnread).toHaveBeenCalledTimes(2);
         expect(osEmulators).toHaveBeenCalledTimes(1);
         /* the OS it was given, not whichever the process would pick (and with no koffi path) */
         expect(osEmulators).toHaveBeenCalledWith(given);
@@ -141,6 +144,26 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
         win.readers[0]?.setPlugins([]);
         expect(() => read()).toThrow('searched');
         expect(win.pc).toHaveBeenCalled();
+    });
+
+    it("SETTINGS-75: a blocked game's disc is still searched for, so it is never said to be missing", () => {
+        vi.stubEnv('GAMESLATE_NETCMD_DISC', undefined);
+        const look = vi
+            .spyOn(DiscSearch.prototype, 'look')
+            .mockReturnValue({ kind: 'none', folders: [], notRead: [] });
+        const given = vi.spyOn(ProcessAttach.prototype, 'setPlugins');
+        const win = start('win32');
+        win.pc.mockReturnValue({ homePath: '/home/user' } as PcGameFolders);
+        const direct = { setPlugins: vi.fn(), setBlocked: vi.fn() } as unknown as DirectAttach;
+        const read = { gameId: 'read' } as PinnedSource;
+        const blocked = { gameId: 'blocked' } as PinnedSource;
+        readerSources(direct, win.readers)([read], [blocked]);
+        (win.setDiscStatus.mock.calls[0]?.[0] as () => unknown)();
+        expect(look.mock.lastCall?.[1]).toEqual([read, blocked]);
+        /* and the reader is told which it may read */
+        expect(given).toHaveBeenLastCalledWith([read], [blocked]);
+        look.mockRestore();
+        given.mockRestore();
     });
 
     it('DISC-04: GAMESLATE_DISC names the disc, and wins over the old name; nothing is searched', () => {

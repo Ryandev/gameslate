@@ -606,9 +606,9 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
 - **SETTINGS-75** A blocked game that is running shows "Not read: <game> is blocked in
   Settings." where the app shows why a running game isn't read (the notice the screens already
   carry, replacing "Launch <game> through GameSlate"), and the game's row in Settings says it is
-  blocked. The launch wrapper and direct attach say it; the Windows emulator reader and RetroArch's
-  commands refuse the game but stay silent about it for now (SETTINGS-85). A blocked game that
-  isn't running shows only its row. _(the maintainer, 2026-12-12, #25)_
+  blocked. The launch wrapper and direct attach say it, and so do the Windows emulator reader and
+  RetroArch's commands while an emulator runs (#1027), who never say the blocked game's disc is
+  missing. A blocked game that isn't running shows only its row. _(the maintainer, 2026-12-12, #25)_
 - **SETTINGS-76** Each folder offered for a game's maps has a switch on the game's permissions page (SETTINGS-590 moved it from the plugin's page): Block folder / Allow folder. A blocked
   folder is refused when a build starts (checked again at that start, not only when listed): "blocked
   in Settings", and its row says so; a build already running isn't stopped; the game's other folders
@@ -708,8 +708,8 @@ the first answer winning, buttons only on a screen that may change settings), th
 the four warnings as facts, the pause, and Block winning. The web draws them: the dialog in the
 plugin's card in Settings (SETTINGS-107, 110, 111, 112), the toast and the permanent banner
 (SETTINGS-114, 115, 117), every sentence in `consent-words.ts` (SETTINGS-116). Not built: the
-path joining "Reading now" (SETTINGS-110's last sentence), and SETTINGS-120 (the emulator
-readers). The Settings list of answers with Forget answer (SETTINGS-119) is built apart from
+path joining "Reading now" (SETTINGS-110's last sentence). The emulator readers ask since
+2026-12-29 (SETTINGS-120). The Settings list of answers with Forget answer (SETTINGS-119) is built apart from
 `consent:state`: a read route and a forget route, below. The launch wrapper's own
 process still opens a game's memory before the daemon says yes (it has no way to ask): what it
 reads is dropped by the daemon (SETTINGS-74's way), not stopped at its source.
@@ -894,14 +894,14 @@ change what is read.
 - **SETTINGS-667** On a Windows PC, a Linux build (a `kind: "program"` build not named `*.exe`)
   cannot run there, so it is not one of the builds an Allow must cover: a game whose Windows
   program was allowed is Allowed, not Partly allowed, though the Linux build was never answered.
-  The reverse of SETTINGS-255's rule for a Windows program off Windows. A console image is not
-  one either while no reader on this PC can ask about it (the Windows emulator reader and
-  RetroArch's commands read nothing until they ask the first-time question, SETTINGS-120; a
-  launch wrapper, which can, doesn't run on Windows): it counts again the day one can. Off
+  The reverse of SETTINGS-255's rule for a Windows program off Windows. A console image counts
+  there when the emulator reader can ask about it (SETTINGS-120): for a game with a disc to look
+  for (a folder it declares holds a disc's file type, DISC-01). A cartridge's image doesn't: the
+  search never looks for a ROM, and the launch wrapper, which asks for one, doesn't run on Windows. Off
   Windows an image with no answer is still counted. An Allow that covers none of the builds
   listed now (an update replaced the allowed `.exe` by another) is not Allowed. Why: #920, a
   Windows run of Ship of Harkinian showed "Partly allowed" straight after a full Allow, and the
-  game's own console image, which nothing on Windows can ask about, was the build left over.
+  game's own console image, a cartridge's, was the build left over.
 - **SETTINGS-668** In Settings → Plugins, the list of answers (SETTINGS-119) says "Blocked, so
   nothing is read (you allowed it before)" for a game that is blocked and whose answer is Allow
   (or Allow for some versions), in place of "Allowed to read": a block wins over an Allow
@@ -984,12 +984,25 @@ change what is read.
   builds. A game being read stops being read at once, and its live session ends with it
   (SETTINGS-121). Not built: the
   "Asks" and "Paused" words, and the place inside each card.
-- _SETTINGS-120 (not built: lands after the first slice for the launch wrapper) The Windows
-  emulator reader and RetroArch's network commands ask the same question the same way: the prompt
-  names the emulator as the program ("**Program:** `retroarch`, process 5120") and the game inside
-  it ("**Running:** Banjo-Kazooie (NBKE, rev 0)"), the answer is kept by the same key (the
-  game's image is the build, SETTINGS-48), and until it is answered neither reader reads. Until
-  they prompt they refuse the game silently as SETTINGS-75 says. _(decision 12, 2026-12-22)_
+- **SETTINGS-120** The Windows emulator reader (`windows-memory.md`) and RetroArch's network
+  commands (`netcmd.md`) ask the same question the same way, on the same desk and in the same
+  answers file: the program is the emulator ("**Program:** `retroarch.exe`, process 5120"), the
+  title names the game, and the build is the game's image, read from the disc file
+  ("SLUS-00067 (...) (matched by its game image)", SETTINGS-48). Until Allow neither reader reads
+  anything of the emulator: on Windows no emulator is opened for reading (it is listed by name, and
+  opened with the limited query right alone for its file's path and start time, as a PC game is,
+  WINGAME-05), and RetroArch is sent `VERSION` and no memory command. So the question comes when a
+  known emulator runs and the disc is known, before GameSlate can tell whether that emulator holds
+  that game; after Allow, an emulator holding another game is quiet (WINMEM-05).
+  The question and every sample are for that run: a process id, start time, build and path, or for
+  RetroArch's commands, which show no process, the RetroArch that has answered since (three looks
+  with no answer end it); there the question says GameSlate can't see the file (SETTINGS-368) and
+  that the program was already running. Two emulators are one question. Never, Not now, Block and an
+  update's pause (SETTINGS-108, 113, 117) open nothing; any of them, or Forget, while the game plays
+  closes the memory in that step and ends the live game (SETTINGS-121). The question goes when the
+  emulator closes, when the disc is another's, and, with no game said to have stopped, when a
+  launch wrapper connects (NETCMD-15). The emulator's own folder is never offered for map builds.
+  _(decision 12, 2026-12-22; built 2026-12-29, #1027)_
 - **SETTINGS-121** When the daemon stops reading a game that is running, because the player
   forgot its answer (SETTINGS-119), chose Never, or an update paused it (SETTINGS-113), the game's
   live session ends at once, as when the game quits: every screen is told it stopped and shows "No
@@ -1092,7 +1105,7 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-612 | the `.exe` asks at its own first start, nothing of it is kept or shown before the answer, an Allow for another build never covers it |
 | SETTINGS-613 | an update adding a Linux build as well pauses, whichever build runs, and the question lists every build with only the new one marked, the `.exe` saying it asks when started |
 | SETTINGS-650 | on Linux an update adding only a `*.exe` program build installs itself with nothing wanted; an added Linux build, image, second game, file or download, or an `.exe` with no written kind or with a `gameCodeSha1` (also one keeping an allowed id, over two updates), still holds it |
-| SETTINGS-667 | on a Windows PC a game whose `.exe` was allowed is Allowed with its Linux build and its console image unanswered (Ship of Harkinian's and 2 Ship's real build lists); on another PC the same answers are Partly allowed, and the image counts there and the day an emulator reader can ask; an Allow covering none of the builds listed now is not Allowed |
+| SETTINGS-667 | on a Windows PC a game whose `.exe` was allowed is Allowed with its Linux build and its console image unanswered (Ship of Harkinian's and 2 Ship's real build lists); on another PC the same answers are Partly allowed, and the image counts there; on a Windows PC a disc game's unanswered image counts (its second disc too); an Allow covering none of the builds listed now is not Allowed |
 | SETTINGS-668 | the Plugins page's answers list says Blocked, not "Allowed to read", for a blocked game with an Allow; a game not blocked, and a Never, read as before |
 | SETTINGS-710 | the Plugins answers list says Blocked for a game Permissions says is Blocked, folders all off with live reading on included; a game Permissions doesn't list, and a game not blocked, read as before |
 | SETTINGS-711 | before the permissions answer, or while they keep failing, an Allow row says it isn't known whether it is blocked and never "Allowed to read"; a Never row is unchanged |
@@ -1108,7 +1121,7 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-117 | a blocked game with Allow remembered reads nothing and is never prompted; both entries stay in their files; unblocking resumes; the banner says blocked although allowed |
 | SETTINGS-118 | absent file asks; damaged, empty and truncated files ask about everything and allow nothing; the 501st entry is refused; no name or path in an entry; the file is written only by the daemon |
 | SETTINGS-119 | Forget answer asks again at the next attach; a read-only screen can't forget; a removed plugin's answers are listed and can be forgotten |
-| SETTINGS-120 | the emulator reader and RetroArch's commands read nothing until the prompt, which names the emulator and the game inside it |
+| SETTINGS-120 | over both readers, with the real desk: the question names the emulator, the game and the disc's build, and nothing is opened or asked before Allow, nor after Never, Not now or Block; Block, Forget and an update's pause close the memory in that step; Not now ends with the run; a wrapper takes over quietly; two emulators are one question |
 | SETTINGS-121 | a game being read, then forgotten, Never, or paused by an update: every screen gets `game:stopped`, no game is active, the question is still asked, and Allow reads again |
 | SETTINGS-125 to 129 | removing or adding a plugin forgets its Allows (not an update's, not a Never); a file that can't be saved refuses it; the daemon's wiring (`forgetWithGrants`) does it through the installer |
 

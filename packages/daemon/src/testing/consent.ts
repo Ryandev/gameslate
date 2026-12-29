@@ -3,6 +3,7 @@ import path from 'node:path';
 import { PluginManifestSchema, type PluginManifest } from '@gameslate/sdk';
 import { GameSlateDaemon } from '../server.js';
 import type { LoadedPlugins } from '../plugins/loader.js';
+import type { EmulatorDesk } from '../attach/emulator-question.js';
 import { emptyPluginControl, loaded } from './plugin-control.js';
 
 /* A daemon with a loaded plugin that lists one build of game `gameId`, and the player's Allow for
@@ -74,12 +75,23 @@ export function manifestOf(spec: {
     });
 }
 
-/** What the player answered about game `g` before a direct reader (the emulator's, RetroArch's)
- * streams it. */
-export type Answered = 'none' | 'allow' | 'never' | 'not-now';
+/** A desk that has the player's Allow for everything, for tests of a direct reader (the
+ * emulator's, RetroArch's) that aren't about the question. */
+export const allowingDesk = (): EmulatorDesk => ({
+    standing: () => ({ kind: 'read' }),
+    blockedNotice: () => '',
+    fromEmulator: () => {},
+    mayReadRun: () => true,
+    runEnded: () => {},
+    handedOver: () => {},
+});
 
-/** A real daemon (not started) holding the answer, for tests of what a reader's states reach. */
-export function readerDaemon(dir: string, answered: Answered): GameSlateDaemon {
+/** A real daemon (not started) whose plugin lists `builds` of game `g`, with nothing answered, for
+ * tests of what a direct reader asks and what its states reach. */
+export function readerDaemon(
+    dir: string,
+    builds: { id: string; name: string }[],
+): { daemon: GameSlateDaemon; update: (builds: { id: string; name: string }[]) => void } {
     const daemon = new GameSlateDaemon({
         port: 0,
         webDistDir: dir,
@@ -89,13 +101,10 @@ export function readerDaemon(dir: string, answered: Answered): GameSlateDaemon {
         network: { saved: false, fixed: false },
     });
     const control = emptyPluginControl(dir, undefined, daemon.consent);
-    control.setLoaded(pluginListing('g', [{ id: BUILD_ID, name: 'Build' }]));
+    /* the plugin's update lists these builds from now on */
+    const update = (listed: { id: string; name: string }[]) =>
+        control.setLoaded(pluginListing('g', listed));
+    update(builds);
     daemon.setPluginControl(control);
-    if (answered === 'allow') writeAllow(dir, 'g', [BUILD_ID]);
-    if (answered === 'never' || answered === 'not-now') {
-        daemon.consent.fromWrapper({ gameId: 'g', program: 'g.elf', pid: 4123, buildId: BUILD_ID });
-        const id = daemon.consent.stateFor({ canChange: true }).prompts[0]?.promptId ?? '';
-        daemon.consent.answer(id, answered);
-    }
-    return daemon;
+    return { daemon, update };
 }

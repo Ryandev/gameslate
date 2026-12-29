@@ -38,7 +38,8 @@ export const DISC_SEARCH_MS = 10_000;
 
 /** A reader the daemon runs itself, and how it's told the cog's sources and stopped. */
 export interface OwnReader {
-    setPlugins(sources: readonly PinnedSource[]): void;
+    /** `blocked`: the games the player blocked, whose disc is known and memory never opened */
+    setPlugins(sources: readonly PinnedSource[], blocked?: readonly PinnedSource[]): void;
     stop(): void;
 }
 
@@ -176,7 +177,7 @@ function newProcessAttach(
     deps: ReaderDeps,
     os: Os,
 ): OwnReader {
-    const attach = new ProcessAttach(daemon, [], {
+    const attach = new ProcessAttach(daemon, daemon.consent, [], {
         disc: () => discs.disc(),
         hashes: deps.hashes,
         emulators: osEmulators(os),
@@ -184,13 +185,15 @@ function newProcessAttach(
         onProblem: record => deps.problems.add(record),
     });
     daemon.onWrapperMessage(() => attach.wrapperConnected());
+    daemon.onUnread(gameId => attach.unread(gameId));
     daemon.setDiscStatus(() => discs.status());
     const stop = runProcessAttach(attach, DIRECT_POLL_MS);
-    deps.log("  Reading the game disc's game in running emulators' memory");
+    deps.log("  Reading the game disc's game in running emulators' memory, once it is allowed");
     return {
-        setPlugins: sources => {
-            discs.setPlugins(sources);
-            attach.setPlugins(sources);
+        setPlugins: (sources, blocked = []) => {
+            /* a blocked game's disc is still found, so it isn't said to be missing */
+            discs.setPlugins([...sources, ...blocked]);
+            attach.setPlugins(sources, blocked);
         },
         stop,
     };
@@ -226,18 +229,19 @@ function newNetcmdAttach(
     settings: NetcmdSettings,
     deps: ReaderDeps,
 ): OwnReader {
-    const netcmd = new NetcmdAttach(daemon, [], {
+    const netcmd = new NetcmdAttach(daemon, daemon.consent, [], {
         settings,
         hashes: deps.hashes,
         log: deps.log,
         onProblem: record => deps.problems.add(record),
     });
     daemon.onWrapperMessage(() => netcmd.wrapperConnected());
+    daemon.onUnread(gameId => netcmd.unread(gameId));
     const stop = runNetcmdAttach(netcmd);
     deps.log(
-        `  Reading ${path.basename(settings.disc)} through RetroArch's network commands (UDP ${settings.port})`,
+        `  Reading ${path.basename(settings.disc)} through RetroArch's network commands (UDP ${settings.port}), once it is allowed`,
     );
-    return { setPlugins: sources => netcmd.setPlugins(sources), stop };
+    return { setPlugins: (sources, blocked) => netcmd.setPlugins(sources, blocked), stop };
 }
 
 /** The reader for the named disc on this system, started; none when no disc is named. */

@@ -9,6 +9,7 @@ import { gameFolderRoots } from '../packages/daemon/src/game-folders/game-folder
 import { ImageHashes } from '../packages/daemon/src/pack/image-hashes.js';
 import { NetcmdAttach } from '../packages/daemon/src/attach/netcmd-attach.js';
 import { loadPlugins } from '../packages/daemon/src/plugins/loader.js';
+import { allowingDesk } from '../packages/daemon/src/testing/consent.js';
 
 /*
  * NETCMD-17, live: a real RetroArch running Castlevania: Symphony of the Night under pcsx_rearmed,
@@ -88,11 +89,11 @@ describe.runIf(LIVE)('reading RetroArch over its network commands, live', () => 
                     hasIpcBridge: () => false,
                     hasUnintroducedWrapper: () => false,
                     reportUnsupported: () => {},
-                    readerMayRead: () => true,
                     ingestGameState: (gameId, _v, _c, state) => states.push({ gameId, state }),
                     ingestGameStopped: gameId => stopped.push(gameId),
                     readingNow: { begin: () => {}, end: () => {} },
                 },
+                allowingDesk(),
                 loaded.sources,
                 {
                     settings: { disc, port: PORT },
