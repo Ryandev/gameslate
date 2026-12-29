@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { plainPluginText, type ReaderReason } from '@gameslate/sdk';
+import { plainPluginText, type ProgramSystem, type ReaderReason } from '@gameslate/sdk';
 import {
     currentOs,
     PLATFORMS,
@@ -320,7 +320,7 @@ function codeMatch(
  * is said only when every one refuses, and is of the game whose program has this file name, if any: a
  * patch can keep a game's player, or move it to one that only other games pin (MONO-32). Null when none knows the build. */
 function programPlugin(
-    { exePath, buildId }: { exePath: string; buildId: string },
+    { exePath, buildId, system }: { exePath: string; buildId: string; system: ProgramSystem },
     plugins: readonly PinnedSource[],
     gameCode: (exePath: string) => GameCode,
 ): PluginMatch | null {
@@ -337,7 +337,7 @@ function programPlugin(
         return {
             unsupportedDetail: `${named.gameId}: this version isn't one its plugin reads (build ${buildId}, game code sha1 ${code.sha1})`,
             unsupportedReason: 'image-refused',
-            unsupportedVersion: { gameId: named.gameId, buildId },
+            unsupportedVersion: { gameId: named.gameId, buildId, system },
         };
     const refusals = matches.flatMap(m => m.unsupportedDetail ?? []);
     return { ...matches[0], unsupportedDetail: refusals.join('; ') };
@@ -367,7 +367,7 @@ export function matchElfProgram(
     if (reason) return { unsupportedDetail: reason };
     const buildId = readBuildId();
     if (!buildId) return null;
-    const match = programPlugin({ exePath, buildId }, plugins, gameCode);
+    const match = programPlugin({ exePath, buildId, system: 'Linux' }, plugins, gameCode);
     if (match) return match;
     const hinted = plugins.find(p => isHinted(p, baseName));
     return hinted
@@ -408,7 +408,7 @@ export function matchPeImages(
             img.pe.buildId === null
                 ? null
                 : programPlugin(
-                      { exePath: img.exePath, buildId: img.pe.buildId },
+                      { exePath: img.exePath, buildId: img.pe.buildId, system: 'Windows' },
                       plugins,
                       gameCode,
                   );

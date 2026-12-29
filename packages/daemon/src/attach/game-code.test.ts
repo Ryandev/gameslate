@@ -97,6 +97,7 @@ const plugin = (gameId: string, pin: BuildPin): PinnedSource => ({
 describe.each([
     [
         'a native program',
+        'Linux',
         (plugins: PinnedSource[], code: GameCode, replaced = '') =>
             matchElfProgram(`/games/x/Game.x86_64${replaced}`, () => 'stock-player', plugins, {
                 platforms: [],
@@ -105,6 +106,7 @@ describe.each([
     ],
     [
         'a program under Proton',
+        'Windows',
         (plugins: PinnedSource[], code: GameCode, replaced = '') =>
             matchPeImages(
                 [{ exePath: `/games/x/Game.exe${replaced}`, pe: { buildId: 'stock-player' } }],
@@ -112,7 +114,7 @@ describe.each([
                 { platforms: [], gameCode: () => code },
             ),
     ],
-])('%s that is a Unity player', (_, match) => {
+])('%s that is a Unity player', (_, system, match) => {
     const ours = plugin('ours', { kind: 'program', gameCodeSha1: [sha1Of('older'), OURS] });
     const theirs = plugin('theirs', { kind: 'program', gameCodeSha1: [THEIRS] });
 
@@ -132,7 +134,7 @@ describe.each([
     it('MONO-32: another version of a game a plugin knows by its file name is named to the player', () => {
         const hinted = { ...theirs, executableHints: ['Game.x86_64', 'Game.exe'] };
         const patched: GameCode = { kind: 'sha1', sha1: sha1Of('a patch') };
-        const said = { gameId: 'theirs', buildId: 'stock-player' };
+        const said = { gameId: 'theirs', buildId: 'stock-player', system };
         /* whichever is asked first, and never the one whose player it only shares */
         expect(match([ours, hinted], patched)?.unsupportedVersion).toEqual(said);
         expect(match([hinted, ours], patched)?.unsupportedVersion).toEqual(said);
@@ -157,6 +159,7 @@ describe.each([
             expect(found?.unsupportedVersion).toEqual({
                 gameId: 'theirs',
                 buildId: 'stock-player',
+                system,
             });
             expect(found?.unsupportedDetail).toMatch(/^theirs: /);
             expect(found?.unsupportedDetail).not.toContain('ours');

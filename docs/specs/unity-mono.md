@@ -72,8 +72,9 @@ own (native) memory, so a pack could place only what happens to note its positio
   asks for that permission again.
 - **MONO-32** A known program with game code that isn't pinned is told to the player as the game in a version
   that isn't supported (SHELL-32), when the program has the name of a game a plugin reads (its
-  `executableHints`). Under any other name it stays a game no plugin reads, since the stock player is in
-  many games (the lead, 2026-12-29).
+  `executableHints`), and as the Linux or the Windows version, whichever was found (SHELL-72). Under any
+  other name it stays a game no plugin reads, since the stock player is in many games (the lead,
+  2026-12-29).
 
 ### The library
 
