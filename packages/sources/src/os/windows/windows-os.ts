@@ -8,6 +8,7 @@ import { windowsDirs } from './windows-dirs.js';
 import { windowsNetwork } from './windows-network.js';
 import { createWindowsProcesses } from './windows-processes.js';
 import { guard } from '@gameslate/sdk';
+import path from 'node:path';
 
 /* the refusals, in Windows' terms (WINMEM-07) */
 export function windowsRefusalText(exeName: string, refusal: OpenRefused): string {
@@ -29,6 +30,8 @@ export function createWindowsOs(kernel32: () => Kernel32, ownPid: number = proce
         desktop: windowsDesktop,
         dirs: windowsDirs,
         refusalText: windowsRefusalText,
+        isFileNamed: (filePath, name) =>
+            path.win32.basename(filePath).toLowerCase() === name.toLowerCase(),
         ownReader: 'process-memory',
         games: {
             programs: pid => programOpener(k32())(pid),

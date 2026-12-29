@@ -6,7 +6,6 @@ import {
     type ProcessEntry,
     type ProcessMemory,
 } from '@gameslate/sources';
-import path from 'node:path';
 import { guardNotNull } from '@gameslate/sdk';
 
 /* The emulators running on Windows as the reader sees them (process-attach.ts): listed, told apart
@@ -48,8 +47,7 @@ export function osEmulators(os: Os): EmulatorAccess {
             if ('refused' in program) return program;
             program.close();
             /* another program has the id since the list was taken */
-            if (path.win32.basename(program.path).toLowerCase() !== entry.exeName.toLowerCase())
-                return { refused: 'gone' };
+            if (!os.isFileNamed(program.path, entry.exeName)) return { refused: 'gone' };
             return { startTime: String(program.startTime), path: program.path };
         },
         refusalText: (entry, refusal) => os.refusalText(entry.exeName, refusal),

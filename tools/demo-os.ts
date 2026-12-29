@@ -85,6 +85,7 @@ export const demoOs: Os = {
     desktop: demoDesktop,
     dirs: demoDirs,
     refusalText: exeName => `${exeName} is not opened: the demo OS reads no process`,
+    isFileNamed: (filePath, name) => path.posix.basename(filePath) === name,
     ownReader: 'network-commands',
     bind: () => {},
 };
