@@ -162,6 +162,9 @@ on 53 pushes in a row (a child vitest's colour codes broke an assertion) and nob
 A targeted run for a web change takes `tests/no-outbound-requests.test.ts` and
 `tests/spec-trace.test.ts` too: a new request or a criterion fails only there (#871, 2026-12-28).
 
+An installer or shell script change is done only once a run on the system it is for has passed: for
+Linux, CI's `vitest`. Why: on 2026-12-29 #1090 passed on a Mac and failed four tests on Linux.
+
 ## Never weaken tests
 
 - Never delete, skip or loosen a test to get green. Fix the code.

@@ -212,7 +212,8 @@ describe('the camera keeps the stand-in on the viewport (MAP-564)', () => {
         c.zoomAroundPoint(3, 200, 150);
         expect(vp.classList.contains('is-zooming')).toBe(true);
         expect(vp.style.getPropertyValue('--standin-k')).toBe('1.5000');
-        expect(vp.style.width).toBe('1200px');
+        /* three times the whole map, which is 368 px wide in its room on this stage (MAP-583) */
+        expect(vp.style.width).toBe('1104px');
         await vi.advanceTimersByTimeAsync(STAND_IN_QUIET_MS + 100);
         expect(vp.classList.contains('is-zooming')).toBe(false);
     });

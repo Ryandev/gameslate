@@ -261,8 +261,8 @@ function reportLayers(layers, ok, where) {
 }
 
 /** MAP-542: on 1F, two ways near the map's top edge, one beside the floor buttons and one under them.
- * On a wide screen, where the map is as tall as the screen: zoomed in one step the first is tapped
- * where it is, and the second once the map is pulled down. */
+ * On a wide screen, zoomed in one step: the first, dragged level with the buttons, is tapped where it
+ * is, and the second once the map is pulled down. */
 async function checkTopEdge(ctx) {
     const page = await ctx.browser.newPage({ viewport: { width: 1180, height: 820 } });
     page.setDefaultTimeout(5000);
@@ -283,6 +283,8 @@ async function checkTopEdge(ctx) {
                 const top = document.elementFromPoint(x, y);
                 return {
                     name: el.getAttribute('aria-label'),
+                    /* how far down it goes to lie level with the buttons, when it is right of them */
+                    toRow: x >= under.right ? (under.top + under.bottom) / 2 - y : null,
                     covered: x < under.right && y < under.bottom,
                     beside: x >= under.right && y < under.bottom,
                     own: label.contains(top),
@@ -293,6 +295,13 @@ async function checkTopEdge(ctx) {
     await page.waitForTimeout(600);
     await page.locator('.map-stage').press('+');
     await page.waitForTimeout(600);
+    /* a map opens clear of the buttons (MAP-583): bring the highest sign right of them level */
+    const rows = (await signAt()).map(s => s.toRow).filter(d => d !== null);
+    await page.mouse.move(600, 420);
+    await page.mouse.down();
+    await page.mouse.move(600, 420 + (rows.length ? Math.max(...rows) : 0), { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
     const before = await signAt();
     const beside = before.filter(s => s.beside);
     ok(beside.length > 0, 'no sign beside the floor buttons to check');

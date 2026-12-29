@@ -3,12 +3,17 @@ import { guardNotNull } from '@gameslate/sdk';
 import type { MutableRefObject } from 'react';
 import type { Camera3DAngles } from '../map/map-projection.js';
 import { useLatest } from './useLatest.js';
-import { CONTROL_SELECTOR, MARKER_SELECTOR, closestFromEvent } from './stageTargets.js';
+import {
+    CONTROL_SELECTOR,
+    MARKER_SELECTOR,
+    closestFromEvent,
+    swallowNextClick,
+} from './stageTargets.js';
 import { onMouseDown, onMouseMove, onMouseUp } from './mapMouseGestures.js';
 import {
     MAX_ZOOM,
     MIN_ZOOM,
-    PAN_MIN_ZOOM,
+    isWholeMap,
     onDoubleClick,
     onWheel,
     onZoomKey,
@@ -16,7 +21,7 @@ import {
 } from './mapZoomGestures.js';
 
 /*
- * The map's touch and mouse gestures: one-finger pan when zoomed, two-finger pinch zoom (twist to
+ * The map's touch and mouse gestures: one-finger pan, two-finger pinch zoom (twist to
  * rotate, two-finger drag to tilt when a 3D mesh is shown), double-tap zoom, long-press / right-
  * click for a note, mouse drag pan, shift/middle-drag orbit, and the wheel, double-click and key
  * zoom (mapZoomGestures). Registered once on the
@@ -76,6 +81,8 @@ interface GestureState {
     /** The finger down now has long-pressed (opened a note): its lift ends the press, not a tap. */
     longPressed: boolean;
     touchOnOverlay: boolean;
+    /** the finger down now began on a marker: until it moves the touch is the marker's own tap */
+    touchOnMarker: boolean;
     mouseDown: boolean;
     mouseMoved: boolean;
     mouseOnMarker: boolean;
@@ -112,11 +119,14 @@ function onTouchStart(ctx: GestureCtx, e: TouchEvent): void {
     const { g } = ctx;
     const env = ctx.env();
     g.touchOnOverlay = Boolean(closestFromEvent(e, OVERLAY_SELECTOR));
-    if (g.touchOnOverlay || closestFromEvent(e, CONTROL_SELECTOR)) {
-        return;
-    }
+    const control = closestFromEvent(e, CONTROL_SELECTOR);
+    const onMarker = control?.closest(MARKER_SELECTOR) != null;
+    if (g.touchOnOverlay || (control && !onMarker)) return;
+    /* the map is covered in markers: a finger that starts on one drags the map like any other, and
+     * one that stays still leaves the marker its own tap (MAP-584) */
+    g.touchOnMarker = onMarker && e.touches.length === 1;
     // Prevent iPadOS / iOS Safari from opening the native tap-and-hold callout / context menu / magnifier
-    e.preventDefault();
+    if (!g.touchOnMarker) e.preventDefault();
     if (e.touches.length === 2) {
         clearLongPress(ctx);
         g.dragActive = false;
@@ -137,8 +147,9 @@ function onTouchStart(ctx: GestureCtx, e: TouchEvent): void {
         g.startTouchY = only.clientY;
         g.lastX = g.startTouchX;
         g.lastY = g.startTouchY;
-        g.dragActive = env.camRef.current.zoom > PAN_MIN_ZOOM;
+        g.dragActive = true;
         clearLongPress(ctx);
+        if (g.touchOnMarker) return;
         g.longPressTimer = window.setTimeout(() => {
             g.longPressTimer = null;
             if (!g.movedDuringTouch) {
@@ -205,12 +216,15 @@ function pinchZoom(ctx: GestureCtx, { midX, midY, scaleFactor }: PinchSample): v
     const fy = midY - rect.top;
     const mapX = (fx - c.panX) / c.zoom;
     const mapY = (fy - c.panY) / c.zoom;
-    const panDx = env.gesturesEnabledRef.current && env.hasMeshRef.current ? 0 : midX - g.lastMidX;
-    const panDy = env.gesturesEnabledRef.current && env.hasMeshRef.current ? 0 : midY - g.lastMidY;
+    /* pinched out to the whole map, the fingers no longer carry it: it stays in the middle */
+    const held = isWholeMap(nextZoom) || (env.gesturesEnabledRef.current && env.hasMeshRef.current);
+    const panDx = held ? 0 : midX - g.lastMidX;
+    const panDy = held ? 0 : midY - g.lastMidY;
     const rawPanX = fx - mapX * nextZoom + panDx;
     const rawPanY = fy - mapY * nextZoom + panDy;
     const clamped = env.clampPan(nextZoom, rawPanX, rawPanY);
     c.zoom = nextZoom;
+    if (isWholeMap(nextZoom)) c.follow = false;
     c.panX = clamped.panX;
     c.panY = clamped.panY;
     env.applyCameraDom();
@@ -236,20 +250,25 @@ function onPinchMove(ctx: GestureCtx, e: TouchEvent, t0: Touch, t1: Touch): void
     g.lastMidY = sample.midY;
 }
 
-/** One finger pans a zoomed (or tilted) map. */
-function onDragMove(ctx: GestureCtx, e: TouchEvent): void {
+/** One finger pans the map, once it has moved further than a finger held still wanders: the pan then
+ * catches up from where the finger came down. */
+function onDragMove(ctx: GestureCtx, e: TouchEvent, finger: Touch): void {
     const { g } = ctx;
     const env = ctx.env();
     const c = env.camRef.current;
-    const finger = touchAt(e, 0);
-    const dx = finger.clientX - g.lastX;
-    const dy = finger.clientY - g.lastY;
-    if (Math.hypot(dx, dy) > 3) {
+    if (!g.movedDuringTouch) {
+        const wandered = Math.hypot(finger.clientX - g.startTouchX, finger.clientY - g.startTouchY);
+        if (wandered <= LONG_PRESS_SLOP_PX) return;
         g.movedDuringTouch = true;
-        if (c.follow) c.follow = false;
+        clearLongPress(ctx);
     }
+    c.follow = false;
     e.preventDefault();
-    const clamped = env.clampPan(c.zoom, c.panX + dx, c.panY + dy);
+    const clamped = env.clampPan(
+        c.zoom,
+        c.panX + finger.clientX - g.lastX,
+        c.panY + finger.clientY - g.lastY,
+    );
     c.panX = clamped.panX;
     c.panY = clamped.panY;
     g.lastX = finger.clientX;
@@ -259,25 +278,10 @@ function onDragMove(ctx: GestureCtx, e: TouchEvent): void {
 
 function onTouchMove(ctx: GestureCtx, e: TouchEvent): void {
     const { g } = ctx;
-    const env = ctx.env();
     if (g.touchOnOverlay || closestFromEvent(e, OVERLAY_SELECTOR)) return;
     const [t0, t1] = [e.touches[0], e.touches[1]];
-    /* a finger that wanders past the slop is a drag, not a long-press */
-    if (e.touches.length === 1 && t0 && g.longPressTimer !== null) {
-        if (Math.hypot(t0.clientX - g.startTouchX, t0.clientY - g.startTouchY) > LONG_PRESS_SLOP_PX)
-            clearLongPress(ctx);
-    }
-    if (e.touches.length === 2 && t0 && t1) {
-        onPinchMove(ctx, e, t0, t1);
-        return;
-    }
-    const c = env.camRef.current;
-    if (
-        e.touches.length === 1 &&
-        (g.dragActive || c.zoom > PAN_MIN_ZOOM || env.angles3dRef.current.pitchDeg < 89)
-    ) {
-        onDragMove(ctx, e);
-    }
+    if (e.touches.length === 2 && t0 && t1) onPinchMove(ctx, e, t0, t1);
+    else if (e.touches.length === 1 && t0 && g.dragActive) onDragMove(ctx, e, t0);
 }
 
 /* After a bare tap, the browser may still send a click for it: ignore taps on the stage this long. */
@@ -331,13 +335,28 @@ function onTouchEnd(ctx: GestureCtx, e: TouchEvent): void {
     }
     const remaining = e.touches[0];
     if (e.touches.length === 0) {
+        /* a drag that began on a marker must not also press it */
+        if (g.touchOnMarker && g.movedDuringTouch) swallowNextClick(ctx.stage);
+        g.touchOnMarker = false;
         onLastFingerUp(ctx, e);
     } else if (e.touches.length === 1 && remaining) {
         g.pinchDist = 0;
         g.lastX = remaining.clientX;
         g.lastY = remaining.clientY;
-        g.dragActive = ctx.env().camRef.current.zoom > PAN_MIN_ZOOM;
+        g.dragActive = true;
     }
+}
+
+/** The system took the touch (a call, an edge swipe): nothing of it is left for the next one. */
+function onTouchCancel(ctx: GestureCtx): void {
+    const { g } = ctx;
+    clearLongPress(ctx);
+    g.dragActive = false;
+    g.touchOnMarker = false;
+    g.touchOnOverlay = false;
+    g.movedDuringTouch = false;
+    g.pinchDist = 0;
+    ctx.env().syncHudState();
 }
 
 export function useMapGestures(env: GestureEnv): void {
@@ -362,6 +381,7 @@ export function useMapGestures(env: GestureEnv): void {
             longPressTimer: null,
             longPressed: false,
             touchOnOverlay: false,
+            touchOnMarker: false,
             mouseDown: false,
             mouseMoved: false,
             mouseOnMarker: false,
@@ -374,7 +394,7 @@ export function useMapGestures(env: GestureEnv): void {
             touchstart: (e: TouchEvent) => onTouchStart(ctx, e),
             touchmove: (e: TouchEvent) => onTouchMove(ctx, e),
             touchend: (e: TouchEvent) => onTouchEnd(ctx, e),
-            touchcancel: () => clearLongPress(ctx),
+            touchcancel: () => onTouchCancel(ctx),
             mousedown: (e: MouseEvent) => onMouseDown(ctx, e),
             mousemove: (e: MouseEvent) => onMouseMove(ctx, e),
             mouseup: () => onMouseUp(ctx),

@@ -572,6 +572,7 @@ select {
 
 .panel-config-pop {
     position: absolute;
+    cursor: auto;
     top: calc(56px + env(safe-area-inset-top, 0px));
     right: max(14px, env(safe-area-inset-right, 14px));
     width: 236px;
@@ -712,6 +713,7 @@ select {
     user-select: none;
     -webkit-tap-highlight-color: transparent;
     touch-action: none;
+    cursor: grab;
 }
 
 .map-stage *:not(input):not(textarea) {
@@ -742,15 +744,9 @@ select {
     z-index: 9;
 }
 
-.map-stage.is-zoomed {
-    cursor: grab;
-}
-
+.map-stage:active,
 .map-stage.is-dragging,
 .map-stage.is-dragging * {
-    cursor: grabbing;
-}
-.map-stage.is-zoomed:active {
     cursor: grabbing;
 }
 
@@ -2938,6 +2934,7 @@ select {
 /* Interactive Spot & Nudge Popover on Map — Strictly Bounded, Sticky Header/Footer, Scrollable Body */
 .spot-popover {
     position: absolute;
+    cursor: auto;
     top: calc(58px + env(safe-area-inset-top, 14px));
     left: max(14px, env(safe-area-inset-left, 14px));
     width: min(350px, calc(100vw - 28px));
@@ -4756,9 +4753,15 @@ select {
 .share-sheet .modal-header {
     align-self: stretch;
 }
+/* SETTINGS-834: the code keeps a size that scans. The sheet is a flex column with a max-height, and an
+ * image in it is a flex item that shrinks to nothing when the window is short (a phone on its side), so
+ * it is not allowed to shrink (`flex: none`), is square by its own ratio, and has a floor in width; the
+ * sheet scrolls instead (`overflow-y: auto` on .settings-modal). */
 .share-qr {
-    width: min(78vw, 320px);
+    width: max(180px, min(78vw, 320px));
     height: auto;
+    aspect-ratio: 1;
+    flex: none;
     border-radius: var(--radius-sm);
 }
 .share-url {

@@ -345,3 +345,9 @@ Read before you write the plugin's tests.
 - **A game not registered yet is outside the tests that loop over the games:** run their checks on it by name.
 - **Hold a load budget by counting work** (tables built, rows parsed), not by the clock: a new game in a plugin loads
   with all the others, and the timed test passed until the machine was busy (Silent Hill, 2026-12-29).
+- **A table from an id to a name or picture needs a test that one row off fails** (Legend of Mana, Xenogears, 2026-12-29):
+  "all different" and "looks like a name" both pass with every row moved by one.
+- **When the game's words aren't in memory as text, read them off the run's screenshots:** one picture a letter and one
+  letter a picture, over all the messages together.
+- **A made-up game in a test never takes its behaviour from the table the code reads** (Metroid Prime, 2026-12-29): it can't
+  show that table wrong. Give it a list of its own, read off the disc: what raises and what drops each flag.

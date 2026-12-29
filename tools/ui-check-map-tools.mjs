@@ -3,7 +3,7 @@
  * map on a phone 340 px wide (the demo page's phone frame) and 390 px wide. On a page of its own,
  * the game's map layers are given a drawn picture and a mesh (a 1x1 picture and one empty
  * triangle, no game data), so the row holds everything it can: Tilt, the mode (Render, Outline or
- * Hybrid, MAP-211) and Follow, then the
+ * Hybrid, MAP-211) and Follow, before them the
  * zoom readout once zoomed, and the tilt's angle once tilted.
  */
 import path from 'node:path';
@@ -15,12 +15,12 @@ import { emptyMesh, mapLayerIds } from './ui-check-tilt.mjs';
 export const PHONE_WIDTHS = [340, 390];
 
 /* the mode button, offered once the level's plan has loaded (MAP-218), later than Tilt */
-const MODE_BUTTON = '.map-bar-bottom button[title^="Switch between Render"]';
+export const MODE_BUTTON = '.map-bar-bottom button[title^="Switch between Render"]';
 /* room for a loaded runner to fetch and read a whole level's plan (Doom's is large) */
-const MODE_BUTTON_MS = 15000;
+export const MODE_BUTTON_MS = 15000;
 
-/** A page at `width` on which every map layer has a drawn picture and a mesh. */
-async function pageWithEverything(browser, url, game, width) {
+/** A page of this size on which every map layer has a drawn picture and a mesh. */
+export async function pageWithEverything(browser, url, game, viewport) {
     const origin = new URL(url).origin;
     const layers = await mapLayerIds(origin, game);
     if (layers.length === 0) return null;
@@ -29,7 +29,7 @@ async function pageWithEverything(browser, url, game, width) {
         throw new Error(`MAP-44: ${game}'s assets list: HTTP ${resp.status}`);
     const real = resp.ok ? await resp.json() : {};
     const ctx = await browser.newContext({
-        viewport: { width, height: 760 },
+        viewport,
         deviceScaleFactor: 2,
     });
     const page = await ctx.newPage();
@@ -148,7 +148,7 @@ async function checkFocusRing(page, { game, width, expect }) {
 
 export async function checkMapTools(browser, { url, game, expect, outDir }) {
     for (const width of PHONE_WIDTHS) {
-        const page = await pageWithEverything(browser, url, game, width);
+        const page = await pageWithEverything(browser, url, game, { width, height: 760 });
         /* a failure, not a skip: it runs only on DEMO_LOCAL_ASSETS' games, each of which has a map */
         if (!page) return expect(game, false, 'MAP-44: no map layers to give the tools to');
         try {
