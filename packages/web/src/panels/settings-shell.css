@@ -167,11 +167,6 @@
     margin: 0;
     color: var(--muted);
 }
-.settings-row:focus-visible,
-.settings-crumbs a:focus-visible {
-    outline: 2px solid var(--ink-strong);
-    outline-offset: -2px;
-}
 .settings-row-title {
     font-weight: 600;
 }
@@ -228,10 +223,6 @@
 .settings-btn-danger {
     border-color: var(--brand-red);
     color: var(--danger-text);
-}
-.settings-btn:focus-visible {
-    outline: 3px solid var(--ink-strong);
-    outline-offset: 2px;
 }
 .settings-btn:disabled {
     opacity: 0.55;
@@ -424,11 +415,6 @@ html.settings-popup-open .settings-page {
     color: var(--ink);
     cursor: pointer;
 }
-.settings-need-open:focus-visible,
-.settings-need-dismiss:focus-visible {
-    outline: 2px solid var(--ink-strong);
-    outline-offset: -2px;
-}
 .settings-need-note {
     margin: 0 4px;
     color: var(--muted);
@@ -459,15 +445,29 @@ html.settings-popup-open .settings-page {
 /* STEAMENTRY-03: the ring on the control in focus is 3 px and high contrast, drawn from a couch, on
  * every control of Settings and of a question over it; after a controller's move it shows whatever
  * the browser last saw (`data-input` is set by the pad, cleared by a touch or a click). Rows sit in
- * lists that clip, so theirs is drawn inside. */
-.settings-own :focus-visible,
-.settings-popup :focus-visible,
+ * lists that clip, so theirs is drawn inside, and so is a link-like button's (the page edge cut one
+ * by 6 px). The selectors lead with `html`, so no later rule of equal weight in the other sheets
+ * (a row's 2 px, a choice row's) can take the ring back, whatever order the sheets load in. */
+html .settings-own :focus-visible,
+html .settings-popup :focus-visible,
 html[data-input='pad'] .settings-own :focus,
 html[data-input='pad'] .settings-popup :focus {
     outline: 3px solid var(--ink-strong);
     outline-offset: 3px;
 }
-.settings-list :focus-visible,
+html .settings-own .text-link-btn:focus-visible,
+html .settings-list :focus-visible,
+html[data-input='pad'] .settings-own .text-link-btn:focus,
 html[data-input='pad'] .settings-list :focus {
+    outline-offset: -3px;
+}
+/* a choice's row draws the ring for its radio, inside it like the rows of a list */
+html .choice-row input:focus-visible,
+html[data-input='pad'] .choice-row input:focus {
+    outline: none;
+}
+html .choice-row:has(input:focus-visible),
+html[data-input='pad'] .choice-row:has(input:focus) {
+    outline: 3px solid var(--ink-strong);
     outline-offset: -3px;
 }

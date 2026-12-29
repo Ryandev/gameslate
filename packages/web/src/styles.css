@@ -6568,8 +6568,9 @@ button.guide-need {
     outline: none;
 }
 .choice-row:has(input:focus-visible) {
-    outline: 2px solid var(--accent-text);
-    outline-offset: 2px;
+    /* 3 px, inside the row (STEAMENTRY-03); Settings' own sheet says it again after a pad's move */
+    outline: 3px solid var(--ink-strong);
+    outline-offset: -3px;
 }
 .choice-row-text {
     flex: 1;
