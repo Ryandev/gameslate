@@ -134,4 +134,39 @@ describe('MAP-587: a graphics context the device takes back', () => {
         await settle();
         expect(onNoGraphics).toHaveBeenCalledTimes(1);
     });
+
+    it('stops after three losses in a short time, and says so instead of making canvases for ever', async () => {
+        const f = fakeGl();
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(f.gl as never);
+        const onNoGraphics = vi.fn();
+        const r = render(cloneElement(canvasOf(shown), { onNoGraphics }));
+        await settle();
+        const lose = async () => {
+            const old = r.container.querySelector('canvas');
+            act(() => void old?.dispatchEvent(new Event('webglcontextlost')));
+            await newCanvas();
+            return r.container.querySelector('canvas') !== old;
+        };
+        expect([await lose(), await lose()]).toEqual([true, true]);
+        expect(onNoGraphics).not.toHaveBeenCalled();
+        expect(await lose()).toBe(false);
+        expect(onNoGraphics).toHaveBeenCalledTimes(1);
+    });
+
+    it('losses far apart are each drawn again', async () => {
+        const f = fakeGl();
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(f.gl as never);
+        const clock = vi.spyOn(performance, 'now');
+        const onNoGraphics = vi.fn();
+        const r = render(cloneElement(canvasOf(shown), { onNoGraphics }));
+        await settle();
+        for (let n = 1; n <= 4; n++) {
+            clock.mockReturnValue(n * 60_000);
+            const old = r.container.querySelector('canvas');
+            act(() => void old?.dispatchEvent(new Event('webglcontextlost')));
+            await newCanvas();
+            expect(r.container.querySelector('canvas')).not.toBe(old);
+        }
+        expect(onNoGraphics).not.toHaveBeenCalled();
+    });
 });

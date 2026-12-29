@@ -3,7 +3,7 @@ import type { CellView, MapLayer } from '@gameslate/sdk';
 import type { Camera3DAngles } from './map-projection.js';
 import { meshDrawn, meshDrawnKey, type ParsedMeshData } from './mesh-gl.js';
 import { keepLoadingMesh } from './mesh-load.js';
-import { whenContextLost } from './mesh-context.js';
+import { lossCounter, whenContextLost } from './mesh-context.js';
 import {
     clearMesh,
     createMeshGl,
@@ -36,11 +36,17 @@ interface Props {
 
 /**
  * A floor's mesh, drawn. A tablet takes a page's graphics context back (asleep, in the background,
- * short of memory) and the canvas then stays empty: a new canvas is made for it (MAP-587).
+ * short of memory) and the canvas then stays empty: a new canvas is made for it (MAP-587), but not
+ * for ever where each is taken back too.
  */
 export function Map3DCanvas(props: Props) {
     const [canvasNo, setCanvasNo] = useState(0);
-    return <MeshCanvas key={canvasNo} {...props} onLost={() => setCanvasNo(n => n + 1)} />;
+    const [tooManyLost] = useState(lossCounter);
+    const onLost = () => {
+        if (tooManyLost()) props.onNoGraphics?.();
+        else setCanvasNo(n => n + 1);
+    };
+    return <MeshCanvas key={canvasNo} {...props} onLost={onLost} />;
 }
 
 function MeshCanvas({

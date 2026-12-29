@@ -26,22 +26,26 @@ export function keepLoadingMesh(
     let failures = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ask = async (): Promise<void> => {
+        let data: ParsedMeshData | null;
         try {
-            const data = await loadMeshAndAtlas(at.gameId, at.layerId, at.assetRev, at.imageExt);
-            if (stopped) return;
-            if (data) return on.loaded(data);
-            failures += 1;
-            log('mesh not loaded for %s, try %d', at.layerId, failures);
-            on.problem?.('not-loaded');
-            /* safe to drop: ask recovers from every failure itself */
-            timer = setTimeout(() => void ask(), retryDelayMs(failures));
+            data = await loadMeshAndAtlas(at.gameId, at.layerId, at.assetRev, at.imageExt);
         } catch (e) {
             /* Recovered: the file came and is no mesh, so asking again gives the same: it is said */
             log('mesh unreadable for %s: %O', at.layerId, e);
             if (!stopped) on.problem?.('unreadable');
+            return;
         }
+        if (stopped) return;
+        /* outside the try: an error while drawing is no damaged file, and no rebuild mends it */
+        if (data) return on.loaded(data);
+        failures += 1;
+        log('mesh not loaded for %s, try %d', at.layerId, failures);
+        on.problem?.('not-loaded');
+        /* dropped as below */
+        timer = setTimeout(() => void ask(), retryDelayMs(failures));
     };
-    /* safe to drop: as above */
+    /* dropped on purpose: a failed load is handled above, and an error while drawing goes to the
+     * page's problem log as an unhandled rejection (page-problems.ts) */
     void ask();
     return () => {
         stopped = true;
