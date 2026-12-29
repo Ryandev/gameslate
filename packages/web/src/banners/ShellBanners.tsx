@@ -54,7 +54,9 @@ export function ShellBanners({
     const bodySaysIt = version !== null && !m.shell.showGlobalSettings;
     const line = version === null ? m.live.unsupportedGame : unsupportedSentence(version);
     return (
-        <>
+        /* one box with no layout of its own, so the arrow keys and a pad reach the banners' links
+         * and buttons (the yellow bar's "How to set up GameSlate", STEAMENTRY-03) */
+        <div className="shell-banners" data-banners>
             <ConsentToast
                 paused={m.live.consent?.paused ?? NONE}
                 onOpenPlugin={m.shell.openPlugin}
@@ -100,6 +102,6 @@ export function ShellBanners({
             )}
             {/* the PC's map build toast (MAP-53), or in its place the rebuild strip in the flow (SHELL-53) */}
             {stream === 'streaming' && <RebuildWhileIdle m={m} mayChange={mayChange} />}
-        </>
+        </div>
     );
 }

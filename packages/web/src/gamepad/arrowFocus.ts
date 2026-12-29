@@ -55,14 +55,25 @@ const shut = (el: HTMLElement): boolean => {
     return closed !== null && !(el.tagName === 'SUMMARY' && el.parentElement === closed);
 };
 
-/** The controls the focus may move between: the open question's, else the page's. */
-export function controlsOf(page: Element | null): HTMLElement[] {
-    const scope = openModal(page) ?? page;
+/* what a list of controls is made of: the visible ones, in page order */
+function visibleOf(scope: Element | null | undefined): HTMLElement[] {
     const all = [...(scope?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter(
         el => !shut(el),
     );
     const laidOut = all.some(el => el.getClientRects().length > 0);
     return laidOut ? all.filter(el => el.getClientRects().length > 0) : all;
+}
+
+/** The controls of the page itself (the first of them is where the Steam entry starts). */
+export const pageControlsOf = (page: Element | null): HTMLElement[] => visibleOf(page);
+
+/** The controls the focus may move between: the open question's, else the banners above the page
+ * (the yellow bar's links, each in page order before it) and the page's. */
+export function controlsOf(page: Element | null): HTMLElement[] {
+    const modal = openModal(page);
+    if (modal !== null) return visibleOf(modal);
+    const banners = document.querySelector('[data-banners]');
+    return [...visibleOf(banners), ...visibleOf(page)];
 }
 
 const centreOf = (el: HTMLElement) => {

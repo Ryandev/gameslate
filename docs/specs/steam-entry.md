@@ -57,7 +57,9 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   focus to the next control in that direction; Enter or A presses the one in focus; Escape or B
   goes back (closes the pop-up, or goes up a page). The focus is always drawn, a ring that can be
   seen from a couch, on every control, and it keeps 3:1 against what is behind it (a dark outline on
-  a light band, so a pale card and a dark one alike); a control the focus moves to is scrolled into view.
+  a light band, so a pale card and a dark one alike); a control the focus moves to is scrolled into view. The links and buttons of the banners
+  above the page (the yellow bar's "How to set up GameSlate") are in the same focus order, before the
+  page's own; the entry still starts on the page's first button.
   Nothing needs a pointer, and touch and mouse go on working as they do. Held by:
   `packages/web/src/panels/SettingsPad.test.tsx` (through Settings itself: the arrow keys move the
   focus down and up the page and stop at its ends, with nothing focused an arrow takes the first

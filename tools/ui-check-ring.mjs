@@ -36,7 +36,7 @@ function measureRings(pageName) {
     };
     const found = [];
     const controls = document.querySelectorAll(
-        '.settings-own a[href], .settings-own button:not([disabled]), .settings-own input:not([disabled]), .settings-own summary',
+        '[data-banners] a[href], [data-banners] button:not([disabled]), .settings-own a[href], .settings-own button:not([disabled]), .settings-own input:not([disabled]), .settings-own summary',
     );
     for (const el of controls) {
         const box = el.getBoundingClientRect();
