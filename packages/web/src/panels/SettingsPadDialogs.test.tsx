@@ -263,7 +263,7 @@ describe('hidden controls and text fields (STEAMENTRY-03)', () => {
         expect(ev.defaultPrevented).toBe(false);
     });
 
-    it('STEAMENTRY-03: a keyboard’s arrow keeps its text field, a pad’s leaves it', () => {
+    it('STEAMENTRY-03: a keyboard’s Left and Right keep a line of text, its Up and Down and a pad’s every arrow leave it', () => {
         const host = mount(
             <Page>
                 <input type="text" aria-label="Key" />
@@ -272,9 +272,12 @@ describe('hidden controls and text fields (STEAMENTRY-03)', () => {
         );
         const input = host.querySelector('input');
         input?.focus();
-        act(() => void key('ArrowDown'));
+        act(() => void key('ArrowRight'));
         expect(document.activeElement).toBe(input);
-        act(() => void key('ArrowDown', {}, true));
+        act(() => void key('ArrowDown'));
+        expect(document.activeElement?.textContent).toBe('After');
+        input?.focus();
+        act(() => void key('ArrowRight', {}, true));
         expect(document.activeElement?.textContent).toBe('After');
     });
 

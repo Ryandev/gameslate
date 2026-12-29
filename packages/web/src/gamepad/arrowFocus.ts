@@ -33,12 +33,18 @@ export function isTextEntry(el: Element | null): boolean {
     );
 }
 
-/* a control that uses the arrow keys itself: text, a slider, a list, a choice among radios */
-function usesArrows(el: Element | null): boolean {
+/* a control that uses the arrow keys itself: text (a line of it keeps only Left and Right, so Up and
+ * Down move on), a list, a slider. A choice among radios (ChoiceRows) says itself when it keeps a key. */
+function usesArrows(el: Element | null, dir: Dir): boolean {
     if (!(el instanceof HTMLElement)) return false;
-    if (el instanceof HTMLSelectElement || isTextEntry(el)) return true;
-    if (el instanceof HTMLInputElement) return el.type === 'radio' || el.type === 'range';
-    return ['slider', 'listbox', 'menu', 'radio', 'tab'].includes(el.getAttribute('role') ?? '');
+    if (el instanceof HTMLSelectElement) return true;
+    if (el instanceof HTMLInputElement && el.type === 'radio') return false;
+    if (el instanceof HTMLInputElement && el.type === 'range') return true;
+    if (isTextEntry(el)) {
+        const oneLine = el instanceof HTMLInputElement;
+        return !(oneLine && (dir === 'up' || dir === 'down'));
+    }
+    return ['slider', 'listbox', 'menu', 'tab'].includes(el.getAttribute('role') ?? '');
 }
 
 /* a control the player can't see can't take the focus: hidden, inert, in a closed details, under
@@ -109,7 +115,7 @@ export function useArrowFocus(page: RefObject<HTMLElement | null>): void {
             if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return;
             const from =
                 document.activeElement instanceof HTMLElement ? document.activeElement : null;
-            if (usesArrows(from) && !padKeys.has(ev)) return;
+            if (usesArrows(from, dir) && !padKeys.has(ev)) return;
             const to = nextControl(controlsOf(page.current), from, dir);
             if (to === null || to === from) return;
             to.focus();

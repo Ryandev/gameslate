@@ -1,10 +1,8 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { settingsForKind } from '../ai/ai-settings.js';
-import { emptyUsage } from '../ai/llm-usage.js';
 import { pairingApi } from '../testing/pairing.js';
-import { pluginsApi } from '../testing/plugins.js';
+import { settingsProps } from '../testing/settingsProps.js';
 import { render } from '../testing/render.js';
 import { ReportSheet } from './ProblemReport.js';
 import { ShareSheet } from './ShareSheet.js';
@@ -17,38 +15,9 @@ import path from 'node:path';
  * fake `navigator.getGamepads` read on the real clock and the real animation frame (the rules on
  * made-up readings are gamepad/padRules.test.ts) */
 
-function props(over: Partial<SettingsPageProps> = {}): SettingsPageProps {
-    return {
-        titleStrip: null,
-        connStatus: 'live',
-        isGameRunning: false,
-        gameId: null,
-        gameTitle: null,
-        connectedClients: 0,
-        stayAwakeOn: false,
-        stayAwakeHeld: false,
-        onToggleStayAwake: () => undefined,
-        llmSettings: settingsForKind('anthropic', 'pc.local'),
-        onChangeLlmSettings: () => undefined,
-        aiUsage: emptyUsage(new Date()),
-        chatOptions: { hintTier: 1, drawMapTrails: false },
-        onChangeChatOptions: () => undefined,
-        plugins: pluginsApi(),
-        pairing: pairingApi(),
-        spoilers: {
-            gameTitle: null,
-            level: 'left',
-            revealed: 0,
-            onLevel: () => undefined,
-            onHideRevealed: () => undefined,
-        },
-        ...over,
-    } as SettingsPageProps;
-}
-
 /** The page, in the document so the focus can be in it. */
 function shown(over: Partial<SettingsPageProps> = {}) {
-    const r = render(<SettingsPage {...props(over)} />);
+    const r = render(<SettingsPage {...settingsProps(over)} />);
     document.body.append(r.container);
     return r;
 }
