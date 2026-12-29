@@ -175,7 +175,10 @@ describe("GameSlate's certificate's name", () => {
         ['chimeraos', 'GameSlate on chimeraos 2026-12-18'],
         ['Ryan’s PC_2', 'GameSlate on Ryan-s PC-2 2026-12-18'],
         ['-.lead', 'GameSlate on lead 2026-12-18'],
-        ['x'.repeat(80), `GameSlate on ${'x'.repeat(40)} 2026-12-18`],
+        [
+            'x'.repeat(80),
+            `GameSlate on ${'x'.repeat(64 - 'GameSlate on  2026-12-18'.length)} 2026-12-18`,
+        ],
         ['', 'GameSlate on this PC 2026-12-18'],
     ])('PAIRING-01: %j is named %j', (hostname, name) => {
         /* noon UTC: the same date from UTC-11 to UTC+11 */

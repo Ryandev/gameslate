@@ -12,9 +12,11 @@ function query(name: string, qtype = 1, flags = 0, id = 0): Buffer {
 
 describe('decodeQName', () => {
     it('reads labels, lower-cased', () => {
-        expect(decodeQName(Buffer.from(qname('GameSlate-X.Local')), 0)).toEqual({
+        const name = 'GameSlate-X.Local';
+        expect(decodeQName(Buffer.from(qname(name)), 0)).toEqual({
             name: 'gameslate-x.local',
-            nextOffset: 19,
+            /* a length byte before the first label, one for the dot, and the zero that ends it */
+            nextOffset: name.length + 2,
         });
     });
     it('follows a compression pointer and continues after the pointer', () => {

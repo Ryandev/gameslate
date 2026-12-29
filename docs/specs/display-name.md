@@ -23,3 +23,15 @@ names the product in a sentence elsewhere is left as it is: only the files the t
   script, which can't import it, names the product as it says, held equal by a test.
 - **BRAND-04** A hard-coded display name in a listed file fails `tests/display-name.test.ts`, unless
   it is on the test's short allowlist, each entry with its reason.
+
+## Nothing left of the old name
+
+`tools/old-name.mjs` looks for the project's old name, in any case; `tools/old-name-allowed.json`
+says what may stay and switches the check on. It is off until the rename is done everywhere.
+
+- **BRAND-06** Once it is switched on, the check (`tests/old-name.test.ts`, and each plugin repo's copy) fails on the old name
+  in the text or the name of any tracked file, or any new one git doesn't ignore, giving the file and line.
+- **BRAND-07** What may stay is listed with its file, its count and a reason, and may be narrowed to
+  quoted words. An entry that no longer fits (a different count, no such file) fails too.
+- **BRAND-08** `node tools/old-name.mjs --built <path>` reads a built app, a setup page or an
+  installer's folder, names and bytes, where the count must be zero.
