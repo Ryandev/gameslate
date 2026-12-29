@@ -171,8 +171,11 @@ in its settings before it starts, and say so in the brief of any agent that star
 the machine's output too, and tell the maintainer, who has to unmute it. Why: on 2026-12-26 at 22:25 a
 Windows test's 2 Ship played its music beside the sleeping maintainer, who had to ask three times for
 silence (#737 makes headless runs silent by themselves).
-A settings file isn't proof: that game ignored `0` where it wanted `0.0`. Read the machine's own sound
-meter in the first seconds, and close a game that shows a level.
+A settings file isn't proof: 2 Ship ignores `0` and wants `0.0`; Ship of Harkinian ignores `0.0`, wants
+`0`, and otherwise plays at 40%. So also start it with `SDL_AUDIODRIVER=dummy` (SDL games; for others find
+the like), and have the machine's sound meter **running before** the start, closing a game that shows any
+level. Why: on 2026-12-29 a brief's "literal 0.0" played Ship of Harkinian for some ten seconds beside the
+sleeping maintainer, and the meter was read only after the start.
 
 **Decided (the maintainer, 2026-12-07): attract demos and shared saves, never live play.** Besides
 TAS replays, a run here may be a game's attract demos (`gameslate drive attract`, no input) or a
