@@ -56,6 +56,10 @@ memory without checking its shape first. Walking a chain, count steps, not names
   put the area's name on the player's own room, which the Map then rings.
 - **Round a live position.** A player standing still trembles in the sixth decimal, so every poll looked
   like a change.
+- **Check a field's name against what the game prints.** Hollow Knight's `hasDashSlash` is the Great Slash and
+  its `hasUpwardSlash` the Dash Slash.
+- **One Mono query takes 64 fields of a class.** Ask for a bigger class under several keys; a test's made-up
+  memory must give those keys one shared layout (both Hollow Knight, 2026-12-29).
 - **Open the app early.** 440 passing tests missed the absent `registry/games/<id>/manifest.json` (no map at
   all), lines too thick for a phone, and pins that gave hidden places away
   (all from Hollow Knight, 2026-12-28 and 29; not released, and only its first room read in the game).
