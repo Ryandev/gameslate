@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { plainPluginText, type ReaderReason } from '@gameslate/sdk';
+import { plainPluginText, type ProgramSystem, type ReaderReason } from '@gameslate/sdk';
 import {
     currentOs,
     PLATFORMS,
@@ -14,7 +14,13 @@ import type { ImageHashes } from '../pack/image-hashes.js';
 import { readFailureOf, type PathRefused } from './path-refused.js';
 import { gameCodeBeside, type GameCode } from './game-code.js';
 import { isUnreadableProgram, platformsRunning } from './unreadable-programs.js';
-import { isGameSlateItself, neverReadRefusal, ownNodePath } from './never-read.js';
+import {
+    isGameSlateItself,
+    isHinted,
+    neverReadRefusal,
+    ownNodePath,
+    withoutDeleted,
+} from './never-read.js';
 
 /**
  * The plugin whose verified build id matches a running process: its native ELF, or a Wine/Proton
@@ -318,24 +324,30 @@ function codeMatch(
 
 /* The first of the plugins that verified a program's build which may read it. Several can: one
  * Unity player runs many games. While one's game is being checked the player is told so; a refusal
- * is said only when every one refuses. Null when none knows the build. */
+ * is said only when every one refuses, and is of the game whose program has this file name, if any: a
+ * patch can keep a game's player, or move it to one that only other games pin (MONO-32). Null when none knows the build. */
 function programPlugin(
-    buildId: string,
+    { exePath, buildId, system }: { exePath: string; buildId: string; system: ProgramSystem },
     plugins: readonly PinnedSource[],
-    gameCode: () => GameCode,
+    gameCode: (exePath: string) => GameCode,
 ): PluginMatch | null {
     const verified = plugins.filter(p => p.supportedBuildIds.has(buildId));
     if (verified.length === 0) return null;
-    const code = gameCode();
+    const code = gameCode(exePath);
     const matches = verified.map(p => programMatch(p, buildId, code));
+    const settled =
+        matches.find(m => m.plugin) ?? matches.find(m => m.unsupportedReason === 'checking');
+    if (settled) return settled;
+    const program = path.basename(withoutDeleted(exePath));
+    const named = plugins.find(p => isHinted(p, program));
+    if (named && code.kind === 'sha1')
+        return {
+            unsupportedDetail: `${named.gameId}: this version isn't one its plugin reads (build ${buildId}, game code sha1 ${code.sha1})`,
+            unsupportedReason: 'image-refused',
+            unsupportedVersion: { gameId: named.gameId, buildId, system },
+        };
     const refusals = matches.flatMap(m => m.unsupportedDetail ?? []);
-    return (
-        matches.find(m => m.plugin) ??
-        matches.find(m => m.unsupportedReason === 'checking') ?? {
-            ...matches[0],
-            unsupportedDetail: refusals.join('; '),
-        }
-    );
+    return { ...matches[0], unsupportedDetail: refusals.join('; ') };
 }
 
 /** What matching a program needs beside it and the plugins. */
@@ -352,7 +364,7 @@ export function matchElfProgram(
     plugins: readonly PinnedSource[],
     { platforms, gameCode }: ProgramContext,
 ): PluginMatch | null {
-    const baseName = path.basename(exePath);
+    const baseName = path.basename(withoutDeleted(exePath));
     /* judged by its name alone: its build id is never read */
     const refusal = neverReadRefusal([baseName], plugins);
     if (refusal) return refusal;
@@ -362,9 +374,9 @@ export function matchElfProgram(
     if (reason) return { unsupportedDetail: reason };
     const buildId = readBuildId();
     if (!buildId) return null;
-    const match = programPlugin(buildId, plugins, () => gameCode(exePath));
+    const match = programPlugin({ exePath, buildId, system: 'Linux' }, plugins, gameCode);
     if (match) return match;
-    const hinted = plugins.find(p => p.executableHints.includes(baseName));
+    const hinted = plugins.find(p => isHinted(p, baseName));
     return hinted
         ? {
               unsupportedDetail: `${baseName} (buildId ${buildId} not in verified offset table)`,
@@ -396,16 +408,20 @@ export function matchPeImages(
     if (refusal) return refusal;
     for (const img of images) {
         if (isUnreadableProgram(img.exePath, platforms)) continue;
-        const peBase = path.basename(img.exePath);
+        const peBase = path.basename(withoutDeleted(img.exePath));
         const reason = knownUnsupported(plugins, peBase);
         if (reason) return { unsupportedDetail: reason };
         const match =
             img.pe.buildId === null
                 ? null
-                : programPlugin(img.pe.buildId, plugins, () => gameCode(img.exePath));
+                : programPlugin(
+                      { exePath: img.exePath, buildId: img.pe.buildId, system: 'Windows' },
+                      plugins,
+                      gameCode,
+                  );
         if (match) return match.plugin ? { ...match, peExePath: img.exePath } : match;
         for (const plugin of plugins) {
-            if (plugin.executableHints.some(h => h.toLowerCase() === peBase.toLowerCase())) {
+            if (isHinted(plugin, peBase)) {
                 unsupportedDetail = `${peBase} (PE buildId ${img.pe.buildId ?? 'none'} not in verified offset table)`;
                 unsupportedVersion = {
                     gameId: plugin.gameId,

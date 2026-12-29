@@ -51,7 +51,9 @@ own (native) memory, so a pack could place only what happens to note its positio
 - **It is a function of the sdk over `readMany`**, run in the plugin, not a new call into the core.
   The core adds only where this build of Unity keeps those things (`native` in a `found` answer).
 - **The layout is the engine's** (`unity-layouts.ts`), by the build id of the file that holds it:
-  `UnityPlayer.so`, or the program itself where there is none, as in Blasphemous.
+  `UnityPlayer.so`, or the program itself where there is none, as in Blasphemous for Linux; for Windows
+  `UnityPlayer.dll`. A library is loaded at another address each time, and its tables of classes (which say
+  what is a renderer) move with it, so the core adds where it is before it hands them over.
 
 ## Criteria
 
@@ -68,6 +70,11 @@ own (native) memory, so a pack could place only what happens to note its positio
   Flatpak's own, looks like a program without one.)
 - **MONO-03** The permission for the build names its game code, and an update that pins another
   asks for that permission again.
+- **MONO-32** A known program with game code that isn't pinned is told to the player as the game in a version
+  that isn't supported (SHELL-32), when the program has the name of a game a plugin reads (its
+  `executableHints`), and as the Linux or the Windows version, whichever was found (SHELL-72). Under any
+  other name it stays a game no plugin reads, since the stock player is in many games (the lead,
+  2026-12-29).
 
 ### The library
 
@@ -87,8 +94,12 @@ own (native) memory, so a pack could place only what happens to note its positio
 - **MONO-27** Unity 6000.0.61f1's `mono-2.0-bdwgc.dll` has a layout of its own, and everything asked of the
   older one holds for it. Another build of that library is refused, and nothing of it is read.
 - **MONO-28** In a game under Proton the file that holds the engine is `UnityPlayer.dll`: a refusal names it
-  and its build id, never the program's. No Windows engine has a layout, so `native` is refused there
+  and its build id, never the program's. One with no layout has `native` refused
   while the classes are still answered.
+- **MONO-30** Unity 2017.4.40f1's Windows `mono.dll` has a layout of its own, beside the Linux library of the
+  same Unity, and everything asked of that one holds for it.
+- **MONO-31** So has its `UnityPlayer.dll`: where things stand and whether they can be seen is answered there as on
+  Linux, wherever the DLL was loaded.
 - **MONO-29** In a running game under Proton, a query is waited for while the game starts and then found,
   what it leads to is what the game's screen shows, and no class the game's code has is missing. An
   unfinished one whose last name another class shares is counted apart, as unsure.
@@ -227,7 +238,7 @@ then the proof. With a copy of the game:
   takes the host's four arguments, turns the paths into Windows ones (`Z:\...`), runs the host with them in
   a copy of a Proton prefix, passes its output and input on, and stays its parent. Proton's
   `runinprefix` sends a program's output to its log (`PROTON_LOG`), so the program reads it from there.
-  Unity 6000.0.61f1's passed whole on 2026-12-29.
+  Unity 6000.0.61f1's passed whole on 2026-12-29, and so did 2017.4.40f1's `mono.dll`.
 
 ### On a running game
 
@@ -259,12 +270,14 @@ that table names the table of functions beside it.
    calls through the component's first word, the table of its class: the function it reaches
    loads `enabled`, and every table in the engine that holds that function there is one of `renderers`.
    The sprite's is the one whose loader names `m_FlipX` and whose constructor sets the colour that
-   `SpriteRenderer.get_color` loads, with `alpha` last. In a `UnityPlayer.so` the tables move with the
-   file, so the core would have to add where it is loaded before it hands them over.
+   `SpriteRenderer.get_color` loads, with `alpha` last. In a library the tables move with the
+   file: give them from its start, with `kindsFrom: 'the file'`, and the core adds where it is loaded.
+   The same function can sit at another place of the table on Windows (0xe0, not 0xe8, in 2017.4).
 5. **Prove it:** give the functions' addresses to `unity-library.test.ts` and run it with
    `UNITY_ENGINE`. It maps the engine into a program of ours (`testing/unity-host.c`), has the engine link
    40 trees, place 1,920 objects and switch them on and off, and compares. That host maps a program linked to fixed
-   addresses; a `UnityPlayer.so` is loaded with `dlopen` instead, which has to be added first. A newer engine
+   addresses, or a `UnityPlayer.dll` where it asks to be: its functions are called the Windows way, so it
+   needs neither Windows nor Proton. A `UnityPlayer.so` is loaded with `dlopen` instead, which has to be added first. A newer engine
    that reaches a place another way needs its own steps in the sdk, not only numbers.
 
 ### From Unity's source
