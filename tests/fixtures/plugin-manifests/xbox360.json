@@ -2,7 +2,7 @@
     "id": "xbox360",
     "name": "Xbox 360",
     "author": "Ryandev",
-    "version": "0.3.2",
+    "version": "0.3.3",
     "sdkApi": 5,
     "minSdk": "0.44.0",
     "credits": [
@@ -56,7 +56,7 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "e7b588d491dd52242768a3231d5770f707f30cc409e382d802f30b1477af3439"
+        "sha256": "337b4a12509ae57a28c6b5be657efc801104a83c183e49b12c2ef443747b0831"
     },
     "wasm": [
         {
