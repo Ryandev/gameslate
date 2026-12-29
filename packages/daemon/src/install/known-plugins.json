@@ -3,16 +3,16 @@
         {
             "id": "blasphemous",
             "repo": "Ryandev/gameslate-blasphemous",
-            "version": "0.3.2",
-            "url": "https://github.com/Ryandev/gameslate-blasphemous/releases/download/v0.3.2/blasphemous-0.3.2.zip",
-            "sha256": "823decf74280f694e0c06fc342c08cbcb2e0883c1260c763233eb154f47d7795",
+            "version": "0.4.0",
+            "url": "https://github.com/Ryandev/gameslate-blasphemous/releases/download/v0.4.0/blasphemous-0.4.0.zip",
+            "sha256": "e54bdf26dcb9b7bfb7af3891117732ca31e97ceac5decdce4006ea4280e9a368",
             "manifest": {
                 "id": "blasphemous",
                 "name": "Blasphemous",
                 "author": "Ryandev",
-                "version": "0.3.2",
+                "version": "0.4.0",
                 "sdkApi": 5,
-                "minSdk": "0.48.0",
+                "minSdk": "0.54.0",
                 "credits": [],
                 "games": [
                     {
@@ -36,8 +36,18 @@
                                 "id": "c25a070b81b5c2cfe297457cf768cd9f8ee1862e",
                                 "name": "Blasphemous.x86_64",
                                 "kind": "program",
+                                "version": "4.0.67",
                                 "gameCodeSha1": [
                                     "2c38b4d5dad48e3d0ff69502f8f76914508df017"
+                                ]
+                            },
+                            {
+                                "id": "8ef8e2a93af6344fabadd29405218f32",
+                                "name": "Blasphemous.exe",
+                                "kind": "program",
+                                "version": "4.0.67",
+                                "gameCodeSha1": [
+                                    "60dd4d3ba7a262430f6c55ba53e1abeb793eb766"
                                 ]
                             }
                         ]
@@ -48,11 +58,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "ceba53c7ed56fb11222ab4a3cea361479cb8cf5e328d6c39259e6c50f7177c65"
+                    "sha256": "4a5173c3fa45778e6161a2e59318ef3d66d62706e5f53707c7ec14674b3cedcc"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "1c824abc226ac66e42705364972cd5d5a1b9f223513ca66898cc082efda074a4"
+                    "sha256": "2977e582f68742186a945a37d8ed2b3c46ef5f23c73d71891a272cfea6e4c447"
                 }
             }
         },
