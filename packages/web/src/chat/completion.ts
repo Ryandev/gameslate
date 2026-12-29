@@ -16,20 +16,19 @@ import type { ChatOptions } from '../settings/appConfig.js';
 import type { ChatTurn, ReplyAction } from '../ai/llm.js';
 import {
     hasNeededLimit,
-    limitExempt,
     LIMIT_NEEDED_MESSAGE,
     settingsProblem,
     type LlmSettings,
 } from '../ai/ai-settings.js';
 import { insecureServerProblem } from '../connection/secure-page.js';
-import type { TokenUsage } from '../ai/ai-protocols.js';
-import { limitMessage, limitState, type ReplyEnd, type UsageRecord } from '../ai/llm-usage.js';
+import { limitMessage, limitState, type UsageRecord } from '../ai/llm-usage.js';
 import { sanitizeChatHistoryForLlm, stripTrailTagForDisplay } from '../ai/llm.js';
 import { decodeDataEscapes, userTurnText, type Asked } from '../prompt/prompt-data.js';
 import { buildSpoilerSafeSystemPrompt } from '../prompt/system-prompt.js';
 import type { CategoryShown } from '../map/pinVisibility.js';
 import { resolveTrailFromReplyOrQuery } from '../ai/reply-actions.js';
 import { streamLlmReply } from '../ai/llm-stream.js';
+import { replyCount, type OnReplyUsage } from '../ai/reply-count.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 export type HintTier = 1 | 2 | 3;
@@ -53,8 +52,7 @@ export interface CompletionContext {
     llmSettings: LlmSettings;
     /** this device's token count so far (SETTINGS-11) */
     aiUsage: UsageRecord;
-    /** a reply's reported usage (null when the provider gave none) and how it ended */
-    onReplyUsage: (usage: Partial<TokenUsage> | null, end: ReplyEnd) => void;
+    onReplyUsage: OnReplyUsage;
     now: () => Date;
     /** whether pins of this category may be offered (`categoryOfferedFor`) */
     categoryShown: CategoryShown;
@@ -73,6 +71,9 @@ export interface CompletionRequest {
     /** the map pin the question is about (never set for a general nudge) */
     focusedLandmark?: MapLandmark;
     fast?: boolean;
+    /** answers with this model instead of the chosen one: the question asked again while that
+     * one is busy, before the new choice has reached the page (SETTINGS-840) */
+    model?: string | undefined;
     skipActions?: boolean;
     multiWayfind?: boolean;
     offMapTarget?: boolean;
@@ -182,11 +183,12 @@ async function streamReply(
     req: CompletionRequest,
     systemPrompt: string,
 ): Promise<string> {
-    let raw = '';
-    /* counted however the reply ends: a stream that fails midway was still paid for */
-    let usage: Partial<TokenUsage> | null = null;
-    let completed = false;
     const userMessage = userTurnText(req.prompt, req.asked);
+    /* what goes out: the last turns as sent, suggested ones as data */
+    const history = sanitizeChatHistoryForLlm(req.priorTurns).map(t => t.content);
+    const sent = [systemPrompt, ...history, userMessage];
+    const counted = replyCount(ctx.llmSettings, sent, ctx.onReplyUsage);
+    let completed = false;
     try {
         await streamLlmReply({
             settings: ctx.llmSettings,
@@ -197,35 +199,18 @@ async function streamReply(
             spend: { usage: ctx.aiUsage, now: ctx.now() },
             signal: req.signal,
             onChunk: delta => {
-                raw += delta;
-                req.onPartial?.(stripTrailTagForDisplay(raw));
+                counted.onText(delta);
+                req.onPartial?.(stripTrailTagForDisplay(counted.text()));
             },
-            onUsage: u => {
-                usage = u;
-            },
+            onUsage: counted.onUsage,
+            onMayCharge: counted.onMayCharge,
         });
         completed = true;
     } finally {
-        /* what goes out: the last turns as sent, suggested ones as data */
-        const history = sanitizeChatHistoryForLlm(req.priorTurns).map(t => t.content);
-        const sent = [systemPrompt, ...history, userMessage];
-        /* estimated only for a reply the AI answered (it finished, or sent text) and that may
-         * charge; a refusal before any reply (a 503) is left uncounted, as before */
-        const answered = completed || raw !== '';
-        const estimate = answered && !limitExempt(ctx.llmSettings);
-        ctx.onReplyUsage(usage, {
-            completed,
-            ...(estimate ? { estimatedTokens: textTokens([...sent, raw]) } : {}),
-        });
+        counted.end(completed);
     }
-    return raw;
+    return counted.text();
 }
-
-/* About four characters a token in English text: a stated estimate for a reply whose AI
- * reported no size, so a limit still counts it (SETTINGS-11). */
-const CHARS_PER_TOKEN = 4;
-const textTokens = (texts: string[]): number =>
-    Math.ceil(texts.reduce((n, t) => n + t.length, 0) / CHARS_PER_TOKEN);
 
 async function liveReply(
     ctx: CompletionContext,
@@ -265,9 +250,13 @@ async function liveReply(
  * so (with the registry's offline hints); at the player's limit it stops, saying why.
  */
 export async function runCompletion(
-    ctx: CompletionContext,
+    saved: CompletionContext,
     req: CompletionRequest,
 ): Promise<CompletionResult> {
+    const ctx =
+        req.model === undefined
+            ? saved
+            : { ...saved, llmSettings: { ...saved.llmSettings, model: req.model } };
     const problem = settingsProblem(ctx.llmSettings);
     if (problem) return noAiReply(ctx, req, problem);
     /* PAIRING-38: said first, in place of a network error: no limit or state would let it through */

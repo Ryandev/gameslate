@@ -41,6 +41,22 @@ describe('ChatPanel', () => {
     });
 });
 
+describe('a model too busy to answer', () => {
+    it('SETTINGS-840: its card sits in the feed, under the question', () => {
+        const r = render(
+            <ChatPanel
+                {...props}
+                turns={[{ role: 'user', content: 'Where now?' }]}
+                busyCard={<p id="busy">busy</p>}
+            />,
+        );
+        const feed = r.container.querySelector('.chat-feed');
+        expect(feed?.lastElementChild?.id).toBe('busy');
+        /* SETTINGS-838: it can take the focus when the card goes */
+        expect(feed?.getAttribute('tabindex')).toBe('-1');
+    });
+});
+
 describe('Chat with no AI set up', () => {
     it("CHAT-05: the note takes the question box's place; the suggested questions stay", () => {
         const chip = { id: 'c', label: 'Where is the exit?', prompt: 'Where is the exit?' };
@@ -139,7 +155,7 @@ describe("Chat's options", () => {
         const { r } = chat({ openPanelOptions: 'chat', onChangeOptions });
         r.click(r.button('Draw AI routes onto Map'));
         expect(onChangeOptions).toHaveBeenLastCalledWith({ hintTier: 2, drawMapTrails: false });
-        r.click(r.button('Fast responses (Haiku 4.5)'));
+        r.click(r.button('Fast responses (Haiku 5.5)'));
         expect(onChangeOptions).toHaveBeenLastCalledWith({
             hintTier: 2,
             drawMapTrails: true,

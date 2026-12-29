@@ -82,8 +82,11 @@ describe('Settings by keys alone, with no pad listed (STEAMENTRY-03)', () => {
             expect(all.filter(el => !seen.has(el)).map(el => el.outerHTML.slice(0, 140))).toEqual(
                 [],
             );
+            /* a row of choices is the control that takes the Enter itself, and says so: the browser
+             * must not press what gets the focus next with it (SETTINGS-838) */
+            const isRow = document.activeElement?.matches('.choice-row input') === true;
             const enter = press('Enter');
-            expect(enter.defaultPrevented).toBe(false);
+            expect(enter.defaultPrevented).toBe(isRow);
             /* a text field gives the focus up on the first Escape, the page goes back on the next */
             press('Escape');
             if (r.container.querySelector('.settings-page-title')) press('Escape');
