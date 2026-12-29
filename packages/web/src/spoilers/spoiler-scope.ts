@@ -3,6 +3,7 @@ import {
     namesMatcher,
     reachedAreas,
     spoilerView,
+    saveReadIn,
     unseenNames,
     type Catalogue,
     type GameManifest,
@@ -118,6 +119,7 @@ export function buildSpoilerScope(input: SpoilerScopeInput): SpoilerScope {
                 ...facts,
                 revealed: isRevealed(key),
                 namesUnseen: texts.some(namesUnseen),
+                saveRead: saveReadIn(p.state),
             }),
     };
 }
