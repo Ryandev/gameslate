@@ -7,10 +7,11 @@ was caught. The dev machine has 11 GB, and the last local run (2026-12-06 to 07)
 runaway watchdog killing about 650 test runs (`unattended-work.md`).
 
 - **MUTATION-01** A scheduled GitHub Actions workflow, nightly and by hand, runs Stryker (the
-  vitest runner) on the sdk, the daemon and the web app, each its own job with a time limit, and
-  never two runs of one branch at once.
-- **MUTATION-02** Each job uploads Stryker's HTML and JSON report as an artifact and writes the
-  score and the surviving mutants to the job summary.
+  vitest runner) on the sdk, the daemon and the web app, each split into parts
+  (`tools/mutation-scopes.mjs`), a job with a time limit per part, and never two runs of one
+  branch at once.
+- **MUTATION-02** Each part uploads Stryker's HTML and JSON report as an artifact; the job that
+  judges them writes each scope's score and surviving mutants to the job summary.
 - **MUTATION-03** A scope's score below its floor in `mutation-score-floor.json` fails that
   night's run; it blocks no pull request and no commit.
 - **MUTATION-04** A floor only rises: updating it from a run raises it to the score, and leaves
@@ -23,6 +24,15 @@ runaway watchdog killing about 650 test runs (`unattended-work.md`).
   read) fails the pull request's CI: every file in `.github/workflows/` is linted with actionlint,
   pinned by version and by the sha256 of its download. Why: #195's first version held a job `if`
   reading `matrix`, which no run would have started with (found by review, 2026-12-21).
+- **MUTATION-07** A scope is scored on all its parts together, against its one floor; with a part's
+  report missing it has no score and the run fails. Each part's verdicts are saved for the next
+  night, which re-runs only the mutants whose code or tests changed.
+- **MUTATION-08** A red night opens one issue, "mutation: the nightly run is red", or updates it,
+  and the next green one closes it. Only whole runs on `main` do. Why (#1121): the run failed every
+  night from its first, 2026-12-22, to 2026-12-29, and nobody was told.
+- **MUTATION-09** A test file that can't pass on code Stryker has rewritten is left out of the
+  mutation run by name, with its reason (`LEFT_OUT` in `vitest.mutation.config.ts`), and still
+  runs in every `yarn test`.
 
 ## Design calls made while building (2026-12-21, for the maintainer's review)
 
@@ -33,6 +43,5 @@ runaway watchdog killing about 650 test runs (`unattended-work.md`).
   suite green, and the whole repo's holds tests that read the machine (tests that need a built
   demo or Windows) and have nothing to say about a mutant.
 - **Incremental mode, kept in the Actions cache** (`stryker.config.mjs`): only mutants whose code
-  or tests changed since the last night are re-run, so the daemon and the web app fit the limit
-  after their first, long run.
+  or tests changed since the last night are re-run.
 - **The plugin repos** (n64, ps1 first, through the sdk template) are a later change.

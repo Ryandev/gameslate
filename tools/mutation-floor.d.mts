@@ -16,6 +16,7 @@ export interface Score {
     timeout: number;
     survivors: Survivor[];
 }
+export function wholeReport(scope: string, reports: unknown[]): { files: Record<string, unknown> };
 export function scoreOf(report: unknown): Score;
 export function parseFloors(text: string): Floors;
 export function raise(floors: Floors, scope: string, score: number): Floors;

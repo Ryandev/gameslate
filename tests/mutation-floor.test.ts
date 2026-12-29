@@ -1,10 +1,20 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { SCOPES, judge, parseFloors, raise, scoreOf, summary } from '../tools/mutation-floor.mjs';
+import { z } from 'zod';
+import {
+    SCOPES,
+    judge,
+    parseFloors,
+    raise,
+    scoreOf,
+    summary,
+    wholeReport,
+} from '../tools/mutation-floor.mjs';
+import { PARTS, partName, partOf, partsToRun } from '../tools/mutation-scopes.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -77,35 +87,74 @@ describe('the mutation score floor (issue #178)', () => {
         expect(summary('sdk', scoreOf(report('Killed')), 0)).toContain('No survivors');
     });
 
-    it('MUTATION-04: the script run with --update raises the floor file and --update again with a lower score keeps it', () => {
+    it('MUTATION-07: a scope is scored on all its parts together, and not at all with one missing', () => {
+        const part = (file: string, ...statuses: string[]) => ({
+            files: { [file]: report(...statuses).files['packages/sdk/src/a.ts'] },
+        });
+        const good = part('a.ts', 'Killed', 'Killed', 'Killed');
+        const poor = part('b.ts', 'Survived');
+        expect(scoreOf(wholeReport('sdk', [good, poor])).score).toBe(75);
+        expect(() => wholeReport('sdk', [good, undefined])).toThrow(/no report from part 2 of 2/);
+        expect(() => wholeReport('sdk', [good, good])).toThrow(/two parts both report a\.ts/);
+    });
+
+    /* the script reads its own repo's files: a copy of it, laid out as the repo is */
+    function scriptRepo(floors: string) {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-mutation-'));
-        /* the script reads its own repo's files: a copy of it, laid out as the repo is */
         fs.mkdirSync(path.join(dir, 'tools'));
         for (const file of ['mutation-floor.mjs', 'mutation-scopes.mjs']) {
             fs.copyFileSync(path.join(ROOT, 'tools', file), path.join(dir, 'tools', file));
         }
-        fs.mkdirSync(path.join(dir, 'reports/mutation/sdk'), { recursive: true });
         const floorFile = path.join(dir, 'mutation-score-floor.json');
-        const run = (score: 'Survived' | 'Killed', ...args: string[]) => {
-            fs.writeFileSync(
-                path.join(dir, 'reports/mutation/sdk/mutation.json'),
-                JSON.stringify(report('Killed', score)),
-            );
-            return execFileSync('node', ['tools/mutation-floor.mjs', 'sdk', ...args], {
+        fs.writeFileSync(floorFile, floors);
+        /* every part's report of a scope, one killed mutant and one with this status in each */
+        const night = (scope: string, status: 'Survived' | 'Killed') => {
+            for (let part = 1; part <= (PARTS[scope] ?? 0); part += 1) {
+                const at = path.join(dir, 'reports/mutation', partName(scope, part));
+                fs.mkdirSync(at, { recursive: true });
+                const { files } = report('Killed', status);
+                const entry = files['packages/sdk/src/a.ts'];
+                fs.writeFileSync(
+                    path.join(at, 'mutation.json'),
+                    JSON.stringify({ files: { [`${scope}/${part}.ts`]: entry } }),
+                );
+            }
+        };
+        const run = (...args: string[]) =>
+            spawnSync(process.execPath, ['tools/mutation-floor.mjs', ...args], {
                 cwd: dir,
                 encoding: 'utf8',
                 env: { ...process.env, GITHUB_STEP_SUMMARY: '' },
             });
-        };
-        fs.writeFileSync(floorFile, '{"sdk": 20}\n');
-        run('Survived', '--update');
-        expect(JSON.parse(fs.readFileSync(floorFile, 'utf8'))).toEqual({ sdk: 50 });
-        run('Killed', '--update');
-        expect(JSON.parse(fs.readFileSync(floorFile, 'utf8'))).toEqual({ sdk: 100 });
+        const floorsNow = () => parseFloors(fs.readFileSync(floorFile, 'utf8'));
+        return { dir, night, run, floorsNow };
+    }
+
+    it('MUTATION-04: the script run with --update raises the floor file and --update again with a lower score keeps it', () => {
+        const { night, run, floorsNow } = scriptRepo('{"sdk": 20}\n');
+        night('sdk', 'Survived');
+        run('sdk', '--update');
+        expect(floorsNow()).toEqual({ sdk: 50 });
+        night('sdk', 'Killed');
+        run('sdk', '--update');
+        expect(floorsNow()).toEqual({ sdk: 100 });
         /* a worse night: --update leaves the floor, a plain run fails */
-        run('Survived', '--update');
-        expect(JSON.parse(fs.readFileSync(floorFile, 'utf8'))).toEqual({ sdk: 100 });
-        expect(() => run('Survived')).toThrow();
+        night('sdk', 'Survived');
+        run('sdk', '--update');
+        expect(floorsNow()).toEqual({ sdk: 100 });
+        expect(run('sdk').status).toBe(1);
+    });
+
+    it("MUTATION-07: the script judges every scope, and one that can't be scored fails it without hiding the rest", () => {
+        const { dir, night, run } = scriptRepo('{"sdk": 50, "daemon": 50, "web": 50}\n');
+        for (const scope of Object.keys(SCOPES)) night(scope, 'Survived');
+        expect(run('all')).toMatchObject({ status: 0 });
+        fs.rmSync(path.join(dir, 'reports/mutation', partName('sdk', 2)), { recursive: true });
+        const cut = run('all');
+        expect(cut.status).toBe(1);
+        expect(cut.stderr).toContain('sdk: no report from part 2');
+        expect(cut.stdout).toContain('daemon: mutation score 50.00%');
+        expect(cut.stdout).toContain('web: mutation score 50.00%');
     });
 
     it('holds a floor for every scope, each within 0 to 100', () => {
@@ -116,51 +165,232 @@ describe('the mutation score floor (issue #178)', () => {
     });
 });
 
-describe('the nightly workflow', () => {
-    const text = fs.readFileSync(path.join(ROOT, '.github/workflows/mutation.yml'), 'utf8');
-    interface Workflow {
-        on: { schedule?: Array<{ cron: string }>; workflow_dispatch?: unknown };
-        concurrency?: { group?: string };
-        jobs: Record<
-            string,
-            {
-                'timeout-minutes'?: number;
-                strategy?: { matrix?: { scope?: string } };
-                steps: Array<{ run?: string; uses?: string }>;
-            }
-        >;
-    }
-    const wf = parse(text) as Workflow;
-    const job = wf.jobs['mutate'];
+describe('the tests a mutation run leaves out', () => {
+    it('MUTATION-09: names each file with its reason, and every one still exists and runs in `yarn test`', () => {
+        const config = fs.readFileSync(path.join(ROOT, 'vitest.mutation.config.ts'), 'utf8');
+        const list = /const LEFT_OUT = \[([\s\S]*?)\n\];/.exec(config)?.[1] ?? '';
+        const files = [...list.matchAll(/^\s+'([^']+)',$/gm)].map(m => String(m[1]));
+        expect(files.length).toBeGreaterThan(0);
+        /* a comment straight above each */
+        expect([...list.matchAll(/\*\/\n\s+'/g)]).toHaveLength(files.length);
+        const everyTest = fs.readFileSync(path.join(ROOT, 'vitest.config.ts'), 'utf8');
+        for (const file of files) {
+            expect(file).toMatch(/^packages\/.*\.test\.tsx?$/);
+            expect(fs.existsSync(path.join(ROOT, file))).toBe(true);
+            expect(everyTest).not.toContain(path.basename(file));
+        }
+    });
+});
 
-    it('MUTATION-01: runs nightly and by hand, one job per scope, with a time limit and a group', () => {
-        expect(wf.on.schedule?.length).toBe(1);
-        expect(wf.on).toHaveProperty('workflow_dispatch');
-        /* a job's own `if` can't read the matrix (GitHub rejects the file): the matrix itself is
-           built from the input, all three when there is none */
-        expect(job).not.toHaveProperty('if');
-        const matrix = String(job?.strategy?.matrix?.scope);
-        expect(matrix).toContain("inputs.scope == ''");
-        for (const scope of Object.keys(SCOPES)) expect(matrix).toContain(`"${scope}"`);
-        expect(job?.['timeout-minutes']).toBeGreaterThan(0);
-        expect(job?.['timeout-minutes']).toBeLessThanOrEqual(180);
-        expect(wf.concurrency?.group).toMatch(/mutation/);
-        expect(job?.steps.some(s => s.run?.includes('stryker run'))).toBe(true);
+describe('the parts a scope is run in', () => {
+    const Config = z.object({
+        mutate: z.array(z.string()),
+        incrementalFile: z.string(),
+        jsonReporter: z.object({ fileName: z.string() }),
+    });
+    /* Stryker's settings for one part, read as Stryker reads them: in a process of their own */
+    const config = (scope: string, part: number) => {
+        const code =
+            "import('./stryker.config.mjs').then(c => console.log(JSON.stringify(c.default)))";
+        const out = execFileSync(process.execPath, ['-e', code], {
+            cwd: ROOT,
+            encoding: 'utf8',
+            env: {
+                ...process.env,
+                GAMESLATE_MUTATION_SCOPE: scope,
+                GAMESLATE_MUTATION_PART: String(part),
+            },
+        });
+        return Config.parse(JSON.parse(out));
+    };
+
+    it('MUTATION-01: the parts of the sdk hold each of its source files once, and no test', () => {
+        const all = partsToRun('sdk').map(({ part }) => config('sdk', part));
+        const files = all.flatMap(c => c.mutate);
+        const sources = fs
+            .readdirSync(path.join(ROOT, 'packages/sdk/src'), { recursive: true, encoding: 'utf8' })
+            .map(f => path.posix.join('packages/sdk/src', f))
+            .filter(f => /\.tsx?$/.test(f) && !/\.test\./.test(f));
+        expect(sources.length).toBeGreaterThan(100);
+        expect(files.sort()).toEqual(sources.sort());
+        for (const c of all) expect(c.mutate.length).toBeGreaterThan(0);
+        /* the score reads the report where the run wrote it */
+        expect(all[1]?.jsonReporter.fileName).toBe(
+            `reports/mutation/${partName('sdk', 2)}/mutation.json`,
+        );
+        expect(all[1]?.incrementalFile).toBe(
+            `reports/mutation/${partName('sdk', 2)}/incremental.json`,
+        );
     });
 
-    it('MUTATION-02: uploads the report whether or not the run passed, then checks the floor', () => {
-        const steps = job?.steps ?? [];
-        expect(text).toMatch(/upload-artifact@[\s\S]*if-no-files-found/);
-        const upload = steps.findIndex(s => s.uses?.startsWith('actions/upload-artifact'));
-        const floor = steps.findIndex(s => s.run?.includes('tools/mutation-floor.mjs'));
-        expect(upload).toBeGreaterThan(-1);
-        expect(floor).toBeGreaterThan(upload);
-        expect(text).toMatch(/- name: Upload the report\n\s+if: always\(\)/);
+    it('MUTATION-01: the night runs every part of every scope, a manual run one scope', () => {
+        const total = Object.values(PARTS).reduce((a, b) => a + b, 0);
+        expect(Object.keys(PARTS)).toEqual(Object.keys(SCOPES));
+        expect(partsToRun('')).toHaveLength(total);
+        expect(partsToRun('all')).toEqual(partsToRun(''));
+        expect(partsToRun('sdk').map(p => p.scope)).toEqual(Array(PARTS['sdk']).fill('sdk'));
+        expect(() => partsToRun('sources')).toThrow(/no mutation scope/);
+    });
+
+    it('MUTATION-07: a file stays in its part whatever is added beside it', () => {
+        /* fixed answers: another one would leave a file's saved verdicts in a part it has left */
+        expect(partOf('packages/sdk/src/condition.ts', 4)).toBe(1);
+        expect(partOf('packages/sdk/src/guide.ts', 4)).toBe(1);
+    });
+});
+
+describe('the nightly workflow', () => {
+    const text = fs.readFileSync(path.join(ROOT, '.github/workflows/mutation.yml'), 'utf8');
+    const Workflow = z.object({
+        on: z.object({
+            schedule: z.array(z.object({ cron: z.string() })),
+            workflow_dispatch: z.object({
+                inputs: z.object({ scope: z.object({ options: z.array(z.string()) }) }),
+            }),
+        }),
+        concurrency: z.object({ group: z.string() }),
+        jobs: z.record(
+            z.string(),
+            z.object({
+                if: z.string().optional(),
+                needs: z.union([z.string(), z.array(z.string())]).optional(),
+                'timeout-minutes': z.number(),
+                strategy: z.object({ matrix: z.string() }).optional(),
+                steps: z.array(
+                    z.object({
+                        name: z.string(),
+                        run: z.string().optional(),
+                        uses: z.string().optional(),
+                        with: z.record(z.string(), z.unknown()).optional(),
+                    }),
+                ),
+            }),
+        ),
+    });
+    const wf = Workflow.parse(parse(text));
+    const { plan, mutate, score, issue } = wf.jobs;
+    const step = (job: typeof plan, name: string) => job?.steps.find(s => s.name === name);
+
+    it('MUTATION-01: runs nightly and by hand, one job per part, with a time limit and a group', () => {
+        expect(wf.on.schedule).toHaveLength(1);
+        expect(wf.on.workflow_dispatch.inputs.scope.options).toEqual([
+            'all',
+            ...Object.keys(SCOPES),
+        ]);
+        expect(plan?.steps.some(s => s.run?.includes('tools/mutation-scopes.mjs'))).toBe(true);
+        expect(mutate?.strategy?.matrix).toContain('needs.plan.outputs.parts');
+        for (const job of Object.values(wf.jobs)) {
+            expect(job['timeout-minutes']).toBeLessThanOrEqual(180);
+        }
+        expect(wf.concurrency.group).toMatch(/mutation/);
+        expect(mutate?.steps.some(s => s.run?.includes('stryker run'))).toBe(true);
+    });
+
+    it("MUTATION-02: a part's report is uploaded, or the part fails", () => {
+        const upload = step(mutate, 'Upload the report');
+        expect(upload?.with?.['if-no-files-found']).toBe('error');
+        expect(String(upload?.with?.['path'])).toMatch(/mutation\.html\n.*mutation\.json/);
+        expect(upload?.with?.['name']).toBe('${{ matrix.scope }}-${{ matrix.part }}');
+    });
+
+    it('MUTATION-07: the verdicts are saved under a new key and the next run restores the newest', () => {
+        const restore = step(mutate, "Restore the last run's incremental file")?.with;
+        const save = step(mutate, 'Keep the incremental file for the next run')?.with;
+        expect(save?.['key']).toBe(restore?.['key']);
+        expect(save?.['path']).toBe(restore?.['path']);
+        /* a key is written once: without the run in it, the second night's verdicts are dropped */
+        expect(save?.['key']).toContain('${{ github.run_id }}');
+        const prefix = String(restore?.['restore-keys']);
+        expect(String(save?.['key']).startsWith(prefix)).toBe(true);
+        /* 1of4 and 1of10 are other files, and part 1 must not restore part 10's */
+        expect(prefix).toMatch(/-\$\{\{ matrix\.part \}\}of\$\{\{ matrix\.parts \}\}-$/);
+    });
+
+    it('MUTATION-07: the floor is judged once, on every part, after a part failed too', () => {
+        expect(score?.needs).toBe('mutate');
+        expect(score?.if).toContain('!cancelled()');
+        expect(score?.steps.some(s => s.run?.includes('tools/mutation-floor.mjs'))).toBe(true);
+        expect(mutate?.steps.some(s => s.run?.includes('mutation-floor'))).toBe(false);
     });
 
     it('MUTATION-03: is no pull request check: it has no pull_request trigger', () => {
-        expect(wf.on).not.toHaveProperty('pull_request');
-        expect(wf.on).not.toHaveProperty('push');
+        const on = z.object({ on: z.record(z.string(), z.unknown()) }).parse(parse(text)).on;
+        expect(on).not.toHaveProperty('pull_request');
+        expect(on).not.toHaveProperty('push');
+    });
+
+    it("MUTATION-08: only main's whole runs touch the issue, whether or not a job failed", () => {
+        expect(issue?.needs).toEqual(['mutate', 'score']);
+        expect(issue?.if).toContain('!cancelled()');
+        expect(issue?.if).toContain("github.ref == 'refs/heads/main'");
+        expect(issue?.if).toContain("(inputs.scope == '' || inputs.scope == 'all')");
+    });
+
+    /* the issue job's script, taken out of the workflow and run with a `gh` that logs its
+     * arguments and answers the list with the open issues given */
+    const script = step(issue, 'Open, update or close the issue')?.run ?? '';
+    const night = (mutateResult: string, scoreResult: string, open: object[]) => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-mutation-issue-'));
+        fs.writeFileSync(
+            path.join(dir, 'gh'),
+            `#!${process.execPath}
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+if (args[1] === 'list') {
+    const jq = args[args.indexOf('--jq') + 1];
+    const r = require('node:child_process').spawnSync('jq', ['-r', jq], { input: process.env.OPEN, encoding: 'utf8' });
+    process.stdout.write(r.stdout);
+    process.stderr.write(r.stderr);
+    process.exit(r.status);
+}
+fs.appendFileSync('calls', JSON.stringify(args) + '\\n');
+`,
+            { mode: 0o755 },
+        );
+        const r = spawnSync('bash', ['-e', '-c', script], {
+            cwd: dir,
+            encoding: 'utf8',
+            env: {
+                ...process.env,
+                PATH: `${dir}${path.delimiter}${process.env.PATH ?? ''}`,
+                OPEN: JSON.stringify(open),
+                MUTATE: mutateResult,
+                SCORE: scoreResult,
+                RUN_URL: 'https://example.test/run/1',
+            },
+        });
+        expect(r.stderr).toBe('');
+        expect(r.status).toBe(0);
+        const calls = path.join(dir, 'calls');
+        if (!fs.existsSync(calls)) return [];
+        const lines = fs.readFileSync(calls, 'utf8').trim().split('\n');
+        return lines.map(l => z.array(z.string()).parse(JSON.parse(l)));
+    };
+    const ours = { number: 7, title: 'mutation: the nightly run is red' };
+    const other = { number: 5, title: 'audit: something else' };
+
+    it('MUTATION-08: a red night opens one issue, and the next updates it', () => {
+        for (const [ran, scored] of [
+            ['success', 'failure'],
+            ['cancelled', 'failure'],
+            ['failure', 'success'],
+        ] as const) {
+            const [first, ...rest] = night(ran, scored, [other]);
+            expect(rest).toEqual([]);
+            expect(first?.slice(0, 4)).toEqual(['issue', 'create', '--title', ours.title]);
+            expect(first?.at(-1)).toContain('https://example.test/run/1');
+            expect(first?.at(-1)).toContain(`Running the mutants: ${ran}`);
+        }
+        const again = night('success', 'failure', [other, ours]);
+        expect(again).toHaveLength(1);
+        expect(again[0]?.slice(0, 3)).toEqual(['issue', 'edit', '7']);
+    });
+
+    it('MUTATION-08: a green night closes the issue, and touches nothing when none is open', () => {
+        const closed = night('success', 'success', [other, ours]);
+        expect(closed).toHaveLength(1);
+        expect(closed[0]?.slice(0, 3)).toEqual(['issue', 'close', '7']);
+        expect(night('success', 'success', [other])).toEqual([]);
     });
 });
 

@@ -16,11 +16,29 @@ if (!dir)
 const others = ['packages/sources', 'packages/drive', ...Object.values(SCOPES)].filter(
     other => other !== dir,
 );
+
+/*
+ * The test files that can't pass on code Stryker has rewritten, each with why (MUTATION-09). They
+ * still run in every `yarn test`; a mutant only they would notice shows as a survivor.
+ */
+const LEFT_OUT = [
+    /* it builds a plugin with the sdk bundled in, and the build refuses a call with an unknown
+     * number of arguments: Stryker's own counting code, at the top of every sdk file, has one */
+    'packages/sdk/src/host/template.test.ts',
+    /* the same: its plugin is built from the sdk before its tests */
+    'packages/sdk/src/host/wasm-plugin.test.ts',
+];
+
 export default mergeConfig(
     base,
     defineConfig({
         test: {
-            exclude: [...configDefaults.exclude, 'tests/**', ...others.map(other => `${other}/**`)],
+            exclude: [
+                ...configDefaults.exclude,
+                'tests/**',
+                ...others.map(other => `${other}/**`),
+                ...LEFT_OUT,
+            ],
         },
     }),
 );
