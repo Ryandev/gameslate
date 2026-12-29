@@ -1,19 +1,57 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '../testing/renderHook.js';
 import { DRAG_PX } from './stageTargets.js';
-import { useMapGestures, type GestureEnv } from './useMapGestures.js';
+import {
+    LONG_PRESS_MS,
+    LONG_PRESS_SLOP_PX,
+    useMapGestures,
+    type GestureEnv,
+} from './useMapGestures.js';
 
 /* jsdom has TouchEvent but no Touch: a plain event carrying the touch lists the handlers read */
 function fireTouch(
     el: HTMLElement,
-    type: 'touchstart' | 'touchend',
+    type: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel',
     at: { x: number; y: number },
-): void {
+): Event {
     const t = { identifier: 1, target: el, clientX: at.x, clientY: at.y };
     const e = new Event(type, { bubbles: true, cancelable: true });
-    Object.defineProperty(e, 'touches', { value: type === 'touchend' ? [] : [t] });
+    Object.defineProperty(e, 'touches', {
+        value: type === 'touchend' || type === 'touchcancel' ? [] : [t],
+    });
     Object.defineProperty(e, 'changedTouches', { value: [t] });
     el.dispatchEvent(e);
+    return e;
+}
+
+/** Two fingers `spread` px apart, the second on `other`, whose event it is. */
+function firePinch(
+    first: HTMLElement,
+    other: HTMLElement,
+    type: 'touchstart' | 'touchmove',
+    spread: number,
+): Event {
+    const at = (target: HTMLElement, clientX: number) => ({ target, clientX, clientY: 100 });
+    const e = new Event(type, { bubbles: true, cancelable: true });
+    const touches = [at(first, 100), at(other, 100 + spread)];
+    Object.defineProperty(e, 'touches', { value: touches });
+    Object.defineProperty(e, 'changedTouches', { value: [touches[1]] });
+    other.dispatchEvent(e);
+    return e;
+}
+
+/** The stage's children: a pin, a tool button and bare map. */
+function parts(stage: HTMLElement) {
+    stage.innerHTML =
+        '<button class="map-landmark" id="pin"></button><button id="tool"></button><div id="bare"></div>';
+    const pressed = vi.fn();
+    stage.addEventListener('click', pressed);
+    const get = (id: string) => {
+        const el = stage.querySelector<HTMLElement>(`#${id}`);
+        if (!el) throw new Error(`no ${id}`);
+        return el;
+    };
+    return { pressed, pin: get('pin'), tool: get('tool'), bare: get('bare') };
 }
 
 function setup() {
@@ -104,28 +142,33 @@ describe('useMapGestures mouse drag', () => {
     }
     const release = () => window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
 
-    function zoomed(follow = false) {
+    function zoomed(follow = false, zoom = 2) {
         const s = setup();
-        s.stage.innerHTML =
-            '<button class="map-landmark" id="pin"></button><button id="tool"></button><div id="bare"></div>';
-        s.hook.env.camRef.current.zoom = 2;
+        s.hook.env.camRef.current.zoom = zoom;
         s.hook.env.camRef.current.follow = follow;
-        const pressed = vi.fn();
-        s.stage.addEventListener('click', pressed);
-        const get = (id: string) => {
-            const el = s.stage.querySelector<HTMLElement>(`#${id}`);
-            if (!el) throw new Error(`no ${id}`);
-            return el;
-        };
-        return {
-            ...s,
-            pressed,
-            pin: get('pin'),
-            tool: get('tool'),
-            bare: get('bare'),
-            cam: s.hook.env.camRef.current,
-        };
+        return { ...s, ...parts(s.stage), cam: s.hook.env.camRef.current };
     }
+
+    it.each(['pin', 'bare'] as const)(
+        'MAP-583: at the opening zoom a mouse drag that starts on the %s moves the map',
+        on => {
+            const { hook, cam, ...s } = zoomed(false, 1);
+            press(s[on], { x: 40, y: 30 });
+            expect([cam.panX, cam.panY]).toEqual([40, 30]);
+            release();
+            hook.unmount();
+        },
+    );
+
+    it('MAP-583: at the opening zoom a click on the bare map that shakes is still a click: nothing moves', () => {
+        const { hook, bare, pressed, cam } = zoomed(true, 1);
+        press(bare, { x: DRAG_PX, y: 0 });
+        release();
+        bare.click();
+        expect([cam.panX, cam.panY, cam.follow]).toEqual([0, 0, true]);
+        expect(pressed).toHaveBeenCalledOnce();
+        hook.unmount();
+    });
 
     it('MAP-42: a mouse drag that starts on a marker pans a zoomed map, and its click does not press the marker', () => {
         const { hook, pin, pressed, cam } = zoomed();
@@ -192,6 +235,132 @@ describe('useMapGestures mouse drag', () => {
         const { hook, tool, cam } = zoomed();
         press(tool, { x: 40, y: 30 });
         expect(cam.panX).toBe(0);
+        hook.unmount();
+    });
+});
+
+describe('useMapGestures one-finger drag', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+        vi.useRealTimers();
+        document.body.replaceChildren();
+    });
+
+    const from = { x: 100, y: 100 };
+    const by = (x: number, y: number) => ({ x: from.x + x, y: from.y + y });
+    function open(zoom = 1) {
+        const s = setup();
+        const cam = s.hook.env.camRef.current;
+        Object.assign(cam, { zoom, follow: true });
+        return { ...s, ...parts(s.stage), cam };
+    }
+
+    it.each([1, 2])(
+        'MAP-583: at %ix a finger on the bare map drags it, counted from where it came down, and lets go of Follow',
+        zoom => {
+            const { hook, bare, cam, bareTap, openNote } = open(zoom);
+            fireTouch(bare, 'touchstart', from);
+            fireTouch(bare, 'touchmove', by(20, 5));
+            fireTouch(bare, 'touchmove', by(60, -30));
+            vi.advanceTimersByTime(LONG_PRESS_MS * 2);
+            fireTouch(bare, 'touchend', by(60, -30));
+            expect([cam.panX, cam.panY, cam.follow]).toEqual([60, -30, false]);
+            expect(bareTap).not.toHaveBeenCalled();
+            expect(openNote).not.toHaveBeenCalled();
+            hook.unmount();
+        },
+    );
+
+    it('MAP-583: a slow drag, a pixel or two at a time, is a drag and not a tap', () => {
+        const { hook, bare, cam, bareTap } = open();
+        fireTouch(bare, 'touchstart', from);
+        for (let x = 2; x <= 40; x += 2) fireTouch(bare, 'touchmove', by(x, 0));
+        fireTouch(bare, 'touchend', by(40, 0));
+        expect(cam.panX).toBe(40);
+        expect(bareTap).not.toHaveBeenCalled();
+        hook.unmount();
+    });
+
+    it('MAP-583: a tap whose finger wanders is still a tap: the map stays, and so does Follow', () => {
+        const { hook, bare, cam, bareTap } = open();
+        fireTouch(bare, 'touchstart', from);
+        fireTouch(bare, 'touchmove', by(LONG_PRESS_SLOP_PX, 0));
+        fireTouch(bare, 'touchend', by(LONG_PRESS_SLOP_PX, 0));
+        expect([cam.panX, cam.panY, cam.follow]).toEqual([0, 0, true]);
+        expect(bareTap).toHaveBeenCalledOnce();
+        hook.unmount();
+    });
+
+    it('MAP-584: a finger that starts on a pin and moves drags the map, and does not press the pin', () => {
+        const { hook, pin, cam, pressed } = open();
+        fireTouch(pin, 'touchstart', from);
+        const moved = fireTouch(pin, 'touchmove', by(50, 20));
+        fireTouch(pin, 'touchend', by(50, 20));
+        pin.click();
+        expect([cam.panX, cam.panY]).toEqual([50, 20]);
+        expect(moved.defaultPrevented).toBe(true);
+        expect(pressed).not.toHaveBeenCalled();
+        hook.unmount();
+    });
+
+    it('MAP-584: a tap on a pin is the pin’s own, wandering or not: the browser still makes its click', () => {
+        const { hook, pin, cam, pressed, bareTap, openNote } = open();
+        const events = [
+            fireTouch(pin, 'touchstart', from),
+            fireTouch(pin, 'touchmove', by(0, LONG_PRESS_SLOP_PX)),
+        ];
+        vi.advanceTimersByTime(LONG_PRESS_MS * 2);
+        fireTouch(pin, 'touchend', by(0, LONG_PRESS_SLOP_PX));
+        pin.click();
+        expect(events.map(e => e.defaultPrevented)).toEqual([false, false]);
+        expect([cam.panX, cam.panY]).toEqual([0, 0]);
+        expect(pressed).toHaveBeenCalledOnce();
+        expect(bareTap).not.toHaveBeenCalled();
+        expect(openNote).not.toHaveBeenCalled();
+        hook.unmount();
+    });
+
+    it('MAP-583: a finger on a tool button drags nothing', () => {
+        const { hook, tool, cam } = open();
+        fireTouch(tool, 'touchstart', from);
+        fireTouch(tool, 'touchmove', by(50, 20));
+        expect(cam.panX).toBe(0);
+        hook.unmount();
+    });
+
+    it.each(['bare', 'pin'] as const)(
+        'MAP-583: a touch the system takes back (from the %s) leaves nothing for the next one',
+        where => {
+            const { hook, cam, pressed, ...at } = open();
+            fireTouch(at[where], 'touchstart', from);
+            fireTouch(at[where], 'touchmove', by(30, 0));
+            fireTouch(at[where], 'touchcancel', by(30, 0));
+            /* a move with no start of its own, and a lift: neither drags, nor eats the next click */
+            fireTouch(at.bare, 'touchmove', by(90, 0));
+            fireTouch(at.bare, 'touchend', by(90, 0));
+            expect(cam.panX).toBe(30);
+            at.pin.click();
+            expect(pressed).toHaveBeenCalledOnce();
+            hook.unmount();
+        },
+    );
+
+    it('MAP-583: a pinch the system takes back does not zoom from its old spread', () => {
+        const { hook, bare, cam } = open(2);
+        firePinch(bare, bare, 'touchstart', 100);
+        fireTouch(bare, 'touchcancel', from);
+        firePinch(bare, bare, 'touchmove', 200);
+        expect(cam.zoom).toBe(2);
+        hook.unmount();
+    });
+
+    it('MAP-584: a second finger that lands on a pin pinches, and does not press the pin', () => {
+        const { hook, bare, pin, cam } = open(2);
+        fireTouch(bare, 'touchstart', from);
+        const second = firePinch(bare, pin, 'touchstart', 100);
+        firePinch(bare, pin, 'touchmove', 150);
+        expect(second.defaultPrevented).toBe(true);
+        expect(cam.zoom).toBe(3);
         hook.unmount();
     });
 });

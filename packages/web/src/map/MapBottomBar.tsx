@@ -102,6 +102,7 @@ export function MapBottomBar({
                               )
                     }
                     zoomPct={hudState.zoomPct}
+                    offMiddle={hudState.offMiddle}
                     onResetView={camera.resetView}
                 />
             )}

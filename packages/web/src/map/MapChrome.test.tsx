@@ -11,6 +11,7 @@ import { render } from '../testing/render.js';
 
 interface ToolsOptions {
     zoomPct?: number;
+    offMiddle?: boolean;
     onResetView?: () => void;
     onChangeMode?: (m: MapMode) => void;
     modes?: readonly MapMode[];
@@ -20,6 +21,7 @@ function tools(
     mode: MapMode,
     {
         zoomPct = 100,
+        offMiddle = false,
         onResetView = () => {},
         onChangeMode = () => {},
         modes = MAP_MODES,
@@ -37,6 +39,7 @@ function tools(
             follow={false}
             onToggleFollow={() => {}}
             zoomPct={zoomPct}
+            offMiddle={offMiddle}
             onResetView={onResetView}
         />,
     );
@@ -107,10 +110,17 @@ describe('the Render / Outline / Hybrid switch (MAP-211)', () => {
         const names = [...ui.container.querySelectorAll('button')].map(
             b => b.getAttribute('aria-label') ?? b.textContent,
         );
-        expect(names).toEqual(['Render', 'Follow', '2.5×: back to the whole map']);
+        expect(names).toEqual(['2.5×: back to the whole map', 'Render', 'Follow']);
         const readout = ui.button('2.5×');
         expect(readout?.title).toMatch(/^Back to the whole map/);
         ui.click(readout);
+        expect(reset).toHaveBeenCalledOnce();
+    });
+
+    it('MAP-583: a whole map dragged off its middle can be put back too', () => {
+        const reset = vi.fn();
+        const ui = tools('render', { offMiddle: true, onResetView: reset });
+        ui.click(ui.button('1×'));
         expect(reset).toHaveBeenCalledOnce();
     });
 

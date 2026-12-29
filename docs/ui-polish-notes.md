@@ -27,6 +27,8 @@ Each can be reproduced with `yarn build && yarn ui:demo`; the screenshot named s
    are the aspect mismatch of a landscape level on a portrait phone: showing it larger means
    cropping its sides at first sight (a "cover" fit the player pans) or turning the map so north
    isn't up. Either is a choice for the maintainer, not a fix.
+   **Decided** (the maintainer, 2026-12-29): neither: the whole level opens clear of the buttons and
+   can be dragged (MAP-583).
 3. **Mask names are clipped** (`demo-2ship2harkinian-inventory.png`). "Postman" and "Captain"
    show as "Postma", "Captai": the grid's cells are narrower than the monospace names. Wrap them,
    or use the sans face the panel titles use.

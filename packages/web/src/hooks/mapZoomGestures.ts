@@ -9,8 +9,8 @@ import { CONTROL_SELECTOR, MARKER_SELECTOR, closestFromEvent } from './stageTarg
 
 export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 6;
-/** Zoomed in by more than this the map can be dragged; at less it is the whole map, in the middle. */
-export const PAN_MIN_ZOOM = 1.02;
+/** Whether the whole map is shown: Follow, which pulls the map to the player, ends there. */
+export const isWholeMap = (zoom: number): boolean => zoom <= MIN_ZOOM + 0.001;
 /** A double-tap or double-click zooms in to this; on a map zoomed past TOGGLE_OUT_ABOVE, back to 1. */
 export const DOUBLE_TAP_ZOOM = 2.35;
 const TOGGLE_OUT_ABOVE = 1.3;
