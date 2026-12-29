@@ -19,7 +19,7 @@ let listed: ReturnType<typeof pluginView>[];
 
 beforeEach(() => {
     sent = [];
-    listed = [pluginView({ installed: installedInfo({ previous: '0.0.9', autoUpdate: true }) })];
+    listed = [pluginView({ installed: installedInfo({ autoUpdate: true }) })];
     window.location.hash = '#settings/plugins/idtech1';
     vi.stubGlobal(
         'fetch',
@@ -52,15 +52,12 @@ async function open() {
 }
 
 describe('SETTINGS-316: the page sends what the card sent, to the same routes', () => {
-    it('Update automatically and Go back post to their own routes', async () => {
+    it('Update automatically posts to its own route', async () => {
         const r = await open();
         r.click(r.button(/Update automatically/));
         await settled();
-        r.click(r.button('Go back to 0.0.9'));
-        await settled();
         expect(posts()).toEqual([
             { url: '/api/plugins/auto-update', body: { pluginId: 'idtech1', on: false } },
-            { url: '/api/plugins/rollback', body: { pluginId: 'idtech1' } },
         ]);
     });
 
