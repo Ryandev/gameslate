@@ -77,6 +77,26 @@ describe('WINGAME-22: the first list entry comes with the words that say Windows
     it('WINGAME-22: the shipped list, as it is now, leaves none of the real pages saying it', () => {
         expect(stalePages(WINDOWS_PROGRAMS)).toEqual([]);
     });
+
+    it('WINGAME-22: the real pages are ready for an entry, and still say which ports Linux alone reads', () => {
+        expect(stalePages([madeUp])).toEqual([]);
+        for (const page of Object.values(PAGES))
+            expect(page().replace(/\s+/g, ' ')).toMatch(
+                /the other PC ports are read on Linux only/,
+            );
+    });
+});
+
+describe('WINGAME-22: what the pages say of the PC games on Windows is true', () => {
+    it.each(Object.entries(PAGES))(
+        'WINGAME-22: %s says enemies have health bars there, and that mods are not checked',
+        (_, page) => {
+            const text = page().replace(/\s+/g, ' ');
+            expect(text).not.toMatch(/no health bars/);
+            expect(text).toMatch(/health bars there/);
+            expect(text).toMatch(/a modded game may show wrong things/);
+        },
+    );
 });
 
 describe('WINGAME-23: the steps for adding an entry', () => {
@@ -96,5 +116,12 @@ describe('WINGAME-23: the steps for adding an entry', () => {
         const field = steps.indexOf('`loadsSteamClient`: if it does');
         expect(field).toBeGreaterThan(at("Steam's client library"));
         expect(at('read on Linux')).toBeGreaterThan(field);
+    });
+
+    it('WINGAME-23: the records are saved as the steps go, and checked.source claims only what they back', () => {
+        const text = steps.replace(/\s+/g, ' ');
+        expect(text).toContain("the exe's import table");
+        expect(text).toContain("Save the program's module list (names only) once a save is loaded");
+        expect(text).toContain('It claims only what a saved record backs');
     });
 });
