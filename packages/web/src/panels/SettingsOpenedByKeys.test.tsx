@@ -341,6 +341,23 @@ describe('STEAMENTRY-17: a held Enter presses nothing the page has just put in f
         expect(enter(first as Element, false).defaultPrevented).toBe(false);
     });
 
+    it('on a page that opens on a choice row: the repeats pick nothing, the first press does', () => {
+        const onChangeLlmSettings = vi.fn();
+        const r = render(
+            <SettingsPage {...settingsProps()} onChangeLlmSettings={onChangeLlmSettings} />,
+        );
+        document.body.append(r.container);
+        keys();
+        r.click(r.container.querySelector<HTMLElement>('[data-page="ai"]') ?? undefined);
+        const row = document.activeElement;
+        guardNotNull(row, 'nothing is in focus');
+        expect(row.matches('.choice-row input[type="radio"]')).toBe(true);
+        for (let i = 0; i < 3; i++) enter(row, true);
+        expect(onChangeLlmSettings).not.toHaveBeenCalled();
+        enter(row, false);
+        expect(onChangeLlmSettings).toHaveBeenCalledOnce();
+    });
+
     it('on a code just made: the repeats do not press Done', () => {
         const api = pairingApi({
             code: {
