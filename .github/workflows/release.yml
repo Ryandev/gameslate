@@ -71,6 +71,7 @@ jobs:
           test "$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME#v}"
       # yarn verify's ui:demo drives the built app in Chromium and WebKit (Safari's engine)
       - run: yarn playwright install --with-deps chromium webkit
+        timeout-minutes: 5
       - run: yarn verify
       - run: node tools/package-release.mjs
       - run: yarn package:windows

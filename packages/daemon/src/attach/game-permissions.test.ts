@@ -32,6 +32,7 @@ const content = (games: [string, GameRecord][], held: [string, ('live' | 'assets
     ({
         games: new Map(games),
         held: new Map(held.map(([id, f]) => [id, new Set(f)])),
+        noMaps: new Set<string>(),
     }) satisfies PermissionContent;
 const read = (s: GamePermissions) => {
     const now = s.now();

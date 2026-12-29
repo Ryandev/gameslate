@@ -135,6 +135,7 @@ jobs:
       - name: Install the browsers the demo page check and the ui-checks use
         working-directory: gameslate
         run: yarn playwright install --with-deps chromium webkit
+        timeout-minutes: 5
 
       # the standalone ui-checks the pull request touches (DEMO-65..67, #853): the check's own
       # file, or one it loads. Each runs as `yarn ui:demo` runs it; a non-zero exit fails the job.
@@ -197,6 +198,7 @@ jobs:
       - name: Install the browser the unit tests use
         working-directory: gameslate
         run: yarn playwright install chromium
+        timeout-minutes: 5
 
       # Freedoom 1, which the demo build fetched by its sha256, is the input of the one test that
       # runs the real Doom extractor in memory and on disk and compares the two (DEMO-07)
