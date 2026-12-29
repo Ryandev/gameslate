@@ -216,7 +216,8 @@ describe('matchConsole with an image pinned by its sha1', () => {
     };
     /* the platform reading real files: its header from the file, its sha1 streamed from it */
     const n64 = [createN64Platform()];
-    const pinned = (sha1: string) => plugin(undefined, ['NTST.2'], { kind: 'image', sha1 });
+    const pinned = (sha1: string) =>
+        plugin(undefined, ['NTST.2'], { kind: 'image', sha1s: [sha1] });
     const checking = (name: string) => ({
         platformId: 'n64',
         unsupportedReason: 'checking',
@@ -295,6 +296,66 @@ describe('matchConsole with an image pinned by its sha1', () => {
         });
     });
 
+    describe('a build listing several sha1s (#1059)', () => {
+        const several = (...sha1s: string[]) =>
+            plugin(undefined, ['NTST.2'], { kind: 'image', sha1s });
+
+        it('SETTINGS-828: reads the image when any one of the listed sha1s is its own, whichever place it has', async () => {
+            const file = write('several.z64', rom);
+            for (const list of [
+                [z64Sha1, '1'.repeat(40), '2'.repeat(40)],
+                ['1'.repeat(40), z64Sha1, '2'.repeat(40)],
+                ['1'.repeat(40), '2'.repeat(40), z64Sha1],
+            ]) {
+                const source = several(...list);
+                expect((await settled(['emu', file], [source], memoryHashes()))?.plugin).toBe(
+                    source,
+                );
+            }
+        });
+
+        it("SETTINGS-828: refuses an image none lists, naming its own sha1 and the plugin's first and how many more, on one line", async () => {
+            const patched = rom.slice();
+            patched[0x1030] = 0xff;
+            const file = write('none-listed.z64', patched);
+            const other = createHash('sha1').update(patched).digest('hex');
+            const list = Array.from({ length: 20 }, (_, i) => `${i}`.padStart(40, 'a'));
+            const refused = await settled(['emu', file], [several(...list)], memoryHashes());
+            expect(refused).toEqual({
+                platformId: 'n64',
+                unsupportedReason: 'image-refused',
+                unsupportedDetail: `g: none-listed.z64 has NTST.2's header but isn't the image its plugin reads (sha1 ${other}, the plugin pins ${list[0]} and 19 more)`,
+            });
+            expect(refused?.plugin).toBeUndefined();
+            expect(refused?.unsupportedDetail).not.toContain(list[1]);
+        });
+
+        it('SETTINGS-828: a list of one is worded as a single sha1 always was', async () => {
+            const patched = rom.slice();
+            patched[0x1030] = 0xfe;
+            const file = write('one-listed.z64', patched);
+            const other = createHash('sha1').update(patched).digest('hex');
+            expect(
+                (await settled(['emu', file], [several('3'.repeat(40))], memoryHashes()))
+                    ?.unsupportedDetail,
+            ).toBe(
+                `g: one-listed.z64 has NTST.2's header but isn't the image its plugin reads (sha1 ${other}, the plugin pins ${'3'.repeat(40)})`,
+            );
+        });
+
+        it("SETTINGS-831: the saved hash is the file's own, whatever lists the plugins pin", async () => {
+            const file = write('cached.z64', rom);
+            const cache = path.join(dir, 'hashes.json');
+            const hashes = new ImageHashes({ file: cache, log: () => {} });
+            const [one, two] = [several('4'.repeat(40), '5'.repeat(40)), several(z64Sha1)];
+            await settled(['emu', file], [{ ...one, gameId: 'one' }], hashes);
+            await settled(['emu', file], [two], hashes);
+            const saved: unknown = JSON.parse(fs.readFileSync(cache, 'utf8'));
+            expect(saved).toMatchObject({ images: [{ path: file, sha1: z64Sha1 }] });
+            expect(JSON.stringify(saved)).not.toContain('4'.repeat(40));
+        });
+    });
+
     it("SETTINGS-47: refuses a header its plugin's code verifies but its manifest doesn't list", () => {
         const file = write('unlisted.z64', rom);
         expect(
@@ -363,7 +424,7 @@ describe('programMatch', () => {
         expect(programMatch(old, 'abc', NOT_UNITY)).toEqual({ plugin: old, buildId: 'abc' });
         expect(
             programMatch(
-                plugin(undefined, ['abc'], { kind: 'image', sha1: 'd'.repeat(40) }),
+                plugin(undefined, ['abc'], { kind: 'image', sha1s: ['d'.repeat(40)] }),
                 'abc',
                 NOT_UNITY,
             ),

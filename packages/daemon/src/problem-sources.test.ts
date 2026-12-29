@@ -124,7 +124,7 @@ describe('records from the RetroArch reader', () => {
     it('REPORTS-19: an image still being hashed is passing, and records nothing', async () => {
         const pinned: PinnedSource = {
             ...plugin,
-            pins: new Map([[BUILD, { kind: 'image', sha1: '1'.repeat(40) }]]),
+            pins: new Map([[BUILD, { kind: 'image', sha1s: ['1'.repeat(40)] }]]),
         };
         const hashing = platformWith({ sha1: () => new Promise<string>(() => {}) });
         expect(await readerProblems(hashing, [pinned])).toEqual([]);
