@@ -226,7 +226,7 @@ The criteria above that name the first run's page, the Plugins page, the cog's b
 signed list (PLUGINS-06's list request, PLUGINS-07, the page lines of PLUGINS-25) stay italic until
 their screens are built. What the daemon does alone is held here, in narrower criteria that cite
 the ones they build on. Only the Windows installer writes `plugins-wanted.json` so far (PLUGINS-80
-to 84, below); the Linux stub (PLUGINS-27) and the zip's own file (PLUGINS-85) are not built. A
+to 85, below); the Linux stub (PLUGINS-27) is not built. A
 wanted plugin's `permissions` are read from the daemon's own index when the file is read, so
 "it asks for more than you were shown" (PLUGINS-67) cannot catch a gap between the installer's
 screen and the daemon until the shown list is put in the file.
@@ -317,8 +317,27 @@ once that is built. What the installer and the daemon do with the file is held h
   permission lines as Windows says them, the same lines SETTINGS-90 shows). The installer's build
   runs it from the unpacked build, checks it (plugin ids, no id twice, no text that could break
   out of the script) and makes the page from it. (PLUGINS-04)
-- _PLUGINS-85 (not built: #547) The zip a tester unpacks by hand carries `plugins-wanted.json`
-  with `"fromZip": true` and every id of the index it was built from (PLUGINS-05, 81)._
+- **PLUGINS-85** The zip a tester unpacks by hand carries `plugins-wanted.json` beside `app/`, with
+  `"fromZip": true`, an `installId` made from the ids (the same ids give the same file) and every id
+  of the index it was built from (PLUGINS-05, 81). The installer never copies it (PLUGINS-83).
+- **PLUGINS-86** A recorded choice is wanted again when its plugins are not here. A choice read by a
+  build that held plugins left `wanted` empty because they were loaded; a build without them reads
+  the same `installId` and fetched nothing. So at each start every id of the recorded choice that
+  the index holds is wanted when it is not installed, not loaded, not hidden, not wanted already,
+  and **not removed by the player**: removing a chosen plugin is recorded (`removed` in
+  `installed.json`) and a new `installId` clears it (PLUGINS-05). An unreadable file does this for
+  nothing. (PLUGINS-26, 67; the lead, #1093, 2026-12-29)
+- **PLUGINS-87** A plugin kept by a Linux update, a bare folder in `<dataDir>/plugins` with no
+  install record (PLUGINS-72), is offered the core's newer pin like an index install: its card says
+  "Update to <version>", Install over it works, and it can be removed. A copy as new as the pin gets
+  no offer. (SETTINGS-95; the lead, #1093, 2026-12-29)
+- **PLUGINS-88** Every artifact we package either holds plugins or has a writer of
+  `plugins-wanted.json`: the zip's packer, the installer script, the Linux installer. A new
+  `tools/package-*.mjs` fails a test until it is listed with its writer. (PLUGINS-01, 85)
+- **PLUGINS-89** With no plugin installed (the PC's plugin list empty, nothing hidden) the front
+  page says "No game plugins are installed. Add them in Settings → Plugins." in place of "No game
+  streaming", and the words Settings → Plugins open Settings at Plugins; until the list has come it
+  says nothing of plugins. (PLUGINS-25; the lead, #1093, 2026-12-29)
 
 ### Stop bundling, the build's side (step 6 of the build order)
 

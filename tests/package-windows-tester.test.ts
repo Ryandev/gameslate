@@ -12,8 +12,10 @@ import {
     readNodePin,
     readZip,
     sha256Of,
+    indexIds,
     TESTER_FILES,
     testerEntries,
+    zipChoiceFile,
     zipEntries,
 } from '../tools/package-windows-tester.mjs';
 
@@ -43,6 +45,7 @@ const KOFFI = {
 };
 
 const EXE = Buffer.from('GameSlate.exe built by seaExe');
+const IDS = ['alpha', 'beta'];
 
 /* a made-up Node release zip, laid out as nodejs.org's */
 function nodeZip(pin = PIN, skip: string[] = []): Buffer {
@@ -153,7 +156,7 @@ describe('testerEntries', () => {
             builtTree(),
             'GameSlate-9.9.9',
             { zip: nodeZip(), pin: PIN, exe: EXE },
-            KOFFI,
+            { koffi: KOFFI, pluginIds: IDS },
         );
         const names = entries.map(e => e.name);
         /* the build in app\, which an update replaces whole; the launcher beside it (UPDATES-16) */
@@ -200,13 +203,36 @@ describe('testerEntries', () => {
         expect(text('app/node.LICENSE')).toBe('node LICENSE');
     });
 
+    it("PLUGINS-85: the zip carries its own plugins-wanted.json beside app/, naming every id of the index, marked as the zip's", () => {
+        const entries = testerEntries(
+            builtTree(),
+            'GameSlate-9.9.9',
+            { zip: nodeZip(), pin: PIN, exe: EXE },
+            { koffi: KOFFI, pluginIds: IDS },
+        );
+        const file = entries.find(e => e.name === 'GameSlate-9.9.9/plugins-wanted.json');
+        expect(file).toBeDefined();
+        const body: unknown = JSON.parse(file?.data.toString() ?? 'null');
+        expect(body).toMatchObject({ ids: IDS, fromZip: true });
+        expect(body).toHaveProperty('installId', expect.stringMatching(/^[A-Za-z0-9._-]{1,64}$/));
+        /* the same ids give the same file (a reproducible zip), other ids another */
+        expect(zipChoiceFile(IDS)).toEqual(zipChoiceFile(IDS));
+        expect(zipChoiceFile(['gamma'])).not.toEqual(zipChoiceFile(IDS));
+    });
+
+    it("PLUGINS-85: indexIds reads the ids of the tree's own index, and it holds some", () => {
+        const ids = indexIds(repoRoot);
+        expect(ids.length).toBeGreaterThan(0);
+        expect(new Set(ids).size).toBe(ids.length);
+    });
+
     it('WINDOWS-12: a missing piece stops the build, naming it', () => {
         expect(() =>
             testerEntries(
                 builtTree(['dist/gameslate.mjs', 'deploy/windows/README-tester.md']),
                 'G',
                 { zip: nodeZip(), pin: PIN, exe: EXE },
-                KOFFI,
+                { koffi: KOFFI, pluginIds: IDS },
             ),
         ).toThrow(/^not built: dist\/gameslate\.mjs, deploy\/windows\/README-tester\.md/);
         expect(() =>
@@ -214,7 +240,7 @@ describe('testerEntries', () => {
                 builtTree(),
                 'G',
                 { zip: nodeZip(PIN, ['LICENSE']), pin: PIN, exe: EXE },
-                KOFFI,
+                { koffi: KOFFI, pluginIds: IDS },
             ),
         ).toThrow(/has no node-v24.*\/LICENSE/);
     });
@@ -289,7 +315,12 @@ describe("koffi's pin (WINMEM-10)", () => {
     it('WINMEM-10: a koffi.node that differs from its pin stops the build', () => {
         const other = { ...KOFFI, node: Buffer.from('a prebuilt koffi.node') };
         expect(() =>
-            testerEntries(builtTree(), 'G', { zip: nodeZip(), pin: PIN, exe: EXE }, other),
+            testerEntries(
+                builtTree(),
+                'G',
+                { zip: nodeZip(), pin: PIN, exe: EXE },
+                { koffi: other, pluginIds: IDS },
+            ),
         ).toThrow(/koffi-.*-win32-x64\.node has sha256 [0-9a-f]{64}, not the pinned/);
     });
 

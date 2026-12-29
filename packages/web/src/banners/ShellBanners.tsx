@@ -9,6 +9,7 @@ import { ConsentToast, consentSpeaksOf } from './ConsentBanners.js';
 import { RebuildWhileIdle } from './RebuildWhileIdle.js';
 import { consentHoldsGame, consentReadingGame } from './ConsentBanners.js';
 import { NoGameBanner, type StreamStatus } from './NoGameBanner.js';
+import { useNoPlugins } from './useNoPlugins.js';
 import { PackProblemBanner } from './PackProblemBanner.js';
 import { PairingRefusedBanner } from './PairingRefusedBanner.js';
 import { ReadingStoppedLine } from '../ReadingStoppedLine.js';
@@ -46,6 +47,7 @@ export function ShellBanners({
     onReadAway: (key: string) => void;
 }) {
     const reading = consentReadingGame(m.live.consent);
+    const noPlugins = useNoPlugins(stream === 'not-streaming' && m.live.connStatus === 'live');
     const readUp = readPopUpFor({ consent: m.live.consent, mayChange, hold, away: readAway });
     const pausedHere = consentSpeaksOf(m.live.consent, m.live.unsupportedGame);
     /* SHELL-32, 33: in plain words; the page's body says it all when it is the body, and the
@@ -95,6 +97,8 @@ export function ShellBanners({
                 lastPlayed={lastPlayed}
                 asked={consentHoldsGame(m.live.consent) || reading !== null}
                 reading={reading}
+                noPlugins={noPlugins}
+                onOpenPlugins={() => m.shell.openSettings('plugins')}
             />
             {/* the last game's problems are not this screen's message (SHELL-23) */}
             {stream === 'streaming' && (
