@@ -44,5 +44,13 @@ memory without checking its shape first. Walking a chain, count steps, not names
   room's name read as nothing until `refreshMappings` was called, while older objects read fine.
 - **The title screen isn't a save.** Hollow Knight's masks already read full there: look at the room first.
 - **A long live test prints each change as it happens.** One that spoke only at its end was silent for
-  three minutes, and its failure told nothing
-  (all from a look at Hollow Knight, 2026-12-28 and 29; no plugin yet).
+  three minutes, and its failure told nothing.
+- **The game's own map says what to pin; the room's file says where.** The game hangs its marks beside or
+  above the thing. How far real benches sit from their marks also proves the rooms are placed right.
+- **Rooms that share an area's name share its `reachedWhen`,** or one unvisited room hides the name
+  everywhere. A place behind a breakable wall waits for that wall, and so do its pins.
+- **Round a live position.** A player standing still trembles in the sixth decimal, so every poll looked
+  like a change.
+- **Open the app early.** 440 passing tests missed the absent `registry/games/<id>/manifest.json` (no map at
+  all), lines too thick for a phone, and pins that gave hidden places away
+  (all from Hollow Knight, 2026-12-28 and 29; not released, and only its first room read in the game).
