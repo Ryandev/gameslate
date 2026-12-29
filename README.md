@@ -67,7 +67,8 @@ this network connect" in Settings, Share with another device, and open the link 
   resume a program, put a save into an emulator's own profile, and change memory in an emulator it
   starts itself, to test a plugin. It does nothing unless the developer types it.) On Linux it reads only games you start through its launch wrapper,
   which is your consent. As a project rule, GameSlate does not read the memory of games with
-  anti-cheat, and none of its plugins is for one.
+  anti-cheat, and none of its plugins is for one. It is for single-player games: nothing is built for
+  playing against other people ([which games we support](docs/which-games.md)).
 - Plugins run in a sandbox, read only the game they declare, and never reach the network.
 - It sends no data about you or your games, with one exception you control: if you use the hint
   chat, your progress, notes and questions go from your phone straight to the AI you chose, with
@@ -79,8 +80,8 @@ this network connect" in Settings, Share with another device, and open the link 
   GameSlate's own signed releases. The
   complete list is in [docs/safety.md](docs/safety.md).
 - Out of the box only the PC itself can reach GameSlate. Once you turn sharing on, anyone on your
-  network can see what GameSlate shows; only a device you pair on the PC can install plugins or
-  build maps.
+  network can connect, but a device sees nothing and changes nothing until you pair it on the PC.
+  Turn sharing off and only the PC reaches it again. The one exception is the very first device to open GameSlate on a new install or after a factory reset: it becomes the main device. Open GameSlate on the PC first and that is the PC.
 - It is free and open source ([GNU GPL](#licence)): the code is in this repository. What it promises,
   and what holds each promise, is in [PRINCIPLES.md](PRINCIPLES.md).
 

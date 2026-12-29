@@ -83,6 +83,29 @@ describe('SETTINGS-376: the maps headline and its button', () => {
             button: 'Rebuild',
         });
     });
+    it('SETTINGS-676: built maps, but the last build ended with failures: it says so, Rebuild', () => {
+        const maps = {
+            state: 'built',
+            at: '2026-12-01T00:00:00Z',
+            code: { state: 'current' },
+        } as const;
+        const ended = (over: Partial<JobStatus>): JobStatus => ({ ...running('g'), ...over });
+        const bad = { headline: 'The last build ended with failures', button: 'Rebuild' };
+        expect(head({ maps }, ended({ state: 'failed', built: 214, failed: 177 }))).toMatchObject(
+            bad,
+        );
+        expect(head({ maps }, ended({ state: 'done', built: 3, failed: 1 }))).toMatchObject(bad);
+        expect(head({ maps: { ...maps, lastBuildFailed: true } })).toMatchObject(bad);
+        /* a clean or cancelled run, another game's failed run: still every map */
+        const every = { headline: 'Every map is built' };
+        expect(head({ maps }, ended({ state: 'done', built: 3, failed: 0 }))).toMatchObject(every);
+        expect(head({ maps }, ended({ state: 'cancelled' }))).toMatchObject(every);
+        expect(head({ maps }, ended({ state: 'failed', gameId: 'other' }))).toMatchObject(every);
+        /* a clean run after a failed record */
+        expect(
+            head({ maps: { ...maps, lastBuildFailed: true } }, ended({ state: 'done', failed: 0 })),
+        ).toMatchObject(every);
+    });
     it('a running build of this game: Stop; another game’s job is not this one’s', () => {
         expect(head({}, running('g'))).toMatchObject({
             headline: 'Building every map…',
@@ -105,6 +128,13 @@ describe('SETTINGS-376: the maps headline and its button', () => {
         const found = { id: 'o', folder: '~/x', lines: [] };
         expect(head({ sources: [], lookedFor: [], found }).headline).toBe(
             'A folder was found for G: it waits for your answer',
+        );
+        /* GAMEDIR-50: a folder building already, and another found: the page still says it waits */
+        const building = head({ sources: [{ label: 'a', folder: 'f', blocked: false }], found });
+        expect(building.headline).toBe('Maps are built as you play');
+        expect(building.now).toContain('A folder was found for G: it waits for your answer');
+        expect(head({ sources: [{ label: 'a', folder: 'f', blocked: false }] }).now).not.toContain(
+            'it waits for your answer',
         );
         const unknown = head({ maps: { state: 'unknown', reason: 'no record', code: null } });
         expect(unknown.headline).toMatch(/Can’t tell whether maps are built/);

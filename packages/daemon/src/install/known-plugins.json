@@ -166,14 +166,14 @@
         {
             "id": "gamecube",
             "repo": "Ryandev/gameslate-gamecube",
-            "version": "0.8.36",
-            "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.36/gamecube-0.8.36.zip",
-            "sha256": "819640db8fdb9c46ad0484e2e69d77e0b2ce4771bb13b30c82432e0468c69fdb",
+            "version": "0.8.37",
+            "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.37/gamecube-0.8.37.zip",
+            "sha256": "daf279cb725f2615f7f3394cb4bdf9270d7b66fd34beed239df30d6fa285a6fb",
             "manifest": {
                 "id": "gamecube",
                 "name": "GameCube",
                 "author": "Ryandev",
-                "version": "0.8.36",
+                "version": "0.8.37",
                 "minSdk": "0.46.0",
                 "sdkApi": 5,
                 "credits": [
@@ -238,11 +238,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "6025b25216c015afa6784bc7c022706ebbdc16be2dbe0268987b5302ce635b4b"
+                    "sha256": "b2aa1f3ac6b7211ec6b00138a6065730f662770caa1d1c03ff3989c70efbc549"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "0c31f395c73a13c58a426f91868e9741bc24538a07103f6747552c336e781d16"
+                    "sha256": "0b3d6868ff5f8c99d7fdf6bc0f3102a6600c142f0c6c901f95bf015d23a8f941"
                 }
             }
         },
@@ -1393,14 +1393,14 @@
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.4.69",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.69/ps1-0.4.69.zip",
-            "sha256": "b5acd953f558267b1a329f31807e561ca0e92d029e3d5710177119577fe58d19",
+            "version": "0.5.0",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.5.0/ps1-0.5.0.zip",
+            "sha256": "2b70f32b15faa6789b267a7ee2099c781a0eeaa0c40281ff3565d10aa5cd684b",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.4.69",
+                "version": "0.5.0",
                 "sdkApi": 5,
                 "minSdk": "0.51.0",
                 "games": [
@@ -1646,6 +1646,51 @@
                                 "sha1": "0a4c56e6c64db11f8eada43545c2af08e948665c"
                             }
                         ]
+                    },
+                    {
+                        "id": "final-fantasy-vii",
+                        "title": "Final Fantasy VII",
+                        "aliases": [
+                            "ff7"
+                        ],
+                        "mapsSince": "0.4.69",
+                        "inputs": [
+                            {
+                                "label": "Final Fantasy VII (US Discs 1 to 3, SCUS-94163 / 94164 / 94165)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SCUS-94163.580ff3b7",
+                                "name": "SCUS-94163 (Final Fantasy VII US Disc 1)",
+                                "kind": "image",
+                                "sha1": "b826223c713e2d25b05512e16b362d29ceecab37"
+                            },
+                            {
+                                "id": "SCUS-94164.580ff3b7",
+                                "name": "SCUS-94164 (Final Fantasy VII US Disc 2)",
+                                "kind": "image",
+                                "sha1": "9b8456c661722b032e24f2596840b06ea5cbdd46"
+                            },
+                            {
+                                "id": "SCUS-94165.580ff3b7",
+                                "name": "SCUS-94165 (Final Fantasy VII US Disc 3)",
+                                "kind": "image",
+                                "sha1": "3328a03660fb306006154212234f5d1d35e32fb4"
+                            }
+                        ]
                     }
                 ],
                 "credits": [
@@ -1673,6 +1718,16 @@
                         "name": "fft_decomp (adamrt)",
                         "for": "Final Fantasy Tactics decompilation: symbol addresses and struct layouts (facts only)",
                         "url": "https://github.com/adamrt/fft_decomp"
+                    },
+                    {
+                        "name": "ff7-decomp (Xeeynamo)",
+                        "for": "Final Fantasy VII decompilation: addresses and struct layouts (facts only)",
+                        "url": "https://github.com/Xeeynamo/ff7-decomp"
+                    },
+                    {
+                        "name": "Final Fantasy Inside wiki",
+                        "for": "Final Fantasy VII: descriptions of its file formats",
+                        "url": "https://ff7-mods.github.io/ff7-flat-wiki/"
                     },
                     {
                         "name": "RetroArch",
@@ -1720,11 +1775,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "39c8ad823cfd92e0c1d26e2f9a3da55bb962f8d38db3839262ed1f42e908bf71"
+                    "sha256": "90c008b587118c682799e221c2d1bcdd0d7003c55948efb83c0b075b1211ca3f"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "fec4bedc24d842b9940183ca7faaf86fc81c1d7dfc69c9d7be623225821989d6"
+                    "sha256": "d41d1eed5b5eb24c15bc0b33a21f9ec4e2b1a7ce5515a92177df3b22dda86d8f"
                 }
             }
         },
@@ -1924,20 +1979,20 @@
         {
             "id": "shipofharkinian",
             "repo": "Ryandev/gameslate-shipofharkinian",
-            "version": "0.8.48",
-            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.48/shipofharkinian-0.8.48.zip",
-            "sha256": "e2067b3bec69f35d0b1dd5fab1821ea540f88b1d3fae1721cde4ff3615d3d35a",
+            "version": "0.8.49",
+            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.49/shipofharkinian-0.8.49.zip",
+            "sha256": "2f2df097bf9eb491a64e565795281bbffce1c189ecb30432224e138f4564db55",
             "manifest": {
                 "id": "shipofharkinian",
                 "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
                 "author": "Ryandev",
-                "version": "0.8.48",
+                "version": "0.8.49",
                 "sdkApi": 5,
                 "minSdk": "0.49.0",
                 "games": [
                     {
                         "id": "ship-of-harkinian",
-                        "mapsSince": "0.8.48",
+                        "mapsSince": "0.8.49",
                         "title": "The Legend of Zelda: Ocarina of Time (Ship of Harkinian)",
                         "inputs": [
                             {
@@ -2005,7 +2060,7 @@
                     },
                     {
                         "id": "2ship2harkinian",
-                        "mapsSince": "0.8.44",
+                        "mapsSince": "0.8.49",
                         "title": "The Legend of Zelda: Majora's Mask (2 Ship 2 Harkinian)",
                         "inputs": [
                             {
@@ -2132,7 +2187,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "2231a7c6c55597b0ff064bbe3f615132a683d12ad565ddfb4109c2f3d83b2963"
+                    "sha256": "17d02a450488c203475a336f458f7199746a1cbfb2077eed8e3a444fcfbe70e3"
                 },
                 "wasm": [
                     {
@@ -2142,7 +2197,7 @@
                 ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "a5a61af2a5a52a00e818d365e2bea15541e707f21c752b851d38eb7557ca03b8"
+                    "sha256": "5a5d98f90635e6abc2e0ce098a7d8db449a966acf0b29946c8f0130111e5aa5a"
                 }
             }
         },

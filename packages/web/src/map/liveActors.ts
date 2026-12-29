@@ -3,26 +3,35 @@ import { isPlaced, type EnemyActor, type MapLayer, type PlacedActor } from '@gam
 /* Live NPCs and enemies streamed from the game's memory: which floor shows them, and which rooms
  * they cover (where the registry's static actor pins would be duplicates). */
 
-/** Actors on this floor: not in a room another floor owns, and (multi-floor maps) within its height. */
+type FloorSpan = Pick<MapLayer, 'id' | 'rooms' | 'yRange'>;
+
+/**
+ * Actors on this floor, one of the place's own `floors` (MAP-577). A room only one floor lists
+ * settles it, however high the actor is. Otherwise height does, between the floors that list the
+ * room (every floor, when none does); an actor whose room is known is never lost between them.
+ */
 export function actorsOnFloor<T extends EnemyActor>(
     actors: readonly T[],
-    floor: Pick<MapLayer, 'rooms' | 'yRange'>,
-    floorCount: number,
-    allRooms: ReadonlySet<number>,
+    floor: Pick<MapLayer, 'id'>,
+    floors: readonly FloorSpan[],
 ): Array<T & PlacedActor> {
-    const rooms = new Set(floor.rooms);
     /* a boss with no position (MAP-230) is on no floor: it has no marker */
-    return actors.filter(isPlaced).filter(a => {
-        if (
-            a.roomId !== undefined &&
-            rooms.size > 0 &&
-            allRooms.has(a.roomId) &&
-            !rooms.has(a.roomId)
-        ) {
-            return false;
-        }
-        return withinFloorHeight(a.y, floor, floorCount);
-    });
+    return actors.filter(isPlaced).filter(a => floorsOf(a, floors).some(f => f.id === floor.id));
+}
+
+function floorsOf({ y, roomId }: PlacedActor, floors: readonly FloorSpan[]): readonly FloorSpan[] {
+    const listing = roomId === undefined ? [] : floors.filter(f => f.rooms.includes(roomId));
+    if (listing.length === 1) return listing;
+    const among = listing.length > 0 ? listing : floors;
+    const within = among.filter(f => withinFloorHeight(y, f, floors.length));
+    /* with no room, nothing says the actor is on a floor at all: height alone decides */
+    if (within.length > 0 || roomId === undefined) return within;
+    return [...among].sort((a, b) => heightGap(y, a) - heightGap(y, b)).slice(0, 1);
+}
+
+/** How far `y` is outside the floor's height range; 0 within it, or when it gives none. */
+function heightGap(y: number, { yRange }: Pick<MapLayer, 'yRange'>): number {
+    return yRange ? Math.max(yRange[0] - y, y - yRange[1], 0) : 0;
 }
 
 /** Whether height `y` is on this floor, with a margin; always on a one-floor map. */

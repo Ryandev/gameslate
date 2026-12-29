@@ -43,7 +43,7 @@ export interface FolderChecked {
 export function lookAtFolders(game: Game, pc: PcGameFolders, owner: Owner): FolderChecked {
     const choices = gameFolderChoices(game, pc, owner);
     const buildable = choices.sources.flatMap(s => {
-        const location = inputLocationFor(game, s.folder, pc);
+        const location = inputLocationFor(game, s.folder, pc, owner.pluginId);
         if (!location || location.partial === true) return [];
         const readable = readableInputs(s.folder, location, pc);
         return typeof readable !== 'string' && readable.inputs.length > 0 ? [s.folder] : [];

@@ -4,7 +4,7 @@
 to (#318, asked for by the maintainer on 2026-12-23; the wording was left to the writer, to be
 reviewed by the maintainer).
 
-- **PRINCIPLES-01** `PRINCIPLES.md` lists thirteen principles, and each one links to what holds it
+- **PRINCIPLES-01** `PRINCIPLES.md` lists fourteen principles, and each one links to what holds it
   (a written requirement, a test, or the code), or says in words that nothing does yet. Every link
   to a file in the repository points at a file that exists.
 - **PRINCIPLES-02** `CLAUDE.md` names `PRINCIPLES.md` in its key rules, and
