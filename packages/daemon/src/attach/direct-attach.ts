@@ -12,9 +12,10 @@ import type { FoundVersion } from '../unsupported-version.js';
 import { bridgeStateNeedsEnrich, enrichBridgeState } from '../pack/enrich-bridge-state.js';
 import { readProcStat, wrapperOf, type ReadProcStat } from './launch-descent.js';
 import { isGameSlateProcess, logRefused, neverReadNotice } from './never-read.js';
-import { gameOnCommandLine, matchPluginForPid } from './process-match.js';
+import { gameOnCommandLine, matchPluginForPid, type NoticeGame } from './process-match.js';
 import { notReadNotice } from './reading-blocks.js';
 import { waitsToRestart } from './restart-wait.js';
+import { windowsGameOnCommandLine } from './windows-command-line.js';
 import type { GameSlateDaemon } from '../server.js';
 
 export { isGameSlateProcess };
@@ -100,6 +101,8 @@ export class DirectAttach {
             log: (line: string) => void;
             /** the sha1s of the game images emulators run, checked against their pins */
             hashes: ImageHashes;
+            /** Steam's libraries on this PC, for a Windows game's path (SHELL-73) */
+            steamLibraries: () => readonly string[];
         },
         private readonly readStat: ReadProcStat = readProcStat,
     ) {}
@@ -286,11 +289,19 @@ export class DirectAttach {
         return kind === 'path-refused' ? this.noticeFromCommandLine(pid) : null;
     }
 
-    /* A process whose path the system refuses (SETTINGS-530, 532, 533): only its command line says
+    /* an emulator's game (SETTINGS-532), or a Windows game under Proton (SHELL-73) */
+    private namedByCommandLine(pid: number, among: readonly PinnedSource[]): NoticeGame | null {
+        return (
+            gameOnCommandLine(pid, among, this.host.hashes) ??
+            windowsGameOnCommandLine(pid, among, this.host)
+        );
+    }
+
+    /* A process whose path the system refuses (SETTINGS-530, 532, 533, SHELL-73): only its command line says
      * what it runs, and only for a notice: a game a plugin reads, or a blocked one. Nothing of it
      * is opened or kept. */
     private noticeFromCommandLine(pid: number): UnreadGame | null {
-        const live = gameOnCommandLine(pid, this.plugins, this.host.hashes);
+        const live = this.namedByCommandLine(pid, this.plugins);
         if (live) {
             return {
                 kind: 'not-launched',
@@ -300,7 +311,7 @@ export class DirectAttach {
                 ),
             };
         }
-        const blocked = gameOnCommandLine(pid, this.blocked, this.host.hashes);
+        const blocked = this.namedByCommandLine(pid, this.blocked);
         return blocked ? this.blockedNotice(blocked.plugin) : null;
     }
 
