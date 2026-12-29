@@ -187,6 +187,15 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   replaces the page's before it starts. Not claimed to be heard until the maintainer has heard it in
   Steam: that a controller's A alone lets WebKitGTK play it is not proved (#1088). _(the maintainer,
   #1088, 2026-12-29)_
+- **STEAMENTRY-27** **A double press never does what wasn't asked.** A press of Enter, Space or a
+  controller's A on the control the page itself has just put in focus (the first control of a page a
+  key opened, or the row a page going back returns to) is ignored for 300 ms after the page placed
+  it, measured on the monotonic clock: the second press of a double press on a game row does not
+  press that game's "Build" or turn "Let GameSlate read this game" off. A press after the 300 ms
+  works as ever, and a finger's or mouse's click is never held. A page reached before its list had
+  loaded takes the focus from the crumb the page before it placed (#1100). Held by
+  `packages/web/src/panels/SettingsDoublePress.test.tsx` and `SettingsPagesInside.test.tsx`; jsdom
+  can't draw, so the look of it is the demo's. _(the lead, #1100, 2026-12-29)_
 
 ## The sizes
 

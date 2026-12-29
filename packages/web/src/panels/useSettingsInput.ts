@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { SettingsPlace } from '../settings/settings-route.js';
 import { isTextEntry, useArrowFocus } from '../gamepad/arrowFocus.js';
+import { pressedTooSoon } from '../gamepad/firstControl.js';
 import { useKeptFocus } from '../gamepad/keptFocus.js';
 import { useSwitchSounds } from '../gamepad/switchSound.js';
 import { DIALOGS, openDialog, pressAway } from '../gamepad/dialogs.js';
@@ -54,6 +55,18 @@ export function useSettingsInput(
         window.addEventListener('keydown', onKey, true);
         return () => window.removeEventListener('keydown', onKey, true);
     }, [page]);
+    /* a click of the control the page has just put in focus, with no pointer (detail 0: what Enter,
+     * Space and a pad's A make), is the second of a double press, not a choice: the first press opened
+     * the page (STEAMENTRY-27). A finger's or a mouse's click has a detail and is never held. */
+    useEffect(() => {
+        const onClick = (ev: MouseEvent) => {
+            if (ev.detail !== 0 || !pressedTooSoon(ev.target)) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+        };
+        window.addEventListener('click', onClick, true);
+        return () => window.removeEventListener('click', onClick, true);
+    }, []);
     const back = backFrom(at.place, at.later, at.go);
     const latest = useRef(back);
     latest.current = back;

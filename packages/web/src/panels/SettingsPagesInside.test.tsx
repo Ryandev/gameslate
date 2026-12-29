@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pageControlsOf } from '../gamepad/arrowFocus.js';
 import { pairingApi } from '../testing/pairing.js';
 import { pluginsApi, pluginView } from '../testing/plugins.js';
+import { skipQuietTime } from '../testing/quietTime.js';
 import { render } from '../testing/render.js';
 import { settingsProps } from '../testing/settingsProps.js';
 import { SettingsPage } from './SettingsPage.js';
@@ -77,11 +78,10 @@ afterEach(() => {
 });
 
 function open() {
-    const r = render(
+    return render(
         <SettingsPage {...settingsProps({ plugins: listed(), pairing: pairingApi() })} />,
+        { attached: true },
     );
-    document.body.append(r.container);
-    return r;
 }
 const page = (r: ReturnType<typeof open>) =>
     r.container.querySelector<HTMLElement>('.settings-own') as HTMLElement;
@@ -92,6 +92,8 @@ const link = (r: ReturnType<typeof open>, text: string) =>
 /* by key: focus the control, Enter (the keydown first, as a keyboard sends it, then the click it makes) */
 const enter = async (el: HTMLElement | undefined) => {
     expect(el, 'the control to press').toBeDefined();
+    /* a player's next press comes after the page's quiet time (STEAMENTRY-27) */
+    skipQuietTime();
     el?.focus();
     key('Enter', el);
     act(() => el?.click());

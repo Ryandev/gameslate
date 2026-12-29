@@ -57,8 +57,7 @@ describe('the focus ring is 3 px on every Settings page (STEAMENTRY-03)', () => 
     it.each([null, ...SETTINGS_PAGES])('STEAMENTRY-03: %s', async place => {
         /* jsdom applies the rules in the order of the sheets, as the app loads them (main.tsx) */
         load(SHEETS);
-        const r = render(<SettingsPage {...settingsProps()} />);
-        document.body.append(r.container);
+        const r = render(<SettingsPage {...settingsProps()} />, { attached: true });
         window.location.hash = place === null ? '' : `#settings/${place}`;
         await act(async () => {
             window.dispatchEvent(new HashChangeEvent('hashchange'));
