@@ -26,6 +26,7 @@ import { useRegistryData } from './useRegistryData.js';
 import { useShellState } from './useShellState.js';
 import { useStayAwake } from './useStayAwake.js';
 import { useToast } from './useToast.js';
+import { useSteamEntryLinks } from './useSteamEntryLinks.js';
 import { wayfinding } from '../map/wayfinding.js';
 import { nextNamingAnywhereOfModel, withNextGoal } from '../map/nextMark.js';
 import { inventoryCountersFor, itemsInDisplayOrder } from '../inventoryCounters.js';
@@ -97,6 +98,7 @@ export function useSpoilerScope(
 /** Session, prefs, navigation, the current pack, its registry data and the player's pins. */
 function useCore() {
     const { toastMsg, flashToast } = useToast();
+    useSteamEntryLinks(flashToast);
     /* before the prefs: they read what a carry link stored */
     useCarriedSettings(flashToast);
     const pairingLink = usePairingLink(flashToast);

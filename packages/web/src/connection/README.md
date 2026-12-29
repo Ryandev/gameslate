@@ -1,1 +1,1 @@
-Start here: `pairing-link.ts` (pairs this device with the PC); `own-network.ts` and `secure-page.ts` say how it is connected, `updates.ts` and `version.ts` the version, `problem-report.ts` and `page-problems.ts` what went wrong.
+Start here: `pairing-link.ts` (pairs this device with the PC); `own-network.ts` and `secure-page.ts` say how it is connected, `updates.ts` and `version.ts` the version, `problem-report.ts` and `page-problems.ts` what went wrong, `steam-entry.ts` what a link does when the app was opened from Steam on the TV.

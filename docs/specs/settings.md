@@ -2236,9 +2236,12 @@ no longer a page. _(Restart GameSlate is in the ticket's table but is **not buil
 - **SETTINGS-770** On the PC's own browser, on a PC that says its system is not Windows
   (`pcOs` `other`, `/api/network`: unknown or Windows shows none), the notice of SETTINGS-424 for
   a GameSlate the page can't uninstall also shows the four commands that undo the one-line Linux
-  install, in a block with a Copy button: `systemctl --user disable --now gameslate.service`,
+  install, in a block with a Copy button, and says to close Steam first:
+  `systemctl --user disable --now gameslate.service`,
   `rm -f ~/.config/systemd/user/gameslate.service ~/.local/bin/gameslate`,
-  `systemctl --user daemon-reload` and `rm -rf ~/.local/share/gameslate`, and says what stays: the
+  `systemctl --user daemon-reload` and
+  `~/.local/share/gameslate/gs-steam-entry shortcut remove && rm -rf ~/.local/share/gameslate` (STEAMENTRY-07: the folder stays while the entry
+  can't be taken out, since it holds the tool that does it), and says what stays: the
   notes, pins and settings in `~/.config/gameslate` and the cache in `~/.cache/gameslate`, and that
   the last command also removes the added plugins, the map builds and the downloads, which sit in
   `~/.local/share/gameslate`. The page runs nothing, writes the clipboard only on the tap and

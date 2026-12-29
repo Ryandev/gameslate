@@ -107,8 +107,8 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   written under the home folder.
 - **LINUXINSTALL-07** Every file of the unpacked tarball is checked: those the manifest vouches for
   (the daemon bundle, its WebAssembly, `web/`, `plugins/`) match its sizes and sha256s and none is
-  missing; the installer, the QR printer, the command, the unit, `LICENSE` and
-  `THIRD_PARTY_NOTICES.md` (all of which are installed or run) equal the tag's copies; any other
+  missing; the installer, the QR printer, the command, the unit, the entry in
+  Steam (`gs-steam-entry`, `gs-steam-entry.mjs`), `LICENSE` and `THIRD_PARTY_NOTICES.md` (all of which are installed or run) equal the tag's copies; any other
   file the installer never reads is `README.md`, `PLUGIN-EXCEPTION.md` or a `bin/<name>-gameslate` (the other consoles'
   wrappers: any name of that form); any other is refused.
 - **LINUXINSTALL-08** Only when every check has passed does the installer inside the tarball run,
@@ -277,8 +277,8 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   clears what the install made: the app folder, the command, the unit (disabled first), and the
   data when the player says so. The install records its version in `~/.local/share/gameslate/.gameslate-version`
   for it._
-- _LINUXINSTALL-23 (not built: later slices of #23) The Steam launch wrappers and the "Reset
-  GameSlate pairing" shortcut that `deploy/install-chimeraos.sh` makes; Steam as a Flatpak (its
+- _LINUXINSTALL-23 (not built: later slices of #23) The Steam launch wrappers that
+  `deploy/install-chimeraos.sh` makes (the entry in Steam is offered: STEAMENTRY-07); Steam as a Flatpak (its
   games run in the Flatpak's own PID namespace); a Debian or Ubuntu check on a real machine;
   Avahi absent; ARM computers and the Steam Deck's read-only system._
 - _LINUXINSTALL-24 (not built: a decision) Whether the user service should keep running when the

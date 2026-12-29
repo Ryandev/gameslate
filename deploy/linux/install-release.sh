@@ -47,7 +47,7 @@ WAIT_SECONDS="${GAMESLATE_WAIT_SECONDS:-60}"
 # the daemon reads other programs' memory through /proc: where the kernel says how far it may
 YAMA_FILE="${GAMESLATE_YAMA_FILE:-/proc/sys/kernel/yama/ptrace_scope}"
 # what a release replaces as a whole: files of the program, then the two folders
-PROGRAM_FILES="gameslate.mjs quickjs.wasm webp_enc.wasm webp_enc.LICENSE THIRD_PARTY_LICENSES.txt LICENSE THIRD_PARTY_NOTICES.md"
+PROGRAM_FILES="gs-steam-entry gs-steam-entry.mjs gameslate.mjs quickjs.wasm webp_enc.wasm webp_enc.LICENSE THIRD_PARTY_LICENSES.txt LICENSE THIRD_PARTY_NOTICES.md"
 PROGRAM_FOLDERS="web plugins"
 # set while a started service still runs what it started with: removed only by a restart that worked
 RESTART_MARK="$DATA/.restart-needed"
@@ -467,6 +467,12 @@ case "$ptrace_scope" in
     echo "This installer leaves that setting alone."
     ;;
 esac
+
+# --- the entry in Steam (docs/specs/steam-entry.md, STEAMENTRY-07): asked for, never needed ------------
+# Ctrl-C at the question ends the question, not the install (a trap, not "", which the child would keep)
+trap : INT
+"$DATA/gs-steam-entry" offer || echo "GameSlate wasn't offered to Steam. It works without it."
+trap 'exit 1' INT TERM HUP
 
 # --- last: the page for setting up this PC ------------------------------------------------------------
 # GameSlate's first main device is the first one to open it (PAIRING-59). `install-open` opens the

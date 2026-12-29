@@ -1,15 +1,16 @@
 import { CopyButton } from './CopyButton.js';
 
 /* Linux, where Settings can't uninstall (SETTINGS-770): the commands that undo the one-line
- * install, from deploy/linux/install-release.sh (its SERVICE, UNIT_DIR, BIN and DATA). The page
- * shows them and runs nothing. */
+ * install, from deploy/linux/install-release.sh (its SERVICE, UNIT_DIR, BIN and DATA). The last
+ * takes GameSlate's entry out of Steam first, which can be done only while Steam is closed
+ * (STEAMENTRY-07): the folder holds the tool that does it, so it stays until that worked. The page shows them and runs nothing. */
 export const LINUX_UNINSTALL_SAYS =
-    "To uninstall GameSlate from this PC, run these commands in a terminal. They undo the one-line install; this page doesn't run them.";
+    "To uninstall GameSlate from this PC, close Steam, then run these commands in a terminal. They undo the one-line install; this page doesn't run them.";
 export const LINUX_UNINSTALL_COMMANDS = [
     'systemctl --user disable --now gameslate.service',
     'rm -f ~/.config/systemd/user/gameslate.service ~/.local/bin/gameslate',
     'systemctl --user daemon-reload',
-    'rm -rf ~/.local/share/gameslate',
+    '~/.local/share/gameslate/gs-steam-entry shortcut remove && rm -rf ~/.local/share/gameslate',
 ].join('\n');
 export const LINUX_UNINSTALL_STAYS =
     'Your notes, pins and settings (~/.config/gameslate) and cache (~/.cache/gameslate) stay: delete those folders too to remove them. The last command also removes the plugins you added, the map builds and the downloads, which are kept inside ~/.local/share/gameslate. A launch option you set in Steam stays until you remove it there.';
