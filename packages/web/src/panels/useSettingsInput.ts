@@ -1,8 +1,9 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { SettingsPlace } from '../settings/settings-route.js';
-import { isTextEntry, useArrowFocus } from '../gamepad/arrowFocus.js';
+import { controlsOf, isTextEntry, useArrowFocus } from '../gamepad/arrowFocus.js';
 import { openDialog, pressAway } from '../gamepad/dialogs.js';
 import { usePad } from '../gamepad/usePad.js';
+import { isSteamEntry } from '../gamepad/steamEntry.js';
 
 /*
  * Settings by keyboard and controller alone (docs/specs/steam-entry.md, STEAMENTRY-03): the arrows
@@ -31,6 +32,14 @@ export function useSettingsInput(
 ) {
     usePad();
     useArrowFocus(page);
+    /* opened by the Steam entry: the focus on the page's first button, the ring drawn at once */
+    useEffect(() => {
+        if (!isSteamEntry()) return;
+        const at = document.activeElement;
+        if (at !== null && at !== document.body) return;
+        controlsOf(page.current)[0]?.focus();
+        document.documentElement.dataset.input = 'pad';
+    }, [page]);
     const back = backFrom(at.place, at.later, at.go);
     const latest = useRef(back);
     latest.current = back;
@@ -55,7 +64,12 @@ export function useSettingsInput(
                 at.blur();
                 return;
             }
-            if (latest.current === null) return;
+            if (latest.current === null) {
+                /* the front page, opened by the Steam entry: nothing outside Settings works by pad,
+                 * so Escape and B stay here (anywhere else the shell leaves Settings, as before) */
+                if (isSteamEntry()) ev.preventDefault();
+                return;
+            }
             ev.preventDefault();
             latest.current();
         };

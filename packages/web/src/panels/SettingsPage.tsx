@@ -152,9 +152,10 @@ function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | nul
             left.current = null;
             if (kept === null) return;
             el.scrollTop = kept.scrollTop;
-            el.querySelector<HTMLElement>(`[data-page="${kept.from}"]`)?.focus({
-                preventScroll: true,
-            });
+            const row = el.querySelector<HTMLElement>(`[data-page="${kept.from}"]`);
+            row?.focus({ preventScroll: true });
+            /* a page that was short or long leaves the row off screen: the ring must show (STEAMENTRY-03) */
+            row?.scrollIntoView({ block: 'nearest' });
         } else if (last.current === null) {
             left.current = { from: place, scrollTop: el.scrollTop };
             el.scrollTop = 0;
