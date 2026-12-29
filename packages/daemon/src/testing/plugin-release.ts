@@ -26,6 +26,8 @@ export interface ReleaseOptions {
     minSdk?: string;
     /** the contract it is built for (4: no build says its kind) */
     sdkApi?: number;
+    /** the text of its live.js, when the test needs code that does something */
+    live?: string;
 }
 
 export interface Release {
@@ -41,7 +43,7 @@ export interface Release {
 export function makeRelease(opts: ReleaseOptions = {}): Release {
     const id = opts.id ?? 'demo';
     const version = opts.version ?? '1.0.0';
-    const live = `/* ${id} ${version} */\n`;
+    const live = opts.live ?? `/* ${id} ${version} */\n`;
     const assets = '/* assets */\n';
     const extract = `export default { id: ${JSON.stringify(id)} };\n`;
     const manifest: PluginManifest = {

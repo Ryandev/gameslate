@@ -1,23 +1,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { guard } from '@gameslate/sdk';
-import createDebug from 'debug';
 import { replaceFile, type ReplaceIo } from '../config/replace-file.js';
 import { insideFolder, type ZipFile } from './zip.js';
 
-const debug = createDebug('gameslate:install-files');
-
 /*
- * The folder moves behind installs, updates and rollbacks (layout in installer.ts). Each move that
+ * The folder moves behind installs, updates and settling (layout in installer.ts). Each move that
  * can fail part-way puts back what it moved, so the version in use is never left in staging.
  */
 
 export const PLUGINS_SUBDIR = 'plugins';
-const PREVIOUS_SUBDIR = 'previous';
+export const WORKING_SUBDIR = 'working';
 const STAGING_SUBDIR = 'staging';
 
 export const currentDir = (root: string, id: string) => path.join(root, PLUGINS_SUBDIR, id);
-export const keptDir = (root: string, id: string) => path.join(root, PREVIOUS_SUBDIR, id);
+/** where the working version waits while its replacement loads (PLUGINS-09) */
+export const workingDir = (root: string, id: string) => path.join(root, WORKING_SUBDIR, id);
 
 /** The loader's `isHidden`: a found plugin is hidden when the player hid its id and it is a
  * preset (one added by URL, under `<root>/plugins/`, is never hidden). */
@@ -53,8 +50,8 @@ export function unpackToStaging(
     return { dir: path.join(staging, id), cleanup };
 }
 
-/** Makes `staged` the version in use. With `keep`, the version it replaces moves to the kept
- * folder (replacing an older one); returns whether one was kept. */
+/** Makes `staged` the version in use. With `keep`, the version it replaces moves to the working
+ * folder, to be put back if the new one doesn't load; returns whether one was kept. */
 export function swapIn(
     root: string,
     staged: string,
@@ -63,7 +60,7 @@ export function swapIn(
 ): boolean {
     const { keep, io = {} } = how;
     const current = currentDir(root, id);
-    const kept = keptDir(root, id);
+    const kept = workingDir(root, id);
     const keeping = keep && fs.existsSync(current);
     if (keeping) {
         fs.rmSync(kept, { recursive: true, force: true });
@@ -75,42 +72,21 @@ export function swapIn(
     return keeping;
 }
 
-/** Undoes `swapIn` after the new version failed to load: the kept version is in use again. */
+/** Undoes `swapIn` after the new version failed to load: the working version is in use again. */
 export function undoSwapIn(root: string, id: string, kept: boolean, io: ReplaceIo = {}): void {
     fs.rmSync(currentDir(root, id), { recursive: true, force: true });
-    if (kept) replaceFile(keptDir(root, id), currentDir(root, id), io);
+    if (kept) replaceFile(workingDir(root, id), currentDir(root, id), io);
 }
 
-/** Swaps the version in use with the kept one; refuses when either folder is missing. */
-export function swapWithKept(root: string, id: string, io: ReplaceIo = {}): void {
-    const current = currentDir(root, id);
-    const kept = keptDir(root, id);
-    guard(
-        fs.existsSync(current) && fs.existsSync(kept),
-        `${id}: the version in use or the kept one is missing on disk`,
-    );
-    const swap = path.join(root, STAGING_SUBDIR, `${id}-swap`);
-    fs.mkdirSync(path.dirname(swap), { recursive: true });
-    fs.rmSync(swap, { recursive: true, force: true });
-    replaceFile(current, swap, io);
-    try {
-        replaceFile(kept, current, io);
-    } catch (e) {
-        try {
-            replaceFile(swap, current, io);
-        } catch (rollback) {
-            /* Reported: the first failure is thrown next, which is the one to tell; this one is logged */
-            debug('putting the version in use back failed: %s', rollback);
-        }
-        throw e;
-    }
-    replaceFile(swap, kept, io);
+/** Deletes the working copy once the new version has loaded. */
+export function dropWorkingCopy(root: string, id: string): void {
+    fs.rmSync(workingDir(root, id), { recursive: true, force: true });
 }
 
-/** Deletes a plugin's folders: the version in use and the kept one. */
+/** Deletes a plugin's folders: the version in use and any working copy. */
 export function removeFolders(root: string, id: string): void {
     fs.rmSync(currentDir(root, id), { recursive: true, force: true });
-    fs.rmSync(keptDir(root, id), { recursive: true, force: true });
+    fs.rmSync(workingDir(root, id), { recursive: true, force: true });
 }
 
 /** Whether this version of the plugin is among those loaded, from the install folder. */

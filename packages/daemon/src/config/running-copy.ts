@@ -206,3 +206,11 @@ export async function openRunningCopy(
         },
     });
 }
+
+/** Whether nothing holds `port`: a start that finds a GameSlate or anything else there leaves an
+ * install it finds unfinished alone, for the one running may be in the middle of it (PLUGINS-34). */
+export async function portIsFree(port: number): Promise<boolean> {
+    const { hostname, mdnsFqdn } = hostIdentity(os.hostname());
+    const holder = await findPortHolder(port, hostNamesFor(hostname, mdnsFqdn));
+    return holder.kind === 'nothing';
+}

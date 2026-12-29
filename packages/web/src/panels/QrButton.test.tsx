@@ -53,7 +53,6 @@ const api = (): PluginsApi => {
         preview: vi.fn((_url: string) => Promise.resolve(preview)),
         install: stub,
         update: stub,
-        rollback: stub,
         remove: stub,
         setAutoUpdate: stub,
     } as unknown as PluginsApi;

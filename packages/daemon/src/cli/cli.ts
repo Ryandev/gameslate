@@ -8,6 +8,7 @@ import type { ConsentDesk } from '../attach/consent-desk.js';
 import { DirectAttach, DIRECT_POLL_MS } from '../attach/direct-attach.js';
 import { daemonLoop } from '../loop-watch.js';
 import { InstallRoutes } from '../install/install-routes.js';
+import { hiddenAtStart, pcProblemHere } from '../install/install-start.js';
 import { readInstallState } from '../install/install-state.js';
 import { hiddenPresets } from '../install/install-files.js';
 import { PluginInstaller } from '../install/installer.js';
@@ -267,6 +268,7 @@ async function pluginInstaller(
                 log,
                 gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
             }),
+        pcProblem: pcProblemHere(line => console.error(line)),
         loaded: () => control().manifests(),
         isRunning: games => {
             const active = daemon.activeGame();
@@ -394,7 +396,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         coreVersion: CORE_VERSION,
         log: pluginLogFor(sub, line => console.error(line)),
         onProblem: problems.add,
-        isHidden: hiddenPresets(paths.installedRoot, savedHidden(paths)),
+        isHidden: await hiddenAtStart(sub, paths, savedHidden(paths)),
         gameFolders: await startingFolders(sub),
         ...devLoad(dev),
     });
