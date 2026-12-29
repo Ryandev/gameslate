@@ -30,15 +30,22 @@ function SettingsLink({
  * tests/consent-launch-line.test.ts fails when either side's words change. */
 const launchLine = (title: string) => `Launch ${title} through GameSlate to read it`;
 
-/** Whether a banner here is about the game a "Launch it through GameSlate" notice names, and so
- * stands in its place (SETTINGS-115). The notice carries no game id, only the game's title; a
- * paused game sends no state, so the page's own game says nothing about it. */
+/* A COPY of the daemon's `notReadNotice` (attach/reading-blocks.ts) for a game blocked in Settings
+ * with no problem to tell: tests/consent-launch-line.test.ts fails when either side's words change. */
+const blockedLine = (title: string) => `Not read: ${title} is blocked in Settings.`;
+
+/** Whether a banner here is about the game a notice names, and so stands in its place: a paused
+ * game's "Launch it through GameSlate" (SETTINGS-115), and a blocked game that still has an Allow's
+ * "blocked in Settings" (SETTINGS-826), which its own banner says better. The notice carries no
+ * game id, only the game's title; a paused game sends no state, so the page's own game says
+ * nothing about it. */
 export const consentSpeaksOf = (consent: ConsentState | null, notice: string | null): boolean =>
     consent !== null &&
     notice !== null &&
-    [...consent.paused, ...consent.blockedAllowed, ...consent.prompts].some(p =>
+    ([...consent.paused, ...consent.blockedAllowed, ...consent.prompts].some(p =>
         notice.startsWith(launchLine(p.game.name)),
-    );
+    ) ||
+        consent.blockedAllowed.some(p => notice === blockedLine(p.game.name)));
 
 /** Whether a game is running that the question or the waiting line is about: the no-game words
  * would contradict it (SHELL-60). */

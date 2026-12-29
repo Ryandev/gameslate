@@ -1355,6 +1355,11 @@ select {
 
 /* --- Persistent Majora's Mask Termina Clock & Moonfall Strip --- */
 
+.shell-banners {
+    /* no box of its own: the banners are the app's flex items as before; the wrapper is only what
+     * the arrow keys and a pad find them by (STEAMENTRY-03) */
+    display: contents;
+}
 .unsupported-game,
 .no-game {
     padding: 8px max(14px, env(safe-area-inset-right, 14px)) 8px

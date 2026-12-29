@@ -4,8 +4,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PROGRESS_COUNTS_REFUSED } from '../counter-opens.js';
-import { SDK_API } from '../plugin-package/manifest.js';
-import { missingMapProblems, unreadBuildProblems, validatePlugin } from './validate.js';
+import { MABEL_IMPORT_SDK, SDK_API } from '../plugin-package/manifest.js';
+import { SDK_VERSION } from '../plugin-package/min-sdk.js';
+import { importingModule } from './testing/wasm-modules.js';
+import {
+    missingMapProblems,
+    newNameSdkProblems,
+    unreadBuildProblems,
+    validatePlugin,
+} from './validate.js';
 
 /* A built plugin with one game whose pack declares `declared` and whose registry map has a pin in
  * "keys", one in "secrets" and one with none; its manifest lists `builds`, its one source reads
@@ -257,5 +264,44 @@ describe('unreadBuildProblems', () => {
                 sources,
             ),
         ).toEqual(problems);
+    });
+});
+
+describe('BRAND-09: a module importing from the new name needs the sdk that takes it', () => {
+    const module = (host: string) => ({
+        file: 'a.wasm',
+        bytes: importingModule(host, 'input_read'),
+    });
+
+    it('is a problem with no minSdk or an earlier one, and none from that version on', () => {
+        const problems = (minSdk?: string) => newNameSdkProblems({ minSdk }, [module('mabel')]);
+        expect(problems()).toEqual([expect.stringContaining('(it says none)')]);
+        expect(problems('0.53.9')).toEqual([expect.stringContaining('(it says 0.53.9)')]);
+        for (const enough of [MABEL_IMPORT_SDK, '0.100.0', '1.0.0'])
+            expect(problems(enough)).toEqual([]);
+    });
+
+    it('says each module, and nothing of one importing from the old name', () => {
+        const modules = [module('gameslate'), { ...module('mabel'), file: 'b.wasm' }];
+        expect(newNameSdkProblems({}, modules)).toEqual([expect.stringMatching(/^b\.wasm /)]);
+        expect(newNameSdkProblems({}, [])).toEqual([]);
+    });
+
+    /* the version is written before it is published: until then the change note is there, and the
+     * next minor is the guess; at publish the README says which version it became */
+    it('names the version this ships in, and the build skill names the same', () => {
+        const sdk = path.resolve(import.meta.dirname, '../..');
+        const shipsIn = () => {
+            const [major, minor] = SDK_VERSION.split('.').map(Number);
+            if (fs.existsSync(path.join(sdk, 'changes/1042.md')))
+                return `${major}.${(minor ?? 0) + 1}.0`;
+            const readme = fs.readFileSync(path.join(sdk, 'README.md'), 'utf8');
+            return /^- \*\*([\d.]+)\*\* \([^)]*BRAND-09/m.exec(readme)?.[1];
+        };
+        expect(MABEL_IMPORT_SDK).toBe(shipsIn());
+        const skill = fs
+            .globSync('template/claude/skills/build-*-plugin/assets.md', { cwd: sdk })
+            .map(file => fs.readFileSync(path.join(sdk, file), 'utf8'));
+        expect(skill).toEqual([expect.stringContaining(`"minSdk": "${MABEL_IMPORT_SDK}"`)]);
     });
 });

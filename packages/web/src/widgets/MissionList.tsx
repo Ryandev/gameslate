@@ -41,6 +41,8 @@ export interface MissionListProps {
     guide: GuideContext;
     /** what a section's missions share, said once under its title (MISSIONS-20) */
     sections?: readonly MissionSection[];
+    /** said in one line when the group has missions and none is drawn (MISSIONS-66) */
+    noneDrawnNote?: string;
 }
 
 function groupBySection(missions: CatalogueMission[]): Array<[string, CatalogueMission[]]> {
@@ -275,38 +277,46 @@ export function MissionList(props: MissionListProps) {
             state,
             ctx,
         );
+    const inGroup = missions.filter(m => m.group === group);
+    const drawn = groupBySection(inGroup).map(([section, list]) => {
+        if (withheld(section)) return null;
+        const { statuses, rows, kept } = sectionView(list, props, scope);
+        if (rows.length === 0 && kept.notFound === 0 && kept.unread === 0) return null;
+        return (
+            <div key={section || group} className="goal-section">
+                {section && (
+                    <div className="sec-kicker">
+                        <span>{section}</span>
+                        {statuses.length > 0 && <SectionCount statuses={statuses} />}
+                    </div>
+                )}
+                {section && notes.get(section) !== undefined && (
+                    <p className="guide-intro goal-section-note">{notes.get(section)}</p>
+                )}
+                {rows.length > 0 && (
+                    <MissionRows
+                        rows={rows}
+                        {...{ state, ctx, onAsk, scope }}
+                        guide={props.guide}
+                    />
+                )}
+                <KeptBackNote
+                    {...kept}
+                    text={n => `${n} more not reached yet`}
+                    className="empty-note goal-ahead-note"
+                />
+            </div>
+        );
+    });
+    /* MISSIONS-66: no name, no count; only the plain line, and only for missions the game has */
+    const noneDrawn =
+        props.noneDrawnNote !== undefined &&
+        drawn.every(d => d === null) &&
+        inGroup.some(m => !hiddenByWhen(m, state, ctx));
     return (
         <>
-            {groupBySection(missions.filter(m => m.group === group)).map(([section, list]) => {
-                if (withheld(section)) return null;
-                const { statuses, rows, kept } = sectionView(list, props, scope);
-                if (rows.length === 0 && kept.notFound === 0 && kept.unread === 0) return null;
-                return (
-                    <div key={section || group} className="goal-section">
-                        {section && (
-                            <div className="sec-kicker">
-                                <span>{section}</span>
-                                {statuses.length > 0 && <SectionCount statuses={statuses} />}
-                            </div>
-                        )}
-                        {section && notes.get(section) !== undefined && (
-                            <p className="guide-intro goal-section-note">{notes.get(section)}</p>
-                        )}
-                        {rows.length > 0 && (
-                            <MissionRows
-                                rows={rows}
-                                {...{ state, ctx, onAsk, scope }}
-                                guide={props.guide}
-                            />
-                        )}
-                        <KeptBackNote
-                            {...kept}
-                            text={n => `${n} more not reached yet`}
-                            className="empty-note goal-ahead-note"
-                        />
-                    </div>
-                );
-            })}
+            {drawn}
+            {noneDrawn && <p className="empty-note goal-none-note">{props.noneDrawnNote}</p>}
         </>
     );
 }

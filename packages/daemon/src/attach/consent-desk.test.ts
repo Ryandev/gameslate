@@ -826,6 +826,84 @@ describe('review fixes to the first-time prompt (SETTINGS-107, 108, 111, 113)', 
         expect(allowed.stopped).toEqual([]);
     });
 
+    it('SETTINGS-825, 108: a launch wrapper taking the game over from the daemon’s own reader keeps the Not now the player gave, so the game is not asked again (NETCMD-15)', () => {
+        const r = rig([A()]);
+        const run = { gameId: 'g', pid: null, buildId: 'b1', startTime: '1', path: null };
+        r.desk.fromEmulator({
+            gameId: 'g',
+            program: 'RetroArch',
+            pid: null,
+            buildId: 'b1',
+            run: { startTime: '1', path: null, via: 'network-commands' },
+        });
+        r.desk.answer(idOf(r), 'not-now');
+        r.desk.handedOver({ ...run, via: 'network-commands' });
+        expect(r.desk.fromWrapper({ gameId: 'g', ...OPENED })).toEqual({
+            kind: 'refused',
+            reason: 'not-now',
+        });
+        expect(r.desk.stateFor({ canChange: true }).prompts).toEqual([]);
+        /* the game stopping still forgets it, so it asks at the next start (SETTINGS-108) */
+        r.desk.gameStopped('g');
+        expect(r.desk.fromWrapper({ gameId: 'g', ...OPENED })).toEqual({ kind: 'ask' });
+    });
+
+    describe('SETTINGS-825: a Not now handed to a wrapper is the same run’s, and nothing later’s', () => {
+        const handed = () => {
+            const r = rig([A()]);
+            r.desk.fromEmulator({
+                gameId: 'g',
+                program: 'RetroArch',
+                pid: null,
+                buildId: 'b1',
+                run: { startTime: '1', path: null, via: 'network-commands' },
+            });
+            r.desk.answer(idOf(r), 'not-now');
+            r.desk.handedOver({
+                gameId: 'g',
+                pid: null,
+                buildId: 'b1',
+                startTime: '1',
+                path: null,
+                via: 'network-commands',
+            });
+            return r;
+        };
+        const wrapper = (over = {}) => ({ gameId: 'g', ...OPENED, ...over });
+
+        it('a new run of the game, after a wrapper for another game, asks again', () => {
+            const r = handed();
+            r.desk.fromWrapper(wrapper({ gameId: 'other' }));
+            r.desk.fromEmulator({
+                gameId: 'g',
+                program: 'RetroArch',
+                pid: null,
+                buildId: 'b1',
+                run: { startTime: '2', path: null, via: 'network-commands' },
+            });
+            expect(r.desk.stateFor({ canChange: true }).prompts.some(p => p.game.id === 'g')).toBe(
+                true,
+            );
+            expect(r.desk.fromWrapper(wrapper())).toEqual({ kind: 'ask' });
+        });
+
+        it('another build under the same game asks', () => {
+            expect(handed().desk.fromWrapper(wrapper({ buildId: 'b2' }))).toEqual({ kind: 'ask' });
+        });
+
+        it('forgetting the game wholly takes it', () => {
+            const r = handed();
+            r.desk.forgotten('g', 'all');
+            expect(r.desk.fromWrapper(wrapper())).toEqual({ kind: 'ask' });
+        });
+
+        it('the last wrapper leaving without having opened the game takes it', () => {
+            const r = handed();
+            r.desk.wrappersGone();
+            expect(r.desk.fromWrapper(wrapper())).toEqual({ kind: 'ask' });
+        });
+    });
+
     it('SETTINGS-108: another program under the same game is a new question, and the old one is no longer read', () => {
         const r = rig([A()]);
         r.desk.attached(attach());
