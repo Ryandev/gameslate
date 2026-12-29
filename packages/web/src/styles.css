@@ -4749,9 +4749,15 @@ select {
 .share-sheet .modal-header {
     align-self: stretch;
 }
+/* SETTINGS-834: the code keeps a size that scans. The sheet is a flex column with a max-height, and an
+ * image in it is a flex item that shrinks to nothing when the window is short (a phone on its side), so
+ * it is not allowed to shrink (`flex: none`), is square by its own ratio, and has a floor in width; the
+ * sheet scrolls instead (`overflow-y: auto` on .settings-modal). */
 .share-qr {
-    width: min(78vw, 320px);
+    width: max(180px, min(78vw, 320px));
     height: auto;
+    aspect-ratio: 1;
+    flex: none;
     border-radius: var(--radius-sm);
 }
 .share-url {

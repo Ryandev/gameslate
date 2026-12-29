@@ -2789,3 +2789,9 @@ only hex, from the plugin's list or from the player's own file, is ever shown.)_
   `SH@image:A` can't share a key, and the second is no update to the first. _(the lead,
   2026-12-29, #1067: the second would read a game by its header alone, under an allowance for one
   exact image)_
+- **SETTINGS-834** The QR code in Share's "Show QR code" pop-up keeps a size that can be scanned at
+  every window the pop-up opens in: a square at least 180 px a side (the floor is also the pairing
+  code's in Settings, STEAMENTRY-15), on a phone on its side (932 x 430, 844 x 390, 667 x 375) as
+  on a phone upright or a Steam Deck; where the window is too short for the whole pop-up, the pop-up
+  scrolls and the code does not shrink. _(the lead, 2026-12-29, #1096: on a phone on its side the
+  code was 0 px high, so there was nothing to scan)_
