@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import type { PairedDeviceView } from '@gameslate/sdk';
 import type { PairingApi } from '../hooks/usePairing.js';
+import { listedDevice } from './device-names.js';
 import { SettingsPopup } from './SettingsPopup.js';
 
 /* how long the offer's Remove stays disabled after it appears: a double-click on Make main must
@@ -14,6 +15,10 @@ export const OFFER_ARMS_MS = 1000;
  * icon have the same name, so "Connected now" doesn't tell them apart. */
 export const seenWhen = (d: PairedDeviceView): string =>
     new Date(d.lastSeen).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+/** What Remove does to a device: the Make main offer's and the Devices list's popups say it alike. */
+export const removeGoes = (d: PairedDeviceView): string =>
+    `${d.name} (last seen ${seenWhen(d)}) is unpaired and must be paired again to come back.`;
 
 /** What is on screen: nothing, the question about a device, or the offer to Remove the old main
  * device. */
@@ -94,16 +99,18 @@ function Question(props: {
     );
 }
 
+/* `old` is the device the PC named at the move; the words use the list as it is now, for its
+ * numbers follow the ids and its last-seen moves (SETTINGS-741), and the PC's name only when the
+ * list no longer holds the device */
 function Offer(props: {
     old: OldMain;
-    /* the page's list, only for the last seen of that device when it holds it */
+    /* the page's list: the old main device's name and last seen are read from it when it holds it */
     devices: readonly PairedDeviceView[];
     api: Pick<PairingApi, 'remove'>;
     onDone: () => void;
 }) {
     const { old } = props;
-    const listed = props.devices.find(d => d.id === old.id);
-    const seen = listed === undefined ? '' : ` (last seen ${seenWhen(listed)})`;
+    const listed = listedDevice(props.devices, old.id);
     const [armed, setArmed] = useState(false);
     useEffect(() => {
         const timer = window.setTimeout(() => setArmed(true), OFFER_ARMS_MS);
@@ -112,7 +119,11 @@ function Offer(props: {
     return (
         <SettingsPopup
             title="Remove the old main device?"
-            goes={`${old.name}${seen} is unpaired and must be paired again to come back.`}
+            goes={
+                listed === undefined
+                    ? `${old.name} is unpaired and must be paired again to come back.`
+                    : removeGoes(listed)
+            }
             stays="Every other paired device stays paired."
             confirm="Remove"
             kind="danger"

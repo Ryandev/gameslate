@@ -225,7 +225,7 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         await settle();
         await typeAndSend(r.container, '1234 5678');
         expect(pc.calls).toContain('POST /api/pairing/pair');
-        expect(pc.bodies).toEqual([{ code: '12345678' }]);
+        expect(pc.bodies).toEqual([{ code: '12345678', touch: false }]);
         expect(reload.count).toBe(1);
     });
 

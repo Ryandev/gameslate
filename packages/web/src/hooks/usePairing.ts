@@ -8,6 +8,7 @@ import {
     type PairingView,
     guard,
 } from '@gameslate/sdk';
+import { hasTouchScreen } from '../connection/pairing-link.js';
 import type { ConnStatus } from '../session/liveMessages.js';
 import { useLatest } from './useLatest.js';
 import { usePlugins, type PluginsApi } from './usePlugins.js';
@@ -202,7 +203,7 @@ function claimMain(
     },
 ): Promise<unknown> {
     o.claiming = true;
-    return ask('/api/pairing/claim', {})
+    return ask('/api/pairing/claim', { touch: hasTouchScreen() })
         .then(on.show)
         .catch((e: unknown) =>
             ask('/api/pairing')

@@ -59,6 +59,52 @@ describe('PairingSection on the PC', () => {
         expect(api.closeCode).toHaveBeenCalled();
     });
 
+    it('PAIRING-115: Add a device shows the short code, four and four, under the QR code, and it is in no link', () => {
+        const r = render(<PairingSection api={pairingApi({ code: CODE })} />);
+        const digits = r.container.querySelector('.pairing-short-code');
+        expect(digits?.textContent).toBe('1234 5678');
+        expect(flat(digits?.parentElement?.textContent)).toBe('Or type this code: 1234 5678');
+        const qr = r.container.querySelector(`[aria-label="QR code for ${CODE.link}"]`);
+        expect(qr?.compareDocumentPosition(digits as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(CODE.link + CODE.landingLink).not.toMatch(/1234\s?5678/);
+    });
+
+    it('PAIRING-115: once wrong tries used up the typed half, the digits are gone and the page says to make a new code', () => {
+        const view: PairingView = {
+            asker: 'pc',
+            devices: [],
+            pending: [{ id: CODE.id, expiresInS: 200, typedUsedUp: true }],
+            main: 'pc',
+        };
+        const r = render(<PairingSection api={pairingApi({ code: CODE, view })} />);
+        expect(r.container.querySelector('.pairing-short-code')).toBeNull();
+        expect(r.text()).not.toContain('1234');
+        expect(flat(r.text())).toContain(
+            'The typed code no longer works: make a new code to type one.',
+        );
+        /* the link's half is untouched */
+        expect(r.container.querySelector(`[aria-label="QR code for ${CODE.link}"]`)).not.toBeNull();
+    });
+
+    it('PAIRING-115: a code whose typed half is not used up keeps its digits', () => {
+        const view: PairingView = {
+            asker: 'pc',
+            devices: [],
+            pending: [{ id: CODE.id, expiresInS: 200, typedUsedUp: false }],
+            main: 'pc',
+        };
+        const r = render(<PairingSection api={pairingApi({ code: CODE, view })} />);
+        expect(r.container.querySelector('.pairing-short-code')?.textContent).toBe('1234 5678');
+    });
+
+    it('PAIRING-115: closing Settings without Done drops the code, so reopening does not show its digits', () => {
+        const api = pairingApi({ code: CODE });
+        const r = render(<PairingSection api={api} />);
+        expect(api.closeCode).not.toHaveBeenCalled();
+        r.unmount();
+        expect(api.closeCode).toHaveBeenCalledTimes(1);
+    });
+
     it('PAIRING-11: offers Add a device and asks the PC for a code', () => {
         const api = pairingApi();
         const r = render(<PairingSection api={api} />);
@@ -70,7 +116,7 @@ describe('PairingSection on the PC', () => {
         const api = pairingApi({ view: ON_PC });
         const r = render(<PairingSection api={api} />);
         const rows = [...r.container.querySelectorAll('[aria-label="Devices"] li')];
-        expect(rows.map(row => row.querySelector('.pairing-name')?.textContent)).toEqual([
+        expect(rows.map(row => row.querySelector('.settings-row-title')?.textContent)).toEqual([
             'iPad · Safari',
             'Android · Chrome',
         ]);
@@ -78,8 +124,9 @@ describe('PairingSection on the PC', () => {
         expect(rows[1]?.querySelector('.pairing-seen')?.textContent).toBe('Connected now');
         const remove = rows[0]?.querySelector('button');
         if (!remove) throw new Error('no Remove');
+        /* it asks first (SETTINGS-742, DeviceList.test.tsx): a press alone removes nothing */
         r.click(remove);
-        expect(api.remove).toHaveBeenCalledWith('d1');
+        expect(api.remove).not.toHaveBeenCalled();
     });
 
     it('PAIRING-13: lists each pending code with its minutes left and Cancel', () => {

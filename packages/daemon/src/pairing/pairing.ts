@@ -1,6 +1,7 @@
 import type http from 'node:http';
 import type { Duplex } from 'node:stream';
 import {
+    PairingClaimBodySchema,
     PairingIdBodySchema,
     PairingSpendBodySchema,
     type PairingCode,
@@ -314,7 +315,7 @@ export class Pairing {
             who: 'anyone',
             handle: (req, res) => {
                 if (!fromOwnPage(req)) return reply(res, 403, { error: CROSS_ORIGIN });
-                void this.withBody(req, res, () => this.claim(req, res));
+                void this.withBody(req, res, body => this.claim(req, res, body));
             },
         };
     }
@@ -370,8 +371,10 @@ export class Pairing {
     /* The first load makes the primary (PAIRING-59). The PC's own page claims with no key; a
      * device claims over TLS only, where its cookie can be set, with a key as a pairing's. The
      * claim is in pairing.json before the answer; a failed write claims nothing. */
-    private claim(req: http.IncomingMessage, res: http.ServerResponse): void {
+    private claim(req: http.IncomingMessage, res: http.ServerResponse, body: unknown): void {
+        const { touch } = PairingClaimBodySchema.parse(body);
         const asker = this.askerOf(req);
+        const device = asker.kind === 'paired' ? asker.device : null;
         if (asker.kind !== 'pc' && wayOf(req) !== 'tls')
             return reply(res, 403, {
                 error: 'GameSlate is claimed only over the secure address.',
@@ -379,10 +382,7 @@ export class Pairing {
         const outcome =
             asker.kind === 'pc'
                 ? this.opts.store.claimForPc()
-                : this.opts.store.claimForDevice(
-                      req.headers['user-agent'],
-                      asker.kind === 'paired' ? asker.device : null,
-                  );
+                : this.opts.store.claimForDevice(req.headers['user-agent'], device, touch);
         if (outcome.kind === 'taken') return reply(res, 409, { error: ALREADY_CLAIMED });
         if (outcome.device === null) return reply(res, 200, this.viewFor(asker));
         this.reconnect(req, outcome.device.id);
@@ -415,11 +415,11 @@ export class Pairing {
     }
 
     private spend(req: http.IncomingMessage, res: http.ServerResponse, body: unknown): void {
-        const { code } = PairingSpendBodySchema.parse(body);
+        const { code, touch } = PairingSpendBodySchema.parse(body);
         /* the throttle counts by address: a socket with none (already closed) spends nothing */
         const address = req.socket.remoteAddress;
         if (address === undefined) return reply(res, 400, { error: 'the connection closed' });
-        const outcome = this.opts.store.spendCode(code, address, req.headers['user-agent']);
+        const outcome = this.opts.store.spendCode(code, address, req.headers['user-agent'], touch);
         if (outcome.kind === 'slowed')
             return reply(res, 429, {
                 error: `Too many wrong pairing codes from this device: try again in ${Math.ceil(outcome.retryInMs / 60_000)} minutes.`,

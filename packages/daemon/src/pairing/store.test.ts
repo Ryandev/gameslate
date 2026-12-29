@@ -313,6 +313,25 @@ describe('the first device to load claims GameSlate (PAIRING-59, 60)', () => {
         expect(fileOf(s).length).toBeLessThan(2_000);
     });
 
+    it('PAIRING-121: a Mac with touch is named iPad by a claim and by a spent code; without touch, Mac', () => {
+        const MAC =
+            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Safari/605.1.15';
+        const touchClaim = storeIn().store.claimForDevice(MAC, null, true);
+        expect(touchClaim).toMatchObject({ device: { name: 'iPad · Safari' } });
+        const plainClaim = storeIn().store.claimForDevice(MAC, null, false);
+        expect(plainClaim).toMatchObject({ device: { name: 'Mac · Safari' } });
+        const s = storeIn();
+        const { code } = s.store.addCode();
+        expect(s.store.spendCode(code, PHONE, MAC, true)).toMatchObject({
+            kind: 'paired',
+            device: { name: 'iPad · Safari' },
+        });
+        const { code: again } = s.store.addCode();
+        expect(s.store.spendCode(again, PHONE, MAC, undefined)).toMatchObject({
+            device: { name: 'Mac · Safari' },
+        });
+    });
+
     it('PAIRING-59: a device that is already paired claims as itself, with the key it has', () => {
         const s = storeIn();
         const paired = pairOne(s);

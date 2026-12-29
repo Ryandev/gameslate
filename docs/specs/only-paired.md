@@ -253,11 +253,23 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   point. Proved by: daemon tests that add a device, spend its short code from an address with no
   cookie and find the device paired and the link's code dead (and the other way round), and that
   a code made 14 minutes ago works and one made 16 does not (on an injected clock).
-  - _(not built: slice C, #929) The web half of PAIRING-75, built with PAIRING-72's page: Add a
-    device draws the short code beside the QR code and link, the unpaired page has the field for the
+  - _(not built: slice C, #929) The rest of the web half of PAIRING-75, built with PAIRING-72's page:
+    the unpaired page has the field for the
     eight digits as its first line (it says the PC's own words on a refusal, `CODE_REFUSED`, or a
     slow-down, PAIRING-77), and a web test types the digits into that page and finds the paired page
     after the answer. Until then a typed code can be made and spent, but no page shows or takes it._
+- **PAIRING-115** Add a device shows the short code under the QR code, in the words "Or type this
+  code: 1234 5678": the eight digits as the PC made them (`shortCode` of `POST /api/pairing/add`,
+  already "1234 5678", four and four), in one element that can be selected and copied. It is shown
+  only on that page (PAIRING-76), and the page sends nothing new for it: the code is not in a URL,
+  a request or a log. This is the "Add a device draws the short code" half of PAIRING-75 only; the
+  unpaired page's field and PAIRING-77's used-up line are not built. Proved by: a web test that
+  renders Add a device with a code and finds the digits grouped under the QR code, and finds them
+  nowhere in the QR code's link or the landing link. (the lead's decision, #988, 2026-12-29)
+  - Once wrong tries have used up the typed half (`typedUsedUp` of the code's entry in `pending`),
+    the digits are not shown: the page says the typed code no longer works and to make a new code,
+    and the QR code and link go on. Closing Settings without Done drops the code from the page's
+    memory, so reopening Settings shows Add a device, not the old digits (#983, review of #987).
 - **PAIRING-76** The short code is shown only where the link's code is
   already shown (the page that pressed Add a device, and `gameslate pairing`'s terminal), never in
   the Devices list, a log, `GET /api/pairing`, `gameslate status` or a report (PAIRING-22). The PC
@@ -441,6 +453,36 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   PAIRING-16's and PAIRING-17's own text, which stay as decided and are replaced by this spec's
   ids.
 
+## An iPad that reads as a Mac (#983)
+
+An iPad's Safari sends a Mac's `User-Agent`, so the Devices list read "Mac · Safari" for it
+(PAIRING-13). **Decided (the lead, 2026-12-29):** the page sends one more word of its own, whether
+it has a touch screen, in the two bodies it already posts, and the PC picks between its own fixed
+labels with it.
+
+- **PAIRING-120** The body of `POST /api/pairing/claim` and of `POST /api/pairing/pair` may carry
+  `touch`, one optional boolean, and nothing else beyond what each took before (`code` for the
+  pair). The schema is strict: a `touch` that is not a boolean (`"yes"`, `1`, `null`) or any other
+  extra key is a 400 "invalid body", as any malformed body is, and pairs or claims nothing.
+- **PAIRING-121** `touch` matters only when the `User-Agent` says Macintosh: with `touch: true` the
+  device's name reads "iPad" in place of "Mac" ("iPad · Safari"). A Mac with `touch: false` or no
+  `touch` stays "Mac"; any other system ignores it (an Android with `touch: true` reads Android).
+- **PAIRING-122** `touch` decides no level: the same device is told the same by the gate (what an
+  unpaired device may reach, what a paired one may) with it, without it and with a wrong one.
+- **PAIRING-123** The name stays the PC's own fixed words: no text of the device's is shown, with
+  `touch` or without (a hostile `User-Agent` and `touch: true` read a fixed label only), and
+  "iPad · Safari" and "Mac · Safari" are two names, so the Devices list's numbering of same names
+  never joins an iPad and a Mac.
+- **PAIRING-124** The page posts `touch` as `navigator.maxTouchPoints > 1` (a boolean, the
+  landing page's own rule) in the claim and in the code it spends, and its posted bodies hold
+  nothing else of the device's.
+
+Not built, by the lead's own limit: a device paired before this reads "Mac · Safari" until it is
+paired again, because a paired device sends no body to any route it already uses (its visit is
+`GET /api/pairing`), so a correction would need a new route or a new input to an old one. There is
+no rename today, so a name the PC made is the only kind there is; a correction can be added with
+its own route and criteria.
+
 ## What goes out and to whom
 
 (`.claude/rules/security-design.md`: every field that goes out, who controls it, who receives it.)
@@ -458,6 +500,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
 | The typed code, sent back | the player, typing what the PC's screen showed | the PC over TLS only (`POST /api/pairing/pair`); never logged (PAIRING-22) |
 | "Too many wrong pairing codes… try again in N minutes" and the `CODE_REFUSED` words | the core's own words | the device that sent the code |
 | The device cookie, set when a code is spent | the core (a random 256-bit secret) | that device's browser or icon, `Secure; HttpOnly`, as PAIRING-26 |
+| `touch`, one boolean, in the claim's and the pair's body | the device's browser (`navigator.maxTouchPoints > 1`) | the PC over TLS only; it picks "iPad" in place of "Mac" in the device's name and decides no level (PAIRING-120 to 124) |
 | The confirmation of Make main: the two devices' names | the core, from each device's own `User-Agent`, which that device controls | the PC's own page and `gameslate pairing`'s terminal only |
 | The `hello`, the live state and every broadcast of the WebSocket | the core and the game's memory, through the plugins' packs | a paired device or the PC only; never an unpaired one (PAIRING-69) |
 

@@ -161,7 +161,7 @@ describe('PAIRING-72: a link’s code', () => {
             'POST /api/pairing/pair',
             'GET /api/pairing',
         ]);
-        expect(pc.bodies).toEqual([{ code: CODE }]);
+        expect(pc.bodies).toEqual([{ code: CODE, touch: false }]);
         expect(window.location.hash).toBe('');
     });
 

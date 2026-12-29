@@ -32,10 +32,12 @@ function slowPc(view: PairingView) {
         answerClaim = resolve;
     });
     const calls: string[] = [];
+    const bodies: unknown[] = [];
     vi.stubGlobal(
         'fetch',
         vi.fn((url: string, init?: RequestInit) => {
             calls.push(`${init?.method ?? 'GET'} ${url}`);
+            if (url === '/api/pairing/claim') bodies.push(init?.body);
             if (url === '/api/pairing/claim') return claim.then(() => answer(CLAIMED));
             if (!hold) return Promise.resolve(answer(view));
             return new Promise<Response>(resolve => held.push(() => resolve(answer(view))));
@@ -43,6 +45,7 @@ function slowPc(view: PairingView) {
     );
     return {
         calls,
+        bodies,
         answerClaim: () => answerClaim(),
         holdReads: () => {
             hold = true;
@@ -52,6 +55,22 @@ function slowPc(view: PairingView) {
 }
 
 describe('the first claim, under an open page (PAIRING-72)', () => {
+    it.each([
+        [0, false],
+        [5, true],
+    ])(
+        'PAIRING-124: with %s touch points the claim posts touch: %s and nothing else',
+        async (points, touch) => {
+            vi.stubGlobal('navigator', { ...navigator, maxTouchPoints: points });
+            const pc = slowPc(UNCLAIMED);
+            renderHook(() =>
+                usePairing('connecting', 0, true, { onUnpaired: vi.fn(), mayClaim: true }),
+            );
+            await settle();
+            expect(pc.bodies).toEqual([JSON.stringify({ touch })]);
+        },
+    );
+
     it('PAIRING-72: a read that begins while the first claim is on its way never sends the page away, and the claim stands', async () => {
         const pc = slowPc(UNCLAIMED);
         const left = vi.fn();
