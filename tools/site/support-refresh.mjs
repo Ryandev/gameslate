@@ -3,7 +3,8 @@
  * the site's games, stars and "Verified" tables (docs/specs/site.md, SITE-10, SITE-12). Each plugin
  * repository's game folders hold the game's support record in a `support.json`, or, in a repository
  * that has not moved yet, in the YAML at the top of its `README.md`. For a release tag this reads
- * `plugins.lock.json` as the tag has it; for `main`, the checkout's own. Then it reads each pinned
+ * `plugins.lock.json` as the tag has it; for `main`, as `origin/main` has it now, whatever this
+ * checkout is on. Then it reads each pinned
  * plugin's records at the version pinned, through `gh`, and keeps what the site shows.
  *
  *   node tools/site/support-refresh.mjs <vX.Y.Z | main>
@@ -149,10 +150,10 @@ function main() {
         throw new Error('which release? node tools/site/support-refresh.mjs <vX.Y.Z | main>');
     const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     const untagged = from === `v${version}` && run('git', ['tag', '--list', from]).trim() === '';
-    const text =
-        from === 'main' || untagged
-            ? fs.readFileSync(path.join(ROOT, 'plugins.lock.json'), 'utf8')
-            : run('git', ['show', `${from}:plugins.lock.json`]);
+    if (from === 'main') run('git', ['fetch', '--quiet', 'origin', 'main']);
+    const text = untagged
+        ? fs.readFileSync(path.join(ROOT, 'plugins.lock.json'), 'utf8')
+        : run('git', ['show', `${from === 'main' ? 'origin/main' : from}:plugins.lock.json`]);
     const plugins = collectPlugins(JSON.parse(text).plugins, args => run('gh', args));
     for (const p of plugins) console.log(`${p.id} ${p.version}: ${p.games.length} games`);
     fs.writeFileSync(SUPPORT_FILE, `${JSON.stringify({ release: from, plugins }, null, 4)}\n`);

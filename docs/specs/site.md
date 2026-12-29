@@ -39,8 +39,8 @@ one wins). `tools/build-site.mjs` writes it all from `tools/site/`.
   rest: what it does not name is left out of the game's list and of its stars, neither "yes" nor "not
   yet", until the game has a `support.json`.
 - **Windows words follow the app.** The approved "PlayStation games" is on the page only while the
-  app's own `emulatorReadersAsk()` says emulators are read there (#1027), and the site is not
-  published while it says no (SITE-28).
+  app asks about a game in an emulator there before it reads it (#1027), and the site is not
+  published while it doesn't (SITE-28).
 - **Pictures** _(the maintainer, 2026-12-27)_: one credited picture of each game may be shown, and
   the maintainer sees each before it is uploaded. None is in this repository. Freedoom's are the
   opening's film, a still and the app's own pages.
@@ -104,13 +104,14 @@ None. No page has a form, stores anything or loads anything from another address
   most stars first; a port that also reads the cartridge is under both. The heading counts each game
   once. The stars are the sdk's `supportStars`.
 - **SITE-11** What the site says Windows reads is what the app reads there: PlayStation games while the
-  app's `emulatorReadersAsk()` is true and not while it is false, and the PC games whose records have a
+  app's consent desk takes the first-time question from the emulator reader (`fromEmulator`) and not while it
+  doesn't, and the PC games whose records have a
   Windows build, which are those on the core's list of Windows programs, each version. A game's Windows
   mark reads "in testing" or "missing". `details/` says what was tried there and what was not.
 - **SITE-12** `tools/site/support.json` is the support data of the release it names: `v` and
   `package.json`'s version, or `main` between releases. Where a release's tag is in the checkout, its
   plugin ids and versions are the tag's `plugins.lock.json`'s. `tools/site/support-refresh.mjs` writes it
-  from the plugins' records at their pinned tags; the build and the tests read the file and never the
+  from the plugins' records at their pinned tags, for `main` those `origin/main` pins now; the build and the tests read the file and never the
   network.
 - **SITE-13** `details/` gives each system's shortest path: the Windows Setup program's steps, and on
   Linux the one-line install by the release's tag, with the link for doing it by hand.
@@ -151,7 +152,8 @@ None. No page has a form, stores anything or loads anything from another address
 - **SITE-22** On a wide, tall enough window each section fills the screen, and one turn of the wheel or
   a press of an arrow moves one section; a list under the pointer that can still scroll takes the wheel
   first. The arrow up is hidden on the first section and the arrow down on the last. With reduced
-  motion nothing snaps, plays, counts up or turns by itself. With scripts off every word of the page is
+  motion nothing snaps, plays, counts up or turns by itself. The number of games is on the page as it is,
+  and starts from 0 only once it is in view, so a still picture never says 0 games. With scripts off every word of the page is
   still there to read, and no control that needs a script is shown.
 - **SITE-23** The product's name on every page is `PRODUCT_NAME` (`tools/brand.mjs`), one line for the
   rename. `GAMESLATE_SITE_NAME` shows the site under another name; built so, the old name is left only in

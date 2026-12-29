@@ -34,6 +34,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         version,
         readsEmulators: await readsEmulatorsOnWindows(),
     });
+    if (process.env.GAMESLATE_SITE_SUPPORT)
+        problems.push('GAMESLATE_SITE_SUPPORT is set: the support data is not the one kept here');
     for (const p of problems) console.error(`not published: ${p}`);
     if (problems.length > 0) process.exit(1);
     console.log(`the site is ${version}'s`);

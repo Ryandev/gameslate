@@ -56,6 +56,14 @@ const PC_GAME = {
     'timesplitters-2': { runsIn: 'TimeSplitters 2 Redux' },
     'ship-of-harkinian': { runsIn: 'Ship of Harkinian', title: 'Ship of Harkinian' },
     '2ship2harkinian': { runsIn: '2 Ship 2 Harkinian', title: '2 Ship 2 Harkinian' },
+    blasphemous: {
+        runsIn: 'Steam',
+        links: [['Blasphemous on Steam', 'https://store.steampowered.com/app/774361/']],
+    },
+    'hollow-knight': {
+        runsIn: 'Steam',
+        links: [['Hollow Knight on Steam', 'https://store.steampowered.com/app/367520/']],
+    },
 };
 
 /* What each `verification` says, in the player's words (memory-offsets.md, "What each verification
@@ -127,7 +135,7 @@ const windowsRow = (entry, readsEmulators) => {
     };
 };
 
-function entryOf(game, { system, runsIn, title, builds }, readsEmulators) {
+function entryOf(game, { system, runsIn, title, builds, links }, readsEmulators) {
     const record = recordOf(game);
     const entry = {
         slug: slugOf(title),
@@ -139,7 +147,7 @@ function entryOf(game, { system, runsIn, title, builds }, readsEmulators) {
         emulator: runsIn in EMULATORS,
         links: game.links
             ? game.links.map(l => [l.label, l.url])
-            : (EMULATORS[runsIn]?.links ?? PORTS[runsIn]),
+            : (links ?? EMULATORS[runsIn]?.links ?? PORTS[runsIn]),
         stars: supportStars(record).stars,
         groups: supportGroups(record),
         played: builds.some(b => b.verification === 'live_played'),
@@ -171,7 +179,13 @@ function entriesOf(plugin, game, readsEmulators) {
     const entries = [
         entryOf(
             game,
-            { system: 'PC', runsIn: pc.runsIn, title: pc.title ?? name, builds: port },
+            {
+                system: 'PC',
+                runsIn: pc.runsIn,
+                title: pc.title ?? name,
+                builds: port,
+                links: pc.links,
+            },
             readsEmulators,
         ),
     ];

@@ -25,4 +25,4 @@ export interface SupportData {
     release: string;
     plugins: { id: string; repo: string; version: string; games: SupportGame[] }[];
 }
-export function readSupport(): SupportData;
+export function readSupport(env?: Record<string, string | undefined>): SupportData;

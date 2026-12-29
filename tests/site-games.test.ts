@@ -117,6 +117,18 @@ describe("the front page's games", () => {
             expect(g.stars).toMatch(/^(0|[1-5]|[0-4]\.5) out of 5 stars$/);
     });
 
+    it('SITE-10: a game bought on Steam is a PC game, with its own shop page to get it from', () => {
+        for (const [gameId, app] of [
+            ['hollow-knight', '367520'],
+            ['blasphemous', '774361'],
+        ]) {
+            const [e, ...rest] = siteGames(made({ gameId }, gameId), READS).entries;
+            expect(rest).toEqual([]);
+            expect([e.system, e.runsIn]).toEqual(['PC', 'Steam']);
+            expect(e.links.map(l => l[1])).toEqual([`https://store.steampowered.com/app/${app}/`]);
+        }
+    });
+
     it('SITE-10: five stars need every feature and a playthrough, by the sdk’s rule', () => {
         const yes = FEATURE_LIST.map(f => f.id);
         const all = { yes, partial: {}, no: [], na: [] };

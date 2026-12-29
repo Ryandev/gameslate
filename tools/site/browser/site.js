@@ -141,26 +141,34 @@ function tabs() {
     mark();
 }
 
-/* The number of games counts up the first time it is seen. */
+/* The number of games counts up the first time it is seen. Until any of it is in view it stays the
+ * number itself: a still picture of the page, or a script that stops, never says 0 games. */
 function count() {
     const number = one('#count');
     const total = Number(number.textContent);
     if (still.matches) return;
-    number.textContent = '0';
     const ms = 1800;
+    const run = () => {
+        const from = performance.now();
+        const step = now => {
+            const part = Math.min(Math.max(now - from, 0) / ms, 1);
+            number.textContent = String(Math.round(total * (1 - (1 - part) ** 4)));
+            if (part < 1) requestAnimationFrame(step);
+        };
+        step(from);
+    };
     new IntersectionObserver(
-        ([seen], watch) => {
-            if (!seen.isIntersecting) return;
+        (seen, watch) => {
+            const { isIntersecting, intersectionRatio } = seen.at(-1);
+            if (!isIntersecting) return;
+            if (intersectionRatio < 1) {
+                number.textContent = '0';
+                return;
+            }
             watch.disconnect();
-            const from = performance.now();
-            const step = now => {
-                const part = Math.min(Math.max(now - from, 0) / ms, 1);
-                number.textContent = String(Math.round(total * (1 - (1 - part) ** 4)));
-                if (part < 1) requestAnimationFrame(step);
-            };
-            step(from);
+            run();
         },
-        { threshold: 1 },
+        { threshold: [0, 1] },
     ).observe(number);
 }
 

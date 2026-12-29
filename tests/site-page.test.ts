@@ -14,7 +14,7 @@ import { renderSohPage } from '../tools/site/soh.mjs';
 import { readSupport } from '../tools/site/support.mjs';
 import { PRESS, renderWarningPage } from '../tools/site/warning.mjs';
 import { readsEmulatorsOnWindows } from '../tools/site/windows-reads.mjs';
-import { emulatorReadersAsk } from '../packages/daemon/src/attach/consent-decision.js';
+import { ConsentDesk } from '../packages/daemon/src/attach/consent-desk.js';
 import { landingPage } from '../packages/daemon/src/tls/landing-page.js';
 
 /* The site's pages as built (docs/specs/site.md): what they say and what they load. */
@@ -276,9 +276,10 @@ describe('whether it may be published', () => {
     });
 
     it('SITE-11, SITE-28: the answer is the app’s own, and a decision that lost it stops the build', async () => {
-        expect(await readsEmulatorsOnWindows()).toBe(emulatorReadersAsk());
+        expect(await readsEmulatorsOnWindows()).toBe('fromEmulator' in ConsentDesk.prototype);
+        expect(await readsEmulatorsOnWindows()).toBe(true);
         await expect(
             readsEmulatorsOnWindows(path.join(ROOT, 'packages/daemon/src/brand.ts')),
-        ).rejects.toThrow(/no emulatorReadersAsk/);
+        ).rejects.toThrow(/no ConsentDesk/);
     });
 });

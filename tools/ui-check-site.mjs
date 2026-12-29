@@ -223,11 +223,23 @@ async function checkGame(page, width, expect) {
     expect(back, `SITE-24: at ${width}px Escape does not go back to the game's name`);
 }
 
+/* the number of games as it stands, and as the heading's label has it */
+const countSaid = page =>
+    page.evaluate(() => ({
+        shown: document.querySelector('#count').textContent,
+        true: parseInt(
+            document.querySelector('#games-t').getAttribute('aria-label'),
+            10,
+        ).toString(),
+    }));
+
 /* a section a screen, by the arrow and by one turn of the wheel */
 async function checkSections(page, expect) {
     const top = () => page.evaluate(() => Math.round(window.scrollY / window.innerHeight));
     const reach = n => comes(page, i => Math.abs(window.scrollY - i * window.innerHeight) < 2, n);
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    const said = await countSaid(page);
+    expect(said.shown === said.true, `SITE-22: unseen, the number of games reads ${said.shown}`);
     const fits = await page.evaluate(() =>
         [...document.querySelectorAll('.screen')]
             .filter(
@@ -270,6 +282,8 @@ export async function checkNoScript(page, expect) {
         seen.buttons === 0 && seen.panels === 3 && seen.demo,
         `SITE-22: with scripts off the page shows ${JSON.stringify(seen)}`,
     );
+    const said = await countSaid(page);
+    expect(said.shown === said.true, `SITE-22: with scripts off it reads ${said.shown} games`);
     await page.locator('.sys a[data-game="doom"]').click();
     await page.waitForURL(/games\/doom\/$/, { timeout: MOVE_MS });
     expect(
