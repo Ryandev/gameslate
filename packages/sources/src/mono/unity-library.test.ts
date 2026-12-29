@@ -70,7 +70,7 @@ const CODE: Readonly<Record<string, EngineCode>> = {
 
 const OBJECTS_A_CALL = 40;
 
-describe.skipIf(!ENGINE)("a game's own Unity engine", () => {
+describe.skipIf(!ENGINE)("a game's own Unity engine (UNITY_ENGINE names its file)", () => {
     let host: ChildProcess;
     let memory: MemoryReader;
     let folder: string;

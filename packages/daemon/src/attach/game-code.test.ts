@@ -97,17 +97,17 @@ const plugin = (gameId: string, pin: BuildPin): PinnedSource => ({
 describe.each([
     [
         'a native program',
-        (plugins: PinnedSource[], code: GameCode) =>
-            matchElfProgram('/games/x/Game.x86_64', () => 'stock-player', plugins, {
+        (plugins: PinnedSource[], code: GameCode, replaced = '') =>
+            matchElfProgram(`/games/x/Game.x86_64${replaced}`, () => 'stock-player', plugins, {
                 platforms: [],
                 gameCode: () => code,
             }),
     ],
     [
         'a program under Proton',
-        (plugins: PinnedSource[], code: GameCode) =>
+        (plugins: PinnedSource[], code: GameCode, replaced = '') =>
             matchPeImages(
-                [{ exePath: '/games/x/Game.exe', pe: { buildId: 'stock-player' } }],
+                [{ exePath: `/games/x/Game.exe${replaced}`, pe: { buildId: 'stock-player' } }],
                 plugins,
                 { platforms: [], gameCode: () => code },
             ),
@@ -138,6 +138,30 @@ describe.each([
         expect(match([hinted, ours], patched)?.unsupportedVersion).toEqual(said);
         expect(match([hinted, ours], patched)?.plugin).toBeUndefined();
         expect(match([ours, theirs], patched)?.unsupportedVersion).toBeUndefined();
+        /* its file replaced by an update while it runs */
+        expect(match([ours, hinted], patched, ' (deleted)')?.unsupportedVersion).toEqual(said);
+    });
+
+    it('MONO-32: its plugin is found by the name though only another game pins this player', () => {
+        const code: GameCode = { kind: 'sha1', sha1: sha1Of('a patch on a newer Unity') };
+        const newer = {
+            ...theirs,
+            supportedBuildIds: new Map([['another-player', { region: 'any' }]]),
+            executableHints: ['Game.x86_64', 'Game.exe'],
+        };
+        for (const plugins of [
+            [ours, newer],
+            [newer, ours],
+        ]) {
+            const found = match(plugins, code);
+            expect(found?.unsupportedVersion).toEqual({
+                gameId: 'theirs',
+                buildId: 'stock-player',
+            });
+            expect(found?.unsupportedDetail).toMatch(/^theirs: /);
+            expect(found?.unsupportedDetail).not.toContain('ours');
+            expect(found?.plugin).toBeUndefined();
+        }
     });
 
     it('MONO-32: no version is named while the code is checked, or when it could not be read', () => {

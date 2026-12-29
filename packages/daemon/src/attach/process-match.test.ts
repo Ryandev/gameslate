@@ -951,6 +951,16 @@ describe('a known game in a version no plugin checked', () => {
         expect(match?.plugin).toBeUndefined();
     });
 
+    it('SHELL-37: so does one whose file was replaced while it ran, in any case of letters', () => {
+        const match = matchElfProgram(
+            '/games/SoH.elf (deleted)',
+            () => 'abc123',
+            [hinted(['soh.elf'])],
+            notUnity([]),
+        );
+        expect(match?.unsupportedVersion).toMatchObject({ gameId: 'g', buildId: 'abc123' });
+    });
+
     it('SHELL-37: a Windows game under Proton names its game and the PE build id', () => {
         const exe = '/home/user/.steam/compatdata/1/pfx/drive_c/Game/soh.exe';
         const match = matchPeImages(
