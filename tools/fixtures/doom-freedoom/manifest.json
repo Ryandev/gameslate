@@ -3,7 +3,7 @@
   "locations": {
     "freedoom1.e1m1": {
       "name": "E1M1: Outer Prison",
-      "act": "Episode 1",
+      "act": "Freedoom: Phase 1 · Episode 1",
       "objectives": [
         {
           "id": "freedoom1.e1m1.key.blue_keycard",
