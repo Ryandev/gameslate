@@ -70,7 +70,8 @@ describe('Make main (PAIRING-79)', () => {
         document.body.append(r.container);
         r.click(r.button('Make main'));
         const text = flat(dialog(r)?.textContent ?? '');
-        expect(text).toContain('Make iPad · Safari the main device?');
+        /* both devices are named alike, so the second is numbered (SETTINGS-741) */
+        expect(text).toContain('Make iPad · Safari 2 the main device?');
         expect(text).toMatch(/Last seen .*2026/);
         expect(text).toContain('iPad · Safari is no longer the main device.');
         expect(text).toContain('iPad · Safari stays paired.');

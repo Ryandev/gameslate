@@ -18,6 +18,32 @@
     font-size: 15px;
     overflow-wrap: anywhere;
 }
+/* a paired device's row (SETTINGS-740): the name and its pill, the last seen line under them, the
+ * buttons at the end; where they don't fit beside the text they wrap under it */
+.device-row {
+    flex-wrap: wrap;
+}
+.device-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.device-pill {
+    padding: 2px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.device-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-left: auto;
+}
 /* amber means "waiting on you" and nothing else (the mark and the word stay) */
 .settings-state.is-waiting,
 .plugin-page-state.is-waiting {

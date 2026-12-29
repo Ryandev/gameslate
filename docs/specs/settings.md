@@ -2474,3 +2474,23 @@ blocks are on the game's permissions page, the build is on the game's page under
 - **SETTINGS-678** "The last build failed: …" ends in exactly one full stop, whatever stops its
   reason already ends with: a reason that ends in `?`, `!` or `…` is left as it is and gets no
   stop, any other gets one (#942).
+
+## Settings → Share with another device: the paired devices' list (#983 items 4 to 6)
+
+The list on the PC's own page and the main device's. Item 5's other half (an iPad that calls
+itself a Mac reading "iPad") needs the device to tell the PC it has a touch screen, a change to
+what the pairing request carries; it is not built here and waits for a decision.
+
+- **SETTINGS-740** Each paired device is a settings row, like the Plugins and Games rows: its name,
+  with "Main device" as a pill beside it when it is the main device, and when it was last seen on
+  a line below the name, never run on after it. Remove and Make main are Settings buttons on the
+  row, 44 px or more to touch, and the row wraps them under the text where they don't fit
+  (#983 item 4).
+- **SETTINGS-741** Two devices the PC has given the same name are told apart by number, in the
+  order listed: "Mac · Safari", "Mac · Safari 2". A name nobody else has is left as it is. The
+  number is in the list, the Remove and Make main questions, and the line naming the main device
+  (#983 item 5).
+- **SETTINGS-742** Remove asks first, in the app's own popup, naming the device ("Remove iPad ·
+  Safari?"), with Cancel on the left and Remove on the right. Nothing is removed until Remove is
+  pressed: Cancel, Escape and a tap outside remove nothing (#983 item 6). The main device has no
+  Remove, as before (PAIRING-60).

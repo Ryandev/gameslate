@@ -5,7 +5,10 @@
 import { useState } from 'react';
 import type { PairedDeviceView, PairingCode, PairingView } from '@gameslate/sdk';
 import { managesDevices, type PairingApi } from '../hooks/usePairing.js';
+import { numberedDevices } from './device-names.js';
 import { IDLE, MakeMainDialog, type MakeMainFlow } from './MakeMainDialog.js';
+import { RemoveDeviceDialog } from './RemoveDeviceDialog.js';
+import { SettingsButton } from './SettingsButton.js';
 import { QrCode } from './ShareSheet.js';
 
 /** What an unpaired device is told where it can't change something (PAIRING-17). */
@@ -104,29 +107,36 @@ function mainLine(view: Extract<PairingView, { asker: 'pc' | 'primary' }>): stri
     return main === undefined ? null : `The main device is ${main.name}.`;
 }
 
-/** One device in the list: its name, when it was seen, Remove, and, on the PC's own page, Make
- * main (PAIRING-79: the route is the PC's alone). */
+/** One device in the list, a settings row (SETTINGS-740): its name and, if it is the main device,
+ * a pill; when it was seen on a line below; Remove, which asks first (SETTINGS-742), and, on the
+ * PC's own page, Make main (PAIRING-79: the route is the PC's alone). */
 function DeviceRow(props: {
     device: PairedDeviceView;
-    api: PairingApi;
+    onRemove: () => void;
     onMakeMain: (() => void) | null;
 }) {
-    const { device: d, api } = props;
+    const { device: d } = props;
     return (
-        <li>
-            <span className="pairing-name">{d.name}</span>
-            {d.main && <span className="pairing-main">Main device</span>}
-            <span className="pairing-seen">{lastSeen(d)}</span>
+        <li className="settings-row device-row">
+            <span className="plugin-row-text">
+                <span className="device-title">
+                    <span className="settings-row-title">{d.name}</span>
+                    {d.main && <span className="device-pill">Main device</span>}
+                </span>
+                <span className="plugin-row-line pairing-seen">{lastSeen(d)}</span>
+            </span>
             {/* the main device is removed by a factory reset only (PAIRING-60) */}
             {!d.main && (
-                <button type="button" className="text-link-btn" onClick={() => api.remove(d.id)}>
-                    Remove
-                </button>
-            )}
-            {!d.main && props.onMakeMain !== null && (
-                <button type="button" className="text-link-btn" onClick={props.onMakeMain}>
-                    Make main
-                </button>
+                <span className="device-buttons">
+                    <SettingsButton kind="danger" onClick={props.onRemove}>
+                        Remove
+                    </SettingsButton>
+                    {props.onMakeMain !== null && (
+                        <SettingsButton kind="plain" onClick={props.onMakeMain}>
+                            Make main
+                        </SettingsButton>
+                    )}
+                </span>
             )}
         </li>
     );
@@ -138,9 +148,14 @@ function Managing(props: {
     view: Extract<PairingView, { asker: 'pc' | 'primary' }>;
     api: PairingApi;
 }) {
-    const { view, api } = props;
+    const { api } = props;
+    /* the names as the list shows them: two of one name are numbered (SETTINGS-741) */
+    const devices = numberedDevices(props.view.devices);
+    const view = { ...props.view, devices };
     const main = mainLine(view);
     const [flow, setFlow] = useState<MakeMainFlow>(IDLE);
+    const [removing, setRemoving] = useState<string | null>(null);
+    const removed = devices.find(d => d.id === removing);
     return (
         <div className="pairing-pc">
             {main !== null && <p className="qr-help">{main}</p>}
@@ -151,25 +166,34 @@ function Managing(props: {
             ) : (
                 <NewCode code={api.code} onClose={api.closeCode} />
             )}
-            {view.devices.length > 0 && (
-                <ul className="pairing-list" aria-label="Devices">
-                    {view.devices.map(d => (
-                        <DeviceRow
-                            key={d.id}
-                            device={d}
-                            api={api}
-                            onMakeMain={
-                                view.asker === 'pc'
-                                    ? () => setFlow({ kind: 'asking', id: d.id })
-                                    : null
-                            }
-                        />
-                    ))}
-                </ul>
+            {devices.length > 0 && (
+                <section className="settings-group">
+                    <ul className="settings-list" aria-label="Devices">
+                        {devices.map(d => (
+                            <DeviceRow
+                                key={d.id}
+                                device={d}
+                                onRemove={() => setRemoving(d.id)}
+                                onMakeMain={
+                                    view.asker === 'pc'
+                                        ? () => setFlow({ kind: 'asking', id: d.id })
+                                        : null
+                                }
+                            />
+                        ))}
+                    </ul>
+                </section>
+            )}
+            {removed !== undefined && (
+                <RemoveDeviceDialog
+                    device={removed}
+                    onRemove={api.remove}
+                    onDone={() => setRemoving(null)}
+                />
             )}
             <MakeMainDialog
                 flow={flow}
-                devices={view.devices}
+                devices={devices}
                 pcIsMain={view.asker === 'pc' && view.main === 'pc'}
                 api={api}
                 setFlow={setFlow}

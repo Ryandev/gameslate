@@ -70,7 +70,7 @@ describe('PairingSection on the PC', () => {
         const api = pairingApi({ view: ON_PC });
         const r = render(<PairingSection api={api} />);
         const rows = [...r.container.querySelectorAll('[aria-label="Devices"] li')];
-        expect(rows.map(row => row.querySelector('.pairing-name')?.textContent)).toEqual([
+        expect(rows.map(row => row.querySelector('.settings-row-title')?.textContent)).toEqual([
             'iPad · Safari',
             'Android · Chrome',
         ]);
@@ -78,8 +78,9 @@ describe('PairingSection on the PC', () => {
         expect(rows[1]?.querySelector('.pairing-seen')?.textContent).toBe('Connected now');
         const remove = rows[0]?.querySelector('button');
         if (!remove) throw new Error('no Remove');
+        /* it asks first (SETTINGS-742, DeviceList.test.tsx): a press alone removes nothing */
         r.click(remove);
-        expect(api.remove).toHaveBeenCalledWith('d1');
+        expect(api.remove).not.toHaveBeenCalled();
     });
 
     it('PAIRING-13: lists each pending code with its minutes left and Cancel', () => {

@@ -15,6 +15,10 @@ export const OFFER_ARMS_MS = 1000;
 export const seenWhen = (d: PairedDeviceView): string =>
     new Date(d.lastSeen).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
+/** What Remove does to a device: the Make main offer's and the Devices list's popups say it alike. */
+export const removeGoes = (d: PairedDeviceView): string =>
+    `${d.name} (last seen ${seenWhen(d)}) is unpaired and must be paired again to come back.`;
+
 /** What is on screen: nothing, the question about a device, or the offer to Remove the old main
  * device. */
 export type MakeMainFlow =
@@ -104,7 +108,7 @@ function Offer(props: {
     return (
         <SettingsPopup
             title="Remove the old main device?"
-            goes={`${old.name} (last seen ${seenWhen(old)}) is unpaired and must be paired again to come back.`}
+            goes={removeGoes(old)}
             stays="Every other paired device stays paired."
             confirm="Remove"
             kind="danger"
