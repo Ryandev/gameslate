@@ -17,7 +17,7 @@
   },
   "packages/web": {
     "errors": 0,
-    "warnings": 82
+    "warnings": 80
   },
   "tools": {
     "errors": 0,
@@ -29,6 +29,6 @@
   },
   "tests": {
     "errors": 0,
-    "warnings": 13
+    "warnings": 12
   }
 }

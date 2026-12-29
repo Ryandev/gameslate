@@ -55,6 +55,20 @@ function lookedForLines(game: ManifestGame): FileLine[] {
     return fileLines(grants);
 }
 
+/* where a game's files are looked for (FILES-32), and its own part of what its plugin reads
+ * (SETTINGS-850) */
+function filesOfGame(
+    game: ManifestGame,
+    of: { builds: boolean; manifest: PluginManifest; checks: FolderChecksAt; paired: boolean },
+): Pick<PluginView['games'][number], 'lookedFor' | 'places'> {
+    const { manifest, paired } = of;
+    const reads = manifest.assets !== undefined && game.inputs.length > 0;
+    return {
+        ...(of.builds ? { lookedFor: lookedForLines(game) } : {}),
+        ...(reads ? { places: of.checks.places(game, { pluginId: manifest.id, paired }) } : {}),
+    };
+}
+
 /** What a device that isn't paired is told in place of a failed check's own words, which name the
  * address the plugin was added from (SETTINGS-360). */
 export const CHECK_FAILED_WORD = 'The last update check failed';
@@ -167,7 +181,7 @@ export function pluginViewOf(
         readsOnWindows: readsOnWindows(manifest),
         files: agreedLines(ctx.fileGrants.view(manifest), manifest, pc, {
             paired,
-            existingOf: game => checks.existing(game, { pluginId: manifest.id, paired }),
+            placesOf: game => checks.places(game, { pluginId: manifest.id, paired }),
         }),
         games: manifest.games.map(g => {
             const choices = loaded.assets.has(g.id)
@@ -182,7 +196,7 @@ export function pluginViewOf(
                     blocked: mapsHeld(g.id) || folderBlocked(f.folder),
                 })),
                 blocked: gameBlocked(g.id),
-                ...(loaded.assets.has(g.id) ? { lookedFor: lookedForLines(g) } : {}),
+                ...filesOfGame(g, { builds: loaded.assets.has(g.id), manifest, checks, paired }),
                 maps: ctx.mapsBuilt(g.id),
                 ...withWhere(worksWhere(manifest.id, g)),
                 ...(loaded.assets.has(g.id)

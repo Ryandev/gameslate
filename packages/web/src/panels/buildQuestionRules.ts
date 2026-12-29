@@ -2,7 +2,6 @@ import type { ConsentState } from '../session/consent-messages.js';
 import {
     guardNotNull,
     type BuildAsk as GameBuild,
-    type FileLine,
     type PluginsResponse,
     type PluginView,
 } from '@gameslate/sdk';
@@ -29,7 +28,15 @@ export type FoundOffer = NonNullable<Game['found']>;
  * `found`: `folder` is the running game's own folder as the PC names it, still to be agreed to
  * (FIRSTRUN-90). */
 export type BuildQuestionFacts =
-    | { kind: 'ask'; plugin: PluginView; game: Game; folder: string; found?: FoundOffer }
+    | {
+          kind: 'ask';
+          plugin: PluginView;
+          game: Game;
+          folder: string;
+          found?: FoundOffer;
+          /** the PC's home folder, for the `~` of the folders shown (FILES-38) */
+          home?: string | undefined;
+      }
     | { kind: 'not-found'; plugin: PluginView; game: Game };
 
 /** The core's words for a game whose files are not found: nothing the plugin wrote but the game's
@@ -57,15 +64,11 @@ export const refusalSentence = (reason: string): string => {
 /** What the question says of the wait (FIRSTRUN-26): no number of minutes. */
 export const BUILD_MEANWHILE = "You can play meanwhile: each map shows as soon as it's built.";
 
-/** The folders' lines with the one the game was found in on top (FIRSTRUN-26). */
-export function foundFirst<T extends { folder: string }>(lines: readonly T[], found: string): T[] {
+/** Whether a folder is the one the game was found in, which the question puts on top (FIRSTRUN-26):
+ * the found one may be inside it, and a trailing slash doesn't matter. */
+export function isFoundFolder(folder: string, found: string): boolean {
     const bare = (f: string) => f.replace(/\/+$/, '');
-    const here = bare(found);
-    const is = (l: T) => {
-        const folder = bare(l.folder);
-        return here === folder || here.startsWith(`${folder}/`);
-    };
-    return [...lines.filter(is), ...lines.filter(l => !is(l))];
+    return bare(found) === bare(folder) || bare(found).startsWith(`${bare(folder)}/`);
 }
 
 export const ANSWER_ELSEWHERE = 'Answer on the PC or a paired device.';
@@ -139,29 +142,20 @@ export function questionFor(facts: {
     if (found === null) return null;
     const { plugin, game, build } = found;
     if (build.folder !== null && !foundIsBuildFolder(game, build))
-        return { kind: 'ask', plugin, game, folder: build.folder };
+        return { kind: 'ask', plugin, game, folder: build.folder, home: data.home };
     /* no folder builds yet, but the PC found where the game runs: that folder is asked for, as the
      * PC names it, and agreed to by the press (FIRSTRUN-90); it is not "not found" */
     if (game.found)
-        return { kind: 'ask', plugin, game, folder: game.found.folder, found: game.found };
+        return {
+            kind: 'ask',
+            plugin,
+            game,
+            folder: game.found.folder,
+            found: game.found,
+            home: data.home,
+        };
     /* the PC may not be able to say where it looks (FILES-19) */
     return build.missing && data.foldersError === null ? { kind: 'not-found', plugin, game } : null;
-}
-
-/** The closed line's second half (FIRSTRUN-93, 95). */
-export const NOT_HERE_ALLOWED_LATER = 'allowed too if they appear later';
-
-/** Which of the plugin's lines the PC marks as not on this PC (`files.notHere`, over all the
- * plugin's games, FIRSTRUN-95): those are drawn under one closed line, none dropped, since FILES-09
- * asks for all of them (FIRSTRUN-93). A PC that does not say (`notHere` absent) leaves every line
- * open: unknown is not missing. A line of every file is never folded, whatever its folder. */
-export function splitLines(
-    lines: readonly FileLine[],
-    notHere: readonly string[] | undefined,
-): { here: FileLine[]; elsewhere: FileLine[] } {
-    const gone = new Set(notHere ?? []);
-    const folded = (l: FileLine) => gone.has(l.folder) && !/\bevery file\b/.test(l.files);
-    return { here: lines.filter(l => !folded(l)), elsewhere: lines.filter(folded) };
 }
 
 /* the name the PC gives the running game's folder once it is agreed: its listing's source that

@@ -193,8 +193,8 @@ Linux the launch option is the player's yes to it, and the build question then f
 ### Play: two questions, one after the other
 
 - **FIRSTRUN-10** When a game is being read, its plugin can build maps and none
-  are built, GameSlate asks: "Build the maps for <game>?", saying what it will read (the lines
-  of FILES-06, the same words as the build's own question today), how long ("You can play meanwhile: each map shows as soon as it's built.", never a number: FIRSTRUN-26), and
+  are built, GameSlate asks: "Build the maps for <game>?", saying what it will read (drawn as
+  FILES-34 to 38 say, by the same part of the page as the game's permissions), how long ("You can play meanwhile: each map shows as soon as it's built.", never a number: FIRSTRUN-26), and
   **Build maps** / **Not now**. It is drawn as the scrolling pop-up the share sheet uses (a dialog
   that holds the rest of the page inert and takes the focus), so its buttons are reached by scrolling
   on a short screen (`tools/ui-check-build-question.mjs`). The PC decides whether to ask and from
@@ -260,10 +260,10 @@ Linux the launch option is the player's yes to it, and the build question then f
   screen (GAMEDIR-07, 40; a paired screen or the PC's page only, GAMEDIR-16), and no other folder
   builds, the build question (FIRSTRUN-10) is asked for that folder, under the same conditions as
   FIRSTRUN-10, 11, 12 and 14 and in the same pop-up, with the same buttons and words. It names the
-  folder as the PC names it to a screen that may be told (`~/…`, else its last part, GAMEDIR-07),
+  folder as a screen that may be told draws it (FILES-38, else its last part, GAMEDIR-07),
   in GAMEDIR-31's words, "Found a folder for <game>: <folder>" (never "is running from": the
-  folder may be the data variable's), and adds the line of the files the plugin reads there, built by the PC from the manifest's
-  declaration as an agreement adds it (FILES-06's words for that folder), so what is shown is
+  folder may be the data variable's), and lists the files the plugin reads there first, built by the PC from the manifest's
+  declaration as an agreement adds it (FILES-34), so what is shown is
   what is allowed. It is asked even where the plugin's files are already allowed, since the PC
   builds by itself only from folders it already offers (MAP-80). A folder the manifest already
   offers is asked about as FIRSTRUN-10 says, never twice.
@@ -302,25 +302,20 @@ Linux the launch option is the player's yes to it, and the build question then f
   `found` of `GET /api/plugins` as today, with its lines in the core's words. To a screen that is
   not paired the answer carries no `found` (GAMEDIR-16), so no folder or line for it leaves the PC
   for that screen; the whole-answer test (GAMEDIR-44's style) covers the new field.
-- **FIRSTRUN-93** The question draws in full the lines of the folders that are on this PC, and the
-  running game's own. The lines of folders the PC marks as not there (FIRSTRUN-95) are not dropped,
-  because FILES-09 asks for all of them to be allowed: they sit under one closed line, "N more
-  folders it looks in, none found on this PC; allowed too if they appear later", that opens to the
-  same lines, so what the yes covers is still all on the screen. A line of every file is never put
-  under it. A PC that does not say which are missing leaves every line open.
-- **FIRSTRUN-95** The PC says which folders of the plugin's lines are not on it (`notHere`, with
-  `files` in `GET /api/plugins`, no path beyond the lines already sent), over all the plugin's
-  games, not only the one asked about: a folder is there when it exists, empty or not, or is
-  agreed. It leaves `notHere` out while it cannot say where it looks (FILES-19), which is not
+- **FIRSTRUN-93** The question writes out everything its yes covers (FILES-34): the running game's own
+  folder first, then the others on this PC, then those that are not, each marked (FILES-37). Nothing is under a closed line
+  (the maintainer, 2026-12-29). When any folder is marked not found, one fixed sentence follows: "Folders not found on this PC are
+  allowed too, if they appear later.", because FILES-09 asks for all of them to be allowed.
+- **FIRSTRUN-95** The PC says of each folder a plugin reads whether it is there (`here`, with the
+  `places` of `GET /api/plugins`), over all the plugin's
+  games, not only the one asked about: a folder is there when it exists, empty or not. It leaves `here` out while it cannot say where it looks (FILES-19), which is not
   "none are missing", and to a screen that is not paired (FIRSTRUN-92), to which it would tell
-  which of the plugin's folders exist on the PC. So "none found on this PC" is never said of a folder another of the plugin's
+  which of the plugin's folders exist on the PC. So "Not found on this PC" is never said of a folder another of the plugin's
   games has, or of one that is there but holds nothing. (The lead's review of #915, 28 Dec.)
-- **FIRSTRUN-94** With the folders that are not on this PC under the closed line (FIRSTRUN-93),
-  a plugin that names eleven folders draws only the lines of the ones that are there open, so the
-  buttons are in view without scrolling in a 1366 by 680 window; the dialog still scrolls inside
-  itself when the folders that are there are many (FIRSTRUN-10). A unit test holds what is drawn
-  open. _Not built: the run in a 1366 by 680 window in `tools/ui-check-build-question.mjs`, which
-  needs a browser (the lead's, on a machine with one)._
+- **FIRSTRUN-94** A plugin that names eleven folders draws all eleven (FIRSTRUN-93), so the question can be
+  taller than a small window: the dialog scrolls inside itself (FIRSTRUN-10), and its buttons are reached by
+  scrolling, at a phone, an iPad and a 1280 by 480 window (`tools/ui-check-build-question.mjs`).
+  (changed by the maintainer's "do not hide", 2026-12-29: it kept the buttons in view by folding.)
 - **FIRSTRUN-96** Whenever the file lines are on the screen, **Build maps** sends the yes to them
   with the game's id, even where the list says the files are allowed: Remove permissions leaves
   them allowed and the PC asks again for that game only (SETTINGS-415), which the list does not

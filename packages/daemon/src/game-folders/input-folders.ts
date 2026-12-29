@@ -219,10 +219,6 @@ export function offeredFolders(location: InputLocation, pc: PcGameFolders): stri
     return (holding.length > 0 ? holding : existing).map(f => f.folder);
 }
 
-/** The location's folders that exist on this PC, whatever they hold or are judged (FIRSTRUN-95). */
-export const existingFolders = (location: InputLocation, pc: PcGameFolders): string[] =>
-    judgedFolders(location, pc).map(({ folder }) => folder);
-
 /** The folders that exist but aren't offered, and why (SETTINGS-43). */
 export function unofferedFolders(
     location: InputLocation,

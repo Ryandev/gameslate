@@ -95,8 +95,8 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
 - **GAMEDIR-07** Nothing in the folder is read, listed to the player or counted before the player
   agrees; "No game files found in the usual places" isn't said above the offer. The game's permissions page says, under "Folder found" (SETTINGS-594), "Found a folder for <game>: <folder>. Build maps
   from it?" and "GameSlate remembers this folder for <game>." (on a device that may change plugins, PAIRING-16) with the one line of the files the game's maps are built from under that folder, and no other game's or folder's (SETTINGS-620), and the buttons "Use this
-  folder" and "Not this one". The folder is named as `shown` names every path (`~/…` inside the
-  home folder, else only its last part, WINDOWS-08); the full path goes to the log only.
+  folder" and "Not this one". The PC names the folder as `shown` names every path (`~/…` inside the
+  home folder, else only its last part, WINDOWS-08), and the page draws the `~` in full (FILES-38); the full path goes to the log only.
 - **GAMEDIR-08** The answer is one POST, `/api/plugins/game-folder`, from the PC's page or a paired
   device (`who: 'paired'`, PAIRING-16; own page and allowed host, like every changing route),
   naming the game, the offer's opaque id the listing carried, and yes or no. The listing carries

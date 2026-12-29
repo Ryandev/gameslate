@@ -13,16 +13,13 @@ import { MayChange } from './PluginFiles.js';
 const sinceOf = (iso: string) =>
     new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-/** SETTINGS-71: one line a game, or why there is none. */
+/** SETTINGS-71: one line a game; its page draws it only while one is read. */
 export function ReadingNow({ reading }: { reading: PluginsResponse['reading'] }) {
     return (
         <div className="plugin-block reading-now" aria-live="polite">
             <div className="sec-kicker">
                 <span>Reading now</span>
             </div>
-            {reading.length === 0 && (
-                <p className="plugin-job-note">GameSlate isn&apos;t reading a game.</p>
-            )}
             {reading.map(r => (
                 <p key={r.gameId} className="plugin-job-note">
                     {r.known ? (

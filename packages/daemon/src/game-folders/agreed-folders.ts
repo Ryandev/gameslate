@@ -1,16 +1,19 @@
+import fs from 'node:fs';
 import {
+    ANY_SUBFOLDER,
     declaredFiles,
     fileLines,
-    type FileGrant,
+    mergedPlaces,
+    readPlaces,
     type PluginFiles,
     type PluginManifest,
     type PluginView,
+    type ReadPlace,
 } from '@gameslate/sdk';
 import { PRODUCT_NAME } from '../brand.js';
-import { judgeInputFolder, shown, type PcGameFolders } from './game-folders.js';
+import { expandHome, judgeInputFolder, shown, type PcGameFolders } from './game-folders.js';
 import { coveredBy } from './pattern-cover.js';
 import {
-    existingFolders,
     holdsInputs,
     judgeOffered,
     locationSubfolders,
@@ -210,7 +213,10 @@ function withLines(found: { id: string; folder: string }, game: Game) {
     /* one line for the folder: every pattern of the game's locations under it, each said once */
     const patterns = [...new Set(game.inputs.flatMap(input => declaredFiles(input)))];
     const grants = patterns.map(pattern => ({ folder: found.folder, pattern }));
-    return { ...found, lines: fileLines(grants) };
+    /* the folder itself is there (the game runs from it); what is inside it is not said before the
+     * player agrees (FILES-37) */
+    const places = readPlaces(grants).map(p => (p.sub === null ? { ...p, here: true } : p));
+    return { ...found, lines: fileLines(grants), places };
 }
 
 /* whether an offered manifest folder holds a file the location takes (its verdict is known) */
@@ -257,52 +263,86 @@ export function jobInputsFor(
 
 /** The file review's lines with the folders the player agreed to for the plugin's games added,
  * each with the files the plugin reads there, so an update with new patterns is seen with them
- * (GAMEDIR-15). */
+ * (GAMEDIR-15), and the same folder by folder for the pages (FILES-34). */
 export function agreedLines(
     files: PluginFiles,
     manifest: PluginManifest,
     pc: PcGameFolders,
-    toDevice: { paired: boolean; existingOf?: (game: Game) => readonly string[] },
+    toDevice: { paired: boolean; placesOf?: (game: Game) => readonly ReadPlace[] },
 ): PluginFiles {
-    const { paired, existingOf = (game: Game) => existingOfGame(game, pc) } = toDevice;
-    const grants: FileGrant[] = [];
-    for (const game of manifest.games) {
-        for (const dir of pc.running?.agreed(manifest.id, game.id) ?? []) {
-            const folder = paired ? shown(dir, pc.homePath) : lastPart(dir);
-            /* only the files the yes covered: those an update added are asked about with the offer */
-            const agreedFor = pc.running?.agreedFiles(manifest.id, game.id, dir) ?? [];
-            for (const input of game.inputs)
-                grants.push(
-                    ...declaredFiles(input)
-                        .filter(pattern => coveredBy(pattern, agreedFor))
-                        .map(pattern => ({ folder, pattern })),
-                );
-        }
+    const { paired } = toDevice;
+    const owner = { pluginId: manifest.id, paired };
+    const placesOf = toDevice.placesOf ?? ((game: Game) => placesOfGame(game, pc, owner));
+    const agreed = manifest.games.flatMap(game =>
+        agreedGrants(game, pc, owner).map(({ shown: folder, pattern }) => ({ folder, pattern })),
+    );
+    return {
+        ...files,
+        lines: agreed.length === 0 ? files.lines : [...files.lines, ...fileLines(agreed)],
+        /* without asset code nothing is read, whatever the locations say */
+        places: manifest.assets ? mergedPlaces(manifest.games.flatMap(g => [...placesOf(g)])) : [],
+    };
+}
+
+/* what an agreement to each of the game's folders covers: only the files that yes was for, since
+ * those an update added are asked about with the offer (GAMEDIR-45). `folder` is the name its
+ * permission goes by, `shown` how a screen says it. */
+function agreedGrants(game: Game, pc: PcGameFolders, owner: Owner) {
+    const { running } = pc;
+    if (!running) return [];
+    return running.agreed(owner.pluginId, game.id).flatMap(dir => {
+        const agreedFor = running.agreedFiles(owner.pluginId, game.id, dir);
+        const name = owner.paired ? shown(dir, pc.homePath) : lastPart(dir);
+        return game.inputs.flatMap(input =>
+            declaredFiles(input)
+                .filter(pattern => coveredBy(pattern, agreedFor))
+                .map(pattern => ({ folder: running.aliasOf(dir), shown: name, dir, pattern })),
+        );
+    });
+}
+
+/* whether a folder is on this PC; undefined when the PC can't look, which is not "missing" */
+function isFolder(dir: string): boolean | undefined {
+    try {
+        return fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory() ?? false;
+    } catch {
+        /* Recovered: a folder that may not be looked at is unknown, and the page then says neither */
+        return undefined;
     }
-    const withAgreed =
-        grants.length === 0 ? files : { ...files, lines: [...files.lines, ...fileLines(grants)] };
-    const here = new Set([
-        ...grants.map(g => g.folder),
-        ...manifest.games.flatMap(game => existingOf(game)),
-    ]);
-    const notHere = foldersNotHere(withAgreed.lines, here, pc);
-    /* which folders exist is told to a paired screen only, as the folders themselves are (FIRSTRUN-92) */
-    return notHere === undefined || !paired ? withAgreed : { ...withAgreed, notHere };
 }
 
-/* the folders of the lines that are not on this PC, over all the plugin's games (FIRSTRUN-95): a
- * folder is there when it exists, whatever it holds, and an agreed one is there by being agreed.
- * Undefined while the PC cannot say where it looks (FILES-19): unknown is not missing. */
-function foldersNotHere(
-    lines: PluginFiles['lines'],
-    here: ReadonlySet<string>,
-    pc: PcGameFolders,
-): string[] | undefined {
-    if (pc.buildFoldersProblem !== null) return undefined;
-    return lines.map(l => l.folder).filter(folder => !here.has(folder));
+/** What a game's maps are built from, folder by folder: the manifest's folders and those the player
+ * agreed to, each marked with the PC's look at that very folder, a named subfolder included
+ * (FILES-37). Unmarked while the PC cannot say where it looks (FILES-19), and to a screen that is
+ * not paired, which is not told which folders exist (FIRSTRUN-92). */
+export function placesOfGame(game: Game, pc: PcGameFolders, owner: Owner): ReadPlace[] {
+    const mayMark = owner.paired && pc.buildFoldersProblem === null;
+    const marked = (place: ReadPlace, dir: string): ReadPlace => {
+        if (!mayMark) return place;
+        const { sub } = place;
+        const parent = isFolder(dir);
+        const here =
+            parent !== true || sub === null || sub === ANY_SUBFOLDER
+                ? parent
+                : isFolder(pc.host.join(dir, sub));
+        return here === undefined ? place : { ...place, here };
+    };
+    const declared = readPlaces(
+        game.inputs.flatMap(input =>
+            input.folders.flatMap(folder =>
+                declaredFiles(input).map(pattern => ({ folder, pattern })),
+            ),
+        ),
+    ).map(place => marked(place, expandHome(place.folder, pc.homePath)));
+    const agreed = agreedGrants(game, pc, owner);
+    const named = new Map(agreed.map(g => [g.folder, g]));
+    const theirs = readPlaces(agreed).flatMap(place => {
+        const of = named.get(place.folder);
+        if (!of) return [];
+        /* the manifest names this folder too: one folder, by the manifest's name for it */
+        if (game.inputs.some(input => input.folders.includes(of.shown)))
+            return [marked({ ...place, folder: of.shown }, of.dir)];
+        return [marked({ ...place, shown: of.shown }, of.dir)];
+    });
+    return mergedPlaces([...declared, ...theirs]);
 }
-
-/** The folders of a game's locations that exist on this PC, looked at now (kept by the folder
- * checks where a request has them). */
-export const existingOfGame = (game: Game, pc: PcGameFolders): string[] =>
-    game.inputs.flatMap(input => existingFolders(input, pc));

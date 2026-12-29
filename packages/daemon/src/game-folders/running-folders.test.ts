@@ -869,6 +869,9 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
         r.run(path.join(home, 'Apps', 'soh', 'soh'));
         const offered = present(foundFolder(r.game, r.pc()), 'no folder found');
         expect(offered.lines).toEqual([{ folder: '~/Apps/soh', files: 'oot.o2r' }]);
+        expect(offered.places).toEqual([
+            { folder: '~/Apps/soh', sub: null, files: ['oot.o2r'], here: true },
+        ]);
         expect(r.answer({ id: offered.id, use: true })).toBeNull();
         const grants = new FileGrants(
             path.join(home, 'grants'),
@@ -897,6 +900,11 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
                 folder: '~/Apps/soh',
                 files: 'oot.z64, mm.z64; in its mods folder: every .o2r file, every .otr file',
             },
+        ]);
+        /* FILES-37: nothing is said of what is inside a folder still to be agreed to */
+        expect(offered.places.map(p => [p.sub, p.files, p.here])).toEqual([
+            [null, ['oot.z64', 'mm.z64'], true],
+            ['mods', ['*.o2r', '*.otr'], undefined],
         ]);
     });
 
@@ -1018,6 +1026,13 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
 const answer = (c: PluginControl, gameId: string, id: string, use: boolean) =>
     foundFolderPosts(c)['/api/plugins/game-folder']?.({ gameId, id, use });
 
+/* a paired screen's listing without `home`, its one field that names the home folder (FILES-38): no
+ * folder's own name holds it */
+const foldersSaid = (c: PluginControl) => {
+    const { home: _home, ...rest } = c.listing(true);
+    return JSON.stringify(rest);
+};
+
 describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
     it("GAMEDIR-12: the process view is the OS layer's, so the folder search names no OS", () => {
         const src = fs.readFileSync(path.join(import.meta.dirname, 'running-folder.ts'), 'utf8');
@@ -1099,12 +1114,12 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
         seenProgram(c, { gameId: 'g', pid: 1 }, () => {});
         const found = c.listing(true).plugins[0]?.games[0]?.found;
         expect(found?.folder).toBe('~/Apps/soh');
-        expect(JSON.stringify(c.listing(true))).not.toContain(home);
+        expect(foldersSaid(c)).not.toContain(home);
         expect(answer(c, 'g', 'wrong', true)).toBe(NOT_THE_OFFER);
         expect(answer(c, 'g', found!.id, true)).toBeNull();
         const [source] = c.listing(true).plugins[0]?.games[0]?.sources ?? [];
         expect(source?.shown).toBe('~/Apps/soh');
-        expect(JSON.stringify(c.listing(true))).not.toContain(home);
+        expect(foldersSaid(c)).not.toContain(home);
         expect(c.startJob('g', present(source, 'no source offered').folder)).toBeNull();
         await new Promise(resolve => setTimeout(resolve, 0));
         expect(started).toEqual([{ inputs: [path.join(dir, 'oot.o2r')] }]);
@@ -1153,6 +1168,20 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
         const strangerGame = listedGame(stranger);
         expect(strangerGame.found ?? null).toBeNull();
         expect(strangerGame.sources.map(s => s.shown)).toContain('soh');
+        /* FILES-38: a paired screen is told what stands behind the ~, once; a stranger never */
+        const body = JSON.stringify(fetchListing(c, true));
+        expect(fetchListing(c, true).home).toBe(home);
+        expect(body.split(home)).toHaveLength(2);
+        expect('home' in stranger).toBe(false);
+        /* FILES-37: the agreed folder is among the game's places, by the name its switch has */
+        expect(paired.places).toContainEqual({
+            folder: paired.sources.find(s => s.shown === '~/Apps/soh')?.folder,
+            shown: '~/Apps/soh',
+            sub: null,
+            files: ['oot.o2r'],
+            here: true,
+        });
+        expect(strangerGame.places?.filter(p => 'here' in p)).toEqual([]);
         expect(JSON.stringify(stranger)).not.toContain('Apps');
         expect(JSON.stringify(stranger)).not.toContain(home);
         /* a listing asked for with no word on who asks is the stranger's */

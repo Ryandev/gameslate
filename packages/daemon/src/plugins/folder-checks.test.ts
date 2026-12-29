@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
-import { FolderChecks } from '../game-folders/folder-checks.js';
+import { FolderChecks, type FolderChecksAt } from '../game-folders/folder-checks.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { RunningFolders } from '../game-folders/running-folders.js';
 import { grantsFor, loaded } from '../testing/plugin-control.js';
@@ -33,6 +33,10 @@ afterEach(() => {
     vi.restoreAllMocks();
     fs.rmSync(home, { recursive: true, force: true });
 });
+
+/* the folders a list of places says are on the PC */
+const foundIn = (places: ReturnType<FolderChecksAt['places']>) =>
+    places.filter(p => p.here === true).map(p => p.folder);
 
 /* every look at the disk the folder rule makes: the host's and the checks' own */
 function diskLooks(under?: string) {
@@ -254,8 +258,8 @@ describe('SETTINGS-655: a look that takes long is kept from when it ended, and m
         const everything = full();
         vi.restoreAllMocks();
         const looks = diskLooks();
-        const existing = new FolderChecks(() => now).at(pc).existing(game, owner);
-        expect(existing).toEqual(['~/Games/g']);
+        const places = new FolderChecks(() => now).at(pc).places(game, owner);
+        expect(foundIn(places)).toEqual(['~/Games/g']);
         expect(looks()).toBeLessThan(everything);
     });
 });
@@ -390,10 +394,10 @@ describe('SETTINGS-679: what is kept is never older than the lifetime in any par
         checks.at(pc).of(game, owner);
         const looks = diskLooks();
         now = 1900;
-        expect(checks.at(pc).existing(game, owner)).toEqual(['~/Games/g']);
+        expect(foundIn(checks.at(pc).places(game, owner))).toEqual(['~/Games/g']);
         expect(looks()).toBe(0);
         now = 2100;
-        expect(checks.at(pc).existing(game, owner)).toEqual(['~/Games/g']);
+        expect(foundIn(checks.at(pc).places(game, owner))).toEqual(['~/Games/g']);
         expect(looks()).toBeGreaterThan(0);
     });
 

@@ -17,6 +17,8 @@ export function pluginsListing(
     const loaded = control.loadedPlugins();
     return {
         plugins: control.list(pc, paired, checks),
+        /* what each `~` stands for, to draw a folder in full: a paired screen's only (FILES-38) */
+        ...(paired ? { home: pc.homePath } : {}),
         foldersError: pc.buildFoldersProblem,
         job: control.currentJob(),
         known: opts.install?.installer.knownList() ?? [],
@@ -26,7 +28,7 @@ export function pluginsListing(
             version: m.version,
             files: agreedLines(opts.fileGrants.view(m), m, pc, {
                 paired,
-                existingOf: game => checks.existing(game, { pluginId: m.id, paired }),
+                placesOf: game => checks.places(game, { pluginId: m.id, paired }),
             }),
         })),
         refused: loaded.refused,

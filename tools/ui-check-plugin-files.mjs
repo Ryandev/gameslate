@@ -1,7 +1,7 @@
 /*
  * FILES-06, 08 in the running app (yarn ui:demo; tools/ui-check-demo.mjs): the plugin with asset code
- * for the demo's game lists the files it reads in the game's Exact details, on its permissions page
- * (SETTINGS-592), the folder in its own element. The demo's PC has accepted none (FILES-13), so the
+ * for the demo's game lists every folder it reads on the game's permissions page (SETTINGS-850), in full,
+ * each folder in its own element, on a phone, an iPad and at 1280 wide. The demo's PC has accepted none (FILES-13), so the
  * build button on the game's page reads "Review files" (SETTINGS-377): it shows the lines, Cancel
  * sends no yes and starts no build. (Until #895 this was the plugin's page, with a "Build maps"
  * switch whose Allow turned map building on: the plugin's page changes no permission now,
@@ -53,16 +53,68 @@ async function offerAFolder(ctx, pluginId, gameId, folder) {
     };
 }
 
+/* the folders some places name, in full (FILES-35, 38); a set said once (FILES-36) is its parent's
+ * bullet, which no demo game has */
+const foldersOf = (places, home) =>
+    places.map(p => {
+        const at = p.shown ?? p.folder;
+        const whole = at.startsWith('~/') && home ? home + at.slice(1) : at;
+        return p.sub === null || p.sub === '*' ? whole : `${whole}/${p.sub}`;
+    });
+
+const SIZES = [
+    { name: 'a phone', width: 390, height: 844 },
+    { name: 'an iPad', width: 820, height: 1180 },
+    { name: '1280 wide', width: 1280, height: 800 },
+];
+
+/* FILES-34 to 38, SETTINGS-850 in the built page: every folder is drawn in full, nothing runs off the
+ * card, and a switch is a finger's size */
+async function checkFilesSection(page, { fail, places, home }) {
+    const section = page.locator('.files-section');
+    await section.locator('li').first().waitFor({ timeout: 5000 });
+    const shown = await section.locator('.file-group-path').allTextContents();
+    const missing = foldersOf(places, home).filter(f => !shown.includes(f));
+    fail(missing.length === 0, `the game's permissions leave out ${JSON.stringify(missing)}`);
+    fail(!shown.some(f => /[~*]/.test(f)), `a folder isn't in full: ${JSON.stringify(shown)}`);
+    fail(
+        (await section.locator('details').count()) === 0,
+        'something the plugin reads is folded away',
+    );
+    for (const size of SIZES) {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        const bad = await section.evaluate(el => {
+            const wide = [...el.querySelectorAll('.file-group')].flatMap(card => {
+                const { left, right } = card.getBoundingClientRect();
+                const off = [card, ...card.querySelectorAll('*')].filter(x => {
+                    const r = x.getBoundingClientRect();
+                    return r.right > right + 1 || r.left < left - 1;
+                });
+                const past = right > document.documentElement.clientWidth + 1 ? ['card'] : [];
+                return [...past, ...off.map(x => x.className || x.tagName)];
+            });
+            const small = [...el.querySelectorAll('[role="switch"]')]
+                .map(b => b.getBoundingClientRect())
+                .filter(r => r.height < 43.5 || r.width < 43.5)
+                .map(r => `switch ${r.width}x${r.height}`);
+            return [...wide, ...small];
+        });
+        fail(bad.length === 0, `on ${size.name} the files don't fit: ${bad.join(', ')}`);
+    }
+    await page.setViewportSize({ width: SIZES[0].width, height: SIZES[0].height });
+}
+
 /* FILES-09: with nothing accepted the build button reads "Review files"; it shows the lines and
  * Cancel sends no yes and starts no build */
-async function checkReview(card, { page, fail, folders, pluginId }) {
+async function checkReview(card, { page, fail, places, home, pluginId }) {
     const review = card.getByRole('button', { name: 'Review files' });
     fail((await review.count()) === 1, 'the game\'s build button doesn\'t read "Review files"');
     if ((await review.count()) !== 1) return;
     await review.click();
     const ask = card.getByRole('group', { name: 'Files this plugin reads' });
-    const shown = await ask.locator('.plugin-files-folder').allTextContents();
-    fail(shown.join('\n') === folders.join('\n'), `Review files showed ${JSON.stringify(shown)}`);
+    const shown = await ask.locator('.file-group-path').allTextContents();
+    const missing = foldersOf(places, home).filter(f => !shown.includes(f));
+    fail(missing.length === 0, `Review files leaves out ${JSON.stringify(missing)}`);
     fail(
         (await ask.getByRole('button', { name: 'Allow and build' }).count()) === 1,
         'Review files offers no "Allow and build"',
@@ -87,21 +139,12 @@ export async function checkPluginFiles(browser, { game, port, expect }) {
         const fail = (ok, what) => expect(game, ok, `plugin files: ${what}`);
         fail(!plugin.files.accepted, 'the demo PC starts with its files already accepted');
         const offered = await offerAFolder(ctx, plugin.id, game, plugin.files.lines[0]?.folder);
-        /* the game's permissions page, where what the plugin reads is listed (SETTINGS-592) */
+        /* the game's permissions page, where what the plugin reads is listed (SETTINGS-850) */
         await openSettingsPage(page, 'permissions');
         await page.evaluate(h => (window.location.hash = h), `#settings/permissions/${game}`);
-        const details = page.locator('.exact-details');
-        await details.waitFor({ timeout: 5000 });
-        /* the file list's own lines (`.plugin-files`), not the folders the game's maps are built from,
-         * which share the folder's class; read once the first line is there, not before the list loads */
-        const listed = details.locator('.plugin-files li .plugin-files-folder');
-        await listed.first().waitFor({ timeout: 5000 });
-        const folders = await listed.allTextContents();
-        /* FILES-06 */
-        fail(
-            plugin.files.lines.every(l => folders.includes(l.folder)),
-            `the game's Exact details list folders ${JSON.stringify(folders)}`,
-        );
+        const { home, plugins } = await pluginsList(page);
+        const places = plugins.find(p => p.id === plugin.id).games.find(g => g.id === game).places;
+        await checkFilesSection(page, { fail, places, home });
         /* the game's page, where the build is (SETTINGS-376, 377) */
         await page.evaluate(h => (window.location.hash = h), `#settings/games/${game}`);
         const card = page.locator('.game-page');
@@ -110,7 +153,8 @@ export async function checkPluginFiles(browser, { game, port, expect }) {
         await checkReview(card, {
             page,
             fail,
-            folders: plugin.files.lines.map(l => l.folder),
+            places: plugin.files.places,
+            home,
             pluginId: plugin.id,
         });
         await offered();

@@ -30,6 +30,7 @@ function listFor(told: Told, declined: boolean, offer: Offer) {
                   id: offer.id,
                   folder: offer.folder,
                   lines: [{ folder: offer.folder, files: 'the .o2r file' }],
+                  places: [{ folder: offer.folder, sub: null, files: ['*.o2r'], here: true }],
               },
         build: {
             folder: told.folder ? '@a1b2' : null,

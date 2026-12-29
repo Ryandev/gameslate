@@ -1,11 +1,6 @@
 import { monotonicMs } from '@gameslate/sources';
-import type { PluginManifest } from '@gameslate/sdk';
-import {
-    existingOfGame,
-    gameFolderChoices,
-    inputLocationFor,
-    type Owner,
-} from './agreed-folders.js';
+import type { PluginManifest, ReadPlace } from '@gameslate/sdk';
+import { gameFolderChoices, inputLocationFor, placesOfGame, type Owner } from './agreed-folders.js';
 import type { PcGameFolders } from './game-folders.js';
 import { readableInputs } from './input-folders.js';
 
@@ -33,8 +28,8 @@ export interface FolderChecked {
     /** the offered folders a build could read all the maps from, as the disk holds them, in the
      * order they are offered; the ones the player blocked are not taken out here */
     buildable: string[];
-    /** the folders of the game's locations that exist, whatever they hold (FIRSTRUN-95) */
-    existing: string[];
+    /** every folder the game's maps are built from, and whether each is there (FIRSTRUN-95) */
+    places: ReadPlace[];
 }
 
 /** One look at a game's folders. A folder the player agreed to is named by an id the manifest
@@ -48,21 +43,21 @@ export function lookAtFolders(game: Game, pc: PcGameFolders, owner: Owner): Fold
         const readable = readableInputs(s.folder, location, pc);
         return typeof readable !== 'string' && readable.inputs.length > 0 ? [s.folder] : [];
     });
-    return { choices, buildable, existing: existingOfGame(game, pc) };
+    return { choices, buildable, places: placesOfGame(game, pc, owner) };
 }
 
 /** What the folder checks of one request ask: kept or looked at. */
 export interface FolderChecksAt {
     of(game: Game, owner: Owner): FolderChecked;
-    /** the folders of the game's locations that exist, for a game that is not looked at in full
-     * (a hidden plugin's, one with no map builder): three directory reads, not the whole look */
-    existing(game: Game, owner: Owner): string[];
+    /** the game's folders and whether each is there, for a game that is not looked at in full
+     * (a hidden plugin's, one with no map builder): a look per folder, not the whole look */
+    places(game: Game, owner: Owner): ReadPlace[];
 }
 
 /** Looks every time: for a caller whose answer must be what the disk holds now (a build's start). */
 export const lookEveryTime = (pc: PcGameFolders): FolderChecksAt => ({
     of: (game, owner) => lookAtFolders(game, pc, owner),
-    existing: game => existingOfGame(game, pc),
+    places: (game, owner) => placesOfGame(game, pc, owner),
 });
 
 /* The PC's folders with where a link leads kept for as long as they are: the list names a folder
@@ -174,12 +169,12 @@ export class FolderChecks {
                 thisRequest.set(key, value);
                 return value;
             },
-            existing: (game, owner) => {
+            places: (game, owner) => {
                 const key = keyOf(game, owner);
                 const held = this.kept.get(key);
                 const seen =
                     thisRequest.get(key) ?? (this.usable(held, stamp) ? held.value : undefined);
-                return seen ? seen.existing : existingOfGame(game, pc);
+                return seen ? seen.places : placesOfGame(game, pc, owner);
             },
         };
     }

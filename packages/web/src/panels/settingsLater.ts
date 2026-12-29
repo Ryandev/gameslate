@@ -1,4 +1,5 @@
 import type { PairingView } from '@gameslate/sdk';
+import { placesOf } from './readGroups.js';
 import { mayChangeOf } from '../hooks/usePairing.js';
 import { usePermissionPlace } from '../hooks/usePermissionPlace.js';
 import { usePermissions } from '../hooks/usePermissions.js';
@@ -36,7 +37,8 @@ export function filesAgainOf(plugins: SettingsPageProps['plugins'], pluginId: st
     const files = plugins.data?.plugins.find(p => p.id === pluginId)?.files;
     if (!files) return null;
     return {
-        lines: files.lines,
+        places: placesOf(files),
+        home: plugins.data?.home,
         grants: files.grants,
         problem: files.problem,
         agree: (grants: Parameters<typeof plugins.acceptFiles>[1], gameId: string) =>

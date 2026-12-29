@@ -7,12 +7,11 @@ import { BUILD_LEAVES, BuildQuestion } from './BuildQuestion.js';
 import { MapsOwnButton } from './MapsOwnButton.js';
 import { MapQuestionNote } from './MapQuestionNote.js';
 import { AskAgain } from './AskAgain.js';
-import { MayChange } from './PluginFiles.js';
+import { MayChange, NOT_FOUND_ALLOWED } from './PluginFiles.js';
 import {
     ANSWER_ELSEWHERE,
     BUILD_MEANWHILE,
     FILES_NOT_FOUND,
-    foundFirst,
     questionFor,
     type BuildQuestionFacts,
 } from './buildQuestionRules.js';
@@ -73,6 +72,7 @@ const FOUND = {
     id: 'offer-1',
     folder: '~/Apps/soh',
     lines: [{ folder: '~/Apps/soh', files: 'the .o2r file' }],
+    places: [{ folder: '~/Apps/soh', sub: null, files: ['*.o2r'], here: true }],
 };
 const foundFacts = (found = FOUND, files = questionPlugin().files) => {
     const plugin = questionPlugin({
@@ -96,16 +96,17 @@ const foundFacts = (found = FOUND, files = questionPlugin().files) => {
 };
 
 describe("the running game's own folder (FIRSTRUN-90, 91, 93)", () => {
-    it('FIRSTRUN-90: names the folder as text in an element of its own, with the line of the files its yes allows', () => {
+    it('FIRSTRUN-90: names the folder as text in an element of its own, with the files its yes allows', () => {
         const odd = {
             ...FOUND,
             folder: '<b>Apps</b>',
-            lines: [{ folder: '<b>Apps</b>', files: 'x' }],
+            places: [{ folder: '<b>Apps</b>', sub: null, files: ['x'], here: true }],
         };
         start(<BuildQuestion facts={foundFacts(odd)} api={api()} />);
         const named = [...document.body.querySelectorAll('.connect-line .plugin-files-folder')];
         expect(named.map(e => e.textContent)).toEqual(['<b>Apps</b>']);
-        expect(document.body.querySelector('.plugin-files b')).toBeNull();
+        expect(document.body.querySelector('.file-groups')?.textContent).toContain('<b>Apps</b>');
+        expect(document.body.querySelector('b')).toBeNull();
         /* GAMEDIR-31's words: the folder may come from the plugin's data variable, not from where the
          * game runs, so it is never said to be running from it (FIRSTRUN-90) */
         expect(document.body.textContent).toContain('Found a folder for');
@@ -157,66 +158,72 @@ describe("the running game's own folder (FIRSTRUN-90, 91, 93)", () => {
         expect(a.startJob).not.toHaveBeenCalled();
     });
 
-    it('FIRSTRUN-93: the lines of folders not on this PC sit under one closed line that opens to them, none dropped', () => {
-        const lines = [
-            { folder: '~/Games/mm', files: 'the .o2r file' },
-            { folder: '~/Downloads', files: 'every .zip file' },
-        ];
+    const shownRows = () =>
+        [...document.body.querySelectorAll('.file-group li')].map(e => e.textContent);
+    const at = (folder: string, here?: boolean) => ({
+        folder,
+        sub: null,
+        files: ['*.o2r'],
+        ...(here === undefined ? {} : { here }),
+    });
+
+    it('FIRSTRUN-93: everything the yes covers is written out, the running game’s folder first, each marked, and it says the missing are allowed too', () => {
+        const places = [at('~/Downloads', false), at('~/Games/mm', true)];
         start(
             <BuildQuestion
-                facts={foundFacts(FOUND, {
-                    ...questionPlugin().files,
-                    lines,
-                    notHere: ['~/Games/mm', '~/Downloads'],
-                })}
+                facts={foundFacts(FOUND, { ...questionPlugin().files, places })}
                 api={api()}
             />,
         );
-        const more = document.body.querySelector('details');
-        expect(more?.open).toBe(false);
-        expect(more?.querySelector('summary')?.textContent).toBe(
-            '2 more folders it looks in, none found on this PC; allowed too if they appear later',
-        );
-        const all = [...document.body.querySelectorAll('.plugin-files-folder')].map(
-            e => e.textContent,
-        );
-        expect(all).toEqual(['~/Apps/soh', '~/Apps/soh', '~/Games/mm', '~/Downloads']);
-        const inside = [...(more?.querySelectorAll('.plugin-files-folder') ?? [])];
-        expect(inside.map(e => e.textContent)).toEqual(['~/Games/mm', '~/Downloads']);
+        expect(shownRows()).toEqual([
+            '~/Apps/soh Found on this PC',
+            '~/Games/mm Found on this PC',
+            '~/DownloadsNot found on this PC',
+        ]);
+        expect(document.body.querySelector('details')).toBeNull();
+        expect(document.body.textContent).toContain(NOT_FOUND_ALLOWED);
         expect(button('Build maps')).toBeDefined();
     });
 
-    it('FIRSTRUN-94: a plugin that names eleven folders, one of them here, draws one line open, the ten under the closed line', () => {
+    it('FIRSTRUN-94: a plugin that names eleven folders draws all eleven, the one that is here on top', () => {
         const names = Array.from({ length: 11 }, (_, i) => `~/Games/place-${i}`);
-        const lines = names.map(folder => ({ folder, files: 'the .o2r file' }));
-        const [here] = names;
-        const plugin = questionPlugin({
-            files: { ...questionPlugin().files, lines, notHere: names.slice(1) },
+        const places = names.map((folder, i) => at(folder, i === 10));
+        const facts = askOf({
+            files: { ...questionPlugin().files, places },
             games: [
-                questionGame({ sources: [{ label: 'x', folder: here ?? '', blocked: false }] }),
+                questionGame({
+                    build: {
+                        folder: names[10] ?? '',
+                        missing: false,
+                        declined: false,
+                        ended: null,
+                    },
+                }),
             ],
         });
-        const f = questionFor({
-            data: questionData(plugin),
-            gameId: 'oot',
-            reading: true,
-            consent: null,
-        });
-        if (f?.kind !== 'ask') throw new Error('not asked');
-        start(<BuildQuestion facts={f} api={api()} />);
-        const open = [...document.body.querySelectorAll('.plugin-files-folder')].filter(
-            e => e.closest('details') === null,
-        );
-        expect(open.map(e => e.textContent)).toEqual([here]);
-        expect(document.body.querySelector('summary')?.textContent).toBe(
-            '10 more folders it looks in, none found on this PC; allowed too if they appear later',
-        );
-        expect(button('Build maps')).toBeDefined();
+        start(<BuildQuestion facts={facts} api={api()} />);
+        expect(shownRows()).toHaveLength(11);
+        expect(shownRows()[0]).toBe('~/Games/place-10 Found on this PC');
+        for (const name of names) expect(shownRows().join('\n')).toContain(name);
     });
 
-    it('FIRSTRUN-93: no closed line where every folder is on this PC', () => {
-        start(<BuildQuestion facts={askOf()} api={api()} />);
-        expect(document.body.querySelector('details')).toBeNull();
+    it('FIRSTRUN-93: says nothing of missing folders where every folder is on this PC, or the PC does not say', () => {
+        for (const here of [true, undefined]) {
+            const files = { ...questionPlugin().files, places: [at('~/Games/oot', here)] };
+            const r = start(<BuildQuestion facts={askOf({ files })} api={api()} />);
+            expect(document.body.textContent).not.toContain(NOT_FOUND_ALLOWED);
+            expect(document.body.textContent).not.toContain('Not found');
+            r.unmount();
+        }
+    });
+
+    it('FILES-38: draws the folders in full where the PC named its home folder', () => {
+        const facts = { ...foundFacts(), home: '/home/user' };
+        start(<BuildQuestion facts={facts} api={api()} />);
+        expect(document.body.textContent).toContain(
+            'Found a folder for Ocarina of Time: /home/user/Apps/soh',
+        );
+        expect(document.body.textContent).not.toContain('~');
     });
 
     it('FIRSTRUN-90: the Map’s own button asks with the folder’s line too, before it agrees to anything', () => {
@@ -237,7 +244,7 @@ describe('the question', () => {
             'Build the maps for <b>Odd</b> Game?',
         );
         expect(document.body.querySelector('h2 b')).toBeNull();
-        expect(document.body.textContent).toContain('the .o2r file');
+        expect(document.body.textContent).toContain('Reads .o2r files from:');
         expect(document.body.textContent).toContain(BUILD_MEANWHILE);
         expect(button('Build maps')).toBeDefined();
         expect(button('Not now')).toBeDefined();
@@ -253,35 +260,22 @@ describe('the question', () => {
     });
 
     it('FIRSTRUN-26: the folder the game was found in is on top of the list', () => {
-        const lines = [
-            { folder: '~/Downloads', files: 'the .o2r file' },
-            { folder: '~/Games/oot', files: 'the .o2r file' },
-        ];
+        const places = ['~/Downloads', '~/Games/oot'].map(folder => ({
+            folder,
+            sub: null,
+            files: ['*.o2r'],
+            here: true,
+        }));
         start(
             <BuildQuestion
-                facts={askOf({ files: { ...questionPlugin().files, lines } })}
+                facts={askOf({ files: { ...questionPlugin().files, places } })}
                 api={api()}
             />,
         );
-        const folders = [...document.body.querySelectorAll('.plugin-files-folder')].map(
+        const folders = [...document.body.querySelectorAll('.file-group-path')].map(
             e => e.textContent,
         );
         expect(folders).toEqual(['~/Games/oot', '~/Downloads']);
-    });
-
-    it('FIRSTRUN-26: a subfolder of a listed folder, and a trailing slash on either, still put that line on top', () => {
-        const lines = [
-            { folder: '~/Downloads/', files: 'a' },
-            { folder: '~/Games/oot/', files: 'b' },
-            { folder: '~/Games', files: 'c' },
-        ];
-        expect(foundFirst(lines, '~/Games/oot/roms/').map(l => l.folder)).toEqual([
-            '~/Games/oot/',
-            '~/Games',
-            '~/Downloads/',
-        ]);
-        expect(foundFirst(lines, '~/Downloads')[0]?.folder).toBe('~/Downloads/');
-        expect(foundFirst(lines, '~/Gamesx')).toEqual(lines);
     });
 
     it('FIRSTRUN-14: what a yes leaves behind is said plainly: the files stay allowed, map building stays on, and any of the plugin’s games with none may build by itself', () => {

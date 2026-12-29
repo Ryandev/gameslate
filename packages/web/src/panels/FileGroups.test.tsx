@@ -1,0 +1,94 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { ReadPlace } from '@gameslate/sdk';
+import { render } from '../testing/render.js';
+import { FileGroups, type FolderSwitch } from './FileGroups.js';
+
+/* The one drawing of what a plugin reads (FILES-34 to 38, SETTINGS-850, 851). */
+
+const HOME = '/home/user';
+const PLACES: ReadPlace[] = [
+    { folder: '~/Games/X', sub: null, files: ['*.o2r', 'pack.zip'], here: true },
+    { folder: '~/Games/X', sub: 'mods', files: ['*.o2r'], here: false },
+    { folder: '~/Downloads', sub: '*', files: ['*.o2r'] },
+];
+const sw = (over: Partial<FolderSwitch> = {}): FolderSwitch => ({
+    folder: '~/Games/X',
+    on: true,
+    usable: true,
+    saving: false,
+    shared: undefined,
+    onPress: vi.fn(),
+    ...over,
+});
+const draw = (over: Partial<Parameters<typeof FileGroups>[0]> = {}) =>
+    render(<FileGroups places={PLACES} home={HOME} {...over} />);
+const rows = (r: ReturnType<typeof draw>) =>
+    [...r.container.querySelectorAll('li')].map(li => li.textContent);
+const switches = (r: ReturnType<typeof draw>) => [
+    ...r.container.querySelectorAll<HTMLButtonElement>('[role="switch"]'),
+];
+
+describe('FileGroups', () => {
+    it('FILES-34, 35, 37, 38: says each kind, then every folder in full with what the PC found', () => {
+        const r = draw();
+        expect(
+            [...r.container.querySelectorAll('.file-group-head')].map(e => e.textContent),
+        ).toEqual(['Reads .o2r files from:', 'Reads pack.zip from:']);
+        expect(rows(r)).toEqual([
+            '/home/user/Games/X Found on this PC',
+            'Each folder inside /home/user/Downloads',
+            '/home/user/Games/X/modsNot found on this PC',
+            '/home/user/Games/X Found on this PC',
+        ]);
+        expect(r.text()).not.toMatch(/[~*]/);
+        /* nothing is folded, and no press is needed to see it */
+        expect(r.container.querySelector('details, summary, button')).toBeNull();
+    });
+
+    it('FILES-36, 37: a place said once says none of its folders was found', () => {
+        const disc = (root: string, here: boolean): ReadPlace[] => [
+            { folder: `${root}/map`, sub: null, files: ['*.msb'], here },
+            { folder: `${root}/chr`, sub: null, files: ['*.chrbnd'], here },
+        ];
+        const r = draw({ places: [...disc('~/A', true), ...disc('~/B', false)] });
+        expect(r.text()).toContain(
+            'Reads the same folders and files as in /home/user/A, from:/home/user/BNone of these found on this PC',
+        );
+    });
+
+    it('draws a manifest’s text as text', () => {
+        const r = draw({ places: [{ folder: '~/<b>x</b>', sub: null, files: ['<i>y</i>'] }] });
+        expect(r.text()).toContain('<b>x</b>');
+        expect(r.text()).toContain('<i>y</i>');
+        expect(r.container.querySelector('b, i')).toBeNull();
+    });
+
+    it('SETTINGS-851: one folder’s bullets show one switch: the same state, and any of them presses it', () => {
+        const onPress = vi.fn();
+        const r = draw({ switches: [sw({ onPress })] });
+        const all = switches(r);
+        /* the folder under two headings and its mods; Downloads has no permission to show */
+        expect(all).toHaveLength(3);
+        expect(all.map(b => b.getAttribute('aria-checked'))).toEqual(['true', 'true', 'true']);
+        for (const b of all) r.click(b);
+        expect(onPress).toHaveBeenCalledTimes(3);
+        const off = switches(draw({ switches: [sw({ on: false })] }));
+        expect(off.map(b => b.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false']);
+        expect(all[0]?.getAttribute('aria-label')).toBe('/home/user/Games/X');
+    });
+
+    it('SETTINGS-851: all wait while it is saved, and say so; one that may not be changed is not pressable', () => {
+        const saving = draw({ switches: [sw({ saving: true, shared: 'Also used by Y' })] });
+        expect(switches(saving).map(b => b.disabled)).toEqual([true, true, true]);
+        expect(saving.text().match(/Saving…/g)).toHaveLength(3);
+        expect(switches(draw({ switches: [sw({ usable: false })] })).every(b => b.disabled)).toBe(
+            true,
+        );
+    });
+
+    it('SETTINGS-850: says which other games use the folder, on its own bullet', () => {
+        const r = draw({ switches: [sw({ shared: 'Also used by Doom II' })] });
+        expect(rows(r)[0]).toBe('/home/user/Games/X Found on this PCAlso used by Doom II');
+        expect(rows(r).find(t => t?.includes('Downloads'))).not.toContain('Also used by');
+    });
+});

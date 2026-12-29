@@ -1,0 +1,86 @@
+/* what a plugin reads: the kinds of file, then their folders (FILES-34 to 38) */
+.file-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.file-group {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    font-size: 15px;
+    color: var(--ink);
+    text-align: left;
+}
+.file-group-head {
+    margin: 0;
+    padding: 14px 16px 4px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+.file-group ul {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 6px;
+}
+.file-group li {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px 8px 34px;
+    overflow-wrap: anywhere;
+}
+.file-group li::before {
+    content: '•';
+    position: absolute;
+    left: 18px;
+    top: 8px;
+}
+.file-group-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.file-group li .file-group-path {
+    font-weight: 600;
+}
+.file-group-here {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: #7fd6a0;
+    font-size: 14px;
+    font-weight: 600;
+}
+.file-group-gone,
+.file-group-also {
+    color: var(--muted);
+    font-size: 14px;
+}
+/* a folder that isn't there is dimmer, and still readable: it is allowed all the same */
+.file-group li.is-missing {
+    color: var(--muted);
+}
+.file-group li.is-missing .file-group-path {
+    font-weight: 400;
+}
+.file-group-switch {
+    flex: none;
+    min-width: 56px;
+    min-height: 44px;
+    border: 0;
+    background: none;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+.file-group-switch:disabled {
+    cursor: default;
+}
+.file-group-switch:disabled .switch {
+    opacity: 0.62;
+}
