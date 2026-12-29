@@ -6458,6 +6458,10 @@ button.guide-need {
     flex-direction: column;
     gap: 6px;
 }
+/* the Show / Hide button is a touch target: 44 px high, as the buttons beside it on a phone (ITEMS-90) */
+.collect-group.is-unseen .sec-kicker .tool-btn {
+    min-height: 44px;
+}
 /* the rows the Show button controls (ITEMS-90): no box of its own, so they sit as they did in the group */
 .collect-unseen-rows {
     display: contents;

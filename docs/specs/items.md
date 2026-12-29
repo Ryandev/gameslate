@@ -363,7 +363,7 @@
   With 8 rows or fewer the rows are drawn as before, and a block that falls to 8 (a row revealed) and
   grows to 9 again is closed again. The button's name says what it opens ("Show 9 rows not found
   yet"), it says whether it is open (`aria-expanded`) and names the rows it controls
-  (`aria-controls`). The count is the one the heading already shows
+  (`aria-controls`), and it is at least 44 px high. The count is the one the heading already shows
   at this level, so it names nothing more. _(#568 item 3: 34 Pieces of Heart and 68 Gold Skulltulas
   were the same row over and over)_
 - **ITEMS-91** An item guide or Ref entry may carry `pins`, the list a mission's row takes
