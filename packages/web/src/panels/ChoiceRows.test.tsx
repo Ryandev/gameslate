@@ -23,12 +23,13 @@ function Group(props: { start?: 'a' | 'b' | 'c' }) {
 }
 
 const checked = (root: HTMLElement) => root.querySelector<HTMLInputElement>('input:checked')?.value;
-const press = (root: HTMLElement, key: string, mods: KeyboardEventInit = {}) =>
+const press = (root: HTMLElement, key: string, mods: KeyboardEventInit = {}) => {
+    const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...mods });
     act(() => {
-        root.querySelector('input:checked')?.dispatchEvent(
-            new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...mods }),
-        );
+        void root.querySelector('input:checked')?.dispatchEvent(ev);
     });
+    return ev;
+};
 
 describe('ChoiceRows', () => {
     it('SETTINGS-356: a named group of real radio buttons, each described by its line', () => {
@@ -74,17 +75,23 @@ describe('ChoiceRows', () => {
         }
     });
 
-    it('SETTINGS-356: the arrow keys move the choice, wrapping at the ends, and the focus follows', () => {
+    it('SETTINGS-356: the arrow keys move the choice and the focus follows; Left and Right wrap, Up and Down stop at the ends and leave it to the page', () => {
         const r = render(<Group />);
         press(r.container, 'ArrowDown');
         expect(checked(r.container)).toBe('b');
         press(r.container, 'ArrowRight');
         expect(checked(r.container)).toBe('c');
-        press(r.container, 'ArrowDown');
-        expect(checked(r.container)).toBe('a');
-        press(r.container, 'ArrowUp');
+        const past = press(r.container, 'ArrowDown');
         expect(checked(r.container)).toBe('c');
+        expect(past.defaultPrevented).toBe(false);
+        press(r.container, 'ArrowRight');
+        expect(checked(r.container)).toBe('a');
+        const before = press(r.container, 'ArrowUp');
+        expect(checked(r.container)).toBe('a');
+        expect(before.defaultPrevented).toBe(false);
         press(r.container, 'ArrowLeft');
+        expect(checked(r.container)).toBe('c');
+        press(r.container, 'ArrowUp');
         expect(checked(r.container)).toBe('b');
         press(r.container, 'Enter');
         expect(checked(r.container)).toBe('b');

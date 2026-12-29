@@ -1,0 +1,128 @@
+import { useEffect, type RefObject } from 'react';
+import { openModal } from './dialogs.js';
+
+/*
+ * The arrow keys move the focus between a page's controls (STEAMENTRY-03): the controller's moves
+ * arrive here as the same key presses (`usePad.ts`), so a keyboard and a pad share this one path.
+ * The controls are those of the open question, if one is open, else of the page.
+ */
+
+const FOCUSABLE =
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+type Dir = 'up' | 'down' | 'left' | 'right';
+const ARROWS = new Map<string, Dir>([
+    ['ArrowUp', 'up'],
+    ['ArrowDown', 'down'],
+    ['ArrowLeft', 'left'],
+    ['ArrowRight', 'right'],
+]);
+
+/** The key presses a controller made (a keyboard's are not in it): only these may leave a text field. */
+export const padKeys = new WeakSet<Event>();
+
+/** A control the player types in: text, a number, a search, a note. */
+export function isTextEntry(el: Element | null): boolean {
+    if (el instanceof HTMLTextAreaElement) return true;
+    if (!(el instanceof HTMLElement)) return false;
+    if (el.isContentEditable) return true;
+    return (
+        el instanceof HTMLInputElement &&
+        !['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'image', 'range'].includes(
+            el.type,
+        )
+    );
+}
+
+/* a control that uses the arrow keys itself: text (a line of it keeps only Left and Right, so Up and
+ * Down move on), a list, a slider. A choice among radios (ChoiceRows) says itself when it keeps a key. */
+function usesArrows(el: Element | null, dir: Dir): boolean {
+    if (!(el instanceof HTMLElement)) return false;
+    if (el instanceof HTMLSelectElement) return true;
+    if (el instanceof HTMLInputElement && el.type === 'radio') return false;
+    if (el instanceof HTMLInputElement && el.type === 'range') return true;
+    if (isTextEntry(el)) {
+        const oneLine = el instanceof HTMLInputElement;
+        return !(oneLine && (dir === 'up' || dir === 'down'));
+    }
+    return ['slider', 'listbox', 'menu', 'tab'].includes(el.getAttribute('role') ?? '');
+}
+
+/* a control the player can't see can't take the focus: hidden, inert, in a closed details, under
+ * aria-hidden, or (where there is layout) with no box */
+const shut = (el: HTMLElement): boolean => {
+    if (el.closest('[hidden], [inert], [aria-hidden="true"]') !== null) return true;
+    const closed = el.closest('details:not([open])');
+    return closed !== null && !(el.tagName === 'SUMMARY' && el.parentElement === closed);
+};
+
+/** The controls the focus may move between: the open question's, else the page's. */
+export function controlsOf(page: Element | null): HTMLElement[] {
+    const scope = openModal(page) ?? page;
+    const all = [...(scope?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter(
+        el => !shut(el),
+    );
+    const laidOut = all.some(el => el.getClientRects().length > 0);
+    return laidOut ? all.filter(el => el.getClientRects().length > 0) : all;
+}
+
+const centreOf = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+};
+
+/* how far `to` lies in the direction (along), and how far off to the side (across) */
+function offsets(from: HTMLElement, to: HTMLElement, dir: Dir): { along: number; across: number } {
+    const a = centreOf(from);
+    const b = centreOf(to);
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    if (dir === 'down') return { along: dy, across: Math.abs(dx) };
+    if (dir === 'up') return { along: -dy, across: Math.abs(dx) };
+    return { along: dir === 'right' ? dx : -dx, across: Math.abs(dy) };
+}
+
+/** The control the focus moves to from `from`, in a direction: the nearest one that way, and where
+ * nothing has a size (no layout) the next or previous in the page's order. */
+export function nextControl(
+    list: readonly HTMLElement[],
+    from: HTMLElement | null,
+    dir: Dir,
+): HTMLElement | null {
+    if (from === null || !list.includes(from)) return list[0] ?? null;
+    if (!list.some(el => el.getBoundingClientRect().width > 0)) {
+        return list[list.indexOf(from) + (dir === 'down' || dir === 'right' ? 1 : -1)] ?? null;
+    }
+    let best: HTMLElement | null = null;
+    let bestScore = Infinity;
+    for (const el of list) {
+        const { along, across } = offsets(from, el, dir);
+        if (el === from || along <= 1) continue;
+        if (along + across * 2 < bestScore) {
+            bestScore = along + across * 2;
+            best = el;
+        }
+    }
+    return best;
+}
+
+/** The arrow keys move the focus inside `page` (or an open question). A key nothing can answer is left
+ * to the browser, which scrolls with it. */
+export function useArrowFocus(page: RefObject<HTMLElement | null>): void {
+    useEffect(() => {
+        const onKey = (ev: KeyboardEvent) => {
+            const dir = ARROWS.get(ev.key);
+            if (dir === undefined || ev.defaultPrevented) return;
+            if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return;
+            const from =
+                document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            if (usesArrows(from, dir) && !padKeys.has(ev)) return;
+            const to = nextControl(controlsOf(page.current), from, dir);
+            if (to === null || to === from) return;
+            to.focus();
+            /* only a move that happened is the key's: a control that took no focus leaves the key to the browser */
+            if (document.activeElement === to) ev.preventDefault();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [page]);
+}

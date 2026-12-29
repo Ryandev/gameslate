@@ -92,6 +92,7 @@ export const SPEC_PREFIXES = [
     'SITE',
     'SPECID',
     'SPOILERS',
+    'STEAMENTRY',
     'STRAY',
     'STRICT',
     'SUPPORT',
