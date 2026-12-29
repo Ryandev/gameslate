@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SETTINGS_PAGES } from '../settings/settings-route.js';
 import { render } from '../testing/render.js';
 import { settingsProps } from '../testing/settingsProps.js';
+import { NoGameBanner } from '../banners/NoGameBanner.js';
 import { SettingsPage } from './SettingsPage.js';
 import { SettingsPopup } from './SettingsPopup.js';
 import { useSettingsInput } from './useSettingsInput.js';
@@ -89,6 +90,42 @@ describe('Settings by keys alone, with no pad listed (STEAMENTRY-03)', () => {
             expect(r.container.querySelector('.settings-page-title')).toBeNull();
         },
     );
+
+    it('STEAMENTRY-03: the yellow bar’s "How to set up GameSlate" is reached by the arrows from the page and back, and Enter is left to the link', () => {
+        const host = document.createElement('div');
+        document.body.append(host);
+        const root = createRoot(host);
+        const bar = (
+            <div data-banners>
+                <NoGameBanner
+                    stream="not-streaming"
+                    connStatus="live"
+                    gameUnread={false}
+                    pageStale={false}
+                    lastPlayed={null}
+                />
+            </div>
+        );
+        const Both = () => (
+            <>
+                {bar}
+                <SettingsPage {...settingsProps()} />
+            </>
+        );
+        act(() => root.render(<Both />));
+        const link = host.querySelector<HTMLElement>('.no-game a');
+        expect(link?.textContent).toBe('How to set up GameSlate');
+        const first = host.querySelector<HTMLElement>(
+            '.settings-own a[href], .settings-own button',
+        );
+        first?.focus();
+        press('ArrowUp');
+        expect(document.activeElement).toBe(link);
+        expect(press('Enter').defaultPrevented).toBe(false);
+        press('ArrowDown');
+        expect(document.activeElement).toBe(first);
+        act(() => root.unmount());
+    });
 
     it.each([
         ['danger', 'Cancel'],
