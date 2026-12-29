@@ -8,6 +8,7 @@
 import { faqLink } from './faq.mjs';
 import { icon } from './icons.mjs';
 import { gamePath, scene } from './game-page.mjs';
+import { TAB_PICTURES } from './tab-pictures.mjs';
 import { siteGames, windowsReads } from './games.mjs';
 import {
     DEMO_PATH,
@@ -49,8 +50,16 @@ ${siteHeader('')}
 <p class="easy wideline">A real game, live in your browser. No install, no sign-up, about ${DEMO_MB} MB.</p></section>
 </div>`;
 
-const shotIn = (id, alt) =>
-    `<div class="scr s-${id}"><img src="shots/${id}.png" alt="${esc(alt)}" loading="lazy"></div>`;
+const tabPicture = (id, missing) => {
+    const { alt, credit, tablet, phone } = TAB_PICTURES[id];
+    if (missing.some(f => f === tablet || f === phone))
+        return `<figure><div class="scr"><p class="none">${esc(alt)}</p></div></figure>`;
+    const img = `<img src="pictures/${tablet}" alt="${esc(alt)}" loading="lazy">`;
+    const shown = phone
+        ? `<picture><source media="(max-width: 760px)" srcset="pictures/${phone}">${img}</picture>`
+        : img;
+    return `<figure><div class="scr">${shown}</div><figcaption>${esc(credit)}</figcaption></figure>`;
+};
 
 /** The app's tabs and two more things it does, in the page's words (SITE-07). `label` is the
  * site's: the app calls Items "Inventory" and the Manual "Ref" (the maintainer, 2026-12-26). */
@@ -60,61 +69,53 @@ export const TABS = [
         label: 'Map',
         title: 'Know where you are',
         text: 'The map moves when you do. Tilt it into 3D, follow yourself close up, or stand back and see the whole level.',
-        picture: () => shotIn('tilt', 'The map tilted into 3D'),
     },
     {
         id: 'items',
         label: 'Items',
         title: 'See what you’re carrying',
         text: 'Weapons, keys, health and ammo, kept up to date without pausing the game.',
-        picture: () => shotIn('items', 'Weapons carried and not yet found'),
     },
     {
         id: 'missions',
         label: 'Missions',
         title: 'Find what’s left',
         text: 'Goals and collectibles tick themselves off. Tap one to see it on the map.',
-        picture: () => shotIn('missions', 'The level’s objectives'),
     },
     {
         id: 'manual',
         label: 'Manual',
         title: 'The manual, back in your hands',
         text: 'Items, enemies, songs and the story so far. Pages fill in as you play, so they don’t give the game away.',
-        picture: () =>
-            `<div class="scr"><div class="ref"><b>Ocarina of Time</b>${['Medallions', 'Stones', 'Songs', 'Warp songs', 'Quest items', 'Secrets', 'Age items', 'Time travel', 'Backstory'].map(s => `<span>${s}</span>`).join('')}</div></div>`,
     },
     {
         id: 'chat',
         label: 'Chat',
         title: 'Ask for a nudge',
         text: 'Optional, and off until you add your own AI key. Choose how much each hint gives away.',
-        picture: () => shotIn('chat', 'Chat with Subtle, Guided and Direct hint styles'),
     },
     {
         id: 'guide',
         label: 'Your guide',
         title: 'Your guide, one tap from the map',
         text: `Give your favourite walkthrough its own tab inside ${NAME}. Flick between map and guide without leaving the app or picking up another device. Works with any site that allows it.`,
-        picture: () =>
-            `<div class="scr"><div class="ap"><div class="bar2" aria-hidden="true">${['map', 'items', 'missions', 'manual', 'chat'].map(i => `<span>${icon(i)}</span>`).join('')}<span class="on">W</span><span>+</span></div><div class="paper"><b>My walkthrough</b><small>Your saved guide, open inside ${esc(NAME)}</small><i></i><i></i><i class="part"></i><u></u><i></i><i class="part"></i></div></div></div>`,
     },
     {
         id: 'plugins',
         label: 'Plugins',
         title: 'Don’t wait for us',
         text: `Every game is a plugin, and you can add one at any time without waiting for a new version of ${NAME}. Use one somebody has shared, or build your own.`,
-        picture: () =>
-            `<div class="scr grow"><div class="ref code"><b>Bring a plugin</b><div class="add"><span>Paste a plugin’s link</span><em>Add plugin</em></div><b>Build a plugin</b><pre>${esc(PLUGIN_COMMAND)}</pre><p>You teach it to read the game. ${esc(NAME)} brings the map, items and missions screens. <a ${to(PLUGIN_GUIDE_URL)}>Developer guide</a></p><p>Every plugin runs boxed in, and can only read.</p></div></div>`,
+        drawn: () =>
+            `<figure><div class="scr"><div class="ref code"><b>Bring a plugin</b><div class="add"><span>Paste a plugin’s link</span><em>Add plugin</em></div><b>Build a plugin</b><pre>${esc(PLUGIN_COMMAND)}</pre></div></div><figcaption class="about"><p>You teach it to read the game. ${esc(NAME)} brings the map, items and missions screens. <a ${to(PLUGIN_GUIDE_URL)}>Developer guide</a></p><p>Every plugin runs boxed in, and can only read.</p></figcaption></figure>`,
     },
 ];
 /** The one command that starts a plugin, as the sdk's README has it. */
 export const PLUGIN_COMMAND =
     'yarn dlx -p @gameslate/sdk gameslate-plugin init gameslate-mygame --id mygame --name "My Game"';
 
-const tabs =
-    () => `<section class="screen tour" id="tabs" aria-label="What each tab does"><div class="w"><nav class="tabbar" aria-label="Tabs">${TABS.map((t, i) => `<a href="#tab-${t.id}"${i === 0 ? ' aria-current="true"' : ''}>${icon(t.id)}${esc(t.label)}</a>`).join('')}</nav></div>
-<div class="track" tabindex="0" aria-label="Tabs, swipe to browse">${TABS.map(t => `<article id="tab-${t.id}" data-tab="${esc(t.label)}"><div class="txt"><h2>${esc(t.title)}</h2><p class="soft">${esc(t.text)}</p></div>${t.picture()}</article>`).join('')}</div></section>`;
+const tabs = missing =>
+    `<section class="screen tour" id="tabs" aria-label="What each tab does"><div class="w"><nav class="tabbar" aria-label="Tabs">${TABS.map((t, i) => `<a href="#tab-${t.id}"${i === 0 ? ' aria-current="true"' : ''}>${icon(t.id)}${esc(t.label)}</a>`).join('')}</nav></div>
+<div class="track" tabindex="0" aria-label="Tabs, swipe to browse">${TABS.map(t => `<article id="tab-${t.id}" data-tab="${esc(t.label)}"><div class="txt"><h2>${esc(t.title)}</h2><p class="soft">${esc(t.text)}</p></div>${t.drawn ? t.drawn() : tabPicture(t.id, missing)}</article>`).join('')}</div></section>`;
 
 const starsText = n => `${n} out of 5 stars`;
 const stars = n =>
@@ -351,7 +352,8 @@ const furniture = () =>
 <dialog aria-labelledby="game-title"><div class="x"><button type="button" aria-label="Close">×</button></div><div class="into"></div></dialog>`;
 
 /** The page. `readsEmulators`: whether the app reads emulators' games on Windows (windows-reads.mjs). */
-export function renderSitePage(support, { readsEmulators }) {
+/** The front page. `missingPictures` are the tab pictures the build hasn't got (tab-pictures.mjs). */
+export function renderSitePage(support, { readsEmulators }, missingPictures = []) {
     const listed = siteGames(support, { readsEmulators });
     return pageShell({
         up: '',
@@ -362,7 +364,7 @@ export function renderSitePage(support, { readsEmulators }) {
         bodyClass: 'front',
         body: `<main id="main">
 ${opening()}
-${tabs()}
+${tabs(missingPictures)}
 ${games(listed)}
 ${safe()}
 ${install()}

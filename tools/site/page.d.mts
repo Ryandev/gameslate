@@ -8,8 +8,13 @@ export interface SiteTab {
     label: string;
     title: string;
     text: string;
-    picture: () => string;
+    /** What the tab shows when it has no picture of the app. */
+    drawn?: () => string;
 }
 export const TABS: readonly SiteTab[];
 export const SAFE_POINTS: readonly (readonly [icon: string, title: string, text: string])[];
-export function renderSitePage(support: SupportData, app: AppReads): string;
+export function renderSitePage(
+    support: SupportData,
+    app: AppReads,
+    missingPictures?: readonly string[],
+): string;

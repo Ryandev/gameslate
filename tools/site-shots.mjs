@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The front page's pictures of the app (docs/specs/site.md, SITE-05): taken from the built demo
+ * Doom's pictures of the app, which the install section shows too (docs/specs/site.md, SITE-05): taken from the built demo
  * at a phone's and a tablet's size in a headless browser, so they are the real app with the demo's own data (Freedoom,
  * BSD) and nothing else, and are never committed. The engine and the plugin's live code are left
  * out for the pictures (answered 404 here, as in a build without them), so the app shows the
@@ -18,14 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { DEMO_PLUGIN } from './demo-snapshot.mjs';
-import {
-    DEVICES,
-    SHOTS,
-    shotButtons,
-    shotFile,
-    shotProblems,
-    textInPicture,
-} from './site/shots.mjs';
+import { DEVICES, SHOTS, shotFile, shotProblems, textInPicture } from './site/shots.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'packages/web/dist-demo');
@@ -67,16 +60,6 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' });
     res.end(fs.readFileSync(file));
 });
-/* the labels of the questions Chat suggests, from the pack's data the demo recorded, a line each */
-function chipLabels(dataFile) {
-    const data = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
-    /* a route's body is recorded as the text the daemon sent */
-    const body = data.routes?.[`/api/packs/${data.gameId}`]?.body;
-    const chips = typeof body === 'string' ? JSON.parse(body).catalogue?.chips : undefined;
-    if (!Array.isArray(chips)) throw new Error(`${dataFile} records no chips for ${data.gameId}`);
-    return chips.map(c => c.label).join('\n');
-}
-
 /* the app's shown text, piece by piece, with how far down the app each piece ends */
 function textPieces(app) {
     return app.evaluate(el => {
@@ -102,7 +85,6 @@ function textPieces(app) {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}/demo/`;
 const browser = await chromium.launch();
-const packText = chipLabels(path.join(DIST, 'demo/demo-data.json'));
 
 /* the app alone over the whole window, as the front page's own screens show it (SITE-25): at the
  * top of its window the demo's stage takes its layout from itself */
@@ -128,16 +110,14 @@ async function openApp(device, size) {
 
 async function take(page, shot) {
     const app = page.locator('#app');
-    const height = shot.height ?? DEVICES[shot.device].height;
+    const { width, height } = DEVICES[shot.device];
     await page.locator(`[data-panel-tab="${shot.panel}"]`).first().click();
-    const buttons = shotButtons(shot).map(t =>
+    const buttons = (shot.checks ?? []).map(t =>
         page.locator(`.panel-tools button[title^="${t.title}"]`),
     );
     /* a button not there (or not one) is read as missing, and refused below */
     const there = await Promise.all(buttons.map(async b => (await b.count()) === 1));
-    const pressed = buttons.slice(0, (shot.toggles ?? []).length).filter((_, i) => there[i]);
-    for (const b of pressed) await b.click();
-    /* the panel's own drawing settles (the map fits itself, the tilt eases in) */
+    /* the panel's own drawing settles (the map fits itself) */
     await page.waitForTimeout(SETTLE_MS);
     const seen = {
         buttons: await Promise.all(
@@ -151,21 +131,13 @@ async function take(page, shot) {
             ),
         ),
         panelText: textInPicture(await textPieces(app), height),
-        packText,
-        aboveTop: shot.above
-            ? await app
-                  .locator(shot.above)
-                  .boundingBox()
-                  .then(b => b?.y)
-            : undefined,
     };
     const problems = shotProblems(shot, seen);
     if (problems.length > 0) throw new Error(`${shot.id}: ${problems.join('; ')}`);
     await page.screenshot({
         path: path.join(OUT, shotFile(shot)),
-        clip: { x: 0, y: 0, width: DEVICES[shot.device].width, height },
+        clip: { x: 0, y: 0, width, height },
     });
-    for (const b of pressed.reverse()) await b.click();
     console.log(shotFile(shot));
 }
 

@@ -587,10 +587,10 @@ html:has(.zoom.on) {
 .track article {
     display: grid;
     flex: 0 0 100%;
-    grid-template-columns: minmax(0, 430px) minmax(0, 460px);
+    grid-template-columns: minmax(0, 430px) minmax(0, 640px);
     align-items: center;
     justify-content: center;
-    gap: 70px;
+    gap: 60px;
     padding: 0 24px;
     scroll-snap-align: center;
 }
@@ -604,8 +604,14 @@ html:has(.zoom.on) {
 .track .txt p {
     font-size: 20px;
 }
+.track figure {
+    position: relative;
+    margin: 0;
+}
+/* a tablet's screen inside its rim, for every tab, so nothing moves from one to the next */
 .scr {
-    height: 400px;
+    box-sizing: content-box;
+    aspect-ratio: 1180 / 820;
     overflow: hidden;
     border: 12px solid var(--screen);
     border-radius: 18px;
@@ -613,35 +619,45 @@ html:has(.zoom.on) {
 }
 .scr img {
     width: 100%;
-    margin-top: -17%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
 }
-.s-tilt img {
-    width: 112%;
-    margin: -66% 0 0 -5%;
+.scr .none {
+    padding: 26px;
+    color: #f3efe8;
+}
+.track figcaption {
+    margin-top: 8px;
+    font-size: 14px;
+    text-align: right;
+}
+/* the plugins' last words are in the frame, but under it on a phone, where they don't fit */
+.track .about {
+    position: absolute;
+    right: 38px;
+    bottom: 36px;
+    left: 38px;
+    background: #130f0d;
+    color: #f3efe8;
+    font-size: 16px;
+    text-align: left;
+}
+.about a {
+    color: #ffbe6b;
 }
 .ref {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 14px;
+    height: 100%;
     padding: 26px;
     color: #f3efe8;
 }
 .ref b {
-    grid-column: 1 / -1;
     color: #ffbe6b;
     font-size: 22px;
-}
-.ref > span {
-    padding: 12px 14px;
-    border-radius: 7px;
-    background: #2a2420;
-    font-size: 16px;
-}
-.ref.code {
-    grid-template-columns: minmax(0, 1fr);
-}
-.ref a {
-    color: #ffbe6b;
 }
 .code pre {
     margin: 0;
@@ -653,9 +669,6 @@ html:has(.zoom.on) {
         monospace;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-}
-.code p {
-    font-size: 16px;
 }
 .add {
     display: flex;
@@ -676,60 +689,6 @@ html:has(.zoom.on) {
     font-style: normal;
     font-weight: 700;
     white-space: nowrap;
-}
-.ap {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-}
-.bar2 {
-    display: flex;
-    justify-content: center;
-    gap: 4px;
-    padding: 10px;
-    border-bottom: 1px solid #4b4038;
-}
-.bar2 span {
-    display: grid;
-    place-items: center;
-    width: 42px;
-    height: 42px;
-    border-radius: 9px;
-    color: #d8cfc6;
-    font-weight: 700;
-}
-.bar2 .on {
-    background: #ffb454;
-    color: #141c26;
-}
-.paper {
-    flex: 1;
-    padding: 24px 26px;
-    background: #f4f1ea;
-}
-.paper b {
-    display: block;
-    font-size: 26px;
-    line-height: 1.4;
-}
-.paper small {
-    display: block;
-    margin-bottom: 18px;
-    font-size: 16px;
-}
-.paper :is(i, u) {
-    display: block;
-    height: 11px;
-    margin-bottom: 11px;
-    border-radius: 5px;
-    background: #cfc8bb;
-}
-.paper .part {
-    width: 78%;
-}
-.paper u {
-    height: 70px;
-    background: #ddd6c9;
 }
 .dots {
     display: flex;
@@ -1865,6 +1824,12 @@ html:has(.zoom.on) .ud {
     }
 }
 @media (max-width: 1000px) {
+    .track article {
+        grid-template-columns: minmax(0, 640px);
+        align-content: start;
+        align-items: start;
+        gap: 20px;
+    }
     .promise ul {
         grid-template-columns: repeat(2, 1fr);
     }
@@ -1924,11 +1889,15 @@ html:has(.zoom.on) .ud {
         padding: 8px 7px;
         font-size: 14px;
     }
-    .track article {
-        grid-template-columns: minmax(0, 1fr);
-        align-content: start;
-        align-items: start;
-        gap: 20px;
+    .track .about {
+        position: static;
+        background: none;
+        color: inherit;
+        font-size: 14px;
+        text-align: right;
+    }
+    .about a {
+        color: inherit;
     }
     .track h2 {
         font-size: 34px;
@@ -1936,14 +1905,19 @@ html:has(.zoom.on) .ud {
     .track .txt p {
         font-size: 18px;
     }
-    .scr {
-        height: 320px;
+    .ref {
+        gap: 6px;
+        padding: 8px 12px;
     }
-    .scr.grow {
-        height: auto;
+    .ref b {
+        font-size: 17px;
     }
-    .bar2 span {
-        width: 36px;
+    .code pre {
+        padding: 8px 10px;
+        font-size: 12px;
+    }
+    .add {
+        padding: 5px 5px 5px 12px;
     }
     .sys ul {
         grid-template-columns: minmax(0, 1fr);

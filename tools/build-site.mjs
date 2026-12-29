@@ -14,6 +14,7 @@ import { renderFaqPage } from './site/faq.mjs';
 import { siteGames } from './site/games.mjs';
 import { renderSitePage } from './site/page.mjs';
 import { picturesFolder, readPictures } from './site/pictures.mjs';
+import { missingTabPictures } from './site/tab-pictures.mjs';
 import { FAQ_PATH, SOH_PATH, WARNING_PATH } from './site/shell.mjs';
 import { renderSohPage } from './site/soh.mjs';
 import { readSupport } from './site/support.mjs';
@@ -44,12 +45,19 @@ const pictures = readPictures();
 for (const folder of ['fonts', 'assets'])
     fs.cpSync(path.join(SITE, folder), path.join(OUT, folder), { recursive: true });
 const taken = picturesFolder();
+const missing = missingTabPictures(taken);
+if (taken && missing.length > 0)
+    throw new Error(`${taken} lacks the front page's tab pictures: ${missing.join(', ')}`);
+if (missing.length > 0)
+    console.warn(
+        'NO PICTURES IN THE TABS: GAMESLATE_SITE_PICTURES names no folder, so each shows words. Not fit to publish.',
+    );
 if (taken) fs.cpSync(taken, path.join(OUT, 'pictures'), { recursive: true });
 for (const file of ['site.css', 'site.js', 'play.js', 'faq.js'])
     fs.copyFileSync(path.join(SITE, 'browser', file), path.join(OUT, file));
 fs.copyFileSync(path.join(ROOT, 'packages/web/public/icon.svg'), path.join(OUT, 'icon.svg'));
 
-write('index.html', renderSitePage(support, app));
+write('index.html', renderSitePage(support, app, missing));
 for (const entry of siteGames(support, app).entries) {
     write(`${gamePath(entry)}index.html`, renderGamePage(entry, pictures[entry.gameId]));
 }

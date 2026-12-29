@@ -89,6 +89,14 @@ const comes = (page, question, arg) =>
 /** The front page and what its scripts add. */
 export async function checkSite(page, width, expect) {
     const wide = width >= WIDE_PX;
+    /* before anything below scrolls to it, for then it counts up */
+    if (wide) {
+        const said = await countSaid(page);
+        expect(
+            said.shown === said.true,
+            `SITE-22: unseen, the number of games reads ${said.shown}`,
+        );
+    }
     const first = page.locator('.go .btn:visible').first();
     const button = await first.boundingBox();
     const says = ((await first.innerText()) ?? '').trim();
@@ -107,6 +115,26 @@ export async function checkSite(page, width, expect) {
 }
 
 async function checkTabs(page, width, expect) {
+    /* one frame for every tab, and nothing in it cut off */
+    const frames = await page.evaluate(() =>
+        [...document.querySelectorAll('.track .scr')].map(f => {
+            const box = f.getBoundingClientRect();
+            const words = f.querySelector('.ref');
+            const about = f.parentElement.querySelector('.about')?.getBoundingClientRect();
+            const last = words?.lastElementChild.getBoundingClientRect();
+            const track = document.querySelector('.track').getBoundingClientRect();
+            const cut =
+                words !== null &&
+                (words.scrollHeight > f.clientHeight ||
+                    about.top < last.bottom ||
+                    about.bottom > track.bottom);
+            return `${Math.round(box.width)}x${Math.round(box.height)}${cut ? ' cut off' : ''}`;
+        }),
+    );
+    expect(
+        frames.length === TABS.length && new Set(frames).size === 1 && !frames[0].includes('cut'),
+        `SITE-07: at ${width}px the tabs' frames are ${frames.join(', ')}`,
+    );
     const at = () =>
         page.evaluate(() => {
             const track = document.querySelector('.track');
@@ -238,8 +266,6 @@ async function checkSections(page, expect) {
     const top = () => page.evaluate(() => Math.round(window.scrollY / window.innerHeight));
     const reach = n => comes(page, i => Math.abs(window.scrollY - i * window.innerHeight) < 2, n);
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-    const said = await countSaid(page);
-    expect(said.shown === said.true, `SITE-22: unseen, the number of games reads ${said.shown}`);
     const fits = await page.evaluate(() =>
         [...document.querySelectorAll('.screen')]
             .filter(

@@ -283,15 +283,23 @@ describe('the page about the warning', () => {
 });
 
 describe('whether it may be published', () => {
-    const fine = { release: 'v2.5.0', version: '2.5.0', readsEmulators: true };
+    const fine = {
+        release: 'v2.5.0',
+        version: '2.5.0',
+        readsEmulators: true,
+        missingPictures: [],
+    };
 
-    it('SITE-28: only with the release’s own support data, and once Windows reads PlayStation games', () => {
+    it('SITE-28: only with the release’s own support data, and once Windows reads PlayStation games, and with the tabs’ pictures', () => {
         expect(notReady(fine)).toEqual([]);
         expect(notReady({ ...fine, release: 'main' })).toHaveLength(1);
         expect(notReady({ ...fine, release: 'v2.4.2' })[0]).toMatch(
             /support-refresh\.mjs v2\.5\.0/,
         );
         expect(notReady({ ...fine, readsEmulators: false })[0]).toMatch(/PlayStation/);
+        expect(notReady({ ...fine, missingPictures: ['tab-map.webp'] })[0]).toMatch(
+            /tab-map\.webp/,
+        );
     });
 
     it('SITE-28: the Pages workflow asks before it builds what main publishes', () => {

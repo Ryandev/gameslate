@@ -44,7 +44,8 @@ one wins). `tools/build-site.mjs` writes it all from `tools/site/`.
   published while it doesn't (SITE-28).
 - **Pictures** _(the maintainer, 2026-12-27)_: one credited picture of each game may be shown, and
   the maintainer sees each before it is uploaded. None is in this repository. Freedoom's are the
-  opening's film, a still and the app's own pages.
+  opening's film, a still and Doom's own page. The front page's tabs each show another game
+  _(the maintainer, 2026-12-29)_.
 - **Questions, not every detail** _(the maintainer, 2026-12-29: "its vague and highly specific at the
   same time, reads better as a 'FAQ' with collapsed accordians for each question/answer")_. `faq/`
   replaced `details/`. An answer is the plain answer first and only what a player needs. The exact
@@ -81,6 +82,8 @@ A merge to `main` publishes the site and shows the README, so these come before 
 - [ ] The nightly mutation run has passed on `main` (#1121). It had failed every night by 2026-12-29,
   and the AI answer and the README both name it (SITE-36). If it hasn't passed, take both lines out.
 - [ ] The nightly audit's last run passed.
+- [ ] The maintainer has seen the tabs' pictures, and the build on `main` is given them (SITE-07): until
+  it is, `ready.mjs` stops the publishing (SITE-28).
 
 ## Fields that leave the browser
 
@@ -101,20 +104,26 @@ None. No page has a form, stores anything or loads anything from another address
 - **SITE-04** Each page's policy `<meta>` is the first element of its `<head>` and allows the site's own
   origin only. Its scripts are the site's own files, none inline. No request leaves the origin and
   nothing is stored. A link that leaves carries no referrer. Checked in a browser at 1440 and 390 px.
-- **SITE-05** The app's pictures are of the real app reading Freedoom, taken from the built demo at
-  build time on a phone's and a tablet's screen (never committed): each has a text alternative and loads.
+- **SITE-05** Every picture of the app is of the real app, has a text alternative and loads. Doom's and
+  the install section's are Freedoom's, taken from the built demo at build time on a
+  phone's and a tablet's screen (never committed). The tabs' are other games' (SITE-07).
 - **SITE-06** The look is the approved page's: Jost, served by the site with its licence, on every
   page. Every link outside a sentence and every button is at least 44 px tall; the pages to read are set
   at 20 px; body text has a contrast of at least 4.5:1 with its background; nothing runs off the side at 390, 820 or 1440 px.
 - **SITE-07** The front page has a page for each of the app's tabs, in the app's order, and two more:
   Map, Items, Missions, Manual, Chat, Your guide, Plugins. The bar above and the dots below move to one,
-  and a swipe moves both.
-- **SITE-08** The Map's picture is of the Map tilted into 3D and following the player. The picture tool
-  presses the toolbar's own buttons, by their titles, and takes no picture until each reads as it should.
-  _(the maintainer, 2026-12-20, #95)_
-- **SITE-09** What a picture must show is on it before it is taken: Missions' "Reach the exit" and "On
-  Map", Chat's three hint styles, and the pack's suggested questions; words only a screen reader gets
-  don't count. The Chat picture stops above the demo's note that its chat is off. _(#95)_
+  and a swipe moves both. Every tab has one frame of one size, so nothing moves from one to the next.
+  Plugins has the command that starts one in it; each other shows the app beside a different game, never
+  Freedoom, with that game's credit under it: a tablet's screen, or a phone's on a phone where the
+  tablet's words are too small to read. The pictures come from the folder `GAMESLATE_SITE_PICTURES`
+  names, not the repository (`tab-pictures.mjs`). With a folder that lacks one the build stops; with no
+  folder it says so, and the frame holds the picture's words. _(the maintainer, 2026-12-29: "a nice mix
+  of screenshots different ones across all the tabs, not all freedoom (infact no freedoom here)")_
+- **SITE-08** A picture of Doom's Map shows the whole level, drawn, flat and not following: the picture
+  tool reads the toolbar's own buttons, by their titles, and takes none until each reads so. _(Until
+  2026-12-29 the Map tab's picture was the demo's, tilted; #95)_
+- **SITE-09** What a picture taken from the demo must show is on it before it is taken: Missions' "Reach
+  the exit" and "On Map"; words only a screen reader gets don't count. _(#95)_
 - **SITE-10** The games' list holds every game with a build verified `live_played`, `live_route`,
   `tas_verified` or `shared_save` in `tools/site/support.json`, and no other, under the system it runs on,
   most stars first; a port that also reads the cartridge is under both. The heading counts each game
@@ -205,8 +214,8 @@ None. No page has a form, stores anything or loads anything from another address
   words of the app's own page for a new device (`packages/daemon/src/tls/landing-page.ts`), why the
   warning comes, when to stop, and how to undo it.
 - **SITE-28** The site is published only when its support data is the release's that `package.json` names
-  and the app reads PlayStation games on Windows, as the approved words say (`tools/site/ready.mjs`, run
-  on `main` before the build).
+  the app reads PlayStation games on Windows, as the approved words say, and the build has the tabs'
+  pictures (SITE-07) (`tools/site/ready.mjs`, run on `main` before the build).
 - **SITE-29** Quick answers has the page's one button to `faq/`, beside its heading, and
   three tabs, "Fix a problem", "Good to know" and "Does it work with…?", all of one height, moved by a press or the arrow keys, and opened by `#fix`, `#know` and `#works`. The
   labels it names are the app's.
@@ -239,4 +248,3 @@ None. No page has a form, stores anything or loads anything from another address
   frame as it was. _(the maintainer, 2026-12-29: "they start with no height & then grow (looks weird)";
   checked in Chromium and WebKit, at 390 and 1280 px, by `node tools/ui-check-frames.mjs`; the demo
   page's check runs its Chromium half)_
-
