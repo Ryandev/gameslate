@@ -175,6 +175,16 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   record shows the socket destroyed before the response is written, the next `/ws` upgrade is
   refused, and `GET /api/plugins` with the old cookie is refused; and PAIRING-72's test of Remove
   under an open page.
+- **PAIRING-83** A code's 15 minutes (PAIRING-11, 75) are read on both clocks, and the code ends
+  when either says they are over (#941). The monotonic clock stops while the PC sleeps on Linux
+  (`performance.now` is libuv's `uv_hrtime`, `CLOCK_MONOTONIC`, which does not count suspend), so
+  a code made, then a night's sleep, would have been alive on waking while the wall clock had moved
+  on. A wall clock stepped forward ends a code early (the safe side: Add a device makes another),
+  and one stepped back changes nothing, for the monotonic clock still ends it. Whether Windows'
+  counter runs in sleep is not documented by Node, so nothing relies on it. Proved by: store tests
+  that move only the wall clock by 15 minutes and find the code refused and gone from the list,
+  that move only the monotonic clock and find the same, and that step the wall clock back an hour
+  and find the code still ends on the monotonic clock.
 - **PAIRING-75** A Home Screen icon can be paired from inside itself, by
   typing a short code. An iPad's icon has its own cookies and no address bar, so a link opened in
   Safari reaches the browser and not an icon that is already there. Add a device (the PC's page, the
@@ -231,7 +241,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
     "The typed code was used up: scan the code instead" when `typedUsedUp` is true, and offers a new
     one. Slice C builds it, with the code on the Add a device page and the field on the unpaired
     page (PAIRING-75)._
-- _PAIRING-78 (not built: #929's build PR) After an update, a device that only ever viewed lands on
+- **PAIRING-78** After an update, a device that only ever viewed lands on
   PAIRING-72's page, and the release notes say so. Such a device holds no record (a viewer was
   never paired: no cookie, nothing in `pairing.json`), so nothing is migrated and nothing is
   removed: it is unpaired by the new rule, and its next request is refused. The line the build adds
@@ -240,12 +250,13 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   only looked, with no pairing, now shows 'This device isn't paired': on the PC choose Settings,
   Share with another device, Add a device, and scan the code or type its short code." An installed
   copy that updates through `updates.md` shows the same line in what it says about the build.
-  Proved by: a daemon test with a `pairing.json` from the previous version (devices, a main device)
-  in which the paired devices still work and a request with no cookie does not; and either a test
-  in `tools/release-manifest.mjs`'s own test that a release's tag message must hold the line (the
-  tool reads the tag's message, UPDATES-05), or, if the build chooses not to add that check, the
-  line is named a step done by hand in the release's checklist and this criterion says so._
-- _PAIRING-79 (not built: #929's build PR) The main device can be moved to another paired device
+  Proved by: a daemon test with a `pairing.json` from the previous version (a device, a main
+  device) in which the paired device still works and a request with no cookie does not
+  (`http/only-paired-update.test.ts`). **The line is a step done by hand**: the person who cuts the
+  first release that holds this rule puts it in the tag's message. No check in
+  `tools/release-manifest.mjs` requires it, because a check on every tag message would hold every
+  later release to a line that is only true of this one.
+- **PAIRING-79** The main device can be moved to another paired device
   from the PC itself, without a factory reset (the pick, with the lead's findings 5 and 7). Today
   losing the main device leaves only the reset (PAIRING-60, 62). The PC's own page (Settings →
   Share with another device → Devices) gets **Make main** on every paired device that is not the
@@ -255,16 +266,21 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   not the main device (so a lost or broken main device is not needed to replace it) and not any
   paired device. The dialog shows each device's last seen as well as its name (an iPad's Safari and
   its Home Screen icon have the same name, so the name alone doesn't say which is which). It asks
-  first, in the app's voice: "Make <device name> (last seen <when>) the main device? <old main's
-  name> stays paired but is no longer the main device." with Yes and No, No the default; a press
-  not confirmed changes nothing. On Yes the PC writes one record in `pairing.json` that names the
+  first, in a Settings popup (SETTINGS-160 to 162, 585): "Make <device name> the main device?",
+  its last seen, what goes ("<old main's name> is no longer the main device.") and what stays
+  ("<old main's name> stays paired."), with Cancel on the left, the default, and Make main on the
+  right; Escape closes only the popup; a press not confirmed changes nothing. While the PC
+  answers, Make main is disabled and Cancel does nothing. A refusal (the 404, the 409, a failed
+  write) is said in the open popup in the PC's words (SETTINGS-432), not in the page's error, and
+  is gone when the popup is opened again. On Yes the PC writes one record in `pairing.json` that names the
   new main device (the write is one: if it fails nothing changes and the player is told), and in
   that same write **cancels every pending code**; it then **closes both devices' connections**, so
   their pages ask again and show their new level (PAIRING-40, 72, 74). The old main device stays a
   paired device with no managing rights (PAIRING-60). With **no main device yet** (the main device
   was the PC's own browser, or after a reset) Make main takes the claim for the chosen device. After
-  it the dialog offers **Remove** for the old device next, since a lost device is the reason for
-  moving the main one. An id that is no longer paired is refused ("That device isn't paired
+  it a second popup offers **Remove** for the old device next, since a lost device is the reason
+  for moving the main one; its Remove stays disabled for the first second it is up, so a
+  double-click on Make main can't unpair the old device. An id that is no longer paired is refused ("That device isn't paired
   any more."). When the main device is the PC's own browser (no device record), Make main still
   works and the PC's browser stops being the main device; it is still the PC and manages everything
   (PAIRING-10). Proved by: pairing tests with three devices: only the PC may use the route (an
@@ -273,7 +289,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   sockets close, the old main device is refused `/api/pairing/add` after and the new one allowed,
   an id removed in between is refused, with no main device the chosen one is the main device, the
   dialog's No sends nothing and its Yes offers Remove; and the command's list prints name, last
-  seen, main and id._
+  seen, main and id.
 
 - **PAIRING-82** **Decided (the maintainer, 2026-12-28):** "if turned off,
   only visible via localhost/127.0.0.1. The UI is currently read only without a pairing token,
@@ -301,7 +317,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
 
 ## Where the old words are
 
-- _PAIRING-80 (not built: #929's build PR) Every place that says an unpaired device may view, or
+- **PAIRING-80** Every place that says an unpaired device may view, or
   that "any device on the network can see" what GameSlate shows, says the new rule: nothing without
   pairing. The places found by `grep -rnIi` on 2026-12-28 (the build PR re-runs it and removes this
   list's last line only when each is fixed):
@@ -347,7 +363,10 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
     counts all addresses together.
   Proved by: a test that greps the files above for the retired sentences ("may view", "can see what
   GameSlate shows", "Any device on your network can look", "paired or not (PAIRING-16)") and finds
-  none outside this spec's own history lines._
+  none outside this spec's own history lines (`tests/only-paired-words.test.ts`). Not covered by
+  that test, because they are the maintainer's: the `.claude/` files in the last-but-one item, and
+  PAIRING-16's and PAIRING-17's own text, which stay as decided and are replaced by this spec's
+  ids.
 
 ## What goes out and to whom
 
@@ -421,6 +440,8 @@ later one rebases on the earlier.
   `.claude/` files only as a proposal. Depends on A to C having decided the words. **Conflicts:**
   `sdk/src/pairing.ts` with B and C; the specs (`pairing.md`, `windows-memory.md`) with nobody
   building code.
+  _Built: the words changed in every place PAIRING-80 lists but `.claude/`; the release line is a
+  hand step (PAIRING-78)._
 
 Order: A and B and D can start together (they conflict only in `pairing/pairing.ts`, so one owner
 of that file merges first); C starts against the current answers; E last.

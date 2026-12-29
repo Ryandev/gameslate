@@ -424,6 +424,28 @@ describe('FILES-32, FILES-33, GAMEDIR-07: a game with no folder offered says why
         expect(without.text()).toContain('No game files found in the usual places.');
     });
 
+    it('GAMEDIR-50: the found folder is linked to, and said to wait, though a folder already builds', async () => {
+        const sources = [
+            { label: 'Place', folder: '@agreed', shown: '~/Apps/soh', blocked: false },
+        ];
+        const r = await pageOf({ sources, found: { id: 'o1', folder: '~/Apps/soh', lines: [] } });
+        const link = [...r.container.querySelectorAll('a')].find(a =>
+            a.textContent?.includes('Answer on its permissions page'),
+        );
+        expect(link?.getAttribute('href')).toBe('#settings/permissions/soh');
+        expect(r.text()).toContain('A folder was found for Ship: it waits for your answer');
+        r.unmount();
+        const without = await pageOf({ sources });
+        expect(without.text()).not.toContain('Answer on its permissions page');
+        expect(without.text()).not.toContain('it waits for your answer');
+    });
+
+    it('GAMEDIR-49: the reason a folder agreed to is not offered is said on the game’s page', async () => {
+        const reason = 'GameSlate needs your yes again for ~/Apps/soh: start the game, then answer';
+        const r = await pageOf({ lookedFor, unoffered: [{ folder: '~/Apps/soh', reason }] });
+        expect(r.text()).toContain(reason);
+    });
+
     it('FIRSTRUN-33: leaves out the extract-assets command on Windows, and keeps it elsewhere', async () => {
         const reply = (pcOs: string) =>
             vi.stubGlobal(
@@ -470,6 +492,10 @@ describe('SETTINGS-45, SETTINGS-141, SETTINGS-597, MAP-119: older maps and a fai
     const block = (r: ReturnType<typeof render>) => r.container.querySelector('.game-maps');
     const warnings = (r: ReturnType<typeof render>) =>
         [...(block(r)?.querySelectorAll('.plugin-job-note.is-error') ?? [])].map(
+            n => n.textContent,
+        );
+    const notes = (r: ReturnType<typeof render>) =>
+        [...(block(r)?.querySelectorAll('.plugin-job-note:not(.is-error)') ?? [])].map(
             n => n.textContent,
         );
 
@@ -555,7 +581,7 @@ describe('SETTINGS-45, SETTINGS-141, SETTINGS-597, MAP-119: older maps and a fai
             }),
         );
         expect(r.text()).toContain(
-            'The last build failed: The Holy Line: picture: d01z01: a webp image (and 33 more). ' +
+            'The last build failed: The Holy Line: picture: d01z01: a webp image. ' +
                 'The maps shown are from the earlier build.',
         );
     });
@@ -565,7 +591,7 @@ describe('SETTINGS-45, SETTINGS-141, SETTINGS-597, MAP-119: older maps and a fai
         const text = async (over: Partial<JobStatus>) =>
             (await open({ maps: { state: 'none' } }, failedJob({ failures, ...over }))).text();
         expect(await text({ earlierMaps: false })).toContain(
-            'The last build failed: Picture: a webp image (and 33 more).',
+            'The last build failed: Picture: a webp image.',
         );
         expect(await text({ earlierMaps: false })).not.toContain('earlier build');
         expect(await text({})).not.toContain('earlier build');
@@ -576,6 +602,50 @@ describe('SETTINGS-45, SETTINGS-141, SETTINGS-597, MAP-119: older maps and a fai
             'The maps shown are from the earlier build.',
         );
     });
+
+    it('SETTINGS-676, 677, 678: a rebuild that ends with parts failed says so in the headline, tells the reason once, and ends in one full stop', async () => {
+        const maps = {
+            state: 'built',
+            at: '2026-12-01T00:00:00Z',
+            code: { state: 'current' },
+        } as const;
+        const reason = 'GameSlate could not save a file. Close other pages and try again.';
+        const failures = Array.from({ length: 20 }, (_, i) => ({
+            label: `part ${i}`,
+            error: reason,
+        }));
+        const r = await open({ maps }, failedJob({ built: 214, failed: 177, failures }));
+        const text = r.text();
+        expect(r.container.querySelector('.game-maps-headline')?.textContent).toBe(
+            'The last build ended with failures',
+        );
+        expect(text).not.toContain('Every map is built');
+        expect(text.split('Close other pages').length - 1).toBe(1);
+        expect(warnings(r)).toEqual([
+            `The last build failed: ${reason.replace(/\.$/, '')} (stopped 20 parts).`,
+        ]);
+        expect(notes(r)).toEqual(['and 157 more parts it did not list']);
+    });
+
+    it.each([
+        ['a full stop', 'could not read the disc.', 'could not read the disc.'],
+        ['two stops', 'could not read the disc..', 'could not read the disc.'],
+        ['a question mark', 'could not read the disc?', 'could not read the disc?'],
+        ['an exclamation mark', 'could not read the disc!', 'could not read the disc!'],
+        ['an ellipsis', 'could not read the disc…', 'could not read the disc…'],
+        ['nothing', 'could not read the disc', 'could not read the disc.'],
+    ])(
+        'SETTINGS-678: a build reason ending in %s ends the line exactly once',
+        async (_n, error, line) => {
+            const maps = {
+                state: 'built',
+                at: '2026-12-01T00:00:00Z',
+                code: { state: 'current' },
+            } as const;
+            const r = await open({ maps }, failedJob({ built: 3, error }));
+            expect(warnings(r)).toEqual([`The last build failed: ${line}`]);
+        },
+    );
 
     it('MAP-119: a failed build with a reason of its own shows that reason once, and its notes', async () => {
         const r = await open(

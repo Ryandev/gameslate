@@ -10,8 +10,19 @@ on:
 permissions:
   contents: read
 
+# a newer push to a pull request stops the older push's run; a push to main has a group of its own,
+# so each commit there keeps its run
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The parts run side by side, few and of like length: GitHub runs a limited number of jobs at once,
+# so each more makes other pull requests wait. Each installs for itself: that takes seconds, so no
+# dependency cache, which a job that runs third-party code could write. The last job,
+# `build-and-test`, passes only when every part did.
 jobs:
-  build-and-test:
+  # everything but the unit tests: the static checks, then the built pages in real browsers
+  checks:
     runs-on: ubuntu-latest
     # the identity step looks up a pushed commit's pull request (IDENT-97): read access to pulls, no more
     permissions:
@@ -144,13 +155,56 @@ jobs:
         working-directory: gameslate
         run: node tools/ui-check-demo-page.mjs
 
+  # the unit tests, each file in exactly one shard (vitest deals them out by a hash of the path).
+  # Some tests skip themselves when what they read is missing, so every shard has what a whole run
+  # had: the history and its tags (SITE-12), `dist`, the demo build's Freedoom 1 and Chromium
+  vitest:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout gameslate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: gameslate
+          # the job's token stays out of .git/config, where any install script could read it
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup Node.js 24 & Corepack (Yarn 4)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Enable Corepack & install dependencies
+        working-directory: gameslate
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Build web SPA & daemon bundle
+        working-directory: gameslate
+        run: yarn build
+
+      - name: Build the demo page
+        working-directory: gameslate
+        run: yarn build:demo
+
+      # Chromium alone: no unit test opens WebKit. No --with-deps: GitHub's image has its libraries,
+      # and the system package mirror once stalled this step for four minutes
+      - name: Install the browser the unit tests use
+        working-directory: gameslate
+        run: yarn playwright install chromium
+
       # Freedoom 1, which the demo build fetched by its sha256, is the input of the one test that
       # runs the real Doom extractor in memory and on disk and compares the two (DEMO-07)
       - name: Run Vitest suite
         working-directory: gameslate
         env:
           GAMESLATE_FREEDOOM1_WAD: ${{ github.workspace }}/gameslate/packages/web/dist-demo/demo/game/freedoom1.wad
-        run: yarn test
+        run: yarn test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   # The Windows tester's path on Windows itself (docs/specs/windows.md, WINDOWS-24): the daemon's
   # Windows folder rules and the setup script in Windows PowerShell, then the zip built and started.
@@ -304,3 +358,22 @@ jobs:
           yarn install --immutable
       - name: The launcher swaps in a staged build
         run: node tools/check-windows-launcher.mjs
+
+  # the one result to wait for: every other job above, each ended in success. `always()` because a
+  # job whose `needs` failed is otherwise skipped, and GitHub takes a skipped check for a passed one
+  build-and-test:
+    if: ${{ always() }}
+    needs: [checks, vitest, windows, windows-launcher]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Every other job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          node -e '
+            const jobs = Object.entries(JSON.parse(process.env.NEEDS));
+            for (const [name, { result }] of jobs) console.log(name, result);
+            const passed = jobs.length > 0 && jobs.every(([, job]) => job.result === "success");
+            process.exit(passed ? 0 : 1);
+          '

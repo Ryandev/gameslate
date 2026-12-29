@@ -29,10 +29,10 @@ finished, so this is still how it is done. The phone must be on the same network
    connection isn't private: that is expected, because GameSlate makes its own certificate for your
    home network. Follow the page's steps (install GameSlate's certificate, or on Android and a
    computer choose Advanced, then Proceed), and the phone then uses GameSlate over https. Once other devices can connect (the switch on, or the service's
-   `always`), any device on your Wi-Fi can see what GameSlate shows and
-   change pins and notes; only a device you add from GameSlate on this PC (Settings → Share with
-   another device → Add a device, or `gameslate pairing` in a terminal on the PC) can install
-   plugins or build maps. Your AI key stays in your phone's browser and is never
+   `always`), a device sees nothing of GameSlate until you add it from
+   GameSlate on this PC (Settings → Share with another device → Add a device, or `gameslate
+   pairing` in a terminal on the PC); only an added device can open it, change pins and notes,
+   or install plugins and build maps. The one exception is the very first device to open GameSlate on a new install or after a factory reset: it becomes the main device. Open GameSlate on the PC first and that is the PC. Your AI key stays in your phone's browser and is never
    sent to the PC. Pages from other websites can't change anything. The daemon answers only to the PC's own names (`<pc>`, `<pc>.local`) and
    addresses; list any other name you reach it by in `GAMESLATE_ALLOWED_HOSTS` (comma separated).
    To start it at login, copy `gameslate.service` into `~/.config/systemd/user/`. On a desktop,

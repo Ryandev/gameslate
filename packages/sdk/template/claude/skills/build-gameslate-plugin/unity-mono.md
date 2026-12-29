@@ -32,3 +32,12 @@ memory without checking its shape first. Walking a chain, count steps, not names
 - **Send nothing new while a room loads.** The game makes a fresh player and gives back what they had
   last, so full health and no money showed for a moment: wait for its own "changing level" to end
   (all gameslate-blasphemous, 2026-12-24 and 25).
+- **Ask first whether the build is Windows or Linux:** the same Unity version lays its Mono structures out
+  differently on each (most class fields sat 8 bytes further on in Hollow Knight's Windows build). The
+  library's own small accessor functions, read with `objdump`, give most offsets, and the number of classes
+  in the game's own code file checks the walk.
+- **Look early for the game's own map object:** Hollow Knight's says where each of its rooms goes. And for a
+  position the game keeps in a field of its own, before measuring Unity's memory.
+- **Read an "explored" list on a new save before trusting it.** Hollow Knight's holds about 80 rooms at the
+  start of a game, the endings among them
+  (all from a look at Hollow Knight, 2026-12-28; no plugin yet).

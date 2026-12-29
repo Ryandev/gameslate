@@ -6,14 +6,9 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readMapsBuilt, recordRun, recordStarted } from '../assets/build-record.js';
 import { guardNotNull } from '@gameslate/sdk';
-import type { AssetJob, JobResult } from '../assets/job.js';
-import { ReadingBlocks } from '../attach/reading-blocks.js';
-import { gameFolderRoots } from '../game-folders/game-folders.js';
-import { RunningFolders } from '../game-folders/running-folders.js';
-import { ASSET_CODE, grantsFor, loaded } from '../testing/plugin-control.js';
-import { PluginControl } from './control.js';
+import { ASSET_CODE } from '../testing/plugin-control.js';
+import { DONE, launchRig, type RigOptions } from '../testing/launch-rig.js';
 import { buildOnLaunch } from './launch-build.js';
-import { FileGrants } from './file-grants.js';
 
 /* A game's maps build by themselves when it launches, once the player has agreed (MAP-80..84). */
 
@@ -29,13 +24,6 @@ afterEach(() => {
     fs.rmSync(home, { recursive: true, force: true });
 });
 
-const DONE: JobResult = {
-    built: 1,
-    upToDate: 0,
-    failed: 0,
-    cancelled: false,
-    undeclaredPinCategories: [],
-};
 /* A read-only folder stays writable for root, and on Windows chmod does nothing: the MAP-105 test
  * then has no failed write to see, so it is left out there (it runs wherever chmod 0555 holds). */
 const readOnlyHolds = (() => {
@@ -53,101 +41,7 @@ const readOnlyHolds = (() => {
     }
 })();
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
-
-function rig(
-    opts: {
-        agreed?: boolean;
-        result?: JobResult;
-        hold?: boolean;
-        inputs?: unknown[];
-        second?: boolean;
-        refreshed?: () => void;
-        /* where the player is now, for a game being read */
-        live?: string;
-        /* a folder outside the manifest's that the player agreed to for the game */
-        agreedFolder?: string;
-    } = {},
-) {
-    const configDir = path.join(home, '.config');
-    const lines: string[] = [];
-    const starts: string[] = [];
-    const specs: AssetJob[] = [];
-    const ends: Array<() => void> = [];
-    /* the places the running build was told of (MAP-332) */
-    const entered: Array<string | null> = [];
-    /* how often the running build was told its game quit (MAP-480) */
-    const hurries: boolean[] = [];
-    const world = loaded();
-    const game = world.plugins[0]?.manifest.games[0];
-    if (game && opts.inputs) game.inputs = opts.inputs as typeof game.inputs;
-    if (game && opts.second) {
-        world.plugins[0]?.manifest.games.push({ ...game, id: 'h' });
-        world.assets.set('h', world.assets.get('g') as never);
-    }
-    if (opts.agreedFolder !== undefined) {
-        fs.mkdirSync(configDir, { recursive: true });
-        fs.writeFileSync(
-            path.join(configDir, 'game-folders.json'),
-            JSON.stringify({ agreed: { 'demo/g': [opts.agreedFolder] }, declined: {} }),
-        );
-    }
-    const running = new RunningFolders(
-        configDir,
-        () => {},
-        () => ({ exePath: () => '/nowhere/none', environment: () => '' }),
-    );
-    let refreshes = 0;
-    const control = new PluginControl({
-        buildsWithoutDesk: true,
-        loaded: world,
-        fileGrants:
-            opts.agreed === false
-                ? new FileGrants(configDir, () => {})
-                : grantsFor(configDir, world),
-        startAssetJob: (_entry, job) => {
-            starts.push(job.inputRoot ?? '');
-            specs.push(job);
-            const result = opts.result ?? DONE;
-            /* held: the worker is still running when the test looks, until `ends` lets it go */
-            const done = opts.hold
-                ? new Promise<JobResult>(resolve => ends.push(() => resolve(result)))
-                : Promise.resolve(result);
-            return {
-                done,
-                cancel: () => {},
-                enterPlace: place => entered.push(place),
-                hurry: () => void hurries.push(job.gentle === true),
-            };
-        },
-        downloads: { fileFor: () => Promise.reject(new Error('no downloads')) },
-        blocks: new ReadingBlocks(configDir, () => {}),
-        reading: () => ({ records: [], activeGame: null }),
-        coreVersion: '2.0.0',
-        entryFile: '/not-run-by-these-tests',
-        localAssetsDir: path.join(home, 'local-assets'),
-        currentLocation: () => opts.live ?? null,
-        onLiveSources: () => {},
-        onAssetsUpdated: () => {},
-        log: line => lines.push(line),
-        gameFolders: () => gameFolderRoots(home, () => {}, undefined, running),
-        refreshFolders: () => {
-            refreshes++;
-            opts.refreshed?.();
-            return Promise.resolve();
-        },
-    });
-    return {
-        control,
-        running,
-        lines,
-        starts,
-        specs,
-        ends,
-        entered,
-        hurries,
-        refreshes: () => refreshes,
-    };
-}
+const rig = (opts: RigOptions = {}) => launchRig(home, opts);
 
 describe('building a game by itself when it launches', () => {
     it('MAP-80: starts at once from the first offered folder, with the job in place before its worker', async () => {

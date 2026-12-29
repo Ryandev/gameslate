@@ -25,9 +25,9 @@ const repoLinks = (markdown: string): string[] =>
 describe('PRINCIPLES.md', () => {
     const page = read('PRINCIPLES.md');
 
-    it('PRINCIPLES-01: has thirteen principles, each with a link to what holds it', () => {
+    it('PRINCIPLES-01: has fourteen principles, each with a link to what holds it', () => {
         const principles = principlesIn(page);
-        expect(principles.map(p => p.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+        expect(principles.map(p => p.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
         for (const p of principles)
             expect(linksIn(p.text).length, `principle ${p.n}`).toBeGreaterThan(0);
     });
@@ -120,7 +120,7 @@ describe('WINGAME-18: the words that enforced "only emulators" say the new rule'
     it('WINGAME-18: the security table says what state reaches, not "nothing leaves the PC"', () => {
         const memory = read('docs/specs/windows-memory.md');
         const table = memory.slice(memory.indexOf('## Security design'));
-        expect(table).toMatch(/any device on the home network, paired or not \(PAIRING-16\)/);
+        expect(table).toMatch(/a paired device on the home network \(PAIRING-69\)/);
         expect(table).toMatch(/the AI when\s+Chat is on/);
         expect(table).not.toMatch(/Nothing leaves the PC/);
     });
