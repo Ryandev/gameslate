@@ -1961,9 +1961,13 @@ Where the approved mock-up and an earlier line here differ, the mock-up wins (SE
 - **SETTINGS-487** The same for a system's games: Back from one of its games returns to that
   system's list scrolled as it was, with the game's row focused; Back from the system to Games
   returns to the list with the system's row focused.
-- **SETTINGS-488** "Now" says what is true under the headline: "Each area is built the first time
-  you reach it, with a short wait." only under "Maps are built as you play"; "Every map is being
+- **SETTINGS-488** "Now" says what is true under the headline: "Your PC builds them slowly while
+  you play, starting with where you are." (the PC starts one build of every map when the game is first
+  seen, the player's place first: MAP-80, MAP-86; #935) only under "Maps are built as you play"; "Every map is being
   built." while building; "Every map is already built." when built;
+  where the PC starts no build by itself (the player said Not now, FIRSTRUN-12, or the last run of
+  this asset code was cancelled or failed, MAP-81) the headline is "Maps are not built" and "Now"
+  says "Your PC won’t build them by itself." with the Build button;
   and under "Maps are paused" and "No game files were found" no "Now" line, nor a line for a button.
 - **SETTINGS-489** On a game's page the Maps button sits beside the headline, to its right, and is
   outlined like the rest (the approved mock-up; this replaces "solid red" in SETTINGS-378).
@@ -2492,6 +2496,16 @@ blocks are on the game's permissions page, the build is on the game's page under
 - **SETTINGS-664** "Reading now" names the matched build by its version when the plugin gives one,
   and by its name only when it gives none; the program's own file name is already in the line
   (#920).
+- **SETTINGS-682** Back to the Games list through a game's Permissions page keeps what Back
+  from the game alone keeps (SETTINGS-486): what was typed in "Find a game", how far the page was
+  scrolled and the row that was opened, which takes the focus again. Opening Permissions unmounts
+  the Games page, so the place is held by Settings, which stays; it is let go once the player is
+  on a page that is neither Games nor Permissions, and when the Games list is reached straight
+  from a Permissions page (its crumb or a link) rather than by Back through the game's own page:
+  that is a new visit, with an empty search (#889). The Games page also re-renders on the
+  Permissions address before Settings swaps it out; that render is no return to the list, so it
+  neither applies nor spends the kept place.
+
 - **SETTINGS-679** What the PC kept of a game's folders is never older than 2 seconds in any part:
   a check made from the PC's folders late in their life expires when those folders do, not 2
   seconds after its own look, so the list may be up to 2 seconds behind the disk and never
