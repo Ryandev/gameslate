@@ -544,8 +544,9 @@ describe('the Permissions routes', () => {
                 'reading',
                 'refused',
                 'switchesProblem',
-                /* PLUGINS-95: the core's own plugin ids and a flag, as the plugin list beside it already tells */
-                'wanted',
+                /* PLUGINS-95, the one exception to SETTINGS-257: a single word (coming, failed or null) for the
+                 * front page's line, never an id: an unpaired device has no use for which plugins were chosen */
+                'chosen',
             ].sort(),
         );
         const game = view.plugins[0]?.games[0];

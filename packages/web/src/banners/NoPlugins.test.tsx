@@ -166,7 +166,7 @@ describe('PLUGINS-95: the line tells nothing wanted from on their way from none 
     });
 
     it('PLUGINS-95: the chosen ones on their way say so, with no prompt to add them; once the first arrives the line is gone', async () => {
-        const { r } = shellWith([], { wanted: [{ id: 'sm64', failed: false }] });
+        const { r } = shellWith([], { chosen: 'coming' });
         await settle();
         expect(r.text()).toContain("GameSlate's game plugins are on their way.");
         expect(r.text()).not.toContain('Add them in');
@@ -176,7 +176,7 @@ describe('PLUGINS-95: the line tells nothing wanted from on their way from none 
             'fetch',
             vi.fn(() =>
                 Promise.resolve(
-                    new Response(JSON.stringify(listOf([pluginView()], { wanted: [] }))),
+                    new Response(JSON.stringify(listOf([pluginView()], { chosen: null }))),
                 ),
             ),
         );
@@ -189,7 +189,7 @@ describe('PLUGINS-95: the line tells nothing wanted from on their way from none 
     });
 
     it('PLUGINS-95: every chosen one failed: none could be installed, with the way to Settings', async () => {
-        const { r, openSettings } = shellWith([], { wanted: [{ id: 'sm64', failed: true }] });
+        const { r, openSettings } = shellWith([], { chosen: 'failed' });
         await settle();
         expect(r.text()).toContain('No game plugins could be installed.');
         r.click(r.button('Settings → Plugins'));
@@ -207,11 +207,17 @@ describe('PLUGINS-95: the line tells nothing wanted from on their way from none 
         expect(r.text()).not.toContain('Add them in');
     });
 
-    it('PLUGINS-95: one on its way and one failed still says on their way', async () => {
+    it('PLUGINS-95: an old PC that says no `chosen` is read as none chosen', async () => {
+        const { r } = shellWith([]);
+        await settle();
+        expect(r.text()).toContain(NO_PLUGINS);
+    });
+
+    it('PLUGINS-95: one refused while the chosen ones are on their way still says on their way', async () => {
         const { r } = shellWith([], {
-            wanted: [
-                { id: 'a', failed: true },
-                { id: 'b', failed: false },
+            chosen: 'coming',
+            refused: [
+                { id: 'x', name: 'X', version: '1.0.0', reason: 'It needs a newer GameSlate' },
             ],
         });
         await settle();

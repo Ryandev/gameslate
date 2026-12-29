@@ -6,6 +6,14 @@ import { blocksSummary, readingEntries } from '../attach/reading-view.js';
 import type { PluginControl } from './control.js';
 import { SWITCHES_UNUSABLE } from './settings.js';
 
+/* Where the installer's chosen plugins stand, in one word (PLUGINS-95): any not installed yet whose last
+ * try has not failed is on its way; else any left is a failure; none wanted is null. */
+function chosenState(wanted: Record<string, { reason: string | null }>): PluginsResponse['chosen'] {
+    const left = Object.values(wanted);
+    if (left.some(entry => entry.reason === null)) return 'coming';
+    return left.length > 0 ? 'failed' : null;
+}
+
 /** The whole answer of GET /api/plugins, for the folders `pc` names and the folder checks
  * `checks` keeps (SETTINGS-642). */
 export function pluginsListing(
@@ -30,10 +38,7 @@ export function pluginsListing(
             }),
         })),
         refused: loaded.refused,
-        wanted: Object.entries(opts.install?.installer.wanted() ?? {}).map(([id, entry]) => ({
-            id,
-            failed: entry.reason !== null,
-        })),
+        chosen: chosenState(opts.install?.installer.wanted() ?? {}),
         installError: opts.install?.installer.damaged ?? null,
         switchesProblem: opts.blocks.problem() === SWITCHES_UNUSABLE ? SWITCHES_UNUSABLE : null,
         blocks: blocksSummary(opts.blocks.now(), loaded, pc, checks),

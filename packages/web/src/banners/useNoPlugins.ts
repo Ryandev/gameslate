@@ -12,8 +12,7 @@ export function useNoPlugins(whileNoGame: boolean): NoPluginsLine {
     const { data } = usePlugins(whileNoGame, false);
     if (!whileNoGame || data === null) return null;
     if (data.plugins.length > 0 || data.hidden.length > 0) return null;
-    const wanted = data.wanted ?? [];
-    if (wanted.some(w => !w.failed)) return 'coming';
-    if (wanted.length > 0 || data.refused.length > 0) return 'failed';
+    if (data.chosen === 'coming') return 'coming';
+    if (data.chosen === 'failed' || data.refused.length > 0) return 'failed';
     return 'add';
 }

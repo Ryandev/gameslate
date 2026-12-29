@@ -369,8 +369,9 @@ once that is built. What the installer and the daemon do with the file is held h
   - the chosen ones all failed, or plugins were found and every one refused: "No game plugins could
     be installed. See Settings → Plugins.", the last two words opening Settings at Plugins.
 
-  The PC tells the page only each wanted plugin's id (the core's own index's) and whether its last try
-  failed: never a plugin's own text or a failure's words. On a phone the sentence's last words and its
+  The PC tells the page one word, `chosen` (`coming`, `failed` or none), worked out on the PC (the
+  refused half is the page's, from the list it already has): never an id or a plugin's or a failure's
+  words (SETTINGS-257). On a phone the sentence's last words and its
   full stop stay together. (PLUGINS-25, 26, 94; the lead, #1104)
 
 ### Stop bundling, the build's side (step 6 of the build order)

@@ -1929,15 +1929,8 @@ describe('assetJobFor', () => {
     });
 });
 
-describe('PLUGINS-95: GET /api/plugins says what is wanted, in ids and a flag only', () => {
-    const wanted = {
-        demo: { permissions: [], reason: null, failedSha256: null },
-        other: {
-            permissions: [],
-            reason: 'GET https://example.test/x.zip?token=SECRET123: HTTP 500',
-            failedSha256: null,
-        },
-    };
+describe('PLUGINS-95: GET /api/plugins says where the chosen plugins stand, in one word', () => {
+    const entry = (reason: string | null) => ({ permissions: [], reason, failedSha256: null });
     const withInstaller = (installer: object) =>
         control({
             install: {
@@ -1950,21 +1943,26 @@ describe('PLUGINS-95: GET /api/plugins says what is wanted, in ids and a flag on
                 routes: { routes: () => [] } as unknown as InstallRoutes,
             },
         });
+    const chosenOf = (wanted: object) => withInstaller({ wanted: () => wanted }).listing().chosen;
 
-    it('PLUGINS-95: each chosen plugin not installed yet is its id and whether its last try failed; none of the failure’s words', () => {
-        const listing = withInstaller({ wanted: () => wanted }).listing();
-        expect(listing.wanted).toEqual([
-            { id: 'demo', failed: false },
-            { id: 'other', failed: true },
-        ]);
-        expect(JSON.stringify(listing)).not.toContain('SECRET123');
-        expect(
-            PluginsResponseSchema.parse(JSON.parse(JSON.stringify(listing))).wanted,
-        ).toHaveLength(2);
+    it('PLUGINS-95: one not tried yet, or one on its way beside a failed one, is coming', () => {
+        expect(chosenOf({ demo: entry(null) })).toBe('coming');
+        expect(chosenOf({ demo: entry(null), other: entry('HTTP 500') })).toBe('coming');
     });
 
-    it('PLUGINS-95: nothing wanted, and a PC with no installer, say none', () => {
-        expect(withInstaller({ wanted: () => ({}) }).listing().wanted).toEqual([]);
-        expect(control({}).listing().wanted).toEqual([]);
+    it('PLUGINS-95: every one failed is failed; none wanted, and a PC with no installer, are null', () => {
+        expect(chosenOf({ demo: entry('HTTP 500'), other: entry('HTTP 404') })).toBe('failed');
+        expect(chosenOf({})).toBeNull();
+        expect(control({}).listing().chosen).toBeNull();
+    });
+
+    it('PLUGINS-95: the answer holds no id and no failure words of a wanted plugin', () => {
+        const wanted = {
+            'secret-id': entry('GET https://example.test/x.zip?token=SECRET123: HTTP 500'),
+        };
+        const text = JSON.stringify(withInstaller({ wanted: () => wanted }).listing());
+        expect(text).not.toContain('SECRET123');
+        expect(text).not.toContain('secret-id');
+        expect(PluginsResponseSchema.parse(JSON.parse(text)).chosen).toBe('failed');
     });
 });
