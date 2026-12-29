@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * Packs a built tree (`yarn build`) into release/gameslate-<version>.tar.gz and its .sha256: the
- * daemon, the web app, the preset plugins, the gameslate command and the console launch wrappers, the user
+ * daemon, the web app (no plugin, PLUGINS-69), the gameslate command and the console launch wrappers, the user
  * service, the Linux installer (deploy/linux), and the licences of everything bundled. The release workflow runs it after `yarn verify`.
  */
 import crypto from 'node:crypto';
@@ -17,7 +17,6 @@ export const RELEASE_FILES = [
     ['dist/webp_enc.wasm', 'webp_enc.wasm'],
     ['dist/webp_enc.LICENSE', 'webp_enc.LICENSE'],
     ['dist/THIRD_PARTY_LICENSES.txt', 'THIRD_PARTY_LICENSES.txt'],
-    ['dist/plugins', 'plugins'],
     ['packages/web/dist', 'web'],
     ['deploy/gameslate', 'bin/gameslate'],
     ['deploy/n64-gameslate', 'bin/n64-gameslate'],

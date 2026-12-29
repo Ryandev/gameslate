@@ -1247,11 +1247,10 @@ core: an older core carries older pins, and moving a PC to an older core is the 
   install (FILES-22). _(the maintainer, 2026-12-15, #36)_
 - **SETTINGS-98** Known plugins and a plugin's update are offered only to a screen that may
   change plugins (PAIRING-17); any other screen sees the list without Install. _(PAIRING-16)_
-- _SETTINGS-99 (not built) The release contains no plugin code, and its preset folders leave the
-  loader's list. (the maintainer, 2026-12-15, #36)_
-- _SETTINGS-100 (not built) A bundled preset moves to installed-from-the-index only when its id
-  and version equal an index pin; hidden presets become uninstalled. (the maintainer, 2026-12-15,
-  #36, review finding 5)_
+- _SETTINGS-99 (replaced by PLUGINS-69 and PLUGINS-70: the release holds no plugin code and the
+  bundle's folder leaves the loader's list; the maintainer, 2026-12-25 and 2026-12-28, #547)_
+- _SETTINGS-100 (withdrawn: no build holds a bundled preset to move, and a PC that has copies in its
+  data folder keeps them, PLUGINS-72; the maintainer, 2026-12-28, #547)_
 - _SETTINGS-101 (not built) A running game that an uninstalled known plugin serves shows one
   offer, Install or Not now; Not now silences it for that game until Settings; no request is made
   before Install. (the maintainer, 2026-12-15, #36)_

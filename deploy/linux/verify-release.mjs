@@ -33,7 +33,7 @@ const VERSION = /^\d+\.\d+\.\d+$/;
 
 /** What the tarball holds that the manifest vouches for, by its path inside the tarball's folder.
  * The Windows zip's `app/` holds the same bytes (one build makes both), so its entries vouch for
- * these. Everything under `web/` and `plugins/` too. */
+ * these. Everything under `web/` too (a release holds no plugin, PLUGINS-69). */
 export const SIGNED_FILES = [
     'gameslate.mjs',
     'quickjs.wasm',
@@ -41,7 +41,7 @@ export const SIGNED_FILES = [
     'webp_enc.LICENSE',
     'THIRD_PARTY_LICENSES.txt',
 ];
-export const SIGNED_FOLDERS = ['web', 'plugins'];
+export const SIGNED_FOLDERS = ['web'];
 /** What the manifest can't vouch for, and the tag's own copy it must equal: what the installer
  * runs or installs (the installer, the command, the unit and the entry in Steam; print-address.mjs shows the QR). */
 export const TAG_COPIES = {

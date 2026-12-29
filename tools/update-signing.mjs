@@ -144,45 +144,25 @@ export function releaseNotes(text) {
     return notes;
 }
 
-/* the plugin folders a zip's app holds, by id, with the version their manifest names */
-function zipPlugins(files, root) {
+/** Throws when the zip holds a plugin folder: a build carries no plugin (PLUGINS-71). */
+export function checkNoPlugins(files, root) {
     const prefix = `${root}/app/plugins/`;
-    const found = new Map();
-    for (const [name, data] of files) {
-        if (!name.startsWith(prefix)) continue;
-        const [id, ...rest] = name.slice(prefix.length).split('/');
-        if (rest.join('/') !== 'manifest.json') {
-            if (!found.has(id)) found.set(id, null);
-            continue;
-        }
-        found.set(id, JSON.parse(data.toString('utf8')).version);
-    }
-    return found;
-}
-
-/** Throws unless the zip's plugin folders are exactly the lock's ids at the lock's versions. */
-export function checkPluginsMatchLock(files, root, lockPlugins) {
-    const found = zipPlugins(files, root);
-    const want = new Map(lockPlugins.map(p => [p.id, p.version]));
-    const problems = [];
-    for (const [id, version] of want)
-        if (found.get(id) !== version)
-            problems.push(`${id} ${version} is ${found.has(id) ? `${found.get(id)}` : 'missing'}`);
-    for (const id of found.keys()) if (!want.has(id)) problems.push(`${id} isn't in the lock`);
-    if (problems.length > 0)
-        throw new Error(`the zip's plugins aren't the lock's: ${problems.join('; ')}`);
+    const found = [...files.keys()].find(name => name.startsWith(prefix));
+    if (found !== undefined)
+        throw new Error(
+            `the zip holds a plugin folder: ${found.slice(root.length + 1)} (a build holds no plugin, PLUGINS-71)`,
+        );
 }
 
 /** The update manifest's text for a tester zip (UPDATES-05). */
-export function manifestText({ version, zipName, zip, lock, nodePin, notes }) {
+export function manifestText({ version, zipName, zip, nodePin, notes }) {
     if (zipName !== `GameSlate-${version}-windows.zip`)
         throw new Error(`the zip is ${zipName}, not GameSlate-${version}-windows.zip`);
     const root = `GameSlate-${version}`;
     const files = readZip(zip);
     const outside = [...files.keys()].filter(n => !n.startsWith(`${root}/`));
     if (outside.length > 0) throw new Error(`files outside ${root}/: ${outside.join(', ')}`);
-    const plugins = lock.plugins.map(p => ({ id: p.id, version: p.version, sha256: p.sha256 }));
-    checkPluginsMatchLock(files, root, plugins);
+    checkNoPlugins(files, root);
     const manifest = {
         format: 1,
         product: PRODUCT,
@@ -195,7 +175,6 @@ export function manifestText({ version, zipName, zip, lock, nodePin, notes }) {
                 sha256: sha256Of(data),
             }))
             .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
-        plugins,
         node: { version: nodePin.version, sha256: nodePin.sha256 },
         notes: releaseNotes(notes),
     };

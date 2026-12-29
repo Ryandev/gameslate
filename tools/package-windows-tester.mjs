@@ -4,7 +4,8 @@
  * (`yarn build`): GameSlate.exe, made from Node for Windows at the version pinned in
  * deploy/windows/node.json (checked by sha256; tools/windows-exe.mjs, WINDOWS-27, 28), koffi's native file for reading emulators' memory (built from source by the koffi
  * release workflow, pinned in deploy/windows/koffi.json by sha256: docs/specs/windows-memory.md,
- * WINMEM-10), the daemon bundle and its WebAssembly, the web app, the pinned plugins, the licences,
+ * WINMEM-10), the daemon bundle and its WebAssembly, the web app, the licences (no plugin: the
+ * first start adds them, docs/specs/plugins-separate.md, PLUGINS-69),
  * the launcher, the setup script and the tester's README, in release/GameSlate-<version>-windows.zip
  * with its .sha256. The build sits in `app/`, which an update replaces whole; the release
  * workflow signs a manifest of the zip (docs/specs/updates.md). The zip is written by hand (stored
@@ -29,7 +30,6 @@ export const TESTER_FILES = [
     ['dist/webp_enc.wasm', 'app/webp_enc.wasm'],
     ['dist/webp_enc.LICENSE', 'app/webp_enc.LICENSE'],
     ['dist/THIRD_PARTY_LICENSES.txt', 'app/THIRD_PARTY_LICENSES.txt'],
-    ['dist/plugins', 'app/plugins'],
     ['packages/web/dist', 'app/web'],
     /* the tray's icon, read from beside the bundle (docs/specs/windows-tray.md, TRAY-10) */
     ['deploy/windows/gameslate.ico', 'app/gameslate.ico'],

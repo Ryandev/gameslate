@@ -320,6 +320,35 @@ once that is built. What the installer and the daemon do with the file is held h
 - _PLUGINS-85 (not built: #547) The zip a tester unpacks by hand carries `plugins-wanted.json`
   with `"fromZip": true` and every id of the index it was built from (PLUGINS-05, 81)._
 
+### Stop bundling, the build's side (step 6 of the build order)
+
+PLUGINS-01 stays italic until the Windows installer's own files (`GameSlate.iss`,
+`package-windows-installer.mjs`, the installer's tests, #1087) say the same; these hold the rest.
+Built in step 6 of the build order: the zip, the tarball, the loader, the manifest and the updater.
+Not built here: the installer's files, and the Settings page's "Allow and install" for an update
+(the web's `needs-yes` and the `/api/updates/accept` route, now never produced), the sdk's
+`plugins-mismatch` refusal reason and its `needs-yes` status: a follow-up for a core session.
+
+- **PLUGINS-69** The Windows zip and the Linux tarball hold no plugin folder: `TESTER_FILES` and
+  `RELEASE_FILES` name no `dist/plugins`, and a build that has no `dist/plugins` still packs.
+  `yarn build` still unpacks the pinned plugins into `dist/plugins` for `yarn ui:demo` and
+  `yarn deploy:chimeraos`, which name that folder themselves; a package never reads it. (PLUGINS-01;
+  the maintainer, 2026-12-25 and 2026-12-28, #547)
+- **PLUGINS-70** The loader's folders are `<dataDir>/plugins`, the player's installs and
+  `GAMESLATE_PLUGINS_DIR`: the folder beside the bundle (`<bundle>/plugins`) is not read, so a
+  `plugins` folder next to `gameslate.mjs` presents no preset. A developer who runs the bundle from
+  `dist/` sets `GAMESLATE_PLUGINS_DIR` to `dist/plugins` (`yarn ui:demo` does). (PLUGINS-01)
+- **PLUGINS-71** `update-manifest.json` names no plugin: no `plugins` line, and the builder does not
+  compare the zip's plugin folders with the lock (UPDATES-05); the checker that signs refuses a
+  manifest carrying one; the updater reads none, so a staged build is never held for "a plugin asks
+  for a permission" or "the build adds a plugin" (UPDATES-11 step 6 and UPDATES-14 go). (PLUGINS-01)
+- **PLUGINS-72** An install made before the choice file existed keeps its plugins. A missing
+  `plugins-wanted.json` with no recorded choice wants nothing and **fetches nothing, and removes,
+  hides and unloads nothing**: a plugin already in `<dataDir>/plugins` or installed by the player
+  stays loaded and listed as it was. The Linux installer replaces only the program's own files and
+  `web/`, never `plugins/`, so an update from a tarball that held plugins keeps those folders in
+  `<dataDir>/plugins`. (PLUGINS-26; the lead, 2026-12-29, on #1087 finding 5)
+
 ### A plugin that won't load, and no going back
 
 - **PLUGINS-09** There is no rollback: the kept previous version, the `rollback` route, `skipVersion`

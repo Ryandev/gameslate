@@ -59,7 +59,7 @@ function builtTree(skip: string[] = []): string {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-wintester-'));
     for (const [from] of TESTER_FILES) {
         if (skip.includes(from)) continue;
-        const isFolder = from === 'dist/plugins' || from === 'packages/web/dist';
+        const isFolder = from === 'packages/web/dist';
         const target = isFolder ? path.join(root, from, 'sub', 'index.txt') : path.join(root, from);
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.writeFileSync(target, `${from}\nline two\n`);
@@ -148,7 +148,7 @@ describe('zipEntries and readZip', () => {
 });
 
 describe('testerEntries', () => {
-    it('WINDOWS-12, WINDOWS-21, TRAY-10: the bundle, web app, plugins, launcher, setup and its .cmd, README, licences and Node, in one folder', () => {
+    it('WINDOWS-12, WINDOWS-21, TRAY-10, PLUGINS-69: the bundle, web app, launcher, setup and its .cmd, README, licences and Node, in one folder', () => {
         const entries = testerEntries(
             builtTree(),
             'GameSlate-9.9.9',
@@ -162,7 +162,6 @@ describe('testerEntries', () => {
             'app/quickjs.wasm',
             'app/webp_enc.wasm',
             'app/THIRD_PARTY_LICENSES.txt',
-            'app/plugins/sub/index.txt',
             'app/web/sub/index.txt',
             'GameSlate.cmd',
             'Setup-GameSlate.ps1',
@@ -183,6 +182,9 @@ describe('testerEntries', () => {
         ])
             expect(names).toContain(`GameSlate-9.9.9/${n}`);
         expect(names.every(n => n.startsWith('GameSlate-9.9.9/'))).toBe(true);
+        /* PLUGINS-69: no plugin folder (the maintainer, 2026-12-25 and 2026-12-28, #547) */
+        expect(names.filter(n => /\/plugins(\/|$)/.test(n))).toEqual([]);
+        expect(TESTER_FILES.map(([from]) => from)).not.toContain('dist/plugins');
         /* nothing else of Node's zip: no node.exe beside GameSlate.exe, no npm */
         expect(names.filter(n => /node\.exe|npm|\/node\//.test(n))).toEqual([]);
         const text = (n: string) =>
@@ -201,12 +203,12 @@ describe('testerEntries', () => {
     it('WINDOWS-12: a missing piece stops the build, naming it', () => {
         expect(() =>
             testerEntries(
-                builtTree(['dist/plugins', 'deploy/windows/README-tester.md']),
+                builtTree(['dist/gameslate.mjs', 'deploy/windows/README-tester.md']),
                 'G',
                 { zip: nodeZip(), pin: PIN, exe: EXE },
                 KOFFI,
             ),
-        ).toThrow(/^not built: dist\/plugins, deploy\/windows\/README-tester\.md/);
+        ).toThrow(/^not built: dist\/gameslate\.mjs, deploy\/windows\/README-tester\.md/);
         expect(() =>
             testerEntries(
                 builtTree(),

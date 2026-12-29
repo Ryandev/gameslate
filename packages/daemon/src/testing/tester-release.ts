@@ -1,5 +1,4 @@
 import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
-import type { PluginManifest } from '@gameslate/sdk';
 import { zipEntries } from '../../../sdk/build/zip.mjs';
 import type { FakeRoute } from './plugin-release.js';
 
@@ -43,27 +42,6 @@ export function statementFile(
     return Buffer.from(`${JSON.stringify({ format: 1, serial, releaseKey, notAfter }, null, 4)}\n`);
 }
 
-/** A plugin manifest for a pinned preset; `builds` sets what memory it asks to read. */
-export function presetManifest(id: string, version: string, buildIds = ['aaaa']): PluginManifest {
-    return {
-        id,
-        name: `Plugin ${id}`,
-        version,
-        sdkApi: 5,
-        testedWith: ['9.9.9'],
-        code: { file: 'live.js', sha256: 'a'.repeat(64) },
-        games: [
-            {
-                id: `${id}-game`,
-                title: `Game ${id}`,
-                inputs: [],
-                downloads: [],
-                builds: buildIds.map(b => ({ id: b, name: 'game', kind: 'program' as const })),
-            },
-        ],
-    };
-}
-
 export interface TesterRelease {
     version: string;
     zip: Buffer;
@@ -72,22 +50,16 @@ export interface TesterRelease {
     fields: Record<string, unknown>;
 }
 
-/** A tester zip (`GameSlate-<version>/…`) and its manifest; `plugins` are raw manifest objects. */
+/** A tester zip (`GameSlate-<version>/…`) and its manifest. A build holds no plugin (PLUGINS-69,
+ * 71); `files` adds any other file. */
 export function testerRelease(
     version: string,
-    opts: { plugins?: Array<Record<string, unknown>>; files?: Record<string, string> } = {},
+    opts: { files?: Record<string, string> } = {},
 ): TesterRelease {
-    const plugins = opts.plugins ?? [{ ...presetManifest('demo', '1.0.0') }];
     const files: Record<string, Buffer> = {
         'GameSlate.cmd': Buffer.from('@echo off\r\n'),
         'app/gameslate.mjs': Buffer.from(`/* GameSlate ${version} */\n`),
         'app/web/index.html': Buffer.from('<!doctype html>\n'),
-        ...Object.fromEntries(
-            plugins.map(p => [
-                `app/plugins/${String(p.id)}/manifest.json`,
-                Buffer.from(JSON.stringify(p)),
-            ]),
-        ),
         ...Object.fromEntries(
             Object.entries(opts.files ?? {}).map(([k, v]) => [k, Buffer.from(v)]),
         ),
@@ -104,11 +76,6 @@ export function testerRelease(
         files: Object.entries(files)
             .map(([path, data]) => ({ path, size: data.length, sha256: sha256(data) }))
             .sort((a, b) => (a.path < b.path ? -1 : 1)),
-        plugins: plugins.map(p => ({
-            id: String(p.id),
-            version: String(p.version),
-            sha256: 'b'.repeat(64),
-        })),
         node: { version: 'v24.5.0', sha256: 'c'.repeat(64) },
         notes: `What changed in ${version}.`,
     };

@@ -36,7 +36,6 @@ export function testerUpdater(opts: {
     const { appDir, daemon } = opts;
     const updater = new Updater({
         updateDir: path.join(appDir, 'update'),
-        appPluginsDir: path.join(appDir, 'app', 'plugins'),
         installed: opts.installed,
         rootKey: opts.rootKey,
         fetch: opts.fetch(SMALL_FETCH_TIMEOUT_MS),

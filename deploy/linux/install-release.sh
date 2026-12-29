@@ -46,9 +46,10 @@ SERVICE=gameslate.service
 WAIT_SECONDS="${GAMESLATE_WAIT_SECONDS:-60}"
 # the daemon reads other programs' memory through /proc: where the kernel says how far it may
 YAMA_FILE="${GAMESLATE_YAMA_FILE:-/proc/sys/kernel/yama/ptrace_scope}"
-# what a release replaces as a whole: files of the program, then the two folders
+# what a release replaces as a whole: files of the program, then its folder. Never plugins/: the
+# release holds none (PLUGINS-72), so an older install keeps the ones in its data folder
 PROGRAM_FILES="gs-steam-entry gs-steam-entry.mjs gameslate.mjs quickjs.wasm webp_enc.wasm webp_enc.LICENSE THIRD_PARTY_LICENSES.txt LICENSE THIRD_PARTY_NOTICES.md"
-PROGRAM_FOLDERS="web plugins"
+PROGRAM_FOLDERS="web"
 # set while a started service still runs what it started with: removed only by a restart that worked
 RESTART_MARK="$DATA/.restart-needed"
 # the new files made ready beside the old (NEW), the old kept until the restart works (OLD), and
