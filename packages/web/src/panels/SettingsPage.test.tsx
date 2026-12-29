@@ -734,11 +734,11 @@ describe('SettingsPage', () => {
                     }),
                 ],
             });
-        /* the browser's Back: the address changes by itself and the page hears it */
-        const back = () =>
+        /* the browser's Back: the address changes by itself and the page hears it; waits for what Back should show, with room for a loaded machine */
+        const back = (shown: () => void) =>
             act(async () => {
                 window.history.back();
-                await new Promise(done => setTimeout(done, 20));
+                await vi.waitFor(shown, { timeout: 20_000 });
             });
         const tick = () => act(async () => void (await new Promise(done => setTimeout(done, 0))));
         const rowOf = (r: ReturnType<typeof render>, name: string) =>
@@ -816,12 +816,14 @@ describe('SettingsPage', () => {
             r.click(rowOf(r, 'Star Fox'));
             await tick();
             expect(scroller(r).scrollTop).toBe(0);
-            await back();
-            expect(scroller(r).scrollTop).toBe(250);
-            expect(document.activeElement).toBe(rowOf(r, 'Star Fox'));
-            await back();
-            expect(scroller(r).scrollTop).toBe(40);
-            expect(document.activeElement).toBe(rowOf(r, 'Nintendo 64'));
+            await back(() => {
+                expect(scroller(r).scrollTop).toBe(250);
+                expect(document.activeElement).toBe(rowOf(r, 'Star Fox'));
+            });
+            await back(() => {
+                expect(scroller(r).scrollTop).toBe(40);
+                expect(document.activeElement).toBe(rowOf(r, 'Nintendo 64'));
+            });
             done(r);
         });
 
