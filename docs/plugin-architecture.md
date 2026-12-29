@@ -544,8 +544,10 @@ self-built or ad-hoc-signed binaries).
   a 2.4.2 entry doesn't cover 2.4.3. A plugin a tester build pins lists that build's version
   before the build is released. Why it came up: in the 2.4.2 tester build every plugin listed
   only 2.3.0, so Settings marked them all.
-- Updates keep the previous version so the user can roll back, and a plugin that fails to load
-  never stops the core starting.
+- There is no going back a version (the maintainer, 2026-12-25, #547): an update keeps the
+  working version only until the new one has loaded, and a new version that fails its checks or
+  doesn't load is dropped and the working one kept (PLUGINS-09). A plugin that fails to load never
+  stops the core starting.
 
 ## Threat model
 
@@ -833,14 +835,17 @@ The boundary is made real inside this repo first, then repos are split:
    folders its asset code reads and the files it downloads), then downloads the zip,
    refuses a hash mismatch or a zip whose own manifest isn't the published one, checks it as the
    loader would (and undoes the install if the reloaded core still refuses it), and unpacks it into `~/.local/share/gameslate/installed/plugins/<id>/` (a loader
-   folder after the presets), keeping the version it replaces in `previous/<id>/` for a rollback.
+   folder after the presets), keeping the version it replaces in `working/<id>/` only until the new
+   one has loaded, with a mark in `installed.json` that a restart finds and puts the working copy back
+   from (PLUGINS-09).
    The zip reader refuses symlinks, absolute and `..` names, encryption, zip64, and more than
    5,000 entries, 32 MiB per file or 128 MiB in all (`packages/daemon/src/install/`). Each manifest
    URL is re-read a minute after start, hourly, and when the cog opens; a newer version asking for
    the same or fewer permissions installs itself once none of its games is running (per-plugin
    switch, on by default), and one asking for more waits for consent to exactly that version (the
-   confirmation carries its zip's sha256). A version that failed to install isn't retried by
-   itself, and a rollback skips the version it left, until a newer one appears. Presets can be hidden, not removed. A reload keeps the loaded
+   confirmation carries its zip's sha256). A version whose zip passed its hash and then failed
+   its checks or didn't load isn't retried by itself until a newer one appears; one that failed
+   for any other reason (a dropped connection, a full disk) is tried again. Presets can be hidden, not removed. A reload keeps the loaded
    code of every plugin whose folder and manifest didn't change. Every fetch is https to a public
    address: each redirect is followed by the daemon and checked again, and names resolving to
    loopback, link-local or private addresses are refused (`install/public-host.ts`). The cog's

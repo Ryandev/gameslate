@@ -1,7 +1,6 @@
 import path from 'node:path';
 import createDebug from 'debug';
 import {
-    compareVersions,
     fileGrantPermissions,
     guard,
     pluginPermissions,
@@ -12,52 +11,54 @@ import {
     type PluginPreview,
 } from '@gameslate/sdk';
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
-import { addedHere } from '../config/permissions-here.js';
 import type { FileGrants } from '../plugins/file-grants.js';
-import { claimProblem } from '../plugins/loader.js';
 import { currentWants } from './pending-wants.js';
 import {
     downloadBundle,
     downloadKnownZip,
     fetchPluginSource,
     sha256Of,
-    zipManifest,
-    zipMismatch,
     type FetchFn,
 } from './fetch-plugin.js';
+import { checkedZip } from './install-checks.js';
+import { RejectedVersion, rejectionText } from './install-rejected.js';
 import {
     keepsAutoUpdate,
+    NOTHING_INSTALLED,
     readInstallState,
     writeInstallState,
     type InstalledPlugin,
     type InstallState,
 } from './install-state.js';
 import {
+    dropWorkingCopy,
     loadedFrom,
     PLUGINS_SUBDIR,
     removeFolders,
     swapIn,
-    swapWithKept,
     undoSwapIn,
     unpackToStaging,
 } from './install-files.js';
 import * as known from './known-plugins.js';
 import { previewOf } from './preview.js';
+import { checkedEntry } from './update-check.js';
 import { recordYes } from './record-yes.js';
-import { readZip } from './zip.js';
 
 /*
  * Plugins the player adds by URL (docs/plugin-architecture.md, "Hosting on GitHub"). Layout under
  * the install folder (`root`):
  *   plugins/<id>/    the version in use: a plugin folder the loader reads after the presets
- *   previous/<id>/   the version before the last update, kept for a rollback
+ *   working/<id>/    the version in use, waiting while its replacement loads (PLUGINS-09)
  *   staging/         a zip unpacks here, is checked, then renamed into plugins/
- *   installed.json   sources, accepted versions and permissions, pending updates (install-state.ts)
+ *   installed.json   sources, accepted versions and permissions, pending updates, and the mark of
+ *                    a load in progress (install-state.ts; a restart that finds it undoes the
+ *                    swap: install-recovery.ts)
  * (the folder moves are install-files.ts). Updates: each manifest URL is re-read about hourly and
  * when the cog opens. A newer version that asks for no new permissions installs itself once none
  * of its games is running (when its auto-update switch is on); one that asks for more waits for
- * the player's confirmation of exactly that version. A version that failed to install isn't tried
- * again by itself. A new version that doesn't load is undone. Operations run one at a time.
+ * the player's confirmation of exactly that version. A new version that fails its checks or
+ * doesn't load is dropped and the working one kept, with no way back to an older one; its zip isn't
+ * tried again by itself. Operations run one at a time.
  */
 
 const log = createDebug('gameslate:install');
@@ -98,7 +99,7 @@ type HowInstalled = 'added' | 'confirmed' | 'by-itself';
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export class PluginInstaller {
-    private state: InstallState = { plugins: {}, hidden: [] };
+    private state: InstallState = NOTHING_INSTALLED;
     /** why the saved state couldn't be read: every change is refused until it's fixed */
     readonly damaged: string | null = null;
     private queue: Promise<unknown> = Promise.resolve();
@@ -140,7 +141,6 @@ export class PluginInstaller {
             url: entry.url,
             updates: entry.kind === 'manifest',
             autoUpdate: entry.autoUpdate,
-            previous: entry.previous?.version ?? null,
             update: pending
                 ? {
                       version: pending.manifest.version,
@@ -237,26 +237,7 @@ export class PluginInstaller {
         });
     }
 
-    /** Swaps the version in use with the one kept for a rollback. */
-    rollback(id: string): Promise<void> {
-        return this.serial(async () => {
-            const entry = this.entry(id);
-            guard(entry.previous, `${id} has no earlier version kept`);
-            swapWithKept(this.opts.root, id);
-            const { version, sha256, permissions } = entry;
-            this.save(id, {
-                ...entry,
-                ...entry.previous,
-                previous: { version, sha256, permissions },
-                skipVersion: version,
-                pending: null,
-            });
-            log('%s rolled back from %s to %s', id, version, entry.previous.version);
-            await this.opts.reload();
-        });
-    }
-
-    /** Deletes an installed plugin and the version kept for it, and forgets the files the
+    /** Deletes an installed plugin, and forgets the files the
      * player let it read (FILES-22): first, so a record that can't be written changes nothing. */
     remove(id: string): Promise<void> {
         return this.serial(async () => {
@@ -296,7 +277,8 @@ export class PluginInstaller {
     checkForUpdates(): Promise<void> {
         return this.serial(async () => {
             for (const [id, entry] of Object.entries(this.state.plugins)) {
-                if (entry.kind === 'manifest') await this.check(id, entry);
+                if (entry.kind !== 'manifest') continue;
+                this.save(id, await checkedEntry(this.opts, id, entry));
             }
             await this.applyWaiting();
         });
@@ -311,12 +293,13 @@ export class PluginInstaller {
         for (const [id, entry] of Object.entries(this.state.plugins)) {
             if (!entry.pending || !this.installsItself(entry)) continue;
             if (this.opts.isRunning(this.gamesOf(id, entry))) continue;
-            const failedSha256 = entry.pending.bundle.sha256;
             await this.applyPending(id, 'by-itself').catch((e: unknown) => {
-                /* shown in the cog; not retried by itself until another version is published */
+                /* a version that failed its checks or its load is recorded where it failed
+                 * (`rejected`); any other failure (a dropped connection, a full disk) records no
+                 * zip, so the next pass tries it again (PLUGINS-09). Shown in the cog */
+                if (e instanceof RejectedVersion) return;
                 this.save(id, {
                     ...this.entry(id),
-                    failedSha256,
                     checkError: `the update failed: ${errorText(e)}`,
                 });
             });
@@ -341,34 +324,8 @@ export class PluginInstaller {
             entry.autoUpdate &&
             pending !== null &&
             this.wantsNow(pending).length === 0 &&
-            pending.manifest.version !== entry.skipVersion &&
             pending.bundle.sha256 !== entry.failedSha256
         );
-    }
-
-    private async check(id: string, entry: InstalledPlugin): Promise<void> {
-        try {
-            const fetched = await fetchPluginSource(this.opts.fetch, entry.url);
-            guard(fetched.kind === 'manifest', `${entry.url} now serves a zip`);
-            const { manifest } = fetched;
-            guard(manifest.id === id, `${entry.url} now serves ${manifest.id}`);
-            const newer = compareVersions(manifest.version, entry.version) > 0;
-            const wants = [
-                ...addedHere(entry.permissions, manifest),
-                ...fileGrantPermissions(this.opts.fileGrants.getUnaccepted(manifest)),
-            ];
-            const failed = entry.failedSha256 === fetched.bundle.sha256;
-            this.save(id, {
-                ...entry,
-                pending: newer ? { manifest, bundle: fetched.bundle, wants } : null,
-                checkError: failed ? entry.checkError : null,
-            });
-        } catch (e) {
-            /* Recovered: a failed update check is logged and saved as that plugin's checkError,
-             * so the player sees it */
-            log('update check for %s failed: %s', id, errorText(e));
-            this.save(id, { ...entry, checkError: errorText(e) });
-        }
     }
 
     private async applyPending(id: string, how: HowInstalled): Promise<void> {
@@ -397,8 +354,9 @@ export class PluginInstaller {
         await this.activate(zip, pending.manifest, entry, how);
     }
 
-    /** Checks a zip and makes it the version in use, keeping the one it replaces; undone when
-     * the reloaded core doesn't load it. */
+    /** Checks a zip and makes it the version in use. The working version waits until the new one
+     * has loaded and is put back if it doesn't (PLUGINS-09): a version that fails is dropped,
+     * recorded as the zip not to try again, and said at the plugin. */
     private async activate(
         zip: Buffer,
         published: PluginManifest | null,
@@ -408,60 +366,90 @@ export class PluginInstaller {
         /* a yes the record can't take is refused before anything changes (FILES-07) */
         const recordProblem = how === 'by-itself' ? null : this.opts.fileGrants.problem();
         guard(!recordProblem, () => `${recordProblem}`);
-        const files = readZip(zip);
-        const manifest = zipManifest(files);
-        const mismatch = published ? zipMismatch(published, manifest) : null;
-        guard(!mismatch, () => `${mismatch}`);
-        const others = this.opts.loaded().filter(p => p.manifest.id !== manifest.id);
-        const claimed = claimProblem(manifest, others);
-        guard(!claimed, () => `${claimed}`);
+        try {
+            await this.activateChecked(zip, published, source, how);
+        } catch (e) {
+            if (e instanceof RejectedVersion) throw this.rejected(e, sha256Of(zip));
+            throw e;
+        }
+    }
+
+    /** The zip's version failed after its hash held: said at the plugin it didn't replace, and
+     * its zip recorded so it isn't tried again by itself. */
+    private rejected(e: RejectedVersion, sha256: string): RejectedVersion {
+        const { id } = e.rejection;
+        const entry = id === null ? undefined : this.find(id);
+        const text = rejectionText(e.rejection, entry?.version ?? null);
+        if (id !== null && entry) {
+            this.save(id, { ...entry, failedSha256: sha256, checkError: text });
+        }
+        return new RejectedVersion(e.rejection, text);
+    }
+
+    private async activateChecked(
+        zip: Buffer,
+        published: PluginManifest | null,
+        source: Pick<InstalledPlugin, 'url' | 'kind' | 'autoUpdate'>,
+        how: HowInstalled,
+    ): Promise<void> {
+        const { manifest, files } = checkedZip(zip, published, this.opts.loaded());
         /* an earlier yes under this id never covers the plugin added now, not even when its own
          * yes fails to save after the swap below: its builds then wait for a Review (FILES-22) */
         if (how === 'added') this.opts.fileGrants.forget(manifest.id);
-        const staged = unpackToStaging(this.opts.root, files, manifest.id);
+        const { id, version } = manifest;
+        const staged = unpackToStaging(this.opts.root, files, id);
         const before = this.state;
-        const was = this.find(manifest.id);
+        const working = this.find(id)?.version ?? null;
         let kept: boolean;
         try {
             const problem = this.opts.inspect(staged.dir, manifest);
-            guard(!problem, `${manifest.id} ${manifest.version} can't load: ${problem}`);
-            kept = swapIn(this.opts.root, staged.dir, manifest.id, {
-                keep: was !== undefined,
-            });
+            if (problem) {
+                log("%s %s can't load: %s", id, version, problem);
+                throw new RejectedVersion({ kind: 'checks', version, detail: problem, id });
+            }
+            /* the mark first: a crash while the new one loads leaves it for the next start */
+            this.write({ ...before, loading: { id, working, next: version } });
+            kept = swapIn(this.opts.root, staged.dir, id, { keep: working !== null });
+        } catch (e) {
+            this.write(before);
+            throw e;
         } finally {
             staged.cleanup();
         }
-        this.save(manifest.id, {
+        await this.opts.reload();
+        if (!loadedFrom(this.opts.loaded(), this.opts.root, manifest)) {
+            undoSwapIn(this.opts.root, id, kept);
+            this.write(before);
+            await this.opts.reload();
+            throw new RejectedVersion({
+                kind: 'load',
+                version,
+                detail: 'the reload did not load it',
+                id,
+            });
+        }
+        /* the record and the end of the mark in one write: a crash between would leave the new
+         * version recorded and the working copy put back */
+        const installed: InstalledPlugin = {
             ...source,
-            version: manifest.version,
+            version,
             sha256: sha256Of(zip),
             permissions: pluginPermissions(manifest, PERMISSION_CONTEXT),
             installedAt: this.opts.now(),
-            /* a version from another URL is kept only to undo a failed load, never to roll
-             * back to: it would run under this one's URL and file lines (FILES-22) */
-            previous:
-                kept && was && was.url === source.url
-                    ? { version: was.version, sha256: was.sha256, permissions: was.permissions }
-                    : null,
-            skipVersion: null,
             failedSha256: null,
             pending: null,
             checkError: null,
+        };
+        this.write({
+            ...this.state,
+            loading: null,
+            plugins: { ...this.state.plugins, [id]: installed },
         });
-        await this.opts.reload();
-        if (loadedFrom(this.opts.loaded(), this.opts.root, manifest)) {
-            /* the player confirmed this zip, its file lines shown (FILES-10); one installing itself
-             * asked for nothing new */
-            log('installed %s %s from %s', manifest.id, manifest.version, source.url);
-            if (how !== 'by-itself') recordYes(this.opts.fileGrants, manifest);
-            return;
-        }
-        undoSwapIn(this.opts.root, manifest.id, kept);
-        this.write(before);
-        await this.opts.reload();
-        throw new Error(
-            `${manifest.id} ${manifest.version} didn't load (the daemon's log says why)`,
-        );
+        dropWorkingCopy(this.opts.root, id);
+        /* the player confirmed this zip, its file lines shown (FILES-10); one installing itself
+         * asked for nothing new */
+        log('installed %s %s from %s', id, version, source.url);
+        if (how !== 'by-itself') recordYes(this.opts.fileGrants, manifest);
     }
 
     /* own keys only: an id like `constructor` must not find Object.prototype's */

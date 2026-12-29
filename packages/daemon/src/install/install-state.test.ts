@@ -31,8 +31,6 @@ const record = (pending: unknown) => ({
     kind: 'manifest',
     autoUpdate: true,
     installedAt: 1,
-    previous: null,
-    skipVersion: null,
     pending,
     checkError: null,
     failedSha256: null,
@@ -44,6 +42,18 @@ const write = (pending: unknown) =>
     );
 
 describe('readInstallState', () => {
+    it('PLUGINS-09: reads a record an older core saved with a kept version, which it drops, and no mark', () => {
+        const older = { ...record(null), previous: null, skipVersion: '1.0.1' };
+        fs.writeFileSync(
+            path.join(root, STATE_FILE),
+            JSON.stringify({ plugins: { demo: older }, hidden: [] }),
+        );
+        const read = readInstallState(root);
+        expect(read.loading).toBeNull();
+        expect(read.plugins.demo).not.toHaveProperty('previous');
+        expect(read.plugins.demo).not.toHaveProperty('skipVersion');
+    });
+
     it('keeps a pending update that still validates', () => {
         write(pendingWith('Demo'));
         expect(readInstallState(root).plugins.demo?.pending?.manifest.version).toBe('1.1.0');

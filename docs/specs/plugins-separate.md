@@ -1,7 +1,7 @@
 # Our plugins leave the core (#547, with #36's SETTINGS-99 and SETTINGS-100)
 
-Design only: nothing here is built, so every criterion is italic (`docs/specs/README.md`). Ids are
-`PLUGINS-01` onward.
+Design only but for PLUGINS-09 (built, bold: step 1 of the build order): the other criteria are
+italic (`docs/specs/README.md`). Ids are `PLUGINS-01` onward.
 
 ## Decided
 
@@ -218,19 +218,23 @@ that fails a check is used, and a failed list never lowers what the core's own i
 
 ### A plugin that won't load, and no going back
 
-- _PLUGINS-09 (not built: #547) There is no rollback: the kept previous version, `rollback`
-  (`install-routes.ts:51`), `skipVersion` and the Roll back button go, for every plugin (decided
-  2026-12-25). Instead a new version that doesn't pass its checks or won't load is dropped by
-  itself and the working one stays: the player sees at the plugin "<version> couldn't be installed:
-  <the reason>, <the working version> is still in use". **The working copy is kept until the new one
-  has loaded**, with a mark in `installed.json` (the id, the working version, the new one) that a
-  restart finds: a crash while loading ends with the mark still there, and the next start puts the
-  working copy back (`activate`'s `undoSwapIn` does this only for a failed load that returns, not for
-  a crash, `installer.ts:402-`). `failedSha256` is recorded **only when bytes that passed the hash
-  fail inspection or loading**; a dropped connection or a full disk records nothing, so that version
-  is tried again (today any failure of a by-itself update records it, `installer.ts:314-321`).
-  Replaces SETTINGS-93's "keeps no version to roll back to" and changes the sentence in
-  `plugin-architecture.md`, "Versions". (the maintainer, 2026-12-25, #547)_
+- **PLUGINS-09** There is no rollback: the kept previous version, the `rollback` route, `skipVersion`
+  and the Roll back button are gone, for every plugin (decided 2026-12-25). Instead a new version
+  that doesn't pass its checks or won't load is dropped by itself and the working one stays: the
+  player sees at the plugin "<version> couldn't be installed: <the reason>, <the working version> is
+  still in use". The reason is one of three fixed phrasings of the core's own ("the download isn't a
+  readable plugin", "it didn't pass GameSlate's checks", "it didn't load"): what a check or the
+  plugin said goes to the PC's log and never to the screen (`security-design.md`). **The working copy
+  is kept until the new one has loaded**, in `working/<id>/`, with a mark in `installed.json` (the
+  id, the working version, the new one) that a restart finds: a crash while loading ends with the
+  mark still there, and the next start, before any plugin loads, puts the working copy back (a first
+  install with nothing before it is removed). `failedSha256` is recorded **only when bytes that passed
+  the hash fail inspection or loading**; a dropped connection or a full disk records nothing, so that
+  version is tried again. Replaces SETTINGS-93's "keeps no version to roll back to" and changes the
+  sentence in `plugin-architecture.md`, "Versions". Held by `installer.test.ts` (the order of the
+  swap, the crash, the failures that record a zip and those that don't), `install-state.test.ts` (an
+  older record reads), `PluginPage.test.tsx` and `PluginsPage.test.tsx` (the words at the plugin, and
+  no way back). (the maintainer, 2026-12-25, #547)
 
 ### The signed plugin list: any one plugin updates alone
 

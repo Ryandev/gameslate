@@ -8,6 +8,7 @@ import type { ConsentDesk } from '../attach/consent-desk.js';
 import { DirectAttach, DIRECT_POLL_MS } from '../attach/direct-attach.js';
 import { daemonLoop } from '../loop-watch.js';
 import { InstallRoutes } from '../install/install-routes.js';
+import { recoverInterruptedInstall } from '../install/install-recovery.js';
 import { readInstallState } from '../install/install-state.js';
 import { hiddenPresets } from '../install/install-files.js';
 import { PluginInstaller } from '../install/installer.js';
@@ -381,6 +382,9 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     /* where a plugin's failures go: the daemon's problem log, or a wrapper's link to it; the
      * other commands keep none (docs/specs/reports.md) */
     const problems = problemsFor(sub, paths, CORE_VERSION);
+    /* an install that was loading a new version when the last run ended is undone before any
+     * plugin loads (PLUGINS-09); only the daemon installs, so no other command undoes one */
+    if (sub === 'daemon') recoverInterruptedInstall(paths.installedRoot);
     const plugins = await loadPlugins(paths.pluginDirs, {
         coreVersion: CORE_VERSION,
         log: pluginLogFor(sub, line => console.error(line)),

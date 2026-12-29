@@ -96,7 +96,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   doesn't overwrite it.
 - **FILES-08** Every accept carries the grants the page showed, and GameSlate
   records only those the installed manifest still pairs. If the plugin changed since the page
-  drew them (an update, a rollback), the accept is refused with "This plugin changed: look at
+  drew them (an update), the accept is refused with "This plugin changed: look at
   its files again" and nothing is recorded. Accepting is a POST under `/api/plugins/`, so only
   the PC or a device it paired can do it (PAIRING-16, since 2026-12-18).
 - **FILES-09** No map build reads a file the player hasn't been shown. GameSlate
@@ -121,8 +121,8 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   - a GameSlate update whose built-in plugin pairs a grant its installed copy didn't lists
     that grant the same way with its other new permissions (UPDATES-14); the yes to a
     GameSlate update records no grant, so that plugin's next build still asks (FILES-09);
-  - a version on the PC whose grants weren't all accepted (one a rollback put back, one a
-    GameSlate update installed) is held by FILES-09 at its next build.
+  - a version on the PC whose grants weren't all accepted (one a GameSlate update installed) is
+    held by FILES-09 at its next build.
 - **FILES-11** A game's permissions page lists its plugin's FILES-06 lines under "Exact details"
   (SETTINGS-592) whenever the plugin has files to read, so what it reads can be looked at any time
   (a plugin of several games says it is for all of them). Showing a hidden built-in plugin again, or
@@ -134,7 +134,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   lines its preview showed, dropping whatever its id was allowed before (a built-in plugin's, or
   an earlier plugin's under the same id), before it is swapped in, so a yes that then can't be
   saved leaves it covered by none (and one that fails to load leaves the earlier plugin asking
-  again). A plugin added from another URL under the id offers no rollback to the one it
+  again). A plugin added from another URL under the id keeps nothing of the one it
   replaced, which would run under the new one's URL and lines. So a later plugin under that id, and each of its
   updates, asks for every file line itself, and a built-in plugin that comes back when the one
   replacing it is removed asks again at its next build (FILES-09). Hiding a built-in plugin
@@ -357,8 +357,7 @@ first form left out. The pattern's text is unchanged; the folders it reaches are
   starts after an accept; an accept carrying grants the manifest no longer pairs is refused and
   records nothing; install, update and Review all write the one store, so none asks twice; an
   update adding a pattern is held with only that line in `wants`; a removed pattern isn't;
-  `*.json` to `shipofharkinian.json` asks; a rollback to a version with an unaccepted grant is
-  held at its build; a damaged grants file stops builds with the fixed message, no path, and
+  `*.json` to `shipofharkinian.json` asks; a damaged grants file stops builds with the fixed message, no path, and
   isn't overwritten by an accept. The web (RTL): "Review files" shows the lines, Allow posts
   the shown grants and builds, Cancel posts nothing; the switch and Show ask first.
   `yarn ui:demo`: the card's lines, and the Review step on a demo plugin with an unaccepted

@@ -54,7 +54,6 @@ export interface PluginsApi {
     installKnown: (pluginId: string, sha256: string) => Promise<void>;
     /** installs the pending update the player saw (its zip's sha256) */
     update: (pluginId: string, sha256: string) => Promise<void>;
-    rollback: (pluginId: string) => Promise<void>;
     remove: (pluginId: string) => Promise<void>;
     setHidden: (pluginId: string, hidden: boolean) => Promise<void>;
     setAutoUpdate: (pluginId: string, on: boolean) => Promise<void>;
@@ -265,7 +264,6 @@ export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL
         installKnown: (pluginId, sha256) =>
             send('/api/plugins/install-known', { pluginId, sha256 }),
         update: (pluginId, sha256) => post('/api/plugins/update', { pluginId, sha256 }),
-        rollback: pluginId => post('/api/plugins/rollback', { pluginId }),
         remove: pluginId => post('/api/plugins/remove', { pluginId }),
         setHidden: (pluginId, hidden) => post('/api/plugins/hide', { pluginId, hidden }),
         acceptFiles: (pluginId, grants, gameId) =>

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { FileGrants, GRANTS_DAMAGED, GRANTS_UNWRITABLE } from '../plugins/file-grants.js';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadQuickJs, readPluginManifest } from '@gameslate/sdk/host';
 import type { PluginManifest } from '@gameslate/sdk';
 import {
@@ -20,7 +20,8 @@ import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { ReadingConsents, type ConsentEntry } from '../attach/reading-consents.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { inspectForInstall } from '../plugins/loader.js';
-import { STATE_FILE } from './install-state.js';
+import { recoverInterruptedInstall } from './install-recovery.js';
+import { readInstallState, STATE_FILE } from './install-state.js';
 import { PluginInstaller } from './installer.js';
 import type { KnownEntry } from './known-plugins.js';
 
@@ -169,7 +170,6 @@ describe('PluginInstaller: adding a plugin by URL', () => {
             url: LATEST,
             updates: true,
             autoUpdate: true,
-            previous: null,
         });
         expect(fs.readdirSync(path.join(root, 'staging'))).toEqual([]);
     });
@@ -206,18 +206,22 @@ describe('PluginInstaller: adding a plugin by URL', () => {
         s.routes.set(LATEST, JSON.stringify(published));
         s.routes.set(`${BASE}/latest/download/z.zip`, other.zip);
         await expect(s.make().install(LATEST, published.bundle.sha256 ?? '')).rejects.toThrow(
-            /the zip holds demo 1\.0\.1/,
+            /^1\.0\.1 couldn't be installed: it didn't pass GameSlate's checks$/,
         );
     });
 
     it("refuses a plugin the core's checks refuse, or one claiming another plugin's game", async () => {
         const broken = setup({ inspect: () => 'its code says it is other' });
-        await expect(installLatest(broken)).rejects.toThrow(/can't load: its code says/);
+        const said = await installLatest(broken).catch((e: unknown) =>
+            e instanceof Error ? e.message : String(e),
+        );
+        /* the core's words, never what the check or the plugin said (security-design.md) */
+        expect(said).toBe("1.0.0 couldn't be installed: it didn't pass GameSlate's checks");
         expect(fs.existsSync(path.join(root, 'plugins/demo'))).toBe(false);
         expect(fs.readdirSync(path.join(root, 'staging'))).toEqual([]);
         const owner = makeRelease({ id: 'owner', games: ['demo-game'] }).manifest;
         await expect(installLatest(setup({ others: [owner] }))).rejects.toThrow(
-            /owner already provides demo-game/,
+            /couldn't be installed: it didn't pass GameSlate's checks/,
         );
     });
 
@@ -253,7 +257,7 @@ describe('PluginInstaller: adding a plugin by URL', () => {
                     }),
             });
             await expect(installLatest(s, { folders: ['~/Games/Demo'] })).rejects.toThrow(
-                "demo 1.0.0 can't load: asks to read ~/Games/Demo, a link to ~: your whole home folder",
+                "1.0.0 couldn't be installed: it didn't pass GameSlate's checks",
             );
             expect(fs.existsSync(path.join(root, 'plugins/demo'))).toBe(false);
         } finally {
@@ -283,9 +287,10 @@ describe('PluginInstaller: adding a plugin by URL', () => {
         const s = setup({ refuse: '1.0.0' });
         await expect(installLatest(s)).rejects.toThrow(/didn't load/);
         expect(fs.existsSync(path.join(root, 'plugins/demo'))).toBe(false);
-        expect(fs.existsSync(path.join(root, 'previous/demo'))).toBe(false);
+        expect(fs.existsSync(path.join(root, 'working/demo'))).toBe(false);
         const saved = JSON.parse(fs.readFileSync(path.join(root, STATE_FILE), 'utf8'));
         expect(saved.plugins).toEqual({});
+        expect(saved.loading).toBeNull();
         expect(s.installed()).toEqual([]);
     });
 
@@ -301,17 +306,16 @@ describe('PluginInstaller: adding a plugin by URL', () => {
     });
 
     /* Review fix: the record of installs was a plain object, so `constructor` found
-     * Object.prototype's and a first install of a plugin by that id kept a broken "previous" */
+     * Object.prototype's and a first install of a plugin by that id kept a broken record */
     it("treats an id like `constructor` as any other, not as the record's prototype", async () => {
         const s = setup();
         const installer = s.make();
-        await expect(installer.rollback('constructor')).rejects.toThrow(/wasn't added by URL/);
+        await expect(installer.remove('constructor')).rejects.toThrow(/wasn't added by URL/);
         expect(installer.info('constructor', path.join(root, 'plugins/constructor'))).toBeNull();
         await installLatest(s, { id: 'constructor', games: ['c-game'] });
         const again = s.make();
         expect(again.damaged).toBeNull();
         expect(again.info('constructor', path.join(root, 'plugins/constructor'))).toMatchObject({
-            previous: null,
             autoUpdate: true,
         });
     });
@@ -354,7 +358,6 @@ describe('PluginInstaller: updates', () => {
         await installer.checkForUpdates();
         expect(versionOn()).toBe('1.1.0');
         expect(installer.info('demo', path.join(root, 'plugins/demo'))).toMatchObject({
-            previous: '1.0.0',
             update: null,
         });
     });
@@ -649,7 +652,7 @@ describe('PluginInstaller: updates', () => {
         expect(grants.getUnaccepted(preset)).toHaveLength(1);
     });
 
-    it('FILES-22: a plugin added from another URL under the id offers no rollback to the one it replaced', async () => {
+    it('FILES-22: a plugin added from another URL under the id keeps nothing of the one it replaced', async () => {
         const s = setup();
         await installLatest(s, { folders: ['~/Games/Demo'] });
         const other = 'https://github.com/x/gameslate-other/releases/latest/download/manifest.json';
@@ -670,7 +673,7 @@ describe('PluginInstaller: updates', () => {
         const preview = await installer.preview(other);
         await installer.install(other, preview.sha256);
         expect(versionOn()).toBe('2.0.0');
-        await expect(installer.rollback('demo')).rejects.toThrow(/no earlier version/);
+        expect(fs.existsSync(path.join(root, 'working/demo'))).toBe(false);
     });
 
     it('FILES-22: hiding a built-in plugin keeps the files it was allowed', async () => {
@@ -720,23 +723,21 @@ describe('PluginInstaller: updates', () => {
         const installer = await installLatest(s);
         s.latest({ version: '1.1.0' });
         await installer.checkForUpdates();
-        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.checkError).toMatch(
-            /broken/,
-        );
+        const said =
+            "1.1.0 couldn't be installed: it didn't pass GameSlate's checks, 1.0.0 is still in use";
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.checkError).toBe(said);
         s.net.requests.length = 0;
         await installer.applyWaitingUpdates();
         await installer.checkForUpdates();
         expect(s.net.requests).toEqual([LATEST]);
-        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.checkError).toMatch(
-            /broken/,
-        );
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.checkError).toBe(said);
         s.latest({ version: '1.1.1' });
         await installer.checkForUpdates();
         expect(versionOn()).toBe('1.1.1');
     });
 
     /* Review fix: a version the loader refused (its after-assets module, say) stayed installed
-     * but vanished from the cog, with no Remove or rollback */
+     * but vanished from the cog, with no Remove */
     it('undoes an update the core then refuses to load', async () => {
         const s = setup({ refuse: '1.1.0' });
         const installer = await installLatest(s);
@@ -745,8 +746,10 @@ describe('PluginInstaller: updates', () => {
         expect(versionOn()).toBe('1.0.0');
         expect(s.installed().map(p => p.manifest.version)).toEqual(['1.0.0']);
         const info = installer.info('demo', path.join(root, 'plugins/demo'));
-        expect(info?.checkError).toMatch(/didn't load/);
-        expect(info?.previous).toBeNull();
+        expect(info?.checkError).toBe(
+            "1.1.0 couldn't be installed: it didn't load, 1.0.0 is still in use",
+        );
+        expect(fs.existsSync(path.join(root, 'working/demo'))).toBe(false);
     });
 
     it('leaves updates for the player when auto-update is off', async () => {
@@ -832,60 +835,181 @@ describe('PluginInstaller: updates', () => {
     });
 });
 
-describe('PluginInstaller: rollback, remove, hide', () => {
-    it('rolls back to the kept version, and does not reinstall the one it left', async () => {
+const savedState = () => readInstallState(root);
+const savedText = () => fs.readFileSync(path.join(root, STATE_FILE), 'utf8');
+const STILL_IN_USE_LOAD = "1.1.0 couldn't be installed: it didn't load, 1.0.0 is still in use";
+
+describe("PluginInstaller: a version that won't load, and no going back (PLUGINS-09)", () => {
+    /* the order of what happens, watched as it happens: "kept until the new one has loaded" is a
+     * claim about order, and a folder cleaned up afterwards would look the same */
+    it('PLUGINS-09: keeps the working copy and writes the mark until the new version has loaded', async () => {
         const s = setup();
-        const installer = await installLatest(s);
+        await installLatest(s);
+        const seen: unknown[] = [];
+        const o = s.options();
+        const installer = new PluginInstaller({
+            ...o,
+            reload: () => {
+                seen.push({
+                    mark: savedState().loading,
+                    working: versionIn(path.join(root, 'working/demo')),
+                    inUse: versionOn(),
+                });
+                return o.reload();
+            },
+        });
         s.latest({ version: '1.1.0' });
         await installer.checkForUpdates();
-        await installer.rollback('demo');
+        expect(seen).toEqual([
+            {
+                mark: { id: 'demo', working: '1.0.0', next: '1.1.0' },
+                working: '1.0.0',
+                inUse: '1.1.0',
+            },
+        ]);
+        expect(savedState().loading).toBeNull();
+        expect(fs.existsSync(path.join(root, 'working/demo'))).toBe(false);
+        expect(versionOn()).toBe('1.1.0');
+    });
+
+    /* the real failure: the process dies while the new version loads, so nothing after the swap
+     * runs: no undo, no catch. The next start finds the mark */
+    it('PLUGINS-09: a crash while the new version loads leaves the mark, and the next start puts the working copy back', async () => {
+        const s = setup();
+        await installLatest(s);
+        const o = s.options();
+        let loading = false;
+        const installer = new PluginInstaller({
+            ...o,
+            reload: () => {
+                loading = true;
+                return new Promise<void>(() => {});
+            },
+        });
+        s.latest({ version: '1.1.0' });
+        void installer.checkForUpdates();
+        await vi.waitFor(() => expect(loading).toBe(true));
+        expect(versionOn()).toBe('1.1.0');
+        expect(savedState().loading).toEqual({ id: 'demo', working: '1.0.0', next: '1.1.0' });
+
+        recoverInterruptedInstall(root);
+
         expect(versionOn()).toBe('1.0.0');
-        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.previous).toBe('1.1.0');
+        expect(fs.existsSync(path.join(root, 'working/demo'))).toBe(false);
+        expect(savedState().loading).toBeNull();
+        expect(savedState().plugins.demo?.version).toBe('1.0.0');
+        const restarted = s.make();
+        expect(restarted.damaged).toBeNull();
+        expect(restarted.info('demo', path.join(root, 'plugins/demo'))).not.toBeNull();
+    });
+
+    it('PLUGINS-09: a crash while the first version of a plugin loads leaves no folder and no record', async () => {
+        const s = setup();
+        const o = s.options();
+        let loading = false;
+        const installer = new PluginInstaller({
+            ...o,
+            reload: () => {
+                loading = true;
+                return new Promise<void>(() => {});
+            },
+        });
+        s.latest();
+        const preview = await s.make().preview(LATEST);
+        void installer.install(LATEST, preview.sha256);
+        await vi.waitFor(() => expect(loading).toBe(true));
+        expect(savedState().loading).toEqual({ id: 'demo', working: null, next: '1.0.0' });
+        recoverInterruptedInstall(root);
+        expect(fs.existsSync(path.join(root, 'plugins/demo'))).toBe(false);
+        expect(savedState()).toMatchObject({ plugins: {}, loading: null });
+    });
+
+    it('PLUGINS-09: a start with no mark deletes a working copy and the folder an older core kept', () => {
+        fs.mkdirSync(path.join(root, 'working/demo'), { recursive: true });
+        fs.mkdirSync(path.join(root, 'previous/demo'), { recursive: true });
+        recoverInterruptedInstall(root);
+        expect(fs.existsSync(path.join(root, 'working'))).toBe(false);
+        expect(fs.existsSync(path.join(root, 'previous'))).toBe(false);
+    });
+
+    it('PLUGINS-09: a confirmed update that fails its checks is dropped, said at the plugin, and its zip recorded', async () => {
+        const s = setup({
+            inspect: dir =>
+                dir.includes('demo') && versionIn(dir) === '1.1.0' ? 'its code says x' : null,
+        });
+        const installer = await installLatest(s);
+        await installer.setAutoUpdate('demo', false);
+        const release = s.latest({ version: '1.1.0' });
         await installer.checkForUpdates();
-        expect(versionOn()).toBe('1.0.0');
-        /* still offered, for the player to choose */
-        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.update?.version).toBe(
-            '1.1.0',
+        const sha = installer.info('demo', path.join(root, 'plugins/demo'))?.update?.sha256 ?? '';
+        await expect(installer.update('demo', sha)).rejects.toThrow(
+            "1.1.0 couldn't be installed: it didn't pass GameSlate's checks, 1.0.0 is still in use",
         );
-        s.latest({ version: '1.2.0' });
+        expect(versionOn()).toBe('1.0.0');
+        const saved = savedState();
+        expect(saved.loading).toBeNull();
+        expect(saved.plugins.demo?.version).toBe('1.0.0');
+        expect(saved.plugins.demo?.failedSha256).toBe(release.published.bundle?.sha256);
+        expect(saved.plugins.demo?.checkError).not.toMatch(/its code says/);
+    });
+
+    it("PLUGINS-09: a version that doesn't load is undone with the working one back, and no mark left", async () => {
+        const s = setup({ refuse: '1.1.0' });
+        const installer = await installLatest(s);
+        s.latest({ version: '1.1.0' });
         await installer.checkForUpdates();
-        expect(versionOn()).toBe('1.2.0');
+        expect(versionOn()).toBe('1.0.0');
+        expect(savedState().loading).toBeNull();
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.checkError).toBe(
+            STILL_IN_USE_LOAD,
+        );
+        expect(savedState().plugins.demo?.failedSha256).toMatch(/^[0-9a-f]{64}$/);
     });
 
-    it('refuses a rollback with no earlier version', async () => {
-        const installer = await installLatest(setup());
-        await expect(installer.rollback('demo')).rejects.toThrow(/no earlier version/);
+    /* the failures that say nothing of the bytes record no zip, so the version is tried again */
+    it('PLUGINS-09: a download that fails records no zip, and the version is tried again', async () => {
+        const s = setup();
+        const installer = await installLatest(s);
+        await installer.setAutoUpdate('demo', false);
+        s.latest({ version: '1.1.0' });
+        await installer.checkForUpdates();
+        const zips = [...s.routes].filter(([url]) => url.endsWith('.zip'));
+        for (const [url] of zips) s.routes.delete(url);
+        await installer.setAutoUpdate('demo', true);
+        expect(versionOn()).toBe('1.0.0');
+        expect(savedState().plugins.demo?.failedSha256).toBeNull();
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.checkError).toMatch(
+            /the update failed/,
+        );
+        for (const [url, route] of zips) s.routes.set(url, route);
+        await installer.applyWaitingUpdates();
+        expect(versionOn()).toBe('1.1.0');
     });
 
-    /* Review fix: a rollback whose kept folder had gone left the version in use in staging */
-    it('refuses a rollback whose kept folder is gone, leaving the version in use', async () => {
+    it('PLUGINS-09: no way back: no rollback route, no kept folder, no skipped version', async () => {
         const s = setup();
         const installer = await installLatest(s);
         s.latest({ version: '1.1.0' });
         await installer.checkForUpdates();
-        fs.rmSync(path.join(root, 'previous/demo'), { recursive: true });
-        await expect(installer.rollback('demo')).rejects.toThrow(/missing on disk/);
-        expect(versionOn()).toBe('1.1.0');
+        expect(fs.existsSync(path.join(root, 'previous'))).toBe(false);
+        expect(fs.existsSync(path.join(root, 'working/demo'))).toBe(false);
+        expect(installer).not.toHaveProperty('rollback');
+        expect(savedText()).not.toMatch(/"previous"|"skipVersion"/);
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))).not.toHaveProperty(
+            'previous',
+        );
     });
+});
 
-    it('keeps no earlier version when its folder was already gone', async () => {
-        const s = setup();
-        const installer = await installLatest(s);
-        fs.rmSync(path.join(root, 'plugins/demo'), { recursive: true });
-        s.latest({ version: '1.1.0' });
-        await installer.checkForUpdates();
-        expect(versionOn()).toBe('1.1.0');
-        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.previous).toBeNull();
-    });
-
-    it('removes an installed plugin and its kept version', async () => {
+describe('PluginInstaller: remove, hide', () => {
+    it('removes an installed plugin and any working copy', async () => {
         const s = setup();
         const installer = await installLatest(s);
         s.latest({ version: '1.1.0' });
         await installer.checkForUpdates();
         await installer.remove('demo');
         expect(fs.existsSync(path.join(root, 'plugins/demo'))).toBe(false);
-        expect(fs.existsSync(path.join(root, 'previous/demo'))).toBe(false);
+        expect(fs.existsSync(path.join(root, 'working/demo'))).toBe(false);
         expect(s.installed()).toEqual([]);
         await expect(installer.remove('demo')).rejects.toThrow(/wasn't added by URL/);
     });
@@ -910,7 +1034,6 @@ describe('PluginInstaller: rollback, remove, hide', () => {
 
     it.each([
         ['a version compareVersions cannot order', { version: '1.x' }],
-        ['a skipped version of another form', { skipVersion: 'latest' }],
         ['a failed sha256 that is not one', { failedSha256: 'abc' }],
     ])('counts a record with %s as damaged', async (_what, change) => {
         const s = setup();
@@ -990,12 +1113,10 @@ describe('PluginInstaller: known plugins (#36)', () => {
             kind: 'index',
             url: entry.url,
             autoUpdate: false,
-            previous: null,
         });
-        /* never looked at again by itself, and nothing to go back to */
+        /* never looked at again by itself */
         await installer.checkForUpdates();
         expect(s.net.requests).toEqual([entry.url]);
-        await expect(installer.rollback('demo')).rejects.toThrow(/no earlier version/);
         expect(installer.info('demo', path.join(root, 'plugins', 'demo'))).toMatchObject({
             updates: false,
             autoUpdate: false,
@@ -1044,7 +1165,9 @@ describe('PluginInstaller: known plugins (#36)', () => {
         };
         const s = setup({ known: [lying] });
         s.routes.set(entry.url, other.zip);
-        await expect(s.make().installKnown('demo', lying.sha256)).rejects.toThrow(/differs|holds/);
+        await expect(s.make().installKnown('demo', lying.sha256)).rejects.toThrow(
+            /couldn't be installed: it didn't pass GameSlate's checks/,
+        );
         for (const world of [wrongBytes, s]) {
             expect(world.installed()).toEqual([]);
         }
