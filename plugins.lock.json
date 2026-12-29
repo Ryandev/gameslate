@@ -18,16 +18,16 @@
     {
       "id": "gamecube",
       "repo": "Ryandev/gameslate-gamecube",
-      "version": "0.8.37",
-      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.37/gamecube-0.8.37.zip",
-      "sha256": "daf279cb725f2615f7f3394cb4bdf9270d7b66fd34beed239df30d6fa285a6fb"
+      "version": "0.8.38",
+      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.38/gamecube-0.8.38.zip",
+      "sha256": "19f40714466b1269422164664f9d5e6d6654aa3f79469eddf0801ea38efb6c22"
     },
     {
       "id": "idtech1",
       "repo": "Ryandev/gameslate-idtech1",
-      "version": "0.10.21",
-      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.21/idtech1-0.10.21.zip",
-      "sha256": "e705c4fcf79f5f17f76e62a006ac32cbb550ad1ff9378084f3a8a7d9d5f1f043"
+      "version": "0.11.0",
+      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.11.0/idtech1-0.11.0.zip",
+      "sha256": "68059943208fbf7426500386e6ba7292697ecd9d0d46fde8a93ca71d22187e8c"
     },
     {
       "id": "n64",
@@ -74,9 +74,9 @@
     {
       "id": "xbox360",
       "repo": "Ryandev/gameslate-xbox360",
-      "version": "0.3.2",
-      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.3.2/xbox360-0.3.2.zip",
-      "sha256": "633a5efa3de851f10c7619b1c15b5f658752d8ac60736e528c50c59408631211"
+      "version": "0.3.3",
+      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.3.3/xbox360-0.3.3.zip",
+      "sha256": "54140d3bd4043260f0c9df8c6a942f6e16f298a36da2e3437f4ea8f22a7cd110"
     }
   ]
 }

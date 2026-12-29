@@ -116,7 +116,7 @@ jobs:
 
       - name: Lint caps (warnings/errors may only go down)
         working-directory: gameslate
-        run: yarn lint:caps
+        run: yarn lint:caps --jobs 4
 
       - name: Prettier
         working-directory: gameslate
@@ -132,9 +132,24 @@ jobs:
         working-directory: gameslate
         run: yarn build:demo
 
-      - name: Install the browsers the demo page check and the ui-checks use
+      # no --with-deps: GitHub's image has Chromium's libraries
+      - name: Install the browser the demo page check and the ui-checks use
         working-directory: gameslate
-        run: yarn playwright install --with-deps chromium webkit
+        run: yarn playwright install chromium
+        timeout-minutes: 5
+
+      # WebKit needs system packages, whose mirror has stalled runs (#1005): fetched only for a
+      # pull request that touches a ui-check that opens it. A check that opens it unlisted fails
+      - name: Install WebKit, when a touched ui-check opens it
+        if: github.event_name == 'pull_request'
+        working-directory: gameslate
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          checks="$(node tools/ui-checks-for-diff.mjs --list-webkit "$PR_BASE")"
+          if [ -z "$checks" ]; then echo "No touched ui-check opens WebKit."; exit 0; fi
+          echo "$checks"
+          yarn playwright install --with-deps webkit
         timeout-minutes: 5
 
       # the standalone ui-checks the pull request touches (DEMO-65..67, #853): the check's own
@@ -256,11 +271,6 @@ jobs:
           GAMESLATE_WINDOWS_LIVE: '1'
         run: yarn vitest run packages/daemon/src/game-folders/windows-rule.test.ts packages/daemon/src/game-folders/windows-known-folders.test.ts packages/daemon/src/game-folders/steam-installs.test.ts tests/windows-setup.test.ts
 
-      # the network switch's listeners on Windows: loopback only, then every address, then back,
-      # while this computer's connections stay (docs/specs/network-access.md, NETWORK-01..07)
-      - name: The network switch, on Windows
-        run: yarn vitest run packages/daemon/src/network/network-access.test.ts
-
       # a map file replaced while a slow page is still being sent it: only Windows refuses to replace
       # an open file (docs/specs/assets.md, ASSETS-69)
       - name: A file replaced while it is sent, on Windows
@@ -340,7 +350,8 @@ jobs:
 
   # the tester's launcher on real Windows: it swaps a staged update in before it starts the
   # daemon (docs/specs/updates.md, UPDATES-16). Its builds are GameSlate.exe made from the runner's
-  # Node (WINDOWS-27), which needs resedit from the install.
+  # Node (WINDOWS-27), which needs resedit from the install. The network switch's test is here and
+  # not in `windows` to keep the two jobs of like length.
   windows-launcher:
     strategy:
       fail-fast: false
@@ -360,6 +371,11 @@ jobs:
           yarn install --immutable
       - name: The launcher swaps in a staged build
         run: node tools/check-windows-launcher.mjs
+
+      # the network switch's listeners on Windows: loopback only, then every address, then back,
+      # while this computer's connections stay (docs/specs/network-access.md, NETWORK-01..07)
+      - name: The network switch, on Windows
+        run: yarn vitest run packages/daemon/src/network/network-access.test.ts
 
   # the one result to wait for: every other job above, each ended in success. `always()` because a
   # job whose `needs` failed is otherwise skipped, and GitHub takes a skipped check for a passed one

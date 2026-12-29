@@ -21,5 +21,10 @@ export function tileProblems(
         label: TileBox | null;
     })[],
 ): string[];
+export function visitTally(): {
+    page(): void;
+    noCounters(): void;
+    sawCounters(): boolean;
+};
 export function placeholderPng(px: number): Buffer;
 export function idsIn(value: unknown, into?: Set<string>): Set<string>;

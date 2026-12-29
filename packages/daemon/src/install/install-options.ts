@@ -1,0 +1,34 @@
+import type { PluginManifest } from '@gameslate/sdk';
+import type { FileGrants } from '../plugins/file-grants.js';
+import type { FetchFn } from './fetch-plugin.js';
+import type * as known from './known-plugins.js';
+
+export interface InstallerOptions {
+    /** the install folder (layout in installer.ts) */
+    root: string;
+    fetch: FetchFn;
+    now: () => number;
+    /** the checks the loader runs on a plugin folder: why it can't load, or null. It runs the
+     * plugin's code, so it may throw: that is a failed check (PLUGINS-35) */
+    inspect: (dir: string, manifest: PluginManifest) => string | null;
+    /** why this PC can't take a manifest, whatever the zip's bytes (a game folder it lacks, a
+     * contract this core doesn't speak): such a version isn't recorded as a bad zip (PLUGINS-38) */
+    pcProblem?: (manifest: PluginManifest) => string | null;
+    /** the plugins loaded now */
+    loaded: () => ReadonlyArray<{ manifest: PluginManifest; dir: string }>;
+    /** whether one of these games is running */
+    isRunning: (gameIds: readonly string[]) => boolean;
+    /** reloads the plugin folders after a change */
+    reload: () => Promise<void>;
+    /** false in the tester's build: no update installs itself, only the player's Update tap
+     * installs one (docs/specs/updates.md, UPDATES-17) */
+    selfUpdates: boolean;
+    /** the files the player let each plugin read: an update asks for those it adds, and an
+     * install or update the player confirmed accepts its own (FILES-07, 10) */
+    fileGrants: Pick<
+        FileGrants,
+        'findUnaccepted' | 'getUnaccepted' | 'acceptAll' | 'forget' | 'problem'
+    >;
+    /** the core's index of known plugins; tests pass their own */
+    known?: readonly known.KnownEntry[];
+}

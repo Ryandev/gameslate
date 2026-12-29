@@ -17,7 +17,7 @@ export const STEAM_LAUNCH_LINE = '~/.local/bin/gameslate run -- %command%';
  * nothing is sent. */
 function LaunchLine() {
     return (
-        <p className="no-game-steps-launch">
+        <p className="no-game-steps-launch" data-launch-line="">
             In Steam, set the game&apos;s launch options to{' '}
             <code className="no-game-steps-launch-line">{STEAM_LAUNCH_LINE}</code>{' '}
             <CopyButton text={STEAM_LAUNCH_LINE} className="no-game-steps-copy" />

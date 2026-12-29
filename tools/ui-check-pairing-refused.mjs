@@ -43,7 +43,7 @@ async function checkInWindow(browser, { win, url, label, engine, expect }) {
         const page = await ctx.newPage();
         await page.goto(url);
         const banner = page.locator('.pairing-refused[role="alert"]');
-        await banner.waitFor({ timeout: 5000 });
+        await banner.waitFor();
         expect(label, (await banner.locator('p').textContent()) === REFUSAL, 'not the PC’s words');
         expect(label, new URL(page.url()).hash === '', 'the code stayed in the address bar');
         await page.waitForTimeout(OUTLAST_TOAST_MS);

@@ -1,7 +1,7 @@
 # Our plugins leave the core (#547, with #36's SETTINGS-99 and SETTINGS-100)
 
-Design only: nothing here is built, so every criterion is italic (`docs/specs/README.md`). Ids are
-`PLUGINS-01` onward.
+Design only but for PLUGINS-09 (built, bold: step 1 of the build order): the other criteria are
+italic (`docs/specs/README.md`). Ids are `PLUGINS-01` onward.
 
 ## Decided
 
@@ -218,19 +218,63 @@ that fails a check is used, and a failed list never lowers what the core's own i
 
 ### A plugin that won't load, and no going back
 
-- _PLUGINS-09 (not built: #547) There is no rollback: the kept previous version, `rollback`
-  (`install-routes.ts:51`), `skipVersion` and the Roll back button go, for every plugin (decided
-  2026-12-25). Instead a new version that doesn't pass its checks or won't load is dropped by
-  itself and the working one stays: the player sees at the plugin "<version> couldn't be installed:
-  <the reason>, <the working version> is still in use". **The working copy is kept until the new one
-  has loaded**, with a mark in `installed.json` (the id, the working version, the new one) that a
-  restart finds: a crash while loading ends with the mark still there, and the next start puts the
-  working copy back (`activate`'s `undoSwapIn` does this only for a failed load that returns, not for
-  a crash, `installer.ts:402-`). `failedSha256` is recorded **only when bytes that passed the hash
-  fail inspection or loading**; a dropped connection or a full disk records nothing, so that version
-  is tried again (today any failure of a by-itself update records it, `installer.ts:314-321`).
-  Replaces SETTINGS-93's "keeps no version to roll back to" and changes the sentence in
-  `plugin-architecture.md`, "Versions". (the maintainer, 2026-12-25, #547)_
+- **PLUGINS-09** There is no rollback: the kept previous version, the `rollback` route, `skipVersion`
+  and the Roll back button are gone, for every plugin (decided 2026-12-25). Instead a new version
+  that doesn't pass its checks or won't load is dropped by itself and the working one stays: the
+  player sees at the plugin "<version> couldn't be installed: <the reason>, <the working version> is
+  still in use". The reason is one of three fixed phrasings of the core's own ("the download isn't a
+  readable plugin", "it didn't pass GameSlate's checks", "it didn't load"): what a check or the
+  plugin said goes to the PC's log and never to the screen (`security-design.md`). **The working copy
+  is kept until the new one has loaded**, in `working/<id>/`, with a mark in `installed.json` (the
+  id, the working version, the new one) that a restart finds: a crash while loading ends with the
+  mark still there, and the next start, before any plugin loads, puts the working copy back (a first
+  install with nothing before it is removed). `failedSha256` is recorded **only when bytes that passed
+  the hash fail inspection or loading**; a dropped connection or a full disk records nothing, so that
+  version is tried again. Replaces SETTINGS-93's "keeps no version to roll back to" and changes the
+  sentence in `plugin-architecture.md`, "Versions". Held by `installer.test.ts` (the order of the
+  swap, the crash, the failures that record a zip and those that don't), `install-state.test.ts` (an
+  older record reads), `PluginPage.test.tsx` and `PluginsPage.test.tsx` (the words at the plugin, and
+  no way back). Going back to an older core version isn't supported: a core that finds the newer
+  `installed.json` calls it damaged, and nobody outside has a copy to go back from. (the
+  maintainer, 2026-12-25, #547; the lead, round 1 of #985)
+
+  What follows is how that holds when a step fails half-way. `install-settle.test.ts` logs each
+  rename, delete and record write as it happens and asserts the sequence.
+
+- **PLUGINS-30** One function settles an install, `settleInstall(root)`: with a mark, if
+  `working/<id>` exists it becomes `plugins/<id>`; when the mark says there was no working version,
+  `plugins/<id>` is removed; only then is the mark cleared. Nothing else clears a mark or deletes
+  `working/<id>`, but the success path after its record is saved. It is safe to run twice. Held by
+  `install-settle.test.ts` ("settling twice").
+- **PLUGINS-31** The order of an install, as it happens: the mark is written before the first folder
+  moves; the record and the end of the mark are one write; the working copy is deleted only after
+  that write, and a failed delete is logged and left for the next start (the install stays done,
+  the player's yes is kept); on a failure, the mark is cleared only after the folders are back.
+  Held by `install-settle.test.ts` ("the sequence"), each step proved by moving it.
+- **PLUGINS-32** Every step that fails half-way ends with the working version on disk, recorded, and
+  loading at the next start: the second rename of the swap, a `reload` that throws, the record
+  write, and a plugin's `live.js` that throws while being checked. Held by `install-settle.test.ts`.
+- **PLUGINS-33** An operation that finds a mark in memory (another plugin's install, a retry of the
+  same one) settles it first; if it can't, it is refused, naming the plugin. Held by
+  `install-settle.test.ts`.
+- **PLUGINS-34** At the daemon's start the mark is settled before any plugin loads, guarded: a
+  damaged record touches no folder and GameSlate still starts; a folder in use is logged and
+  GameSlate starts without loading that plugin that time; a start that finds another GameSlate on
+  the port settles nothing. Held by `install-settle.test.ts`.
+- **PLUGINS-35** Checking a zip's plugin can throw (its code is run): a throw is a `checks`
+  rejection, with the fixed words, the cause in the log only, and the zip recorded, so it isn't
+  fetched and run again every minute. Held by `install-settle.test.ts`, with a real `live.js`
+  that throws.
+- **PLUGINS-36** A rejected zip is charged to the id and version in its published manifest; with no
+  published manifest, to no other plugin's record. Held by `install-settle.test.ts`.
+- **PLUGINS-37** A failure that isn't a rejection (a hash that doesn't match, a lost connection) is
+  tried again at the next hourly check, not every minute. Held by `install-settle.test.ts`.
+- **PLUGINS-38** `failedSha256` is recorded only for faults of the bytes (unreadable, hash, manifest
+  mismatch, failed checks); never for what is this PC's (another plugin provides the game, a core
+  that can't take the contract, a missing game folder). Held by `install-settle.test.ts`.
+- **PLUGINS-39** A version that stopped the process while loading is not installed again a minute
+  after it is put back: the mark holds its zip's hash, and the start that settles it records that
+  hash and the fixed words (`it didn't load`). Held by `install-settle.test.ts`.
 
 ### The signed plugin list: any one plugin updates alone
 
