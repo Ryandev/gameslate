@@ -97,8 +97,31 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.54.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract.
+`0.5.x` to `0.55.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract.
 
+- **0.55.0** (SETTINGS-832, #1067): a core refuses a plugin built for contract 4, which it used to load
+  with its emulated games read by header only. A build that says no kind is not a manifest at any
+  contract, and the reason says the contract ("built for plugin contract 4, this core speaks 5").
+  `PREVIOUS_SDK_API` and `HEADER_ONLY_REFUSED_FROM` are gone, `buildPin` no longer returns
+  `{ kind: 'unsaid' }`, and `PermissionContext` no longer has `readByHeader`. Every plugin pinned
+  in the core is contract 5; rebuild any other for contract 5, with `kind` (and `sha1` for images)
+  on every build.
+  `contractProblemOfRaw(raw)` reads a raw manifest's `sdkApi` before the schema, so the player reads that sentence whatever else the manifest holds.
+- **0.55.0** (MAP-590 to MAP-593): for a picture of another shape than the outline. A `cellAreas` area of a cell
+  the map layer names a condition for (`exploredWhen`, `secretWhen`, `drawnWhen`) is what the picture and its
+  fog are cut to; an area of any other cell marks a list's rows and nothing else, as before. A map layer's
+  `opensAs: 'outline'` opens it in Outline until the player picks a mode on such a map, whatever they picked
+  on others. New `layerNamesCell(layer, cell)`. A plugin that relies on either sets `minSdk` to the version
+  that has them: an older core cuts the picture to the outline's shapes and opens every map in Render.
+- **0.55.0** (BROWSER-10, #1091): `namesMatcher` no longer builds a regular expression with a
+  lookbehind, which Safari reads only from 16.4. It matches the same texts. A plugin changes nothing.
+- **0.55.0** (SPOILERS-84): `spoilerView` takes `SpoilerFacts.saveRead`, and `saveReadIn(state)` says
+  whether a state is a save's (false only on the `title` phase). While none is read, a thing whose
+  found state is unknown and whose pack set no reveal is a "?" at the two lower levels, never drawn
+  by name; `unseenNames` keeps its name back too. A plugin changes nothing.
+- **0.55.0** (SETTINGS-833, #1050): `worksWhere(builds, listed)` says where a PC game works from its
+  manifest's program builds (`linux`, `proton`, `windows`), and the plugin listing's games carry it as
+  an optional `where`. A plugin changes nothing.
 - **0.54.0** (BRAND-09, #1042): a plugin's WebAssembly may import its reads from `mabel` too, beside the name
   released plugins use: the same functions behind both. A module that asks for any other name, or for both,
   is refused, and the refusal lists what may be imported. A plugin whose module imports from `mabel` sets
