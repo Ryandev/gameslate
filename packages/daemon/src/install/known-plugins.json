@@ -1509,14 +1509,14 @@
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.8.0",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.8.0/ps1-0.8.0.zip",
-            "sha256": "3565e53b0ea87e93682e12318854e585079a596b06c6c13696b9e11b4d24894c",
+            "version": "0.9.0",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.9.0/ps1-0.9.0.zip",
+            "sha256": "c2abea3c52022a7f45887801b4400ae349b0a203f31355e41e832e81ddf6f3cf",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.8.0",
+                "version": "0.9.0",
                 "sdkApi": 5,
                 "minSdk": "0.54.0",
                 "games": [
@@ -1598,7 +1598,7 @@
                         "aliases": [
                             "lom"
                         ],
-                        "mapsSince": "0.4.46",
+                        "mapsSince": "0.9.0",
                         "inputs": [
                             {
                                 "label": "Legend of Mana (US Disc, SLUS-01013)",
@@ -1664,7 +1664,7 @@
                         "aliases": [
                             "fft"
                         ],
-                        "mapsSince": "0.6.0",
+                        "mapsSince": "0.9.0",
                         "inputs": [
                             {
                                 "label": "Final Fantasy Tactics (US Disc, SCUS-94221)",
@@ -1730,7 +1730,7 @@
                         "aliases": [
                             "xg"
                         ],
-                        "mapsSince": "0.6.0",
+                        "mapsSince": "0.9.0",
                         "inputs": [
                             {
                                 "label": "Xenogears (US Disc 1 & Disc 2, SLUS-00664 / SLUS-00669)",
@@ -1935,11 +1935,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "677c370809cf26e1d375da060a07983312d56955fc1ef4d57846d6cd1e2d86c3"
+                    "sha256": "70e7c273ccdd85b08736b4727fd99b9e2da872dc853c6bbfe71b7bee89fbc9cd"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "9d975cdbc59af26b10d1f19d500be9ac6ac232e4fdf6f46e37cb741bbad60915"
+                    "sha256": "84b72f5a9346b2a4b1eeefc89ee20b0aaada8df3e643c66b2df3f9426f211fdb"
                 }
             }
         },
