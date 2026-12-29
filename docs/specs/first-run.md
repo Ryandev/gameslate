@@ -177,7 +177,7 @@ Linux the launch option is the player's yes to it, and the build question then f
 - **SETTINGS-790** Under the code's QR code, the card says "Then press Add a device for its code."
   with an **Add a device** button. The first code only opens the set-up page on the phone
   (FIRSTRUN-08: scanning connects, it does not pair), and a phone that has not been paired shows
-  "This device isn't paired" there (PAIRING-72); the code that pairs it is the second one, from
+  "Pair this device" there (PAIRING-72); the code that pairs it is the second one, from
   Add a device. The card is drawn only on the PC's own page once GameSlate has a main device
   (before it, the first load claims, PAIRING-59, and the card waits), so the words are true
   wherever it is shown. The button does what Settings → Share with another device → Add a device
