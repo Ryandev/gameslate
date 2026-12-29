@@ -45,7 +45,7 @@ const MAX_MIXED_HYPHENS = 6;
 const WORD = /[a-z0-9]+(?:'[a-z]+)?/g;
 
 /* words only: case, punctuation and markup (wiki, HTML, code quotes) don't make text original */
-function plainWords(text: string): string[] {
+export function plainWords(text: string): string[] {
     return [...text.toLowerCase().matchAll(WORD)].map(m => m[0]);
 }
 
@@ -112,7 +112,7 @@ function tokenize(text: string): Unit[] {
 const BREAK = '\u0000';
 
 /* A string literal in code: single, double or back quotes, escapes kept for unescaping. */
-const STRING_LITERAL = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g;
+export const STRING_LITERAL = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g;
 
 /* In code only the strings are prose, each its own: a run across two of them (a song's notes
  * array, an id beside its name) is structure no rewording can change (Wind Waker, 2026-12-15) */
@@ -329,7 +329,7 @@ export interface ParaphraseCandidate {
     share: number;
 }
 
-const STOP_WORDS = new Set(
+export const STOP_WORDS = new Set(
     (
         'a an the and or but nor so yet of in on at to for from by with into onto over under up down out off ' +
         'as is are was were be been being am do does did done have has had having it its this that these those ' +
@@ -340,7 +340,7 @@ const STOP_WORDS = new Set(
 );
 
 /* A cheap stem: enough to make "walked", "walks" and "walking" one word. */
-function stem(word: string): string {
+export function stem(word: string): string {
     const w = word.replace(/'s$/, '');
     for (const suffix of ['ing', 'ed', 'es', 'ly', 's']) {
         if (w.endsWith(suffix) && w.length - suffix.length >= 3) return w.slice(0, -suffix.length);
@@ -356,7 +356,7 @@ function contentStems(sentence: string): Set<string> {
     return stems;
 }
 
-interface Sentence {
+export interface Sentence {
     /** the sentence as each reading of its split words has it: hyphens joined, then kept */
     texts: string[];
     line: number;
@@ -385,7 +385,7 @@ function readSentence(marked: string): string[] {
 }
 
 /* Sentences end at . ! ? or a blank line, and wrapped lines join; a line is where one starts. */
-function splitSentences(raw: string, firstLine = 1): Sentence[] {
+export function splitSentences(raw: string, firstLine = 1): Sentence[] {
     const text = markSplitWords(raw);
     const out: Sentence[] = [];
     for (const m of text.matchAll(/[^.!?]+(?:[.!?]+|$)/g)) {
@@ -400,7 +400,7 @@ function splitSentences(raw: string, firstLine = 1): Sentence[] {
     return out;
 }
 
-function checkedSentences(text: string, code: boolean): Sentence[] {
+export function checkedSentences(text: string, code: boolean): Sentence[] {
     if (!code) return splitSentences(text);
     return [...text.matchAll(STRING_LITERAL)].flatMap(m =>
         splitSentences(

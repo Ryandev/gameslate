@@ -30,6 +30,9 @@ import { initPlugin } from '../build/init-plugin.mjs';
  * gameslate-plugin overlap <sourcesDir> <file> … --paraphrase
  *     Instead: each sentence that follows a source sentence with its words swapped (0.6+ of its
  *     content words, 4+, in one source sentence), for a person to read. Noisy; never fails.
+ * gameslate-plugin overlap <sourcesDir> <file> … --order
+ *     Instead: each passage that tells a source passage's points in the source's order (the longest
+ *     common subsequence of content words, 0.6+), for a person to read. A list; never fails.
  */
 const { values, positionals } = parseArgs({
     options: {
@@ -44,6 +47,7 @@ const { values, positionals } = parseArgs({
         write: { type: 'boolean' },
         words: { type: 'string' },
         paraphrase: { type: 'boolean' },
+        order: { type: 'boolean' },
     },
     allowPositionals: true,
 });
@@ -59,6 +63,7 @@ const USAGE = [
     '       gameslate-plugin names <map or symbol file> …   does the decomp name the game? (triage)',
     '       gameslate-plugin overlap <sourcesDir> <file> … [--words 6]   shared runs to reword (sources from 3+ sites)',
     '       gameslate-plugin overlap <sourcesDir> <file> … --paraphrase   sentences that follow a source sentence, to read',
+    '       gameslate-plugin overlap <sourcesDir> <file> … --order   passages that retell a source in its order, to read',
 ].join('\n');
 
 /* Every file to check is read before any is checked, so a file that can't be read is named (one
@@ -88,6 +93,11 @@ if (command === 'overlap' && dir && positionals.length > 2) {
         findSharedRuns,
         findParaphrases,
         formatParaphrase,
+        findOrderRetellings,
+        formatOrderRetelling,
+        rankOrderRetellings,
+        sourcesWithFewSentences,
+        ORDER_MISSES,
         OVERLAP_MIN_WORDS,
         MIN_SOURCE_SITES,
         sourceSites,
@@ -105,6 +115,22 @@ if (command === 'overlap' && dir && positionals.length > 2) {
     if (sources.size === 0) throw new Error(`${dir}: no source files to check against`);
     const texts = readCheckedFiles(positionals.slice(2));
     let total = 0;
+    if (values.order) {
+        for (const name of sourcesWithFewSentences(sources))
+            console.log(
+                `warning: ${name} has very few whole sentences (a scan with its columns mixed together?): it proves nothing in any mode`,
+            );
+        const listed = [];
+        for (const file of positionals.slice(2)) {
+            for (const c of findOrderRetellings(texts.get(file), sources, isCodeFile(file)))
+                listed.push({ ...c, file });
+        }
+        for (const c of rankOrderRetellings(listed)) console.log(formatOrderRetelling(c.file, c));
+        console.log(
+            `${listed.length} passage(s) to read in order against ${sources.size} source file(s); ${ORDER_MISSES}`,
+        );
+        process.exit(0);
+    }
     if (values.paraphrase) {
         for (const file of positionals.slice(2)) {
             for (const c of findParaphrases(texts.get(file), sources, isCodeFile(file))) {
