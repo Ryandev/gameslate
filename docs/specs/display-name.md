@@ -39,4 +39,7 @@ says what may stay and switches the check on. It is off until the rename is done
   folder's own uninstaller (`unins000.exe`, or the next number) isn't one: its text is read.
 - **BRAND-09** A plugin's WebAssembly may import its reads from `gameslate`, as every released plugin does,
   or from `mabel`: the same functions behind both, before and after the rename. A module that asks for any
-  other name, or for both, is refused when the plugin loads and again when the module is made.
+  other name, or for both, is refused when the plugin loads and again when the module is made, and the
+  refusal lists each import that is taken, with its name. `gameslate-plugin validate` fails a module that asks for `mabel`
+  in a plugin whose `minSdk` is earlier than the sdk that first took it, naming the version to write; the
+  app itself still loads it.

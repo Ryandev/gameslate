@@ -1,16 +1,18 @@
 import type { PackData } from '../pack/pack.js';
-import type { PluginManifest } from '../plugin-package/manifest.js';
+import { MABEL_IMPORT_SDK, type PluginManifest } from '../plugin-package/manifest.js';
+import { compareVersions } from '../plugin-package/permissions.js';
 import type { GamePlugin } from '../plugin/contract.js';
 import { repeatedCountWarnings } from '../count-repeats.js';
 import { PROGRESS_COUNTS_REFUSED, progressCountProblems } from '../counter-opens.js';
 import { inspectPlugin, readPluginManifest, type InspectedPlugin } from './inspect.js';
 import { loadQuickJs } from './quickjs-guest.js';
+import type { WasmFile } from './wasm-host.js';
 import { registryPinCategoryProblems, registryPinCellProblems } from './plugin-registry.js';
 
 /*
  * `gameslate-plugin validate`: the core's own checks (inspect.ts), then the author's, which the
  * core doesn't refuse a plugin over (registry pins in a category their pack doesn't declare, a
- * manifest build no source reads).
+ * manifest build no source reads, a WebAssembly import whose `minSdk` is missing).
  * The bin prints `report` and `problems` and exits 1 when there are problems.
  */
 
@@ -50,7 +52,7 @@ export async function validatePlugin(
         const problems = [
             ...(refuseCounts ? countProblems.map(w => `design rule 12: ${w}`) : []),
             ...mapDataProblems(builtDir, result),
-            ...unreadBuildProblems(manifest, live.sources).map(p => `build: ${p}`),
+            ...manifestProblems(result),
         ];
         const sources = live.sources.map(s => `${s.gameId} (${s.supportedBuildIds.size} builds)`);
         const verdict = problems.length ? 'loads, with the problems below' : 'OK';
@@ -74,6 +76,40 @@ export async function validatePlugin(
     } finally {
         result.dispose();
     }
+}
+
+/* what the manifest says that the plugin's code doesn't bear out, each labelled */
+function manifestProblems({
+    manifest,
+    live,
+    assets,
+}: Pick<InspectedPlugin, 'manifest' | 'live' | 'assets'>): string[] {
+    return [
+        ...unreadBuildProblems(manifest, live.sources).map(p => `build: ${p}`),
+        ...newNameSdkProblems(manifest, assets?.wasm ?? []).map(p => `wasm: ${p}`),
+    ];
+}
+
+/**
+ * Modules importing from `mabel` in a plugin whose `minSdk` lets an older app take it: that app would
+ * refuse the module over its imports, where the player should read that the app is too old. The
+ * app itself loads such a plugin, which works in it (BRAND-09).
+ */
+export function newNameSdkProblems(
+    { minSdk }: { minSdk?: string | undefined },
+    modules: readonly WasmFile[],
+): string[] {
+    if (minSdk !== undefined && compareVersions(minSdk, MABEL_IMPORT_SDK) >= 0) return [];
+    return modules
+        .filter(({ bytes }) =>
+            WebAssembly.Module.imports(new WebAssembly.Module(bytes)).some(
+                i => i.module === 'mabel',
+            ),
+        )
+        .map(
+            ({ file }) =>
+                `${file} imports from \`mabel\`, which an older app refuses: set "minSdk": "${MABEL_IMPORT_SDK}" or later in manifest.json (it says ${minSdk ?? 'none'})`,
+        );
 }
 
 /* the problems with a plugin's registry map data, each labelled */

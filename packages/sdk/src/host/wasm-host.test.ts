@@ -50,6 +50,7 @@ const LIMITS: GuestLimits = {
     callMs: 10_000,
 };
 const ASSET_ALLOWED = new Set(['input_read']);
+const MAY_IMPORT = 'a module may import only env.memory, gameslate.input_read, mabel.input_read';
 
 /** A guest whose `run()` evaluates `body`, with `modules` bundled and `inputs` open. */
 function guest(
@@ -118,7 +119,7 @@ describe('the import allow-list', () => {
         host => {
             const bytes = paletteModule({ min: 1 }, [host]);
             expect(wasmModuleProblem(bytes, ASSET_ALLOWED, 1 << 30)).toBe(
-                `it imports ${host}.input_read (function); a module may import only env.memory, input_read`,
+                `it imports ${host}.input_read (function); ${MAY_IMPORT}`,
             );
             const { run } = guest(`return __gsWasm.memoryBytes('p.wasm');`, [mod('p.wasm', bytes)]);
             expect(run).toThrow(/p\.wasm: it imports /);
@@ -149,9 +150,9 @@ describe('the import allow-list', () => {
         ['an unknown capability', importingModule('gameslate', 'spawn')],
         ['a global', importingModule('env', 'g', 'global')],
     ])('refuses %s', (_, bytes) => {
-        expect(wasmModuleProblem(bytes, ASSET_ALLOWED, 1 << 30)).toMatch(
-            /imports .*; a module may import only env\.memory, input_read/,
-        );
+        const problem = wasmModuleProblem(bytes, ASSET_ALLOWED, 1 << 30);
+        expect(problem).toMatch(/^it imports /);
+        expect(problem).toContain(`; ${MAY_IMPORT}`);
     });
 
     it("refuses a capability the sandbox doesn't offer (live code's modules import none)", () => {

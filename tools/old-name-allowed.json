@@ -75,6 +75,12 @@
       "words": ["module: 'gameslate',"]
     },
     {
+      "file": "packages/sdk/src/host/validate.test.ts",
+      "count": 1,
+      "reason": "temporary: the import released plugins ask for (the Zeldas), until they are built and pinned under the new name",
+      "words": ["[module('gameslate'), { ...module('mabel')"]
+    },
+    {
       "file": "packages/sdk/src/host/wasm-core.ts",
       "count": 1,
       "reason": "temporary: the import released plugins ask for (the Zeldas), until they are built and pinned under the new name",
@@ -82,11 +88,12 @@
     },
     {
       "file": "packages/sdk/src/host/wasm-host.test.ts",
-      "count": 4,
+      "count": 5,
       "reason": "temporary: the import released plugins ask for (the Zeldas), until they are built and pinned under the new name",
       "words": [
         "it.each(['gameslate', 'mabel'])",
         "['mabel', 'gameslate']",
+        "env.memory, gameslate.input_read, mabel.input_read",
         "importingModule('gameslate',",
         "imports gameslate\\.input_read"
       ]

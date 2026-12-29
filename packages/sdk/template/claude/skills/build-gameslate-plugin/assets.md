@@ -245,7 +245,9 @@ slow, move the loop into a WebAssembly module the plugin bundles:
     is refused); `@external("gameslate", "input_read") declare function input_read(...)`.
 - **Capabilities:** asset code's modules may import `gameslate.input_read(handle: i32, offset:
   i64, length: i32, ptr: i32)`, which reads an input range (64 MB at most) straight into the
-  module's memory; the handle is `InputFile.handle`. Live code's modules import nothing.
+  module's memory; the handle is `InputFile.handle`. Live code's modules import nothing. A module
+  importing from `mabel` needs `"minSdk": "0.54.0"` or later in `plugin/manifest.json`, so an older
+  app says it is too old instead of refusing the module; `validate` fails without it.
 - **Memory:** the core creates it with a maximum of 1 GB (asset code) or 16 MB (live code), or
   the module's own smaller maximum. `memory.grow` past it returns -1. Declare a starting size
   (`--initial-memory`) big enough for your buffers, or grow it yourself.

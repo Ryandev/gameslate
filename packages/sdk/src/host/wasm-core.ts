@@ -155,7 +155,8 @@ function importProblem(compiled: WebAssembly.Module, allowed: ReadonlySet<string
             allowed.has(imp.name) &&
             imp.kind === 'function';
         if (!isMemory && !isCapability) {
-            const list = [`${MEMORY_MODULE}.${MEMORY_NAME}`, ...allowed].join(', ');
+            const offered = [...allowed].flatMap(fn => WASM_HOST_MODULES.map(h => `${h}.${fn}`));
+            const list = [`${MEMORY_MODULE}.${MEMORY_NAME}`, ...offered].join(', ');
             return `it imports ${name} (${imp.kind}); a module may import only ${list}`;
         }
         if (seen.has(name)) return `it imports ${name} twice`;
