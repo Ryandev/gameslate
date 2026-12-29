@@ -19,7 +19,7 @@ const OPEN_TRIES = 4;
 export async function openReportDialog(page) {
     const sheet = page.getByRole('dialog', { name: 'Report a problem' });
     for (let attempt = 1; attempt <= OPEN_TRIES; attempt += 1) {
-        const about = await openSettingsPage(page, 'about');
+        const about = await openSettingsPage(page, 'report');
         const open = about.getByRole('button', { name: 'Report a problem' });
         await open.scrollIntoViewIfNeeded();
         await open.click();
@@ -218,7 +218,7 @@ async function pluginWords({ browser, engine, game, url, expect }) {
         await page.route('**/api/problems/messages', json(PLUGIN_WORDS));
         await page.goto(url);
         await page.waitForSelector('[data-panel-tab]');
-        const about = await openSettingsPage(page, 'about');
+        const about = await openSettingsPage(page, 'report');
         const said = about.locator('.problem-said');
         await said.waitFor().catch(() => {});
         const shown = await said.textContent().catch(() => null);

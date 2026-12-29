@@ -15,7 +15,7 @@ import { PluginInstaller } from '../install/installer.js';
 import { publicOnlyFetch } from '../install/public-host.js';
 import { runDriveCommand } from './drive-command.js';
 import { pluginLogFor } from './plugin-log.js';
-import { stopForSocketPath, warnIfIpChanged } from './start-notes.js';
+import { startOrStop, stopForSocketPath, warnIfIpChanged } from './start-notes.js';
 import { runLaunchWrapper, type WrapperProblems } from '../attach/launch-wrapper.js';
 import { attachProblems, problemsFor } from '../problems/daemon-problems.js';
 import { ImageHashes } from '../pack/image-hashes.js';
@@ -29,7 +29,7 @@ import { assetJobFor, PluginControl } from '../plugins/control.js';
 import { coalescedAssetsUpdated } from '../plugins/assets-announcer.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { fileGrantsForgettingFolders } from '../plugins/found-folders.js';
-import { folderCheck, readerSources, watchBlocks } from '../attach/block-watch.js';
+import { clearLeftovers, folderCheck, readerSources, watchBlocks } from '../attach/block-watch.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { wrapperGate } from '../attach/source-gate.js';
 import { ReadingConsents } from '../attach/reading-consents.js';
@@ -352,13 +352,14 @@ function startDirectAttach(
 }
 
 /* the daemon's own timers: the watch on its event loop (REPORTS-28), direct attach, and the block
- * file's watch (SETTINGS-73) */
+ * file's watch (SETTINGS-73), and what an interrupted delete of maps left (SETTINGS-721) */
 function startDaemonTimers(
     daemon: GameSlateDaemon,
     readers: { direct: DirectAttach; own: ReturnType<typeof startOwnReaders> },
     control: PluginControl,
 ): () => void {
     const { direct, own } = readers;
+    clearLeftovers(control.opts.localAssetsDir, line => console.error(line));
     const stopBlockWatch = watchBlocks(control, readerSources(direct, own));
     const stopLoopWatch = daemonLoop.start();
     const directPollTimer = startDirectAttach(daemon, direct);
@@ -415,7 +416,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
 
     daemon.setPacks(packCatalogOf(plugins, paths));
     daemon.setRegistry(plugins.registry, plugins.registryManifests);
-    await daemon.start();
+    await startOrStop(() => daemon.start());
     announceStart({ port: paths.port, daemon, plugins, firstRun }, line => console.log(line));
 
     const hashes = imageHashes(paths);

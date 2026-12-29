@@ -1,8 +1,9 @@
+import type { PackData } from '../pack/pack.js';
 import type { PluginManifest } from '../plugin-package/manifest.js';
 import type { GamePlugin } from '../plugin/contract.js';
 import { repeatedCountWarnings } from '../count-repeats.js';
 import { PROGRESS_COUNTS_REFUSED, progressCountProblems } from '../counter-opens.js';
-import { inspectPlugin, readPluginManifest } from './inspect.js';
+import { inspectPlugin, readPluginManifest, type InspectedPlugin } from './inspect.js';
 import { loadQuickJs } from './quickjs-guest.js';
 import { registryPinCategoryProblems, registryPinCellProblems } from './plugin-registry.js';
 
@@ -48,10 +49,7 @@ export async function validatePlugin(
         );
         const problems = [
             ...(refuseCounts ? countProblems.map(w => `design rule 12: ${w}`) : []),
-            ...registryPinCategoryProblems(builtDir, registryGames, live.packs).map(
-                p => `pin category: ${p}`,
-            ),
-            ...registryPinCellProblems(builtDir, registryGames).map(p => `pin cell: ${p}`),
+            ...mapDataProblems(builtDir, result),
             ...unreadBuildProblems(manifest, live.sources).map(p => `build: ${p}`),
         ];
         const sources = live.sources.map(s => `${s.gameId} (${s.supportedBuildIds.size} builds)`);
@@ -76,6 +74,43 @@ export async function validatePlugin(
     } finally {
         result.dispose();
     }
+}
+
+/* the problems with a plugin's registry map data, each labelled */
+function mapDataProblems(
+    builtDir: string,
+    { live, assets, registryGames }: Pick<InspectedPlugin, 'live' | 'assets' | 'registryGames'>,
+): string[] {
+    return [
+        ...registryPinCategoryProblems(builtDir, registryGames, live.packs).map(
+            p => `pin category: ${p}`,
+        ),
+        ...registryPinCellProblems(builtDir, registryGames).map(p => `pin cell: ${p}`),
+        ...missingMapProblems(live.packs, registryGames, assets?.games ?? []).map(p => `map: ${p}`),
+    ];
+}
+
+/**
+ * A game that has a map (its pack doesn't say `panels.map: false`) with nowhere to get one: no
+ * `registry/games/<id>/manifest.json`, and no asset code that builds its maps from the player's
+ * own files. The app then offers a Map with nothing on it and says nothing of why (#997).
+ */
+export function missingMapProblems(
+    packs: ReadonlyArray<Pick<PackData, 'id' | 'panels'>>,
+    registryGames: readonly string[],
+    assetGames: readonly string[],
+): string[] {
+    return packs
+        .filter(
+            p =>
+                p.panels?.map !== false &&
+                !registryGames.includes(p.id) &&
+                !assetGames.includes(p.id),
+        )
+        .map(
+            p =>
+                `${p.id} has a map but registry/games/${p.id}/manifest.json is missing: add it, or say \`panels: { map: false }\``,
+        );
 }
 
 /**

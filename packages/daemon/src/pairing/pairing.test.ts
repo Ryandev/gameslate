@@ -268,6 +268,28 @@ describe('Add a device', () => {
         expect(json(again)).toEqual({ error: CODE_REFUSED });
     });
 
+    it('PAIRING-132: a code never made and a spent one get the same status and the same line, the one that says the code did not work', async () => {
+        const { code } = await newCode();
+        await fromDevice({ path: '/api/pairing/pair', body: { code } });
+        /* both wrong tries come from the loopback address: the LAN address's tally is nearly full */
+        const spent = await fromDevice(
+            { path: '/api/pairing/pair', body: { code } },
+            undefined,
+            '127.0.0.1',
+        );
+        const never = await fromDevice(
+            { path: '/api/pairing/pair', body: { code: 'A'.repeat(code.length) } },
+            undefined,
+            '127.0.0.1',
+        );
+        expect(spent.status).toBe(never.status);
+        expect(json(spent)).toEqual(json(never));
+        expect(CODE_REFUSED).toBe(
+            "That code didn't work. Check the eight digits, or get a new code on the PC.",
+        );
+        expect(json(never)).toEqual({ error: CODE_REFUSED });
+    });
+
     it('PAIRING-75: the typed code pairs a device through the route, once, and ends the link’s code; and the link ends the typed one', async () => {
         const first = await newCode();
         expect(first.shortCode).toMatch(/^\d{4} \d{4}$/);

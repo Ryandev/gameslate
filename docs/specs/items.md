@@ -396,6 +396,11 @@
 - **ITEMS-97** A name in the Dropped by line opens its enemy whatever area the player stands in: the
   ask holds the explicit "All" chip, so a filter that starts on the player's own area (QUEST-23)
   does not hide an enemy of another area behind "No enemies match". _(#780)_
+- **ITEMS-100** A pack whose catalogue lists no items at all has no Gear section on Items while
+  the game's inventory is not read: no "Gear" heading, no mark and no "The game isn't reporting
+  its items right now." beside health and money that do show. A pack that lists items and gets no
+  inventory still says "Not tracked" with that line (ITEMS-53), and so does a page whose pack
+  hasn't loaded yet. _(#997 item 2)_
 - **ITEMS-98** With the Dropped by line last of an entry's facts and something after them (a place's
   divider, what it is for, notes), at least 10 px lie between the line and what follows it; a facts
   list that ends in Needs, or with nothing after it, gets no extra room. _(#780;

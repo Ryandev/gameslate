@@ -263,7 +263,7 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   a `stash pop` can take another agent's entry. Commit the work in progress, or make a fresh
   worktree. Why: on 2026-12-22 the Vagrant Story agent stashed in its own core worktree to
   fast-forward it; only its own entry was taken, by luck.
-- **A script that makes a throwaway repo never relies on `cd`.** Start it with `set -e`, make the
+- **A script that makes a throwaway repo never relies on `cd`.** Make it a script file run with `bash`, start it with `set -e`, make the
   folder with `mktemp -d`, name it in every git call (`git -C "$dir" …`), and stop unless
   `git -C "$dir" rev-parse --show-toplevel` is that folder. Give identities through `GIT_AUTHOR_*`
   and `GIT_COMMITTER_*`, never `git config`: every worktree shares that file. Why: on 2026-12-23 a
@@ -271,6 +271,10 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   `main`, changed `tools/` files, and the shared git identity and hook path. It put everything
   back within two minutes, and nothing was pushed; another agent's unsaved edits there would
   have been lost.
+- **`set -e` typed into an agent's shell tool does nothing**: the tool runs the command inside a list, where
+  the shell ignores it, so the lines after a failure still run. Put steps that depend on each other in a
+  script file and run it with `bash`, or join them with `&&`. Why: on 2026-12-29 an edit failed and the same
+  command went on to commit, push and open a pull request that described it.
 - **No command prints the shell's environment** (a bare `export`, `env`, `set` or `printenv`): what
   it holds is not for a log. Test one variable with `[ -n "${NAME:-}" ]`. Every agent's brief says
   so. Why: a stray `export` printed one (2026-12-25).

@@ -37,8 +37,7 @@ export function settleInstall(root: string, how: { recordFailure: boolean }): vo
     }
     /* else: the swap hadn't begun, and the working copy is the one in use */
     const entry = Object.hasOwn(state.plugins, mark.id) ? state.plugins[mark.id] : undefined;
-    const record =
-        how.recordFailure && mark.sha256 !== null && mark.working !== null && entry !== undefined;
+    const record = how.recordFailure && mark.sha256 !== null && entry !== undefined;
     const plugins = record
         ? {
               ...state.plugins,

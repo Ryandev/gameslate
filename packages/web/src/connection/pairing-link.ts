@@ -33,6 +33,15 @@ export async function fetchWithin(...args: Parameters<typeof fetch>): Promise<Re
     }
 }
 
+/** The PC's one answer to a code it will not take (the daemon's `CODE_REFUSED`; tests/pairing-
+ * refused-words.test.ts holds the two together). */
+export const CODE_REFUSED_WORDS =
+    "That code didn't work. Check the eight digits, or get a new code on the PC.";
+
+/** What a link's refusal says in place of that (PAIRING-133): somebody who scanned a link never
+ * saw eight digits to check. It depends only on how the code came, so it tells a guesser nothing. */
+export const LINK_REFUSED_WORDS = "That code didn't work. Get a new code on the PC.";
+
 /** The code a `#pair=…` link carries, taken out of the address bar; null when there is none. */
 export function takePairingCode(
     loc: Pick<Location, 'hash' | 'pathname' | 'search'>,
@@ -76,6 +85,8 @@ async function isPairedAlready(send: typeof fetch): Promise<boolean> {
 export async function spendPairingCode(
     code: string,
     send: typeof fetch = fetch,
+    /** the code came in a link, not from the field: the PC's one refusal is said without "check the digits" */
+    fromLink = false,
 ): Promise<PairingOutcome> {
     let res: Response;
     try {
@@ -92,7 +103,11 @@ export async function spendPairingCode(
         };
     }
     if (!res.ok) {
-        const reason = await reasonOf(res);
+        const said = await reasonOf(res);
+        /* the one place the PC's own text is compared: its refusal of a code, which the page
+         * words by how the code came; any other reason (a slow-down, a refusal of the route) is
+         * relayed as it is */
+        const reason = fromLink && said === CODE_REFUSED_WORDS ? LINK_REFUSED_WORDS : said;
         return (await isPairedAlready(send)) ? { kind: 'already' } : { kind: 'refused', reason };
     }
     const view = PairingViewSchema.parse(await res.json());

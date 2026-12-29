@@ -5,13 +5,16 @@ import { describe, expect, it } from 'vitest';
 import {
     BUILD_VERSION_ENV,
     EXTRACTOR_FILTER,
-    EXTRACTOR_TEST,
+    EXTRACTOR_TESTS,
     REQUIRE_ENV,
     freedoomExtractorCheck,
     gateDemo,
 } from '../tools/freedoom-extractor-check.mjs';
 import type { ExtractorCheckResult } from '../tools/freedoom-extractor-check.mjs';
 import { checkedFreedomZip } from '../tools/freedoom-wad.mjs';
+
+/* what both of its test files open the extractor with */
+const EXTRACTION = 'packages/daemon/src/testing/freedoom-extraction.ts';
 
 /*
  * The Doom extractor's check can't be skipped where a pin is made (DEMO-57, #288): a failed fetch
@@ -72,8 +75,15 @@ describe('the real Doom extractor check of yarn ui:demo', () => {
         expect(await check({})).toEqual({ passed: true });
         expect(envs[1]).not.toHaveProperty(BUILD_VERSION_ENV);
         fs.rmSync(root, { recursive: true });
-        const test = fs.readFileSync(path.join(import.meta.dirname, '..', EXTRACTOR_TEST), 'utf8');
-        expect(test).toContain(`process.env.${BUILD_VERSION_ENV};`);
+        const read = (file: string) =>
+            fs.readFileSync(path.join(import.meta.dirname, '..', file), 'utf8');
+        expect(read(EXTRACTION)).toContain(`process.env.${BUILD_VERSION_ENV};`);
+        /* vitest passes over a path that matches no file, so each is read here, and each holds its
+         * build to that version and can't skip itself when required */
+        for (const file of EXTRACTOR_TESTS) {
+            expect(read(file), file).toContain('expect(staleBuild()).toBeNull();');
+            expect(read(file), file).toContain('describe.skipIf(SKIP_REAL)');
+        }
     });
 
     it('DEMO-57: the test runs with the fetched file and the requirement set; its failure fails the check', async () => {
@@ -94,7 +104,6 @@ describe('the real Doom extractor check of yarn ui:demo', () => {
             },
         );
         expect(calls).toHaveLength(1);
-        expect(calls[0]?.args).toContain(EXTRACTOR_TEST);
         /* the whole call, so the run stays behind the wait with vitest as its child: that a child
          * of a holder neither waits nor holds is wait-for-quiet's own tests' to prove */
         expect(calls[0]?.args).toEqual([
@@ -103,7 +112,7 @@ describe('the real Doom extractor check of yarn ui:demo', () => {
             'yarn',
             'vitest',
             'run',
-            EXTRACTOR_TEST,
+            ...EXTRACTOR_TESTS,
             '-t',
             EXTRACTOR_FILTER,
         ]);

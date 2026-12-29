@@ -1438,14 +1438,14 @@
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.5.0",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.5.0/ps1-0.5.0.zip",
-            "sha256": "2b70f32b15faa6789b267a7ee2099c781a0eeaa0c40281ff3565d10aa5cd684b",
+            "version": "0.5.1",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.5.1/ps1-0.5.1.zip",
+            "sha256": "713838ab38b07d68c487294eea5f38ebba31bdeab6860aab609c136f7f662a5f",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.5.0",
+                "version": "0.5.1",
                 "sdkApi": 5,
                 "minSdk": "0.51.0",
                 "games": [
@@ -1820,7 +1820,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "90c008b587118c682799e221c2d1bcdd0d7003c55948efb83c0b075b1211ca3f"
+                    "sha256": "af07b549ce429254a1027b9f969f60c5a7575b2a465f9639c9960292f113954d"
                 },
                 "assets": {
                     "file": "assets.js",
@@ -2024,14 +2024,14 @@
         {
             "id": "shipofharkinian",
             "repo": "Ryandev/gameslate-shipofharkinian",
-            "version": "0.8.50",
-            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.50/shipofharkinian-0.8.50.zip",
-            "sha256": "051cf62a843438cd22563d9785e35a68a4006c29b77c4b92cd6a62f91a791453",
+            "version": "0.8.51",
+            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.51/shipofharkinian-0.8.51.zip",
+            "sha256": "c5a7670ddab190a258f8c8ad2548a3a52bcef531465453516f0a6649720cb4de",
             "manifest": {
                 "id": "shipofharkinian",
                 "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
                 "author": "Ryandev",
-                "version": "0.8.50",
+                "version": "0.8.51",
                 "sdkApi": 5,
                 "minSdk": "0.49.0",
                 "games": [
@@ -2043,8 +2043,8 @@
                             {
                                 "label": "Ship of Harkinian's oot.o2r",
                                 "folders": [
-                                    "~/Games/ShipOfHarkinan",
                                     "~/Games/ShipOfHarkinian",
+                                    "~/Games/ShipOfHarkinan",
                                     "~/.local/share/soh"
                                 ],
                                 "files": [
@@ -2117,8 +2117,8 @@
                             {
                                 "label": "2 Ship 2 Harkinian's mm.o2r",
                                 "folders": [
-                                    "~/Games/2Ship2Harkinan",
-                                    "~/Games/2Ship2Harkinian"
+                                    "~/Games/2Ship2Harkinian",
+                                    "~/Games/2Ship2Harkinan"
                                 ],
                                 "files": [
                                     "*.o2r",
@@ -2250,7 +2250,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "ed26a3e112780305e136bd070ed9432ec435790da37ee58495ab7f303c556e9e"
+                    "sha256": "11a40e63b00425902d78f6cebeb0656919fd7c28eef628581e51518084fbd0b9"
                 },
                 "wasm": [
                     {
@@ -2260,7 +2260,7 @@
                 ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "258f2bd2b42aa94a0ef4f75a39facd44db3d579b22ac5d199b8803d91bb33207"
+                    "sha256": "047c22bb1600fb094eb1764c3635c01cf56b0fe508899eef1d39135eb299e215"
                 }
             }
         },
