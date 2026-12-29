@@ -7,7 +7,6 @@ import {
     MonoQuerySchema,
     readMonoString,
     type MonoAnswer,
-    type MonoQuery,
 } from '@gameslate/sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -80,10 +79,53 @@ function valueAt(memory: MemoryReader, found: Found, read: Read): unknown {
     return bytes && read.want.map((_, n) => Math.round(bytes.readFloatLE(n * 4) * 100) / 100);
 }
 
+/*
+ * How many of `names` the reader's answers show to be listed. An unfinished class is waited for by the
+ * name asked, though another class with the same last part may be the unfinished one: that says the
+ * class is listed only where no other has its last part, and is `unsure` for the rest.
+ */
+function tally(names: readonly string[], answerTo: (index: number) => string) {
+    const lastPart = (name: string) => name.slice(name.lastIndexOf('/') + 1);
+    const having = new Map<string, number>();
+    for (const name of names) having.set(lastPart(name), (having.get(lastPart(name)) ?? 0) + 1);
+    const counts = { listed: 0, unsure: 0, missing: 0 };
+    for (const [index, name] of names.entries()) {
+        const said = answerTo(index);
+        /* a struct is refused, once it is found */
+        if (/"kind":"found"|is a struct/.test(said)) counts.listed++;
+        else if (!said.includes('to be finished')) counts.missing++;
+        else if (having.get(lastPart(name)) === 1) counts.listed++;
+        else counts.unsure++;
+    }
+    return counts;
+}
+
+it('MONO-29: an unfinished class counts as listed only when no other has its last part', () => {
+    const waiting = (name: string, what: string) => `{"kind":"waiting","for":["${name} ${what}"]}`;
+    const said = new Map([
+        ['Hero', '{"kind":"found"}'],
+        ['Point', '{"kind":"refused","reason":"Point is a struct"}'],
+        ['Boss', waiting('Boss', 'to be finished')],
+        ['Arena/State', waiting('Arena/State', 'to be finished')],
+        ['Door/State', waiting('Door/State', 'to be finished')],
+        ['Ghost', waiting('Ghost', 'to be used')],
+    ]);
+    const names = [...said.keys()];
+    expect(tally(names, index => said.get(names[index] ?? '') ?? '')).toEqual({
+        listed: 3,
+        unsure: 2,
+        missing: 1,
+    });
+});
+
 describe.skipIf(!SPEC)('MONO-29: a running game', () => {
     let spec: z.infer<typeof SpecSchema>;
-    let game: ChildProcess;
-    let memory: MemoryReader;
+    let game: ChildProcess | undefined;
+    let memory: MemoryReader | undefined;
+    const opened = (): MemoryReader => {
+        guardNotNull(memory, 'the game was opened');
+        return memory;
+    };
     /* for whoever runs it: a pass prints nothing else of what was read */
     const say = (line: string) => process.stdout.write(`${line}\n`);
 
@@ -91,23 +133,24 @@ describe.skipIf(!SPEC)('MONO-29: a running game', () => {
         guard(SPEC, 'the variable is set');
         spec = SpecSchema.parse(JSON.parse(fs.readFileSync(SPEC, 'utf8')));
         const [program = '', ...args] = spec.command;
-        game = spawn(program, args, { stdio: 'inherit' });
-        let opened: MemoryReader | null = null;
-        for (let i = 0; i < 240 && opened === null; i++) {
-            guard(game.exitCode === null && game.pid !== undefined, 'the game runs');
-            opened = openWith(spec.library, game.pid);
-            if (opened === null) await pause();
+        const started = spawn(program, args, { stdio: 'inherit' });
+        game = started;
+        for (let i = 0; i < 240 && memory === undefined; i++) {
+            guard(started.exitCode === null && started.pid !== undefined, 'the game runs');
+            memory = openWith(spec.library, started.pid) ?? undefined;
+            if (memory === undefined) await pause();
         }
-        guardNotNull(opened, 'the game loaded its Mono');
-        memory = opened;
+        guardNotNull(memory, 'the game loaded its Mono');
     }, 150_000);
 
     afterAll(() => {
-        memory.close();
-        game.kill();
+        /* the game first, and whatever the setup got to: none may be left running */
+        game?.kill();
+        memory?.close();
     });
 
     it('is waited for as it starts, then says what its screen shows', async () => {
+        const memory = opened();
         const reader = new MonoReader(memory);
         const kinds: string[] = [];
         let last = '';
@@ -138,28 +181,32 @@ describe.skipIf(!SPEC)('MONO-29: a running game', () => {
     }, 900_000);
 
     it('lists every class its own metadata has', () => {
+        const memory = opened();
         const all = fs
             .readFileSync(spec.classes, 'utf8')
             .split('\n')
             .map(line => line.split('\t'));
-        let [asked, listed] = [0, 0];
-        for (const [assembly = '', namespace = '', name = ''] of all) {
-            const query: MonoQuery = {
-                it: { assembly, ...(namespace ? { namespace } : {}), name },
-            };
-            if (!MonoQuerySchema.safeParse(query).success) continue;
-            asked++;
+        const asked = all.flatMap(([assembly = '', namespace = '', name = '']) => {
+            const it = { assembly, ...(namespace ? { namespace } : {}), name };
+            return MonoQuerySchema.safeParse({ it }).success ? [it] : [];
+        });
+        const answerTo = (index: number) => {
+            const it = asked[index];
+            guardNotNull(it, 'only a class asked for');
             const reader = new MonoReader(memory);
             let said = '';
             for (let n = 0; n < 1000; n++) {
-                said = monoAnswerJson(reader.find(query));
+                said = monoAnswerJson(reader.find({ it }));
                 if (!said.includes('still looking')) break;
             }
-            /* a struct is refused and an unfinished class waited for, each once it is found */
-            if (/"kind":"found"|is a struct|to be finished/.test(said)) listed++;
-        }
-        say(`${listed} of ${asked} classes asked for, of ${all.length} there are`);
-        expect(asked).toBeGreaterThan(1000);
-        expect(listed).toBe(asked);
+            return said;
+        };
+        const counts = tally(
+            asked.map(({ name }) => name),
+            answerTo,
+        );
+        say(`${JSON.stringify(counts)} of ${asked.length} asked for, of ${all.length} there are`);
+        expect(asked.length).toBeGreaterThan(1000);
+        expect(counts.missing).toBe(0);
     }, 600_000);
 });

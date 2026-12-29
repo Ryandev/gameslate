@@ -74,8 +74,10 @@ own (native) memory, so a pack could place only what happens to note its positio
 - **MONO-04** A library the attached process has loaded is found by its file name: its base address
   and its build id, read from the library as it is loaded. One that isn't loaded is none.
 - **MONO-26** A Windows library, in a game under Proton, is found the same way. Its build id is the GUID of
-  its own PDB, read from its headers in memory; a header that can't be read yet is waited for, never
-  taken for a library without an id.
+  its own PDB, read from its headers in memory; a header that can't be read yet, or a part
+  of the way there (the DOS header, the debug directory, the record) that is still all zeros, is waited
+  for, never taken for a library without an id. That is one that names no debug directory, or whose
+  directory is filled in and lists no such record.
 - **MONO-05** Mono is read only when the build id that names its exact version (its own, or, where
   Unity's library has none, that of `UnityPlayer.so` beside it) is one GameSlate has a layout for.
   Another is refused, naming the library and the build id; no nearby layout is tried.
@@ -88,7 +90,8 @@ own (native) memory, so a pack could place only what happens to note its positio
   and its build id, never the program's. No Windows engine has a layout, so `native` is refused there
   while the classes are still answered.
 - **MONO-29** In a running game under Proton, a query is waited for while the game starts and then found,
-  what it leads to is what the game's screen shows, and every class the game's code has is listed.
+  what it leads to is what the game's screen shows, and no class the game's code has is missing. An
+  unfinished one whose last name another class shares is counted apart, as unsure.
   _Held by a test run by hand (`UNITY_MONO_GAME`), since a game can't be committed._
 - **MONO-16** Structs worked out from Unity's source, before anyone has the library, are what the
   compiler makes of that source, by a way that gives a measured library's layout too. They are no

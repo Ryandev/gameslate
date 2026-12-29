@@ -36,6 +36,21 @@ describe('MONO-26: the build id of a library in a game under Proton', () => {
         const bare = fakePeImage(ID);
         bare.writeUInt32LE(0, 0x98 + 112 + 48);
         expect(loadedBuildId(over(bare))).toEqual({ kind: 'none' });
-        expect(loadedBuildId(over(Buffer.alloc(0x1000)))).toEqual({ kind: 'none' });
+        expect(loadedBuildId(over(Buffer.alloc(0x1000, 1)))).toEqual({ kind: 'none' });
+        const noCodeView = fakePeImage(ID);
+        noCodeView.writeUInt32LE(3, 0x1000 + 12);
+        expect(loadedBuildId(over(noCodeView))).toEqual({ kind: 'none' });
+    });
+
+    it.each([
+        ['DOS header', 0, 0x40],
+        ['debug directory', 0x1000, 0x1000 + 28],
+        ['CodeView record', 0x1040, 0x1040 + 32],
+    ])('is unreadable while its %s is all zeros, and right once filled in', (_, from, to) => {
+        const image = fakePeImage(ID);
+        image.fill(0, from, to);
+        expect(loadedBuildId(over(image))).toEqual({ kind: 'unreadable' });
+        fakePeImage(ID).copy(image, from, from, to);
+        expect(loadedBuildId(over(image))).toEqual({ kind: 'id', id: ID });
     });
 });

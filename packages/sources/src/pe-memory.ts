@@ -32,12 +32,13 @@ export function buildIdInMemory(read: ReadImage): string | null {
 }
 
 /** The build id of a Windows library loaded in a game under Proton, as `mappedElfBuildId` is for a
- * Linux one: a read that fails is `unreadable`, never `none`. */
+ * Linux one: a read that fails is `unreadable`, never `none`. So is a part that is all zeros: the
+ * library's pages can be there before they are filled, and `none` is final for a session. */
 export function mappedPeBuildId(read: ReadImage): LoadedBuild {
     let isUnread = false;
     const id = buildIdInMemory((offset, length) => {
         const bytes = read(offset, length);
-        isUnread ||= bytes === null;
+        isUnread ||= bytes === null || bytes.every(byte => byte === 0);
         return bytes;
     });
     if (id !== null) return { kind: 'id', id };

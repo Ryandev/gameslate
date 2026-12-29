@@ -1,6 +1,8 @@
 import { guard, guardNotNull, MONO_LIMITS, type MonoAnswer, type MonoQuery } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import type { LoadedBuild } from '../elf.js';
+import { loadedBuildId } from '../loaded-build.js';
+import { fakePeImage } from '../testing/fake-pe.js';
 import { MONO_LAYOUTS, UNITY_6000_0_STRUCTS, type MonoLayout } from './mono-layouts.js';
 import { MonoReader, MS_A_CALL, READS_A_CALL } from './mono-reader.js';
 import { FakeMono } from './testing/fake-mono.js';
@@ -1027,6 +1029,55 @@ describe("MONO-27: Unity 6's Windows Mono, in a game under Proton", () => {
         expect(answer).toHaveProperty('reason', expect.stringContaining('mono-2.0-bdwgc.dll'));
         expect(answer).toHaveProperty('reason', expect.stringContaining(said));
         expect(mono.reads).toEqual([]);
+    });
+
+    /* the made-up game is laid out by the layout under test, so only this holds the numbers */
+    it("has Linux's structs, but for a class's fields from `parent` on, 8 bytes later", () => {
+        const { cls, statics, ...rest } = UNITY_6000_0_STRUCTS;
+        guard(cls.genericInstance !== null, 'the newer Mono has generic instances');
+        guard(statics.kind === 'after-methods', 'its statics follow the methods');
+        expect(windows).toEqual({
+            ...rest,
+            unity: '6000.0.61f1',
+            library: 'mono-2.0-bdwgc.dll',
+            identity: { file: 'mono-2.0-bdwgc.dll', buildId: '0b47e2fa04d39e4baf66252c55dae054' },
+            assemblyList: 0x740f90,
+            cls: {
+                finished: cls.finished,
+                bytes: cls.bytes + 8,
+                parent: cls.parent + 8,
+                nestedIn: cls.nestedIn + 8,
+                image: cls.image + 8,
+                name: cls.name + 8,
+                namespace: cls.namespace + 8,
+                fields: cls.fields + 8,
+                runtimeInfo: cls.runtimeInfo + 8,
+                fieldCount: cls.fieldCount + 8,
+                nextInRow: cls.nextInRow + 8,
+                genericInstance: {
+                    ...cls.genericInstance,
+                    madeFrom: cls.genericInstance.madeFrom + 8,
+                },
+            },
+            statics: { ...statics, methodCount: statics.methodCount + 8 },
+        });
+    });
+
+    it('MONO-26: waits while its build id is not filled in yet, then is read by the same reader', () => {
+        const { mono, want } = arena();
+        const dll = 'mono-2.0-bdwgc.dll';
+        const whole = fakePeImage('0b47e2fa04d39e4baf66252c55dae054');
+        const image = Buffer.from(whole);
+        image.fill(0, 0x1000);
+        const base = mono.findModule(dll)?.base ?? 0n;
+        mono.findModule = name =>
+            name === dll
+                ? { base, build: loadedBuildId((at, length) => image.subarray(at, at + length)) }
+                : null;
+        const reader = new MonoReader(mono, { now: still });
+        expect(reader.find(PATH)).toEqual({ kind: 'waiting', for: [`${dll} to be readable`] });
+        whole.copy(image);
+        expect(reader.find(PATH)).toEqual(want);
     });
 
     it('waits, whichever read fails, then finds the right ones', () => {
