@@ -99,17 +99,15 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
 
 - **PAIRING-72** An unpaired device that finds GameSlate has a main
   device gets one page, whatever address it opened, and it is **the page a Home Screen icon opens**.
-  Its first line, on an iPad or phone, is the code field (under the offer of PAIRING-100, where it is made): "This device isn't paired. Type the code
-  from the PC:" with the field for the eight digits (PAIRING-75), and under it, in smaller steps,
-  how to get a code and the QR steps: on the PC, Settings → Share with another device → Add a
-  device, then scan its code or type the short code here. The field is shown only where the page
-  is https, and where it isn't (plain http) it says why in its place: "Open this page at its
-  secure address to type a code." It shows no game, no plugin, no setting, no device name and no
-  navigation to any of them: the app's bar, tabs and Settings are not drawn. It adds: "On the PC
-  itself, open http://localhost:<port>/" (the PC's own browser is the PC only at that address,
+  Under its head (PAIRING-130), and the offer of PAIRING-100 where it is made, is where the
+  eight digits (PAIRING-75) are entered, with its hint and button (PAIRING-131), and under them the help
+  (PAIRING-134; the maintainer, 2026-12-29). The field is shown only where the page is https, and where it isn't
+  (plain http) it says why in its place: "Open this page at its secure address to type a code."
+  It shows no game, no plugin, no setting, no device name and no
+  navigation to any of them: the app's bar, tabs and Settings are not drawn. Its help names the
+  address for the PC itself, http://localhost:<port> (the PC's own browser is the PC only at that address,
   PAIRING-73; the PC serves http and https on one port, so the port is the one the page was opened
-  on, and a page whose address shows none says its scheme's own, 443 for https and 80 for http), and "To turn sharing off, use GameSlate on the PC or a paired
-  device (Settings → Share with another device)." (PAIRING-82). It has no link to the certificate
+  on, and a page whose address shows none says its scheme's own, 443 for https and 80 for http). It has no link to the certificate
   steps (PAIRING-04): a page that loaded over https has already got past the certificate, and one
   that could not never loads. It asks the PC nothing but PAIRING-70's list and opens no
   WebSocket. **It learns that something changed:** it asks `GET /api/pairing` whenever its socket
@@ -134,7 +132,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   a Reload button, and sends no claim; a reload is the opening that claims. The page is the app's own,
   drawn from `PairingViewSchema`'s `unpaired` answer, so an icon that holds an older copy still
   ends on it. Proved by: a web test that renders the app with the unpaired answer and finds the
-  sentence, the field first, and no bar, no Settings and no request but `/api/pairing`; a test on
+  field and the help under it, and no bar, no Settings and no request but `/api/pairing`; a test on
   plain http that finds the field hidden with its reason; a test of Remove under an open paired
   page (the socket closes, the page asks `/api/pairing`, finds `unpaired`, and shows the page with
   none of the old state); and a test of a factory reset under an open unpaired page that sends no
@@ -167,17 +165,58 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   else, that a code sent while it looks ends the move, and that a PC slower than the limit gives
   no offer.
 - **PAIRING-130** The page an unpaired device is shown starts with the app: its icon, its name
-  ("GameSlate") and a short heading ("Pair this device"), above the offer and the code field, and
-  not on the page that says GameSlate was reset. It is not in the middle of a sentence. (the
+  ("GameSlate") and a short heading ("Pair this device"), one under the other in the middle, above
+  the offer and the code field, and not on the page that says GameSlate was reset. It is not in the middle of a sentence. (the
   lead session, #983, 2026-12-29) Proved by: a web test that the first thing in the page is the icon
   (the app's own `/icon.svg`, which an unpaired device may fetch), the name and the heading, before
   the field.
-- **PAIRING-131** On the unpaired page the code's label, its field and its button each have a row
-  to themselves, so they never run into each other on a phone; the field and the button are at
-  least 44 px high and use the app's own field and button styles. (the lead session, #983,
-  2026-12-29) Proved by: a web test that the label, the field and the button are in three separate
-  rows, the button is a `tool-btn`, and the stylesheet gives the field and the button a 44 px
-  height and the field the app's field look.
+- **PAIRING-131** On the unpaired page the code is entered in eight boxes, one a digit, in two groups
+  of four as the PC shows it, under "Enter the code shown on your PC". They are together as wide as
+  the help below, with a **Pair** button of that width under them. The boxes show one real field,
+  which that line names to a screen reader: it brings up a phone's number pad and takes its code
+  autofill, a pasted "1234 5678" or "12345678" (a whole code takes the place of what was there), and
+  backspace. The field's own text, caret and ground can't be seen, but the field itself isn't made
+  invisible: iOS would offer no Paste on it. Digits of any script count (an Arabic keypad's,
+  full-width ones); anything else is dropped, and so is what follows the eighth. While the field has
+  the focus one box has an accent edge: the next to fill, the last when all are full, or a filled
+  one that was tapped, whose digit the next key replaces. Pair is dimmed, and does nothing, until the
+  eight digits are in, and then the accent colour; nothing is sent until it or Enter is pressed, and nothing again until the PC has answered, so
+  a code of the wrong shape can't be and has no message. What the PC refuses is said directly under
+  the boxes, as an alert, and the digits stay to be corrected. The boxes and Pair are at least 44 px
+  high, Pair's word reads in both states, and the field's text is at least 16 px (iOS zooms the page
+  into a smaller one). (the maintainer, 2026-12-29, from a picture: "each code has a box", "we need
+  to hint at what to do"; it replaces a row each for the label, the field and its button, #983)
+  Proved by: web tests of the field, its name, the boxes, Pair's state, a paste and a refusal; and
+  `tools/ui-check-unpaired.mjs`, which types and pastes a code and measures the boxes, Pair and its
+  contrast in Chromium and WebKit, at a phone's, a small phone's, a tablet's and a phone on its
+  side's size, and a phone's at 200%.
+- **PAIRING-134** Under the code's boxes and Pair, and set off from them, the unpaired page has its
+  help, always there: three questions, all closed at
+  first. Each is a full-width button of 44 px or more with a chevron, worked by key too; pressing
+  one opens its answer and closes any other, and pressing the open one closes it. An answer doesn't
+  repeat its question's words:
+  - **How do I pair?** As bullet points: On your PC, open GameSlate / Go to Settings→Share / Press
+    Add a device / Type the code here and press Pair. Over plain http, where there are no boxes, the
+    last is: Open the address it shows, follow the steps, and type the code there.
+  - **Why am I seeing this?** Only devices you’ve paired can open GameSlate. This one is new to your
+    PC, or was removed from it. A Home Screen icon you deleted and added again counts as new.
+  - **How do I stop seeing it?** Pair once, and it won’t come back. Then, on a line of its own:
+    Using the PC itself? Open http://localhost:<port> there instead.
+
+  "Settings→Share" has no spaces round its arrow, and it, "Add a device" and the address never
+  break over a line they would fit on. Turning sharing off and Make main aren't here: they are Settings' on the PC.
+  (the maintainer, 2026-12-29: "a mix bag between how to pair, why am I seeing this & how do i not
+  see this"; "I want bullet points for instructions here"; "drop the i icon, keep the help visible,
+  on load have the accordian collapsed & drop 'Type the code from the PC.' under the text field")
+  Proved by: web tests of the words, the buttons' states, all closed at first and one answer at a
+  time; and `tools/ui-check-unpaired.mjs`, which opens each answer by key and measures the page.
+- **PAIRING-135** What stands in for the app before a device is let in (the unpaired page, with or
+  without its field, the page that says GameSlate was reset, and "Connecting to your PC…") is in the
+  middle of the screen, across and down. When it is taller than the screen it starts at the top and
+  scrolls to its end, with nothing cut off, and it never runs off sideways, a phone's page at 200%
+  (195 px wide) included. (the maintainer,
+  2026-12-29: "center it (horizontal/vertical)") Proved by: `tools/ui-check-unpaired.mjs` on each
+  of the four.
 - **PAIRING-132** A code the PC will not take gets one line, the same for a code that was never
   made, one that was used, one cancelled and one that ran out, so a guesser learns nothing: "That
   code didn't work. Check the eight digits, or get a new code on the PC." The PC gives the same
@@ -312,7 +351,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   removed: it is unpaired by the new rule, and its next request is refused. The line the build adds
   to the release's notes (the tag's message, `.claude/rules/commits-and-releases.md`) is: "Open
   GameSlate on the PC first. Only a paired device can open GameSlate now. A phone or tablet that
-  only looked, with no pairing, now shows 'This device isn't paired': on the PC choose Settings,
+  only looked, with no pairing, now shows 'Pair this device': on the PC choose Settings,
   Share with another device, Add a device, and scan the code or type its short code." An installed
   copy that updates through `updates.md` shows the same line in what it says about the build.
   Proved by: a daemon test with a `pairing.json` from the previous version (a device, a main
@@ -390,15 +429,15 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
      from any device that can connect" is replaced.
   2. The landing page has no switch-off button; what is open is the **route**: PAIRING-03 has plain
      http answer `POST /api/network` with `{ "lan": false }` (`networkHttpRoutes`) to any device.
-     That route goes from the landing's list, and an unpaired device that wants the sharing off is
-     told by PAIRING-72's page: "To turn sharing off, use GameSlate on the PC or a paired device
-     (Settings → Share with another device)." A paired device's Settings keeps its switch, and
+     That route goes from the landing's list, and an unpaired device can't turn the sharing off: it
+     is done in Settings, on the PC or a paired device. PAIRING-72's page doesn't say so (it did
+     until the maintainer cut its help to pairing, 2026-12-29, PAIRING-134). A paired device's Settings keeps its switch, and
      still says turning it off disconnects that device too (NETWORK-04's second half).
   Proved by: `route-levels.test.ts` has `POST /api/network` as `paired` (an unpaired device with no
   cookie is refused and the switch is not turned off; the PC and a paired device may), `{ lan: true
   }` from a paired device still refused by its body; a test that `networkHttpRoutes` holds no
   `POST /api/network` and a plain-http POST of `{ lan: false }` from the network is the landing
-  page; and a web test of PAIRING-72's page that finds the sentence.
+  page.
 
 ## Where the old words are
 

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
     CODE_REFUSED_WORDS,
     LINK_REFUSED_WORDS,
+    codeDigits,
     spendPairingCode,
     takePairingCode,
 } from './pairing-link.js';
@@ -22,6 +23,21 @@ describe('takePairingCode', () => {
         expect(takePairingCode(at('#carry=x'), hist)).toBeNull();
         expect(takePairingCode(at(''), hist)).toBeNull();
         expect(hist.replaceState).not.toHaveBeenCalled();
+    });
+});
+
+describe('codeDigits', () => {
+    it.each([
+        ['4071 8263', '40718263'],
+        ['4071-8263 99', '40718263'],
+        ['٤٠٧١ ٨٢٦٣', '40718263'],
+        ['۴۰۷۱۸۲۶۳', '40718263'],
+        ['４０７１８２６３', '40718263'],
+        ['𝟜𝟘𝟟𝟙', '4071'],
+        ['a½²', ''],
+        ['', ''],
+    ])('PAIRING-131: "%s" is %s', (typed, digits) => {
+        expect(codeDigits(typed)).toBe(digits);
     });
 });
 
