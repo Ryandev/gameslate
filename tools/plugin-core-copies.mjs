@@ -55,6 +55,10 @@ export const CORE_COPIES = [
     ['tools/identity-check.mjs', 'tools/identity-check.mjs'],
     ['tools/identity-check.d.mts', 'tools/identity-check.d.mts'],
     ['plugin/identity-check.test.ts', 'tests/identity-check.test.ts'],
+    /* nothing says the project's old name, once the repo's own list switches it on (BRAND-06) */
+    ['tools/old-name.mjs', 'tools/old-name.mjs'],
+    ['tools/old-name.d.mts', 'tools/old-name.d.mts'],
+    ['plugin/old-name.test.ts', 'tests/old-name.test.ts'],
     /* actions pinned to commits, read-only tokens, Dependabot (security audit 2026-12-12, L8) */
     ['plugin/workflow-pins.test.ts', 'tests/workflow-pins.test.ts'],
     ['.github/dependabot.yml', '.github/dependabot.yml'],
