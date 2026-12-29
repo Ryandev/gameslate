@@ -47,6 +47,12 @@ export function httpsUrl(raw: string, base?: string): string {
     return url.href;
 }
 
+/** A request that never got its answer, or lost it on the way: worth trying again later (a
+ * first-start install does, PLUGINS-65). A refusal, a hash that differs or a 404 is not one. */
+export class NetworkFailure extends Error {}
+
+const SERVER_ERROR = 500;
+
 const isRedirect = (status: number) => status >= 300 && status < 400 && status !== 304;
 
 /** `url`'s response after redirects, each hop checked by `httpsUrl`. */
@@ -60,7 +66,7 @@ async function get(
     guard(hostOk(new URL(at)), () => `${what}: ${new URL(at).hostname} is refused`);
     for (let hops = 0; ; hops++) {
         const resp = await fetchFn(at).catch((e: unknown) => {
-            throw new Error(`couldn't fetch ${what} (${message(e)})`);
+            throw new NetworkFailure(`couldn't fetch ${what} (${message(e)})`);
         });
         if (!isRedirect(resp.status)) return resp;
         const location = resp.headers.get('location');
@@ -258,8 +264,12 @@ export async function downloadKnownZip(
     pin: { url: string; sha256: string },
 ): Promise<Buffer> {
     const resp = await get(fetchFn, pin.url, pin.url, githubHost);
+    if (resp.status >= SERVER_ERROR) throw new NetworkFailure(`${pin.url}: HTTP ${resp.status}`);
     guard(resp.ok, () => `${pin.url}: HTTP ${resp.status}`);
-    const body = await readCapped(resp, BUNDLE_MAX_BYTES, pin.url);
+    const body = await readCapped(resp, BUNDLE_MAX_BYTES, pin.url).catch((e: unknown) => {
+        /* a body cut short is the network's; a body over its cap is not */
+        throw e instanceof TooLarge ? e : new NetworkFailure(`${pin.url}: ${message(e)}`);
+    });
     const actual = sha256Of(body);
     guard(
         actual === pin.sha256,

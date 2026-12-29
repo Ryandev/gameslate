@@ -762,6 +762,10 @@ not deployed yet comes with the plugin build (`GAMESLATE_PLUGINS_DIR` pointing a
    finished save shows what never ticks and what Next still asks for.
 4. Number at most 5 faults, worst first, a cropped picture each: only what stops a player or sends them
    wrong. Fix those and stop; no taste, no polish, no "could be misread".
+   One app run per save: places seen in a late save were named in the early save's next picture, and the judge
+   ranked that as a fault (gameslate-ps1, 2026-12-29).
+   A run on the gaming PC is one script that starts, looks and always stops the game: one left up held another
+   agent's run for 16 minutes (2026-12-29).
 5. Have a fresh agent read the fixes: that day every such read found a real fault in one.
 
 What made its pictures wrong on 2026-12-26:

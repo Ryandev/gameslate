@@ -177,3 +177,8 @@ Read before you name anything the player may not have met: missions, checklist r
   Send a "was read" flag and hide the floor on it (`revealWhen`), or an update shows the whole world (2026-12-27).
 - **Ids reach the page.** Give cells and goal pins ids that name nothing, and that don't move when a step is put
   before them (a short hash, not a position): a Reveal is kept by id, so a moved one uncovers another place.
+- **The app holds back an unvisited place by its whole name only.** "Shevat's Three Rocks" and the pin
+  "Taura's House" showed in the first hours, for the places are "Sky City Shevat" and "Taura's House &
+  Mahanon". A quest or Ref entry that shortens a place's name takes a `revealWhen`, and a pin an `area`. Test it
+  as Xenogears' XG-28 does: decode the first minutes and match what Ref and Side Quests draw against a list of
+  late names (gameslate-ps1, 2026-12-29).
