@@ -139,7 +139,7 @@ describe('Settings by keyboard (STEAMENTRY-03)', () => {
             .filter(([, sel]) => /focus-visible/.test(sel ?? '') && /settings-own/.test(sel ?? ''))
             .map(m => m[2])
             .join('\n');
-        expect(rule).toMatch(/outline:\s*3px solid var\(--ink-strong\)/);
+        expect(rule).toMatch(/outline:\s*3px solid var\(--ring-dark\)/);
         expect(css).toMatch(/html\[data-input='pad'\] \.settings-own :focus/);
     });
 

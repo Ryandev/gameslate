@@ -69,7 +69,9 @@ describe('the focus ring is 3 px on every Settings page (STEAMENTRY-03)', () => 
                 /* a link-like button's and a list row's ring is inside its box, which nothing clips */
                 const inside =
                     el.matches('.text-link-btn, .choice-row input') || el.closest('.settings-list');
-                if (got !== `3px solid var(--ink-strong)|${inside ? '-3px' : '3px'}`)
+                /* the band is a shadow, inside for an inside ring (the outline's dark sits in the middle of it) */
+                const band = ring && getComputedStyle(ring).boxShadow.includes('9px');
+                if (!band || got !== `3px solid var(--ring-dark)|${inside ? '-3px' : '3px'}`)
                     bad.push(`${el.tagName}.${el.className} ${got}`);
             }
         }
@@ -106,7 +108,7 @@ describe('no other rule draws a different ring (STEAMENTRY-03)', () => {
                     /:focus/.test(r.sel) &&
                     /settings|choice-row|text-link-btn|tool-btn|fm-input/.test(r.sel),
             )
-            .filter(r => !/outline:\s*(3px solid var\(--ink-strong\)|none)/.test(r.body));
+            .filter(r => !/outline:\s*(3px solid var\(--ring-dark[,)]|none)/.test(r.body));
         expect(others.map(r => r.sel.trim())).toEqual([]);
     });
 });

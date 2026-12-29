@@ -56,14 +56,18 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   keyboard or a gamepad alone. The arrows, the D-pad or the left stick (past half) move the
   focus to the next control in that direction; Enter or A presses the one in focus; Escape or B
   goes back (closes the pop-up, or goes up a page). The focus is always drawn, a ring that can be
-  seen from a couch, on every control, and a control the focus moves to is scrolled into view.
+  seen from a couch, on every control, and it keeps 3:1 against what is behind it (a dark outline on
+  a light band, so a pale card and a dark one alike); a control the focus moves to is scrolled into view.
   Nothing needs a pointer, and touch and mouse go on working as they do. Held by:
   `packages/web/src/panels/SettingsPad.test.tsx` (through Settings itself: the arrow keys move the
   focus down and up the page and stop at its ends, with nothing focused an arrow takes the first
   control, Escape goes back a page and on the list is left to the shell, a question's arrows reach
   its other button and Escape closes it, a text field keeps its arrows, a sheet's Escape closes
   only the sheet, the ring rule is 3 px and high contrast; and a fake `navigator.getGamepads` on
-  the real clock and animation frame: the D-pad moves, A presses, B goes back). Where it is drawn
+  the real clock and animation frame: the D-pad moves, A presses, B goes back), and the ring's 3:1
+  against what is behind it, measured on Settings' pages in Chromium and WebKit by
+  `tools/ui-check-ring.mjs` (the judge `tools/ui-check-ring-judge.mjs`, tested in
+  `tests/ui-check-ring.test.ts`). Where it is drawn
   and not clipped at both sizes is step 2's `tools/ui-check-settings-size.mjs`.
 
 - **STEAMENTRY-04** PAIRING-68's rules for stray presses hold on every

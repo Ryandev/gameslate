@@ -447,27 +447,41 @@ html.settings-popup-open .settings-page {
  * the browser last saw (`data-input` is set by the pad, cleared by a touch or a click). Rows sit in
  * lists that clip, so theirs is drawn inside, and so is a link-like button's (the page edge cut one
  * by 6 px). The selectors lead with `html`, so no later rule of equal weight in the other sheets
- * (a row's 2 px, a choice row's) can take the ring back, whatever order the sheets load in. */
+ * (a row's 2 px, a choice row's) can take the ring back, whatever order the sheets load in.
+ *
+ * The ring has two colours, a dark outline on a light band, so it keeps 3:1 against whatever is
+ * behind it, a pale card (242, 242, 242: the white ring it had was 1.1:1) or a dark one alike: the
+ * dark shows on the pale, the light band on the dark. The band is a shadow 3 px either side of the
+ * outline (it fills the gap the offset leaves, so the dark outline sits in the middle of it). A
+ * theme moves neither colour. */
+:root {
+    --ring-dark: #0d0d0c;
+    --ring-light: #ffffff;
+}
 html .settings-own :focus-visible,
 html .settings-popup :focus-visible,
 html[data-input='pad'] .settings-own :focus,
 html[data-input='pad'] .settings-popup :focus {
-    outline: 3px solid var(--ink-strong);
+    outline: 3px solid var(--ring-dark);
     outline-offset: 3px;
+    box-shadow: 0 0 0 9px var(--ring-light);
 }
 html .settings-own .text-link-btn:focus-visible,
 html .settings-list :focus-visible,
 html[data-input='pad'] .settings-own .text-link-btn:focus,
 html[data-input='pad'] .settings-list :focus {
     outline-offset: -3px;
+    box-shadow: inset 0 0 0 9px var(--ring-light);
 }
 /* a choice's row draws the ring for its radio, inside it like the rows of a list */
 html .choice-row input:focus-visible,
 html[data-input='pad'] .choice-row input:focus {
     outline: none;
+    box-shadow: none;
 }
 html .choice-row:has(input:focus-visible),
 html[data-input='pad'] .choice-row:has(input:focus) {
-    outline: 3px solid var(--ink-strong);
+    outline: 3px solid var(--ring-dark);
     outline-offset: -3px;
+    box-shadow: inset 0 0 0 9px var(--ring-light);
 }
