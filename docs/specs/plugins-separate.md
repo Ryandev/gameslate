@@ -362,6 +362,12 @@ no list, or a list that fails a check, nothing changes and every install works a
   job's trigger and `UPDATES-03`'s shape. A restart in the middle of a swap finds the mark and puts
   the working copy back. A game that starts between the check and the swap stops the swap. (design,
   #547)_
+- **PLUGINS-60** `gameslate-plugin validate` refuses a plugin with a pack whose game says it has a
+  map (its `panels.map` is not `false`) yet has neither `registry/games/<id>/manifest.json` nor
+  asset code that builds that game's maps from the player's own files: the problem is labelled
+  `map:` and names the missing file, so the author learns why the app would show no map. A pack with
+  `panels: { map: false }`, one with a registry manifest, and one whose asset code serves its game,
+  pass. _(#997 item 1)_
 
 ## What the maintainer must provide
 

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PROGRESS_COUNTS_REFUSED } from '../counter-opens.js';
 import { SDK_API } from '../plugin-package/manifest.js';
-import { unreadBuildProblems, validatePlugin } from './validate.js';
+import { missingMapProblems, unreadBuildProblems, validatePlugin } from './validate.js';
 
 /* A built plugin with one game whose pack declares `declared` and whose registry map has a pin in
  * "keys", one in "secrets" and one with none; its manifest lists `builds`, its one source reads
@@ -14,6 +14,7 @@ function builtPlugin(
     declared: string[],
     builds?: { listed: string[]; read: string[] },
     catalogueOver: Record<string, unknown> = {},
+    packOver: Record<string, unknown> = {},
 ): string {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-validate-'));
     const catalogue = Object.fromEntries(
@@ -32,7 +33,9 @@ function builtPlugin(
     });
     const description = {
         id: 'demo',
-        packs: [{ ...pack, catalogue: { ...catalogue, pinCategories, ...catalogueOver } }],
+        packs: [
+            { ...pack, ...packOver, catalogue: { ...catalogue, pinCategories, ...catalogueOver } },
+        ],
         sources: builds ? [source(builds.read)] : [],
     };
     const code = `globalThis.__gs = { describe: () => ${JSON.stringify(JSON.stringify(description))} };\n`;
@@ -177,6 +180,28 @@ describe('validatePlugin', () => {
         ]);
     });
 
+    /* Why: #997 item 1, a plugin with no registry manifest passed and the app showed no map */
+    it('PLUGINS-60: refuses a game that has a map but no registry manifest, naming the file', async () => {
+        const dir = builtPlugin(['keys', 'secrets']);
+        fs.rmSync(path.join(dir, 'registry'), { recursive: true });
+        const v = await validatePlugin(dir, { log: () => {} });
+        expect(v.problems).toEqual([
+            'map: g has a map but registry/games/g/manifest.json is missing',
+        ]);
+        expect(v.report[0]).toMatch(/: loads, with the problems below$/);
+    });
+
+    it('PLUGINS-60: passes a game with no map panel and no registry manifest', async () => {
+        const dir = builtPlugin([], undefined, {}, { panels: { map: false } });
+        fs.rmSync(path.join(dir, 'registry'), { recursive: true });
+        expect((await validatePlugin(dir, { log: () => {} })).problems).toEqual([]);
+    });
+
+    it('PLUGINS-60: passes a game whose registry manifest is there', async () => {
+        const dir = builtPlugin(['keys', 'secrets']);
+        expect((await validatePlugin(dir, { log: () => {} })).problems).toEqual([]);
+    });
+
     it('labels a plugin the core refuses as refused', async () => {
         const dir = builtPlugin([]);
         fs.appendFileSync(path.join(dir, 'live.js'), '// changed\n');
@@ -184,6 +209,16 @@ describe('validatePlugin', () => {
             report: [],
             problems: ["refused: live.js doesn't match its hash"],
         });
+    });
+});
+
+describe('missingMapProblems', () => {
+    it('PLUGINS-60: a game whose asset code builds its maps needs no registry manifest', () => {
+        const packs = [{ id: 'g' }, { id: 'h' }];
+        expect(missingMapProblems(packs, [], ['g'])).toEqual([
+            'h has a map but registry/games/h/manifest.json is missing',
+        ]);
+        expect(missingMapProblems(packs, ['h'], ['g'])).toEqual([]);
     });
 });
 
