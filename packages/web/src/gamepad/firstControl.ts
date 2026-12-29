@@ -1,37 +1,84 @@
 import { pageControlsOf } from './arrowFocus.js';
+import { DIALOGS } from './dialogs.js';
 
 /** How long a page's body may take to bring a control (a page that loads what it shows). */
 const WAIT_MS = 5000;
 
+/* what ends the wait: any press of the player's, a controller's A being a bare click */
+const ENDS = ['keydown', 'pointerdown', 'click'];
+
+/* nothing of the player's is in focus: nothing at all, or the button that opened Settings (the cog,
+ * outside the page); a control of the page or a question's is theirs */
+function isFree(page: HTMLElement): boolean {
+    const at = document.activeElement;
+    return (
+        at === null || at === document.body || (!page.contains(at) && at.closest(DIALOGS) === null)
+    );
+}
+
+/* the control placed stays the player's: one still there but disabled (a switch saving: the player's
+ * press did that, and the next press must not land elsewhere), or the front list's first item, which a row
+ * arriving later (what the PC is busy with) does not take the focus from */
+function keeps(placed: HTMLElement | null, isList: boolean): boolean {
+    if (placed === null) return false;
+    return isList || (placed.isConnected && placed.matches(':disabled'));
+}
+
 /**
- * The first control of an opened Settings page's own body takes the focus (STEAMENTRY-14): at once
- * if the body has one, else when one appears, so long as nothing else has the focus by then (the
- * player moved, or a question opened). Never the crumbs above the body, which are not the page's
- * own: a body still loading leaves the focus where it is. Returns what stops the wait.
+ * Where a page opened by a key or a controller puts the focus (STEAMENTRY-18, 19): the first control
+ * of the page's own body, at once if it has one, else when one appears; the front list's first item.
+ * Never a banner or toast above the page (they are reached by moving up). A body with no control at
+ * all (Storage, with no map to delete) leaves the focus on the page's first control, the way back,
+ * so a key always has somewhere to start and Escape and B work; a control arriving later takes it
+ * from there, and nothing the player or a question has focused is taken. Returns what stops the wait.
  */
 export function focusFirstControlWhenReady(page: HTMLElement): () => void {
     const body = page.querySelector<HTMLElement>('.settings-card-body');
-    if (body === null) return () => undefined;
+    const scope = body ?? page;
+    const nobody = () => isFree(page);
+    let fallback: HTMLElement | null = null;
+    let placed: HTMLElement | null = null;
+    let touched = false;
     const attempt = (): boolean => {
-        const first = pageControlsOf(body)[0];
-        first?.focus({ preventScroll: true });
-        return first !== undefined;
+        if (touched) return true;
+        const mine = document.activeElement === fallback || document.activeElement === placed;
+        if (!nobody() && !mine) return true;
+        if (keeps(placed, body === null)) return true;
+        const first = pageControlsOf(scope)[0];
+        if (first !== undefined) {
+            /* a control that arrives before the one placed (the page drew more of itself) is the first */
+            if (first !== document.activeElement) first.focus({ preventScroll: true });
+            placed = first;
+            return false;
+        }
+        if (body !== null && fallback === null && nobody()) {
+            fallback = pageControlsOf(page)[0] ?? null;
+            fallback?.focus({ preventScroll: true });
+        }
+        return false;
     };
-    if (attempt()) return () => undefined;
-    const nobody = () =>
-        document.activeElement === null || document.activeElement === document.body;
     const watcher = new MutationObserver(() => {
-        if (!nobody() || attempt()) watcher.disconnect();
+        if (attempt()) end();
     });
-    watcher.observe(body, {
+    /* the player's own first key or touch is theirs: nothing is moved after it */
+    let timer = 0;
+    const end = () => {
+        watcher.disconnect();
+        clearTimeout(timer);
+        for (const type of ENDS) window.removeEventListener(type, stop, true);
+    };
+    const stop = () => {
+        touched = true;
+        end();
+    };
+    for (const type of ENDS) window.addEventListener(type, stop, true);
+    watcher.observe(scope, {
         childList: true,
         subtree: true,
         attributes: true,
         attributeFilter: ['hidden', 'disabled'],
     });
-    const timer = setTimeout(() => watcher.disconnect(), WAIT_MS);
-    return () => {
-        watcher.disconnect();
-        clearTimeout(timer);
-    };
+    timer = window.setTimeout(stop, WAIT_MS);
+    if (attempt()) end();
+    return end;
 }
