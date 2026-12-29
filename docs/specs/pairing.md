@@ -1049,8 +1049,8 @@ PAIRING-21):
   asked. Then scan this code." (Without the certificate, the code can reach a page in the
   middle: see Risks.) The landing link is the one Share gives (PAIRING-05),
   never carrying the code. Opening the link pairs that device with its own key, and the code is spent. A
-  spent, cancelled or expired code pairs nothing, and the page says "This pairing code has expired
-  or was used. Ask for a new one on the PC."
+  spent, cancelled or expired code pairs nothing, and the page says "That code didn't work. Check the
+  eight digits, or get a new code on the PC." (PAIRING-132)
 - **PAIRING-12** The pairing code never reaches the PC over http. It is in the https
   link's fragment, and the app sends it to the PC over https, then takes it out of the address
   bar.

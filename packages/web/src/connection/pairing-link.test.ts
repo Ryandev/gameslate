@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { spendPairingCode, takePairingCode } from './pairing-link.js';
 
-const REFUSED = 'This pairing code has expired or was used. Ask for a new one on the PC.';
+const REFUSED = "That code didn't work. Check the eight digits, or get a new code on the PC.";
 
 const at = (hash: string) => ({ hash, pathname: '/', search: '?r=1' });
 
