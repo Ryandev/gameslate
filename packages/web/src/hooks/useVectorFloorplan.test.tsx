@@ -66,3 +66,31 @@ describe('useVectorFloorplan', () => {
         hook.unmount();
     });
 });
+
+describe('MAP-590: a drawing the PC did not give is asked for again', () => {
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    afterEach(() => vi.useRealTimers());
+
+    it('draws once the PC answers, and one that is not there is not asked for again', async () => {
+        vi.useFakeTimers();
+        const fetches = vi
+            .fn<() => Promise<Response>>()
+            .mockRejectedValueOnce(new TypeError('Load failed'))
+            .mockResolvedValueOnce(new Response('', { status: 503 }))
+            .mockResolvedValueOnce(new Response(SVG, { status: 200 }))
+            .mockResolvedValue(new Response('', { status: 404 }));
+        vi.stubGlobal('fetch', fetches);
+        let url = '/a.svg';
+        const hook = renderHook(() => useVectorFloorplan(url));
+        await pass(0);
+        expect(hook.result.current).toMatchObject({ plan: null, settled: true });
+        await pass(3000);
+        expect(hook.result.current.plan).not.toBeNull();
+        expect(fetches).toHaveBeenCalledTimes(3);
+        url = '/gone.svg';
+        hook.rerender();
+        await pass(60_000);
+        expect(fetches).toHaveBeenCalledTimes(4);
+        hook.unmount();
+    });
+});

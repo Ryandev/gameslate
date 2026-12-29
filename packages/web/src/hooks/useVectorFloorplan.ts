@@ -4,6 +4,7 @@ import {
     type ParsedPolygon,
     type ParsedVectorFloorplan,
 } from '../map/floorplan.js';
+import { retryDelayMs } from '../session/retryDelay.js';
 
 export interface VectorFloorplanResult {
     /** null until loaded, or when the SVG can't be fetched or parsed (the map then shows it as an image). */
@@ -17,15 +18,21 @@ export interface VectorFloorplanResult {
 const LOADING: VectorFloorplanResult = { plan: null, roomPolygons: [], settled: false };
 const UNAVAILABLE: VectorFloorplanResult = { plan: null, roomPolygons: [], settled: true };
 
-async function fetchFloorplan(url: string): Promise<VectorFloorplanResult> {
+const HTTP_NOT_FOUND = 404;
+
+/* the plan, or `again` when the PC didn't give it: a file that isn't there stays so */
+async function fetchFloorplan(
+    url: string,
+): Promise<{ result: VectorFloorplanResult; again: boolean }> {
     try {
         const resp = await fetch(url);
-        if (!resp.ok) return UNAVAILABLE;
+        if (!resp.ok) return { result: UNAVAILABLE, again: resp.status !== HTTP_NOT_FOUND };
         const plan = parseVectorFloorplan(await resp.text());
-        return plan ? { plan, roomPolygons: plan.activePolys, settled: true } : UNAVAILABLE;
+        const result = plan ? { plan, roomPolygons: plan.activePolys, settled: true } : UNAVAILABLE;
+        return { result, again: false };
     } catch {
-        /* Recovered: offline or blocked: the image fallback loads (or fails) the same URL visibly */
-        return UNAVAILABLE;
+        /* Recovered: offline or blocked: the image fallback stands in, and it is asked for again */
+        return { result: UNAVAILABLE, again: true };
     }
 }
 
@@ -44,11 +51,19 @@ export function useVectorFloorplan(url: string): VectorFloorplanResult {
     );
     useEffect(() => {
         let cancelled = false;
-        void fetchFloorplan(url).then(result => {
-            if (!cancelled) setLoaded({ url, result });
-        });
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const ask = async (failures: number): Promise<void> => {
+            const { result, again } = await fetchFloorplan(url);
+            if (cancelled) return;
+            setLoaded({ url, result });
+            /* safe to drop: fetchFloorplan recovers from every failure itself (MAP-590) */
+            if (again) timer = setTimeout(() => void ask(failures + 1), retryDelayMs(failures + 1));
+        };
+        /* safe to drop: as above */
+        void ask(0);
         return () => {
             cancelled = true;
+            clearTimeout(timer);
         };
     }, [url]);
     if (loaded?.url === url) return loaded.result;

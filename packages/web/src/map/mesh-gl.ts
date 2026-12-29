@@ -109,6 +109,7 @@ const meshMemCache = new Map<string, ParsedMeshData>();
 /** Forgets every kept mesh (a device found unpaired keeps nothing of the PC, PAIRING-72). */
 export const forgetKeptMeshes = (): void => meshMemCache.clear();
 
+/** A floor's mesh and picture, or null when the PC didn't give both; throws when the file is no mesh. */
 export async function loadMeshAndAtlas(
     gameId: string,
     layerId: string,
@@ -122,7 +123,8 @@ export async function loadMeshAndAtlas(
     if (cached) return cached;
 
     const [binResp, img] = await Promise.all([
-        fetch(`/local-assets/${gameId}/meshes/${layerId}.bin${q}`),
+        /* no answer is a file not loaded, as an error status is: null below, asked again by mesh-load */
+        fetch(`/local-assets/${gameId}/meshes/${layerId}.bin${q}`).catch(() => null),
         new Promise<HTMLImageElement | null>(resolve => {
             const el = new Image();
             el.decoding = 'async';
@@ -131,9 +133,12 @@ export async function loadMeshAndAtlas(
             el.src = `/local-assets/${gameId}/meshes/${layerId}.${imageExt}${q}`;
         }),
     ]);
-    if (!binResp.ok || !img) return null;
+    if (!binResp?.ok || !img) return null;
+    /* cut off part way: not loaded either */
+    const bytes = await binResp.arrayBuffer().catch(() => null);
+    if (!bytes) return null;
     const entry: ParsedMeshData = {
-        ...meshBuffers(new Uint8Array(await binResp.arrayBuffer())),
+        ...meshBuffers(new Uint8Array(bytes)),
         atlasBitmap: img,
     };
     if (meshMemCache.size > 12) {

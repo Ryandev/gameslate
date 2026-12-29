@@ -119,3 +119,20 @@ describe('MAP-240: what of a plan is a line for Hybrid', () => {
         expect(modeShown(modes, 'outline')).toBe('outline');
     });
 });
+
+describe('MAP-588: a plan that is one plain box is no outline', () => {
+    const SHEET = '<g fill="#5b6466" stroke="none"><path d="M0 0H100V100H0Z"/></g>';
+    it('leaves Render alone, so a saved Outline never shows a blank sheet', () => {
+        const kind = planKind(plan(SHEET), true);
+        expect(kind).toBe('blank');
+        const modes = modesFor(true, kind);
+        expect(modes).toEqual(['render']);
+        expect(modeShown(modes, 'outline')).toBe('render');
+    });
+    it('a box with anything else drawn, or with heights to shade, is still an outline', () => {
+        const room = '<path fill="#13263e" stroke="none" d="M10 10H40V40H10Z"/>';
+        expect(planKind(plan(SHEET + room), true)).toBe('fills');
+        expect(planKind(plan(SHEET + WALL), true)).toBe('lines');
+        expect(planKind({ ...plan(SHEET), heightsReach: 10 }, true)).toBe('fills');
+    });
+});

@@ -1824,3 +1824,25 @@ map, MAP-518), never from a game's name.
   launched meanwhile waits, MAP-86); the line promises nothing automatic. Said only for a game that
   builds maps and has none, never for a game whose own build runs (MAP-45), and not once the other
   build has ended. (#1000, Majora's Mask beside Ocarina of Time's build, 29 Dec.)
+- **MAP-585** A floor's picture that is a mesh (Silent Hill's paper maps, Doom, Metroid Prime, any
+  tilted map) and didn't come from the PC is asked for again, after 1, 2, 4 and 8 s and then every
+  15 s while the floor is shown, and drawn when it comes. A file that came and is damaged is not
+  asked for again. One lost request used to leave the floor empty until the player changed floor.
+  _(the maintainer, 2026-12-29, Silent Hill on an iPad: "still nothing rendered or outline")_
+- **MAP-586** While the picture the Map should be showing can't be drawn, the Map says why, over its
+  bottom tools: "This map's picture couldn't be loaded from the PC. Trying again.", or that it
+  can't be read and to rebuild. Never in Outline, which draws no picture, and gone once it draws.
+- **MAP-587** When the device takes the Map's graphics context back (asleep, in the background, short
+  of memory), the Map draws again on a new canvas once the page is seen. A device that gives no
+  context shows the plan, and the Map says "This device can't draw this map's picture right now."
+  with a Retry.
+- **MAP-588** A plan that is one plain box and nothing else (no line, no heights) is no outline: a
+  floor with a picture and such a plan has Render alone, as MAP-218's has, and a saved Outline shows
+  Render there. Silent Hill's sheets, in Outline, were an empty grey rectangle.
+- **MAP-589** When the PC doesn't answer for a game's registry files, its built maps or the list of
+  their pictures, they are asked for again at MAP-585's pace until it does, and the app says the
+  maps couldn't be loaded meanwhile. A re-sync that isn't answered keeps the pictures already known.
+- **MAP-590** A floor's painted picture, and its drawing (the plan), that the PC didn't give are asked
+  for again at MAP-585's pace and drawn when they come; a drawing that isn't there (404) is not. A
+  painted picture that failed is said as MAP-586's is, and a floor that hides rooms and has no
+  drawing to cut by says "This map couldn't be loaded from the PC." instead of standing empty.

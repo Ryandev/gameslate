@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react';
+import { act, cloneElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cellViewFor, meshWithCells, type GameState, type MapLayer } from '@gameslate/sdk';
 import { Map3DCanvas } from './Map3DCanvas.js';
@@ -88,5 +88,50 @@ describe('MAP-96: when a cell becomes explored its triangles are drawn at once',
         await settle();
         expect(sizes()).toEqual([6, 12]);
         expect(h.load).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('MAP-587: a graphics context the device takes back', () => {
+    const shown = cellViewFor(layer, state(1), 'found');
+    /* past the moment waited between canvases (500 ms), and the mesh drawn on it */
+    const newCanvas = () => act(() => new Promise<void>(done => setTimeout(done, 700)));
+    const drawn = (f: ReturnType<typeof fakeGl>) => f.named('drawElements').length;
+
+    it('draws the mesh again on a new canvas when the context is lost', async () => {
+        const f = fakeGl();
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(f.gl as never);
+        const r = render(canvasOf(shown));
+        await settle();
+        const old = r.container.querySelector('canvas');
+        const before = drawn(f);
+        expect(before).toBeGreaterThan(0);
+        act(() => void old?.dispatchEvent(new Event('webglcontextlost')));
+        await newCanvas();
+        expect(r.container.querySelector('canvas')).not.toBe(old);
+        expect(drawn(f)).toBeGreaterThan(before);
+    });
+
+    it('waits for the page to be seen again before it makes the new one', async () => {
+        const f = fakeGl();
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(f.gl as never);
+        const seen = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+        const r = render(canvasOf(shown));
+        await settle();
+        const old = r.container.querySelector('canvas');
+        act(() => void old?.dispatchEvent(new Event('webglcontextlost')));
+        await newCanvas();
+        expect(r.container.querySelector('canvas')).toBe(old);
+        seen.mockReturnValue('visible');
+        act(() => void document.dispatchEvent(new Event('visibilitychange')));
+        await newCanvas();
+        expect(r.container.querySelector('canvas')).not.toBe(old);
+    });
+
+    it('says so when the device gives no context at all', async () => {
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+        const onNoGraphics = vi.fn();
+        render(cloneElement(canvasOf(shown), { onNoGraphics }));
+        await settle();
+        expect(onNoGraphics).toHaveBeenCalledTimes(1);
     });
 });

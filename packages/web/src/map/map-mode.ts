@@ -17,13 +17,13 @@ export const MAP_MODE_LABEL: Readonly<Record<MapMode, string>> = {
 /**
  * The modes a level has: all three where it has a picture (a render or a mesh) as well as its
  * outline data, Render and Outline where the plan has no line for Hybrid to draw (MAP-240), Render
- * alone where it has a picture and no plan, none where it has no picture. One mode, or none, shows
+ * alone where it has a picture and no plan, or a plan of one plain box (MAP-588), none where it has no picture. One mode, or none, shows
  * no switch (MAP-218).
  */
 export const modesFor = (hasPicture: boolean, plan: PlanKind): readonly MapMode[] => {
     if (!hasPicture) return [];
     /* a plan still loading keeps the modes, so the player's pick and the button stay (MAP-243) */
-    if (plan === 'absent') return ['render'];
+    if (plan === 'absent' || plan === 'blank') return ['render'];
     return plan === 'fills' ? ['render', 'outline'] : MAP_MODES;
 };
 
