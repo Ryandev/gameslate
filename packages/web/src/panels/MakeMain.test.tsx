@@ -46,7 +46,7 @@ const movedFrom = (old: { id: string; name: string } | null): MakeMainResult => 
     kind: 'made',
     before: old,
 });
-const OLD_MAIN = { id: 'old', name: 'iPad · Safari' };
+const OLD_MAIN = { id: 'a-old', name: 'iPad · Safari' };
 
 /** The page with Make main pressed and Make main confirmed, so the offer is up. */
 async function toTheOffer(
@@ -173,7 +173,13 @@ describe('Make main (PAIRING-79)', () => {
             pending: [],
             main: 'device',
         };
-        const api = pairingApi({ view: before });
+        /* the PC names the old main device by its id: the list says the rest */
+        const api = pairingApi({
+            view: before,
+            makeMain: vi.fn(() =>
+                Promise.resolve(movedFrom({ id: 'b-old', name: 'iPad · Safari' })),
+            ),
+        });
         const r = render(<PairingSection api={api} />);
         document.body.append(r.container);
         r.click(r.button('Make main'));
