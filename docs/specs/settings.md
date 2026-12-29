@@ -2633,6 +2633,10 @@ what the pairing request carries; it is not built here and waits for a decision.
 - **SETTINGS-825** A **Not now** the player gives stays given when a launch wrapper takes the game
   over from the daemon's own reader (NETCMD-15): the wrapper's reading of the same game is not
   asked about again. It goes, as SETTINGS-108 says, when the game stops. _(#1039)_
+- **SETTINGS-826** A game that is blocked but still has an earlier Allow is told by one banner, its
+  own (SETTINGS-117): the daemon's "Not read: <game> is blocked in Settings." for the same game is
+  not shown beside it, as the paused banner takes the place of the "Launch it through GameSlate"
+  line (SETTINGS-115). A blocked game with no Allow still shows the daemon's line. _(#1039)_
 
 ## Settings: delete a game's built maps (#894, from #546)
 
