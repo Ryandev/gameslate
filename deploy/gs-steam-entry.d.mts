@@ -7,6 +7,8 @@ export interface SteamEntry {
     command: string;
     name: string;
     home: string;
+    /** the folder of its pictures */
+    art: string;
 }
 export function scanShortcuts(buf: Buffer): { head: Buffer; entries: ShortcutRange[] };
 export function entryBody(entry: SteamEntry): Buffer;
@@ -24,3 +26,9 @@ export function run(
     args: string[],
     deps: { home: string; procRoot: string; uid: number; say: (line: string) => void },
 ): number;
+export function gridNames(command: string, name: string): [file: string, kind: string][];
+export function unlinkPictures(grid: string, art: string): void;
+export function linkPictures(
+    grid: string,
+    entry: Pick<SteamEntry, 'command' | 'name' | 'art'>,
+): void;

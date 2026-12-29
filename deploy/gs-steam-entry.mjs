@@ -5,7 +5,9 @@
  * player added, so: it is changed only while Steam is closed (Steam writes it whole when it
  * closes), copied first, spliced rather than rewritten, checked, and moved into place in one step.
  * A file this can't read to its last byte is left alone.
- *   gs-steam-entry.mjs check|add|remove <command> <name>
+ * Its pictures (STEAMENTRY-23) are links in Steam's `grid` folder beside that file, which Steam reads
+ * by name: a link of ours is known by where it leads, and nothing else there is touched.
+ *   gs-steam-entry.mjs check|add|remove|unpicture <command> <name> <pictures' folder>
  * Exit 0: done (check: it can be added); 1: refused, the reason said; 3 (check): nothing to offer.
  */
 import fs from 'node:fs';
@@ -87,18 +89,34 @@ const int = (key, value) => {
     return field(INT32, key, bytes);
 };
 
+/* Steam's own way to number a non-Steam game: its Exe as written, quotes and all, and its name */
+const steamId = (exe, name) => (zlib.crc32(exe + name) | 0x80000000) >>> 0;
+
+/** The names Steam looks for an entry's pictures by, as ChimeraOS's shortcuts.py works them out; the
+ * long one is the old Big Picture's. */
+export function gridNames(command, name) {
+    const id = steamId(`"${command}"`, name);
+    const bigPicture = (BigInt(id) << 32n) | 0x02000000n;
+    return [
+        [`${bigPicture}.png`, 'banner'],
+        [`${id}.png`, 'banner'],
+        [`${id}p.png`, 'poster'],
+        [`${id}_hero.png`, 'background'],
+        [`${id}_logo.png`, 'logo'],
+    ];
+}
+
 /** One entry's bytes after its key, with the fields Steam itself writes. */
-export function entryBody({ command, name, home }) {
-    if (/["\0\n]/.test(command + home))
+export function entryBody({ command, name, home, art }) {
+    if (/["\0\n]/.test(command + home + art))
         throw new Error("a folder with a quote or a line break in its name can't be put in Steam");
     const exe = `"${command}"`;
     return Buffer.concat([
-        /* Steam's own way to number a non-Steam game */
-        int('appid', (zlib.crc32(exe + name) | 0x80000000) >>> 0),
+        int('appid', steamId(exe, name)),
         string('AppName', name),
         string('Exe', exe),
         string('StartDir', `"${home}"`),
-        string('icon', ''),
+        string('icon', path.join(art, 'icon.png')),
         string('ShortcutPath', ''),
         string('LaunchOptions', ''),
         int('IsHidden', 0),
@@ -259,13 +277,52 @@ export function changeFile(link, change, { command, assertSteamClosed }) {
     return true;
 }
 
+const gridOf = listFile => path.join(path.dirname(listFile), 'grid');
+
+/** Takes our pictures out of a `grid` folder: the links that lead into `art`, whatever their names
+ * (the entry may have had another name); a picture the player chose is a file, or leads elsewhere. */
+export function unlinkPictures(grid, art) {
+    if (!fs.existsSync(grid)) return;
+    for (const name of fs.readdirSync(grid)) {
+        const file = path.join(grid, name);
+        const ours =
+            fs.lstatSync(file).isSymbolicLink() && path.dirname(fs.readlinkSync(file)) === art;
+        if (ours) fs.unlinkSync(file);
+    }
+}
+
+/** Puts our pictures in a `grid` folder, but where the player has one of their own there. */
+export function linkPictures(grid, { command, name, art }) {
+    unlinkPictures(grid, art);
+    fs.mkdirSync(grid, { recursive: true });
+    const taken = new Set(fs.readdirSync(grid).map(file => path.parse(file).name));
+    for (const [file, kind] of gridNames(command, name)) {
+        if (!taken.has(path.parse(file).name))
+            fs.symlinkSync(path.join(art, `${kind}.png`), path.join(grid, file));
+    }
+}
+
 const NOTHING_TO_OFFER = 3;
 
+/* every account's pictures, after its list: Steam only reads them, so they need no closed Steam */
+function picture(verb, files, entry) {
+    for (const file of files) {
+        if (verb === 'add') linkPictures(gridOf(file), entry);
+        else unlinkPictures(gridOf(file), entry.art);
+    }
+}
+
 /** The command: says what it did through `say`, and returns the exit status. */
-export function run([verb, command, name], { home, procRoot, uid, say }) {
-    if (!['check', 'add', 'remove'].includes(verb) || !command || !name)
-        throw new Error('usage: gs-steam-entry.mjs check|add|remove <command> <name>');
+export function run([verb, command, name, art], { home, procRoot, uid, say }) {
+    if (!['check', 'add', 'remove', 'unpicture'].includes(verb) || !command || !name || !art)
+        throw new Error(
+            "usage: gs-steam-entry.mjs check|add|remove|unpicture <command> <name> <pictures' folder>",
+        );
     const files = shortcutFiles(home);
+    if (verb === 'unpicture') {
+        for (const file of files) unlinkPictures(gridOf(file), art);
+        return 0;
+    }
     if (files.length === 0) {
         if (verb === 'check') return NOTHING_TO_OFFER;
         say(
@@ -275,13 +332,14 @@ export function run([verb, command, name], { home, procRoot, uid, say }) {
         );
         return verb === 'add' ? 1 : 0;
     }
-    const entry = { command, name, home };
+    const entry = { command, name, home, art };
     const change =
         verb === 'remove' ? buf => withoutEntry(buf, command) : buf => withEntry(buf, entry);
     /* every file read before any is written, so an unreadable one stops the whole run */
     const due = files.filter(file => change(readOrNull(realFile(file)) ?? EMPTY) !== null);
     if (due.length === 0) {
         if (verb === 'check') return NOTHING_TO_OFFER;
+        picture(verb, files, entry);
         say(verb === 'add' ? `${name} is in Steam already.` : `${name} isn't in Steam.`);
         return 0;
     }
@@ -294,6 +352,7 @@ export function run([verb, command, name], { home, procRoot, uid, say }) {
     assertSteamClosed();
     if (verb === 'check') return 0;
     for (const file of due) changeFile(file, change, { command, assertSteamClosed });
+    picture(verb, files, entry);
     say(
         verb === 'add'
             ? `Added ${name} to Steam: it shows when Steam next opens.`

@@ -8,6 +8,7 @@ import { parseBinaryVdf, readShortcuts } from '../deploy/gs-shortcuts.mjs';
 import {
     changeFile,
     checkOthersKept,
+    gridNames,
     scanShortcuts,
     steamRuns,
     withEntry,
@@ -66,6 +67,14 @@ const listOf = (...games: Buffer[]) =>
         Buffer.from([8, 8]),
     ]);
 const TWO = listOf(game('One'), game('Two'));
+
+const CHIMERA_NAMES = [
+    '14004870028428574720.png',
+    '3260762903.png',
+    '3260762903p.png',
+    '3260762903_hero.png',
+    '3260762903_logo.png',
+];
 
 let root = '';
 const home = () => path.join(root, 'home');
@@ -136,6 +145,7 @@ describe("adding it to Steam's list", () => {
         expect(fs.readFileSync(backup()).equals(TWO)).toBe(true);
         expect(fs.statSync(file()).mode & 0o777).toBe(0o640);
         expect(fs.readdirSync(config()).sort()).toEqual([
+            'grid',
             'shortcuts.vdf',
             'shortcuts.vdf.gameslate-backup',
         ]);
@@ -227,6 +237,75 @@ describe('taking it out', () => {
     });
 });
 
+describe("the entry's pictures", () => {
+    const art = () => path.join(home(), '.local/share/gameslate/web/steam');
+    const grid = (user?: string) => path.join(config(user), 'grid');
+    /* each link and the picture it leads to */
+    const linked = (user?: string) =>
+        Object.fromEntries(
+            fs
+                .readdirSync(grid(user))
+                .filter(name => fs.lstatSync(path.join(grid(user), name)).isSymbolicLink())
+                .map(name => [name, fs.readlinkSync(path.join(grid(user), name))]),
+        );
+
+    it("STEAMENTRY-23: added with its icon, and its pictures linked under the entry's own number for every account", () => {
+        makeSteam();
+        makeSteam(TWO, '99');
+        expect(add().stderr).toBe('');
+        const entry = parseBinaryVdf(fs.readFileSync(file())).shortcuts;
+        const ours = Object.values(entry ?? {}).at(-1);
+        expect(ours).toMatchObject({ icon: path.join(art(), 'icon.png') });
+        const id = Number(Reflect.get(Object(ours), 'appid')) >>> 0;
+        const wanted = {
+            [`${(BigInt(id) << 32n) | 0x02000000n}.png`]: path.join(art(), 'banner.png'),
+            [`${id}.png`]: path.join(art(), 'banner.png'),
+            [`${id}p.png`]: path.join(art(), 'poster.png'),
+            [`${id}_hero.png`]: path.join(art(), 'background.png'),
+            [`${id}_logo.png`]: path.join(art(), 'logo.png'),
+        };
+        expect(linked()).toEqual(wanted);
+        expect(linked('99')).toEqual(wanted);
+    });
+
+    it("STEAMENTRY-23: the numbers are the ones ChimeraOS's shortcuts.py works out", () => {
+        /* crc32('"/c"n') | 0x80000000, by Python's zlib */
+        expect(gridNames('/c', 'n').map(([name]) => name)).toEqual(CHIMERA_NAMES);
+    });
+
+    it("STEAMENTRY-23: a picture the player chose stays, whatever its kind, and other games' are left alone", () => {
+        makeSteam();
+        const [, , [poster]] = gridNames(SCRIPT, 'GameSlate') as [never, never, [string, string]];
+        const theirs = poster.replace('.png', '.jpg');
+        fs.mkdirSync(grid());
+        fs.writeFileSync(path.join(grid(), theirs), 'mine');
+        fs.symlinkSync('/games/art/one.png', path.join(grid(), '123.png'));
+        add();
+        expect(fs.existsSync(path.join(grid(), poster))).toBe(false);
+        expect(Object.keys(linked())).toHaveLength(5);
+        remove();
+        expect(fs.readdirSync(grid()).sort()).toEqual(['123.png', theirs].sort());
+    });
+
+    it('STEAMENTRY-23: an entry added before it had pictures gets them, Steam open or not', () => {
+        makeSteam(listOf(game('GameSlate', `"${SCRIPT}"`)));
+        startProgram('steam');
+        expect(add().stdout).toContain('in Steam already');
+        expect(Object.keys(linked())).toHaveLength(5);
+    });
+
+    it('STEAMENTRY-23: on ChimeraOS `shortcut remove` takes out the links ChimeraOS made', () => {
+        makeSteam();
+        fs.mkdirSync(grid());
+        fs.symlinkSync(path.join(art(), 'poster.png'), path.join(grid(), '1p.png'));
+        fs.symlinkSync('/games/art/one.png', path.join(grid(), '123.png'));
+        startProgram('steam');
+        expect(run('shortcut remove', { os: 'chimeraos' }).stderr).toBe('');
+        expect(fs.readdirSync(grid())).toEqual(['123.png']);
+        expect(fs.readFileSync(file()).equals(TWO)).toBe(true);
+    });
+});
+
 describe('when the list is left alone', () => {
     it.each(['steam', 'steam.sh', 'steamwebhelper'])(
         'STEAMENTRY-07: with %s running nothing is added or removed, and it says to close Steam',
@@ -309,7 +388,8 @@ describe('when the list is left alone', () => {
         expect(fs.readdirSync(config())).toEqual(['shortcuts.vdf']);
     });
 
-    const change = (buf: Buffer) => withEntry(buf, { command: '/c', name: 'n', home: '/h' });
+    const change = (buf: Buffer) =>
+        withEntry(buf, { command: '/c', name: 'n', home: '/h', art: '/a' });
 
     it('STEAMENTRY-07: Steam starting while it works stops it before the list is replaced', () => {
         makeSteam();
