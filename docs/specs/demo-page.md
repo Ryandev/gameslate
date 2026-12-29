@@ -344,7 +344,11 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   engine, twice, on every Pages run and never restores it from the Actions cache, which the plugin
   job (third-party code and install scripts) could write. A pull request, which deploys nothing,
   takes it from the cache when one made from the same files (`tools/demo-engine/`) on the same
-  system is there, and runs the same two checks on it as on a build (amended 2026-12-29: the build
+  system is there, and runs the same two checks on it as on a build. The checks that count are the
+  `build` job's, on a machine and a checkout of its own (`verify-engine.sh` again, then `copyEngine`):
+  the cache unpacks to the paths its archive names, so a bad one could replace the engine job's own
+  check script. A restored engine that fails a pin fails the run and is not built instead, which
+  would hide it; the way out is deleting the `demo-engine-*` cache (amended 2026-12-29: the build
   is about four of the thirteen minutes a pull request waited). The engine job saves only what passed
   those checks, and GitHub lets no run read a cache a pull request saved but that pull request's
   own. A pull request that changes the engine finds none, and `engine.yml`, which has no cache,

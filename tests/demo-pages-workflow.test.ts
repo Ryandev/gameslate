@@ -126,8 +126,8 @@ function pagesArtifactProblems(source: string): string[] {
     return found;
 }
 
-/** The one step of the engine job whose action or script names `text`, and where it stands. */
-function engineStep(job: Job | undefined, text: string) {
+/** The one step of a job whose action or script names `text`, and where it stands. */
+function stepNaming(job: Job | undefined, text: string) {
     const found = (job?.steps ?? [])
         .map((step, at) => ({ ...step, at }))
         .filter(step => `${step.uses} ${step.run}`.includes(text));
@@ -251,7 +251,7 @@ describe('the demo page workflow', () => {
             'verify-engine.sh',
             'demo-engine-check.mjs',
             'actions/cache/save@',
-        ].map(text => engineStep(jobs.engine, text));
+        ].map(text => stepNaming(jobs.engine, text));
         /* main, a manual run: told whether it is there, given nothing, and always building */
         expect(restore).toMatchObject({
             id: 'cache',
@@ -273,6 +273,27 @@ describe('the demo page workflow', () => {
             path: restore?.with?.path,
             key: '${{ steps.cache.outputs.cache-primary-key }}',
         });
+    });
+
+    it('DEMO-45: the build job checks the engine it was handed itself, whatever the engine job said, before the page is built from it', () => {
+        const { build } = (parse(text) as Workflow).jobs ?? {};
+        const taken = (build?.steps ?? []).findIndex(
+            step =>
+                step.uses?.startsWith('actions/download-artifact@') && step.with?.name === 'engine',
+        );
+        const verify = stepNaming(build, 'verify-engine.sh');
+        const page = stepNaming(build, 'yarn build:demo');
+        expect(taken).toBeGreaterThanOrEqual(0);
+        expect(verify?.at).toBeGreaterThan(taken);
+        expect(page?.at).toBeGreaterThan(verify?.at ?? Infinity);
+        /* always, and its failure is the job's */
+        for (const step of [verify, page]) {
+            expect(step).not.toHaveProperty('if');
+            expect(step).not.toHaveProperty('continue-on-error');
+        }
+        expect(verify?.run).toBe(
+            'tools/demo-engine/verify-engine.sh "$RUNNER_TEMP/engine-out/engine"',
+        );
     });
 
     it('DEMO-45: a changed engine is built twice by a workflow with no cache', () => {
