@@ -1,4 +1,10 @@
-import { plainPluginText, type UnsupportedVersion, MAX_WORKING_VERSIONS } from '@gameslate/sdk';
+import {
+    plainPluginText,
+    programSystem,
+    type ProgramSystem,
+    type UnsupportedVersion,
+    MAX_WORKING_VERSIONS,
+} from '@gameslate/sdk';
 import { KNOWN_PLUGINS, type KnownEntry } from './install/known-plugins.js';
 
 /*
@@ -12,6 +18,9 @@ import { KNOWN_PLUGINS, type KnownEntry } from './install/known-plugins.js';
 export interface FoundVersion {
     gameId: string;
     buildId: string | null;
+    /** the system of the program found, where the matcher knows it (a native program, a PE under
+     * Wine or Proton); absent for a disc or a report that doesn't say */
+    system?: ProgramSystem;
 }
 
 const BUILD_ID = /^[A-Za-z0-9._-]{1,128}$/;
@@ -21,6 +30,20 @@ const BUILD_ID = /^[A-Za-z0-9._-]{1,128}$/;
 export const plainBuildId = (buildId: string | null): string | null =>
     buildId !== null && BUILD_ID.test(buildId) ? buildId : null;
 const REPO = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
+
+/** The other system's version, when the listing names a program build for it and none for the
+ * system found (SHELL-72): a listing for both systems has a plugin or a game that is out of date,
+ * not a wrong version; never a word of the listing's, only its file names read by the core. */
+function otherSystemListed(
+    found: ProgramSystem | undefined,
+    builds: ReadonlyArray<{ name: string; kind?: string | undefined }>,
+): ProgramSystem | undefined {
+    if (found === undefined) return undefined;
+    const other: ProgramSystem = found === 'Linux' ? 'Windows' : 'Linux';
+    const programs = builds.filter(b => b.kind === undefined || b.kind === 'program');
+    const names = (system: ProgramSystem) => programs.some(b => programSystem(b.name) === system);
+    return names(other) && !names(found) ? other : undefined;
+}
 
 /** The notice for `found`, from `index` (the core's pinned plugins). A game the index doesn't
  * list has no name, no versions and no link: the page then says "a game GameSlate knows". */
@@ -39,12 +62,14 @@ export function unsupportedVersionNotice(
                 (game.builds ?? []).flatMap(b => (b.version === undefined ? [] : [b.version])),
             ),
         ].slice(0, MAX_WORKING_VERSIONS);
+        const useVersion = otherSystemListed(found.system, game.builds ?? []);
         return {
             /* the listing's title, cleaned again: the one place it reaches the screen unchecked */
             game: plainPluginText(game.title),
             works,
             supportUrl: REPO.test(entry.repo) ? `https://github.com/${entry.repo}/issues` : null,
             buildId,
+            ...(useVersion ? { useVersion } : {}),
         };
     }
     return { game: null, works: [], supportUrl: null, buildId };
