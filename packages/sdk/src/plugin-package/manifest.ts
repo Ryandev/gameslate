@@ -495,6 +495,12 @@ export const PluginManifestSchema = z
  * schema refuses the key. */
 export const MAPS_SINCE_SDK = '0.44.0';
 
+/** The sdk whose core first takes a WebAssembly module importing from the project's new name
+ * (BRAND-09). The manifest can't show what a module imports, so `gameslate-plugin validate` asks for
+ * it, not this schema. Written before that version is out: validate.test.ts fails if it ships as
+ * another. */
+export const MABEL_IMPORT_SDK = '0.54.0';
+
 /** The sdk whose core first checks a build's `gameCodeSha1` (MONO-01). */
 export const GAME_CODE_SDK = '0.29.0';
 

@@ -161,6 +161,20 @@ describe('the check for the old name', () => {
             `${path.join(dir, name)}: compressed: unpack it and check the folder`,
         ]);
     });
+
+    it('BRAND-08: an installed folder’s own uninstaller is no packed file, and its text is read', () => {
+        const made = Buffer.concat([Buffer.from('MZ'), Buffer.from('Inno Setup', 'utf16le')]);
+        const dir = folder({ 'unins000.exe': made, 'unins001.exe': made });
+        expect(leftoversInBuilt(dir)).toEqual([]);
+        const old = path.join(dir, 'unins001.exe');
+        fs.appendFileSync(old, Buffer.from(Old, 'utf16le'));
+        const other = path.join(dir, 'my-unins000.exe');
+        fs.writeFileSync(other, made);
+        expect(leftoversInBuilt(dir)).toEqual([
+            `${other}: compressed: unpack it and check the folder`,
+            `${old}: 1 in its text`,
+        ]);
+    });
 });
 
 describe('this repo', () => {

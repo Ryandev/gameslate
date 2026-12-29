@@ -164,10 +164,17 @@ const INPUT_READ: FixtureImport = {
  *     (call $input_read (local.get $handle) (i64.extend_i32_u (local.get $offset)) (local.get $n)
  *       (local.get $src)))
  */
-export function paletteModule(memoryPages: { min: number; max?: number }): Uint8Array<ArrayBuffer> {
+export function paletteModule(
+    memoryPages: { min: number; max?: number },
+    /** the names it imports `input_read` from, once each; `load` calls the first */
+    hosts: readonly string[] = [INPUT_READ.module],
+): Uint8Array<ArrayBuffer> {
     const [src, n, pal, dst, i] = [0, 1, 2, 3, 4];
     return assemble({
-        imports: [{ ...MEMORY, ...memoryPages }, INPUT_READ],
+        imports: [
+            { ...MEMORY, ...memoryPages },
+            ...hosts.map(module => ({ ...INPUT_READ, module })),
+        ],
         functions: [
             {
                 export: 'expand',
