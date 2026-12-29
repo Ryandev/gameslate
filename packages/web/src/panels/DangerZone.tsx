@@ -10,12 +10,12 @@ import { UninstallSection } from './UninstallSection.js';
 /** What the popup says before it asks: the maintainer's own words for what a factory reset does
  * (PAIRING-18, 62) and what it leaves. */
 export const FACTORY_GOES =
-    'Every device is removed, the main one too. The next device to open GameSlate becomes the main device.';
+    'Every device is removed, the primary one too. The next device to open GameSlate becomes the primary device.';
 export const FACTORY_STAYS =
     'Your maps, notes, plugins and permissions. Your games and saves are never touched.';
 
 /** What another device is told in the row's place. */
-const RESET_ELSEWHERE = 'Factory reset is only on the main device and on the PC itself.';
+const RESET_ELSEWHERE = 'Factory reset is only on the primary device and on the PC itself.';
 
 /* a reset the PC refused keeps the popup open with the reason (SETTINGS-432) */
 function FactoryResetRow(props: { onReset: () => Promise<string | null> }) {

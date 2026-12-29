@@ -75,7 +75,7 @@ async function openAfterReset(port: number, hooks: TrayHooks): Promise<void> {
 }
 
 /** The tray's Connect a phone or tablet (FIRSTRUN-03, 04): the player's own choice at the PC, so
- * the daemon turns the network on when it has a main device (and leaves it off when it has none),
+ * the daemon turns the network on when it has a primary device (and leaves it off when it has none),
  * then the PC's browser opens GameSlate's page, which shows the card. */
 async function connectFromTray(port: number, hooks: TrayHooks): Promise<void> {
     const { opening, daemon, log } = hooks;

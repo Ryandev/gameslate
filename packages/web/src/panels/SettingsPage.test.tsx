@@ -362,7 +362,7 @@ describe('SettingsPage', () => {
             const r = settings({ pairing: pairingApi({ reset }) });
             r.click(r.button('Factory reset'));
             const text = r.container.querySelector('[role="dialog"]')?.textContent ?? '';
-            expect(text).toContain('Every device is removed, the main one too.');
+            expect(text).toContain('Every device is removed, the primary one too.');
             expect(text).toContain('Your maps, notes, plugins and permissions.');
             r.click(r.button('Cancel'));
             expect(reset).not.toHaveBeenCalled();
@@ -386,7 +386,7 @@ describe('SettingsPage', () => {
                 }),
             });
             expect(r.container.textContent).toContain(
-                'Factory reset is only on the main device and on the PC itself.',
+                'Factory reset is only on the primary device and on the PC itself.',
             );
             expect(dangerRows(r).map(d => d[1])).toEqual(['Uninstall GameSlate']);
         });

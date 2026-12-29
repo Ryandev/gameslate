@@ -329,9 +329,9 @@ function PcCard(props: {
     const joined = useJoined(view?.lan === true, props.away);
     const standing = standingOf(props.pairing);
     const refused = network.error;
-    /* a press the PC refused for want of a main device, by its code and not its words */
+    /* a press the PC refused for want of a primary device, by its code and not its words */
     const noMain = network.code === NO_MAIN_CODE;
-    /* a press the PC refused for want of a main device: who this page is is read again, and the
+    /* a press the PC refused for want of a primary device: who this page is is read again, and the
      * claim made if GameSlate has none now (once for each refusal) */
     const recheck = useRef(props.recheck);
     recheck.current = props.recheck;

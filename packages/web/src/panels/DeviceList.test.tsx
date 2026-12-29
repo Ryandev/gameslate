@@ -45,7 +45,7 @@ const press = (label: string) =>
 afterEach(() => document.body.replaceChildren());
 
 describe('the Devices list', () => {
-    it('SETTINGS-740: a device is a settings row: name, the Main device pill, last seen on a line below, buttons', () => {
+    it('SETTINGS-740: a device is a settings row: name, the Primary device pill, last seen on a line below, buttons', () => {
         const r = render(<PairingSection api={pairingApi({ view: TWO_MACS })} />);
         const [main, other] = rowsOf(r);
         expect(main?.classList.contains('settings-row')).toBe(true);
@@ -53,7 +53,7 @@ describe('the Devices list', () => {
             'settings-group',
         );
         expect(main?.querySelector('.settings-row-title')?.textContent).toBe('Mac · Safari');
-        expect(main?.querySelector('.device-pill')?.textContent).toBe('Main device');
+        expect(main?.querySelector('.device-pill')?.textContent).toBe('Primary device');
         /* the line is its own element after the title, so nothing runs on from the name */
         const seen = main?.querySelector('.plugin-row-text > .pairing-seen');
         expect(seen?.textContent).toMatch(/^Last seen .*2026/);
@@ -61,11 +61,11 @@ describe('the Devices list', () => {
         expect(other?.querySelector('.device-pill')).toBeNull();
     });
 
-    it('SETTINGS-740: Remove and Make main are Settings buttons, Remove in the danger look', () => {
+    it('SETTINGS-740: Remove and Make primary are Settings buttons, Remove in the danger look', () => {
         const r = render(<PairingSection api={pairingApi({ view: TWO_MACS })} />);
         const other = rowsOf(r)[1];
         const buttons = [...(other?.querySelectorAll('button') ?? [])];
-        expect(buttons.map(b => b.textContent)).toEqual(['Remove', 'Make main']);
+        expect(buttons.map(b => b.textContent)).toEqual(['Remove', 'Make primary']);
         expect(buttons.every(b => b.classList.contains('settings-btn'))).toBe(true);
         expect(buttons[0]?.classList.contains('settings-btn-danger')).toBe(true);
     });
@@ -95,8 +95,8 @@ describe('the Devices list', () => {
         expect(rowsOf(r).map(row => row.querySelector('.settings-row-title')?.textContent)).toEqual(
             ['Mac · Safari', 'Mac · Safari 2', 'iPhone · Safari'],
         );
-        /* the line naming the main device uses the same names */
-        expect(r.text()).toContain('The main device is Mac · Safari.');
+        /* the line naming the primary device uses the same names */
+        expect(r.text()).toContain('The primary device is Mac · Safari.');
     });
 
     it('SETTINGS-741: three of a name are numbered 2 and 3 after the first', () => {

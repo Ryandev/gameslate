@@ -73,15 +73,15 @@ const PairingFileSchema = z
     .object({
         devices: z.array(DeviceRecordSchema),
         primary: PrimarySchema.optional(),
-        /* the one-time reset of a GameSlate paired before the main device is done (PAIRING-66) */
+        /* the one-time reset of a GameSlate paired before the primary device is done (PAIRING-66) */
         migrated: z.literal(true).optional(),
     })
     .strict();
 
-/** Who the main device is (PAIRING-59, 64): none yet, the PC's own page, or a paired device. */
+/** Who the primary device is (PAIRING-59, 64): none yet, the PC's own page, or a paired device. */
 export type Main = { kind: 'none' } | { kind: 'pc' } | { kind: 'device'; id: string };
 
-/** What moving the main device came to (PAIRING-79): `before` is who it was. */
+/** What moving the primary device came to (PAIRING-79): `before` is who it was. */
 export type MakeMainOutcome =
     { kind: 'made'; before: Main } | { kind: 'not-paired' } | { kind: 'already' };
 
@@ -95,7 +95,7 @@ export interface PairedDevice {
     name: string;
     /** wall-clock ms */
     lastSeen: number;
-    /** whether it is the main device (PAIRING-59) */
+    /** whether it is the primary device (PAIRING-59) */
     main: boolean;
 }
 
@@ -134,11 +134,11 @@ export class PairingStore {
     private devicesById = new Map<string, DeviceRecord & { hash: Buffer; written: number }>();
     private pending: Pending[] = [];
     private primary: PrimaryRecord | null = null;
-    /* the main device a move just demoted: the 400-day clean-up spares it, so the answer that says
+    /* the primary device a move just demoted: the 400-day clean-up spares it, so the answer that says
      * it stays paired is true and holds no second write (PAIRING-110); the next start drops it
      * if it was never seen again */
     private demoted: string | null = null;
-    /* a fresh folder, or one that has had a main device or a reset, needs no migration */
+    /* a fresh folder, or one that has had a primary device or a reset, needs no migration */
     private migrated = true;
     private throttles = new Map<string, Throttle>();
     private readonly file: string;
@@ -154,7 +154,7 @@ export class PairingStore {
         this.dropUnseen();
     }
 
-    /** Who the main device is (PAIRING-59). */
+    /** Who the primary device is (PAIRING-59). */
     main(): Main {
         const primary = this.primary;
         if (primary === null) return { kind: 'none' };
@@ -193,9 +193,9 @@ export class PairingStore {
     }
 
     /**
-     * The PC moves the main device to the paired device `id` (PAIRING-79), in one write that also
-     * cancels every pending code. The old main device stays paired without the main device's
-     * rights. With no main device yet, the chosen one takes the claim. A file that can't be
+     * The PC moves the primary device to the paired device `id` (PAIRING-79), in one write that also
+     * cancels every pending code. The old primary device stays paired without the primary device's
+     * rights. With no primary device yet, the chosen one takes the claim. A file that can't be
      * written throws and changes nothing.
      */
     makeMain(id: string): MakeMainOutcome {
@@ -208,13 +208,13 @@ export class PairingStore {
         return { kind: 'made', before };
     }
 
-    /** Whether `id` is the main device, which Remove refuses (PAIRING-60). */
+    /** Whether `id` is the primary device, which Remove refuses (PAIRING-60). */
     isMain(id: string): boolean {
         return this.primary?.kind === 'device' && this.primary.id === id;
     }
 
     /* the claim is in the file before anyone is told: a failed write puts everything back; `pending`
-     * is the codes left waiting after it (a move of the main device cancels them all) */
+     * is the codes left waiting after it (a move of the primary device cancels them all) */
     private commitClaim(
         record: DeviceRecord | null,
         primary: PrimaryRecord,
@@ -315,7 +315,7 @@ export class PairingStore {
         for (const d of this.devicesById.values()) if (timingSafeEqual(d.hash, hash)) found = d;
         if (found === undefined) return null;
         const at = this.opts.now();
-        /* the main device never ages out: GameSlate would reopen its claim to anyone (PAIRING-59) */
+        /* the primary device never ages out: GameSlate would reopen its claim to anyone (PAIRING-59) */
         if (at - found.lastSeen > DEVICE_LIFETIME_MS && !this.isMain(found.id)) {
             this.drop(found.id);
             return null;
@@ -334,13 +334,13 @@ export class PairingStore {
     }
 
     /** Remove: the device's secret is forgotten at once (PAIRING-14). Whether there was one. The
-     * main device isn't removed here: callers check `isMain` first (PAIRING-60). */
+     * primary device isn't removed here: callers check `isMain` first (PAIRING-60). */
     remove(id: string): boolean {
-        guard(!this.isMain(id), 'the main device is removed by a factory reset, not by Remove');
+        guard(!this.isMain(id), 'the primary device is removed by a factory reset, not by Remove');
         return this.drop(id);
     }
 
-    /** Factory reset: every device, the main device and the record of it, and every pending code
+    /** Factory reset: every device, the primary device and the record of it, and every pending code
      * go (PAIRING-18, 62), whoever asked. A file that can't be written throws and changes
      * nothing: cleared only in memory, the devices would be refused now and paired again at the
      * next start. */
@@ -365,10 +365,10 @@ export class PairingStore {
     }
 
     /**
-     * The one-time factory reset of a GameSlate paired before the main device existed
-     * (PAIRING-66): devices, no main device and no mark in the file that it was done (the mark is
+     * The one-time factory reset of a GameSlate paired before the primary device existed
+     * (PAIRING-66): devices, no primary device and no mark in the file that it was done (the mark is
      * written with every file from then on). Nothing else is touched: a fresh folder, one with a
-     * main device, one already migrated, and devices added since all change nothing. A file that can't
+     * primary device, one already migrated, and devices added since all change nothing. A file that can't
      * be written throws and changes nothing. Whether it ran.
      */
     migrateToFirstDevice(): boolean {
@@ -382,7 +382,7 @@ export class PairingStore {
         return true;
     }
 
-    /* a device goes, and with it the main device's claim when it was the one: a primary unseen
+    /* a device goes, and with it the primary device's claim when it was the one: a primary unseen
      * for 400 days is gone, and GameSlate is fresh again */
     private drop(id: string): boolean {
         if (!this.devicesById.delete(id)) return false;
@@ -534,11 +534,11 @@ function readPairingFile(file: string): {
         `GameSlate's paired devices (${file}) can't be read. Remove the file to unpair every device, then pair them again.`,
     );
     const { primary, devices } = parsed.data;
-    /* a main device with no record is a file edited by hand: never taken as "none", which would
+    /* a primary device with no record is a file edited by hand: never taken as "none", which would
      * hand GameSlate to the next device that loads it */
     guard(
         primary?.kind !== 'device' || devices.some(d => d.id === primary.id),
-        `GameSlate's paired devices (${file}) name a main device that isn't listed. Remove the file to start fresh, then pair them again.`,
+        `GameSlate's paired devices (${file}) name a primary device that isn't listed. Remove the file to start fresh, then pair them again.`,
     );
     return { ...parsed.data, migrated: parsed.data.migrated === true || primary !== undefined };
 }

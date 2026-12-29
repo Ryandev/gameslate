@@ -87,7 +87,7 @@ certificate the PC's own certificate authority signs, installed from the http la
 (`docs/specs/pairing.md`). A device on the LAN or Wi-Fi that is not paired gets only the unpaired page: not the live game
 state, the player's pins and notes, the hostname or the plugin list. Only the PC itself (a
 loopback page) and a device it **paired** see them or change anything, plugins, map builds and
-updates included (PAIRING-69). The one exception is the very first device to open GameSlate on a new install or after a factory reset: it becomes the main device. Open GameSlate on the PC first and that is the PC. (PAIRING-59, 73) The primary, the first device to load
+updates included (PAIRING-69). The one exception is the very first device to open GameSlate on a new install or after a factory reset: it becomes the primary device. Open GameSlate on the PC first and that is the PC. (PAIRING-59, 73) The primary, the first device to load
 GameSlate (PAIRING-59), or the PC's own page pairs a device with a
 one-time code in an https link's fragment; the device gets a `__Host-` cookie, and the PC keeps
 only its hash (`packages/daemon/src/pairing*.ts`). No other device manages devices

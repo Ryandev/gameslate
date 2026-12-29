@@ -224,7 +224,7 @@ describe('touch in the claim body', () => {
         expect(claim.status).toBe(400);
     });
 
-    it('PAIRING-121: the claim of a Mac that says touch names the main device iPad', async () => {
+    it('PAIRING-121: the claim of a Mac that says touch names the primary device iPad', async () => {
         const claim = await send('/api/pairing/claim', { touch: true }, {});
         expect(claim.status).toBe(200);
         expect(json(claim)).toMatchObject({ asker: 'primary', name: 'iPad · Safari' });

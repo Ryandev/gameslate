@@ -66,7 +66,7 @@ describe('reading the reporter', () => {
         [' ✓ |node| packages/a/b.test.ts (82 tests) 3981ms', 'packages/a/b.test.ts'],
         [' ❯ |node| packages/a/b.test.ts (82 tests | 2 failed) 3981ms', 'packages/a/b.test.ts'],
         [' ✓ tests/x.test.tsx (1 test) 5ms', 'tests/x.test.tsx'],
-        ['   × PAIRING-63: the main device is told it is not the PC 6ms', undefined],
+        ['   × PAIRING-63: the primary device is told it is not the PC 6ms', undefined],
         [' Test Files  8 failed | 146 passed (154)', undefined],
     ])('REMOTE-29: %s', (line, file) => {
         expect(reportedFile(line)).toBe(file);

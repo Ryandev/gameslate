@@ -61,7 +61,7 @@ export function RebuildStrip({
                 {title ?? 'This game'} has an update.{' '}
                 {mayChange
                     ? "Rebuild its maps to see what's new."
-                    : "Its maps need rebuilding to see what's new: the main device can do it."}
+                    : "Its maps need rebuilding to see what's new: the primary device can do it."}
             </p>
             <div className="rebuild-strip-actions">
                 {mayChange && (

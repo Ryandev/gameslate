@@ -150,7 +150,7 @@ describe('PairingSection on the PC', () => {
         const dialog = r.container.querySelector('[role="alertdialog"]');
         expect(dialog?.getAttribute('aria-label')).toBe('Factory reset');
         expect(dialog?.textContent).toContain(
-            'Factory reset GameSlate? Every device is removed, including the main one. The next device to open GameSlate becomes the main device.',
+            'Factory reset GameSlate? Every device is removed, including the primary one. The next device to open GameSlate becomes the primary device.',
         );
         /* No is the default: it has the focus */
         expect(document.activeElement?.textContent).toBe('No');
@@ -176,7 +176,7 @@ describe('PairingSection on the PC', () => {
         expect(api.reset).not.toHaveBeenCalled();
     });
 
-    it("PAIRING-62: the PC's own browser as the only main device can still be reset", () => {
+    it("PAIRING-62: the PC's own browser as the only primary device can still be reset", () => {
         const api = pairingApi({ view: { asker: 'pc', main: 'pc', devices: [], pending: [] } });
         const r = render(<PairingSection api={api} />);
         r.click(r.button('Factory reset…'));
@@ -184,14 +184,14 @@ describe('PairingSection on the PC', () => {
         expect(api.reset).toHaveBeenCalledTimes(1);
     });
 
-    it('PAIRING-62: nothing to reset, no main device, no button', () => {
+    it('PAIRING-62: nothing to reset, no primary device, no button', () => {
         const api = pairingApi({ view: { asker: 'pc', main: 'none', devices: [], pending: [] } });
         const r = render(<PairingSection api={api} />);
         expect(r.container.textContent).not.toContain('Factory reset');
     });
 });
 
-describe('the main device (PAIRING-60, 64)', () => {
+describe('the primary device (PAIRING-60, 64)', () => {
     const MAIN_PHONE: PairingView = {
         asker: 'primary',
         name: 'iPhone · Safari',
@@ -202,7 +202,7 @@ describe('the main device (PAIRING-60, 64)', () => {
         pending: [],
     };
 
-    it('PAIRING-60: the main device is offered Add a device and the Devices list, and says it is the main one', () => {
+    it('PAIRING-60: the primary device is offered Add a device and the Devices list, and says it is the primary one', () => {
         const api = pairingApi({ view: MAIN_PHONE });
         const r = render(<PairingSection api={api} />);
         expect(r.text()).toContain(MAIN_NOTE);
@@ -212,28 +212,28 @@ describe('the main device (PAIRING-60, 64)', () => {
         expect(rows).toHaveLength(2);
     });
 
-    it('PAIRING-64: the Devices list marks the main device, which has no Remove: another device has one', () => {
+    it('PAIRING-64: the Devices list marks the primary device, which has no Remove: another device has one', () => {
         const api = pairingApi({ view: MAIN_PHONE });
         const r = render(<PairingSection api={api} />);
         const [main, other] = [...r.container.querySelectorAll('[aria-label="Devices"] li')];
-        expect(main?.textContent).toContain('Main device');
+        expect(main?.textContent).toContain('Primary device');
         expect(main?.querySelector('button')).toBeNull();
-        expect(other?.textContent).not.toContain('Main device');
+        expect(other?.textContent).not.toContain('Primary device');
         expect(other?.querySelector('button')?.textContent).toBe('Remove');
     });
 
-    it("PAIRING-64: the PC's own page says when it is the main device", () => {
+    it("PAIRING-64: the PC's own page says when it is the primary device", () => {
         const r = render(<PairingSection api={pairingApi()} />);
-        expect(r.text()).toContain("The main device is this PC's own browser.");
+        expect(r.text()).toContain("The primary device is this PC's own browser.");
         const none = render(
             <PairingSection
                 api={pairingApi({ view: { asker: 'pc', devices: [], pending: [], main: 'none' } })}
             />,
         );
-        expect(none.text()).not.toContain('The main device');
+        expect(none.text()).not.toContain('The primary device');
     });
 
-    it('PAIRING-64: the PC’s own page names a device that is the main device', () => {
+    it('PAIRING-64: the PC’s own page names a device that is the primary device', () => {
         const r = render(
             <PairingSection
                 api={pairingApi({
@@ -254,10 +254,10 @@ describe('the main device (PAIRING-60, 64)', () => {
                 })}
             />,
         );
-        expect(r.text()).toContain('The main device is iPhone · Safari.');
+        expect(r.text()).toContain('The primary device is iPhone · Safari.');
     });
 
-    it('PAIRING-64: a device says there is no main device when there is none, not that it is not it', () => {
+    it('PAIRING-64: a device says there is no primary device when there is none, not that it is not it', () => {
         for (const asker of [
             { asker: 'unpaired', hasMain: false },
             { asker: 'paired', name: 'x', hasMain: false },
@@ -268,7 +268,7 @@ describe('the main device (PAIRING-60, 64)', () => {
         }
     });
 
-    it('PAIRING-64: another device says it is not the main one', () => {
+    it('PAIRING-64: another device says it is not the primary one', () => {
         const paired = render(
             <PairingSection
                 api={pairingApi({ view: { asker: 'paired', name: 'x', hasMain: true } })}

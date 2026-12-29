@@ -2238,15 +2238,15 @@ no longer a page. _(Restart GameSlate is in the ticket's table but is **not buil
   itself again (exit 75 is the Windows launcher's convention, not a daemon feature), so the
   Danger zone shows no Restart row and no Restart button. It is built when a restart exists on
   every OS GameSlate runs on.
-- **SETTINGS-422** **Factory reset** is a row only where this device may reset (the main device or
+- **SETTINGS-422** **Factory reset** is a row only where this device may reset (the primary device or
   the PC: PAIRING-60); anywhere else the page says "Factory reset is
-  only on the main device and on the PC itself." in its place (the maintainer, 2026-12-28: "Factory
+  only on the primary device and on the PC itself." in its place (the maintainer, 2026-12-28: "Factory
   reset option from settings has gone?", on an icon added again, which is a new device). Its popup says what goes ("Every device
-  is removed, the main one too. The next device to open GameSlate becomes the main device.", as
+  is removed, the primary one too. The next device to open GameSlate becomes the primary device.", as
   PAIRING-18 and 62 say) and what stays ("Your maps, notes, plugins and permissions. Your games and
   saves are never touched."), then asks with **Factory reset** (a red outline) and **Cancel**,
   which has the focus. The popup is the only confirmation: its button resets; Cancel and Escape
-  do nothing. The button on the main device's page (PAIRING-18) stays.
+  do nothing. The button on the primary device's page (PAIRING-18) stays.
 - **SETTINGS-423** **Uninstall GameSlate**, on the PC's own browser with the installer's
   GameSlate: its popup asks "Uninstall GameSlate from this computer?", says what goes (the
   folder, the tray icon, the Start menu entry and the desktop icon, its entry in Windows' Apps
@@ -2514,11 +2514,11 @@ blocks are on the game's permissions page, the build is on the game's page under
   the same value the front page's Spoilers row shows.
 - **SETTINGS-662** A game that already has its own level keeps it when the starting level is changed with no game
   playing, and so do its reveals; only games not yet chosen for start at the new one.
-- **SETTINGS-700** The page an unpaired device is shown (PAIRING-72), with a main device existing, says in its
+- **SETTINGS-700** The page an unpaired device is shown (PAIRING-72), with a primary device existing, says in its
   help (PAIRING-134) that a Home Screen icon deleted and added again counts as a new device. The page never names
-  Factory reset there: the PC's own page adds a device with no main device in hand (PAIRING-10), and **Make main**
-  beside the new device in the PC's own Settings (PAIRING-79) replaces a lost main one (#928, the maintainer on an
-  iPad, 2026-12-28; the lead's review of #970). The page named Make main too until the maintainer cut its help to
+  Factory reset there: the PC's own page adds a device with no primary device in hand (PAIRING-10), and **Make primary**
+  beside the new device in the PC's own Settings (PAIRING-79) replaces a lost primary one (#928, the maintainer on an
+  iPad, 2026-12-28; the lead's review of #970). The page named Make primary too until the maintainer cut its help to
   pairing (2026-12-29). Items 2 and 3 of #928 hold already: an
   unpaired device is shown no Settings (PAIRING-72), and the Spoilers page is SETTINGS-660 to 662.
 - **SETTINGS-620** The offer of a folder the PC found for a game ("Use this folder", GAMEDIR-07) lists
@@ -2588,13 +2588,13 @@ blocks are on the game's permissions page, the build is on the game's page under
 
 ## Settings → Share with another device: the paired devices' list (#983 items 4 to 6)
 
-The list on the PC's own page and the main device's. Item 5's other half (an iPad that calls
+The list on the PC's own page and the primary device's. Item 5's other half (an iPad that calls
 itself a Mac reading "iPad") needs the device to tell the PC it has a touch screen, a change to
 what the pairing request carries; it is not built here and waits for a decision.
 
 - **SETTINGS-740** Each paired device is a settings row, like the Plugins and Games rows: its name,
-  with "Main device" as a pill beside it when it is the main device, and when it was last seen on
-  a line below the name, never run on after it. Remove and Make main are Settings buttons on the
+  with "Primary device" as a pill beside it when it is the primary device, and when it was last seen on
+  a line below the name, never run on after it. Remove and Make primary are Settings buttons on the
   row, 44 px or more to touch, and the row wraps them under the text where they don't fit
   (#983 item 4).
 - **SETTINGS-743** On a narrow screen a device row never squeezes its text: the name and the last
@@ -2605,15 +2605,15 @@ what the pairing request carries; it is not built here and waits for a decision.
   200 px with a minimum width, and the buttons wrap; the layout itself is checked in a browser.
 - **SETTINGS-741** Two devices the PC has given the same name are told apart by number, in the
   order of the devices' ids, which doesn't change, while the list stays drawn by last seen: a
-  device keeps its number when the list reorders, and a question or the offer after Make main that
+  device keeps its number when the list reorders, and a question or the offer after Make primary that
   is open names its device by id from the list as it is now, so it never gives the words of another
   device ("Mac · Safari", "Mac · Safari 2"). A name nobody else has is left as it is. The
-  number is in the list, the Remove and Make main questions, and the line naming the main device
+  number is in the list, the Remove and Make primary questions, and the line naming the primary device
   (#983 item 5). Proved by: a test that swaps the list's order while each popup is open and finds
   the name still that of the same id.
 - **SETTINGS-742** Remove asks first, in the app's own popup, naming the device ("Remove iPad ·
   Safari?"), with Cancel on the left and Remove on the right. Nothing is removed until Remove is
-  pressed: Cancel, Escape and a tap outside remove nothing (#983 item 6). The main device has no
+  pressed: Cancel, Escape and a tap outside remove nothing (#983 item 6). The primary device has no
   Remove, as before (PAIRING-60).
 
 ### Report a problem is its own page, and About is short (#895 items 9 and 10)

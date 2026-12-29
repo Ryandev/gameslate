@@ -87,7 +87,7 @@ describe('the lines printed by status and at start', () => {
             "  If that doesn't open: http://192.168.1.250:4310/",
             '  The secure app: https://chimeraos.local:4310/',
             `  GameSlate's certificate: SHA-256 ${FINGERPRINT}, valid until 2046-12-13`,
-            "  Main device: this PC's own browser",
+            "  Primary device: this PC's own browser",
         ]);
         expect(statusLines(ON, PC, 4310)[5]).toBe('  2 paired, 1 pairing code waiting.');
         const none = statusLines({ ...ON, addressLink: null }, { ...PC, pending: [] }, 4310);
@@ -95,24 +95,24 @@ describe('the lines printed by status and at start', () => {
         expect(none).toContain('  2 paired, 0 pairing codes waiting.');
     });
 
-    it('PAIRING-64: names the main device: none yet and how one becomes it, the PC, or a device by its core-made name', () => {
+    it('PAIRING-64: names the primary device: none yet and how one becomes it, the PC, or a device by its core-made name', () => {
         const none: PairingView = { ...PC, main: 'none' };
         const word =
-            'No main device yet: the first device to open GameSlate becomes it. Open http://localhost:4310/.';
+            'No primary device yet: the first device to open GameSlate becomes it. Open http://localhost:4310/.';
         /* in both cases: with other devices let in, and without */
         expect(statusLines(ON, none, 4310)).toContain(`  ${word}`);
         expect(statusLines(OFF, none, 4310)).toContain(`  ${word}`);
-        expect(statusLines(ON, PC, 4310)).toContain("  Main device: this PC's own browser");
-        expect(statusLines(OFF, PC, 4310)).toContain("  Main device: this PC's own browser");
+        expect(statusLines(ON, PC, 4310)).toContain("  Primary device: this PC's own browser");
+        expect(statusLines(OFF, PC, 4310)).toContain("  Primary device: this PC's own browser");
         const phone: PairingView = {
             ...PC,
             main: 'device',
             devices: [device('a'), device('b', true)],
         };
-        expect(statusLines(ON, phone, 4310)).toContain('  Main device: iPad · Safari');
+        expect(statusLines(ON, phone, 4310)).toContain('  Primary device: iPad · Safari');
         const lines = statusLines(ON, phone, 4310).join('\n');
         expect(lines).not.toContain('manages devices');
-        expect(lines).not.toContain('No main device');
+        expect(lines).not.toContain('No primary device');
     });
 
     it('PAIRING-20: refuses an answer meant for another device, which carries no fingerprint', () => {

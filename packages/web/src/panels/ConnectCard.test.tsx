@@ -518,11 +518,11 @@ describe('the card’s other looks', () => {
         }
     });
 
-    it('FIRSTRUN-04: a press the PC refuses for want of a main device (its code) reads who the page is again, so a reset under an open page is claimed', async () => {
+    it('FIRSTRUN-04: a press the PC refuses for want of a primary device (its code) reads who the page is again, so a reset under an open page is claimed', async () => {
         const recheck = vi.fn();
         const pc: Pc = {
             network: OFF,
-            refuse: 'GameSlate has no main device yet',
+            refuse: 'GameSlate has no primary device yet',
             refuseCode: 'no-main-device',
             calls: [],
         };
@@ -539,7 +539,7 @@ describe('the card’s other looks', () => {
         const recheck = vi.fn();
         const pc: Pc = {
             network: OFF,
-            refuse: 'GameSlate has no main device yet',
+            refuse: 'GameSlate has no primary device yet',
             calls: [],
         };
         stubPc(pc);

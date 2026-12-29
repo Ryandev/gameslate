@@ -70,7 +70,7 @@ describe('gameslate pairing', () => {
         const no = io({ '/api/pairing/reset': { status: 200, body: RESET } }, 'n');
         expect(await runPairing(['reset'], 4310, no.deps)).toBe(1);
         expect(no.asked).toEqual([
-            'Factory reset GameSlate? Every device is removed, including the main one. The next device to open GameSlate becomes the main device. [y/N] ',
+            'Factory reset GameSlate? Every device is removed, including the primary one. The next device to open GameSlate becomes the primary device. [y/N] ',
         ]);
         expect(no.fetch).not.toHaveBeenCalled();
         const yes = io({ '/api/pairing/reset': { status: 200, body: RESET } }, 'y');
@@ -83,7 +83,7 @@ describe('gameslate pairing', () => {
         expect(await runPairing(['reset', '--yes'], 4310, t.deps)).toBe(0);
         expect(t.asked).toEqual([]);
         expect(t.lines).toEqual([
-            'GameSlate was reset. Every device is removed, including the main one. The next device to open GameSlate becomes the main device.',
+            'GameSlate was reset. Every device is removed, including the primary one. The next device to open GameSlate becomes the primary device.',
         ]);
     });
 
@@ -132,7 +132,7 @@ describe('gameslate pairing', () => {
         expect(t.lines[0]).toMatch(/^Usage: gameslate pairing/);
     });
 
-    describe('the main device (PAIRING-79)', () => {
+    describe('the primary device (PAIRING-79)', () => {
         const seen = new Date(2026, 11, 28, 21, 5).getTime();
         const view = (main: 'device' | 'pc' | 'none') => ({
             asker: 'pc',
@@ -156,12 +156,12 @@ describe('gameslate pairing', () => {
             ],
         });
 
-        it('PAIRING-79: list prints each device with its name, last seen, whether it is the main device, and its id', async () => {
+        it('PAIRING-79: list prints each device with its name, last seen, whether it is the primary device, and its id', async () => {
             const t = io({ '/api/pairing': { status: 200, body: view('device') } });
             expect(await runPairing(['list'], 4310, t.deps)).toBe(0);
             expect(t.lines).toEqual([
                 '2 paired devices:',
-                '  aaaaaaaaaaaaaaaa  iPad · Safari  last seen 2026-12-28 21:05  main device',
+                '  aaaaaaaaaaaaaaaa  iPad · Safari  last seen 2026-12-28 21:05  primary device',
                 '  bbbbbbbbbbbbbbbb  iPad · Safari  last seen 2026-12-28 20:05',
             ]);
         });
@@ -171,7 +171,7 @@ describe('gameslate pairing', () => {
             expect(await runPairing(['main'], 4310, t.deps)).toBe(0);
             expect(t.lines[0]).toBe('2 paired devices:');
             expect(t.lines.at(-1)).toBe(
-                'Make one the main device with: gameslate pairing main <id>',
+                'Make one the primary device with: gameslate pairing main <id>',
             );
             expect(t.fetch).toHaveBeenCalledTimes(1);
         });
@@ -189,7 +189,7 @@ describe('gameslate pairing', () => {
             );
             expect(await runPairing(['main', 'bbbbbbbbbbbbbbbb'], 4310, t.deps)).toBe(1);
             expect(t.asked).toEqual([
-                'Make iPad · Safari (last seen 2026-12-28 20:05) the main device? iPad · Safari stays paired but is no longer the main device. [y/N] ',
+                'Make iPad · Safari (last seen 2026-12-28 20:05) the primary device? iPad · Safari stays paired but is no longer the primary device. [y/N] ',
             ]);
             expect(t.fetch.mock.calls.map(([u]) => new URL(String(u)).pathname)).toEqual([
                 '/api/pairing',
@@ -210,14 +210,14 @@ describe('gameslate pairing', () => {
                 method: 'POST',
                 body: JSON.stringify({ id: 'bbbbbbbbbbbbbbbb' }),
             });
-            expect(t.lines.join('\n')).toContain('is the main device now');
+            expect(t.lines.join('\n')).toContain('is the primary device now');
         });
 
-        it('PAIRING-112: main <id> for the device that already is the main device says so at once, asks nothing and posts nothing', async () => {
+        it('PAIRING-112: main <id> for the device that already is the primary device says so at once, asks nothing and posts nothing', async () => {
             const t = io({ '/api/pairing': { status: 200, body: view('device') } }, 'y');
             expect(await runPairing(['main', 'aaaaaaaaaaaaaaaa'], 4310, t.deps)).toBe(0);
             expect(t.asked).toEqual([]);
-            expect(t.lines).toEqual(['iPad · Safari is already the main device.']);
+            expect(t.lines).toEqual(['iPad · Safari is already the primary device.']);
             expect(t.fetch.mock.calls.map(([u]) => new URL(String(u)).pathname)).toEqual([
                 '/api/pairing',
             ]);

@@ -88,7 +88,7 @@ describe('usePairing', () => {
         h.unmount();
     });
 
-    it("PAIRING-62: the main device's own page, once the PC has answered a reset, is an unpaired device's and asks to claim nothing", async () => {
+    it("PAIRING-62: the primary device's own page, once the PC has answered a reset, is an unpaired device's and asks to claim nothing", async () => {
         const main: PairingView = {
             asker: 'primary',
             name: 'iPhone · Safari',
@@ -114,7 +114,7 @@ describe('usePairing', () => {
         h.unmount();
     });
 
-    it("PAIRING-62: the main device's page, when its connection closes at its own reset and comes back, claims GameSlate back no more than a page opened after it", async () => {
+    it("PAIRING-62: the primary device's page, when its connection closes at its own reset and comes back, claims GameSlate back no more than a page opened after it", async () => {
         const main: PairingView = {
             asker: 'primary',
             name: 'iPhone · Safari',
@@ -352,7 +352,7 @@ describe('usePairing', () => {
     });
 });
 
-/* PAIRING-59: the page's opening is the first load, and it claims when GameSlate has no main
+/* PAIRING-59: the page's opening is the first load, and it claims when GameSlate has no primary
  * device */
 describe('the first load claims (PAIRING-59)', () => {
     const UNCLAIMED: PairingView = { asker: 'unpaired', hasMain: false };
@@ -363,7 +363,7 @@ describe('the first load claims (PAIRING-59)', () => {
         pending: [],
     };
 
-    it('PAIRING-59: a device that finds no main device posts the claim once, and shows what it became', async () => {
+    it('PAIRING-59: a device that finds no primary device posts the claim once, and shows what it became', async () => {
         let view: PairingView = UNCLAIMED;
         const calls = stubPc(() => view, {
             '/api/pairing/claim': () => {
@@ -378,7 +378,7 @@ describe('the first load claims (PAIRING-59)', () => {
         h.unmount();
     });
 
-    it("PAIRING-59: the PC's own page claims too, and only while no main device is named", async () => {
+    it("PAIRING-59: the PC's own page claims too, and only while no primary device is named", async () => {
         const pc = (main: 'none' | 'pc' | 'device'): PairingView => ({
             asker: 'pc',
             devices: [],
@@ -400,8 +400,8 @@ describe('the first load claims (PAIRING-59)', () => {
     it.each<[string, PairingView]>([
         ['an unpaired device', { asker: 'unpaired', hasMain: true }],
         ['a paired device', { asker: 'paired', name: 'x', hasMain: true }],
-        ['the main device', CLAIMED],
-    ])('PAIRING-59: %s that finds a main device claims nothing', async (_who, view) => {
+        ['the primary device', CLAIMED],
+    ])('PAIRING-59: %s that finds a primary device claims nothing', async (_who, view) => {
         const calls = stubPc(() => view);
         const h = renderHook(() => usePairing('live', 0));
         await settle();
@@ -423,7 +423,7 @@ describe('the first load claims (PAIRING-59)', () => {
         h.unmount();
     });
 
-    it('PAIRING-59: a page opened while a main device exists never claims, though a reset and a reconnect later show none', async () => {
+    it('PAIRING-59: a page opened while a primary device exists never claims, though a reset and a reconnect later show none', async () => {
         let view: PairingView = { asker: 'unpaired', hasMain: true };
         const calls = stubPc(() => view, { '/api/pairing/claim': () => CLAIMED });
         let conn: ConnStatus = 'live';
@@ -440,7 +440,7 @@ describe('the first load claims (PAIRING-59)', () => {
         h.unmount();
     });
 
-    it("PAIRING-59: the PC's own page, opened while a main device exists, does not claim when its poll finds none", async () => {
+    it("PAIRING-59: the PC's own page, opened while a primary device exists, does not claim when its poll finds none", async () => {
         vi.useFakeTimers();
         let main: 'pc' | 'none' = 'pc';
         const calls = stubPc(() => ({ asker: 'pc', devices: [], pending: [], main }), {
@@ -457,27 +457,27 @@ describe('the first load claims (PAIRING-59)', () => {
         h.unmount();
     });
 
-    it("PAIRING-59: a device that lost is told so in the PC's words, and reads that GameSlate has a main device", async () => {
+    it("PAIRING-59: a device that lost is told so in the PC's words, and reads that GameSlate has a primary device", async () => {
         let view: PairingView = UNCLAIMED;
         stubPc(
             () => view,
             {
                 '/api/pairing/claim': () => {
                     view = { asker: 'unpaired', hasMain: true };
-                    return { error: 'GameSlate already has a main device.' };
+                    return { error: 'GameSlate already has a primary device.' };
                 },
             },
             { '/api/pairing/claim': 409 },
         );
         const h = renderHook(() => usePairing('live', 0));
         await settle();
-        expect(h.result.current.error).toBe('GameSlate already has a main device.');
+        expect(h.result.current.error).toBe('GameSlate already has a primary device.');
         expect(h.result.current.view).toEqual({ asker: 'unpaired', hasMain: true });
         h.unmount();
     });
 });
 
-/* FIRSTRUN-04: a press the PC refused for want of a main device reads who the page is again, and
+/* FIRSTRUN-04: a press the PC refused for want of a primary device reads who the page is again, and
  * claims if GameSlate has none: on the PC's own page only. Another device's page, whatever it sent
  * or failed to read, never gets back the right to claim (PAIRING-59, 62). */
 describe('the page reads again after a refused press (FIRSTRUN-04)', () => {
@@ -500,7 +500,7 @@ describe('the page reads again after a refused press (FIRSTRUN-04)', () => {
         h.unmount();
     });
 
-    it('FIRSTRUN-04: a phone’s page that read a main device, fails a read, and then finds a reset, sends no claim, even if told to read again', async () => {
+    it('FIRSTRUN-04: a phone’s page that read a primary device, fails a read, and then finds a reset, sends no claim, even if told to read again', async () => {
         let view: unknown = { asker: 'unpaired', hasMain: true };
         const calls = stubPc(() => view);
         const h = renderHook(() => usePairing('live', 0));

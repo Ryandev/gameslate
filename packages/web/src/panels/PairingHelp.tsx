@@ -4,7 +4,7 @@ import { IconChevronDown } from '../icons.js';
 
 /*
  * The unpaired page's help (PAIRING-134): three questions, all closed at first and one answered
- * at a time. Pairing only: turning sharing off and Make main are Settings'.
+ * at a time. Pairing only: turning sharing off and Make primary are Settings'.
  */
 
 /** Words that never break over a line. */

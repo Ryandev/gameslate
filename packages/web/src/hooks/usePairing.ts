@@ -15,8 +15,8 @@ import { usePlugins, type PluginsApi } from './usePlugins.js';
 
 /*
  * Pairing as Settings sees it (docs/specs/pairing.md): who this page is to the PC, and on the
- * PC's own page, or the main device's, its devices, pending codes and the code just made. The page
- * that finds GameSlate has no main device claims it, once, when it opens (PAIRING-59): the app
+ * PC's own page, or the primary device's, its devices, pending codes and the code just made. The page
+ * that finds GameSlate has no primary device claims it, once, when it opens (PAIRING-59): the app
  * shell mounts this for every page, not only Settings (#259).
  */
 
@@ -24,7 +24,7 @@ import { usePlugins, type PluginsApi } from './usePlugins.js';
  * that runs out shows without a reload */
 const PC_POLL_MS = 5000;
 
-/** What a Make main came to: `before` is who the PC says the main device was at the move, not
+/** What a Make primary came to: `before` is who the PC says the primary device was at the move, not
  * whoever this page's list held before the press (PAIRING-111). */
 export type MakeMainResult =
     { kind: 'refused'; said: string } | { kind: 'made'; before: MakeMainAnswer['before'] };
@@ -40,23 +40,23 @@ export interface PairingApi {
     closeCode: () => void;
     cancel: (id: string) => void;
     remove: (id: string) => void;
-    /** the PC's own page makes a paired device the main device (PAIRING-79): what the PC did, or
+    /** the PC's own page makes a paired device the primary device (PAIRING-79): what the PC did, or
      * why not in its words */
     makeMain: (id: string) => Promise<MakeMainResult>;
     /** resolves null once the PC has reset, else why it didn't (also in `error`) */
     reset: () => Promise<string | null>;
-    /** reads who this page is again, and claims if GameSlate has since lost its main device (a
+    /** reads who this page is again, and claims if GameSlate has since lost its primary device (a
      * reset under an open page) */
     recheck: () => void;
 }
 
-/** Whether this page manages devices (PAIRING-60): the PC's own page or the main device. */
+/** Whether this page manages devices (PAIRING-60): the PC's own page or the primary device. */
 export const managesDevices = (
     view: PairingView | undefined,
 ): view is Extract<PairingView, { asker: 'pc' | 'primary' }> =>
     view?.asker === 'pc' || view?.asker === 'primary';
 
-/* GameSlate has no main device, so this page's opening claims it (PAIRING-59) */
+/* GameSlate has no primary device, so this page's opening claims it (PAIRING-59) */
 const mayClaim = (view: PairingView, gateSawNoMain: boolean): boolean => {
     switch (view.asker) {
         case 'pc':
@@ -65,14 +65,14 @@ const mayClaim = (view: PairingView, gateSawNoMain: boolean): boolean => {
             return false;
         case 'paired':
         case 'unpaired':
-            /* a gate whose own opening read didn't see "no main device" (it failed, or a page left
+            /* a gate whose own opening read didn't see "no primary device" (it failed, or a page left
              * open since before a reset) lets no other device claim (PAIRING-72) */
             return !view.hasMain && gateSawNoMain;
     }
 };
 
 /** What the door gives the app (PAIRING-72): where to go when the PC says the device is unpaired,
- * and whether the door's own opening read saw GameSlate with no main device. */
+ * and whether the door's own opening read saw GameSlate with no primary device. */
 export interface PairingDoor {
     onUnpaired: (hasMain: boolean) => void;
     mayClaim: boolean;
@@ -171,7 +171,7 @@ function usePairingReads(
     }, [read, polling]);
 }
 
-/* the PC's own page moves the main device (PAIRING-79): what it did, else why not in its words;
+/* the PC's own page moves the primary device (PAIRING-79): what it did, else why not in its words;
  * the box that asked says it, so the page's pairing error is left alone */
 const makeMainWith =
     (show: (json: unknown) => unknown) =>
@@ -192,7 +192,7 @@ interface ReadOrder {
     settledAt: number;
 }
 
-/** Posts the claim; the loser reads who the main device is and says so in the PC's words. While it
+/** Posts the claim; the loser reads who the primary device is and says so in the PC's words. While it
  * is on its way (`claiming`) and after it settles (`settledAt`), earlier reads are ignored. */
 function claimMain(
     o: ReadOrder,
@@ -249,7 +249,7 @@ export function usePairing(
             setCode(c => (c !== null && next.pending.some(p => p.id === c.id) ? c : null));
         return next;
     }, []);
-    /* once per opening (the first answer decides): a claim that loses reads who the main device is */
+    /* once per opening (the first answer decides): a claim that loses reads who the primary device is */
     const claimed = useRef(false);
     const claim = useCallback(
         () => claimMain(order.current, { show, fail, leave: hasMain => leave.current?.(hasMain) }),
@@ -264,7 +264,7 @@ export function usePairing(
             .then(json => {
                 if (ignored()) return undefined;
                 /* this load's first answer decides, whatever it says: a page opened while a
-                 * main device existed never claims, e.g. after a reset (PAIRING-59, 62) */
+                 * primary device existed never claims, e.g. after a reset (PAIRING-59, 62) */
                 const deciding = !claimed.current;
                 claimed.current = true;
                 /* a page about to claim is not shown "unpaired" meanwhile: until the claim

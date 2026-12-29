@@ -1,5 +1,5 @@
 /* Remove on the Devices list asks first, in the app's own popup (docs/specs/settings.md,
- * SETTINGS-742). The words of what goes are the Make main offer's too. */
+ * SETTINGS-742). The words of what goes are the Make primary offer's too. */
 import type { PairedDeviceView } from '@gameslate/sdk';
 import { removeGoes } from './MakeMainDialog.js';
 import { SettingsPopup } from './SettingsPopup.js';

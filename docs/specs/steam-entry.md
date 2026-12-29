@@ -263,7 +263,7 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   and loads itself again when GameSlate answers; if it has not come back within a minute it says
   so. The row is shown on the PC's own page on Linux; Windows has the tray's Restart and gets no
   row (SETTINGS-421 is amended when this is built). Held by: a route test (level PC and the
-  refusals for a phone, a paired device and the main device; the answer then the exit with the
+  refusals for a phone, a paired device and the primary device; the answer then the exit with the
   restart's status on a fake exit; nothing run, nothing spawned; refused with no unit; **a
   foreign Origin and a foreign Host each refused with nothing restarted**), a popup test
   (Cancel first, nothing sent on Cancel, the post on yes, the refusal said), and
@@ -271,15 +271,15 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
 
 ## The first pairing, and a reset, from the TV
 
-- _STEAMENTRY-11 (not built: #1025) **The PC opening the app makes the PC the main device**
+- _STEAMENTRY-11 (not built: #1025) **The PC opening the app makes the PC the primary device**
   (PAIRING-59: the first to load claims): the entry's own page is the first load, so on a new PC
   it claims, which lets the network be turned on and the code be shown (FIRSTRUN-04), by Share
   with another device → Add a device on the page, worked by the pad. **A phone then becomes
-  the main device by Make main** (PAIRING-79, on the PC's own page, pad-reachable and asking
-  first, Cancel focused); until then the PC's own browser is the main device and still manages
-  everything (PAIRING-10). The page says this where the code is shown ("This PC is the main
-  device until you make a phone the main one"). Held by: the Settings tests with a fake pad that
-  take a new PC from the claim, through the network on and Add a device's code, to Make main on
+  the primary device by Make primary** (PAIRING-79, on the PC's own page, pad-reachable and asking
+  first, Cancel focused); until then the PC's own browser is the primary device and still manages
+  everything (PAIRING-10). The page says this where the code is shown ("This PC is the primary
+  device until you make a phone the primary one"). Held by: the Settings tests with a fake pad that
+  take a new PC from the claim, through the network on and Add a device's code, to Make primary on
   a paired phone, each press by the pad; and the existing pairing tests, which this changes
   none of._
 - _STEAMENTRY-12 (not built: #1025) **After a Factory reset from the TV the page ends where a
@@ -288,8 +288,8 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   run for it (that is for the tray, `gameslate pairing reset` and the old Steam shortcut, and
   the old shortcut's page, which is retired with this entry), so **no second window opens and
   nothing loads a page after 8 seconds**. The page stays on Settings, claims again as the PC
-  as any load with no main device does (PAIRING-59, 72), and says PAIRING-65's own first-boot
-  words ("GameSlate was reset. This device is now the main device.", or that another device
+  as any load with no primary device does (PAIRING-59, 72), and says PAIRING-65's own first-boot
+  words ("GameSlate was reset. This device is now the primary device.", or that another device
   claimed first). Held by: a test that the page's reset opens nothing (a fake opener records
   none), a Settings test that after the reset the page is still Settings, claims, and shows the
   notice, with the pad alone; and PAIRING-65's own tests, unchanged for the entry points it

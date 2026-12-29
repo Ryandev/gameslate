@@ -240,7 +240,7 @@ const checkPlainHttp = at =>
         { scheme: 'http' },
     );
 
-/* reset under an open page: opened with no main device, the app would be let in */
+/* reset under an open page: opened with no primary device, the app would be let in */
 async function checkReset(at) {
     let view = UNPAIRED;
     const look = async page => {

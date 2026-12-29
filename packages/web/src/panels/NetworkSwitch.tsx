@@ -26,7 +26,7 @@ export interface NetworkRead {
     code?: string | null;
 }
 
-/** The PC's code for a press refused for want of a main device (network-access.ts). */
+/** The PC's code for a press refused for want of a primary device (network-access.ts). */
 export const NO_MAIN_CODE = 'no-main-device';
 
 /** An error that carries the PC's code for it. */

@@ -1,7 +1,7 @@
 /* Settings → Share with another device's pairing (docs/specs/pairing.md, PAIRING-11, 13, 14,
- * 17, 18, 60, 64): on the PC's own page and the main device's, Add a device, the Devices list and
- * Factory reset; on another device, whether it's paired and whether it is the main device. The
- * main device is the first to load GameSlate (the maintainer, 2026-12-22). */
+ * 17, 18, 60, 64): on the PC's own page and the primary device's, Add a device, the Devices list and
+ * Factory reset; on another device, whether it's paired and whether it is the primary device. The
+ * primary device is the first to load GameSlate (the maintainer, 2026-12-22). */
 import { useEffect, useRef, useState } from 'react';
 import type { PairedDeviceView, PairingCode, PairingView } from '@gameslate/sdk';
 import { usedKeys } from '../gamepad/keyedInput.js';
@@ -18,10 +18,10 @@ export const UNPAIRED_NOTE =
     'Only a paired device can change plugins or build maps. Add this device from GameSlate on the PC: Settings → Share with another device → Add a device.';
 export const PAIRED_NOTE = 'This device is paired: it can install plugins and build maps.';
 export const MAIN_NOTE =
-    'This is the main device: it can add and remove devices, and install plugins and build maps.';
-export const NOT_MAIN_NOTE = "This isn't the main device.";
+    'This is the primary device: it can add and remove devices, and install plugins and build maps.';
+export const NOT_MAIN_NOTE = "This isn't the primary device.";
 export const NO_MAIN_NOTE =
-    'GameSlate has no main device yet: the first device to open it becomes the main device.';
+    'GameSlate has no primary device yet: the first device to open it becomes the primary device.';
 
 const lastSeen = (d: PairedDeviceView) =>
     d.connected
@@ -78,7 +78,7 @@ function NewCode(props: {
  * and the command's question (PAIRING-62; the daemon's factory-reset-words.ts, which this package
  * can't import). */
 export const FACTORY_RESET_QUESTION =
-    'Factory reset GameSlate? Every device is removed, including the main one. The next device to open GameSlate becomes the main device.';
+    'Factory reset GameSlate? Every device is removed, including the primary one. The next device to open GameSlate becomes the primary device.';
 
 /** The button, and on a tap a confirmation dialog with Yes and No, No the default: a tap that
  * is dismissed or not confirmed changes nothing (PAIRING-62). */
@@ -126,17 +126,17 @@ function FactoryReset(props: { onReset: () => Promise<unknown> }) {
     );
 }
 
-/** Who the main device is, when the PC's own page says (PAIRING-64). */
+/** Who the primary device is, when the PC's own page says (PAIRING-64). */
 function mainLine(view: Extract<PairingView, { asker: 'pc' | 'primary' }>): string | null {
     if (view.asker === 'primary') return MAIN_NOTE;
-    if (view.main === 'pc') return "The main device is this PC's own browser.";
+    if (view.main === 'pc') return "The primary device is this PC's own browser.";
     const main = view.devices.find(d => d.main);
-    return main === undefined ? null : `The main device is ${main.name}.`;
+    return main === undefined ? null : `The primary device is ${main.name}.`;
 }
 
-/** One device in the list, a settings row (SETTINGS-740): its name and, if it is the main device,
+/** One device in the list, a settings row (SETTINGS-740): its name and, if it is the primary device,
  * a pill; when it was seen on a line below; Remove, which asks first (SETTINGS-742), and, on the
- * PC's own page, Make main (PAIRING-79: the route is the PC's alone). */
+ * PC's own page, Make primary (PAIRING-79: the route is the PC's alone). */
 function DeviceRow(props: {
     device: PairedDeviceView;
     onRemove: () => void;
@@ -148,11 +148,11 @@ function DeviceRow(props: {
             <span className="plugin-row-text">
                 <span className="device-title">
                     <span className="settings-row-title">{d.name}</span>
-                    {d.main && <span className="device-pill">Main device</span>}
+                    {d.main && <span className="device-pill">Primary device</span>}
                 </span>
                 <span className="plugin-row-line pairing-seen">{lastSeen(d)}</span>
             </span>
-            {/* the main device is removed by a factory reset only (PAIRING-60) */}
+            {/* the primary device is removed by a factory reset only (PAIRING-60) */}
             {!d.main && (
                 <span className="device-buttons">
                     <SettingsButton kind="danger" onClick={props.onRemove}>
@@ -160,7 +160,7 @@ function DeviceRow(props: {
                     </SettingsButton>
                     {props.onMakeMain !== null && (
                         <SettingsButton kind="plain" onClick={props.onMakeMain}>
-                            Make main
+                            Make primary
                         </SettingsButton>
                     )}
                 </span>

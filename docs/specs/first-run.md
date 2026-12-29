@@ -20,7 +20,7 @@ inside it as not built.
 |---|---|---|
 | The network switch turning on (`lanAccess`, then a listener on `0.0.0.0`) | the player, by pressing the PC's own button or the tray's entry | every device on the network can then reach GameSlate's page (http landing page, https app); the PC's own page and the tray are the only callers |
 | The code card: the PC's network link and QR code (`link`, from `GET /api/network`) | the core (the PC's address or `.local` name, and the port) | any device that can connect already knows the address; the PC's page draws it |
-| The tray's "Connect a phone or tablet" and `gameslate connect` | the player, at the PC (the tray: a call inside the daemon; the command: the loopback route with NETWORK-03's checks) | the daemon; with a main device it turns the network on, with none it only opens the page (FIRSTRUN-04) |
+| The tray's "Connect a phone or tablet" and `gameslate connect` | the player, at the PC (the tray: a call inside the daemon; the command: the loopback route with NETWORK-03's checks) | the daemon; with a primary device it turns the network on, with none it only opens the page (FIRSTRUN-04) |
 | The card's one-time announcement: the daemon remembers that the PC just asked for the card (the tray's choice, `gameslate connect`) | the player, at the PC | only a page on this computer (`here`), once, for a minute (FIRSTRUN-04); no address asks for it |
 | The build question's words: the game's name, the plugin's name, the file lines | the game and plugin names are the plugin's manifest text (shown as text, SETTINGS-30); the file lines are the core's own words built from the declaration (FILES-06) | the player, on the PC's page or a paired device's |
 | The build question's time words | the core: fixed words, or an earlier build's own time on this PC; never a number or text from a plugin | the player, on the same screen |
@@ -128,11 +128,11 @@ Linux the launch option is the player's yes to it, and the build question then f
   says it (FIRSTRUN-01). The same words in the page's button and the tray, and never close to "Add
   a device" (pairing). Windows only, as the tray is.
 - **FIRSTRUN-04** Choosing it in the tray is the player's yes, but it never opens
-  the network before there is a main device. With a main device (PAIRING-59), the tray's choice
+  the network before there is a primary device. With a primary device (PAIRING-59), the tray's choice
   (a call inside the daemon, as Factory reset, TRAY-13) turns the network on and opens the page
-  with the code. **With no main device**, the tray turns nothing on: it opens the PC's page, which
+  with the code. **With no primary device**, the tray turns nothing on: it opens the PC's page, which
   claims (PAIRING-59), and the page's own button does the rest, so another device on the network
-  cannot load GameSlate first and become the main device. **The address alone never turns the
+  cannot load GameSlate first and become the primary device. **The address alone never turns the
   network on**: the page opened by hand, or from a link on any website, with any query or
   fragment, shows the card with its button and changes nothing. There is no address that asks for
   the card: the daemon remembers that the PC just asked for it (the tray's choice, or `gameslate
@@ -144,11 +144,11 @@ Linux the launch option is the player's yes to it, and the build question then f
   The empty page is told of the ask too, so with a device already paired the tray's choice shows the
   whole card there, not the small button. A refusal the PC met when it was asked (the tray has no
   room to say it) is shown on the page while the network is still off and nothing has been pressed on the card since. This also covers a network that is already on. The daemon refuses to turn the network on
-  while there is no main device, inside the queued change and again just before it listens, so a
+  while there is no primary device, inside the queued change and again just before it listens, so a
   Factory reset that lands between the press and the listening leaves it off. The refusal carries
   a code of its own (`no-main-device`); on the PC's own page only, a press refused with that code
   reads pairing again and claims. Another device's page never gets the right to claim back from a
-  read or a refusal (PAIRING-59, 62). Tests: no main device, choose the tray entry, the network is still off; the page at every
+  read or a refusal (PAIRING-59, 62). Tests: no primary device, choose the tray entry, the network is still off; the page at every
   address shape (`/`, `/#connect`, `/?connect=1`, a link from another origin) finds it still off;
   a page on another device is told nothing, and the PC's page is told once and not again after
   the minute. With a game showing, the card comes up over it, with a Close button, only when the
@@ -156,7 +156,7 @@ Linux the launch option is the player's yes to it, and the build question then f
 - **FIRSTRUN-05** On Linux the Linux installer writes no menu entry, so `gameslate
   connect` is the whole of this: it asks the daemon, over the loopback route with NETWORK-03's
   checks (as `gameslate pairing reset` asks today), for the same act as the tray's choice
-  (FIRSTRUN-04, including doing nothing to the network while there is no main device), and opens
+  (FIRSTRUN-04, including doing nothing to the network while there is no primary device), and opens
   the page. Another program running as the player could send that too; it can already edit the
   settings file, so it gains nothing.
 - **FIRSTRUN-06** Only the PC's own page can press the button, as with the switch
@@ -178,7 +178,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   with an **Add a device** button. The first code only opens the set-up page on the phone
   (FIRSTRUN-08: scanning connects, it does not pair), and a phone that has not been paired shows
   "Pair this device" there (PAIRING-72); the code that pairs it is the second one, from
-  Add a device. The card is drawn only on the PC's own page once GameSlate has a main device
+  Add a device. The card is drawn only on the PC's own page once GameSlate has a primary device
   (before it, the first load claims, PAIRING-59, and the card waits), so the words are true
   wherever it is shown. The button does what Settings → Share with another device → Add a device
   does: it opens that page and makes the code there (the same `POST /api/pairing/add`, nothing new
@@ -346,9 +346,9 @@ Linux the launch option is the player's yes to it, and the build question then f
   tap of "Not now" on the question before it cannot land on Continue and answer a question
   nobody read. The level rows take taps at once; only Continue waits. _(#795, 1; the lead's
   review of #791)_
-- **FIRSTRUN-102** The first device's page, between the PC's first answer ("not paired, no main
+- **FIRSTRUN-102** The first device's page, between the PC's first answer ("not paired, no primary
   device") and the answer to its own claim, is not yet told who it is: the spoiler question is not
-  drawn in that window, so a page that is about to be the main device (and so asked to build,
+  drawn in that window, so a page that is about to be the primary device (and so asked to build,
   FIRSTRUN-10) never shows the spoiler question before the build question. The claim's answer is
   what the page then shows; a claim that is refused is followed by a new read, as before
   (PAIRING-59). _(#795, 2)_

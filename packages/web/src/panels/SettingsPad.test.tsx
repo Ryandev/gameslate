@@ -209,7 +209,7 @@ describe('a sheet over Settings (STEAMENTRY-03)', () => {
 describe('every question starts on its safe answer (STEAMENTRY-04)', () => {
     it.each([
         ['a danger question (Remove, Factory reset, Delete maps, Uninstall)', 'danger', 'Cancel'],
-        ['a next-step question (Update, Install, Make main)', 'next', 'Cancel'],
+        ['a next-step question (Update, Install, Make primary)', 'next', 'Cancel'],
         ['a notice', 'notice', 'Close'],
     ] as const)(
         'STEAMENTRY-04: %s opens with the focus on %s, which answers no',

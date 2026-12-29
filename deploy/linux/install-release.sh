@@ -578,8 +578,8 @@ trap : INT
 trap 'exit 1' INT TERM HUP
 
 # --- last: the page for setting up this PC ------------------------------------------------------------
-# GameSlate's first main device is the first one to open it (PAIRING-59). `install-open` opens the
-# PC's own page when there's a screen and no main device yet, or prints the link: the install
+# GameSlate's first primary device is the first one to open it (PAIRING-59). `install-open` opens the
+# PC's own page when there's a screen and no primary device yet, or prints the link: the install
 # leaves the network switch off, so the PC is normally the first (LINUXINSTALL-26). A GameSlate that
 # stopped answering since the status above doesn't fail the whole install.
 echo

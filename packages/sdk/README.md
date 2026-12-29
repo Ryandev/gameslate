@@ -120,7 +120,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   with `sha1` gives a list of one). The permission names up to three of
   the sha1s, cut short, then how many more; its key lists them sorted, so an update that adds or drops one asks the player again and a one-sha1 build's
   key is as it was. The template's `pin-provenance.test.ts` traces every sha1 of a `sha1s` build.
-- **0.54.0** (PAIRING-111): `MakeMainAnswerSchema` and `MakeMainAnswer`, the answer of `POST /api/pairing/main` between the daemon and the web app: `{ view, before }`, `view` the PC's `PairingView` and `before` the old main device's `{ id, name }` or `null`. Plugins never see it; it is core-internal, so no plugin's `minSdk` changes.
+- **0.54.0** (PAIRING-111): `MakeMainAnswerSchema` and `MakeMainAnswer`, the answer of `POST /api/pairing/main` between the daemon and the web app: `{ view, before }`, `view` the PC's `PairingView` and `before` the old primary device's `{ id, name }` or `null`. Plugins never see it; it is core-internal, so no plugin's `minSdk` changes.
 - **0.54.0** (SETTINGS-716): `MapsBuilt` of state `none` has two optional fields, `someBuilt` (a stopped
   build left maps on the PC, so a page offers Delete) and `cancelled` (the last run was cancelled, by the
   player's no or a delete, so the PC builds nothing by itself). Both are `true` or left out, and an older

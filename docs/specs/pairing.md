@@ -5,7 +5,7 @@ PC makes its own certificate authority, GameSlate's certificate, and a server ce
 signs; each device installs and trusts GameSlate's certificate from the http landing page (an
 iPhone or iPad must; elsewhere it's offered). A device that is not paired gets the unpaired page and
 nothing else (only-paired.md). Only a **paired** device may see or change anything of the player's,
-what the PC runs or reads included: plugins, map builds and updates. The one exception is the very first device to open GameSlate on a new install or after a factory reset: it becomes the main device. Open GameSlate on the PC first and that is the PC. The **primary** is the first device to load GameSlate, from anywhere on the network
+what the PC runs or reads included: plugins, map builds and updates. The one exception is the very first device to open GameSlate on a new install or after a factory reset: it becomes the primary device. Open GameSlate on the PC first and that is the PC. The **primary** is the first device to load GameSlate, from anywhere on the network
 (decided 2026-12-22, #194, PAIRING-59): it pairs the others, and always may. Issue #17.
 
 Built: the certificate maker (PAIRING-28, 29), https on GameSlate's port and the landing page
@@ -136,8 +136,8 @@ own browser" (above) and replace the 2026-12-21 "install opens the page, paired"
    device, the primary included; GameSlate is then fresh, and the next device to load it becomes
    the primary. It must not need the primary's page (PAIRING-18, 62).
 5. **It is called "Factory reset"**, in the tray and on the page, not "Reset pairing". The tray's
-   message box says every device is removed, the main one too, and that the next device to open
-   GameSlate becomes the main device; the page's button also asks for confirmation on a tap
+   message box says every device is removed, the primary one too, and that the next device to open
+   GameSlate becomes the primary device; the page's button also asks for confirmation on a tap
    (PAIRING-18, 62; TRAY-03, 13).
 6. **Windows' Finish page and first run just open the PC's browser** (TRAY-07, INSTALLER-04, 05);
    a silent install opens nothing, so the first device to load the page becomes the primary
@@ -173,7 +173,7 @@ What bounds it, and what doesn't:
 - *What stays the PC's alone* (PAIRING-27, 63): uninstalling, remaking the certificate, turning
   the network switch on and reading a plugin's own error messages. The primary doesn't gain them,
   so a claimed primary can't uninstall GameSlate or open the PC to the network.
-- *Detection and recovery:* the Devices list marks the main device, `gameslate status` and the
+- *Detection and recovery:* the Devices list marks the primary device, `gameslate status` and the
   start-up lines say whether there is one (PAIRING-64), and the tray's and CLI's Factory reset
   removes a wrong primary at once (decision 4), after which the window is open again, to the
   stranger too, though the PC's browser opens at once so the player is the likely first claimer
@@ -945,7 +945,7 @@ PAIRING-21):
   TLS the claim obeys PAIRING-25's Origin rule and, as the app's own page, passes the Host
   allowlist; on loopback, PAIRING-10's checks. The PC takes one claim and refuses the rest, even
   two at once (the first one the daemon handles wins, the others are ordinary unpaired devices
-  and are told "GameSlate already has a main device."). The claim is written to `pairing.json`
+  and are told "GameSlate already has a primary device."). The claim is written to `pairing.json`
   in the settings folder (where the devices already are, the player's own, PAIRING-22) before the
   claimant is answered: a write that fails claims nothing and the answer says so. A claim from
   the network is a device key as a pairing's (PAIRING-26) marked primary; one from the PC's
@@ -955,25 +955,25 @@ PAIRING-21):
   a proxy header claim nothing; a primary survives a restart; the same rows hold for a claim
   from loopback and one over TLS.
 
-  The main device is never dropped by age: not after 400 days unseen,
+  The primary device is never dropped by age: not after 400 days unseen,
   and not when the PC's clock jumps ahead at a start, since dropping it would reopen the claim to
   the next POST from anyone. Only a reset of everything takes it (PAIRING-18). A test sets the
-  clock past 400 days and past a jump at start, and finds the main device, its key and the claim
+  clock past 400 days and past a jump at start, and finds the primary device, its key and the claim
   kept while the other devices are dropped. A device that claims or pairs closes its own live
   WebSocket connections (those of its address and browser that had no key, and its own), so its
   page opens them again at its new level; a test has a phone claim after its socket opened, and
-  its next socket is the main device's.
+  its next socket is the primary device's.
 
   The app's shell makes that opening claim, so a first load of any page claims, not only
   Settings (#259); a page change in the same load asks nothing more. A test opens the app on the
   Map, on a page with no game live and on Settings, and finds one claim each, and none after a
-  page change. The load's first answer decides whether it may claim: a page opened while a main
+  page change. The load's first answer decides whether it may claim: a page opened while a primary
   device exists never claims, not after a reset and a reconnect, nor when the PC's page polls and
   finds none (tests: both rows).
 - **PAIRING-60** The primary does everything a paired
   device does and manages devices from its own page: Add a device, the Devices list (marking the
-  main device), Remove, Cancel and Factory reset (PAIRING-62), wherever this spec says the PC's
-  own page has them (PAIRING-11, 13; the page's button is "Factory reset…" and takes the main device too, as every
+  primary device), Remove, Cancel and Factory reset (PAIRING-62), wherever this spec says the PC's
+  own page has them (PAIRING-11, 13; the page's button is "Factory reset…" and takes the primary device too, as every
   other way of resetting does: PAIRING-62). The daemon's level for these is **primary**: the primary
   device, or the PC itself (PAIRING-10, so the tray, `gameslate pairing`, `gameslate status` and
   the Steam shortcut's page keep working with no primary's page). The primary's key is checked as
@@ -989,12 +989,12 @@ PAIRING-21):
   `GET /api/problems/messages` and the fingerprint in `GET /api/network`'s answer. `GET
   /reset-pairing` stays the PC's (PAIRING-19). The test table of PAIRING-43 has each. Whether the
   primary should gain any of these is left to the maintainer (it is not decided here).
-- **PAIRING-64** Where it stands names the main device.
-  `gameslate status` and the start-up lines say "No main device yet: the first device to open
-  GameSlate becomes it. Open `<link>`." (the link PAIRING-52 prints) or "Main device: `<name>`"
-  (a device's name as PAIRING-13, or "this PC's own browser"); the Devices list marks the main
-  device "Main device" (PAIRING-13), and every other device's Settings says whether this device
-  is the main one. After a factory reset it says "No main device yet" until a device loads
+- **PAIRING-64** Where it stands names the primary device.
+  `gameslate status` and the start-up lines say "No primary device yet: the first device to open
+  GameSlate becomes it. Open `<link>`." (the link PAIRING-52 prints) or "Primary device: `<name>`"
+  (a device's name as PAIRING-13, or "this PC's own browser"); the Devices list marks the primary
+  device "Primary device" (PAIRING-13), and every other device's Settings says whether this device
+  is the primary one. After a factory reset it says "No primary device yet" until a device loads
   GameSlate (PAIRING-62, 65). PAIRING-20's line "This PC's own browser manages devices" becomes
   that line.
 - **PAIRING-65** (decided 2026-12-22, #194, decision 7) A factory reset started on
@@ -1009,35 +1009,35 @@ PAIRING-21):
   TV, so it says the same words in its page), and elevated it opens nothing (PAIRING-58). A
   reset that failed opens nothing. The page that loads is the app's first-boot screen: until it
   has claimed, it shows a notice under the bar, in these words (a draft for the maintainer to
-  approve): "GameSlate was reset. This device is now the main device." once it has claimed, or,
-  when another device claimed first, "GameSlate was reset. Another device is now the main
+  approve): "GameSlate was reset. This device is now the primary device." once it has claimed, or,
+  when another device claimed first, "GameSlate was reset. Another device is now the primary
   device." Tests: each PC entry
   point opens the page once after a successful reset and none after a refused or failed one;
   no display, SSH, a game running and elevation open nothing and print the link; the first-boot
-  words show for the claimer and for the one that lost. A reset started from the main device's
+  words show for the claimer and for the one that lost. A reset started from the primary device's
   own page is PAIRING-67.
   Built 2026-12-23 for the PC's own page (#194, slice B2): the daemon keeps one in-memory flag,
   set by a reset started on the PC (the loopback route the command and the Steam page post, and
-  the tray's own call) and never by the main device's page; the PC's page asks for it once, on
+  the tray's own call) and never by the primary device's page; the PC's page asks for it once, on
   opening, on a route only the PC may use (`POST /api/first-boot`, `{ reset }`: a POST, because answering clears it), and asking
   clears it, so a restart forgets it and no device is told it. It is on no pairing view. The
-  page then says who became the main device, as above, once the PC's own view says so. The CLI
+  page then says who became the primary device, as above, once the PC's own view says so. The CLI
   and the tray reuse the install's opener and its facts (`hasScreen`, `elevated`, the Os's page
   opener), the tray's from its own process; a failed opener is said in GameSlate's words
   (PAIRING-53). The Steam shortcut's page, already on the TV, says PAIRING-52's words under its
   own, with the PC's link and Share's, and after a few seconds loads GameSlate's own page (a link
   to it too), so the PC's page claims at once. The command takes the facts as the tray does (no
-  main device), so a device that claimed in the meantime is told by the page, never "This PC is
+  primary device), so a device that claimed in the meantime is told by the page, never "This PC is
   already set up." Elevated, the opening says "This reset runs with administrator rights, or
   isn't the account GameSlate's settings belong to, so nothing was opened." and then PAIRING-52's
   words (PAIRING-58's lines, said of the reset, not "This install").
 - _PAIRING-67 (not built: #251, the factory reset, builds it with PAIRING-62; split out of
-  PAIRING-65 so that criterion claims only what is built) The main device's own page's
+  PAIRING-65 so that criterion claims only what is built) The primary device's own page's
   Factory reset: A reset started from the primary's page cannot open the PC's browser; that page shows,
   once the PC has answered, "GameSlate was reset. Every device is removed, including this one.
-  The next device to open GameSlate becomes the main device." with the link (the one Share gave),
+  The next device to open GameSlate becomes the primary device." with the link (the one Share gave),
   and it doesn't claim again by itself on that load, so a reset from a phone doesn't make the same
-  phone the primary at once: it claims when reopened, like any device. Tests: a reset from the main device's page opens nothing,
+  phone the primary at once: it claims when reopened, like any device. Tests: a reset from the primary device's page opens nothing,
   shows its words with the link, and that page doesn't claim again by itself on that load._
 
 ### Adding and removing devices
@@ -1094,7 +1094,7 @@ PAIRING-21):
   opening, each time its live connection comes back, and when a link pairs it (PAIRING-40). That
   answer (`GET /api/pairing`) is never cached, and it is the only one that renews the cookie: no
   other answer carries it, a file cached for a year least of all. One that hasn't connected in
-  400 days, a browser limit, is unpaired, and the Devices list drops it, except the main device,
+  400 days, a browser limit, is unpaired, and the Devices list drops it, except the primary device,
   which never ages out (PAIRING-59). (Changed 2026-12-19,
   from the security audit's Low 2: every answer renewed it, `public, immutable` assets
   included, so a cache that keeps headers would keep the secret beside a public file.)
@@ -1168,7 +1168,7 @@ PAIRING-21):
 
   _Changed 2026-12-22, the maintainer, #194 (decisions 4 and 5): this was "Reset pairing…", which
   kept the PC's own browser the primary. It is a **factory reset**: it also removes the primary,
-  and GameSlate is then fresh, with no main device, so the next device to load it becomes the
+  and GameSlate is then fresh, with no primary device, so the next device to load it becomes the
   primary (PAIRING-59). It is named "Factory reset" everywhere (the tray, the page's button, the
   command's words, the Steam page) and is not "Reset pairing". Built 2026-12-23 with PAIRING-62._
 - **PAIRING-62** (decided 2026-12-22, #194) The factory reset lives with the PC and
@@ -1178,12 +1178,12 @@ PAIRING-21):
   (PAIRING-60). It removes every device, the primary included, every pending code, and the
   primary record itself, and closes every connection (the primary's too). The write is one: if
   it fails nothing changes, every device and the primary stay, and the player is told. After it
-  `gameslate status` says "No main device yet" (PAIRING-64) and the next device to load GameSlate
+  `gameslate status` says "No primary device yet" (PAIRING-64) and the next device to load GameSlate
   becomes the primary (PAIRING-59): a device that was removed finds itself unpaired, viewing
   only, and may claim like any other. The tray's message box and the page's confirmation say the
   same words, in the app's voice: "Factory reset GameSlate? Every device is removed, including
-  the main one. The next device to open GameSlate becomes the main device." (the maintainer's
-  suggested text, 2026-12-22), with Yes and No, No the default. The page's button asks that in a
+  the primary one. The next device to open GameSlate becomes the primary device." (the maintainer's
+  suggested text, 2026-12-22, with "primary" since PAIRING-136), with Yes and No, No the default. The page's button asks that in a
   confirmation dialog on tap, and a tap that is dismissed or not confirmed changes nothing. Tests:
   each of the four ways removes the primary and a paired device and leaves `pairing.json` fresh;
   a reset with no primary page open works; the dialog's No resets nothing; a failed write resets
@@ -1211,19 +1211,19 @@ PAIRING-21):
   - The page (`GET /reset-pairing`) is the PC's only (PAIRING-10, 43): another device, paired
     or not, gets "Only GameSlate on the PC itself can do this" over https, and over plain http
     the landing page, as every path there does (PAIRING-03); nothing of what pairing holds.
-    It says how many devices are paired (the main one among them, or that this PC's own browser is
-    the main device) and codes wait (leaving out a count of none), asks PAIRING-62's question,
-    "Factory reset GameSlate? Every device is removed, including the main one. The next device to
-    open GameSlate becomes the main device.", and starts on "Keep them", so a stray press keeps them. Left and Up go to
+    It says how many devices are paired (the primary one among them, or that this PC's own browser is
+    the primary device) and codes wait (leaving out a count of none), asks PAIRING-62's question,
+    "Factory reset GameSlate? Every device is removed, including the primary one. The next device to
+    open GameSlate becomes the primary device.", and starts on "Keep them", so a stray press keeps them. Left and Up go to
     "Keep them", Right and Down to "Remove them all", Enter presses, Escape keeps. A press in
     the first half second after the page opens, shows again or the window gains focus is
     ignored. "Remove
     them all" posts PAIRING-18's own route (`POST /api/pairing/reset`); the page then says
-    "GameSlate was reset. Every device is removed, including the main one. The next device to open
-    GameSlate becomes the main device." (or that nothing changed, when it was
+    "GameSlate was reset. Every device is removed, including the primary one. The next device to open
+    GameSlate becomes the primary device." (or that nothing changed, when it was
     kept or the PC refused; or, when the PC didn't answer, that it can't tell and to open the
     page again) and "To close this, press the Steam button and choose Exit
-    Game." With nothing paired, no main device and no code waiting it asks nothing.
+    Game." With nothing paired, no primary device and no code waiting it asks nothing.
   - Its policy allows only its own script and style (by hash) and requests to its own origin,
     and no page may frame it or keep a handle on it.
 
@@ -1260,7 +1260,7 @@ PAIRING-21):
     ends: "GameSlate's certificate: SHA-256 `<fingerprint>`, valid until `<YYYY-MM-DD>`";
   - "This PC's own browser manages devices: `<n>` paired, `<n>` pairing codes waiting." (one
     device, one code: "1 paired", "1 pairing code waiting"); _from 2026-12-22 this line is
-    PAIRING-64's, which names the main device (#194)_;
+    PAIRING-64's, which names the primary device (#194)_;
   - the notice (PAIRING-21).
 
   While they can't, the lines are NETWORK-12's. When nothing answers on this computer's port,
@@ -1360,7 +1360,7 @@ make, is not protected any more, by decision (the security consequence is under 
   session with no `DISPLAY` and no `WAYLAND_DISPLAY`, a machine whose only session is gaming
   mode, an Os that has no opener, a game running (PAIRING-54), and a silent install. It prints, and
   says that it didn't open anything: "No screen to open GameSlate on from here, so nothing was
-  opened. The first device to open GameSlate becomes its main device. On this PC, open
+  opened. The first device to open GameSlate becomes its primary device. On this PC, open
   http://localhost:<port>/ in its browser; on another device, open <the link Share gives,
   PAIRING-05>." The second link is printed only while other devices may connect (NETWORK-12's
   lines say otherwise); on the gaming PC the Steam shortcut (PAIRING-19's) is the way to the
@@ -1380,7 +1380,7 @@ make, is not protected any more, by decision (the security consequence is under 
   opened address and the install's printed lines hold no secret and go only to the PC's own browser
   and terminal. What is recorded, and where: the primary (PAIRING-59), in `pairing.json` in the
   player's settings folder (OSDIR-02), the player's own, with the devices; the install writes
-  nothing of it. `gameslate status` says whether there is a main device (PAIRING-64) and no more
+  nothing of it. `gameslate status` says whether there is a primary device (PAIRING-64) and no more
   (PAIRING-20). No network request of GameSlate's, report, plugin or log carries more than the
   device's own name and the link (PAIRING-22 holds the keys).
 - **PAIRING-58** The install never opens a page elevated. Run as root
@@ -1389,20 +1389,20 @@ make, is not protected any more, by decision (the security consequence is under 
   run as root and the page's load would land on the wrong account), it opens nothing, claims
   nothing and prints PAIRING-52's lines. A test has uid 0 and an owner mismatch, each opening
   nothing.
-- **PAIRING-66** A GameSlate paired before the main device existed is factory-reset once (the
+- **PAIRING-66** A GameSlate paired before the primary device existed is factory-reset once (the
   maintainer, 2026-12-22, #194: "I dont care we are the only users. I'm happy you force a
-  factory-reset"). On a daemon start that finds paired devices and no main device, before anything
+  factory-reset"). On a daemon start that finds paired devices and no primary device, before anything
   listens, every device and pending code is removed and `pairing.json` is written; GameSlate then
-  has no main device and the next device to load it claims (PAIRING-59), with no restriction. It
+  has no primary device and the next device to load it claims (PAIRING-59), with no restriction. It
   prints one plain line, with no device name, to the console and the journal: "GameSlate has a
-  main device now, so every device paired before was removed once: the first device to open
-  GameSlate becomes the main device." It runs once: `pairing.json` carries a `migrated` mark, written with the reset and in
-  every file written since, and the reset runs only when a file with devices and no main device
-  lacks it. So it never runs on a fresh install, never when a main device exists, and not again
-  when devices are added with no main device yet (from the PC) or are left without one. A file that can't be written
+  primary device now, so every device paired before was removed once: the first device to open
+  GameSlate becomes the primary device." It runs once: `pairing.json` carries a `migrated` mark, written with the reset and in
+  every file written since, and the reset runs only when a file with devices and no primary device
+  lacks it. So it never runs on a fresh install, never when a primary device exists, and not again
+  when devices are added with no primary device yet (from the PC) or are left without one. A file that can't be written
   stops the start: nothing is served half-migrated. Tests: an old file with devices comes out
-  empty with no main device and says the line once; a fresh folder and one with a main device are
-  untouched and silent; a second start does nothing more; devices paired from the PC before any claim, and devices left with no main device in a file marked done, survive a restart; a failed write aborts the start.
+  empty with no primary device and says the line once; a fresh folder and one with a primary device are
+  untouched and silent; a second start does nothing more; devices paired from the PC before any claim, and devices left with no primary device in a file marked done, survive a restart; a failed write aborts the start.
 - **PAIRING-61** Nothing but a device's own load makes the primary: not the
   install, the daemon's start, an update, the tray's Open, `gameslate open`, `gameslate pairing`
   or `gameslate status`. A PC with no primary is "fresh", the same state as after a Factory
@@ -1428,9 +1428,9 @@ claimer (PAIRING-65).
 
 **Decided (the maintainer, 2026-12-29), from two pictures:** the Share page with nothing but its
 switch, Add a device and the devices ("I dont want the help dumped here, do we have a help page"),
-Add a device as a page of its own with one QR code ("much better"), "Primary device" for "Main
-device", and a name the player types ("can we get 'Joshuas iPhone' here?": a browser tells no page
-the phone's name, so the player types it). The page itself is `settings.md`, SETTINGS-843 to 848.
+Add a device as a page of its own with one QR code ("much better"), the words "Primary device" for
+what was only "main", and a name the player types ("can we get 'Joshuas iPhone' here?": a browser
+tells no page the phone's name). The page itself is `settings.md`, SETTINGS-843 to 848.
 
 ### What a typed name sends, and to whom (`security-design.md`)
 
@@ -1442,11 +1442,11 @@ the phone's name, so the player types it). The page itself is `settings.md`, SET
 | The QR code of Add a device: `http://<the PC's address>:<port>/` | the core | whoever reads the screen. It holds no code: plain http could be read or rewritten on the way (PAIRING-12, 101) |
 | The eight digits | the core | whoever reads the screen, typed over https (PAIRING-75, 76) |
 
-- _PAIRING-136 (not built: this change's step 2) The device that adds and removes others is called the
-  **primary device** in every place at once: the app, the PC's answers, the terminal, the banners,
-  the tray's log, the unpaired page, the README and these specs. None says "main device". The
-  command `gameslate pairing main` keeps its name, as somebody may have it written down. Proved
-  by: a scan of the tracked and new files for the old words._
+- **PAIRING-136** The device that adds and removes others is called the **primary device** in every
+  place at once: the app, the PC's answers, the terminal, the banners, the tray's log, the unpaired
+  page, the README and these specs. None uses its old name, "main" and then "device". The command
+  `gameslate pairing main` keeps its name, as somebody may have it written down. Proved by: a scan
+  of the tracked and new files for the old words (`tests/primary-device-words.test.ts`).
 - _PAIRING-137 (not built: step 3) `POST /api/pairing/rename` gives a device a name. The PC and the
   primary device name any paired device, by its id. Any other paired device names itself only: the
   PC takes which one from the device's session, and a request of its that carries an id, its own

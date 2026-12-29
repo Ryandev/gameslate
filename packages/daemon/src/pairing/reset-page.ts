@@ -21,7 +21,7 @@ export const RESET_WORDS = {
     keep: 'Keep them',
     remove: 'Remove them all',
     nothing:
-        'No device is paired, there is no main device and no pairing code is waiting: there is nothing to reset.',
+        'No device is paired, there is no primary device and no pairing code is waiting: there is nothing to reset.',
     kept: 'Nothing changed.',
     removed: FACTORY_RESET_DONE,
     failed: `${PRODUCT_NAME} couldn't be reset. Nothing changed. Try again, or run \`gameslate pairing reset\` over SSH.`,
@@ -165,8 +165,8 @@ const escapeHtml = (text: string) =>
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** What GameSlate holds: paired devices (the main one among them), codes waiting, and whether
- * the PC's own browser is the main device (which no device's record shows). */
+/** What GameSlate holds: paired devices (the primary one among them), codes waiting, and whether
+ * the PC's own browser is the primary device (which no device's record shows). */
 export interface Held {
     devices: number;
     pending: number;
@@ -176,7 +176,7 @@ export interface Held {
 /** What pairing holds, leaving out a part that is none. */
 function heldSentence(devices: number, pending: number, pcIsMain: boolean): string {
     const parts = [
-        ...(pcIsMain ? ["This PC's own browser is the main device"] : []),
+        ...(pcIsMain ? ["This PC's own browser is the primary device"] : []),
         ...(devices > 0 ? [`${plural(devices, 'device is', 'devices are')} paired`] : []),
         ...(pending > 0
             ? [`${plural(pending, 'pairing code is', 'pairing codes are')} waiting`]

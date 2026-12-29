@@ -166,7 +166,7 @@ export class TrayCommands {
             return 'reset-failed';
         }
         this.actions.log(
-            '[tray] Factory reset: every device, the main one too, and every pending code is removed',
+            '[tray] Factory reset: every device, the primary one too, and every pending code is removed',
         );
         return 'done';
     }

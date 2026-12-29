@@ -1,14 +1,14 @@
-/* Make main on the PC's own Devices list (docs/specs/only-paired.md, PAIRING-79): the question,
- * then, when the main device was another paired device, an offer to Remove it, since a lost device
- * is the reason for moving the main one. */
+/* Make primary on the PC's own Devices list (docs/specs/only-paired.md, PAIRING-79): the question,
+ * then, when the primary device was another paired device, an offer to Remove it, since a lost device
+ * is the reason for moving the primary one. */
 import { useEffect, useState } from 'react';
 import type { PairedDeviceView } from '@gameslate/sdk';
 import type { PairingApi } from '../hooks/usePairing.js';
 import { listedDevice } from './device-names.js';
 import { SettingsPopup } from './SettingsPopup.js';
 
-/* how long the offer's Remove stays disabled after it appears: a double-click on Make main must
- * not go on to unpair the old main device */
+/* how long the offer's Remove stays disabled after it appears: a double-click on Make primary must
+ * not go on to unpair the old primary device */
 export const OFFER_ARMS_MS = 1000;
 
 /** When the PC last heard from a device, always as a date: an iPad's Safari and its Home Screen
@@ -16,39 +16,39 @@ export const OFFER_ARMS_MS = 1000;
 export const seenWhen = (d: PairedDeviceView): string =>
     new Date(d.lastSeen).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-/** What Remove does to a device: the Make main offer's and the Devices list's popups say it alike. */
+/** What Remove does to a device: the Make primary offer's and the Devices list's popups say it alike. */
 export const removeGoes = (d: PairedDeviceView): string =>
     `${d.name} (last seen ${seenWhen(d)}) is unpaired and must be paired again to come back.`;
 
-/** What is on screen: nothing, the question about a device, or the offer to Remove the old main
+/** What is on screen: nothing, the question about a device, or the offer to Remove the old primary
  * device. */
 export type MakeMainFlow =
     { kind: 'idle' } | { kind: 'asking'; id: string } | { kind: 'offer'; old: OldMain };
 
-/** The device the PC says was the main device at the move (PAIRING-111). */
+/** The device the PC says was the primary device at the move (PAIRING-111). */
 export type OldMain = { id: string; name: string };
 
 export const IDLE: MakeMainFlow = { kind: 'idle' };
 
-/* what goes and what stays when a device becomes the main device */
+/* what goes and what stays when a device becomes the primary device */
 function consequences(old: PairedDeviceView | undefined, pcIsMain: boolean) {
     if (old !== undefined)
         return {
-            goes: `${old.name} is no longer the main device.`,
+            goes: `${old.name} is no longer the primary device.`,
             stays: `${old.name} stays paired.`,
         };
     if (pcIsMain)
         return {
-            goes: "The PC's own browser stops being the main device.",
+            goes: "The PC's own browser stops being the primary device.",
             stays: 'Every paired device stays paired.',
         };
     return {
-        goes: 'Nothing: GameSlate has no main device yet, so this one becomes it.',
+        goes: 'Nothing: GameSlate has no primary device yet, so this one becomes it.',
         stays: 'Every paired device stays paired.',
     };
 }
 
-/* The question has its own state and is gone when closed, so a second Make main starts clean. A
+/* The question has its own state and is gone when closed, so a second Make primary starts clean. A
  * refusal is said here in the open box (SETTINGS-432), not in the page's error, which the next
  * read clears. */
 function Question(props: {
@@ -75,9 +75,9 @@ function Question(props: {
     };
     return (
         <SettingsPopup
-            title={`Make ${device.name} the main device?`}
+            title={`Make ${device.name} the primary device?`}
             {...consequences(old, props.pcIsMain)}
-            confirm="Make main"
+            confirm="Make primary"
             kind="next"
             busy={busy}
             /* a move under way can't be called off: its answer is still to come */
@@ -104,7 +104,7 @@ function Question(props: {
  * list no longer holds the device */
 function Offer(props: {
     old: OldMain;
-    /* the page's list: the old main device's name and last seen are read from it when it holds it */
+    /* the page's list: the old primary device's name and last seen are read from it when it holds it */
     devices: readonly PairedDeviceView[];
     api: Pick<PairingApi, 'remove'>;
     onDone: () => void;
@@ -118,7 +118,7 @@ function Offer(props: {
     }, []);
     return (
         <SettingsPopup
-            title="Remove the old main device?"
+            title="Remove the old primary device?"
             goes={
                 listed === undefined
                     ? `${old.name} is unpaired and must be paired again to come back.`

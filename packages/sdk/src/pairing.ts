@@ -15,7 +15,7 @@ const PairedDeviceSchema = z
         lastSeen: z.number(),
         /** whether it has a connection open now */
         connected: z.boolean(),
-        /** whether it is the main device, the primary (PAIRING-59, 64) */
+        /** whether it is the primary device, the primary (PAIRING-59, 64) */
         main: z.boolean(),
     })
     .strict();
@@ -30,13 +30,13 @@ const PendingCodeSchema = z
     })
     .strict();
 
-/** Whether GameSlate has a main device, as the PC says it to the one that manages devices:
+/** Whether GameSlate has a primary device, as the PC says it to the one that manages devices:
  * none yet, the PC's own page, or a device (PAIRING-59, 64). */
 export const MainDeviceSchema = z.enum(['none', 'pc', 'device']);
 export type MainDevice = z.infer<typeof MainDeviceSchema>;
 
-/** GET /api/pairing: who is asking, and, for the PC's own page and the main device, its devices
- * and pending codes (never the codes). The others learn only whether GameSlate has a main
+/** GET /api/pairing: who is asking, and, for the PC's own page and the primary device, its devices
+ * and pending codes (never the codes). The others learn only whether GameSlate has a primary
  * device: a page that finds it has none claims it (PAIRING-59). */
 export const PairingViewSchema = z.discriminatedUnion('asker', [
     z
@@ -61,7 +61,7 @@ export const PairingViewSchema = z.discriminatedUnion('asker', [
 export type PairingView = z.infer<typeof PairingViewSchema>;
 
 /** POST /api/pairing/main's answer (PAIRING-79, 111): the PC's view after the move, and who the
- * main device was at the move as the PC saw it: its id and the name the list shows, or null when
+ * primary device was at the move as the PC saw it: its id and the name the list shows, or null when
  * there was none or it was the PC's own browser. Nothing else of the old device goes out. */
 export const MakeMainAnswerSchema = z
     .object({
