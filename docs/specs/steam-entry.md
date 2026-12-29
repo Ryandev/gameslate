@@ -161,6 +161,17 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   and one redrawn) and check (the network switch, its answer from the PC). _(the maintainer, #1088,
   2026-12-29)_
 
+- **STEAMENTRY-21** The QR pop-up ("Show QR code" in Share with another device) is centred on the
+  screen and sized for it at 1280 x 800 and at 1920 x 1080: the dim overlay covers all of the screen
+  (it covered only the left 560 px, the width of Settings' column), the pop-up is centred, the code is
+  large enough to scan from a sofa (sized by the height as well as the width, over 280 px at
+  1280 x 800 and over 380 px at 1920 x 1080), and every part of it (title, close button, code, link,
+  notice, Copy link) is wholly on the screen with no scroll. The maintainer's words: "the show qr code
+  on the tv, shows a popup with dim overlay, however its designed for phone only (shows left side
+  of screen only)". Held by `packages/web/src/panels/ShareSheetTv.test.tsx` (the rules) and
+  `tools/ui-check-steam-qr.mjs` (both sizes, both engines, by keys alone; its judge is tested in
+  `tests/ui-check-steam-qr.test.ts`). _(the maintainer, #1088, 2026-12-29)_
+
 ## The sizes
 
 - _STEAMENTRY-05 (not built: #1025, step 2) Settings suits **1280 x 800** (a Steam Deck, by
