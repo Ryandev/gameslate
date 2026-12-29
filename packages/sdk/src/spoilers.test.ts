@@ -181,7 +181,7 @@ describe('spoilerView: what a level draws of one thing', () => {
     });
 });
 
-describe('namesMatcher (SPOILERS-07, BROWSER-10)', () => {
+describe('namesMatcher (SPOILERS-07, BROWSER-11)', () => {
     const names = namesMatcher(['Bow', 'Fire Temple', 'Bottle (Milk)', 'Up']);
     it.each([
         ['a whole word', 'Get the Fairy Bow', true],

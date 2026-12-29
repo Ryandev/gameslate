@@ -5,7 +5,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /*
- * BROWSER-09 (#1091): no file the browser reads holds a regular expression lookbehind, `(?<=` or
+ * BROWSER-10 (#1091): no file the browser reads holds a regular expression lookbehind, `(?<=` or
  * `(?<!`. Safari reads lookbehind only from 16.4, and a literal it can't read is a syntax error
  * for the whole file (a blank page), while the browser check lets in Safari 15.4 and up. No
  * polyfill adds syntax, and the build target can't lower it. A `new RegExp` string holding one
@@ -49,7 +49,7 @@ const outsideGit = Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
 );
 
-describe('BROWSER-09: no lookbehind in what the browser reads', () => {
+describe('BROWSER-10: no lookbehind in what the browser reads', () => {
     it('finds a lookbehind in a new file, in a string too, and spares tests, the host and lookahead', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-lookbehind-'));
         try {

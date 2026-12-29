@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { splitOnNames } from './key-names.js';
 
-describe('splitOnNames (BROWSER-10)', () => {
+describe('splitOnNames (BROWSER-11)', () => {
     it.each([
         ['no names', 'Beat your shadow', [], [['Beat your shadow', false]]],
         [

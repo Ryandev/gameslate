@@ -412,7 +412,7 @@ describe('spot card text from the map data', () => {
         ['doubled marks', 'Really?! Yes.. Go on.', 2, 'Really?! Yes..'],
         ['a full stop with no space after it', 'See v1.2.3 now. Go.', 1, 'See v1.2.3 now.'],
         ['surrounding space', '  Go west. Then north.  ', 1, 'Go west.'],
-    ])('BROWSER-10: cuts after whole sentences, with %s', (_, context, cardSentences, card) => {
+    ])('BROWSER-11: cuts after whole sentences, with %s', (_, context, cardSentences, card) => {
         const categories = [{ id: 'c', label: 'C', shownByDefault: true, cardSentences }];
         const lm = pin('p', { category: 'c', context });
         expect(buildSpotHint(ctx({ pinCategories: categories }), lm).tier1).toBe(card);

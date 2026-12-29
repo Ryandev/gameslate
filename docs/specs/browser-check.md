@@ -35,13 +35,13 @@ showed an empty page with no reason.
   test is the same text as the check's (a test fails when they drift).
 - **BROWSER-08** The website says: "Chrome, Edge or Safari, in a version from the last two
   years. Firefox may work, but we haven't tested it."
-- **BROWSER-09** (#1091) No file the browser reads holds a regular expression lookbehind (`(?<=` or
+- **BROWSER-10** (#1091) No file the browser reads holds a regular expression lookbehind (`(?<=` or
   `(?<!`), in a literal or in a `new RegExp` string: the web app and the sdk files it imports.
   Safari reads lookbehind only from 16.4 and a literal it can't read blanks the whole page, yet the
   check lets Safari 15.4 in; no polyfill adds syntax and the build target (ES2022) can't lower it.
   `tests/no-lookbehind.test.ts` scans the tracked and new files, and its own temporary repo shows
   it finds one.
-- **BROWSER-10** (#1091) The three that had one, the Map card's cut after whole sentences, the sdk's
+- **BROWSER-11** (#1091) The three that had one, the Map card's cut after whole sentences, the sdk's
   `namesMatcher` and the key names' `splitOnNames`, split and match as they did: a name at the
   start, at the end, after punctuation, never inside a word (a letter or digit, accented too, on
   either side).

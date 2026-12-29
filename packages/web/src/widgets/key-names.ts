@@ -15,7 +15,7 @@ export function splitOnNames(text: string, names: readonly string[]): TextRun[] 
         (a, b) => b.length - a.length,
     );
     if (wanted.length === 0) return [{ text, isName: false }];
-    /* the letter or digit before a name is checked by hand: no lookbehind (BROWSER-09) */
+    /* the letter or digit before a name is checked by hand: no lookbehind (BROWSER-10) */
     const pattern = new RegExp(`(${wanted.map(escape).join('|')})(?![\\p{L}\\p{N}])`, 'gu');
     const runs: TextRun[] = [];
     let at = 0;
