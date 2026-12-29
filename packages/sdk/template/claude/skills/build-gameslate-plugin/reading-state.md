@@ -17,6 +17,10 @@ Read before you write the decoder: phases, menus, stale values, saves and what t
   their places, never what they held), then any new ones. An unreadable page drops the sample, and a walk
   has a bound and ends on a loop. A test holds the number of calls for a made-up level at the size the game
   allows (gameslate-idtech1 `src/pages.ts`, DOOM-41, 2026-12-29).
+- **Few calls can still be a slow poll: take only the bytes you need out of a big read.** Sonic Unleashed made
+  27 calls a poll and took 84 ms: it read its flags in a few long stretches, then took out all 34,441 bytes one
+  by one to use 547. Now it takes the 547, in 3 ms. A test counts the bytes taken, not the time
+  (gameslate-xbox360, SU-45, 2026-12-29).
 - **"None yet" needs its own evidence.** A counter the save doesn't hold reads "unknown", so show
   a zero only on a flag that says the save has loaded. A counter whose label names an item the
   player doesn't hold is masked at the lower spoiler levels: name the ammo, not the gun. Before
