@@ -451,6 +451,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         const exitCode = daemon.uninstall.stoppingWith(code);
         await tray?.stop();
         stopTimers();
+        install.routes.stop();
         for (const r of own) r.stop();
         for (const t of updateTimers) clearTimeout(t);
         direct.close();
@@ -464,6 +465,5 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         shutdown,
         log: line => console.log(line),
     });
-    process.on('SIGINT', () => void shutdown());
-    process.on('SIGTERM', () => void shutdown());
+    for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => void shutdown());
 }

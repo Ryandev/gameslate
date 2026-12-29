@@ -91,6 +91,11 @@ export class InstallRoutes {
         void this.firstStart?.start();
     }
 
+    /** The daemon is stopping: no timer is left and no further plugin is tried. */
+    stop(): void {
+        this.firstStart?.stop();
+    }
+
     /** Re-reads the manifest URLs unless that was done within the last minute. */
     private async checkSoon(): Promise<unknown> {
         if (this.now() - this.lastCheckAt >= CHECK_THROTTLE_MS) {

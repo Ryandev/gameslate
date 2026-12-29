@@ -1,6 +1,7 @@
 import createDebug from 'debug';
 import { guard, guardNotNull, type PluginManifest } from '@gameslate/sdk';
 import { downloadKnownZip, NetworkFailure, type FetchFn } from './fetch-plugin.js';
+import { RejectedVersion } from './install-rejected.js';
 import type { InstallState } from './install-state.js';
 import { addedByPin, knownEntry, type KnownEntry } from './known-plugins.js';
 import { withChoice, withoutWanted, withReason } from './wanted-choice.js';
@@ -22,6 +23,7 @@ export type WantedOutcome =
     | { kind: 'network'; reason: string }
     | { kind: 'failed'; reason: string };
 
+export const NOT_INSTALLED = 'it could not be installed';
 export const WAITS_FOR_YES = 'it asks for more than you were shown';
 
 export interface WantedHost {
@@ -64,15 +66,30 @@ export async function tryWanted(host: WantedHost, id: string): Promise<WantedOut
         host.write(withReason(host.state(), id, WAITS_FOR_YES));
         return { kind: 'waits', reason: WAITS_FOR_YES };
     }
+    let zip: Buffer;
     try {
-        await host.install(await downloadKnownZip(host.fetch, pin), pin);
-        return { kind: 'installed' };
+        zip = await downloadKnownZip(host.fetch, pin);
     } catch (e) {
         /* Reported: kept at the plugin's wanted entry for Settings → Plugins to say, and returned
-         * to the loop; the start goes on (PLUGINS-64) */
-        log('first start: %s not installed: %s', id, errorText(e));
-        const reason = errorText(e);
-        host.write(withReason(host.state(), id, reason));
-        return { kind: e instanceof NetworkFailure ? 'network' : 'failed', reason };
+         * to the loop; the start goes on (PLUGINS-64). The download's words are the core's own,
+         * built from the pin's URL and the status. */
+        return stays(host, id, e, true);
     }
+    try {
+        await host.install(zip, pin);
+        return { kind: 'installed' };
+    } catch (e) {
+        /* Reported: as above; only the core's own errors keep their words, for what installing
+         * threw may carry a plugin's own text (PLUGINS-64) */
+        return stays(host, id, e, e instanceof RejectedVersion || e instanceof NetworkFailure);
+    }
+}
+
+/** Records why `id` stays wanted and says what came of the try: the error's words when they are
+ * the core's own, else a fixed sentence (the detail goes to the debug log only). */
+function stays(host: WantedHost, id: string, e: unknown, ownWords: boolean): WantedOutcome {
+    log('first start: %s not installed: %s', id, errorText(e));
+    const reason = ownWords ? errorText(e) : NOT_INSTALLED;
+    host.write(withReason(host.state(), id, reason));
+    return { kind: e instanceof NetworkFailure ? 'network' : 'failed', reason };
 }

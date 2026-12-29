@@ -32,6 +32,7 @@ import { previewOf } from './preview.js';
 import { checkedEntry } from './update-check.js';
 import { recordYes } from './record-yes.js';
 import { withoutWanted } from './wanted-choice.js';
+import { wantedHostFor } from './wanted-host.js';
 import { adoptChoice, tryWanted, type WantedHost, type WantedOutcome } from './wanted-install.js';
 
 /*
@@ -218,21 +219,15 @@ export class PluginInstaller {
     }
 
     private wantedHost(): WantedHost {
-        return {
+        return wantedHostFor({
             state: () => this.state,
             write: state => this.write(state),
             index: this.index,
-            fetch: this.opts.fetch,
-            isHere: id =>
-                this.find(id) !== undefined || this.opts.loaded().some(p => p.manifest.id === id),
-            install: (zip, pin) =>
-                this.activate(
-                    zip,
-                    pin.manifest,
-                    { url: pin.url, kind: 'index', autoUpdate: false },
-                    'first-start',
-                ),
-        };
+            opts: this.opts,
+            hasRecorded: id => this.find(id) !== undefined,
+            activate: (zip, manifest, source) =>
+                this.activate(zip, manifest, source, 'first-start'),
+        });
     }
 
     /** Installs the pending update the player saw (its zip's sha256): refused if another
@@ -251,6 +246,11 @@ export class PluginInstaller {
      * player let it read (FILES-22): first, so a record that can't be written changes nothing. */
     remove(id: string): Promise<void> {
         return this.serial(async () => {
+            if (this.find(id) === undefined && Object.hasOwn(this.state.wanted, id)) {
+                /* chosen but never installed: nothing to delete, it only stops being wanted */
+                this.write(withoutWanted(this.state, id));
+                return;
+            }
             this.entry(id);
             this.opts.fileGrants.forget(id);
             removeFolders(this.opts.root, id);

@@ -204,7 +204,10 @@ describe('PLUGINS-66: Try again', () => {
         const { make } = firstStartRig([pinFor('alpha')]);
         const loop = new FirstStartInstall(make(), wantedFile(), new ManualClock());
         await loop.start();
-        await expect(loop.tryAgain('alpha')).rejects.toThrow(/isn't waiting to be installed/);
+        expect(await loop.tryAgain('alpha')).toMatchObject({
+            kind: 'not-wanted',
+            reason: expect.stringMatching(/isn't waiting to be installed/),
+        });
     });
 });
 

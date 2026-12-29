@@ -10,6 +10,9 @@ import { PluginIdSchema } from '@gameslate/sdk';
 
 export const WANTED_FILE = 'plugins-wanted.json';
 
+/* a real choice is a few hundred bytes; the file is read in full at the start */
+const MAX_FILE_BYTES = 16 * 1024;
+
 export const InstallIdSchema = z.string().regex(/^[A-Za-z0-9._-]{1,64}$/, 'is not a plain id');
 
 /** The choice as the file holds it and `installed.json` keeps it (`chosen`, PLUGINS-26). */
@@ -30,6 +33,11 @@ const codeOf = (e: unknown): string => (e instanceof Error && 'code' in e ? Stri
 export function readWantedFile(file: string, maxIds: number): WantedRead {
     let text: string;
     try {
+        const found = fs.statSync(file);
+        if (!found.isFile()) return { kind: 'unreadable', reason: "it isn't a file" };
+        if (found.size > MAX_FILE_BYTES) {
+            return { kind: 'unreadable', reason: 'the file is larger than 16 KB' };
+        }
         text = fs.readFileSync(file, 'utf8');
     } catch (e) {
         if (codeOf(e) === 'ENOENT') {
