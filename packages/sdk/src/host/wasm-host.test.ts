@@ -93,13 +93,53 @@ describe('the import allow-list', () => {
         expect(wasmModuleProblem(addModule(), new Set(), 1 << 30)).toBeNull();
     });
 
-    /* released plugins (the Zeldas') ask for the capabilities by this name, whatever the app is
-     * called now: tools/rename-to-mabel.mjs leaves it, and it goes once they are built again */
-    it('loads a module that imports from `gameslate`, as the released ones do', () => {
-        const { run } = guest(`return __gsWasm.call('released.wasm', 'f');`, [
-            mod('released.wasm', importingModule('gameslate', 'input_read')),
-        ]);
-        expect(run()).toBe(1);
+    /* released plugins (the Zeldas') ask by the old name, whatever the app is called now:
+     * tools/rename-to-mabel.mjs leaves it, and it goes once they are built again */
+    it.each(['gameslate', 'mabel'])(
+        'BRAND-09: a module that imports its reads from %s reads an input',
+        host => {
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-wasm-name-'));
+            const file = path.join(dir, 'in.bin');
+            fs.writeFileSync(file, Uint8Array.of(10, 20, 30, 40));
+            const inputs = new InputSet([file]);
+            const { run } = guest(
+                `__gsWasm.call('p.wasm', 'load', 1, 1, 3, 8);
+                 return Array.from(new Uint8Array(__gsWasm.read('p.wasm', 8, 3)));`,
+                [mod('p.wasm', paletteModule({ min: 1 }, [host]))],
+                { inputs },
+            );
+            expect(run()).toEqual([20, 30, 40]);
+            inputs.close();
+        },
+    );
+
+    it.each(['Mabel', 'mabelguide', 'mabel ', 'mabel.', '', '__proto__', 'constructor', '0'])(
+        'BRAND-09: refuses the same read from any other name: "%s"',
+        host => {
+            const bytes = paletteModule({ min: 1 }, [host]);
+            expect(wasmModuleProblem(bytes, ASSET_ALLOWED, 1 << 30)).toBe(
+                `it imports ${host}.input_read (function); a module may import only env.memory, input_read`,
+            );
+            const { run } = guest(`return __gsWasm.memoryBytes('p.wasm');`, [mod('p.wasm', bytes)]);
+            expect(run).toThrow(/p\.wasm: it imports /);
+        },
+    );
+
+    it('BRAND-09: refuses a module that imports from both names', () => {
+        const bytes = paletteModule({ min: 1 }, ['mabel', 'gameslate']);
+        expect(wasmModuleProblem(bytes, ASSET_ALLOWED, 1 << 30)).toMatch(/imports from two names/);
+    });
+
+    it('BRAND-09: the new name offers no more than the old one', () => {
+        for (const bytes of [
+            importingModule('mabel', 'spawn'),
+            importingModule('mabel', 'input_read', 'global'),
+        ])
+            expect(wasmModuleProblem(bytes, ASSET_ALLOWED, 1 << 30)).toMatch(/may import only/);
+        /* live code's modules import nothing, by either name */
+        expect(wasmModuleProblem(paletteModule({ min: 1 }, ['mabel']), new Set(), 1 << 30)).toMatch(
+            /imports mabel\.input_read/,
+        );
     });
 
     it.each([

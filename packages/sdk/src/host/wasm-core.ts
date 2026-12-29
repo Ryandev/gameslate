@@ -6,8 +6,9 @@
  *
  * What keeps them as boxed in as the QuickJS code:
  * - Imports: a module may import only `env.memory` and the sandbox's capabilities as functions
- *   from `gameslate` (the allow-list). No WASI, no other function, table or global: checked with
- *   `WebAssembly.Module.imports` when the plugin loads and again when the module is instantiated.
+ *   from one of WASM_HOST_MODULES (the allow-list). No WASI, no other function, table or global:
+ *   checked with `WebAssembly.Module.imports` when the plugin loads and again when the module is
+ *   instantiated.
  * - Memory: the core owns it. A module that defines its own memory is refused (its maximum
  *   couldn't be enforced); the one it imports is created with the sandbox's maximum, so a
  *   `memory.grow` past it returns -1.
@@ -25,8 +26,10 @@ export const WASM_PAGE_BYTES = 64 * 1024;
  * --import-memory */
 const MEMORY_MODULE = 'env';
 const MEMORY_NAME = 'memory';
-/** the module the sandbox's capabilities are imported from */
-export const WASM_HOST_MODULE = 'gameslate';
+/** The names a module may import the sandbox's capabilities from, the same functions behind each:
+ * the project's old name, which released plugins ask for, and its new one. The old one goes once
+ * no released plugin imports from it. */
+export const WASM_HOST_MODULES: readonly string[] = ['gameslate', 'mabel'];
 /** the largest module a plugin may bundle */
 export const WASM_MAX_MODULE_BYTES = 8 * 1024 * 1024;
 
@@ -35,8 +38,8 @@ export interface WasmFile {
     bytes: Uint8Array<ArrayBuffer>;
 }
 
-/** A sandbox's capabilities as functions a module imports from `gameslate`, given a view of
- * the module's memory as it is now (memory.grow replaces the buffer). */
+/** A sandbox's capabilities as functions a module imports from one of WASM_HOST_MODULES, given a
+ * view of the module's memory as it is now (memory.grow replaces the buffer). */
 export type WasmHostFunctions = (
     memory: () => Uint8Array,
 ) => Record<string, WebAssembly.ImportValue>;
@@ -50,7 +53,7 @@ export interface WasmSetup {
     maxReadBytes: number;
 }
 
-/** The function names a sandbox's modules may import from `gameslate`. */
+/** The function names a sandbox's modules may import from WASM_HOST_MODULES. */
 export const wasmImportNames = (functions: WasmHostFunctions): ReadonlySet<string> =>
     new Set(Object.keys(functions(() => new Uint8Array(0))));
 
@@ -128,7 +131,7 @@ function memoryLayout(bytes: Uint8Array): { defines: boolean; imported: Imported
 
 /**
  * Why `bytes` can't run in a sandbox whose capabilities are `allowed` (function names imported
- * from `gameslate`) and whose modules get at most `maxMemoryBytes`, or null.
+ * from one of WASM_HOST_MODULES) and whose modules get at most `maxMemoryBytes`, or null.
  */
 export function wasmModuleProblem(
     bytes: Uint8Array<ArrayBuffer>,
@@ -137,6 +140,31 @@ export function wasmModuleProblem(
 ): string | null {
     const checked = checkedModule(bytes, allowed, maxMemoryBytes);
     return typeof checked === 'string' ? checked : null;
+}
+
+/* Why a module's imports are outside the allow-list, or null. */
+function importProblem(compiled: WebAssembly.Module, allowed: ReadonlySet<string>): string | null {
+    const seen = new Set<string>();
+    const hosts = new Set<string>();
+    for (const imp of WebAssembly.Module.imports(compiled)) {
+        const name = `${imp.module}.${imp.name}`;
+        const isMemory =
+            imp.module === MEMORY_MODULE && imp.name === MEMORY_NAME && imp.kind === 'memory';
+        const isCapability =
+            WASM_HOST_MODULES.includes(imp.module) &&
+            allowed.has(imp.name) &&
+            imp.kind === 'function';
+        if (!isMemory && !isCapability) {
+            const list = [`${MEMORY_MODULE}.${MEMORY_NAME}`, ...allowed].join(', ');
+            return `it imports ${name} (${imp.kind}); a module may import only ${list}`;
+        }
+        if (seen.has(name)) return `it imports ${name} twice`;
+        seen.add(name);
+        if (isCapability) hosts.add(imp.module);
+    }
+    /* the same read under both names is the same import twice */
+    if (hosts.size > 1) return `it imports from two names (${[...hosts].join(', ')}): use one`;
+    return null;
 }
 
 /* The compiled module, or why it can't run (see wasmModuleProblem). */
@@ -149,20 +177,8 @@ function checkedModule(
         return `it is over ${WASM_MAX_MODULE_BYTES} bytes`;
     if (!WebAssembly.validate(bytes)) return 'it is not a valid WebAssembly module';
     const compiled = new WebAssembly.Module(bytes);
-    const seen = new Set<string>();
-    for (const imp of WebAssembly.Module.imports(compiled)) {
-        const name = `${imp.module}.${imp.name}`;
-        const isMemory =
-            imp.module === MEMORY_MODULE && imp.name === MEMORY_NAME && imp.kind === 'memory';
-        const isCapability =
-            imp.module === WASM_HOST_MODULE && allowed.has(imp.name) && imp.kind === 'function';
-        if (!isMemory && !isCapability) {
-            const list = [`${MEMORY_MODULE}.${MEMORY_NAME}`, ...allowed].join(', ');
-            return `it imports ${name} (${imp.kind}); a module may import only ${list}`;
-        }
-        if (seen.has(name)) return `it imports ${name} twice`;
-        seen.add(name);
-    }
+    const refused = importProblem(compiled, allowed);
+    if (refused !== null) return refused;
     const layout = memoryLayout(bytes);
     if (layout.defines)
         return 'it defines its own memory: import env.memory instead (link with --import-memory)';
@@ -295,9 +311,10 @@ export class WasmInstances {
             guard(memory, `${file} has no memory (it imports no env.memory)`);
             return new Uint8Array(memory.buffer);
         };
+        const functions = this.setup.functions(view);
         const imports: WebAssembly.Imports = {
             [MEMORY_MODULE]: memory ? { [MEMORY_NAME]: memory } : {},
-            [WASM_HOST_MODULE]: this.setup.functions(view),
+            ...Object.fromEntries(WASM_HOST_MODULES.map(host => [host, functions])),
         };
         const instance = new WebAssembly.Instance(compiled, imports);
         const made = { exports: instance.exports, memory };

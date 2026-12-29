@@ -289,7 +289,7 @@ describe('a whole repo', () => {
         const real = (file: string) => fs.readFileSync(path.join(ROOT, file), 'utf8');
         const dir = repo({ [core]: real(core), [ALLOWED_FILE]: real(ALLOWED_FILE) });
         await rename(dir);
-        expect(filesOf(dir)[core]).toContain("WASM_HOST_MODULE = 'gameslate'");
+        expect(filesOf(dir)[core]).toContain("['gameslate', 'mabel']");
     });
 
     it('lays out what got shorter, where the repo has prettier’s settings', async () => {

@@ -35,4 +35,8 @@ says what may stay and switches the check on. It is off until the rename is done
   quoted words. An entry that no longer fits (a different count, no such file) fails too.
 - **BRAND-08** `node tools/old-name.mjs --built <path>` reads a built app, a setup page or an
   installer's folder, names and bytes, where the count must be zero. A file it can't see into (an
-  archive, an installer) is a problem too: "compressed: unpack it and check the folder".
+  archive, an installer) is a problem too: "compressed: unpack it and check the folder". An installed
+  folder's own uninstaller (`unins000.exe`, or the next number) isn't one: its text is read.
+- **BRAND-09** A plugin's WebAssembly may import its reads from `gameslate`, as every released plugin does,
+  or from `mabel`: the same functions behind both, before and after the rename. A module that asks for any
+  other name, or for both, is refused when the plugin loads and again when the module is made.

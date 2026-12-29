@@ -28,9 +28,9 @@
     },
     {
       "file": "docs/specs/display-name.md",
-      "count": 1,
-      "reason": "the maintainer's own words, dated",
-      "words": ["mabel over gameslate"]
+      "count": 2,
+      "reason": "the maintainer's own words, dated; and, temporary, the import released plugins ask for (BRAND-09), until they are built and pinned under the new name",
+      "words": ["mabel over gameslate", "import its reads from `gameslate`,"]
     },
     {
       "file": "docs/specs/map.md",
@@ -78,14 +78,15 @@
       "file": "packages/sdk/src/host/wasm-core.ts",
       "count": 1,
       "reason": "temporary: the import released plugins ask for (the Zeldas), until they are built and pinned under the new name",
-      "words": ["WASM_HOST_MODULE = 'gameslate'"]
+      "words": ["WASM_HOST_MODULES: readonly string[] = ['gameslate', 'mabel']"]
     },
     {
       "file": "packages/sdk/src/host/wasm-host.test.ts",
       "count": 4,
       "reason": "temporary: the import released plugins ask for (the Zeldas), until they are built and pinned under the new name",
       "words": [
-        "imports from `gameslate`",
+        "it.each(['gameslate', 'mabel'])",
+        "['mabel', 'gameslate']",
         "importingModule('gameslate',",
         "imports gameslate\\.input_read"
       ]

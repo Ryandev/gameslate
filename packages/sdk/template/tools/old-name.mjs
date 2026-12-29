@@ -121,10 +121,17 @@ const PACKED_STARTS = [
 const PACKED_NAMES =
     /\.(?:zip|t?gz|t?xz|bz2|zst|br|7z|rar|cab|msi|deb|rpm|AppImage)$|setup[^/\\]*\.exe$/i;
 
+/* Inno Setup's uninstaller in an installed folder: made by it too, with nothing packed inside */
+const OWN_UNINSTALLER = /^unins\d{3}\.exe$/i;
+
 function isPacked(file, text) {
     if (PACKED_NAMES.test(file) || PACKED_STARTS.some(s => text.startsWith(s))) return true;
     /* an installer under another name says what made it, two bytes a letter */
-    return text.startsWith('MZ') && /Inno Setup|Nullsoft/.test(text.replaceAll('\0', ''));
+    return (
+        text.startsWith('MZ') &&
+        !OWN_UNINSTALLER.test(path.basename(file)) &&
+        /Inno Setup|Nullsoft/.test(text.replaceAll('\0', ''))
+    );
 }
 
 /** Every file under `target` (or `target` itself) holding the old name in its bytes or its name, and
