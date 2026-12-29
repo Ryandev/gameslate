@@ -318,3 +318,44 @@ describe('MISSIONS-49: the line under the title', () => {
         expect(r.text()).not.toContain('Dracula’s Castle');
     });
 });
+
+/* MISSIONS-66 (#1038): Side Quests is never a blank page while quests wait for the story */
+describe('MISSIONS-66: the line on a Side Quests page that draws no quest', () => {
+    const LINE = 'Side quests show up here as the story reaches them.';
+    const quest = (id: string, title: string, section: string): CatalogueMission => ({
+        id,
+        title,
+        group: 'side',
+        section,
+        done: { flag: id },
+    });
+    const held = packData({
+        missions: [quest('q1', 'Zorblax Hunt', 'Hidden'), quest('q2', 'Zorblax Again', 'Hidden')],
+        missionSections: [{ section: 'Hidden', revealWhen: { flag: 'story' } }],
+    });
+    const side = (pack: typeof held, flags: Record<string, boolean>, level: SpoilerLevel) =>
+        panel({ pack, gameState: state({ flags }), subTab: 'side' }, level);
+
+    it('shows when every side quest is held back, naming none and counting none', () => {
+        const r = side(held, { story: false }, 'found');
+        expect(r.text()).toContain(LINE);
+        expect(r.text()).not.toContain('Zorblax');
+        expect(r.text()).not.toMatch(/\d/);
+        expect(r.container.querySelector('[aria-hidden="true"]')).toBeNull();
+    });
+
+    it('is gone once a quest shows', () => {
+        const r = side(held, { story: true }, 'found');
+        expect(r.text()).toContain('Zorblax Hunt');
+        expect(r.text()).not.toContain(LINE);
+    });
+
+    it('is not shown at the level that holds nothing back', () => {
+        expect(side(held, { story: false }, 'all').text()).not.toContain(LINE);
+    });
+
+    it('is not shown on a game with no side quests', () => {
+        const r = panel({ pack: mainOnly, subTab: 'side' }, 'found');
+        expect(r.text()).not.toContain(LINE);
+    });
+});

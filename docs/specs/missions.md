@@ -377,3 +377,9 @@
   struck out, it has no "Show on map" (nothing is left to go to), and an active mission is
   unchanged. _(#820: a failed side quest still showed one step bright, tagged "Next", and a player
   read it as an instruction)_
+- **MISSIONS-66** When a game has side quests but Side Quests draws none of them (the spoiler
+  level holds back every one, or each waits for the story), and no timeline or personal note,
+  the page says in one plain line, "Side quests show up here as the story reaches them.", never
+  a blank page. The line names no quest and gives no count (SPOILERS-10), is plain text a screen
+  reader reads, and is gone as soon as one quest shows, or when the game has no side quests.
+  _(#1038: Final Fantasy VII's 25 side quests are all held back in Midgar)_
