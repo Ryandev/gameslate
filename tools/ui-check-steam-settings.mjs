@@ -358,7 +358,7 @@ async function measureInner(page) {
 async function measureSwitch(page) {
     await page.locator('.settings-row[data-page="share"]').focus();
     await page.keyboard.press('Enter');
-    const toggle = page.locator('.share-section').getByRole('switch', { name: SWITCH });
+    const toggle = page.locator('.share-page').getByRole('switch', { name: SWITCH });
     await reach('the network switch', () => toggle.waitFor());
     const was = await toggle.getAttribute('aria-checked');
     const handle = await toggle.elementHandle();

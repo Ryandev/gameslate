@@ -53,4 +53,18 @@ describe('Escape and B in the name field', () => {
             expect(go).toHaveBeenCalledTimes(1);
         },
     );
+
+    it('SETTINGS-845: Escape in a field emptied by the player puts it away too, and never leaves the page', () => {
+        const go = vi.fn();
+        const r = render(<Page api={pairingApi({ view: VIEW })} go={go} />);
+        document.body.append(r.container);
+        r.click(r.container.querySelector<HTMLButtonElement>('button.device-row') ?? undefined);
+        r.click(r.button('Rename'));
+        /* no name typed yet, so the field starts empty */
+        expect(r.container.querySelector('input')?.value).toBe('');
+        expect(document.activeElement).toBe(r.container.querySelector('input'));
+        escape();
+        expect(r.container.querySelector('.device-rename')).toBeNull();
+        expect(go).not.toHaveBeenCalled();
+    });
 });

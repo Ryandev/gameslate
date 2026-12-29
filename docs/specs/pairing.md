@@ -1507,7 +1507,8 @@ tells no page the phone's name). The page itself is `settings.md`, SETTINGS-843 
   stopped working after five wrong tries." and **Make a new code**, which shows a new one and
   cancels the old. Proved by: a page test and a hook test.
 - **PAIRING-143** A code still waiting after Done is one quiet row under the devices:
-  "A code is waiting", its minutes left, and Cancel. Proved by: a page test.
+  "A code is waiting", its minutes left, and Cancel. Cancelled by a key or a controller, the focus
+  goes to the control above the row that went, not to the top of the page. Proved by: a page test.
 - **PAIRING-144** An iPhone or iPad that opens the landing page by address is told in
   plain words that one tap is left and where it goes: "One more tap: iPhone and iPad open
   GameSlate by its name.", a button **Continue** to the landing page on the name, and under it

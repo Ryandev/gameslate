@@ -3,6 +3,7 @@
  * behind the i. */
 import { useEffect, useRef, useState } from 'react';
 import type { NetworkAccessResponse, PairingView } from '@gameslate/sdk';
+import { pageControlsOf } from '../gamepad/arrowFocus.js';
 import { usedKeys } from '../gamepad/keyedInput.js';
 import { managesDevices, type ManagingView, type PairingApi } from '../hooks/usePairing.js';
 import { useCodePage } from '../hooks/useCodePage.js';
@@ -135,16 +136,32 @@ function ThisDevice(props: { view: PairedView; api: PairingApi }) {
 
 /** The codes made and not yet used (PAIRING-143): one quiet row each. */
 function Waiting(props: { pending: ManagingView['pending']; onCancel: (id: string) => void }) {
-    if (props.pending.length === 0) return null;
+    const { pending } = props;
+    const list = useRef<HTMLUListElement>(null);
+    /* the row cancelled by a key goes with the focus on its button: the control above it takes it, as
+     * the focus would otherwise start again from the top (a finger's or a pointer's is left alone) */
+    const above = useRef<HTMLElement | null>(null);
+    useEffect(() => {
+        const next = above.current;
+        above.current = null;
+        const at = document.activeElement;
+        if (at === null || at === document.body) next?.focus();
+    }, [pending.length]);
+    if (pending.length === 0) return null;
+    const cancel = (id: string, button: HTMLElement) => {
+        const controls = pageControlsOf(list.current?.closest('.share-page') ?? null);
+        above.current = usedKeys() ? (controls[controls.indexOf(button) - 1] ?? null) : null;
+        props.onCancel(id);
+    };
     return (
-        <ul className="share-waiting" aria-label="Codes waiting">
-            {props.pending.map(p => (
+        <ul className="share-waiting" aria-label="Codes waiting" ref={list}>
+            {pending.map(p => (
                 <li key={p.id}>
                     <span>A code is waiting · {Math.ceil(p.expiresInS / 60)} min left</span>
                     <button
                         type="button"
                         className="text-link-btn"
-                        onClick={() => props.onCancel(p.id)}
+                        onClick={e => cancel(p.id, e.currentTarget)}
                     >
                         Cancel
                     </button>

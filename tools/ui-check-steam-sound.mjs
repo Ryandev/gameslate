@@ -143,7 +143,7 @@ async function measureWay(browser, { port, game }, size, steam) {
         await page.goto(`http://localhost:${port}/${steam ? '?steam' : ''}`);
         await reach('the app', () => page.waitForSelector('[data-panel-tab="settings"]'));
         const card = await openSettingsPage(page, 'share');
-        const toggle = card.locator('.share-section').getByRole('switch', { name: SWITCH });
+        const toggle = card.locator('.share-page').getByRole('switch', { name: SWITCH });
         await reach('the network switch', () => toggle.waitFor());
         const first = await pressOnce(page, toggle);
         const second = await pressOnce(page, toggle);

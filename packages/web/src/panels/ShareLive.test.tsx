@@ -82,6 +82,60 @@ afterEach(() => {
     window.location.hash = '';
 });
 
+describe('Cancel on a waiting code (PAIRING-143)', () => {
+    const CANCEL = 'POST /api/pairing/cancel';
+    const twoWaiting = (ids: string[]): PairingView => ({
+        asker: 'primary',
+        name: 'iPhone · Safari',
+        devices: [{ id: 'd1', name: 'iPhone · Safari', lastSeen: 0, connected: true, main: true }],
+        pending: ids.map(id => ({ id, expiresInS: 600 })),
+    });
+    const cancelNth = async (r: Awaited<ReturnType<typeof open>>, n: number) => {
+        const button = r.container.querySelectorAll<HTMLElement>('.share-waiting button')[n];
+        act(() => button?.focus());
+        r.click(button);
+        await act(() => Promise.resolve());
+    };
+    const byKey = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+
+    it('PAIRING-143: by a key, the focus goes to the control above the row that went, never back to the top', async () => {
+        const r = await open();
+        await r.poll(twoWaiting(['c1', 'c2']));
+        act(() => void byKey());
+        await cancelNth(r, 1);
+        await r.last(CANCEL).answer(twoWaiting(['c1']));
+        expect(document.activeElement?.textContent).toBe('Cancel');
+        await cancelNth(r, 0);
+        await r.last(CANCEL).answer(twoWaiting([]));
+        expect(document.activeElement).toBe(r.container.querySelector('button.device-row'));
+    });
+
+    it('PAIRING-143: with no device yet, it goes to Add a device', async () => {
+        const r = await open();
+        const none = (ids: string[]): PairingView => ({
+            asker: 'pc',
+            main: 'device',
+            devices: [],
+            pending: ids.map(id => ({ id, expiresInS: 600 })),
+        });
+        await r.poll(none(['c1']));
+        act(() => void byKey());
+        await cancelNth(r, 0);
+        await r.last(CANCEL).answer(none([]));
+        expect(document.activeElement).toBe(r.button('Add a device'));
+    });
+
+    it('PAIRING-143: a finger’s press moves no focus', async () => {
+        const r = await open();
+        await r.poll(twoWaiting(['c1']));
+        act(() => void byKey());
+        act(() => void window.dispatchEvent(new Event('pointerdown')));
+        await cancelNth(r, 0);
+        await r.last(CANCEL).answer(twoWaiting([]));
+        expect(document.activeElement).toBe(document.body);
+    });
+});
+
 describe('Share while the PC answers late or not at all', () => {
     it('PAIRING-40, SETTINGS-845: a name half typed is still there after a poll that got no answer', async () => {
         const r = await open();
