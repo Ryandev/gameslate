@@ -231,6 +231,10 @@ export const PluginViewSchema = z.object({
              * one line per folder (FILES-32); absent for a game that can't build maps */
             lookedFor: z.array(FileLineSchema).optional(),
             maps: MapsBuiltSchema,
+            /** where a PC game works, made by the PC from the manifest's program builds and the core's
+             * Windows list (SETTINGS-833): absent for a game with no program build (an emulated or
+             * disc game) and from a PC that doesn't say */
+            where: z.array(z.enum(['linux', 'proton', 'windows'])).optional(),
             /** what the first-run build question needs, decided by the PC (FIRSTRUN-10 to 15):
              * absent for a game that can't build maps */
             build: BuildAskSchema.optional(),

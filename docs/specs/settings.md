@@ -2765,6 +2765,19 @@ only hex, from the plugin's list or from the player's own file, is ever shown.)_
   installed; the game's own "now wants to read" question goes by build id and does not come back.
   _(the lead, 2026-12-29: the alternative, that adding a sha1 to a build already allowed is not
   asked, as #876 does for a Windows program, was not chosen)_
+- **SETTINGS-833** A PC game's page in Settings → Games says in plain words where the game works,
+  "Works with: …", made by the PC from the manifest's program builds (`programSystem`: a name ending
+  `.exe` is a Windows program, any other a Linux one) and the core's own Windows list
+  (`windows-programs.json`, WINGAME-03), never typed by a plugin: **the Linux version** for a Linux
+  program, **the Windows version on Linux, through Proton** for a Windows program the core's list
+  does not name for that plugin and game, and **the Windows version on Windows** for one it does
+  name (on real Windows the core reads only listed programs, and those were tested there only, so a
+  listed build never says Proton); a game with several kinds of build says each, in that order,
+  joined with "; " and ending in a full stop. A game with no program build (read in an emulator,
+  from a disc) has no line. The words are in one place (`packages/web/src/settings/game-where.ts`);
+  the PC's fact is `where` on the game in the plugin listing. The support table's line and the
+  site's are not built (#1050 item 1). _(the lead, #1050, 2026-12-29: the ticket's words; #1086
+  review, 2026-12-29: Proton only for an unlisted program, the words)_
 - **SETTINGS-831** A sha1 the daemon keeps for an image, in its cache of hashes, is the file's own
   and is never keyed by what a plugin lists, so a second plugin's list, or a later update's, finds
   the same saved hash.
