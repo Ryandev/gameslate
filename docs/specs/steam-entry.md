@@ -9,9 +9,9 @@ Settings and its questions work by keyboard and gamepad alone. (This replaces th
 `/tv` and `/api/tv`, the page's code and QR parts and its first draft's ids, which are gone.) The
 Map, Items, Missions and the rest by gamepad come later and are not part of this.
 
-**Built: step 3's STEAMENTRY-01, 02, 07 and 08.** The rest is in italics (the trace asks no test of
-it until it is built; each names the test or check that will hold it). **Not claimed to work until seen on a
-real controller and on a Steam Deck (#193).** The steps, each its own pull request: (1) Settings
+**Built: step 1's STEAMENTRY-03 and 04, and step 3's STEAMENTRY-01, 02, 07 and 08.** The rest is in
+italics (the trace asks no test of it until it is built; each names the test or check that will hold
+it). **Not claimed to work until seen on a real controller and on a Steam Deck (#193).** The steps, each its own pull request: (1) Settings
 by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
 
 ## The entry in Steam
@@ -54,9 +54,12 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   The focus on the first button is STEAMENTRY-03's. Held by: `tests/steam-entry-shortcut.test.ts`,
   `packages/web/src/hooks/useSteamEntryLinks.test.tsx` and `claim.test.ts` (PAIRING-59, 62).
   **Seen** headless on the gaming PC (2026-12-29, WebKitGTK 2.48.3): the app at Settings
-  over the whole 1280 x 720 screen with no bars, its settings kept between starts, a link out of
-  About opening no window and saying where it leads, the page for a stopped GameSlate, GNOME Web
-  with its bar, and no process left once the entry's was stopped.
+  over the whole screen with no bars, its settings kept between starts, the page for a stopped
+  GameSlate, GNOME Web with its bar, and no process left once the entry's was stopped. With
+  STEAMENTRY-03 in, at 1280 x 800 and at 1920 x 1080, by the arrows, Enter and Escape alone: the
+  first button outlined as it opens, Escape on the front page staying there, the pages, a choice, the
+  Factory reset question (on Cancel, closed by Escape) and a device's code reached, and links in the
+  yellow bar and in About opening no window and saying where they lead.
   **A controller:** the page gets an ordinary pad (an Xbox 360 one, simulated inside the browser's
   own process), listed only from its first press, which it finds already held. It never gets Steam
   Input's own virtual pad: libmanette 0.2, which every WebKitGTK browser reads pads through, leaves
