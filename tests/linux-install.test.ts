@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import jsQR from 'jsqr';
+import { z } from 'zod';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
     classify,
@@ -40,6 +41,9 @@ const STUB = fs.readFileSync(path.join(LINUX, 'install.sh'), 'utf8');
 const VERSION = '1.2.3';
 /* the entry in Steam and its helper (docs/specs/steam-entry.md) */
 const STEAM_ENTRY = ['gs-steam-entry', 'gs-steam-entry.mjs'];
+/* the core's index of plugins, as the tag holds it: made-up ids, so no real plugin is named here */
+const INDEX_PATH = 'packages/daemon/src/install/known-plugins.json';
+const INDEX_IDS = ['alpha-game', 'beta-game', 'gamma-game'];
 const NODE_VERSION = 'v24.24.0';
 const NODE_FILE = `node-${NODE_VERSION}-linux-x64.tar.gz`;
 const NOW = Date.parse('2026-12-23T12:00:00Z');
@@ -291,6 +295,7 @@ function build(version: string, changes: Tamper = {}): Built {
         ],
         ['LICENSE', read(REPO, 'LICENSE')],
         ['THIRD_PARTY_NOTICES.md', read(REPO, 'THIRD_PARTY_NOTICES.md')],
+        [INDEX_PATH, Buffer.from(JSON.stringify({ plugins: INDEX_IDS.map(id => ({ id })) }))],
     ]);
     for (const [repoPath, bytes] of tagFiles)
         write(path.join(rawDir, path.basename(repoPath)), bytes);
@@ -486,6 +491,7 @@ interface Pc {
         extra?: Record<string, string | undefined>,
         without?: string[],
         script?: string,
+        args?: string[],
     ) => Promise<Run>;
 }
 
@@ -502,7 +508,7 @@ function newPc(server: Server): Pc {
             fs.existsSync(path.join(state, 'calls'))
                 ? fs.readFileSync(path.join(state, 'calls'), 'utf8').trim().split('\n')
                 : [],
-        run(extra = {}, without = [], script = STUB) {
+        run(extra = {}, without = [], script = STUB, args = []) {
             const env: Record<string, string> = {
                 PATH: pcTools(without),
                 HOME: home,
@@ -523,7 +529,10 @@ function newPc(server: Server): Pc {
             }
             return new Promise<Run>((resolve, reject) => {
                 /* the script goes in on stdin, as `curl … | sh` gives it */
-                const child = spawn('/bin/sh', [], { env, stdio: ['pipe', 'pipe', 'pipe'] });
+                const child = spawn('/bin/sh', ['-s', '--', ...args], {
+                    env,
+                    stdio: ['pipe', 'pipe', 'pipe'],
+                });
                 let out = '';
                 let err = '';
                 child.stdout.on('data', (d: Buffer) => (out += d.toString()));
@@ -1402,11 +1411,11 @@ describe('updates, reruns and what they leave behind', () => {
             const data = dataOf(pc);
             const installer = path.join(built.dirs.stage, 'gameslate-1.3.0/install-release.sh');
             const sha = read(data, 'node/.gameslate-node-sha256').toString().trim();
-            /* the reader gone after one line: the installer's next echo meets SIGPIPE, as on a closed terminal (it ignores the signal itself after the stop) */
+            /* the reader gone after the line that says the new files are in (never a count of lines: the lines before the swap change): the installer's next echo meets SIGPIPE, as on a closed terminal (it ignores the signal itself after the stop) */
             const run = await pc.run(
                 {},
                 [],
-                `sh "${installer}" --node "${path.join(data, 'node')}" --node-sha256 ${sha} < /dev/null | { read -r _; }\n`,
+                `sh "${installer}" --node "${path.join(data, 'node')}" --node-sha256 ${sha} < /dev/null | { while read -r line; do case "$line" in *"installed GameSlate"*) break ;; esac; done; }\n`,
             );
             expect(run.err).toContain('The old install is put back');
             expect(installed(pc)).toBe('1.2.3');
@@ -1864,6 +1873,331 @@ describe('the network switch', () => {
 });
 
 /* ---- the verifier, on its own ------------------------------------------------------------------ */
+
+describe('the choice of plugins (PLUGINS-27)', () => {
+    const wantedOf = (pc: Pc): string =>
+        path.join(pc.home, '.local/share/gameslate/plugins-wanted.json');
+    const choiceOf = (pc: Pc): { installId: string; ids: string[] } =>
+        z
+            .object({ installId: z.string(), ids: z.array(z.string()) })
+            .parse(JSON.parse(fs.readFileSync(wantedOf(pc), 'utf8')));
+    const withRelease = (): void => {
+        server.publish(build(VERSION));
+    };
+    const restarts = (pc: Pc): number =>
+        pc.calls().filter(c => c.endsWith('restart gameslate.service')).length;
+
+    it('PLUGINS-27: a plain first install records every plugin the release holds, with an id the daemon reads', async () => {
+        withRelease();
+        const pc = newPc(server);
+        const run = await pc.run();
+        expect(run.code, run.err).toBe(0);
+        const choice = choiceOf(pc);
+        expect(choice.ids).toEqual(INDEX_IDS);
+        expect(choice.installId).toMatch(/^[A-Za-z0-9._-]{1,64}$/);
+        expect(run.out).toContain('alpha-game, beta-game, gamma-game');
+    });
+
+    it('PLUGINS-27: --plugins names a list (spaced, or with =), none gives an empty one, a repeated id counts once', async () => {
+        withRelease();
+        const spaced = newPc(server);
+        expect((await spaced.run({}, [], STUB, ['--plugins', 'beta-game,alpha-game'])).code).toBe(
+            0,
+        );
+        expect(choiceOf(spaced).ids).toEqual(['beta-game', 'alpha-game']);
+        fs.rmSync(spaced.home, { recursive: true, force: true });
+        const equals = newPc(server);
+        expect((await equals.run({}, [], STUB, ['--plugins=gamma-game,gamma-game'])).code).toBe(0);
+        expect(choiceOf(equals).ids).toEqual(['gamma-game']);
+        fs.rmSync(equals.home, { recursive: true, force: true });
+        const none = newPc(server);
+        const run = await none.run({}, [], STUB, ['--plugins', 'none']);
+        expect(run.code, run.err).toBe(0);
+        expect(choiceOf(none).ids).toEqual([]);
+        expect(run.out).toContain('no plugins');
+    });
+
+    it('PLUGINS-27: GAMESLATE_PLUGINS says the same, and the option beats it', async () => {
+        withRelease();
+        const env = newPc(server);
+        expect((await env.run({ GAMESLATE_PLUGINS: 'beta-game' })).code).toBe(0);
+        expect(choiceOf(env).ids).toEqual(['beta-game']);
+        fs.rmSync(env.home, { recursive: true, force: true });
+        const both = newPc(server);
+        expect(
+            (await both.run({ GAMESLATE_PLUGINS: 'beta-game' }, [], STUB, ['--plugins', 'none']))
+                .code,
+        ).toBe(0);
+        expect(choiceOf(both).ids).toEqual([]);
+    });
+
+    it('PLUGINS-27: an id the release does not hold stops the install, naming the ids it holds, with nothing written', async () => {
+        withRelease();
+        const pc = newPc(server);
+        const run = await pc.run({}, [], STUB, ['--plugins', 'alpha-game,missing-game']);
+        expect(run.code).toBe(1);
+        expect(run.err).toContain("this release doesn't hold a plugin called 'missing-game'");
+        expect(run.err).toContain('The plugins it holds: alpha-game, beta-game, gamma-game.');
+        expect(run.err).toContain('Nothing was installed.');
+        expect(fs.readdirSync(pc.home)).toEqual([]);
+        expect(restarts(pc)).toBe(0);
+        /* it is refused before the release's tarball is asked for */
+        expect(server.requests.some(r => r.includes(`gameslate-${VERSION}.tar.gz`))).toBe(false);
+    });
+
+    it('PLUGINS-27: a list that is not ids, or none beside ids, is refused before any request', async () => {
+        withRelease();
+        const pc = newPc(server);
+        const cases: [string, string][] = [
+            ['Alpha-Game', "'Alpha-Game' isn't a plugin id"],
+            ['alpha-game, beta-game', "' beta-game' isn't a plugin id"],
+            ['alpha-game,', "'' isn't a plugin id"],
+            ['none,alpha-game', "'none' can't be listed beside plugin ids"],
+            ['../x', "'../x' isn't a plugin id"],
+        ];
+        for (const [list, said] of cases) {
+            const run = await pc.run({}, [], STUB, ['--plugins', list]);
+            expect(run.code, list).toBe(1);
+            expect(run.err, list).toContain(said);
+            expect(run.err).toContain('Nothing was installed.');
+        }
+        const empty = await pc.run({}, [], STUB, ['--plugins=']);
+        expect(empty.code).toBe(1);
+        expect(empty.err).toContain('--plugins needs a list of plugin ids separated by commas');
+        const missing = await pc.run({}, [], STUB, ['--plugins']);
+        expect(missing.code).toBe(1);
+        expect(missing.err).toContain('--plugins needs a list');
+        const other = await pc.run({}, [], STUB, ['--bogus']);
+        expect(other.code).toBe(1);
+        expect(other.err).toContain("doesn't know the option '--bogus'");
+        expect(server.requests).toEqual([]);
+        expect(fs.readdirSync(pc.home)).toEqual([]);
+    });
+
+    it('PLUGINS-27: the line run again with no option never writes "all" over an earlier choice', async () => {
+        withRelease();
+        const pc = newPc(server);
+        expect((await pc.run({}, [], STUB, ['--plugins', 'beta-game'])).code).toBe(0);
+        const before = fs.readFileSync(wantedOf(pc), 'utf8');
+        const again = await pc.run();
+        expect(again.code, again.err).toBe(0);
+        expect(fs.readFileSync(wantedOf(pc), 'utf8')).toBe(before);
+        expect(again.out).toContain('your plugin choice is kept');
+        /* a choice of none is a choice too */
+        fs.rmSync(pc.home, { recursive: true, force: true });
+        const bare = newPc(server);
+        expect((await bare.run({}, [], STUB, ['--plugins', 'none'])).code).toBe(0);
+        expect((await bare.run()).code).toBe(0);
+        expect(choiceOf(bare).ids).toEqual([]);
+    });
+
+    it('PLUGINS-27: an option given again writes a new installId and restarts GameSlate so the choice is read', async () => {
+        withRelease();
+        const pc = newPc(server);
+        expect((await pc.run({}, [], STUB, ['--plugins', 'beta-game'])).code).toBe(0);
+        const first = choiceOf(pc);
+        const before = restarts(pc);
+        const again = await pc.run({}, [], STUB, ['--plugins', 'beta-game']);
+        expect(again.code, again.err).toBe(0);
+        const second = choiceOf(pc);
+        expect(second.ids).toEqual(['beta-game']);
+        expect(second.installId).not.toBe(first.installId);
+        expect(restarts(pc)).toBe(before + 1);
+    });
+
+    it('PLUGINS-27: an install from before the choice existed gets no file from a plain run', async () => {
+        withRelease();
+        const pc = newPc(server);
+        expect((await pc.run()).code).toBe(0);
+        fs.rmSync(wantedOf(pc));
+        const again = await pc.run();
+        expect(again.code, again.err).toBe(0);
+        expect(fs.existsSync(wantedOf(pc))).toBe(false);
+    });
+
+    const dataDirOf = (pc: Pc): string => path.join(pc.home, '.local/share/gameslate');
+    const stateLeft = (pc: Pc): string[] =>
+        fs
+            .readdirSync(dataDirOf(pc))
+            .filter(n => n.startsWith('.new-') || n.startsWith('.old-') || n === '.restart-needed');
+    const rawChoice = (pc: Pc): string => fs.readFileSync(wantedOf(pc), 'utf8');
+    const installedWith = async (list: string): Promise<Pc> => {
+        server.publish(build('1.2.3'));
+        const pc = newPc(server);
+        expect((await pc.run({}, [], STUB, ['--plugins', list])).code).toBe(0);
+        return pc;
+    };
+
+    it.each([
+        ['a copy that fails', { FAKE_FAIL_CP: 'quickjs.wasm' }, ''],
+        ['a move that fails', { FAKE_FAIL_MV: '.new-*web' }, ''],
+        ['a restart that fails', {}, 'restart-fails-once'],
+    ])(
+        'PLUGINS-86: %s on an update with a new choice leaves the old choice, and no restart mark',
+        async (_name, env, flag) => {
+            const pc = await installedWith('beta-game');
+            const before = rawChoice(pc);
+            server.publish(build('1.3.0'));
+            if (flag) write(path.join(pc.state, flag), '');
+            const run = await pc.run(env, [], STUB, ['--plugins', 'none']);
+            expect(run.code).toBe(1);
+            expect(rawChoice(pc)).toBe(before);
+            expect(stateLeft(pc)).toEqual([]);
+            expect(run.out).not.toContain('recorded');
+            /* and what it left is the old install, whose choice the next run still keeps */
+            const again = await pc.run({}, [], STUB, []);
+            expect(again.code, again.err).toBe(0);
+            expect(choiceOf(pc).ids).toEqual(['beta-game']);
+        },
+    );
+
+    it('PLUGINS-86: a restart that fails after only a new choice (nothing else changed) puts the old choice back', async () => {
+        const pc = await installedWith('beta-game');
+        const before = rawChoice(pc);
+        write(path.join(pc.state, 'restart-fails-once'), '');
+        const run = await pc.run({}, [], STUB, ['--plugins', 'none']);
+        expect(run.code).toBe(1);
+        expect(run.err).toContain('The old install is put back');
+        expect(rawChoice(pc)).toBe(before);
+        expect(stateLeft(pc)).toEqual([]);
+    });
+
+    it.each([
+        ['a copy that fails', { FAKE_FAIL_CP: 'quickjs.wasm' }],
+        ['a move that fails', { FAKE_FAIL_MV: '.new-*web' }],
+    ])('PLUGINS-86: on a first install, %s leaves no choice behind', async (_name, env) => {
+        withRelease();
+        const pc = newPc(server);
+        const run = await pc.run(env);
+        expect(run.code).toBe(1);
+        expect(fs.existsSync(wantedOf(pc))).toBe(false);
+        expect(stateLeft(pc)).toEqual([]);
+    });
+
+    it('PLUGINS-87: a folder, or a link to one, at plugins-wanted.json stops the install before anything is written', async () => {
+        withRelease();
+        const pc = newPc(server);
+        expect((await pc.run({}, [], STUB, ['--plugins', 'beta-game'])).code).toBe(0);
+        const wanted = wantedOf(pc);
+        for (const how of ['folder', 'link']) {
+            fs.rmSync(wanted, { recursive: true, force: true });
+            const target = path.join(pc.home, 'elsewhere');
+            if (how === 'folder') fs.mkdirSync(wanted);
+            else {
+                fs.mkdirSync(target, { recursive: true });
+                fs.symlinkSync(target, wanted);
+            }
+            const run = await pc.run({}, [], STUB, ['--plugins', 'none']);
+            expect(run.code, how).toBe(1);
+            expect(run.err, how).toContain(`${wanted} is a folder`);
+            expect(run.err, how).toContain('Nothing was changed');
+            expect(run.out, how).not.toContain('recorded');
+            expect(fs.readdirSync(wanted), how).toEqual([]);
+            expect(stateLeft(pc), how).toEqual([]);
+        }
+    });
+
+    it('PLUGINS-88: the default "all" is marked byDefault, and a list or none the player gave is not', async () => {
+        withRelease();
+        const first = newPc(server);
+        expect((await first.run()).code).toBe(0);
+        expect(JSON.parse(rawChoice(first))).toMatchObject({ ids: INDEX_IDS, byDefault: true });
+        const chosen = newPc(server);
+        expect((await chosen.run({}, [], STUB, ['--plugins', 'beta-game'])).code).toBe(0);
+        expect(rawChoice(chosen)).not.toContain('byDefault');
+        const none = newPc(server);
+        expect((await none.run({}, [], STUB, ['--plugins', 'none'])).code).toBe(0);
+        expect(rawChoice(none)).not.toContain('byDefault');
+    });
+
+    /* what an earlier install left, with only the one named thing still in place: the default "all"
+     * is written on none of them (each of the four conditions holds the line alone) */
+    it.each([
+        ['a version record', '.gameslate-version', 'version'],
+        ['the program file', 'gameslate.mjs', 'program'],
+        ['a recorded choice', 'plugins-wanted.json', 'choice'],
+        ["the daemon's installed.json", 'installed/installed.json', 'daemon'],
+    ])(
+        'PLUGINS-88: %s alone stops the default "all" from being written',
+        async (_name, keep, _id) => {
+            withRelease();
+            const pc = newPc(server);
+            expect((await pc.run({}, [], STUB, ['--plugins', 'beta-game'])).code).toBe(0);
+            const data = dataDirOf(pc);
+            const kept = new Map<string, string>();
+            for (const rel of ['.gameslate-version', 'gameslate.mjs', 'plugins-wanted.json'])
+                kept.set(rel, fs.readFileSync(path.join(data, rel), 'utf8'));
+            for (const rel of ['.gameslate-version', 'gameslate.mjs', 'plugins-wanted.json'])
+                fs.rmSync(path.join(data, rel));
+            fs.rmSync(path.join(data, 'installed'), { recursive: true, force: true });
+            fs.mkdirSync(path.join(data, 'installed'));
+            if (keep === 'installed/installed.json') write(path.join(data, keep), '{}');
+            else write(path.join(data, keep), kept.get(keep) ?? '');
+            const run = await pc.run();
+            expect(run.code, run.err).toBe(0);
+            /* the file is as it was left (the recorded choice), or still not there */
+            const after = fs.existsSync(wantedOf(pc)) ? rawChoice(pc) : undefined;
+            expect(after, keep).toBe(keep === 'plugins-wanted.json' ? kept.get(keep) : undefined);
+        },
+    );
+
+    it("PLUGINS-89: a list or none says GameSlate still loads the release's plugins and nothing installed is removed", async () => {
+        withRelease();
+        for (const list of ['none', 'beta-game']) {
+            const pc = newPc(server);
+            const run = await pc.run({}, [], STUB, ['--plugins', list]);
+            expect(run.code, run.err).toBe(0);
+            expect(run.out).toContain(
+                'GameSlate still loads every plugin that came with this release, and nothing already installed is removed',
+            );
+        }
+        /* the default says nothing of it: it is what ships */
+        const plain = newPc(server);
+        const run = await plain.run();
+        expect(run.out).not.toContain('still loads every plugin');
+    });
+
+    it('PLUGINS-90: GAMESLATE_PLUGINS set to nothing is refused like --plugins=, before any request', async () => {
+        withRelease();
+        const pc = newPc(server);
+        const run = await pc.run({ GAMESLATE_PLUGINS: '' });
+        expect(run.code).toBe(1);
+        expect(run.err).toContain('--plugins needs a list of plugin ids separated by commas');
+        expect(run.err).toContain('Nothing was installed.');
+        expect(server.requests).toEqual([]);
+        expect(fs.readdirSync(pc.home)).toEqual([]);
+    });
+
+    it('PLUGINS-27: the installer run by hand refuses a list that is not ids before it changes anything', async () => {
+        withRelease();
+        const pc = newPc(server);
+        const node = path.join(tmp, 'by-hand-node');
+        write(path.join(node, 'bin/node'), '#!/bin/sh\necho v0.0.0\n', 0o755);
+        const run = await new Promise<Run>(resolve => {
+            const child = spawn(
+                '/bin/sh',
+                [
+                    path.join(LINUX, 'install-release.sh'),
+                    '--node',
+                    node,
+                    '--node-sha256',
+                    'ab',
+                    '--plugins',
+                    'Not An Id',
+                ],
+                { env: { PATH: pcTools([]), HOME: pc.home, FAKE_STATE: pc.state } },
+            );
+            let out = '';
+            let err = '';
+            child.stdout.on('data', (d: Buffer) => (out += d.toString()));
+            child.stderr.on('data', (d: Buffer) => (err += d.toString()));
+            child.on('close', code => resolve({ code, out, err }));
+        });
+        expect(run.code).toBe(1);
+        expect(run.err).toContain("'Not An Id' isn't a plugin id");
+        expect(fs.readdirSync(pc.home)).toEqual([]);
+    });
+});
 
 const oldStatement = (notAfter: string): string =>
     JSON.stringify({ format: 1, serial: 1, releaseKey: publicKeyText(releaseKey), notAfter });

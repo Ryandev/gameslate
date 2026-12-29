@@ -36,6 +36,7 @@ const host = {
     titleOf: () => 'G',
     log: () => {},
     hashes: new KnownImageHashes(),
+    steamLibraries: () => [],
 };
 
 /* a wrapper's state the daemon would like to fill in (no npcs) */

@@ -289,6 +289,7 @@ function directOn(plugin: PinnedSource): DirectAttach {
             titleOf: id => id,
             log: () => {},
             hashes: new ImageHashes({ file: null, log: () => {} }),
+            steamLibraries: () => [],
         },
         pid =>
             pid === 40

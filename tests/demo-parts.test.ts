@@ -207,6 +207,21 @@ describe('what the parts share', () => {
         expect(await c).toBe('did c');
     });
 
+    it('DEMO-72: every check that copies or pastes takes its turn with the one clipboard', () => {
+        const tools = path.resolve(import.meta.dirname, '../tools');
+        const copying = fs
+            .readdirSync(tools)
+            .filter(f => f.startsWith('ui-') && f.endsWith('.mjs'))
+            .filter(f => /(?:Control|Meta|ControlOrMeta)\+[CVX]\b/i.test(read(f)));
+        expect(copying).toEqual(['ui-check-reports.mjs', 'ui-check-unpaired.mjs']);
+        for (const f of copying) {
+            expect(read(f), f).toMatch(
+                /import \{[^}]*withClipboard[^}]*\} from '.\/demo-parts.mjs'/,
+            );
+            expect(read(f), f).toContain('withClipboard(');
+        }
+    });
+
     it("DEMO-72: a visit's count is its own, two visits side by side", async () => {
         const visit = async (counters: boolean) => {
             const tally = visitTally();
