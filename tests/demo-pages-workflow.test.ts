@@ -8,6 +8,9 @@ const text = fs.readFileSync(
     'utf8',
 );
 
+/* owner/repo, or an action in a folder of one (actions/cache/restore), at a full sha */
+const PINNED_ACTION = /^[\w.-]+\/[\w.-]+(?:\/[\w.-]+)*@[0-9a-f]{40}$/;
+
 const MAIN_ONLY = "github.ref == 'refs/heads/main'";
 /* building and checking (not deploying) may also be run by hand from any branch, to try a change,
    and on a pull request (DEMO-49) */
@@ -26,6 +29,7 @@ interface Job {
         uses?: string;
         run?: string;
         if?: string;
+        id?: string;
         env?: Record<string, string>;
         with?: Record<string, unknown>;
     }>;
@@ -46,7 +50,7 @@ function jobProblems(name: string, job: Job): string[] {
         found.push(`job ${name} has permissions ${JSON.stringify(job.permissions)}`);
     }
     for (const step of job.steps ?? []) {
-        if (step.uses && !/^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/.test(step.uses)) {
+        if (step.uses && !PINNED_ACTION.test(step.uses)) {
             found.push(`${step.uses} is not pinned by a full sha`);
         }
     }
@@ -122,6 +126,15 @@ function pagesArtifactProblems(source: string): string[] {
     return found;
 }
 
+/** The one step of the engine job whose action or script names `text`, and where it stands. */
+function engineStep(job: Job | undefined, text: string) {
+    const found = (job?.steps ?? [])
+        .map((step, at) => ({ ...step, at }))
+        .filter(step => `${step.uses} ${step.run}`.includes(text));
+    expect(found, text).toHaveLength(1);
+    return found[0];
+}
+
 describe('the demo page workflow', () => {
     it('DEMO-11: the workflow has none of the faults the rules name', () => {
         expect(problems(text)).toEqual([]);
@@ -130,7 +143,7 @@ describe('the demo page workflow', () => {
     it('DEMO-11: every action is pinned by a full commit sha', () => {
         const uses = [...text.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)].map(m => m[1] ?? '');
         expect(uses.length).toBeGreaterThan(0);
-        for (const u of uses) expect(u).toMatch(/^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/);
+        for (const u of uses) expect(u).toMatch(PINNED_ACTION);
     });
 
     it.each([
@@ -226,8 +239,53 @@ describe('the demo page workflow', () => {
         expect(text).toMatch(/GAMESLATE_DEMO_PLUGIN_DIR/);
     });
 
-    it('DEMO-45: no job restores or saves the Actions cache, and the engine job checks its other files before handing them on', () => {
-        expect(text).not.toMatch(/actions\/cache/);
+    it('DEMO-45: only the engine job uses the Actions cache, keyed on every file the engine is made from; only a pull request reads it, and builds on a miss', () => {
+        const jobs = (parse(text) as Workflow).jobs ?? {};
+        const caching = Object.entries(jobs).flatMap(([name, job]) =>
+            (job.steps ?? []).filter(s => s.uses?.startsWith('actions/cache')).map(() => name),
+        );
+        expect(caching).toEqual(['engine', 'engine']);
+        const [restore, build, verify, check, save] = [
+            'actions/cache/restore@',
+            'ci-build.sh',
+            'verify-engine.sh',
+            'demo-engine-check.mjs',
+            'actions/cache/save@',
+        ].map(text => engineStep(jobs.engine, text));
+        /* main, a manual run: told whether it is there, given nothing, and always building */
+        expect(restore).toMatchObject({
+            id: 'cache',
+            with: {
+                'lookup-only': "${{ github.event_name != 'pull_request' }}",
+                key: "demo-engine-${{ steps.system.outputs.os }}-${{ hashFiles('tools/demo-engine/**') }}",
+            },
+        });
+        /* a near match would be another engine */
+        expect(restore?.with).not.toHaveProperty('restore-keys');
+        expect(build?.if).toBe(
+            "github.event_name != 'pull_request' || steps.cache.outputs.cache-hit != 'true'",
+        );
+        /* a cached engine is checked as a built one is, and only a checked one is saved */
+        expect([verify?.if, check?.if]).toEqual([undefined, undefined]);
+        const order = [restore, build, verify, check, save].map(step => step?.at ?? -1);
+        expect(order).toEqual([...order].sort((x, y) => x - y));
+        expect(save?.with).toEqual({
+            path: restore?.with?.path,
+            key: '${{ steps.cache.outputs.cache-primary-key }}',
+        });
+    });
+
+    it('DEMO-45: a changed engine is built twice by a workflow with no cache', () => {
+        const engine = fs.readFileSync(
+            path.resolve(import.meta.dirname, '../.github/workflows/engine.yml'),
+            'utf8',
+        );
+        expect(engine).toContain("- 'tools/demo-engine/**'");
+        expect(engine).toContain('tools/demo-engine/ci-build.sh');
+        expect(engine).not.toContain('actions/cache');
+    });
+
+    it('DEMO-45: the engine job checks its other files before handing them on', () => {
         const wf = parse(text) as Workflow;
         const runs = (wf.jobs?.engine?.steps ?? []).map(step => step.run ?? '');
         const verify = runs.findIndex(run => run.includes('verify-engine.sh'));

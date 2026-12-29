@@ -264,7 +264,7 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   current says "<name> tab didn't open" with the same and "tab live". _(#562, held by
   `tests/ui-check-nav.test.ts`; under a 50x slowed CPU the app was ready after the old 30 s deadline)_
 - **DEMO-65** `tools/ui-checks-for-diff.mjs` names the standalone checks (DEMO-58) a diff touches: a check is named when a changed path is its own script or a file it loads, found by following the relative imports of the script (and `./packages/...` paths in the page it builds as text) through `.mjs`, `.ts` and `.tsx` files, however deep; a change to `tools/ui-check-standalone.mjs` or to the tool itself names every check; a change to none names none (#853). A stylesheet is not an import, so a change to `styles.css` alone names a check only where the script names that file; the full demo covers it.
-- **DEMO-66** A step of the CI job `checks`, which `build-and-test` waits on (no new required check), runs, on a pull request, exactly the checks DEMO-65 names for the diff against its base, each as `node tools/<check>` after the web build, and fails the job when one exits non-zero or runs past its limit (DEMO-60); when the diff touches none it runs none (#853).
+- **DEMO-66** A step of the CI job `checks`, which `build-and-test` waits on (no new required check), runs, on a pull request, exactly the checks DEMO-65 names for the diff against its base, each as `node tools/<check>` after the web build, and fails the job when one exits non-zero or runs past its limit (DEMO-60); when the diff touches none it runs none (#853). WebKit and the system packages it needs are fetched only when a named check opens it (`--list-webkit`), since the package mirror has stalled runs (#1005).
 - **DEMO-67** `ui-checks-for-diff.mjs` runs the checks through `runStandaloneChecks` (DEMO-60), the one runner `yarn ui:demo` uses, so a check is judged in CI by the rule it is judged by in the demo (#853).
 - **DEMO-68** The list CI runs from is `STANDALONE_CHECKS` itself: a check script that runs itself and is not in that list fails `tests/ui-check-standalone.test.ts` (DEMO-58), so a new one cannot be added without being in the CI list (#853).
 - **DEMO-69** `yarn ui:demo` runs in parts beside each other (#914): one per game, and one for what
@@ -340,9 +340,15 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   `tools/demo-plugin/pin.sh <work folder>`, which builds that commit and writes `PINNED` whole
   (the four files' hashes and `source_tar_sha256`, the sha256 of `git archive --format=tar` of the
   commit); its diff is the review of what the page will run. The engine job runs the same check on its
-  own build (`tools/demo-engine-check.mjs`), so a build that drifts fails there, and the engine is built on
-  every Pages run, not restored from the Actions cache, which the plugin job (third-party code and
-  install scripts) could write.
+  own build (`tools/demo-engine-check.mjs`), so a build that drifts fails there. Main builds the
+  engine, twice, on every Pages run and never restores it from the Actions cache, which the plugin
+  job (third-party code and install scripts) could write. A pull request, which deploys nothing,
+  takes it from the cache when one made from the same files (`tools/demo-engine/`) on the same
+  system is there, and runs the same two checks on it as on a build (amended 2026-12-29: the build
+  is about four of the thirteen minutes a pull request waited). The engine job saves only what passed
+  those checks, and GitHub lets no run read a cache a pull request saved but that pull request's
+  own. A pull request that changes the engine finds none, and `engine.yml`, which has no cache,
+  builds it twice as well.
 - **DEMO-46** `yarn build:demo` on a checkout whose `yarn build` has not fetched the plugin stops
   at once and says so: "dist/plugins/idtech1/assets.js is missing: run yarn build first", not a
   bare `ENOENT` from a copy half way into the build. The check (`tools/build-demo-preflight.mjs`)
