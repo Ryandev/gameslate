@@ -12,6 +12,7 @@ import {
     UNREAD,
     type UninstallApi,
 } from './UninstallSection.js';
+import { LINUX_UNINSTALL_COMMANDS } from './UninstallLinux.js';
 
 /* Settings → Uninstall GameSlate (docs/specs/uninstall.md), driven by the PC's answer and a
  * fake of what the page asks it. */
@@ -135,6 +136,58 @@ describe('UninstallSection', () => {
             "Uninstalling from this page isn't offered on this computer yet.",
         );
         expect(notice(other)).toEqual(['Close']);
+    });
+
+    it('SETTINGS-770: a PC that says it is not Windows shows the Linux commands with Copy, writing them on the tap alone', async () => {
+        const writeText = vi.fn(() => Promise.resolve());
+        vi.stubGlobal('navigator', { clipboard: { writeText } });
+        const linux = render(
+            <UninstallBody
+                view={view({ install: { kind: 'unsupported' } })}
+                error={null}
+                pcOs="other"
+            />,
+        );
+        linux.click(linux.button('Uninstall GameSlate'));
+        expect(linux.text()).toContain(LINUX_UNINSTALL_COMMANDS.split('\n')[0]);
+        expect(linux.text()).toContain('rm -rf ~/.local/share/gameslate');
+        expect(linux.text()).toContain('~/.config/gameslate');
+        expect(writeText).not.toHaveBeenCalled();
+        act(() => linux.click(linux.button('Copy')));
+        await act(async () => {});
+        expect(writeText).toHaveBeenCalledWith(LINUX_UNINSTALL_COMMANDS);
+        vi.unstubAllGlobals();
+    });
+
+    it('SETTINGS-770: with no clipboard (a phone at http://<ip>) Copy does nothing and the commands stay to select', () => {
+        vi.stubGlobal('navigator', {});
+        const r = render(
+            <UninstallBody
+                view={view({ install: { kind: 'unsupported' } })}
+                error={null}
+                pcOs="other"
+            />,
+        );
+        r.click(r.button('Uninstall GameSlate'));
+        act(() => r.click(r.button('Copy')));
+        expect(r.text()).toContain('rm -rf ~/.local/share/gameslate');
+        expect(r.text()).not.toContain('Copied');
+        vi.unstubAllGlobals();
+    });
+
+    it('SETTINGS-770: Windows, and a PC that has not answered, show no commands', () => {
+        for (const pcOs of ['windows', undefined] as const) {
+            const r = render(
+                <UninstallBody
+                    view={view({ install: { kind: 'unsupported' } })}
+                    error={null}
+                    pcOs={pcOs}
+                />,
+            );
+            r.click(r.button('Uninstall GameSlate'));
+            expect(r.text()).not.toContain('systemctl');
+            r.unmount();
+        }
     });
 
     it('SETTINGS-423: the popup lists what goes, the data choice ticked with no size, and what stays', () => {

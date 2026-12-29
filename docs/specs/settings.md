@@ -2231,8 +2231,24 @@ no longer a page. _(Restart GameSlate is in the ticket's table but is **not buil
 - **SETTINGS-424** Anywhere else the row opens a **notice** with nothing to tap but Close: another
   device, or the PC's own browser on its network name, is told to do it on the PC itself
   (Settings → Danger zone → Uninstall GameSlate); an unpacked folder is told how to remove it; a
-  computer where uninstalling isn't built (Linux: LINUXINSTALL-22) is told so; a page loaded after
+  computer where uninstalling isn't built (Linux: LINUXINSTALL-22) is told so, and on a PC that says it is not Windows is shown the commands (SETTINGS-770); a page loaded after
   an uninstall was started says so; an answer that couldn't be read says so.
+- **SETTINGS-770** On the PC's own browser, on a PC that says its system is not Windows
+  (`pcOs` `other`, `/api/network`: unknown or Windows shows none), the notice of SETTINGS-424 for
+  a GameSlate the page can't uninstall also shows the four commands that undo the one-line Linux
+  install, in a block with a Copy button: `systemctl --user disable --now gameslate.service`,
+  `rm -f ~/.config/systemd/user/gameslate.service ~/.local/bin/gameslate`,
+  `systemctl --user daemon-reload` and `rm -rf ~/.local/share/gameslate`, and says what stays: the
+  notes, pins and settings in `~/.config/gameslate` and the cache in `~/.cache/gameslate`, and that
+  the last command also removes the added plugins, the map builds and the downloads, which sit in
+  `~/.local/share/gameslate`. The page runs nothing, writes the clipboard only on the tap and
+  sends nothing. A Windows PC's popups are unchanged. (the lead's order, #988, 2026-12-29) Proved
+  by: a web test that the commands and Copy are there for `other` and the clipboard gets them on
+  the tap, and are not for Windows or an unanswered PC.
+- **SETTINGS-771** The commands are the ones that undo the install: `docs/install-linux-manual.md`
+  step 7 holds the same four lines, and each path in them is one `deploy/linux/install-release.sh`
+  makes (its service name, unit folder, command folder and data folder). Proved by:
+  `tests/linux-uninstall-commands.test.ts`.
 - **SETTINGS-425** A start the PC refused or lost reopens the Uninstall popup with the reason in
   it (UNINSTALL-05) and the choice kept, so the player can try again or cancel; nothing is left
   covering the page.
