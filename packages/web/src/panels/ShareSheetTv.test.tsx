@@ -11,6 +11,10 @@ const css = readFileSync(path.join(import.meta.dirname, 'settings-shell.css'), '
     /\/\*[\s\S]*?\*\//g,
     '',
 );
+const styles = readFileSync(path.join(import.meta.dirname, '..', 'styles.css'), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+);
 const body = (selector: string): string => {
     const at = css.indexOf(`${selector} {`);
     if (at < 0) throw new Error(`no rule for ${selector}`);
@@ -43,8 +47,10 @@ describe('STEAMENTRY-21: the QR pop-up is the whole screen’s, not the page col
         expect(at).toBeGreaterThan(0);
         const media = css.slice(at, css.indexOf('\n}\n', css.indexOf('.share-qr', at)) + 3);
         expect(media).toMatch(
-            /\.settings-own \.share-sheet \.share-qr\s*\{\s*width: clamp\(240px, min\(60vw, 42vh\), 560px\)/,
+            /\.settings-own \.share-sheet \.share-qr\s*\{\s*width: clamp\(240px, min\(60vw, 42vh, calc\(90dvh - 430px\)\), 560px\)/,
         );
+        /* the sheet's own limit, which the height term above is taken from (SETTINGS modal) */
+        expect(styles).toMatch(/\.settings-modal \{[^}]*max-height: 90dvh/);
         expect(media).toMatch(/\.settings-own \.share-sheet\s*\{[^}]*max-width: 680px/);
     });
 });

@@ -476,8 +476,11 @@ html.settings-popup-open .settings-page {
         max-width: 680px;
         padding: 18px 22px;
     }
+    /* the code also leaves room for the rest of the sheet (words, address, Done: about 415 px with its
+     * padding) under the sheet's own 90dvh limit, so the pop-up needs no scroll once the floor of 240 px
+     * fits: #1107's `flex: none` stopped the code shrinking to fit (it scrolled 33 px at 1280 x 800) */
     .settings-own .share-sheet .share-qr {
-        width: clamp(240px, min(60vw, 42vh), 560px);
+        width: clamp(240px, min(60vw, 42vh, calc(90dvh - 430px)), 560px);
     }
     .settings-own .share-sheet h2 {
         font-size: 24px;
