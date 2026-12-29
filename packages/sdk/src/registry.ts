@@ -168,6 +168,10 @@ export const MapLayerSchema = z.object({
     /** cells that are nothing at all, at every level but Everything, until their condition holds:
      * no fog, no outline, no pin (MAP-170, sdk change #412); a condition not read keeps it out */
     secretWhen: z.record(MapCellIdSchema, ConditionSchema).optional(),
+    /** cells drawn only while their condition is met, at every level, Everything too: a mark the
+     * game itself makes (a door scribbled shut, the same door open); a condition not read draws
+     * nothing (MAP-579 to MAP-581, sdk change #1064) */
+    drawnWhen: z.record(MapCellIdSchema, ConditionSchema).optional(),
     /** the names of the places it draws, as text over each (MAP-31, sdk 0.12.0) */
     placeNames: z.array(PlaceNameSchema).optional(),
     /** where the floor is, broadest first, its own level last ("Lea Monde", "Wine Cellar",

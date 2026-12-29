@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { cellViewFor, guardNotNull, layerHidesCells, type MapLayer } from '@gameslate/sdk';
+import { cellViewFor, guardNotNull, layerHoldsCellsBack, type MapLayer } from '@gameslate/sdk';
 import { directionByHeights, floorExitsToMark, type ToScreen } from '../nav/floorExits.js';
 import { pairedEnd, type Way } from '../nav/floorPair.js';
 import type { RoutePoint } from '../nav/navMap.js';
@@ -53,7 +53,7 @@ export function useFloorTags(
     const { scope } = useSpoilers();
     /* MAP-350, MAP-370: a link that names no map cell is held back where the shown floor holds
      * rooms back at "Only what I've found"; one that names its cell follows that cell alone */
-    const cellsHeld = scope.level === 'found' && layerHidesCells(activeLayer, scope.level);
+    const cellsHeld = scope.level === 'found' && layerHoldsCellsBack(activeLayer, scope.level);
     /* where a way is on the screen at this zoom: tags that would overlap there are one (MAP-313);
      * a viewport not yet measured counts a viewBox unit as a pixel */
     const zoom = v.hudState.zoomPct / 100;
@@ -83,7 +83,7 @@ export function useFloorTags(
     /* MAP-450: the way you came through lights up on the floor it leads to, for a moment */
     const [lit, setLit] = useLitEnd(activeLayer.id);
     const waysBackOn = (target: MapLayer): Way[] => [
-        ...exitsOn(target, scope.level === 'found' && layerHidesCells(target, scope.level)).map(
+        ...exitsOn(target, scope.level === 'found' && layerHoldsCellsBack(target, scope.level)).map(
             e => ({ to: e.to, points: e.members ?? [e.at] }),
         ),
         ...routing.floorChanges.flatMap((c): Way[] => [
