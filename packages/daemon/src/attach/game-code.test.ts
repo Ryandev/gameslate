@@ -129,6 +129,27 @@ describe.each([
         expect(found?.unsupportedDetail).toContain("isn't one its plugin reads");
     });
 
+    it('MONO-32: another version of a game a plugin knows by its file name is named to the player', () => {
+        const hinted = { ...theirs, executableHints: ['Game.x86_64', 'Game.exe'] };
+        const patched: GameCode = { kind: 'sha1', sha1: sha1Of('a patch') };
+        const said = { gameId: 'theirs', buildId: 'stock-player' };
+        /* whichever is asked first, and never the one whose player it only shares */
+        expect(match([ours, hinted], patched)?.unsupportedVersion).toEqual(said);
+        expect(match([hinted, ours], patched)?.unsupportedVersion).toEqual(said);
+        expect(match([hinted, ours], patched)?.plugin).toBeUndefined();
+        expect(match([ours, theirs], patched)?.unsupportedVersion).toBeUndefined();
+    });
+
+    it('MONO-32: no version is named while the code is checked, or when it could not be read', () => {
+        const hinted = { ...ours, executableHints: ['Game.x86_64', 'Game.exe'] };
+        for (const code of [
+            { kind: 'checking' },
+            { kind: 'none' },
+            { kind: 'unreadable', reason: 'the store is damaged' },
+        ] as const)
+            expect(match([hinted], code)?.unsupportedVersion).toBeUndefined();
+    });
+
     it('MONO-01: is matched by none while its code is checked, and the player is told', () => {
         const found = match([ours], { kind: 'checking' });
         expect(found?.plugin).toBeUndefined();

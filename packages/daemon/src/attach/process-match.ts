@@ -309,24 +309,32 @@ function codeMatch(
     }
 }
 
+/* a plugin names its game's program in any case of letters */
+const isHinted = (plugin: PinnedSource, program: string): boolean =>
+    plugin.executableHints.some(h => h.toLowerCase() === program.toLowerCase());
+
 /* The first of the plugins that verified a program's build which may read it. Several can: one
  * Unity player runs many games. While one's game is being checked the player is told so; a refusal
- * is said only when every one refuses. Null when none knows the build. */
+ * is said only when every one refuses, and names the game whose program has this file name: a patch
+ * changes a Unity game's code and keeps its player (MONO-32). Null when none knows the build. */
 function programPlugin(
-    buildId: string,
+    { exePath, buildId }: { exePath: string; buildId: string },
     plugins: readonly PinnedSource[],
-    gameCode: () => GameCode,
+    gameCode: (exePath: string) => GameCode,
 ): PluginMatch | null {
     const verified = plugins.filter(p => p.supportedBuildIds.has(buildId));
     if (verified.length === 0) return null;
-    const code = gameCode();
+    const code = gameCode(exePath);
     const matches = verified.map(p => programMatch(p, buildId, code));
     const refusals = matches.flatMap(m => m.unsupportedDetail ?? []);
+    const named =
+        code.kind === 'sha1' ? verified.find(p => isHinted(p, path.basename(exePath))) : undefined;
     return (
         matches.find(m => m.plugin) ??
         matches.find(m => m.unsupportedReason === 'checking') ?? {
             ...matches[0],
             unsupportedDetail: refusals.join('; '),
+            ...(named ? { unsupportedVersion: { gameId: named.gameId, buildId } } : {}),
         }
     );
 }
@@ -355,7 +363,7 @@ export function matchElfProgram(
     if (reason) return { unsupportedDetail: reason };
     const buildId = readBuildId();
     if (!buildId) return null;
-    const match = programPlugin(buildId, plugins, () => gameCode(exePath));
+    const match = programPlugin({ exePath, buildId }, plugins, gameCode);
     if (match) return match;
     const hinted = plugins.find(p => p.executableHints.includes(baseName));
     return hinted
@@ -395,10 +403,14 @@ export function matchPeImages(
         const match =
             img.pe.buildId === null
                 ? null
-                : programPlugin(img.pe.buildId, plugins, () => gameCode(img.exePath));
+                : programPlugin(
+                      { exePath: img.exePath, buildId: img.pe.buildId },
+                      plugins,
+                      gameCode,
+                  );
         if (match) return match.plugin ? { ...match, peExePath: img.exePath } : match;
         for (const plugin of plugins) {
-            if (plugin.executableHints.some(h => h.toLowerCase() === peBase.toLowerCase())) {
+            if (isHinted(plugin, peBase)) {
                 unsupportedDetail = `${peBase} (PE buildId ${img.pe.buildId ?? 'none'} not in verified offset table)`;
                 unsupportedVersion = { gameId: plugin.gameId, buildId: img.pe.buildId };
             }

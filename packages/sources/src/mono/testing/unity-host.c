@@ -3,9 +3,9 @@
  *   unity-host <engine> <link> <get_transform> <get_position> <get_active> <get_enabled>
  *              <set_enabled> <get_color> <transform type> <the layout's 12 offsets>
  *              <the sprite renderer's kind> <every renderer's kind...>
- * The engine is a program linked to fixed addresses: its pages are mapped where it wants them, and
- * nothing of it is started. The functions touch only what they are given
- * and the engine's own data, of which this has a copy. */
+ * The engine is a program linked to fixed addresses, or a Windows UnityPlayer.dll: its pages are mapped
+ * where it wants them, and nothing of it is started. The functions touch only what they are given
+ * and the engine's own data, of which this has a copy, so a Windows one's run here too, called its way. */
 #include <elf.h>
 #include <fcntl.h>
 #include <math.h>
@@ -43,12 +43,43 @@ static int cached, game_object, components, first, tree_at, index_at, places, pa
 static int place_bytes, rotation, scale;
 
 static unsigned long sprite;
-static char *(*get_transform)(char *);
-static void (*get_position)(char *, float *);
-static unsigned char (*get_active)(char *), (*get_enabled)(char *);
-static void (*get_colour)(char *, float *);
+/* the engine's functions, by address, each called the way its system calls one */
+static int is_windows = 0;
+typedef unsigned long At;
+#define CALL(r, at, types, ...)                                                                    \
+    (is_windows ? ((r(__attribute__((ms_abi)) *) types)(at))(__VA_ARGS__)                          \
+                : ((r(*) types)(at))(__VA_ARGS__))
+static At transform_of, position_of, active_of, enabled_of, colour_of;
+static char *get_transform(char *a) { return CALL(char *, transform_of, (char *), a); }
+static void get_position(char *a, float *to) { CALL(void, position_of, (char *, float *), a, to); }
+static unsigned char get_active(char *a) { return CALL(unsigned char, active_of, (char *), a); }
+static unsigned char get_enabled(char *a) { return CALL(unsigned char, enabled_of, (char *), a); }
+static void get_colour(char *a, float *to) { CALL(void, colour_of, (char *, float *), a, to); }
 
 static void put(char *at, int offset, void *value) { memcpy(at + offset, &value, sizeof value); }
+
+/* a DLL's parts sit in the file at other places than in memory, so they are copied in */
+static void map_windows(const char *whole) {
+    unsigned int nt, bytes, at, held, from;
+    unsigned short parts, optional;
+    unsigned long base;
+    memcpy(&nt, whole + 0x3c, 4);
+    memcpy(&parts, whole + nt + 6, 2);
+    memcpy(&optional, whole + nt + 20, 2);
+    memcpy(&base, whole + nt + 24 + 24, 8);
+    memcpy(&bytes, whole + nt + 24 + 56, 4);
+    if (mmap((void *)base, bytes, PROT_READ | PROT_WRITE | PROT_EXEC,
+             MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0) == MAP_FAILED)
+        exit(4);
+    for (int i = 0; i < parts; i++) {
+        const char *part = whole + nt + 24 + optional + 40 * i;
+        memcpy(&at, part + 12, 4);
+        memcpy(&held, part + 16, 4);
+        memcpy(&from, part + 20, 4);
+        memcpy((char *)base + at, whole + from, held);
+    }
+    is_windows = 1;
+}
 
 static void map_engine(const char *file) {
     int fd = open(file, O_RDONLY);
@@ -56,7 +87,12 @@ static void map_engine(const char *file) {
     if (fd < 0 || fstat(fd, &size)) exit(2);
     char *whole = mmap(0, size.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
     Elf64_Ehdr *head = (Elf64_Ehdr *)whole;
-    if (whole == MAP_FAILED || head->e_type != ET_EXEC) exit(3);
+    if (whole == MAP_FAILED) exit(3);
+    if (whole[0] == 'M' && whole[1] == 'Z') {
+        map_windows(whole);
+        return;
+    }
+    if (head->e_type != ET_EXEC) exit(3);
     Elf64_Phdr *part = (Elf64_Phdr *)(whole + head->e_phoff);
     for (int i = 0; i < head->e_phnum; i++, part++) {
         if (part->p_type != PT_LOAD) continue;
@@ -100,13 +136,12 @@ int main(int argc, char **argv) {
                       &places,  &parents,     &transforms, &place_bytes, &rotation, &scale};
     for (int i = 0; i < 12; i++) *offsets[i] = atoi(argv[10 + i]);
     map_engine(argv[1]);
-    void (*link)(char *, char **, int *, int) = (void *)strtoul(argv[2], 0, 0);
-    get_transform = (void *)strtoul(argv[3], 0, 0);
-    get_position = (void *)strtoul(argv[4], 0, 0);
-    get_active = (void *)strtoul(argv[5], 0, 0);
-    get_enabled = (void *)strtoul(argv[6], 0, 0);
-    void (*set_enabled)(char *, char) = (void *)strtoul(argv[7], 0, 0);
-    get_colour = (void *)strtoul(argv[8], 0, 0);
+    At link_with = strtoul(argv[2], 0, 0), enable_with = strtoul(argv[7], 0, 0);
+    transform_of = strtoul(argv[3], 0, 0);
+    position_of = strtoul(argv[4], 0, 0);
+    active_of = strtoul(argv[5], 0, 0);
+    enabled_of = strtoul(argv[6], 0, 0);
+    colour_of = strtoul(argv[8], 0, 0);
     int *transform_types = (void *)strtoul(argv[9], 0, 0);
     transform_types[0] = TRANSFORM_TYPE;
     transform_types[1] = 1;
@@ -156,7 +191,7 @@ int main(int argc, char **argv) {
             was[n] = calloc(1, 0x100);
         }
         /* the engine itself tells every transform its tree and its number */
-        link(tree, was, map, order[0]);
+        CALL(void, link_with, (char *, char **, int *, int), tree, was, map, order[0]);
         for (int n = 0; n < MOST; n++) {
             char *held;
             int index;
@@ -178,8 +213,8 @@ int main(int argc, char **argv) {
             put(half, 0, (void *)kind);
             put(half, game_object, things[n]);
             memcpy(half + NODE, &none, sizeof none);
-            set_enabled(renderer, 1);
-            if (rand() % 2) set_enabled(renderer, 0);
+            CALL(void, enable_with, (char *, char), renderer, 1);
+            if (rand() % 2) CALL(void, enable_with, (char *, char), renderer, 0);
             say(renderer, things[n], kind);
         }
     }

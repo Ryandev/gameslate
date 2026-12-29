@@ -7,10 +7,11 @@ import { MONO_LAYOUTS, UNITY_6000_0_STRUCTS, type MonoLayout } from './mono-layo
 import { MonoReader, MS_A_CALL, READS_A_CALL } from './mono-reader.js';
 import { FakeMono } from './testing/fake-mono.js';
 
-const [first, windows] = MONO_LAYOUTS;
+const [first, windows, oldWindows] = MONO_LAYOUTS;
 guardNotNull(first, 'no layout to test with');
 const old: MonoLayout = first;
 guardNotNull(windows, 'no Windows layout to test with');
+guardNotNull(oldWindows, 'no layout of the older Mono for Windows to test with');
 
 /* Unity 6's, with a made-up build id and place of the list: only the game's own library has those */
 const newer: MonoLayout = {
@@ -25,6 +26,7 @@ const BOTH: Array<[string, MonoLayout]> = [
     ['the older', old],
     ['the newer', newer],
     ["Windows'", windows],
+    ["the older one's for Windows", oldWindows],
 ];
 
 /* one clock reading for ever, so only the reads count */
@@ -446,7 +448,11 @@ describe('MonoReader refuses', () => {
             kind: 'refused',
             reason: `GameSlate can't read this version of Unity's Mono (libmonobdwgc-2.0.so: UnityPlayer.so build ${newer.identity.buildId})`,
         });
-        expect(MONO_LAYOUTS.map(l => l.library)).toEqual(['libmono.so', 'mono-2.0-bdwgc.dll']);
+        expect(MONO_LAYOUTS.map(l => l.library)).toEqual([
+            'libmono.so',
+            'mono-2.0-bdwgc.dll',
+            'mono.dll',
+        ]);
     });
 
     it.each([
@@ -1132,5 +1138,55 @@ describe("MONO-27: Unity 6's Windows Mono, in a game under Proton", () => {
             };
             expect(settled(), `${name} moved`).not.toEqual(want);
         }
+    });
+});
+
+describe("MONO-30: Unity 2017.4's Windows Mono, in a game under Proton", () => {
+    /* the GUID of that library's PDB, as its headers hold it */
+    const BUILD = '9c5ec3c172fdbf4eaf5ee7c932e2865d';
+    const DLL = 'mono.dll';
+
+    it('is read by its own build id, with the layouts the core ships', () => {
+        const { mono, want } = withHero(oldWindows);
+        expect(mono.findModule(DLL)?.build).toEqual({ kind: 'id', id: BUILD });
+        expect(new MonoReader(mono, { now: still }).find(QUERY)).toEqual(want);
+    });
+
+    it.each<[string, LoadedBuild]>([
+        ['another build', { kind: 'id', id: 'bb'.repeat(16) }],
+        ["Linux's build id", { kind: 'id', id: old.identity.buildId }],
+        ['no build id', { kind: 'none' }],
+    ])('is refused with %s, and nothing of it is read', (_, build) => {
+        const { mono } = withHero(oldWindows);
+        mono.modules.set(DLL, { base: 1n, build });
+        const answer = new MonoReader(mono, { now: still }).find(heroQuery({}));
+        expect(answer.kind).toBe('refused');
+        expect(answer).toHaveProperty('reason', expect.stringContaining(DLL));
+        expect(mono.reads).toEqual([]);
+    });
+
+    /* the made-up game is laid out by the layout under test, so only this holds the numbers */
+    it("has Linux's structs, but for a class's fields from `parent` on, 8 bytes later", () => {
+        const { cls, ...rest } = old;
+        expect(oldWindows).toEqual({
+            ...rest,
+            library: DLL,
+            identity: { file: DLL, buildId: BUILD },
+            assemblyList: 0x267310,
+            cls: {
+                finished: cls.finished,
+                genericInstance: null,
+                bytes: cls.bytes + 8,
+                parent: cls.parent + 8,
+                nestedIn: cls.nestedIn + 8,
+                image: cls.image + 8,
+                name: cls.name + 8,
+                namespace: cls.namespace + 8,
+                fieldCount: cls.fieldCount + 8,
+                fields: cls.fields + 8,
+                runtimeInfo: cls.runtimeInfo + 8,
+                nextInRow: cls.nextInRow + 8,
+            },
+        });
     });
 });
