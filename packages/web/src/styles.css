@@ -7149,3 +7149,12 @@ button.guide-need {
 .nudge-suggestions-stack:empty {
     display: none;
 }
+
+/* SETTINGS-770: the uninstall commands, wrapping inside the screen, and a 44 px Copy */
+.uninstall-commands {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.uninstall-commands-copy {
+    min-height: 44px;
+}

@@ -53,4 +53,18 @@ finished, so this is still how it is done. The phone must be on the same network
    cog) on your phone, paste the plugin's manifest URL under "Add plugin" (for a GitHub release,
    `https://github.com/<owner>/<repo>/releases/latest/download/manifest.json`), check the games and
    permissions it shows, and confirm. Added plugins live in `~/.local/share/gameslate/installed/`.
-
+7. To uninstall (the one-line install, or these steps), run in a terminal on the PC:
+   ```
+   systemctl --user disable --now gameslate.service
+   rm -f ~/.config/systemd/user/gameslate.service ~/.local/bin/gameslate
+   systemctl --user daemon-reload
+   rm -rf ~/.local/share/gameslate
+   ```
+   The first stops the service and takes it out of your login; the second removes the unit and the
+   `gameslate` command (a launch wrapper you copied into `~/.local/bin` by hand, such as
+   `n64-gameslate`, is yours to delete); the last removes the program folder, which also holds the
+   plugins you added (`installed`), map builds (`local-assets`) and `downloads`. Your notes, pins
+   and settings (`~/.config/gameslate`) and cache (`~/.cache/gameslate`) stay: delete them too to
+   remove everything. A launch option you set in Steam stays until you remove it there. Settings →
+   Danger zone → Uninstall GameSlate shows the same commands on Linux, with a Copy button, and runs
+   nothing.
