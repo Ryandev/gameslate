@@ -237,6 +237,10 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   unpaired page's field and PAIRING-77's used-up line are not built. Proved by: a web test that
   renders Add a device with a code and finds the digits grouped under the QR code, and finds them
   nowhere in the QR code's link or the landing link. (the lead's decision, #988, 2026-12-29)
+  - Once wrong tries have used up the typed half (`typedUsedUp` of the code's entry in `pending`),
+    the digits are not shown: the page says the typed code no longer works and to make a new code,
+    and the QR code and link go on. Closing Settings without Done drops the code from the page's
+    memory, so reopening Settings shows Add a device, not the old digits (#983, review of #987).
 - **PAIRING-76** The short code is shown only where the link's code is
   already shown (the page that pressed Add a device, and `gameslate pairing`'s terminal), never in
   the Devices list, a log, `GET /api/pairing`, `gameslate status` or a report (PAIRING-22). The PC
@@ -447,7 +451,7 @@ its own route and criteria.
 | The typed code, sent back | the player, typing what the PC's screen showed | the PC over TLS only (`POST /api/pairing/pair`); never logged (PAIRING-22) |
 | "Too many wrong pairing codes… try again in N minutes" and the `CODE_REFUSED` words | the core's own words | the device that sent the code |
 | The device cookie, set when a code is spent | the core (a random 256-bit secret) | that device's browser or icon, `Secure; HttpOnly`, as PAIRING-26 |
-| `touch`, one boolean, in the claim's and the pair's body | the device's browser (`navigator.maxTouchPoints > 1`) | the PC over TLS only; it picks "iPad" in place of "Mac" in the device's name and decides no level (PAIRING-120 to 114) |
+| `touch`, one boolean, in the claim's and the pair's body | the device's browser (`navigator.maxTouchPoints > 1`) | the PC over TLS only; it picks "iPad" in place of "Mac" in the device's name and decides no level (PAIRING-120 to 124) |
 | The confirmation of Make main: the two devices' names | the core, from each device's own `User-Agent`, which that device controls | the PC's own page and `gameslate pairing`'s terminal only |
 | The `hello`, the live state and every broadcast of the WebSocket | the core and the game's memory, through the plugins' packs | a paired device or the PC only; never an unpaired one (PAIRING-69) |
 

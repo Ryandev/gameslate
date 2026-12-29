@@ -2,8 +2,9 @@
  * 17, 18, 60, 64): on the PC's own page and the main device's, Add a device, the Devices list and
  * Factory reset; on another device, whether it's paired and whether it is the main device. The
  * main device is the first to load GameSlate (the maintainer, 2026-12-22). */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { PairedDeviceView, PairingCode, PairingView } from '@gameslate/sdk';
+import { useLatest } from '../hooks/useLatest.js';
 import { managesDevices, type PairingApi } from '../hooks/usePairing.js';
 import { numberedDevices } from './device-names.js';
 import { IDLE, MakeMainDialog, type MakeMainFlow } from './MakeMainDialog.js';
@@ -26,9 +27,17 @@ const lastSeen = (d: PairedDeviceView) =>
         ? 'Connected now'
         : `Last seen ${new Date(d.lastSeen).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`;
 
+/** Said in place of the digits once wrong tries have used up the typed half; the link still works. */
+export const TYPED_USED_UP_NOTE = 'The typed code no longer works: make a new code to type one.';
+
 /** The code just made: its QR code, and the landing link to open first (PAIRING-11). */
-function NewCode(props: { code: PairingCode; onClose: () => void }) {
+function NewCode(props: {
+    code: PairingCode;
+    pending: Extract<PairingView, { asker: 'pc' | 'primary' }>['pending'];
+    onClose: () => void;
+}) {
     const { code } = props;
+    const typedUsedUp = props.pending.some(p => p.id === code.id && p.typedUsedUp === true);
     return (
         <div className="pairing-code">
             <p className="qr-help">
@@ -38,9 +47,14 @@ function NewCode(props: { code: PairingCode; onClose: () => void }) {
                 than asked. Then scan this code.
             </p>
             <QrCode url={code.link} />
-            <p className="qr-help">
-                Or type this code: <strong className="pairing-short-code">{code.shortCode}</strong>
-            </p>
+            {typedUsedUp ? (
+                <p className="qr-help">{TYPED_USED_UP_NOTE}</p>
+            ) : (
+                <p className="qr-help">
+                    Or type this code:{' '}
+                    <strong className="pairing-short-code">{code.shortCode}</strong>
+                </p>
+            )}
             <p className="qr-help">
                 It works once, for {Math.round(code.expiresInS / 60)} minutes.
             </p>
@@ -167,7 +181,7 @@ function Managing(props: {
                     <span>Add a device</span>
                 </button>
             ) : (
-                <NewCode code={api.code} onClose={api.closeCode} />
+                <NewCode code={api.code} pending={view.pending} onClose={api.closeCode} />
             )}
             {devices.length > 0 && (
                 <section className="settings-group">
@@ -232,6 +246,14 @@ function Managing(props: {
 /** Pairing in Share, while other devices may connect. */
 export function PairingSection(props: { api: PairingApi }) {
     const { view, error } = props.api;
+    /* closing Settings without Done drops the code, so reopening shows no old digits */
+    const latest = useLatest(props.api);
+    useEffect(
+        () => () => {
+            if (latest.current.code !== null) latest.current.closeCode();
+        },
+        [latest],
+    );
     return (
         <>
             {managesDevices(view) && <Managing view={view} api={props.api} />}

@@ -69,6 +69,42 @@ describe('PairingSection on the PC', () => {
         expect(CODE.link + CODE.landingLink).not.toMatch(/1234\s?5678/);
     });
 
+    it('PAIRING-115: once wrong tries used up the typed half, the digits are gone and the page says to make a new code', () => {
+        const view: PairingView = {
+            asker: 'pc',
+            devices: [],
+            pending: [{ id: CODE.id, expiresInS: 200, typedUsedUp: true }],
+            main: 'pc',
+        };
+        const r = render(<PairingSection api={pairingApi({ code: CODE, view })} />);
+        expect(r.container.querySelector('.pairing-short-code')).toBeNull();
+        expect(r.text()).not.toContain('1234');
+        expect(flat(r.text())).toContain(
+            'The typed code no longer works: make a new code to type one.',
+        );
+        /* the link's half is untouched */
+        expect(r.container.querySelector(`[aria-label="QR code for ${CODE.link}"]`)).not.toBeNull();
+    });
+
+    it('PAIRING-115: a code whose typed half is not used up keeps its digits', () => {
+        const view: PairingView = {
+            asker: 'pc',
+            devices: [],
+            pending: [{ id: CODE.id, expiresInS: 200, typedUsedUp: false }],
+            main: 'pc',
+        };
+        const r = render(<PairingSection api={pairingApi({ code: CODE, view })} />);
+        expect(r.container.querySelector('.pairing-short-code')?.textContent).toBe('1234 5678');
+    });
+
+    it('PAIRING-115: closing Settings without Done drops the code, so reopening does not show its digits', () => {
+        const api = pairingApi({ code: CODE });
+        const r = render(<PairingSection api={api} />);
+        expect(api.closeCode).not.toHaveBeenCalled();
+        r.unmount();
+        expect(api.closeCode).toHaveBeenCalledTimes(1);
+    });
+
     it('PAIRING-11: offers Add a device and asks the PC for a code', () => {
         const api = pairingApi();
         const r = render(<PairingSection api={api} />);
