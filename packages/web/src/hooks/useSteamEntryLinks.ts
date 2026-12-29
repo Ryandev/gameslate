@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { isSteamEntry, leavingWords } from '../connection/steam-entry.js';
+import { leavingWords } from '../connection/steam-entry.js';
+import { isSteamEntry } from '../gamepad/steamEntry.js';
 import { useLatest } from './useLatest.js';
 
 /** An address is read from a couch and typed on a phone: longer than a passing word. */
@@ -10,7 +11,7 @@ export const ADDRESS_TOAST_MS = 10_000;
 export function useSteamEntryLinks(flashToast: (msg: string, ms?: number) => void): void {
     const toast = useLatest(flashToast);
     useEffect(() => {
-        if (!isSteamEntry(window.location)) return;
+        if (!isSteamEntry()) return;
         const onClick = (event: MouseEvent) => {
             const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
             if (!(link instanceof HTMLAnchorElement)) return;

@@ -4,12 +4,6 @@
  * closes it, so a link that leaves the app isn't followed: the page says where it leads instead.
  */
 
-/** What the entry adds to the app's address (deploy/gs-steam-entry). */
-const STEAM_PARAM = 'steam';
-
-export const isSteamEntry = (loc: Pick<Location, 'search'>): boolean =>
-    new URLSearchParams(loc.search).has(STEAM_PARAM);
-
 /** Where a link leads as a person would type it elsewhere: no scheme, no query, no fragment. */
 function typedAddress(url: URL): string {
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return url.pathname;

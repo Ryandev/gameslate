@@ -103,7 +103,7 @@ open_app() {
   listeners=$(ss -ltnpH "sport = :$port") || refuse "This PC couldn't say which program is on port $port."
   [ -n "$listeners" ] || refuse "$NAME is still starting. Close this, then try again in a minute."
   case "$listeners" in *"pid=$pid,"*) ;; *) refuse "Port $port isn't $NAME's, so this won't open it." ;; esac
-  # ?steam tells the app no other window can be closed here (packages/web/src/connection/steam-entry.ts)
+  # ?steam tells the app no other window can be closed here (packages/web/src/gamepad/steamEntry.ts)
   browse "http://localhost:$port/?steam#settings"
 }
 
