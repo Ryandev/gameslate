@@ -38,7 +38,7 @@ export function FloorUnvisitedLine() {
     );
 }
 
-/** MAP-579: whether every floor of the place is held back, so there is no map to draw yet. */
+/** MAP-582: whether every floor of the place is held back, so there is no map to draw yet. */
 export function useNoMapYet(
     p: Pick<MapPanelProps, 'gameState' | 'mapConfig'>,
     activeLayer: MapLayer,
@@ -55,7 +55,7 @@ export function useNoMapYet(
     });
 }
 
-/** What the Map says in its middle when every floor of the place is held back (MAP-579): nothing
+/** What the Map says in its middle when every floor of the place is held back (MAP-582): nothing
  * of where the map is found, which would be a spoiler. */
 export function NoMapYet(p: {
     p: Pick<MapPanelProps, 'gameState' | 'mapConfig'>;

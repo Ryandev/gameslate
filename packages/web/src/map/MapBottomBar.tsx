@@ -59,7 +59,7 @@ export function MapBottomBar({
     mapsBuild: string | null;
 }) {
     const { camera, hudState, base } = v;
-    /* every floor held back: Tilt, Render and Follow have nothing to act on (MAP-579) */
+    /* every floor held back: Tilt, Render and Follow have nothing to act on (MAP-582) */
     const noMap = useNoMapYet(p, activeLayer, v);
     return (
         <div className="map-bar-bottom">

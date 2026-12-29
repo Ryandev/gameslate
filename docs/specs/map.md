@@ -1009,7 +1009,7 @@ one opened) are its state, not a spoiler: a mark is drawn when its flag is on, a
 - **MAP-378** The line is the whole of MAP-377's change: it names nothing on the floor, and the
   player's arrow on a floor they are not on is not touched by it (left to the maintainer's call,
   #568 item 10). _(#568 item 10)_
-- **MAP-579** A place **every floor of which is held back** says "No map of this place yet." in the
+- **MAP-582** A place **every floor of which is held back** says "No map of this place yet." in the
   middle of the Map, and nothing more: no hint where the map is found, which would be a spoiler. Tilt,
   Render and Follow are not drawn there (they have nothing to act on), and the line of MAP-377 is not
   said under it. Held back is MAP-377's rule for every floor of the place (its own floors, not a

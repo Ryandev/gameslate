@@ -3733,7 +3733,7 @@ select {
     min-width: 0;
     pointer-events: none;
 }
-/* MAP-579: the words in the middle of a Map none of whose floors shows anything yet */
+/* MAP-582: the words in the middle of a Map none of whose floors shows anything yet */
 .map-no-map-yet {
     position: absolute;
     inset: 0;

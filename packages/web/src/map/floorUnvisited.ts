@@ -20,7 +20,7 @@ export function floorUnvisited(o: {
     return [...named, ...o.drawnCells].every(c => view(c) === 'withheld');
 }
 
-/* MAP-579: a place none of whose floors shows anything has no map to draw yet: every floor names cells it
+/* MAP-582: a place none of whose floors shows anything has no map to draw yet: every floor names cells it
  * holds back and the level holds every one of them back. The shown floor's drawing must be read, and
  * hold no cell the floor doesn't name (the rule above); another floor's drawing is not read, so its named
  * cells alone say it. A map still loading, a state or a reveal not read, a floor with no named cells

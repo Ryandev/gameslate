@@ -94,7 +94,7 @@ export function MapChromeLayer({
 }) {
     const { mapOptions, gameId } = p;
     const namesDrawn = usePlaceNamesDrawn(activeLayer).length > 0;
-    /* every floor held back: the Map says so in its middle, not also that this floor is unvisited (MAP-579) */
+    /* every floor held back: the Map says so in its middle, not also that this floor is unvisited (MAP-582) */
     const noMap = useNoMapYet(p, activeLayer, v);
     return (
         <>
