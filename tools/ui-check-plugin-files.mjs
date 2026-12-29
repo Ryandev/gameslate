@@ -1,6 +1,6 @@
 /*
  * FILES-06, 08 in the running app (yarn ui:demo; tools/ui-check-demo.mjs): the plugin with asset code
- * for the demo's game lists every folder it reads on the game's permissions page (SETTINGS-850), in full,
+ * for the demo's game lists every folder it reads on the game's permissions page (SETTINGS-852), in full,
  * each folder in its own element, on a phone, an iPad and at 1280 wide. The demo's PC has accepted none (FILES-13), so the
  * build button on the game's page reads "Review files" (SETTINGS-377): it shows the lines, Cancel
  * sends no yes and starts no build. (Until #895 this was the plugin's page, with a "Build maps"
@@ -68,7 +68,7 @@ const SIZES = [
     { name: '1280 wide', width: 1280, height: 800 },
 ];
 
-/* FILES-34 to 38, SETTINGS-850 in the built page: every folder is drawn in full, nothing runs off the
+/* FILES-34 to 38, SETTINGS-852 in the built page: every folder is drawn in full, nothing runs off the
  * card, and a switch is a finger's size */
 async function checkFilesSection(page, { fail, places, home }) {
     const section = page.locator('.files-section');
@@ -86,7 +86,7 @@ async function checkFilesSection(page, { fail, places, home }) {
         const bad = await section.evaluate(el => {
             const wide = [...el.querySelectorAll('.file-group')].flatMap(card => {
                 const { left, right } = card.getBoundingClientRect();
-                const off = [card, ...card.querySelectorAll('*')].filter(x => {
+                const off = [card, ...card.querySelectorAll('*:not(wbr)')].filter(x => {
                     const r = x.getBoundingClientRect();
                     return r.right > right + 1 || r.left < left - 1;
                 });
@@ -139,7 +139,7 @@ export async function checkPluginFiles(browser, { game, port, expect }) {
         const fail = (ok, what) => expect(game, ok, `plugin files: ${what}`);
         fail(!plugin.files.accepted, 'the demo PC starts with its files already accepted');
         const offered = await offerAFolder(ctx, plugin.id, game, plugin.files.lines[0]?.folder);
-        /* the game's permissions page, where what the plugin reads is listed (SETTINGS-850) */
+        /* the game's permissions page, where what the plugin reads is listed (SETTINGS-852) */
         await openSettingsPage(page, 'permissions');
         await page.evaluate(h => (window.location.hash = h), `#settings/permissions/${game}`);
         const { home, plugins } = await pluginsList(page);

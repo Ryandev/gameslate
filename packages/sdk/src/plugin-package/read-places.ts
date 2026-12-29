@@ -9,7 +9,7 @@ import { z } from 'zod';
  * subfolder of it that a pattern names. */
 export const ReadPlaceSchema = z.object({
     /** the folder as the manifest writes it (`~/…`), or an agreed folder's own name, which carries
-     * no path; its permission is this folder's, whatever `sub` is (SETTINGS-851) */
+     * no path; its permission is this folder's, whatever `sub` is (SETTINGS-853) */
     folder: z.string(),
     /** how a screen names a folder the player agreed to (GAMEDIR-07) */
     shown: z.string().optional(),

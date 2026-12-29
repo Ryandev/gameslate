@@ -5,7 +5,7 @@ import { FileGroups, NOT_FOUND_ALLOWED, type FolderSwitch } from './FileGroups.j
 import { SwitchRow } from './PermissionSwitch.js';
 import { fullPath } from './readGroups.js';
 
-/* "Files, to build maps" on a game's permissions page (SETTINGS-850): everything the game's maps are
+/* "Files, to build maps" on a game's permissions page (SETTINGS-852): everything the game's maps are
  * built from, folder by folder, each folder's switch on its own bullet. The PC says what is read,
  * what is there and which switch is on; nothing here works any of it out. Every word from a manifest
  * or a game is shown as text. */

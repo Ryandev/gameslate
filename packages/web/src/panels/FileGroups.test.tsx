@@ -3,7 +3,7 @@ import type { ReadPlace } from '@gameslate/sdk';
 import { render } from '../testing/render.js';
 import { FileGroups, type FolderSwitch } from './FileGroups.js';
 
-/* The one drawing of what a plugin reads (FILES-34 to 38, SETTINGS-850, 851). */
+/* The one drawing of what a plugin reads (FILES-34 to 38, SETTINGS-852, 853). */
 
 const HOME = '/home/user';
 const PLACES: ReadPlace[] = [
@@ -80,7 +80,7 @@ describe('FileGroups', () => {
         expect(r.container.querySelector('b, i')).toBeNull();
     });
 
-    it('SETTINGS-851: one folder’s bullets show one switch: the same state, and any of them presses it', () => {
+    it('SETTINGS-853: one folder’s bullets show one switch: the same state, and any of them presses it', () => {
         const onPress = vi.fn();
         const r = draw({ switches: [sw({ onPress })] });
         const all = switches(r);
@@ -94,7 +94,7 @@ describe('FileGroups', () => {
         expect(all[0]?.getAttribute('aria-label')).toBe('/home/user/Games/X');
     });
 
-    it('SETTINGS-851: all wait while it is saved, and say so; one that may not be changed is not pressable', () => {
+    it('SETTINGS-853: all wait while it is saved, and say so; one that may not be changed is not pressable', () => {
         const saving = draw({ switches: [sw({ saving: true, shared: 'Also used by Y' })] });
         expect(switches(saving).map(b => b.disabled)).toEqual([true, true, true]);
         expect(saving.text().match(/Saving…/g)).toHaveLength(3);
@@ -103,7 +103,7 @@ describe('FileGroups', () => {
         );
     });
 
-    it('SETTINGS-850: says which other games use the folder, on its own bullet', () => {
+    it('SETTINGS-852: says which other games use the folder, on its own bullet', () => {
         const r = draw({ switches: [sw({ shared: 'Also used by Doom II' })] });
         expect(rows(r)[0]).toBe('/home/user/Games/X Found on this PCAlso used by Doom II');
         expect(rows(r).find(t => t?.includes('Downloads'))).not.toContain('Also used by');

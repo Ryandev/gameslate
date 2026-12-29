@@ -7,7 +7,7 @@ import type { GamePermissions } from '../settings/permissions-state.js';
 import { NOT_FOUND_ALLOWED } from './FileGroups.js';
 import { PermissionsPage } from './PermissionsPage.js';
 
-/* What a game's permissions page says of its files, and of what is read now (SETTINGS-71, 850). */
+/* What a game's permissions page says of its files, and of what is read now (SETTINGS-71, 852). */
 
 const sw = (on: boolean) => ({ on, usable: true });
 const game: GamePermissions = {
@@ -129,7 +129,7 @@ describe('SETTINGS-106: Never read, once, under the list of games', () => {
     });
 });
 
-describe('SETTINGS-850: Files, to build maps', () => {
+describe('SETTINGS-852: Files, to build maps', () => {
     const doom = (over: Partial<PluginView['games'][number]> = {}) =>
         pluginView({
             files: {
@@ -222,7 +222,7 @@ describe('SETTINGS-850: Files, to build maps', () => {
         );
     });
 
-    it('SETTINGS-850: a switch whose folder the PC lists nowhere is still there, as a row', () => {
+    it('SETTINGS-852: a switch whose folder the PC lists nowhere is still there, as a row', () => {
         const folders = [{ folder: '~/Old/doom', on: false, usable: true, sharedWith: [] }];
         const { r, change } = open(doom(), folders);
         const row = [...r.container.querySelectorAll<HTMLElement>('[role="switch"]')].find(e =>
