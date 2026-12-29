@@ -15,13 +15,16 @@ export function splitOnNames(text: string, names: readonly string[]): TextRun[] 
         (a, b) => b.length - a.length,
     );
     if (wanted.length === 0) return [{ text, isName: false }];
-    const pattern = new RegExp(
-        `(?<![\\p{L}\\p{N}])(${wanted.map(escape).join('|')})(?![\\p{L}\\p{N}])`,
-        'gu',
-    );
+    /* the letter or digit before a name is checked by hand: no lookbehind (BROWSER-10) */
+    const pattern = new RegExp(`(${wanted.map(escape).join('|')})(?![\\p{L}\\p{N}])`, 'gu');
     const runs: TextRun[] = [];
     let at = 0;
-    for (const m of text.matchAll(pattern)) {
+    for (let m = pattern.exec(text); m !== null; m = pattern.exec(text)) {
+        if (/[\p{L}\p{N}]$/u.test(text.slice(Math.max(0, m.index - 2), m.index))) {
+            /* inside a word: look again from the next code point */
+            pattern.lastIndex = m.index + ((text.codePointAt(m.index) ?? 0) > 0xffff ? 2 : 1);
+            continue;
+        }
         if (m.index > at) runs.push({ text: text.slice(at, m.index), isName: false });
         runs.push({ text: m[0], isName: true });
         at = m.index + m[0].length;
