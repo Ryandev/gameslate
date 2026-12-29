@@ -37,3 +37,22 @@ describe('MISSIONS-61: the piece around a pin that opens a place', () => {
         expect(kept(exit, 'left')).toBe(false);
     });
 });
+
+describe('MAP-581: the piece around a pin on a layer with drawnWhen', () => {
+    it('is kept back at every level, Everything too: the whole picture draws both forms of a mark', () => {
+        const drawn = { ...layer, drawnWhen: { door_open: { flag: 'doorOpen' } } };
+        const at = (level: SpoilerLevel) =>
+            mapPieceKeptBack(
+                { lm: pin('door', {}), layer: drawn, locationId: 'meadow' },
+                {
+                    scope: scopeAt(level, { state: here, visited: ['meadow'], here: 'meadow' }),
+                    state: here,
+                    pinRules: [],
+                    ctx: {},
+                    done: true,
+                },
+            );
+        expect([at('found'), at('left'), at('all')]).toEqual([true, true, true]);
+        expect(kept(pin('door', {}), 'all')).toBe(false);
+    });
+});

@@ -425,6 +425,28 @@ describe('a map layer’s secret cells', () => {
     });
 });
 
+describe('MAP-579: a map layer’s drawnWhen', () => {
+    const local = (drawnWhen: unknown) =>
+        LocalManifestSchema.safeParse({
+            schemaVersion: 1,
+            locations: {
+                e1m1: {
+                    name: 'Hangar',
+                    map: { viewBox: [10, 10], layers: [{ ...layer, drawnWhen }] },
+                },
+            },
+        });
+
+    it('takes a condition a cell, and refuses an id a drawing could not carry', () => {
+        const cells = { door_open: { flag: 'doorOpen' } };
+        const parsed = local(cells);
+        expect(parsed.success && parsed.data.locations.e1m1?.map?.layers[0]?.drawnWhen).toEqual(
+            cells,
+        );
+        expect(local({ 'a"b': { flag: 'x' } }).success).toBe(false);
+    });
+});
+
 describe('MAP-31: a map layer’s place names', () => {
     const local = (placeNames: unknown) =>
         LocalManifestSchema.safeParse({

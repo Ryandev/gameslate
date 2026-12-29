@@ -20,11 +20,26 @@ export type CellView = (cell: string | undefined) => SpoilerView;
 
 const DRAWN: CellView = () => 'shown';
 
+type CellLayer = Pick<MapLayer, 'exploredWhen' | 'secretWhen' | 'drawnWhen'>;
+
 export function cellViewFor(
-    layer: Pick<MapLayer, 'exploredWhen' | 'secretWhen'>,
+    layer: CellLayer,
     state: GameState | null,
     level: SpoilerLevel,
 ): CellView {
+    const spoilers = spoilerCellView(layer, state, level);
+    const drawn = layer.drawnWhen;
+    if (!drawn) return spoilers;
+    /* MAP-580: a mark the game makes is its state, not a spoiler, so it is read first, at every
+     * level, and an unread one draws nothing */
+    return cell => {
+        const needs = cell !== undefined && Object.hasOwn(drawn, cell) ? drawn[cell] : undefined;
+        if (needs && (!state || evaluate(needs, state) !== 'met')) return 'withheld';
+        return spoilers(cell);
+    };
+}
+
+function spoilerCellView(layer: CellLayer, state: GameState | null, level: SpoilerLevel): CellView {
     const when = layer.exploredWhen;
     const secret = layer.secretWhen;
     if ((!when && !secret) || level === 'all') return DRAWN;
@@ -43,12 +58,18 @@ export function cellViewFor(
     };
 }
 
-/** Whether the layer hides cells now: then only the vector drawing, which can, may draw it. */
-export function layerHidesCells(
-    layer: Pick<MapLayer, 'exploredWhen' | 'secretWhen'>,
-    level: SpoilerLevel,
-) {
+/** Whether spoilers hold cells back now (MAP-19, MAP-170): `exploredWhen` or `secretWhen`, below Everything. */
+export function layerHoldsCellsBack(layer: CellLayer, level: SpoilerLevel) {
     return (layer.exploredWhen !== undefined || layer.secretWhen !== undefined) && level !== 'all';
+}
+
+/**
+ * Whether the layer hides cells now: then only the vector drawing, which can, may draw it. That is
+ * what spoilers hold back, and `drawnWhen` at every level (MAP-581); a caller that asks whether
+ * spoilers are hidden asks `layerHoldsCellsBack`.
+ */
+export function layerHidesCells(layer: CellLayer, level: SpoilerLevel) {
+    return layer.drawnWhen !== undefined || layerHoldsCellsBack(layer, level);
 }
 
 /** A row of a list whose rows are map cells, as its checklist reads it. */

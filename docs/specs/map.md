@@ -881,6 +881,15 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-173** The registry refuses a `secretWhen` key that is not a valid cell id (MAP-19), as it does for `exploredWhen`. _(#412)_
 - **MAP-220** A live enemy or NPC in a shut secret cell is left out as MAP-151 leaves out one in an unexplored cell: at "Only what I've found" and "What's left", off the Map, the boss bar and what the chat is told. A layer names a cell when `exploredWhen` or `secretWhen` does. Once the cell is open, or at Everything, it is drawn; a hurt enemy is drawn wherever it is. _(#412)_
 
+### Cells drawn only while a flag holds (#1064)
+
+A game's own marks on a map (a cross on a blocked street, a scribble on a locked door, an arrow on
+one opened) are its state, not a spoiler: a mark is drawn when its flag is on, at every level.
+
+- **MAP-579** A map layer's `drawnWhen` (a condition per cell id; an sdk change) is optional, and takes the cell ids `exploredWhen` takes: the registry refuses a key a drawing could not carry (MAP-19). _(#1064)_
+- **MAP-580** A cell a layer's `drawnWhen` names is drawn only while its condition is met, at every spoiler level, Everything too: two cells that replace each other (a door scribbled shut, the same door open) are never drawn together. A condition that is not read draws nothing: unknown is not "met". A cell it doesn't name, or whose condition is met, goes on as it would without `drawnWhen` (`exploredWhen` and `secretWhen` still apply to it). _(#1064)_
+- **MAP-581** A layer with `drawnWhen` hides cells (`layerHidesCells`) at every level, Everything too, so its picture is the one that draws only inside the cells drawn (MAP-27); the web's base map and the Map's piece for a row (MISSIONS-61) take it so. `layerHoldsCellsBack` says only what spoilers hold back (`exploredWhen`, `secretWhen`, below Everything): a link that names no cell (MAP-350) is held back by that, never by `drawnWhen` alone. _(#1064)_
+
 ### A note when an update changes the floors (#544)
 
 - **MAP-250** A note whose floor id is no longer on the map is placed by its saved `world` position, on the floor `selectMapLayer` gives that spot (heading 0, no previous floor): the rule that puts the player on a floor, from the floors' own bounds, so it needs no walk graphs and holds in every game. A note whose floor still exists stays on it, whatever its height. _(#544)_
