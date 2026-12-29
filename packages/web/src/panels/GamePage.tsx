@@ -2,13 +2,13 @@ import { useContext, useEffect, useState } from 'react';
 import type { JobStatus } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { mapsHeadline, systemLineOf, type GameEntry } from '../settings/games-list.js';
+import { GameMapsButtons } from './GameMapsButtons.js';
 import { hashOfPluginPlace } from '../settings/plugin-hash.js';
 import { FilesAsk, MayChange } from './PluginFiles.js';
 import { GamePermissionRow } from './GamePermissionRow.js';
 import { GameFilesNote } from './GameFilesNote.js';
 import { GameMapNotes } from './GameMapNotes.js';
 import { PlayingTag } from './PluginRows.js';
-import { SettingsButton, SettingsButtons } from './SettingsButton.js';
 import { SettingsIcon } from './SettingsIcons.js';
 
 /* A game's page in Settings → Games (SETTINGS-374 to 378): its maps, and the plugin that provides
@@ -92,12 +92,14 @@ function MapsBlock(props: {
                     >
                         {headline}
                     </p>
-                    {mayChange && button !== null && (
-                        <SettingsButtons>
-                            <SettingsButton kind="plain" onClick={press} disabled={!canPress}>
-                                {reviews ? 'Review files' : button}
-                            </SettingsButton>
-                        </SettingsButtons>
+                    {mayChange && (
+                        <GameMapsButtons
+                            entry={entry}
+                            page={{ headline, button }}
+                            onPress={press}
+                            canPress={canPress}
+                            reviews={reviews}
+                        />
                     )}
                 </div>
                 <GameMapNotes

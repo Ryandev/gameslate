@@ -1,7 +1,10 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checksForDiff, closureOf, importsOf } from '../tools/ui-checks-for-diff.mjs';
+import { parse } from 'yaml';
+import { checksForDiff, closureOf, importsOf, opensWebkit } from '../tools/ui-checks-for-diff.mjs';
 import { STANDALONE_CHECKS } from '../tools/ui-check-standalone.mjs';
 
 const fake = (tree: Record<string, string>) => ({
@@ -99,6 +102,67 @@ describe('the CI step (DEMO-66, DEMO-67, DEMO-68)', () => {
         expect(ci.indexOf('node tools/ui-checks-for-diff.mjs')).toBeGreaterThan(
             ci.indexOf('yarn build\n'),
         );
+    });
+
+    /* the step's own script, with a tool that names `listed` and a yarn that notes what it is asked */
+    const installWebkit = (listed: string, exit = 0) => {
+        const wf: { jobs: Record<string, { steps: { name?: string; run?: string }[] }> } =
+            parse(ci);
+        const script = wf.jobs.checks?.steps.find(s => s.run?.includes('--list-webkit'))?.run;
+        const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-webkit-step-'));
+        const program = (name: string, body: string) =>
+            fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+        program('node', `printf '%s' "$LISTED"; exit ${exit}`);
+        program('yarn', 'echo "$@" > "$ASKED"');
+        const asked = path.join(bin, 'asked.txt');
+        try {
+            const { status } = spawnSync('bash', ['-e', '-c', script ?? 'exit 99'], {
+                env: {
+                    PATH: `${bin}:${process.env.PATH}`,
+                    LISTED: listed,
+                    ASKED: asked,
+                    PR_BASE: 'base',
+                },
+            });
+            return {
+                status,
+                asked: fs.existsSync(asked) ? fs.readFileSync(asked, 'utf8').trim() : null,
+            };
+        } finally {
+            fs.rmSync(bin, { recursive: true, force: true });
+        }
+    };
+
+    it('DEMO-66: WebKit and its system packages are fetched when a touched check opens it, and not otherwise', () => {
+        expect(installWebkit('')).toEqual({ status: 0, asked: null });
+        expect(installWebkit('ui-check-row-pins.mjs\n')).toEqual({
+            status: 0,
+            asked: 'playwright install --with-deps webkit',
+        });
+        /* a list that could not be made is a failure, not an empty list */
+        expect(installWebkit('', 1)).toEqual({ status: 1, asked: null });
+        expect(ci.indexOf('--list-webkit')).toBeLessThan(
+            ci.indexOf('node tools/ui-checks-for-diff.mjs "$PR_BASE"'),
+        );
+    });
+
+    it('DEMO-66: a check opens WebKit when it, or a file it loads, takes it from Playwright', () => {
+        const web = {
+            'tools/ui-check-a.mjs': "import { run } from './opens.mjs';",
+            'tools/ui-check-b.mjs': "import { chromium } from 'playwright';\n/* not webkit */",
+            'tools/opens.mjs': "import {\n    chromium,\n    webkit,\n} from 'playwright';",
+        };
+        expect(opensWebkit('ui-check-a.mjs', fake(web))).toBe(true);
+        expect(opensWebkit('ui-check-b.mjs', fake(web))).toBe(false);
+        /* and of the repo's own, every one that launches it by the shared launcher, no other */
+        const disk = {
+            exists: (p: string) =>
+                fs.existsSync(path.join(root, p)) && fs.statSync(path.join(root, p)).isFile(),
+            read: (p: string) => fs.readFileSync(path.join(root, p), 'utf8'),
+        };
+        const launching = STANDALONE_CHECKS.filter(c => /\bwebkit\b/.test(disk.read(`tools/${c}`)));
+        expect(launching.length).toBeGreaterThan(0);
+        expect(STANDALONE_CHECKS.filter(c => opensWebkit(c, disk))).toEqual(launching);
     });
 
     it('DEMO-67: the tool runs through the demo runner and exits 1 on a failure', () => {

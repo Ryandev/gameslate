@@ -1,6 +1,6 @@
 import net from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { TLS_HANDSHAKE_BYTE, routeByFirstByte } from './listeners.js';
+import { Listeners, PortTakenError, TLS_HANDSHAKE_BYTE, routeByFirstByte } from './listeners.js';
 
 /*
  * One port for http and https (PAIRING-01): each connection's first byte picks its server. A
@@ -97,5 +97,31 @@ describe('routeByFirstByte', () => {
         await closedOn(client);
         expect(got.plain.socket).toBeNull();
         expect(got.secure.socket).toBeNull();
+    });
+});
+
+describe('a port another program holds (LINUXINSTALL-38)', () => {
+    it('LINUXINSTALL-38 (a): listening on it fails with one plain line naming the port', async () => {
+        const holder = new net.Server();
+        servers.push(holder);
+        await new Promise<void>(resolve => holder.listen(0, '127.0.0.1', resolve));
+        const address = holder.address();
+        const port = typeof address === 'object' && address !== null ? address.port : 0;
+        expect(port).toBeGreaterThan(0);
+
+        const listeners = new Listeners(
+            () => undefined,
+            port,
+            () => undefined,
+        );
+        const failure = await listeners.listenOn(['127.0.0.1']).then(
+            () => null,
+            (e: unknown) => e,
+        );
+        expect(failure).toBeInstanceOf(PortTakenError);
+        expect(failure instanceof PortTakenError && failure.port).toBe(port);
+        expect(failure instanceof Error && failure.message).toBe(
+            `Another program is using port ${port}`,
+        );
     });
 });

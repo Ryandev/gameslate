@@ -2,7 +2,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
-import type { AddressInfo } from 'node:net';
+import net, { type AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -16,6 +16,7 @@ import {
     TAG_COPIES,
     verifyRelease,
 } from '../deploy/linux/verify-release.mjs';
+import { PORT_TAKEN_EXIT } from '../packages/daemon/src/cli/start-notes.js';
 import { printAddressBundle } from '../tools/build-print-address.mjs';
 import { RELEASE_FILES } from '../tools/package-release.mjs';
 import {
@@ -420,6 +421,10 @@ function pcTools(without: string[]): string {
             /* the real tar, which records every call: the order of what it is asked to open is
              * what "nothing is unpacked unless the signature passes" is about */
             fake(tool, `echo "$*" >> "$FAKE_STATE/tar-calls"\nexec "${found}" "$@"`);
+        else if (tool === 'shasum')
+            /* run by its own path: macOS's wrapper finds its perl by the path it is called through,
+             * which a link in this folder breaks (so the install tests ran on no Mac) */
+            fake(tool, `exec "${found}" "$@"`);
         else if (tool === 'id')
             fake(
                 tool,
@@ -496,6 +501,9 @@ function newPc(server: Server): Pc {
                 GAMESLATE_RAW_BASE: `${server.base}/raw`,
                 GAMESLATE_NODE_BASE: `${server.base}/node`,
                 GAMESLATE_WAIT_SECONDS: '5',
+                /* nothing listens on port 1 (a privileged port): a GameSlate on the machine running
+                 * the tests, on its own 4310, can't change what an install here finds */
+                GAMESLATE_PORT: '1',
                 GAMESLATE_YAMA_FILE: path.join(state, 'no-yama'),
             };
             for (const [key, value] of Object.entries(extra)) {
@@ -734,6 +742,60 @@ describe('the stub and the installer, end to end', () => {
         expect(run.code).toBe(1);
         expect(run.err).toContain("didn't answer within 1 seconds");
         expect(run.err).toContain('journalctl --user -u gameslate');
+    });
+
+    /* a program of the player's own holding the port, on a port the system gave this test */
+    async function holdPort(): Promise<{ port: string; close: () => Promise<void> }> {
+        const holder = net.createServer(socket => socket.end());
+        await new Promise<void>(resolve => holder.listen(0, '127.0.0.1', resolve));
+        const address = holder.address();
+        const port = typeof address === 'object' && address !== null ? address.port : 0;
+        expect(port).toBeGreaterThan(0);
+        return { port: String(port), close: () => new Promise(done => holder.close(() => done())) };
+    }
+
+    it('LINUXINSTALL-38 (b): the unit leaves a start that found its port taken stopped, and the installed unit has it', async () => {
+        const unit = fs.readFileSync(path.join(REPO, 'deploy/gameslate.service'), 'utf8');
+        expect(unit).toContain(`\nRestartPreventExitStatus=${PORT_TAKEN_EXIT}\n`);
+        server.publish(build(VERSION));
+        const pc = newPc(server);
+        expect((await pc.run()).code).toBe(0);
+        expect(read(pc.home, '.config/systemd/user/gameslate.service').toString()).toContain(
+            `\nRestartPreventExitStatus=${PORT_TAKEN_EXIT}\n`,
+        );
+    });
+
+    it('LINUXINSTALL-38 (c): a port another program holds is said so, and no success is claimed', async () => {
+        server.publish(build(VERSION, { daemon: 'process.exit(1)\n' }));
+        const pc = newPc(server);
+        const held = await holdPort();
+        try {
+            const run = await pc.run({ GAMESLATE_PORT: held.port });
+            expect(run.code).toBe(1);
+            expect(run.err).toContain(`Another program is using port ${held.port}`);
+            expect(run.err).not.toContain("didn't answer");
+            expect(run.out).not.toContain('installed and running');
+            expect(pc.calls().filter(c => c.includes('restart'))).toEqual([]);
+        } finally {
+            await held.close();
+        }
+    });
+
+    it('LINUXINSTALL-38 (c): a GameSlate already answering that is not this install is not "installed and running"', async () => {
+        server.publish(build(VERSION));
+        const pc = newPc(server);
+        const held = await holdPort();
+        try {
+            const run = await pc.run({ GAMESLATE_PORT: held.port });
+            expect(run.code).toBe(1);
+            expect(run.err).toContain(
+                `Another GameSlate is already answering on port ${held.port}`,
+            );
+            expect(run.out).not.toContain('installed and running');
+            expect(pc.calls().filter(c => c.includes('restart'))).toEqual([]);
+        } finally {
+            await held.close();
+        }
     });
 
     it('LINUXINSTALL-12: with no home-network address it says so and draws no QR', async () => {
@@ -1334,6 +1396,24 @@ describe('updates, reruns and what they leave behind', () => {
             expect(kept).toHaveLength(1);
             expect(read(dataOf(pc), kept[0] ?? '', 'web/index.html').toString()).toContain('1.2.3');
             expect(run.err).toContain(kept[0] ?? 'no folder');
+        });
+
+        it('LINUXINSTALL-38 (c): an update that stopped the service and finds its port taken puts the old install back', async () => {
+            const pc = await installedTwo();
+            server.publish(build('1.3.0', { daemon: 'process.exit(1)\n' }));
+            const holder = net.createServer(socket => socket.end());
+            await new Promise<void>(resolve => holder.listen(0, '127.0.0.1', resolve));
+            const address = holder.address();
+            const port = String(typeof address === 'object' && address !== null ? address.port : 0);
+            try {
+                const run = await pc.run({ GAMESLATE_PORT: port });
+                expect(run.code).toBe(1);
+                expect(run.err).toContain(`Another program is using port ${port}`);
+                expect(run.out).not.toContain('installed and running');
+                expect(installed(pc)).toBe('1.2.3');
+            } finally {
+                await new Promise<void>(done => holder.close(() => done()));
+            }
         });
 
         it('LINUXINSTALL-33: a stop that fails, with the service still running, never says GameSlate is stopped', async () => {

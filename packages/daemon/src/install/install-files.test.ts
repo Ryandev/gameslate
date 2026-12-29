@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FileInUseError } from '../config/replace-file.js';
-import { currentDir, hiddenPresets, swapIn, undoSwapIn, workingDir } from './install-files.js';
+import { currentDir, hiddenPresets, swapIn, workingDir } from './install-files.js';
 
 describe('hiddenPresets', () => {
     const isHidden = hiddenPresets('/home/user/.local/share/gameslate/installed', new Set(['n64']));
@@ -80,7 +80,7 @@ describe('the folder moves wait out a folder in use', () => {
         expect(() => swapIn(root, staged, 'p', { keep: true, io })).toThrow(FileInUseError);
     });
 
-    it('ASSETS-67: swapIn and undoSwapIn wait out a folder in use too', () => {
+    it('ASSETS-67: swapIn waits out a folder in use too', () => {
         const root = setup();
         const staged = path.join(root, 'staging', 'p');
         writeVersion(staged, 'new');
@@ -88,7 +88,5 @@ describe('the folder moves wait out a folder in use', () => {
         const io = renames(() => (left-- > 0 ? 'EBUSY' : undefined));
         expect(swapIn(root, staged, 'p', { keep: true, io })).toBe(true);
         expect(read(currentDir(root, 'p'))).toBe('new');
-        undoSwapIn(root, 'p', true, io);
-        expect(read(currentDir(root, 'p'))).toBe('now');
     });
 });

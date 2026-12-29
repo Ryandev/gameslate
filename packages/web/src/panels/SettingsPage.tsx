@@ -404,7 +404,12 @@ function lastRows(
         reading: { title: `How to read ${PRODUCT_NAME}`, body: <ReadingKeySection /> },
         storage: {
             title: 'Storage',
-            body: <StoragePage plugins={props.plugins.data?.plugins ?? null} />,
+            body: (
+                <StoragePage
+                    plugins={props.plugins.data?.plugins ?? null}
+                    mayChange={mayChangeOf(props.pairing.view) === true}
+                />
+            ),
         },
         report: {
             title: 'Report a problem',

@@ -166,14 +166,14 @@
         {
             "id": "gamecube",
             "repo": "Ryandev/gameslate-gamecube",
-            "version": "0.8.37",
-            "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.37/gamecube-0.8.37.zip",
-            "sha256": "daf279cb725f2615f7f3394cb4bdf9270d7b66fd34beed239df30d6fa285a6fb",
+            "version": "0.8.38",
+            "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.38/gamecube-0.8.38.zip",
+            "sha256": "19f40714466b1269422164664f9d5e6d6654aa3f79469eddf0801ea38efb6c22",
             "manifest": {
                 "id": "gamecube",
                 "name": "GameCube",
                 "author": "Ryandev",
-                "version": "0.8.37",
+                "version": "0.8.38",
                 "minSdk": "0.46.0",
                 "sdkApi": 5,
                 "credits": [
@@ -238,7 +238,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "b2aa1f3ac6b7211ec6b00138a6065730f662770caa1d1c03ff3989c70efbc549"
+                    "sha256": "4b948cde11cf3cec3c91abe0ff3d864b2b35be98583f41d3ad1d4fb685f4c8c5"
                 },
                 "assets": {
                     "file": "assets.js",
@@ -249,14 +249,14 @@
         {
             "id": "idtech1",
             "repo": "Ryandev/gameslate-idtech1",
-            "version": "0.10.21",
-            "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.21/idtech1-0.10.21.zip",
-            "sha256": "e705c4fcf79f5f17f76e62a006ac32cbb550ad1ff9378084f3a8a7d9d5f1f043",
+            "version": "0.11.0",
+            "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.11.0/idtech1-0.11.0.zip",
+            "sha256": "68059943208fbf7426500386e6ba7292697ecd9d0d46fde8a93ca71d22187e8c",
             "manifest": {
                 "id": "idtech1",
                 "name": "Doom",
                 "author": "Ryandev",
-                "version": "0.10.21",
+                "version": "0.11.0",
                 "sdkApi": 5,
                 "minSdk": "0.44.0",
                 "games": [
@@ -266,14 +266,59 @@
                         "title": "Doom",
                         "inputs": [
                             {
+                                "label": "Freedoom, or your own Doom WADs",
+                                "folders": [
+                                    "~/Games/Doom/wads"
+                                ],
+                                "files": [
+                                    "freedoom1.wad",
+                                    "freedoom2.wad",
+                                    "doom.wad",
+                                    "doom2.wad",
+                                    "tnt.wad",
+                                    "plutonia.wad",
+                                    "nerve.wad",
+                                    "masterlevels.wad",
+                                    "sigil.wad",
+                                    "sigil2.wad",
+                                    "id1.wad",
+                                    "Common.kpf"
+                                ],
+                                "partial": true
+                            },
+                            {
                                 "label": "Steam DOOM + DOOM II (all nine campaigns)",
                                 "folders": [
                                     "~/.local/share/Steam/steamapps/common/Ultimate Doom/rerelease",
                                     "~/.steam/steam/steamapps/common/Ultimate Doom/rerelease"
+                                ],
+                                "files": [
+                                    "doom.wad",
+                                    "doom2.wad",
+                                    "tnt.wad",
+                                    "plutonia.wad",
+                                    "nerve.wad",
+                                    "masterlevels.wad",
+                                    "sigil.wad",
+                                    "sigil2.wad",
+                                    "id1.wad",
+                                    "Common.kpf"
                                 ]
                             }
                         ],
                         "builds": [
+                            {
+                                "id": "dcd412d2aaff34498f5af3070a5de2a5e0bea520",
+                                "name": "dsda-doom",
+                                "kind": "program",
+                                "version": "0.30.1"
+                            },
+                            {
+                                "id": "7cfc07a44f9ad7a4c9f31425e9877c716078e6a7",
+                                "name": "dsda-doom",
+                                "kind": "program",
+                                "version": "0.30.2"
+                            },
                             {
                                 "id": "4c82b6ce72a4173179c49c6b13538376fe92e3e4",
                                 "name": "dsda-doom",
@@ -315,11 +360,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "f27d300c1065e48ad2a4538b7f07bd7a9004448306ab7db2199177dce4db1488"
+                    "sha256": "9e92ac0509018dda9919aaf01bc4b7ae64020784216905f50115ee929a3d6564"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "2c9a3ba463dfab218570803c5c5e1fc57eaa3fc3a1b4670bc85c8b8b2d397baf"
+                    "sha256": "0adb44a358d880ff00756f12dea43fb6dafc31bbdc0c80496658e63e7fbb2f7d"
                 }
             }
         },
@@ -2293,14 +2338,14 @@
         {
             "id": "xbox360",
             "repo": "Ryandev/gameslate-xbox360",
-            "version": "0.3.2",
-            "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.3.2/xbox360-0.3.2.zip",
-            "sha256": "633a5efa3de851f10c7619b1c15b5f658752d8ac60736e528c50c59408631211",
+            "version": "0.3.3",
+            "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.3.3/xbox360-0.3.3.zip",
+            "sha256": "54140d3bd4043260f0c9df8c6a942f6e16f298a36da2e3437f4ea8f22a7cd110",
             "manifest": {
                 "id": "xbox360",
                 "name": "Xbox 360",
                 "author": "Ryandev",
-                "version": "0.3.2",
+                "version": "0.3.3",
                 "sdkApi": 5,
                 "minSdk": "0.44.0",
                 "credits": [
@@ -2354,7 +2399,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "e7b588d491dd52242768a3231d5770f707f30cc409e382d802f30b1477af3439"
+                    "sha256": "337b4a12509ae57a28c6b5be657efc801104a83c183e49b12c2ef443747b0831"
                 },
                 "wasm": [
                     {
