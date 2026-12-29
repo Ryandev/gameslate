@@ -1,4 +1,5 @@
 import { useId, type KeyboardEvent } from 'react';
+import { padKeys } from '../gamepad/arrowFocus.js';
 import { guard } from '@gameslate/sdk';
 
 /*
@@ -36,17 +37,28 @@ export function ChoiceRows<T extends string>(props: {
     );
     const id = useId();
     const { options } = props;
-    /* the arrow keys move the choice, wrapping at the ends, as native radio buttons do */
+    /* the arrow keys move the choice, as native radio buttons do */
     const onKeyDown = (e: KeyboardEvent<HTMLFieldSetElement>) => {
+        /* a controller's arrows leave the group (they move the focus; A chooses): they never
+         * change the choice (STEAMENTRY-03) */
+        if (padKeys.has(e.nativeEvent)) return;
         const step = ARROW_STEP[e.key];
         /* Alt or Cmd with an arrow is the browser's Back and assistive tech's: never ours */
         if (step === undefined || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
-        const at = options.findIndex(o => o.value === props.value);
+        /* from the row that has the focus, which is not always the chosen one (a focus that moved
+         * in from outside lands on the first); else from the chosen one */
+        const inputs = [...e.currentTarget.querySelectorAll('input')];
+        const focused = inputs.findIndex(i => i === document.activeElement);
+        const at = focused >= 0 ? focused : options.findIndex(o => o.value === props.value);
+        /* Up and Down stop at the ends and leave the group (the focus moves on, STEAMENTRY-03): a
+         * player with only the arrow keys, as a controller mapped to them is, could never leave it
+         * otherwise. Left and Right wrap, as radio buttons do. */
+        const vertical = e.key === 'ArrowDown' || e.key === 'ArrowUp';
+        if (vertical && (at + step < 0 || at + step >= options.length)) return;
         const next = options[(at + step + options.length) % options.length];
         if (!next) return;
         e.preventDefault();
         props.onChange(next.value);
-        const inputs = e.currentTarget.querySelectorAll('input');
         inputs[options.indexOf(next)]?.focus();
     };
     return (

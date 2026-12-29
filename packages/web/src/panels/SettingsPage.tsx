@@ -40,6 +40,7 @@ import {
     useSettingsPermissions,
 } from './settingsLater.js';
 import { AboutSection } from './AboutSection.js';
+import { useSettingsInput } from './useSettingsInput.js';
 import { ReportSection } from './ReportSection.js';
 import { StoragePage } from './StoragePage.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
@@ -151,9 +152,10 @@ function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | nul
             left.current = null;
             if (kept === null) return;
             el.scrollTop = kept.scrollTop;
-            el.querySelector<HTMLElement>(`[data-page="${kept.from}"]`)?.focus({
-                preventScroll: true,
-            });
+            const row = el.querySelector<HTMLElement>(`[data-page="${kept.from}"]`);
+            row?.focus({ preventScroll: true });
+            /* a page that was short or long leaves the row off screen: the ring must show (STEAMENTRY-03) */
+            row?.scrollIntoView({ block: 'nearest' });
         } else if (last.current === null) {
             left.current = { from: place, scrollTop: el.scrollTop };
             el.scrollTop = 0;
@@ -254,6 +256,7 @@ export function SettingsPage(props: SettingsPageProps) {
     const row = place === null ? undefined : rows.get(place);
     const { busy } = useBusy(props.plugins.data, props.connStatus === 'live');
     const later = laterCrumbs(place, { plugin, game, permissions, data: props.plugins.data });
+    useSettingsInput(page, { place, later, go });
     const heading = headingOf(place, later, row);
     return (
         <PermissionStates.Provider value={permissions.api.data}>
