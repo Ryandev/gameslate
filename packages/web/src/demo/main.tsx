@@ -1,3 +1,4 @@
+import '../polyfills.js';
 import debug from 'debug';
 import '../styles.css';
 import '../widgets/guide.css';
