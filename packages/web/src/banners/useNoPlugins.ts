@@ -1,8 +1,5 @@
 import { usePlugins } from '../hooks/usePlugins.js';
-
-/** What the front page says of plugins in place of "No game streaming" (PLUGINS-94, 95): to add them,
- * that the chosen ones are on their way, or that none could be installed; null for nothing to say. */
-export type NoPluginsLine = 'add' | 'coming' | 'failed' | null;
+import type { NoPluginsLine } from './NoGameBanner.js';
 
 /**
  * Read from the PC's own plugin list while no game streams: null until that list has come, so the page

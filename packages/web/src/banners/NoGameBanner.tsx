@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react';
 import { usePcOs, startsByItself } from '../hooks/usePcOs.js';
 import { SETUP_URL } from '../settings/appConfig.js';
 import type { ConnStatus } from '../session/liveMessages.js';
-import type { NoPluginsLine } from './useNoPlugins.js';
+
+/** What the front page says of plugins in place of "No game streaming" (PLUGINS-94, 95): to add them,
+ * that the chosen ones are on their way, or that none could be installed; null for nothing to say.
+ * Declared here, not in the hook, so the AI prompt's import walk (SETTINGS-53) never reaches the plugin list. */
+export type NoPluginsLine = 'add' | 'coming' | 'failed' | null;
 
 /**
  * Whether the daemon streams a game to this screen. Unknown while connecting: until `hello`
