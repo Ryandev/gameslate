@@ -11,7 +11,7 @@ import type { RunIdentity } from './consent-view.js';
 
 export type EmulatorDesk = Pick<
     ConsentDesk,
-    'standing' | 'blockedNotice' | 'fromEmulator' | 'mayReadRun' | 'runEnded' | 'handedOver'
+    'standing' | 'notReadLine' | 'fromEmulator' | 'mayReadRun' | 'runEnded' | 'handedOver'
 >;
 
 const sameIdentity = (a: RunIdentity, b: RunIdentity): boolean =>
@@ -24,7 +24,13 @@ export class EmulatorQuestion {
     /* the one run the desk was last told of: one question at a time, however many emulators run */
     private told: RunIdentity | null = null;
 
-    constructor(private readonly desk: EmulatorDesk) {}
+    constructor(
+        private readonly desk: EmulatorDesk,
+        /** why a file every reader depends on can't be used, or null: the gate's own answer, which
+         * reads one more file than the desk does (the agreed folders, SETTINGS-367). While there is
+         * a reason nothing is asked, since no answer could be acted on */
+        private readonly problem: () => string | null,
+    ) {}
 
     /** The run the desk was last told of, or null. */
     get about(): RunIdentity | null {
@@ -34,19 +40,40 @@ export class EmulatorQuestion {
     /** Whether the answers kept let this build be looked for in an emulator's memory. Until this
      * is true the reader opens nothing: it only asks (`ask`). */
     mayLook(gameId: string, buildId: string): boolean {
-        return this.desk.standing(gameId, buildId).kind === 'read';
+        return this.problem() === null && this.desk.standing(gameId, buildId).kind === 'read';
     }
 
-    /** What the screens say while a blocked game's emulator runs (SETTINGS-75), or null: with its
-     * Allow kept, the desk's own line says it (SETTINGS-117). */
-    blockedNotice(gameId: string, buildId: string): string | null {
+    /** What the screens say of a game whose emulator runs and whose run was put to the desk
+     * (SETTINGS-75, 78), or null: blocked with its Allow kept, the desk's own line says it
+     * (SETTINGS-117). */
+    notReadAsked(gameId: string, buildId: string): string | null {
+        const why = this.blockedBy(gameId, buildId);
+        return why === 'blocked-though-allowed' ? null : this.lineOf(gameId, why);
+    }
+
+    /** The same with no run put to the desk (which program it is isn't known), so the desk says
+     * nothing of it. */
+    notReadUnasked(gameId: string, buildId: string): string | null {
+        return this.lineOf(gameId, this.blockedBy(gameId, buildId));
+    }
+
+    private blockedBy(gameId: string, buildId: string) {
+        const problem = this.problem();
+        if (problem !== null) return { problem };
         const standing = this.desk.standing(gameId, buildId);
-        const blocked = standing.kind === 'refused' && standing.reason === 'blocked';
-        return blocked ? this.desk.blockedNotice(gameId) : null;
+        if (standing.kind !== 'refused') return null;
+        const { reason } = standing;
+        return reason === 'blocked' || reason === 'blocked-though-allowed' ? reason : null;
+    }
+
+    private lineOf(gameId: string, why: ReturnType<EmulatorQuestion['blockedBy']>): string | null {
+        if (why === null) return null;
+        return this.desk.notReadLine(gameId, typeof why === 'string' ? null : why.problem);
     }
 
     /** Puts the run to the desk, which asks, or says why it isn't read (Never). */
     ask(run: RunIdentity, program: string): void {
+        if (this.problem() !== null) return this.ended();
         if (this.told && !sameIdentity(this.told, run)) this.ended();
         this.told = run;
         const { gameId, pid, buildId, startTime, path, via } = run;

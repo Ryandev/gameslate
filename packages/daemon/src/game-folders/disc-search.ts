@@ -149,18 +149,50 @@ export class DiscSearch {
         },
     ) {}
 
-    /** One search over `games`, for the discs `plugins` read, in `pc`'s game folders. */
-    look(games: readonly Game[], plugins: readonly PinnedSource[], pc: PcGameFolders): DiscLook {
-        const into: SearchInto = { found: new Map(), notRead: [], suggested: [], lines: new Set() };
-        /* nowhere while Windows hasn't said where the player's own files are (FILES-16, 19) */
-        if (pc.buildFoldersProblem !== null)
-            into.lines.add(`Looking for a disc: ${pc.buildFoldersProblem}`);
-        else this.searchGames(games, plugins, pc, into);
+    /** One search over `games`, for the discs `plugins` read, in `pc`'s game folders. Only when
+     * there is none, one of the `blocked` games' is looked for, so it isn't said to be missing
+     * (SETTINGS-75); beside an allowed game's it never makes two. */
+    look(
+        games: readonly Game[],
+        plugins: readonly PinnedSource[],
+        pc: PcGameFolders,
+        blocked: readonly PinnedSource[] = [],
+    ): DiscLook {
+        const lines = new Set<string>();
+        const look = this.lookFor(games, { plugins, blocked }, pc, lines);
         /* each problem said in the log once, and again only after it went away */
-        for (const line of into.lines) if (!this.said.has(line)) this.o.log(line);
-        this.said = into.lines;
-        if (pc.buildFoldersProblem !== null)
+        for (const line of lines) if (!this.said.has(line)) this.o.log(line);
+        this.said = lines;
+        return look;
+    }
+
+    private lookFor(
+        games: readonly Game[],
+        { plugins, blocked }: Record<'plugins' | 'blocked', readonly PinnedSource[]>,
+        pc: PcGameFolders,
+        lines: Set<string>,
+    ): DiscLook {
+        /* nowhere while Windows hasn't said where the player's own files are (FILES-16, 19) */
+        if (pc.buildFoldersProblem !== null) {
+            lines.add(`Looking for a disc: ${pc.buildFoldersProblem}`);
             return { kind: 'cant-tell', reason: pc.buildFoldersProblem };
+        }
+        const look = this.discsOf(games, plugins, pc, lines);
+        if (look.kind !== 'none' || blocked.length === 0) return look;
+        const other = this.discsOf(games, blocked, pc, lines);
+        const saysNothing = look.folders.length === 0 && look.notRead.length === 0;
+        return other.kind !== 'none' || saysNothing ? other : look;
+    }
+
+    /* the discs `plugins` read */
+    private discsOf(
+        games: readonly Game[],
+        plugins: readonly PinnedSource[],
+        pc: PcGameFolders,
+        lines: Set<string>,
+    ): DiscLook {
+        const into: SearchInto = { found: new Map(), notRead: [], suggested: [], lines };
+        this.searchGames(games, plugins, pc, into);
         const discs = [...into.found.values()];
         const [only] = discs;
         if (only && discs.length === 1) return { kind: 'found', disc: only };

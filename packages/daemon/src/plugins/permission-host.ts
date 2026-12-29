@@ -174,8 +174,8 @@ function allowCoversAll(control: PluginControl, pluginId: string, gameId: string
      * asks when it is started (SETTINGS-610), and until then there is nothing to press */
     const answered = new Set(entries.flatMap(e => e.builds));
     const windowsPc = pcIsWindows();
-    /* and on a Windows PC a Linux build can't run, and the emulator reader finds only discs, so a
-     * cartridge's image is never asked about there: nothing to answer for either (SETTINGS-667) */
+    /* and on a Windows PC a Linux build can't run, and the disc search never finds a cartridge's
+     * image (only a file named by GAMESLATE_DISC could still ask): not waited for (SETTINGS-667) */
     const listed = game?.builds ?? [];
     const imageAsks = !windowsPc || (game !== undefined && hasDiscToFind(game));
     return (

@@ -21,6 +21,8 @@ import type { WindowsProgram } from './windows-programs.js';
 vi.mock('./process-attach.js', async importOriginal => ({
     ...(await importOriginal<typeof processAttach>()),
     runProcessAttach: vi.fn(() => () => {}),
+}));
+vi.mock('./emulator-access.js', () => ({
     osEmulators: vi.fn(() => ({ list: () => [], open: () => null })),
 }));
 
@@ -45,6 +47,7 @@ function start() {
         onWrapperMessage: vi.fn(),
         setDiscStatus: vi.fn(),
         onUnread,
+        onAnswersChanged: vi.fn(),
         consent: {},
         readingNow: {},
     } as unknown as GameSlateDaemon;
@@ -63,6 +66,7 @@ function start() {
             log: () => {},
             games: () => [],
             pc,
+            problem: () => null,
             programs: [entry],
         },
         windows,

@@ -92,6 +92,7 @@ export class GameSlateDaemon {
     private bridgeStateEnricher: ((gameId: string, state: GameState) => GameState) | null = null;
     private wrapperListener: (() => void) | null = null;
     private readonly unreadListeners = new Set<(gameId: string) => void>();
+    private readonly answersListeners = new Set<() => void>();
     private packs = new PackCatalog([], [], NO_MISSION_LABELS, new Map());
     private keptUnder: KeptUnder = { notKept: 'no game has streamed' };
     private registry: ReadonlyMap<string, string> = new Map();
@@ -210,6 +211,12 @@ export class GameSlateDaemon {
         this.unreadListeners.add(fn);
     }
 
+    /** Told when an answer, a block or the plugins changed, in that step: a reader still searching
+     * an emulator for a game, which no question is open about, closes it then (SETTINGS-120). */
+    onAnswersChanged(fn: () => void): void {
+        this.answersListeners.add(fn);
+    }
+
     setBridgeStateEnricher(fn: ((gameId: string, state: GameState) => GameState) | null): void {
         this.bridgeStateEnricher = fn;
     }
@@ -225,6 +232,7 @@ export class GameSlateDaemon {
                 this.endLiveSession(gameId);
                 for (const told of this.unreadListeners) told(gameId);
             },
+            changed: () => this.answersListeners.forEach(told => told()),
         });
         this.policy = accessPolicy(os.hostname(), opts.extraHosts, () => this.network.httpsName);
         this.store = new PlayerStore(opts.configDir);

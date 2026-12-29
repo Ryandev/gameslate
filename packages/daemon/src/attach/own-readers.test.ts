@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { osFor, type Os } from '@gameslate/sources';
 import { ImageHashes } from '../pack/image-hashes.js';
 import type * as netcmdAttach from './netcmd-attach.js';
-import { runNetcmdAttach } from './netcmd-attach.js';
+import { NetcmdAttach, runNetcmdAttach } from './netcmd-attach.js';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import { DiscSearch, type DiscLook } from '../game-folders/disc-search.js';
@@ -14,13 +14,16 @@ import type { DirectAttach } from './direct-attach.js';
 import {
     DISC_SEARCH_MS,
     namedDiscSource,
+    ownReaderDeps,
     ownReaderFor,
     searchedDiscSource,
     startOwnReaders,
 } from './own-readers.js';
 import type { ProblemLog } from '../problems/problem-log.js';
 import type * as processAttach from './process-attach.js';
-import { ProcessAttach, runProcessAttach, osEmulators } from './process-attach.js';
+import type * as emulatorAccess from './emulator-access.js';
+import { osEmulators } from './emulator-access.js';
+import { ProcessAttach, runProcessAttach } from './process-attach.js';
 import type { GameSlateDaemon } from '../server.js';
 
 /* the loops are spied on, and koffi isn't loaded: which reader starts is the question */
@@ -31,6 +34,8 @@ vi.mock('./netcmd-attach.js', async importOriginal => ({
 vi.mock('./process-attach.js', async importOriginal => ({
     ...(await importOriginal<typeof processAttach>()),
     runProcessAttach: vi.fn(() => () => {}),
+}));
+vi.mock('./emulator-access.js', () => ({
     osEmulators: vi.fn(() => ({ list: () => [], open: () => null })),
 }));
 
@@ -48,10 +53,12 @@ const DISC = '/home/user/Games/PSX/game.cue';
 function start(platform: 'win32' | 'linux', os: Os = osFor(platform)) {
     const setDiscStatus = vi.fn();
     const onUnread = vi.fn();
+    const onAnswersChanged = vi.fn();
     const daemon = {
         onWrapperMessage: vi.fn(),
         setDiscStatus,
         onUnread,
+        onAnswersChanged,
         consent: {},
         readingNow: {},
     } as unknown as GameSlateDaemon;
@@ -67,10 +74,18 @@ function start(platform: 'win32' | 'linux', os: Os = osFor(platform)) {
             log,
             games: () => [],
             pc,
+            problem: () => null,
         },
         os,
     );
-    return { readers, log: log.mock.calls.flat().join('\n'), setDiscStatus, pc, onUnread };
+    return {
+        readers,
+        log: log.mock.calls.flat().join('\n'),
+        setDiscStatus,
+        pc,
+        onUnread,
+        onAnswersChanged,
+    };
 }
 
 describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
@@ -104,7 +119,7 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
     });
 
     it('OSPROC-07: a Windows zip without koffi.node stops GameSlate as it starts the reader, naming the file', async () => {
-        const actual = await vi.importActual<typeof processAttach>('./process-attach.js');
+        const actual = await vi.importActual<typeof emulatorAccess>('./emulator-access.js');
         vi.mocked(osEmulators).mockImplementationOnce(actual.osEmulators);
         const where = '/home/user/GameSlate/app/koffi.node';
         expect(() => start('win32', osFor('win32', { koffiPath: where }))).toThrow(
@@ -117,6 +132,39 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
         vi.stubEnv('GAMESLATE_NETCMD_PORT', 'abc');
         expect(start('win32').readers).toHaveLength(2);
         expect(() => start('linux')).toThrow("GAMESLATE_NETCMD_PORT=abc isn't a port");
+    });
+
+    it('SETTINGS-120: the emulator reader is told when the answers change, by the daemon’s onAnswersChanged', () => {
+        const told = vi.spyOn(ProcessAttach.prototype, 'answersChanged');
+        const { onAnswersChanged } = start('win32');
+        expect(onAnswersChanged).toHaveBeenCalledTimes(1);
+        (onAnswersChanged.mock.calls[0]?.[0] as () => void)();
+        expect(told).toHaveBeenCalledTimes(1);
+        told.mockRestore();
+    });
+
+    it("SETTINGS-120, SETTINGS-75: RetroArch's reader is handed the blocked games too, and told when an answer goes", () => {
+        const setPlugins = vi.spyOn(NetcmdAttach.prototype, 'setPlugins');
+        const unread = vi.spyOn(NetcmdAttach.prototype, 'unread');
+        const { readers, onUnread } = start('linux');
+        const read = { gameId: 'a' } as PinnedSource;
+        const blocked = { gameId: 'b' } as PinnedSource;
+        for (const reader of readers) reader.setPlugins([read], [blocked]);
+        expect(setPlugins).toHaveBeenCalledWith([read], [blocked]);
+        for (const [told] of onUnread.mock.calls as [(gameId: string) => void][]) told('a');
+        expect(unread).toHaveBeenCalledWith('a');
+        setPlugins.mockRestore();
+        unread.mockRestore();
+    });
+
+    it('SETTINGS-120, SETTINGS-367: the readers are given the gate’s own reason a file can’t be used', () => {
+        const deps = ownReaderDeps({
+            hashes: new ImageHashes({ file: null, log: () => {} }),
+            problems: { add: vi.fn() } as unknown as ProblemLog,
+            log: () => {},
+            control: () => ({ manifests: () => [], gate: () => ({ problem: () => 'damaged' }) }),
+        });
+        expect(deps.problem()).toBe('damaged');
     });
 
     it("on Linux, RetroArch's network commands, as before; no Windows reader", () => {
@@ -159,7 +207,8 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
         const blocked = { gameId: 'blocked' } as PinnedSource;
         readerSources(direct, win.readers)([read], [blocked]);
         (win.setDiscStatus.mock.calls[0]?.[0] as () => unknown)();
-        expect(look.mock.lastCall?.[1]).toEqual([read, blocked]);
+        expect(look.mock.lastCall?.[1]).toEqual([read]);
+        expect(look.mock.lastCall?.[3]).toEqual([blocked]);
         /* and the reader is told which it may read */
         expect(given).toHaveBeenLastCalledWith([read], [blocked]);
         look.mockRestore();
@@ -227,6 +276,7 @@ describe('the disc found by itself (searchedDiscSource)', () => {
                 log: line => lines.push(line),
                 games: () => [],
                 pc: () => ({ homePath: '/home/user' }) as unknown as PcGameFolders,
+                problem: () => null,
                 now: () => clock,
             },
             { look },

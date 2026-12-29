@@ -24,11 +24,9 @@ import {
     PROCESS_LOOK_MS,
     ProcessAttach,
     runProcessAttach,
-    osEmulators,
     type DiscAnswer,
-    type EmulatorAccess,
-    type OpenEmulator,
 } from './process-attach.js';
+import { osEmulators, type EmulatorAccess, type OpenEmulator } from './emulator-access.js';
 
 const BUILD = 'SLUS-00001.0badf00d';
 const DISC = '/home/user/Games/PSX/game.cue';
@@ -157,6 +155,7 @@ function attachWith(
     const attach = new ProcessAttach(daemon, allowingDesk(), [plugin], {
         disc,
         hashes: new ImageHashes({ file: null, log: () => {} }),
+        problem: () => null,
         emulators,
         log,
         now: () => clock,
@@ -218,7 +217,7 @@ describe('the process reader', () => {
         expect(daemon.reportUnsupported).toHaveBeenLastCalledWith('No disc here.');
         entries.length = 0;
         tick();
-        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(null);
+        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(null, 'No disc here.');
         answer = { notice: 'Found a.cue: another version.' };
         tick();
         expect(daemon.reportUnsupported).toHaveBeenLastCalledWith('Found a.cue: another version.');
@@ -323,7 +322,10 @@ describe('the process reader', () => {
         });
         /* cleared once the search no longer fails */
         tick();
-        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(null);
+        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(
+            null,
+            'g in retroarch.exe: found in two places',
+        );
     });
 
     it('WINMEM-07: an emulator run as administrator is said; one that exited before the open is not', () => {
@@ -468,6 +470,7 @@ describe('the process reader', () => {
         const attach = new ProcessAttach(daemon, allowingDesk(), [], {
             disc: () => ({ path: DISC }),
             hashes: new ImageHashes({ file: null, log: () => {} }),
+            problem: () => null,
             emulators: access,
             log: () => {},
             now: () => PROCESS_LOOK_MS,

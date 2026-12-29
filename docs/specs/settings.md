@@ -896,8 +896,9 @@ change what is read.
   program was allowed is Allowed, not Partly allowed, though the Linux build was never answered.
   The reverse of SETTINGS-255's rule for a Windows program off Windows. A console image counts
   there when the emulator reader can ask about it (SETTINGS-120): for a game with a disc to look
-  for (a folder it declares holds a disc's file type, DISC-01). A cartridge's image doesn't: the
-  search never looks for a ROM, and the launch wrapper, which asks for one, doesn't run on Windows. Off
+  for (a folder it declares holds a disc's file type, DISC-01). A cartridge's image isn't waited for: the
+  disc search never finds one, and the launch wrapper, which asks for one, doesn't run on Windows. A file
+  the player names (`GAMESLATE_DISC`) can still be asked about. Off
   Windows an image with no answer is still counted. An Allow that covers none of the builds
   listed now (an update replaced the allowed `.exe` by another) is not Allowed. Why: #920, a
   Windows run of Ship of Harkinian showed "Partly allowed" straight after a full Allow, and the
@@ -999,7 +1000,13 @@ change what is read.
   with no answer end it); there the question says GameSlate can't see the file (SETTINGS-368) and
   that the program was already running. Two emulators are one question. Never, Not now, Block and an
   update's pause (SETTINGS-108, 113, 117) open nothing; any of them, or Forget, while the game plays
-  closes the memory in that step and ends the live game (SETTINGS-121). The question goes when the
+  closes the memory in that step and ends the live game (SETTINGS-121). On Windows the same holds
+  during the search: an emulator opened to look for an allowed game is closed in the step that takes
+  the yes away, or when a launch wrapper connects, not at the next look. While a file the gate
+  reads can't be used (SETTINGS-78, 290, 367) nothing is asked, since no answer could be acted on: the
+  screens give the file's reason. An emulator whose file is not on a drive letter (a network share)
+  is asked about as a file GameSlate can't see (SETTINGS-368). A blocked game is said to be blocked
+  even when Windows won't say which program its emulator is. The question goes when the
   emulator closes, when the disc is another's, and, with no game said to have stopped, when a
   launch wrapper connects (NETCMD-15). The emulator's own folder is never offered for map builds.
   Seen on Windows 11, with DuckStation and one PlayStation game: the question, Allow, the kept Allow at
@@ -1124,7 +1131,7 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-117 | a blocked game with Allow remembered reads nothing and is never prompted; both entries stay in their files; unblocking resumes; the banner says blocked although allowed |
 | SETTINGS-118 | absent file asks; damaged, empty and truncated files ask about everything and allow nothing; the 501st entry is refused; no name or path in an entry; the file is written only by the daemon |
 | SETTINGS-119 | Forget answer asks again at the next attach; a read-only screen can't forget; a removed plugin's answers are listed and can be forgotten |
-| SETTINGS-120 | over both readers, with the real desk: the question names the emulator, the game and the disc's build, and nothing is opened or asked before Allow, nor after Never, Not now or Block; Block, Forget and an update's pause close the memory in that step; Not now ends with the run; a wrapper takes over quietly; two emulators are one question |
+| SETTINGS-120 | over both readers, with the real desk: the question names the emulator, the game and the disc's build, and nothing is opened or asked before Allow, nor after Never, Not now or Block; Block, Forget and an update's pause close the memory in that step, and during the search too; a damaged file gives its reason and asks nothing; an emulator on a share, or one Windows refuses, doesn't stop the next being looked at; Not now ends with the run; a wrapper takes over quietly; two emulators are one question |
 | SETTINGS-121 | a game being read, then forgotten, Never, or paused by an update: every screen gets `game:stopped`, no game is active, the question is still asked, and Allow reads again |
 | SETTINGS-125 to 129 | removing or adding a plugin forgets its Allows (not an update's, not a Never); a file that can't be saved refuses it; the daemon's wiring (`forgetWithGrants`) does it through the installer |
 

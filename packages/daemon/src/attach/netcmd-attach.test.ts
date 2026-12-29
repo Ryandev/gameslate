@@ -109,6 +109,7 @@ function attachWith(
     const attach = new NetcmdAttach(daemon, allowingDesk(), [opts.source ?? plugin], {
         settings: { disc: DISC, port: 55355 },
         hashes: new ImageHashes({ file: null, log: () => {} }),
+        problem: () => null,
         log,
         ...(opts.clock === 'default' ? {} : { now: () => clock }),
         open: () =>
@@ -228,6 +229,7 @@ describe('the attach loop', () => {
         const attach = new NetcmdAttach(daemon, allowingDesk(), [pinned], {
             settings: { disc: DISC, port: 55355 },
             hashes: new ImageHashes({ file: null, log: () => {} }),
+            problem: () => null,
             log: () => {},
             platforms: [platformFor(attachOverNetcmd)],
             exposure: () => Promise.resolve('loopback'),

@@ -67,6 +67,9 @@ export interface ConsentDeskDeps extends FolderDeps {
     /** a program is read from now on / no longer */
     readable: (attach: Attach) => void;
     unreadable: (gameId: string) => void;
+    /** an answer, a block or the plugins changed, and every program asked about was decided again:
+     * a reader still searching for a game no question is open about looks at the answers itself */
+    changed?: () => void;
 }
 
 /* the game and plugin of a state line: ids and names, no version */
@@ -74,6 +77,19 @@ const namedOf = (slots: ReturnType<typeof slotsOf>) => ({
     game: slots.game,
     plugin: { id: slots.plugin.id, name: slots.plugin.name },
 });
+
+/* whether the run is one found on Windows, where every run is "found running": not RetroArch's
+ * network commands, which run off Windows (WINMEM-12) */
+function isWindowsRun(run: Run | undefined): boolean {
+    if (run === undefined) return false;
+    switch (run.via) {
+        case undefined:
+        case 'emulator-memory':
+            return true;
+        case 'network-commands':
+            return false;
+    }
+}
 
 const BUILD_ID = /^[A-Za-z0-9._-]{1,128}$/;
 
@@ -158,10 +174,7 @@ export class ConsentDesk {
             exePath: exe.kind === 'path' ? exe.path : null,
             ...(exe.kind === 'refused' ? { pathRefused: true as const } : {}),
             started: attach.started,
-            /* RetroArch's network commands run off Windows, where "found running" is news */
-            ...(attach.run !== undefined && attach.run.via !== 'network-commands'
-                ? { windowsRun: true as const }
-                : {}),
+            ...(isWindowsRun(attach.run) ? { windowsRun: true as const } : {}),
             others: (this.deps.plugins() ?? []).map(p => p.manifest),
             pc,
         });
@@ -212,14 +225,9 @@ export class ConsentDesk {
         });
     }
 
-    /** "Not read: ..." for a blocked game, or for a file that can't be used (SETTINGS-75, 78). */
-    blockedNotice(gameId: string): string {
-        const { blocks, consents } = this.files();
-        const unusable = [blocks, consents].find(f => f.kind === 'problem');
-        return notReadNotice(
-            this.find(gameId)?.game.title ?? gameId,
-            unusable?.kind === 'problem' ? unusable.reason : null,
-        );
+    /** "Not read: ..." for a blocked game, or for the file that can't be used (SETTINGS-75, 78). */
+    notReadLine(gameId: string, problem: string | null): string {
+        return notReadNotice(this.find(gameId)?.game.title ?? gameId, problem);
     }
 
     /** Whether one run of a PC game may be read now (WINGAME-10): only the run the player was
@@ -357,6 +365,7 @@ export class ConsentDesk {
             this.settle(session);
         }
         this.broadcast();
+        this.deps.changed?.();
     }
 
     /* ---- screens ---- */
@@ -520,6 +529,7 @@ export class ConsentDesk {
         this.frame = null;
         for (const session of this.sessions.values()) this.settle(session);
         this.broadcast();
+        this.deps.changed?.();
     }
 
     /* ---- what screens are told ---- */

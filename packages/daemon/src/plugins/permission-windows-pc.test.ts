@@ -159,6 +159,11 @@ describe('SETTINGS-667: a build that cannot run on this PC is nothing to answer'
         expect(statusWith([IMAGE, second], ['b3', 'b4'], DISC)).toBe('allowed');
     });
 
+    it('SETTINGS-667: a Windows PC counts the image of a game with a cartridge folder and a disc folder: its disc can be found', () => {
+        windows = true;
+        expect(statusWith([EXE, IMAGE], ['b2'], [...CARTRIDGE, ...DISC])).toBe('partly-allowed');
+    });
+
     it('a Windows PC: an image that was answered still needs no more, and an Allow for it counts', () => {
         windows = true;
         expect(statusWith([EXE, IMAGE], ['b2', 'b3'])).toBe('allowed');

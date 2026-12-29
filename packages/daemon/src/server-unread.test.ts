@@ -14,7 +14,7 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 describe('WINGAME-08: the daemon tells a reader when the desk takes an answer away', () => {
-    it('WINGAME-08: forgetting the answer for a game being read calls the listener with that game', () => {
+    it('WINGAME-08: forgetting the answer for a game being read calls every listener with that game', () => {
         const daemon = new GameSlateDaemon({
             port: 0,
             webDistDir: tmp,
@@ -23,11 +23,15 @@ describe('WINGAME-08: the daemon tells a reader when the desk takes an answer aw
             network: { saved: false, fixed: false },
         });
         wireAllowed(daemon, tmp);
+        /* the emulator reader's and the PC-game reader's */
         const told: string[] = [];
+        const second: string[] = [];
         daemon.onUnread(gameId => void told.push(gameId));
+        daemon.onUnread(gameId => void second.push(gameId));
         daemon.consent.fromWrapper({ gameId: 'g', program: 'x', pid: 5, buildId: BUILD_ID });
         expect(told).toEqual([]);
         expect(daemon.consent.forget('demo', 'g')).toBeNull();
         expect(told).toEqual(['g']);
+        expect(second).toEqual(['g']);
     });
 });

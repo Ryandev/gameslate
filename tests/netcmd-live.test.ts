@@ -98,6 +98,7 @@ describe.runIf(LIVE)('reading RetroArch over its network commands, live', () => 
                 {
                     settings: { disc, port: PORT },
                     hashes: new ImageHashes({ file: null, log: () => {} }),
+                    problem: () => null,
                     log: () => {},
                 },
             );

@@ -78,6 +78,7 @@ async function readerProblems(platform: Platform, plugins = [plugin]): Promise<P
         {
             settings: { disc: DISC, port: 55355 },
             hashes: new ImageHashes({ file: null, log: () => {} }),
+            problem: () => null,
             log: () => {},
             open: () => Promise.reject(new Error('faked')),
             platforms: [platform],

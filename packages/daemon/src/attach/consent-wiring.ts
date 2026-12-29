@@ -98,11 +98,13 @@ export function daemonConsent(
         reading: ReadingNow;
         /** a game that was read is read no more while it runs (SETTINGS-121) */
         unread: (gameId: string) => void;
+        /** the answers, the blocks or the plugins changed (SETTINGS-120) */
+        changed: () => void;
         /** the look at a process's file; the OS's own unless a test gives one */
         exePathOf?: (pid: number) => ExeRead;
     },
 ): ConsentDesk {
-    const { control, say, reading, unread, exePathOf = exePathOrNull } = hooks;
+    const { control, say, reading, unread, changed, exePathOf = exePathOrNull } = hooks;
     return new ConsentDesk({
         consents: new ReadingConsents(configDir, line => console.error(line)),
         blocks: new ReadingBlocks(configDir, line => console.error(line)),
@@ -123,6 +125,7 @@ export function daemonConsent(
         },
         log: line => console.error(line),
         say,
+        changed,
         ...readingHooks(reading, unread),
     });
 }

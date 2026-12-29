@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PluginManifestSchema, type PluginManifest } from '@gameslate/sdk';
 import { GameSlateDaemon } from '../server.js';
+import type { PluginControl } from '../plugins/control.js';
 import type { LoadedPlugins } from '../plugins/loader.js';
 import type { EmulatorDesk } from '../attach/emulator-question.js';
 import { emptyPluginControl, loaded } from './plugin-control.js';
@@ -79,7 +80,7 @@ export function manifestOf(spec: {
  * emulator's, RetroArch's) that aren't about the question. */
 export const allowingDesk = (): EmulatorDesk => ({
     standing: () => ({ kind: 'read' }),
-    blockedNotice: () => '',
+    notReadLine: () => '',
     fromEmulator: () => {},
     mayReadRun: () => true,
     runEnded: () => {},
@@ -91,7 +92,11 @@ export const allowingDesk = (): EmulatorDesk => ({
 export function readerDaemon(
     dir: string,
     builds: { id: string; name: string }[],
-): { daemon: GameSlateDaemon; update: (builds: { id: string; name: string }[]) => void } {
+): {
+    daemon: GameSlateDaemon;
+    control: PluginControl;
+    update: (builds: { id: string; name: string }[]) => void;
+} {
     const daemon = new GameSlateDaemon({
         port: 0,
         webDistDir: dir,
@@ -106,5 +111,5 @@ export function readerDaemon(
         control.setLoaded(pluginListing('g', listed));
     update(builds);
     daemon.setPluginControl(control);
-    return { daemon, update };
+    return { daemon, control, update };
 }
