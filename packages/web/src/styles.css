@@ -712,6 +712,7 @@ select {
     user-select: none;
     -webkit-tap-highlight-color: transparent;
     touch-action: none;
+    cursor: grab;
 }
 
 .map-stage *:not(input):not(textarea) {
@@ -742,15 +743,9 @@ select {
     z-index: 9;
 }
 
-.map-stage.is-zoomed {
-    cursor: grab;
-}
-
+.map-stage:active,
 .map-stage.is-dragging,
 .map-stage.is-dragging * {
-    cursor: grabbing;
-}
-.map-stage.is-zoomed:active {
     cursor: grabbing;
 }
 

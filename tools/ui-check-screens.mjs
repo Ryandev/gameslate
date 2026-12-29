@@ -9,6 +9,8 @@
  */
 
 import { checkMapPinch } from './ui-check-map-pinch.mjs';
+import { checkMapRoom } from './ui-check-map-room.mjs';
+import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
 import path from 'node:path';
 import { checkBaselines } from './ui-baselines.mjs';
 import { checkSlotGeometry } from './ui-check-slots.mjs';
@@ -71,6 +73,8 @@ async function checkGameScreens({ browser, safari, game, port, expect, root, out
         await checkRefRows({ browser: b, engine, game, url, ready, expect });
         await checkPad({ browser: b, engine, game, url, ready, expect });
         await checkMapPinch({ browser: b, engine, game, url, ready, expect });
+        if (game in DEMO_LOCAL_ASSETS)
+            await checkMapRoom({ browser: b, engine, game, url, ready, expect });
         await checkFloorList({ browser: b, engine, game, url, ready, expect, outDir });
         await checkReportCopies({ browser: b, engine, game, url, expect });
     }
