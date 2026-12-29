@@ -85,7 +85,7 @@ describe('the installer script', () => {
             'ClickNext=Click Install, or Advanced install... to choose the folder, or Cancel to exit Setup.',
         );
         expect(routine('function ShouldSkipPage')).toMatch(
-            /Result := \(not AdvancedInstall\) and \(\(PageID = wpSelectDir\) or \(PageID = wpSelectTasks\)\)/,
+            /Result := \(not AdvancedInstall\) and \(\(PageID = wpSelectDir\) or \(PageID = wpSelectTasks\) or \(PageID = PluginsPage\.ID\)\)/,
         );
         /* the tickbox starts unticked, and only it makes the desktop icon */
         expect(section('Tasks')).toEqual([
@@ -167,11 +167,16 @@ describe('the installer script', () => {
     });
 
     it("INSTALLER-07, INSTALLER-09: an update's build is removed on uninstall and replaced on upgrade", () => {
-        for (const s of ['UninstallDelete', 'InstallDelete'])
-            expect(section(s)).toEqual([
-                'Type: filesandordirs; Name: "{app}\\app"',
-                'Type: filesandordirs; Name: "{app}\\update"',
-            ]);
+        const build = [
+            'Type: filesandordirs; Name: "{app}\\app"',
+            'Type: filesandordirs; Name: "{app}\\update"',
+        ];
+        expect(section('InstallDelete')).toEqual(build);
+        /* and the plugin choice the installer wrote (PLUGINS-83) */
+        expect(section('UninstallDelete')).toEqual([
+            ...build,
+            'Type: files; Name: "{app}\\plugins-wanted.json"',
+        ]);
     });
 
     it('INSTALLER-08: asks whether to keep the data, keeps it when silent, and deletes it only on a No or /REMOVEDATA', () => {
@@ -267,7 +272,7 @@ describe('the installer script', () => {
 
     it('INSTALLER-10: asks nothing about the game, no setup script, no firewall, no environment, and an interactive elevated run refuses', () => {
         expect(section('Files')[0]).toMatch(
-            /Excludes: "Setup-GameSlate\.ps1,Setup-GameSlate\.cmd"/,
+            /Excludes: "Setup-GameSlate\.ps1,Setup-GameSlate\.cmd,plugins-wanted\.json"/,
         );
         expect(ISS).not.toMatch(
             /\[Registry\]|netsh|NetFirewall|SetEnvironmentVariable|HKCU\\Environment|RegWrite/i,
