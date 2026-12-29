@@ -59,7 +59,9 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   seen from a couch, on every control, and it keeps 3:1 against what is behind it (a dark outline on
   a light band, so a pale card and a dark one alike); a control the focus moves to is scrolled into view. The links and buttons of the banners
   above the page (the yellow bar's "How to set up GameSlate") are in the same focus order, before the
-  page's own; the entry still starts on the page's first button.
+  page's own; the entry still starts on the page's first button. A link in a line of words draws its ring
+  inside its own padded box, so it covers none of the words beside it (`tools/ui-check-ring.mjs`
+  measures it on the no-game bar, in both engines).
   Nothing needs a pointer, and touch and mouse go on working as they do. Held by:
   `packages/web/src/panels/SettingsPad.test.tsx` (through Settings itself: the arrow keys move the
   focus down and up the page and stop at its ends, with nothing focused an arrow takes the first

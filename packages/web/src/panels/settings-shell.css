@@ -488,3 +488,17 @@ html[data-input='pad'] .choice-row:has(input:focus) {
     outline-offset: -3px;
     box-shadow: inset 0 0 0 6px var(--ring-light);
 }
+/* A link or button in a line of words (the banners', 16 px high) draws its ring inside its own box,
+ * which is padded 2 px up and 4 px across (the margin takes it back, so no word moves): an outside
+ * ring and its band covered the words beside it. The box is white with dark words, so the dark ring
+ * keeps 3:1 against what is behind it (the amber tint under a bar made the dark outline 1.4:1). */
+html [data-banners] :is(a, .text-link-btn):focus-visible,
+html[data-input='pad'] [data-banners] :is(a, .text-link-btn):focus {
+    padding: 2px 4px;
+    margin: -2px -4px;
+    background: var(--ring-light);
+    color: var(--ring-dark);
+    outline: 3px solid var(--ring-dark);
+    outline-offset: -3px;
+    box-shadow: none;
+}

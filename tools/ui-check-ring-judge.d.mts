@@ -13,3 +13,17 @@ export function ringProblems(
         behind: readonly (readonly string[])[];
     }[],
 ): string[];
+export interface Rect {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+}
+export function ringReach(m: {
+    outlineOffset: number;
+    outlineWidth: number;
+    shadowSpread: number;
+}): number;
+export function ringOverlapProblems(
+    controls: readonly { name: string; box: Rect; reach: number; texts: readonly Rect[] }[],
+): string[];

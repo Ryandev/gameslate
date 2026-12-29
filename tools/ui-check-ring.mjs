@@ -11,7 +11,12 @@
 import { closeRouted } from './close-routed.mjs';
 import { seedSpoilers, spoilerPrefs } from './demo-spoilers.mjs';
 import { openSettingsHome, openSettingsPage } from './ui-check-nav.mjs';
-import { ringColours, ringProblems } from './ui-check-ring-judge.mjs';
+import {
+    ringColours,
+    ringOverlapProblems,
+    ringProblems,
+    ringReach,
+} from './ui-check-ring-judge.mjs';
 
 const PAGES = [null, 'share', 'spoilers', 'storage', 'permissions', 'plugins'];
 
@@ -34,6 +39,21 @@ function measureRings(pageName) {
         }
         return colours;
     };
+    const rectOf = r => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+    /* the words of the line or row around a control, apart from its own */
+    const textsAround = el => {
+        const around =
+            el.closest('p, li, .no-game, .unsupported-game, .consent-banner') ?? el.parentElement;
+        const texts = [];
+        const walker = document.createTreeWalker(around, 4 /* NodeFilter.SHOW_TEXT */);
+        for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+            if (el.contains(t) || !(t.textContent ?? '').trim()) continue;
+            const range = document.createRange();
+            range.selectNodeContents(t);
+            for (const r of range.getClientRects()) texts.push(rectOf(r));
+        }
+        return texts;
+    };
     const found = [];
     const controls = document.querySelectorAll(
         '[data-banners] a[href], [data-banners] button:not([disabled]), .settings-own a[href], .settings-own button:not([disabled]), .settings-own input:not([disabled]), .settings-own summary',
@@ -47,7 +67,18 @@ function measureRings(pageName) {
         const drawn = el.matches('input[type="radio"]') ? (el.closest('label') ?? el) : el;
         const s = window.getComputedStyle(drawn);
         const inside = Number.parseFloat(s.outlineOffset) < 0;
+        const texts = textsAround(el);
+        const spread = s.boxShadow.includes('inset')
+            ? 0
+            : Number.parseFloat((s.boxShadow.match(/-?[\d.]+px/g) ?? [])[3] ?? '0');
         found.push({
+            box: rectOf(drawn.getBoundingClientRect()),
+            outline: {
+                offset: Number.parseFloat(s.outlineOffset),
+                width: s.outlineStyle === 'none' ? 0 : Number.parseFloat(s.outlineWidth),
+                spread,
+            },
+            texts,
             name: `${pageName}: ${drawn.tagName.toLowerCase()}.${drawn.className} "${(drawn.textContent ?? '').trim().slice(0, 30)}"`,
             style: {
                 outlineStyle: s.outlineStyle,
@@ -86,6 +117,36 @@ async function reach(page, what, step) {
     }
 }
 
+/* the PC says no game runs: its hello is rewritten, the game's state and events held back and the
+ * consent's lists emptied, so the "No game streaming" bar and its link are on the page */
+async function showNoGame(page) {
+    await page.routeWebSocket('**/ws', ws => {
+        const server = ws.connectToServer();
+        server.onMessage(m => {
+            if (typeof m !== 'string') return ws.send(m);
+            const msg = JSON.parse(m);
+            if (msg.type === 'hello')
+                return ws.send(JSON.stringify({ ...msg, activeGameId: null, lastSession: null }));
+            if (msg.type === 'consent:state')
+                return ws.send(
+                    JSON.stringify({ ...msg, prompts: [], waiting: [], reading: [], paused: [] }),
+                );
+            if (!/^(state:|event)/.test(msg.type)) ws.send(m);
+        });
+        ws.onMessage(m => server.send(m));
+    });
+}
+
+/** One page's measures, the judge's inputs; the banner's link must be among them when asked. */
+async function measurePage(page, what, id) {
+    await page.waitForTimeout(300);
+    const here = await page.evaluate(measureRings, id ?? 'home');
+    /* a page with no control measured is no page measured */
+    if (here.length === 0)
+        throw new Error(`the ring check never met its subject: ${what} had no control to focus`);
+    return here;
+}
+
 async function measureEngine(browser, { port, game }) {
     const ctx = await browser.newContext({
         viewport: { width: 360, height: 780 },
@@ -96,26 +157,30 @@ async function measureEngine(browser, { port, game }) {
         /* the first-open spoiler question stands over a browser with nothing saved: answered, as the
          * other checks' browsers are (demo-spoilers.mjs) */
         await seedSpoilers(ctx, spoilerPrefs([game], 'all'));
+        const all = [];
         const page = await ctx.newPage();
         await page.goto(`http://localhost:${port}/`);
         await reach(page, 'the app', () => page.waitForSelector('[data-panel-tab="settings"]'));
-        const measured = [];
         for (const id of PAGES) {
             const what = `Settings ${id ?? 'home'}`;
             await reach(page, what, () =>
                 id === null ? openSettingsHome(page) : openSettingsPage(page, id),
             );
-            await page.waitForTimeout(300);
-            const here = await page.evaluate(measureRings, id ?? 'home');
-            /* a page with no control measured is no page measured */
-            if (here.length === 0)
-                throw new Error(
-                    `the ring check never met its subject: ${what} had no control to focus`,
-                );
-            for (const m of here)
-                measured.push({ name: m.name, ring: ringColours(m.style), behind: m.behind });
+            all.push(...(await measurePage(page, what, id)));
         }
-        return measured;
+        /* the yellow bar: a second page with no game, where its link is on the page */
+        const bare = await ctx.newPage();
+        await showNoGame(bare);
+        await bare.goto(`http://localhost:${port}/`);
+        await reach(bare, 'the no-game page', () => bare.waitForSelector('.no-game a'));
+        await reach(bare, 'Settings home (no game)', () => openSettingsHome(bare));
+        const bar = await measurePage(bare, 'Settings home (no game)', null);
+        if (!bar.some(m => m.name.includes('How to set up GameSlate')))
+            throw new Error(
+                "the ring check never met its subject: the yellow bar's link was not measured",
+            );
+        all.push(...bar);
+        return all;
     } finally {
         await closeRouted(ctx);
     }
@@ -126,7 +191,28 @@ export async function checkRing(engines, { game, port, expect }) {
     for (const [engine, browser] of Object.entries(engines)) {
         const label = `${game}, focus ring, ${engine}`;
         try {
-            const problems = ringProblems(await measureEngine(browser, { port, game }));
+            const measured = await measureEngine(browser, { port, game });
+            const problems = [
+                ...ringProblems(
+                    measured.map(m => ({
+                        name: m.name,
+                        ring: ringColours(m.style),
+                        behind: m.behind,
+                    })),
+                ),
+                ...ringOverlapProblems(
+                    measured.map(m => ({
+                        name: m.name,
+                        box: m.box,
+                        reach: ringReach({
+                            outlineOffset: m.outline.offset,
+                            outlineWidth: m.outline.width,
+                            shadowSpread: m.outline.spread,
+                        }),
+                        texts: m.texts,
+                    })),
+                ),
+            ];
             expect(label, problems.length === 0, problems.slice(0, 5).join('; '));
         } catch (err) {
             expect(label, false, err.message);

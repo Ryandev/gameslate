@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { effectiveBackground, ringColours, ringProblems } from '../tools/ui-check-ring-judge.mjs';
+import {
+    effectiveBackground,
+    ringColours,
+    ringOverlapProblems,
+    ringProblems,
+    ringReach,
+} from '../tools/ui-check-ring-judge.mjs';
 
 /* STEAMENTRY-03: the judge of tools/ui-check-ring.mjs fails, on made-up measurements, a ring that
  * does not keep 3:1 against what is behind it; the numbers are those the lead read off the PC. */
@@ -94,5 +100,52 @@ describe('ui-check-ring: the colours Settings draws the ring in', () => {
         );
         /* the old white ring alone would not have */
         expect(ringProblems([control('old', ['#ffffff'], [[PALE]])])).toHaveLength(1);
+    });
+});
+
+describe('ui-check-ring: a ring stays clear of the words beside its control', () => {
+    /* the yellow bar on a phone: a 156 x 16 link at the end of a sentence, as the Thinkpad measured */
+    const link = { left: 100, top: 40, right: 256, bottom: 56 };
+    const words = { left: 14, top: 40, right: 98, bottom: 56 };
+    const wrapped = { left: 14, top: 58, right: 60, bottom: 74 };
+    it('STEAMENTRY-03: fails the outside ring and its 9 px band over the words beside the link', () => {
+        const reach = ringReach({ outlineOffset: 3, outlineWidth: 3, shadowSpread: 9 });
+        expect(reach).toBe(9);
+        const out = ringOverlapProblems([
+            { name: 'How to set up GameSlate', box: link, reach, texts: [words, wrapped] },
+        ]);
+        expect(out).toHaveLength(1);
+        expect(out[0]).toContain('How to set up GameSlate');
+    });
+    it('STEAMENTRY-03: passes a ring drawn inside the box, which reaches nothing', () => {
+        const reach = ringReach({ outlineOffset: -3, outlineWidth: 3, shadowSpread: 0 });
+        expect(reach).toBe(0);
+        expect(
+            ringOverlapProblems([{ name: 'link', box: link, reach, texts: [words, wrapped] }]),
+        ).toEqual([]);
+    });
+    it('STEAMENTRY-03: fails when no control was measured, and says so', () => {
+        expect(ringOverlapProblems([])).toEqual(['ring overlap: no control was measured']);
+    });
+});
+
+describe('ui-check-ring: how a banner link draws its ring', () => {
+    it('STEAMENTRY-03: inside its own padded box, on white with dark words, no band', () => {
+        const css = readFileSync('packages/web/src/panels/settings-shell.css', 'utf8').replace(
+            /\/\*[\s\S]*?\*\//g,
+            '',
+        );
+        const rule = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].find(m =>
+            /\[data-banners\] :is\(a, \.text-link-btn\):focus-visible/.test(m[1] ?? ''),
+        )?.[2];
+        expect(rule).toMatch(/outline:\s*3px solid var\(--ring-dark\)/);
+        expect(rule).toMatch(/outline-offset:\s*-3px/);
+        expect(rule).toMatch(/background:\s*var\(--ring-light\)/);
+        expect(rule).toMatch(/margin:\s*-2px -4px/);
+        expect(rule).toMatch(/box-shadow:\s*none/);
+        /* dark on white, its own background, is what the ring is judged against */
+        expect(
+            ringProblems([control('banner link', ['rgb(13, 13, 12)'], [['rgb(255, 255, 255)']])]),
+        ).toEqual([]);
     });
 });
