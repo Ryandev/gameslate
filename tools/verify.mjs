@@ -27,7 +27,8 @@ export const LOCAL_FILE_TESTS = [
     'tests/demo-os.test.ts',
     'packages/drive/src/n64/find-series.test.ts',
     'packages/sdk/src/host/addresses.test.ts',
-    'packages/daemon/src/assets/extract-to-store.test.ts',
+    'packages/daemon/src/assets/freedoom-first-map.test.ts',
+    'packages/daemon/src/assets/freedoom-all-maps.test.ts',
 ];
 
 /** Each step's yarn arguments: with `--remote`, the check and the demo run on the gaming PC's

@@ -56,7 +56,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
 
 ### The tester's report (`packages/web/src/panels/ProblemReport*.tsx`, `connection/problem-report.ts`)
 
-- **REPORTS-01** Settings → About has a "Report a problem" button. It opens a sheet showing the
+- **REPORTS-01** Settings → Report a problem (SETTINGS-820) has a "Report a problem" button. It opens a sheet showing the
   report's exact text, read-only, and a box for the tester's own note; the text shown changes with
   the note. Nothing leaves the PC or the page until the tester taps a button on the sheet.
   _(the maintainer, 2026-12-16, #37)_
@@ -88,7 +88,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
 - **REPORTS-05** No daemon route returns, opens or sends an issue link, and the daemon never sends
   a report anywhere: the link is built in the page, from the tester's tap. _(#37 review,
   finding 15)_
-- **REPORTS-06** Settings → About lists the problems the PC recorded, newest first, each with its
+- **REPORTS-06** Settings → Report a problem lists the problems the PC recorded, newest first, each with its
   kind in words, where it happened in short (the plugin and its game, or the console; the
   places in code are the report's), and whether it goes in the next report, was reported, or is
   left out ("left out: enough of these went in already", past the cap). Before the PC answers,
@@ -229,7 +229,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
 
 ### The plugin's own words, on the PC's own page (`packages/web/src/panels/ProblemReport.tsx`)
 
-- **REPORTS-26** On the PC's own page, Settings → About's problem list shows under a plugin's
+- **REPORTS-26** On the PC's own page, Settings → Report a problem's problem list shows under a plugin's
   problem what the plugin's code said when it threw (its error's message), the latest the daemon
   was given for that problem, as one line above its status: "The plugin said: “<its words>”",
   the label muted like the row's other details and the words in quotes, so they can't run on as
@@ -277,10 +277,10 @@ release was installed when it failed, a few bits more for a plugin that updates 
     game's `title` from its manifest (Ship of Harkinian's runs to two or three lines on a phone). The line
     holds nothing the plugin's code said: no message, no stack, no state (`security-design.md`).
     A plugin or game the daemon's manifests don't list gets no line (the daemon logs why).
-  - **Details** opens Settings → About, scrolled to that problem's row, marked; a row the list
-    no longer holds (the log is unreadable, or the record was dropped) opens About at its
+  - **Details** opens Settings → Report a problem (SETTINGS-822), scrolled to that problem's row, marked; a row the list
+    no longer holds (the log is unreadable, or the record was dropped) opens that page at its
     Problems. It is at least 44 px tall. The row stays in view while Settings above it is still
-    laying out (its sections can grow after About opens): it is brought back each time it moves,
+    laying out (its sections can grow after the page opens): it is brought back each time it moves,
     until it has kept still, inside the viewport, for 0.4 s, for 3 s at most, and never after the player scrolls, taps
     or presses a key (#137: one scroll landed in WebKit with the row thousands of pixels below).
   - **It goes** when the game's next state is read, or when the game stops; a screen that

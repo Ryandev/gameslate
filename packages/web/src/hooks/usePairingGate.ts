@@ -31,7 +31,7 @@ export interface PairingGateApi {
     /** a code is on its way to the PC */
     sending: boolean;
     /** sends a code (the digits typed, or a link's) to the PC; a paired answer loads the page again */
-    spend: (code: string) => Promise<void>;
+    spend: (code: string, fromLink?: boolean) => Promise<void>;
     /** the app found out it is unpaired (its socket closed): swap it for the page, dropping its state */
     leave: (hasMain: boolean) => void;
     /** the page was opened with a code in its link: spent at once, so no offer is made (PAIRING-101) */
@@ -59,10 +59,10 @@ export function usePairingGate(): PairingGateApi {
     const [gate, setGate] = useState<PairingGate>({ kind: 'checking' });
     const [refused, setRefused] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
-    const spend = useCallback(async (code: string) => {
+    const spend = useCallback(async (code: string, fromLink = false) => {
         setSending(true);
         try {
-            const outcome = await spendPairingCode(code, fetchWithin);
+            const outcome = await spendPairingCode(code, fetchWithin, fromLink);
             /* a refused code from a device the PC already knows (PAIRING-81) is paired: load again */
             if (outcome.kind === 'paired' || outcome.kind === 'already') reloadDocument();
             else setRefused(outcome.reason);
@@ -94,7 +94,7 @@ export function usePairingGate(): PairingGateApi {
             const code = takePairingCode(window.location, history);
             setLinkHadCode(code !== null);
             setGate({ kind: 'unpaired', hasMain: true });
-            if (code !== null) await spend(code);
+            if (code !== null) await spend(code, true);
         })();
     }, [spend]);
     const unpaired = gate.kind === 'unpaired';
@@ -119,7 +119,7 @@ export function usePairingGate(): PairingGateApi {
         const onHash = () => {
             const code = takePairingCode(window.location, history);
             /* `spend` reports its own failure under the field */
-            if (code !== null) void spend(code);
+            if (code !== null) void spend(code, true);
         };
         window.addEventListener('hashchange', onHash);
         return () => {

@@ -37,6 +37,23 @@ export type BuildQuestionFacts =
 export const FILES_NOT_FOUND =
     "GameSlate couldn't find this game's files on this PC, so there is nothing to build maps from yet. The game's page in Settings says where it looks.";
 
+/** The core's words for a game whose folder the PC found and won't read (FIRSTRUN-100): said once,
+ * whatever the number of folders, with each folder's reason as its own sentence beneath
+ * (`refusalSentence`) and the way to the game's page after them (`FOLDERS_REFUSED_MORE`). */
+export const foldersRefusedLead = (folders: number): string =>
+    folders === 1
+        ? "GameSlate found a folder for this game but won't read it."
+        : "GameSlate found folders for this game but won't read them.";
+
+export const FOLDERS_REFUSED_MORE = "The game's page in Settings says more.";
+
+/** The PC's reason as a sentence: it may begin "asks to read ~/x: ..." or already end in a full
+ * stop, so it is capitalised (a name or path is left alone) and ends in exactly one. */
+export const refusalSentence = (reason: string): string => {
+    const said = reason.trim().replace(/[.\s]+$/, '');
+    return `${said.charAt(0).toUpperCase()}${said.slice(1)}.`;
+};
+
 /** What the question says of the wait (FIRSTRUN-26): no number of minutes. */
 export const BUILD_MEANWHILE = "You can play meanwhile: each map shows as soon as it's built.";
 

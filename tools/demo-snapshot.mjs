@@ -77,6 +77,30 @@ export function leaks(text, hostnames, homeDirs, userNames = []) {
 /** The local state `/api/plugins` carries: it must be empty in a recording (it is this machine's). */
 const MACHINE_FIELDS = ['refused', 'hidden', 'known', 'foldersError', 'installError', 'job'];
 
+const FIELD_TEXT_MAX = 300;
+const REASON_MAX = 80;
+
+const oneLine = (text, max) => String(text).replace(/\s+/g, ' ').trim().slice(0, max);
+
+/**
+ * What a refused field held, for the error (DEMO-75): a refused plugin by id and the core's
+ * reason only (never its version or other text), anything else as JSON; cut short.
+ */
+function describeField(field, value) {
+    let text;
+    if (field === 'refused' && Array.isArray(value)) {
+        text = value
+            .map(
+                r =>
+                    `${oneLine(r?.name ?? '?', 60)}: ${oneLine(r?.reason ?? 'no reason', REASON_MAX)}`,
+            )
+            .join('; ');
+    } else {
+        text = oneLine(JSON.stringify(value), FIELD_TEXT_MAX);
+    }
+    return text.length > FIELD_TEXT_MAX ? `${text.slice(0, FIELD_TEXT_MAX)}…` : text;
+}
+
 /**
  * The plugin list of the recording: the demo's plugin only (the page runs one game), and none of
  * this machine's own state (folders, refusals, a job): a recording that has some is refused.
@@ -87,7 +111,7 @@ export function demoPluginList(body, pluginId = DEMO_PLUGIN) {
         const v = list[field];
         if (v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0)) {
             throw new Error(
-                `/api/plugins carries this machine's ${field}: record on a clean daemon`,
+                `/api/plugins carries this machine's ${field} (${describeField(field, v)}): record on a clean daemon`,
             );
         }
     }

@@ -22,7 +22,7 @@ export interface HomeRow {
 export const GROUPS: readonly { name: string; ids: readonly SettingsPageId[] }[] = [
     { name: 'This device', ids: ['spoilers', 'ai'] },
     { name: 'Your PC', ids: ['connection', 'games', 'plugins', 'permissions', 'share', 'updates'] },
-    { name: 'Help', ids: ['reading', 'storage', 'about'] },
+    { name: 'Help', ids: ['reading', 'storage', 'report', 'about'] },
 ];
 
 function HeaderCard(props: { playing: string | null; devices: number; onAdd: () => void }) {

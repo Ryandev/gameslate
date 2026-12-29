@@ -12,12 +12,13 @@ import {
 
 const good: OfferMeasure = {
     inline: true,
-    firstInMain: true,
-    offerTop: 12,
-    offerBottom: 100,
+    afterHead: true,
+    headBottom: 60,
+    offerTop: 72,
+    offerBottom: 160,
     offerLeft: 12,
     offerRight: 348,
-    fieldTop: 112,
+    fieldTop: 172,
     viewportWidth: 360,
     bars: 0,
     hasClose: true,
@@ -47,7 +48,18 @@ describe('judgeOffer', () => {
 
     it.each([
         ['it is not drawn in the page', { inline: false }, 'is-inline'],
-        ['it is under the code field', { offerBottom: 130 }, 'under the code field'],
+        ['it is under the code field', { offerTop: 200, offerBottom: 260 }, 'under the code field'],
+        [
+            'it is over the head',
+            { afterHead: false, offerTop: 10, offerBottom: 40 },
+            "directly under the page's head",
+        ],
+        ['it starts inside the head', { offerTop: 30 }, "over the page's head"],
+        [
+            'there is no head',
+            { afterHead: false, headBottom: null },
+            "directly under the page's head",
+        ],
         ['a bar is there', { bars: 1 }, 'has a bar'],
         ['it runs off the screen', { offerRight: 400 }, 'screen'],
         ['its × is off the screen', { closeOnScreen: false }, '× is off'],

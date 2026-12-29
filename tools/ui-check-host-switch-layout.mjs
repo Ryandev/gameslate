@@ -15,7 +15,7 @@ export const WCAG_AA_TEXT = 4.5;
 export function measureOffer() {
     const offer = document.querySelector('.host-switch-toast');
     if (!offer) return null;
-    const main = document.querySelector('main');
+    const head = document.querySelector('main .unpaired-head');
     const form = document.querySelector('main form');
     const close = offer.querySelector('.host-switch-close');
     const style = window.getComputedStyle(offer);
@@ -27,7 +27,8 @@ export function measureOffer() {
     const x = close && box(close);
     return {
         inline: offer.classList.contains('is-inline'),
-        firstInMain: main !== null && main.firstElementChild === offer,
+        afterHead: head !== null && head.nextElementSibling === offer,
+        headBottom: head ? box(head).bottom : null,
         offerTop: box(offer).top,
         offerBottom: box(offer).bottom,
         offerLeft: box(offer).left,
@@ -73,11 +74,16 @@ export function judgeBar(label, n, expect) {
     );
 }
 
-/** SHELL-21, PAIRING-100: the offer sits at the top of the unpaired page, above the field, with
- * its × on screen and reached, in the theme's colours, its buttons 44 px or more. */
+/** SHELL-21, PAIRING-100: the offer sits directly under the unpaired page's head (its icon, name
+ * and heading, PAIRING-130) and above the field, with its × on screen and reached, in the theme's colours, its buttons 44 px or more. */
 export function judgeOffer(label, n, expect) {
     expect(label, n.inline, 'the offer is not drawn in the page (.is-inline)');
-    expect(label, n.firstInMain, 'the offer is not the first thing at the top of the page');
+    expect(label, n.afterHead, "the offer is not directly under the page's head");
+    expect(
+        label,
+        n.headBottom !== null && n.offerTop >= n.headBottom,
+        `the offer starts at ${n.offerTop}px, over the page's head (ends ${n.headBottom}px)`,
+    );
     expect(
         label,
         n.fieldTop === null || n.offerBottom <= n.fieldTop,

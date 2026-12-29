@@ -12,7 +12,11 @@ import { localPluginDirs, notInstalled, readBuild } from './local-plugins.mjs';
 
 /* the plugin whose extractor that test runs, from dist/plugins here */
 export const EXTRACTOR_PLUGIN = 'idtech1';
-export const EXTRACTOR_TEST = 'packages/daemon/src/assets/extract-to-store.test.ts';
+/* a file each, so they run side by side */
+export const EXTRACTOR_TESTS = [
+    'packages/daemon/src/assets/freedoom-first-map.test.ts',
+    'packages/daemon/src/assets/freedoom-all-maps.test.ts',
+];
 /* DEMO-51 holds the whole run's checks (no map fails), which DEMO-07's first-map test no longer builds */
 export const EXTRACTOR_FILTER = 'DEMO-07|DEMO-51|DEMO-57';
 export const REQUIRE_ENV = 'GAMESLATE_REQUIRE_FREEDOOM1';
@@ -49,7 +53,7 @@ export async function freedoomExtractorCheck(
     const quiet = path.join(root, 'tools/wait-for-quiet.mjs');
     const r = run(
         process.execPath,
-        [quiet, '--', 'yarn', 'vitest', 'run', EXTRACTOR_TEST, '-t', EXTRACTOR_FILTER],
+        [quiet, '--', 'yarn', 'vitest', 'run', ...EXTRACTOR_TESTS, '-t', EXTRACTOR_FILTER],
         {
             cwd: root,
             stdio: 'inherit',

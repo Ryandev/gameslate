@@ -274,7 +274,37 @@ that fails a check is used, and a failed list never lowers what the core's own i
   that can't take the contract, a missing game folder). Held by `install-settle.test.ts`.
 - **PLUGINS-39** A version that stopped the process while loading is not installed again a minute
   after it is put back: the mark holds its zip's hash, and the start that settles it records that
-  hash and the fixed words (`it didn't load`). Held by `install-settle.test.ts`.
+  hash and the fixed words (`it didn't load`). Held by `install-settle-recovery.test.ts`. A disk
+  that fills during an update leaves the mark too, and the next start then blames that zip: accepted
+  (the player's Update still works, and a note in the mark that the load had begun would not tell a
+  full disk from a crash), decided by the lead on #996.
+- **PLUGINS-40** The mark is written before the plugin's code is run to check it, not after: a
+  version whose check stops the process is settled by the next start like one that stopped it while
+  loading, its zip recorded and not installed again by itself. What this PC can't take
+  (`pcProblem`) runs no plugin code and is still checked before the mark. Held by
+  `install-settle-late.test.ts`, with a check that never returns.
+- **PLUGINS-41** A mark an operation finds that came from an earlier run (the start couldn't settle
+  it, a folder being in use) is settled with its zip recorded, as the start would have. A mark this
+  run wrote itself is not settled that way: the installer records its own failures. Held by
+  `install-settle-late.test.ts` and, for the retry, `install-settle-recovery.test.ts`.
+- **PLUGINS-42** An update to a plugin whose recorded version has no folder is installed as a first
+  install: the mark says there was no working version, so one that doesn't load is removed, not
+  left in `plugins/` beside a record of a version that isn't there. Held by
+  `install-settle-late.test.ts`.
+- **PLUGINS-43** A rejected zip is written to an installed plugin's record only when the record came
+  from the same URL as the zip, whether or not a manifest was published for it. Held by
+  `install-settle-late.test.ts`.
+- **PLUGINS-44** A plugin from the core's own list counts as the same source for every version of
+  it, though each version has a URL of its own: a rejected update is written at its record (the zip's
+  hash and the fixed words, saying the working version is in use), as it is for one added by link.
+  Held by `install-settle-folder.test.ts`.
+- **PLUGINS-45** A folder in `plugins/<id>` with no record is never deleted by a refused update: the
+  mark names the version its own `manifest.json` says, so it is put back whether the check refused
+  or stopped the process. A folder whose manifest can't be read is not replaced: the update is
+  refused before anything changes. Held by `install-settle-folder.test.ts`.
+- **PLUGINS-46** A version that stopped the process is recorded as failed whether or not there was
+  a working version in the mark (a folder that was gone, PLUGINS-42), so it isn't installed again
+  after every restart. Held by `install-settle-folder.test.ts`.
 
 ### The signed plugin list: any one plugin updates alone
 
@@ -406,6 +436,24 @@ no list, or a list that fails a check, nothing changes and every install works a
   job's trigger and `UPDATES-03`'s shape. A restart in the middle of a swap finds the mark and puts
   the working copy back. A game that starts between the check and the swap stops the swap. (design,
   #547)_
+- **PLUGINS-60** `gameslate-plugin validate` refuses a plugin with a pack whose game says it has a
+  map (its `panels.map` is not `false`) yet has neither `registry/games/<id>/manifest.json` nor
+  asset code that builds that game's maps from the player's own files: the problem is labelled
+  `map:` and names the missing file, so the author learns why the app would show no map. A pack with
+  `panels: { map: false }`, one with a registry manifest, and one whose asset code serves its game,
+  pass. _(#997 item 1)_
+
+- **PLUGINS-50** A plugin the release pins (its manifest equals the one in the release's own
+  `known-plugins.json`, `releasePinned`, WINGAME-02) prints no "wasn't tested with core X" line when
+  the daemon loads it: it shipped with this core, so the line says nothing anyone can act on, and
+  the player's start printed up to nine of them (#988). A plugin that is not pinned (one the player
+  added by URL, or a changed copy) keeps its line, once per load as before (SETTINGS-150: the
+  author's log line is unchanged). Nothing else is quieted: a plugin's other warnings, and a
+  refusal (a `minSdk` above the core's, a contract the core does not speak), are as loud for a
+  pinned plugin as for any. (the lead's order, #988, 2026-12-29) Proved by: `loader.test.ts`, with
+  nine pinned plugins listing only an older core, which log no line, a plugin that is not pinned,
+  which logs its line, and a pinned plugin with a `minSdk` above the core's, which is refused with
+  its reason in the log.
 
 ## What the maintainer must provide
 
