@@ -1,13 +1,11 @@
 import {
-    HEADER_ONLY_REFUSED_FROM,
-    PREVIOUS_SDK_API,
     buildPin,
     guard,
     type BuildPin,
     type PermissionContext,
     type PluginManifest,
 } from '@gameslate/sdk';
-import { PLATFORMS, currentOs, type GamePlugin, type Platform } from '@gameslate/sources';
+import { currentOs, type GamePlugin } from '@gameslate/sources';
 
 /*
  * What the player agreed a plugin may read, as its manifest lists it, beside the memory source
@@ -39,29 +37,6 @@ export function pinnedSources(
     });
 }
 
-/** The titles of a contract-4 plugin's games it reads inside an emulator, whose builds can't
- * carry a sha1, so they are read by their header only (SETTINGS-50). Which builds are images is
- * the platforms' to say. */
-export function headerOnlyGames(
-    manifest: PluginManifest,
-    platforms: readonly Pick<Platform, 'ownsBuildId'>[],
-): string[] {
-    if (manifest.sdkApi !== PREVIOUS_SDK_API) return [];
-    return manifest.games
-        .filter(g =>
-            (g.builds ?? []).some(
-                b => buildPin(b).kind === 'unsaid' && platforms.some(p => p.ownsBuildId(b.id)),
-            ),
-        )
-        .map(g => g.title);
-}
-
-/** The card's and the journal's words for `headerOnlyGames` (SETTINGS-50). */
-export function headerOnlyWarning(titles: readonly string[]): string | null {
-    if (titles.length === 0) return null;
-    return `Reads ${titles.join(', ')} by its header only: update the plugin to pin the exact image. GameSlate stops loading it at plugin contract ${HEADER_ONLY_REFUSED_FROM}.`;
-}
-
 /** Whether this PC is Windows, as the OS the daemon runs says. An OS not picked (a test's host
  * that is neither) is not Windows. */
 export function pcIsWindows(): boolean {
@@ -73,17 +48,8 @@ export function pcIsWindows(): boolean {
     }
 }
 
-/** For the permissions a player confirms: a contract-4 build with a console's id form is read by
- * its header only (SETTINGS-50), and how a game is read depends on the PC's system (SETTINGS-173). */
-export const permissionContextFor = (windows: () => boolean): PermissionContext => ({
-    readByHeader: id => PLATFORMS.some(p => p.ownsBuildId(id)),
-    windows,
-});
+/** For the permissions a player confirms: how a game is read depends on the PC's system
+ * (SETTINGS-173). */
+export const permissionContextFor = (windows: () => boolean): PermissionContext => ({ windows });
 
 export const PERMISSION_CONTEXT: PermissionContext = permissionContextFor(pcIsWindows);
-
-/** Why a plugin's card says it needs an update (SETTINGS-50). */
-export function updateNotices(manifest: PluginManifest): string[] {
-    const warning = headerOnlyWarning(headerOnlyGames(manifest, PLATFORMS));
-    return warning ? [warning] : [];
-}

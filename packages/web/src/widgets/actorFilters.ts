@@ -104,6 +104,20 @@ export function passesFilters(
     );
 }
 
+/**
+ * The line for a chip whose enemies are all held back: none are met yet, naming none and giving no
+ * count (the page gives the count). A place says "in <place>"; a kind says its own word.
+ */
+export function heldBackWords(
+    filters: readonly ActorFilter[],
+    held: Readonly<Record<string, string>>,
+): string {
+    const choice = filters.flatMap(f => f.choices.filter(c => c.id === held[f.id]))[0];
+    if (choice === undefined) return 'No enemies met yet.';
+    if (choicePlaces(choice).length > 0) return `No enemies in ${choice.label} met yet.`;
+    return `No ${choice.label.toLowerCase()} met yet.`;
+}
+
 /** What is on, for the line that says why nothing is left: `Kind: Boss`, `Area: Cave`. */
 export function activeFilterWords(
     filters: readonly ActorFilter[],

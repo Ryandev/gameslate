@@ -15,7 +15,6 @@ function consoleWith(attach: Attach, asked: Array<number | undefined> = []): Pla
     const platform: Platform = {
         id: 'test',
         label: 'Test Console',
-        ownsBuildId: () => true,
         identify: (args, pid) => {
             asked.push(pid);
             if (args.includes('game.bad')) throw new Error('EIO: i/o error');

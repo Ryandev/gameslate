@@ -512,7 +512,7 @@ describe('what the prompt carries (SETTINGS-110, 111)', () => {
             plugin: { id: 'a', name: 'Plugin A', version: '0.7.0' },
             program: { pid: 4123 },
             file: '~/Games/game/g.elf',
-            build: { id: 'b1', name: 'One', matchedBy: 'header' },
+            build: { id: 'b1', name: 'One', matchedBy: 'build-id' },
             started: 'through-gameslate',
             warnings: [],
             canAnswer: true,
