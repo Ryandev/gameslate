@@ -172,6 +172,22 @@ describe('InventoryPanel equipment list', () => {
         expect(renderEquipment(undefined, swordGrid).count).toBe('[Not tracked]');
     });
 
+    /* Why: #997 item 2, a plugin that lists no items said something was wrong */
+    it('ITEMS-100: leaves Gear out when the pack lists no items and no inventory is read', () => {
+        expect(renderEquipment(undefined, packData({ items: [] }))).toEqual({
+            count: undefined,
+            note: undefined,
+            items: [],
+        });
+        /* the pack lists items and gets none, or has not loaded: the line stays */
+        expect(renderEquipment(undefined, swordGrid).note).toBe(
+            "The game isn't reporting its items right now.",
+        );
+        expect(renderEquipment(undefined, undefined).note).toBe(
+            "The game isn't reporting its items right now.",
+        );
+    });
+
     /* the pack draws nothing of its own when the subscreen is off or no game state is read, so an
      * empty Gear list is the only thing on the page and keeps saying so */
     it('ITEMS-53: keeps an empty Gear list when the subscreen is off', () => {
