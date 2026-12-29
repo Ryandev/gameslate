@@ -102,6 +102,13 @@ describe('NoGameSteps', () => {
             expect(writeText).toHaveBeenCalledWith('~/.local/bin/gameslate run -- %command%');
         });
 
+        it('SHELL-71: the line is one direct child of the body marked data-launch-line, which tools/ui-check-no-game-body.mjs counts apart', async () => {
+            const { r } = await withOs(answer('other', false));
+            const marked = r.container.querySelectorAll('.no-game-steps > [data-launch-line]');
+            expect(marked).toHaveLength(1);
+            expect(marked[0]?.className).toBe('no-game-steps-launch');
+        });
+
         it('SHELL-71: where the browser has no clipboard (a phone at http://<ip>) or refuses the write, Copy does nothing and the line stays to select', async () => {
             for (const nav of [
                 {},
