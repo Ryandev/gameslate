@@ -111,6 +111,8 @@ export class ConsentDesk {
      * is sent nothing, so an app that doesn't know these messages is never sent one */
     private readonly screens = new Map<ConsentScreen, boolean>();
     private nextId = 1;
+    /* games whose Not now was said to a reader that a launch wrapper then took over from */
+    private readonly handedNotNow = new Set<string>();
     /* the files as read for the frame being decided: one read of each, however many games ask (a
      * hand edit still applies at the next frame, since each entry point starts a new one) */
     private frame: { consents: ConsentsNow; blocks: BlocksNow } | null = null;
@@ -140,7 +142,7 @@ export class ConsentDesk {
             exe: null,
             facts: null,
             promptId: null,
-            notNowFirst: false,
+            notNowFirst: this.handedNotNow.delete(attach.gameId),
             answeredNoBuild: false,
             journaled: false,
             last: null,
@@ -254,7 +256,12 @@ export class ConsentDesk {
     /** A launch wrapper takes the game over from the daemon's own reader (NETCMD-15): that
      * reader's question goes, and no screen is told a game stopped. */
     handedOver(run: RunIdentity): void {
-        if (this.dropRun(run)) this.broadcast();
+        const session = this.dropRun(run);
+        if (!session) return;
+        /* the player's Not now was for the game, not for the reader that asked: the wrapper's
+         * session starts from it (SETTINGS-825), until the game stops */
+        if (session.notNowFirst) this.handedNotNow.add(run.gameId);
+        this.broadcast();
     }
 
     /* forgets exactly this run's question, with the "you chose Never" line it put up */
@@ -311,6 +318,7 @@ export class ConsentDesk {
         /* its "you chose Never" line goes with the game, while it is still the one shown */
         if (session?.last === 'refused') this.deps.say(null, this.neverNotice(gameId));
         this.deps.programGone?.(gameId);
+        this.handedNotNow.delete(gameId);
         if (this.sessions.delete(gameId)) this.broadcast();
     }
 

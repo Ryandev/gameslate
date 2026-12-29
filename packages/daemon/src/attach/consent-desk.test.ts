@@ -826,6 +826,28 @@ describe('review fixes to the first-time prompt (SETTINGS-107, 108, 111, 113)', 
         expect(allowed.stopped).toEqual([]);
     });
 
+    it('SETTINGS-825, 108: a launch wrapper taking the game over from the daemon’s own reader keeps the Not now the player gave, so the game is not asked again (NETCMD-15)', () => {
+        const r = rig([A()]);
+        const run = { gameId: 'g', pid: null, buildId: 'b1', startTime: '1', path: null };
+        r.desk.fromEmulator({
+            gameId: 'g',
+            program: 'RetroArch',
+            pid: null,
+            buildId: 'b1',
+            run: { startTime: '1', path: null, via: 'network-commands' },
+        });
+        r.desk.answer(idOf(r), 'not-now');
+        r.desk.handedOver({ ...run, via: 'network-commands' });
+        expect(r.desk.fromWrapper({ gameId: 'g', ...OPENED })).toEqual({
+            kind: 'refused',
+            reason: 'not-now',
+        });
+        expect(r.desk.stateFor({ canChange: true }).prompts).toEqual([]);
+        /* the game stopping still forgets it, so it asks at the next start (SETTINGS-108) */
+        r.desk.gameStopped('g');
+        expect(r.desk.fromWrapper({ gameId: 'g', ...OPENED })).toEqual({ kind: 'ask' });
+    });
+
     it('SETTINGS-108: another program under the same game is a new question, and the old one is no longer read', () => {
         const r = rig([A()]);
         r.desk.attached(attach());

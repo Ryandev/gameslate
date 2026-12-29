@@ -2630,6 +2630,9 @@ what the pairing request carries; it is not built here and waits for a decision.
   plugin's page (`#settings/plugins/<id>`), where its Credits row holds them (SETTINGS-315).
   A plugin with nothing to credit is listed too. About says so when no plugin is installed
   rather than showing an empty heading.
+- **SETTINGS-825** A **Not now** the player gives stays given when a launch wrapper takes the game
+  over from the daemon's own reader (NETCMD-15): the wrapper's reading of the same game is not
+  asked about again. It goes, as SETTINGS-108 says, when the game stops. _(#1039)_
 
 ## Settings: delete a game's built maps (#894, from #546)
 
