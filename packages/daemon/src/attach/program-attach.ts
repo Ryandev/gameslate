@@ -65,13 +65,16 @@ interface Streaming {
     plugin: PinnedSource;
     session: PluginSession;
     reader: MemoryReader;
-    run: RunIdentity;
+    run: ProgramRun;
     exeName: string;
     failures: number;
 }
 
+/* a PC game's run always has its process */
+type ProgramRun = RunIdentity & { pid: number; path: string };
+
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const runOf = (found: Identified): RunIdentity => ({
+const runOf = (found: Identified): ProgramRun => ({
     gameId: found.entry.gameId,
     pid: found.program.pid,
     buildId: found.entry.buildId,
@@ -256,7 +259,7 @@ export class ProgramAttach {
     }
 
     /* opens the allowed run for reading and starts the plugin's session on it */
-    private start(known: Known, plugin: PinnedSource, run: RunIdentity): boolean {
+    private start(known: Known, plugin: PinnedSource, run: ProgramRun): boolean {
         if (waitsToRestart(plugin)) return false;
         const { found } = known;
         const { exeName } = found.entry;

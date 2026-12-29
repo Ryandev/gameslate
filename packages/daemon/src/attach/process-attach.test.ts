@@ -6,6 +6,7 @@ import {
     type MemoryReader,
     type Os,
     type OpenRefused,
+    type OpenedProgram,
     type OsProcesses,
     type ConsoleImage,
     type ConsoleMemory,
@@ -13,11 +14,8 @@ import {
     type ProcessEntry,
     type RamSearch,
 } from '@gameslate/sources';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { readerDaemon } from '../testing/consent.js';
+import { allowingDesk } from '../testing/consent.js';
 import { switchedOffSource } from '../testing/switched-off-source.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
@@ -26,11 +24,9 @@ import {
     PROCESS_LOOK_MS,
     ProcessAttach,
     runProcessAttach,
-    osEmulators,
     type DiscAnswer,
-    type EmulatorAccess,
-    type OpenEmulator,
 } from './process-attach.js';
+import { osEmulators, type EmulatorAccess, type OpenEmulator } from './emulator-access.js';
 
 const BUILD = 'SLUS-00001.0badf00d';
 const DISC = '/home/user/Games/PSX/game.cue';
@@ -90,6 +86,7 @@ function emulatorsOf(entries: ProcessEntry[], refused = new Map<number, number>(
     const opened: Array<OpenEmulator & { closed: boolean; alive: boolean }> = [];
     const access: EmulatorAccess = {
         list: () => entries,
+        identify: entry => ({ startTime: '1', path: `C:\\Emulators\\${entry.exeName}` }),
         refusalText: (entry, refusal) => osFor('win32').refusalText(entry.exeName, refusal),
         open: entry => {
             const code = refused.get(entry.pid);
@@ -140,7 +137,6 @@ function fakeDaemon() {
         hasUnintroducedWrapper: vi.fn(() => false),
         reportUnsupported: vi.fn(),
         ingestGameState: vi.fn(),
-        readerMayRead: () => true,
         ingestGameStopped: vi.fn(),
         readingNow: { begin: vi.fn(), end: vi.fn() },
     };
@@ -156,9 +152,10 @@ function attachWith(
     let clock = 0;
     const log = vi.fn();
     const onProblem = vi.fn();
-    const attach = new ProcessAttach(daemon, [plugin], {
+    const attach = new ProcessAttach(daemon, allowingDesk(), [plugin], {
         disc,
         hashes: new ImageHashes({ file: null, log: () => {} }),
+        problem: () => null,
         emulators,
         log,
         now: () => clock,
@@ -220,7 +217,7 @@ describe('the process reader', () => {
         expect(daemon.reportUnsupported).toHaveBeenLastCalledWith('No disc here.');
         entries.length = 0;
         tick();
-        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(null);
+        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(null, 'No disc here.');
         answer = { notice: 'Found a.cue: another version.' };
         tick();
         expect(daemon.reportUnsupported).toHaveBeenLastCalledWith('Found a.cue: another version.');
@@ -325,7 +322,10 @@ describe('the process reader', () => {
         });
         /* cleared once the search no longer fails */
         tick();
-        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(null);
+        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(
+            null,
+            'g in retroarch.exe: found in two places',
+        );
     });
 
     it('WINMEM-07: an emulator run as administrator is said; one that exited before the open is not', () => {
@@ -467,9 +467,10 @@ describe('the process reader', () => {
         const { platform } = platformFor(new Map());
         const { access, opened } = emulatorsOf([RETROARCH]);
         const daemon = fakeDaemon();
-        const attach = new ProcessAttach(daemon, [], {
+        const attach = new ProcessAttach(daemon, allowingDesk(), [], {
             disc: () => ({ path: DISC }),
             hashes: new ImageHashes({ file: null, log: () => {} }),
+            problem: () => null,
             emulators: access,
             log: () => {},
             now: () => PROCESS_LOOK_MS,
@@ -541,6 +542,7 @@ function fakeOs(
         refused: 'access-denied',
         code: 5,
     }),
+    program: (pid: number) => OpenedProgram | OpenRefused = () => ({ refused: 'gone' }),
 ) {
     const opened: number[] = [];
     const refuse = (operation: string) => () => {
@@ -576,6 +578,12 @@ function fakeOs(
         dirs: osFor('win32').dirs,
         refusalText: (exe, refusal) => osFor('win32').refusalText(exe, refusal),
         ownReader: 'process-memory',
+        games: {
+            programs: pid => program(pid),
+            games: () => {
+                throw new Error('an emulator is never opened as a PC game');
+            },
+        },
         bind: () => void bound.count++,
     };
     return { os, opened, bound };
@@ -616,6 +624,36 @@ describe("the Windows reader's emulators come from the OS's process view", () =>
         expect(running).toHaveBeenCalledOnce();
         emulator.close();
         expect(close).toHaveBeenCalledOnce();
+    });
+
+    it('SETTINGS-120: telling which run an emulator is opens no memory, and keeps no handle; another program under its id has gone', () => {
+        const close = vi.fn();
+        const file = (name: string) => ({
+            pid: 40,
+            path: `C:\\Emulators\\${name}`,
+            startTime: 133_000n,
+            close,
+        });
+        const answers: Array<OpenedProgram | OpenRefused> = [
+            file('RetroArch.exe'),
+            file('chrome.exe'),
+            { refused: 'access-denied', code: 5 },
+        ];
+        const { os, opened } = fakeOs([RETROARCH], undefined, () => {
+            const next = answers.shift();
+            if (!next) throw new Error('asked too often');
+            return next;
+        });
+        const access = osEmulators(os);
+        expect(access.identify(RETROARCH)).toEqual({
+            startTime: '133000',
+            path: 'C:\\Emulators\\RetroArch.exe',
+        });
+        expect(close).toHaveBeenCalledTimes(1);
+        expect(access.identify(RETROARCH)).toEqual({ refused: 'gone' });
+        expect(close).toHaveBeenCalledTimes(2);
+        expect(access.identify(RETROARCH)).toEqual({ refused: 'access-denied', code: 5 });
+        expect(opened).toEqual([]);
     });
 
     it("OSPROC-06: what a refusal says is the OS's own wording for that emulator", () => {
@@ -694,39 +732,3 @@ describe("the Windows reader's emulators come from the OS's process view", () =>
         expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(line);
     });
 });
-
-describe.each(['none', 'never', 'not-now', 'allow'] as const)(
-    'the process reader, with %s answered',
-    answered => {
-        it('SETTINGS-107: its states reach no screen: the emulator reader refuses every game until it asks too', () => {
-            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-reader-'));
-            try {
-                const daemon = readerDaemon(dir, answered);
-                const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
-                const { access } = emulatorsOf([RETROARCH]);
-                let clock = 0;
-                const attach = new ProcessAttach(
-                    daemon,
-                    [pluginPolling([state('a'), state('b')])],
-                    {
-                        disc: () => ({ path: DISC }),
-                        hashes: new ImageHashes({ file: null, log: () => {} }),
-                        emulators: access,
-                        log: () => {},
-                        now: () => clock,
-                        platforms: [platform],
-                        onProblem: () => {},
-                    },
-                );
-                for (let i = 0; i < 2; i++) {
-                    clock += PROCESS_LOOK_MS;
-                    attach.tick();
-                }
-                expect(daemon.activeGame()).toBeNull();
-                expect(daemon.readingNow.list()).toEqual([]);
-            } finally {
-                fs.rmSync(dir, { recursive: true, force: true });
-            }
-        });
-    },
-);

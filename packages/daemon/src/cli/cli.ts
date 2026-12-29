@@ -296,7 +296,7 @@ async function pluginInstaller(
             );
         },
     });
-    return { installer, routes: new InstallRoutes(installer) };
+    return { installer, routes: new InstallRoutes(installer, undefined, paths.wantedFile) };
 }
 
 function daemonOptionsOf(
@@ -421,11 +421,10 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
 
     const hashes = imageHashes(paths);
     const direct: DirectAttach = newDirectAttach(daemon, () => control, hashes);
-    const log = console.log;
     const deps = ownReaderDeps({
         hashes,
         problems: problemLog,
-        log,
+        log: console.log,
         control: () => control,
         programs: dev?.programs,
     });
@@ -443,6 +442,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     });
     const updateTimers = schedulePluginUpdates(install.installer, TESTER.appDir !== undefined);
     daemon.setPluginControl(control);
+    install.routes.startFirstStart();
     const stopTimers = startDaemonTimers(daemon, { direct, own }, control);
 
     let tray: Tray | null = null;
@@ -451,6 +451,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         const exitCode = daemon.uninstall.stoppingWith(code);
         await tray?.stop();
         stopTimers();
+        install.routes.stop();
         for (const r of own) r.stop();
         for (const t of updateTimers) clearTimeout(t);
         direct.close();
@@ -464,6 +465,5 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         shutdown,
         log: line => console.log(line),
     });
-    process.on('SIGINT', () => void shutdown());
-    process.on('SIGTERM', () => void shutdown());
+    for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => void shutdown());
 }

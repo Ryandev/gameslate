@@ -70,7 +70,7 @@ function fullContext(): HttpContext {
         registry: new Map(),
         pluginControl: emptyPluginControl(tmp, {
             installer,
-            routes: new InstallRoutes(installer, () => 0),
+            routes: new InstallRoutes(installer, () => 0, path.join(tmp, 'plugins-wanted.json')),
         }),
         problems: new ProblemRoutes({ log, coreVersion: '2.0.0', webDistDir, os: 'linux x64' }),
         updates: new UpdateRoutes(null),
@@ -160,6 +160,8 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/plugins/auto-update': 'paired',
             'POST /api/plugins/hide': 'paired',
             'POST /api/plugins/check': 'paired',
+            /* PLUGINS-66: the installer's choice is the PC's */
+            'POST /api/plugins/try-again': 'pc',
             'POST /api/plugins/feature': 'paired',
             /* SETTINGS-77: only a paired screen or the PC blocks reading */
             'POST /api/plugins/block-game': 'paired',

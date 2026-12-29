@@ -326,3 +326,7 @@ Read before you write the plugin's tests.
   marks named after an enemy had been failing one for days, seen by nobody (2026-12-28).
 - **Run the spoiler test before writing all the steps' text.** A person's or an item's name inside a chapter's
   or a place's title hides that title.
+- **"Everything is read before anything is changed" needs one good input and one bad one in the same test.** With
+  the bad one alone the test passes while the order is wrong (2026-12-29).
+- **A fixture named after a moment holds what the game has at that moment,** and a test of a value that wobbles
+  uses numbers of its own, not ones read in a run (2026-12-29).

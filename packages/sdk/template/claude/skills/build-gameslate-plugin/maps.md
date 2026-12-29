@@ -420,3 +420,22 @@ Anything with a place to move through, a track or a board still gets one.
   is reached or the level allows it. A pin may add `standsFor: ['<location id>', ...]` for places with no pin of their own (a dungeon
   or house): Next or the player there marks this pin (one pin per place on a floor). Castlevania's per-place Whole map floor with `goal` pins is
   unchanged by all of this.
+- **A place with no `opensPlace` or `standsFor` pin is marked for Next only if you say which pin it is.** A step names
+  a place, and the app marks pins, so on a phone the player hunted through a dozen doors for "Cathedral". Give the step a `pinId` and the
+  world map's way in `goal: { locationId, pinId, always: true }` (`plugin/ways-in.ts` in gameslate-ps1). Leave
+  out a place whose step starts somewhere else: a mark there sends the player the wrong way. A step naming
+  two places is two steps (2026-12-29).
+- **Look at each kind of pin on the darkest room, at phone size.** Final Fantasy VII's treasure was dark blue
+  on dark blue: every test passed and nobody could find a chest (2026-12-29).
+- **Two worlds on one set of places: each step says which it means, and the disc proves it.** From that world's door,
+  follow the rooms to the one whose script sets the count the step waits for (`chrono-cross/walkthrough.test.ts` in
+  gameslate-ps1); swap the worlds and the test must fail. A step that could be either marks none. A spot the story
+  renames has several names on the disc: take the one it opens with.
+- **Never show the game's own number for a room.** Call it what its script or doors say (a shop), a door
+  to a nameless one "Doorway"; the floor buttons must differ, so count the rest from 1 within the place.
+  A door's word is never the room's: a ship's bridge was titled "Way out", after the one door that is.
+  Then look for pins on one spot: a door whose room the story picks is several doors in the script. Group by the
+  spot, not by spot and name, and list them over every room of the disc (`doors.disc.test.ts` in gameslate-ps1): a
+  rule keyed by name too left 20 spots with two pins that disagreed (`XG-31`).
+- **A place's late half needs a condition of its own.** A pin held back by its `area` shows once the place's early half
+  was visited: give it the `revealWhen` of the side quest that names it, from one constant (`XG-32`, 2026-12-29).

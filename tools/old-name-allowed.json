@@ -1,0 +1,142 @@
+{
+  "on": false,
+  "stays": [
+    {
+      "file": ".claude/rules/gaming-pc.md",
+      "count": 2,
+      "reason": "the maintainer's own words, dated",
+      "words": [
+        "to create new gameslate plugins as needed too & link them to the gameslate core project"
+      ]
+    },
+    {
+      "file": ".claude/skills/audit-copyright/SKILL.md",
+      "count": 2,
+      "reason": "temporary: goes with the last old name, after the plugin repos are released under the new one",
+      "words": ["`Ryandev/gameslate-*` to", "startswith(\"gameslate\")"]
+    },
+    {
+      "file": "docs/github-issues.md",
+      "count": 7,
+      "reason": "the first tickets as they were written: history"
+    },
+    {
+      "file": "docs/specs/demo-page.md",
+      "count": 2,
+      "reason": "the maintainer's own words, dated",
+      "words": ["we should be able to load gameslate just not the map"]
+    },
+    {
+      "file": "docs/specs/display-name.md",
+      "count": 1,
+      "reason": "the maintainer's own words, dated",
+      "words": ["mabel over gameslate"]
+    },
+    {
+      "file": "docs/specs/map.md",
+      "count": 1,
+      "reason": "the maintainer's own words, dated",
+      "words": ["render the current map as soon as gameslate has finished building that map"]
+    },
+    {
+      "file": "docs/specs/notices.md",
+      "count": 1,
+      "reason": "the maintainer's own words, dated",
+      "words": ["a little progress bar underneath the cog, when gameslate is busy"]
+    },
+    {
+      "file": "docs/specs/pairing.md",
+      "count": 1,
+      "reason": "the maintainer's own words, dated",
+      "words": ["GameSlate stays http only, with no pairing token"]
+    },
+    {
+      "file": "docs/specs/plugin-claude-sync.md",
+      "count": 1,
+      "reason": "temporary: goes with the last old name, after the plugin repos are released under the new one",
+      "words": ["folders named `gameslate-<id>` or"]
+    },
+    {
+      "file": "docs/specs/release-plugins.md",
+      "count": 1,
+      "reason": "temporary: goes with the last old name, after the plugin repos are released under the new one",
+      "words": ["prefix (`gameslate-<id>` or"]
+    },
+    {
+      "file": "packages/sdk/src/host/live-sandbox.test.ts",
+      "count": 1,
+      "reason": "temporary: the import released plugins ask for (the Zeldas), until they are built and pinned under the new name",
+      "words": ["it imports gameslate\\.input_read"]
+    },
+    {
+      "file": "packages/sdk/src/host/testing/wasm-modules.ts",
+      "count": 1,
+      "reason": "temporary: the import released plugins ask for (the Zeldas), until they are built and pinned under the new name",
+      "words": ["module: 'gameslate',"]
+    },
+    {
+      "file": "packages/sdk/src/host/wasm-core.ts",
+      "count": 1,
+      "reason": "temporary: the import released plugins ask for (the Zeldas), until they are built and pinned under the new name",
+      "words": ["WASM_HOST_MODULE = 'gameslate'"]
+    },
+    {
+      "file": "packages/sdk/src/host/wasm-host.test.ts",
+      "count": 4,
+      "reason": "temporary: the import released plugins ask for (the Zeldas), until they are built and pinned under the new name",
+      "words": [
+        "imports from `gameslate`",
+        "importingModule('gameslate',",
+        "imports gameslate\\.input_read"
+      ]
+    },
+    {
+      "file": "packages/sdk/src/host/wasm-plugin.test.ts",
+      "count": 1,
+      "reason": "temporary: the import released plugins ask for (the Zeldas), until they are built and pinned under the new name",
+      "words": ["it imports gameslate\\.input_read"]
+    },
+    {
+      "file": "tests/pin-plugin.test.ts",
+      "count": 9,
+      "reason": "temporary: goes with the last old name, after the plugin repos are released under the new one"
+    },
+    {
+      "file": "tests/plugin-claude-sync.test.ts",
+      "count": 21,
+      "reason": "temporary: goes with the last old name, after the plugin repos are released under the new one"
+    },
+    {
+      "file": "tests/plugin-repo-names.test.ts",
+      "count": 10,
+      "reason": "temporary: goes with the last old name, after the plugin repos are released under the new one"
+    },
+    {
+      "file": "tests/release-plugins.test.ts",
+      "count": 36,
+      "reason": "temporary: goes with the last old name, after the plugin repos are released under the new one",
+      "words": [
+        "gameslate-gamecube",
+        "gameslate-ps1",
+        "gameslate-perfectdark",
+        "gameslate-${id}",
+        "gameslate-<id>"
+      ]
+    },
+    {
+      "file": "tests/rename-to-mabel.test.ts",
+      "count": 91,
+      "reason": "temporary: goes with the last old name, after the plugin repos are released under the new one"
+    },
+    {
+      "file": "tools/plugin-repo-names.mjs",
+      "count": 2,
+      "reason": "temporary: goes with the last old name, after the plugin repos are released under the new one"
+    },
+    {
+      "file": "tools/rename-to-mabel.mjs",
+      "count": 56,
+      "reason": "temporary: goes with the last old name, after the plugin repos are released under the new one"
+    }
+  ]
+}
