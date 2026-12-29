@@ -1,6 +1,7 @@
 import type { ModelPrice, TableKind } from './ai-prices.js';
 import { tableModelId } from './ai-prices.js';
-import type { AiKind } from './ai-settings.js';
+import type { AiKind, LlmSettings } from './ai-settings.js';
+import { thinkingTokens } from './ai-thinking.js';
 
 /*
  * The two models Settings suggests for each type with a price table (SETTINGS-835), and what a
@@ -43,9 +44,9 @@ export const SUGGESTED_MODELS: readonly SuggestedModel[] = [
     },
     {
         kind: 'anthropic',
-        model: 'claude-sonnet-5-5',
-        name: 'Claude Sonnet 5.5',
-        short: 'Sonnet 5.5',
+        model: 'claude-sonnet-5-6',
+        name: 'Claude Sonnet 5.6',
+        short: 'Sonnet 5.6',
     },
     { kind: 'openai', model: 'gpt-6-luna', name: 'GPT-6 Luna', short: 'GPT-6 Luna' },
     { kind: 'openai', model: 'gpt-6.1-terra', name: 'GPT-6.1 Terra', short: 'GPT-6.1 Terra' },
@@ -84,21 +85,35 @@ export const modelName = (kind: AiKind, model: string): string =>
 export const shortName = (kind: AiKind, model: string): string =>
     suggestionFor(kind, model)?.short ?? model.trim();
 
+/** Which model a question goes to. */
+export type AskedModel = Pick<LlmSettings, 'kind' | 'model'>;
+
 /**
  * What one Chat question came to, measured in a game of Majora's Mask (December 2026): about 2,900
  * tokens sent and 200 back.
  */
-export const QUESTION_TOKENS = { input: 2900, output: 200 } as const;
+const QUESTION_TOKENS = { input: 2900, output: 200 } as const;
 
-/** The daily limit, in tokens, that so many questions come to (SETTINGS-836). */
-export const tokensForQuestions = (questions: number): number =>
-    questions * (QUESTION_TOKENS.input + QUESTION_TOKENS.output);
+/** The same for a model, with what it thinks first, which is charged as output (SETTINGS-850). */
+export const questionTokens = ({ kind, model }: AskedModel) => ({
+    input: QUESTION_TOKENS.input,
+    output: QUESTION_TOKENS.output + thinkingTokens(kind, model),
+});
+
+/** The daily limit, in tokens, that so many questions to a model come to (SETTINGS-836). */
+export function tokensForQuestions(questions: number, asked: AskedModel): number {
+    const { input, output } = questionTokens(asked);
+    return questions * (input + output);
+}
 
 const PER_MILLION = 1_000_000;
 
-/** What so many questions cost at a price, in US dollars. */
-export const dollarsForQuestions = (questions: number, price: ModelPrice): number =>
-    (questions *
-        (QUESTION_TOKENS.input * price.inputPerMTok +
-            QUESTION_TOKENS.output * price.outputPerMTok)) /
-    PER_MILLION;
+/** What so many questions to a model cost at its price, in US dollars. */
+export function dollarsForQuestions(
+    questions: number,
+    asked: AskedModel,
+    price: ModelPrice,
+): number {
+    const { input, output } = questionTokens(asked);
+    return (questions * (input * price.inputPerMTok + output * price.outputPerMTok)) / PER_MILLION;
+}

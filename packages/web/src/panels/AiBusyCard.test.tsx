@@ -62,16 +62,16 @@ describe('the busy card in Chat (SETTINGS-840)', () => {
         const claude: LlmSettings = {
             ...settingsForKind('anthropic', 'gamingpc.local'),
             apiKey: 'k',
-            model: 'claude-sonnet-5-5',
+            model: 'claude-sonnet-5-6',
             tokensPerDay: 1000,
         };
         const { r, onChangeSettings, askAgain } = await show(
-            listing(['claude-sonnet-5-5']),
+            listing(['claude-sonnet-5-6']),
             'claude-haiku-5-5',
             claude,
         );
-        r.click(r.button('Use Sonnet 5.5 for now'));
-        expect(askAgain).toHaveBeenCalledWith('claude-sonnet-5-5');
+        r.click(r.button('Use Sonnet 5.6 for now'));
+        expect(askAgain).toHaveBeenCalledWith('claude-sonnet-5-6');
         expect(onChangeSettings).not.toHaveBeenCalled();
     });
 

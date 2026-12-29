@@ -305,12 +305,43 @@ describe('the model (SETTINGS-835)', () => {
     it('SETTINGS-835: another type says what 100 questions cost, and nothing of quality', async () => {
         const r = setup(
             { ...settingsForKind('anthropic', HOST), apiKey: 'k', model: '' },
-            listing(['claude-haiku-5-5', 'claude-sonnet-5-5']),
+            listing(['claude-haiku-5-5', 'claude-sonnet-5-6']),
         );
         await flush();
-        expect(r.rows(MODEL)).toEqual(['Claude Haiku 5.5', 'Claude Sonnet 5.5']);
+        expect(r.rows(MODEL)).toEqual(['Claude Haiku 5.5', 'Claude Sonnet 5.6']);
         for (const line of r.rowLines(MODEL))
             expect(line).toMatch(/^About \$\d+\.\d\d for 100 questions$/);
+        /* its thinking is in it: 1,024 tokens more a question (SETTINGS-850) */
+        expect(r.rowLines(MODEL)[1]).toBe('About $1.80 for 100 questions');
+    });
+
+    it('SETTINGS-850: a model saved before keeps its step finished and its row, whatever is suggested now', async () => {
+        const claude = { ...settingsForKind('anthropic', HOST), apiKey: 'k', tokensPerDay: FIFTY };
+        const r = setup(
+            { ...claude, model: 'claude-sonnet-5-5' },
+            listing(['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-sonnet-5-6']),
+        );
+        await flush();
+        expect(r.open()).toEqual([]);
+        expect(r.onChange).not.toHaveBeenCalled();
+        r.change('Model');
+        expect(r.marked(MODEL)).toBe('claude-sonnet-5-5');
+    });
+
+    it('SETTINGS-836, SETTINGS-850: a limit is so many questions of the chosen model, and never changes with it', async () => {
+        const claude = { ...settingsForKind('anthropic', HOST), apiKey: 'k' };
+        const r = setup(
+            { ...claude, model: 'claude-sonnet-5-6' },
+            listing(['claude-haiku-5-5', 'claude-sonnet-5-6']),
+        );
+        await flush();
+        pick(r.container, 'fifty');
+        expect(lastSaved(r)?.tokensPerDay).toBe(206_200);
+        expect(r.finished()).toContain('Daily limit: About 50 questions');
+        r.change('Model');
+        pick(r.container, 'claude-haiku-5-5');
+        expect(lastSaved(r)).toMatchObject({ model: 'claude-haiku-5-5', tokensPerDay: 206_200 });
+        expect(r.finished()).toContain('Daily limit: 206,200 tokens');
     });
 
     it('SETTINGS-835: a chosen model has its own row, which says when the list lacks it', async () => {

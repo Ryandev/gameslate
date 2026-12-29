@@ -11,6 +11,7 @@ import {
     type SpendCheck,
     type LlmSettings,
 } from './ai-settings.js';
+import { thinkingParams } from './ai-thinking.js';
 
 /*
  * The two wire formats chat speaks, straight from the browser to the provider: Anthropic's
@@ -51,17 +52,9 @@ export interface FreeProviderRequest {
     headers: Record<string, string>;
 }
 
-const ANTHROPIC_MAX_TOKENS = 2048;
-const ANTHROPIC_FAST_MAX_TOKENS = 1200;
-
-/* These think before they answer unless told not to, and thinking counts toward `max_tokens`, so a
- * short reply could end before its first word. Each takes its own word for it; the 5.6 models
- * refuse both (platform.claude.com/docs/en/build-with-claude/effort, read 2026-12-29). */
-function withoutThinkingFirst(model: string) {
-    if (/^claude-(sonnet|opus)-5-5\b/.test(model)) return { thinking: { type: 'between_tools' } };
-    if (/^claude-haiku-5-5\b/.test(model)) return { thinking: { type: 'disabled' } };
-    return {};
-}
+/* the longest reply, in tokens, whatever the model thinks before it */
+const ANTHROPIC_REPLY = 2048;
+const ANTHROPIC_FAST_REPLY = 1200;
 
 const trimSlash = (url: string) => url.trim().replace(/\/+$/, '');
 
@@ -85,8 +78,7 @@ export function chatRequest(
             headers: spendingHeaders(s, url, spend),
             body: {
                 model,
-                max_tokens: fast ? ANTHROPIC_FAST_MAX_TOKENS : ANTHROPIC_MAX_TOKENS,
-                ...withoutThinkingFirst(model),
+                ...thinkingParams(model, fast ? ANTHROPIC_FAST_REPLY : ANTHROPIC_REPLY),
                 stream: true,
                 /* the prompt's long fixed part is cached between questions */
                 system: [

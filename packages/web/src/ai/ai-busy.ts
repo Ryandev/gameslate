@@ -12,8 +12,9 @@ export interface BusyModel {
     kind: AiKind;
     /** the model that was asked, as it was sent */
     model: string;
-    /** the provider said so, or it said nothing in the time a question may take */
-    why: 'turned-away' | 'silent';
+    /** the provider said so; or in the time a question may take it said nothing, or gave only signs
+     * of life (a ping, a thinking model's event) and no words */
+    why: 'turned-away' | 'silent' | 'wordless';
 }
 
 /* 503; a gateway that gave up waiting; and Anthropic's own "overloaded"
@@ -31,12 +32,14 @@ const PROVIDER_NAME: Partial<Record<AiKind, string>> = {
 export const providerName = (kind: AiKind): string => PROVIDER_NAME[kind] ?? 'Your AI server';
 
 export const busyTitle = (b: BusyModel): string =>
-    `${modelName(b.kind, b.model)} ${b.why === 'silent' ? "didn't answer in time" : 'is busy'}`;
+    `${modelName(b.kind, b.model)} ${b.why === 'turned-away' ? 'is busy' : "didn't answer in time"}`;
 export function busyWords(b: BusyModel): string {
     const who = providerName(b.kind);
     const { key, noCharge } = AI_KIND_INFO[b.kind];
-    if (b.why === 'silent')
-        return `${who} sent nothing back.${noCharge === undefined ? ' It may still charge for the question.' : ''}`;
+    const charge = noCharge === undefined ? ' It may still charge for the question.' : '';
+    if (b.why === 'silent') return `${who} sent nothing back.${charge}`;
+    if (b.why === 'wordless')
+        return `${who} was still at work, but no words of an answer came.${charge}`;
     return `${who} is turning requests away for now.${key === 'required' ? ' Your key is fine.' : ''}`;
 }
 
@@ -79,13 +82,14 @@ export interface PatienceLimits {
 
 export function patience(
     { silenceMs, capMs }: PatienceLimits,
-    timeUp: () => Error,
+    timeUp: (heardAny: boolean) => Error,
     stop?: AbortSignal,
 ): Patience {
     const ctl = new AbortController();
     /* by hand: AbortSignal.any is missing from the older Safaris GameSlate runs in */
     if (stop?.aborted) ctl.abort();
     else stop?.addEventListener('abort', () => ctl.abort(), { once: true });
+    let heardAny = false;
     let giveUp: (err: Error) => void = () => undefined;
     const over = new Promise<never>((_resolve, reject) => {
         giveUp = reject;
@@ -93,7 +97,7 @@ export function patience(
     /* handled where it is waited on; a time up between two waits is no unhandled rejection */
     over.catch(() => undefined);
     const end = () => {
-        giveUp(timeUp());
+        giveUp(timeUp(heardAny));
         ctl.abort();
     };
     const cap = capMs === undefined ? undefined : setTimeout(end, capMs);
@@ -102,6 +106,7 @@ export function patience(
         signal: ctl.signal,
         wait: p => Promise.race([p, over]),
         heard: () => {
+            heardAny = true;
             if (silence === null) return;
             clearTimeout(silence);
             silence = setTimeout(end, silenceMs);
