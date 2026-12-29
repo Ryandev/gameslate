@@ -668,6 +668,7 @@ describe('PluginControl: the address a plugin was added from', () => {
                 installer: {
                     info: () => installed,
                     knownList: () => [],
+                    wanted: () => ({}),
                     damaged: null,
                 } as unknown as PluginInstaller,
                 routes: { routes: () => [] } as unknown as InstallRoutes,
@@ -1925,5 +1926,45 @@ describe('assetJobFor', () => {
             ],
             outDir: '/out/g',
         });
+    });
+});
+
+describe('PLUGINS-95: GET /api/plugins says what is wanted, in ids and a flag only', () => {
+    const wanted = {
+        demo: { permissions: [], reason: null, failedSha256: null },
+        other: {
+            permissions: [],
+            reason: 'GET https://example.test/x.zip?token=SECRET123: HTTP 500',
+            failedSha256: null,
+        },
+    };
+    const withInstaller = (installer: object) =>
+        control({
+            install: {
+                installer: {
+                    info: () => null,
+                    knownList: () => [],
+                    damaged: null,
+                    ...installer,
+                } as unknown as PluginInstaller,
+                routes: { routes: () => [] } as unknown as InstallRoutes,
+            },
+        });
+
+    it('PLUGINS-95: each chosen plugin not installed yet is its id and whether its last try failed; none of the failure’s words', () => {
+        const listing = withInstaller({ wanted: () => wanted }).listing();
+        expect(listing.wanted).toEqual([
+            { id: 'demo', failed: false },
+            { id: 'other', failed: true },
+        ]);
+        expect(JSON.stringify(listing)).not.toContain('SECRET123');
+        expect(
+            PluginsResponseSchema.parse(JSON.parse(JSON.stringify(listing))).wanted,
+        ).toHaveLength(2);
+    });
+
+    it('PLUGINS-95: nothing wanted, and a PC with no installer, say none', () => {
+        expect(withInstaller({ wanted: () => ({}) }).listing().wanted).toEqual([]);
+        expect(control({}).listing().wanted).toEqual([]);
     });
 });

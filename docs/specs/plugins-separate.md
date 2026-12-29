@@ -361,6 +361,17 @@ once that is built. What the installer and the daemon do with the file is held h
   page says "No game plugins are installed. Add them in Settings → Plugins." in place of "No game
   streaming", and the words Settings → Plugins open Settings at Plugins; until the list has come it
   says nothing of plugins. (PLUGINS-25; the lead, #1093, 2026-12-29)
+- **PLUGINS-95** The front page tells three states apart from the PC's own record (PLUGINS-26: the
+  chosen plugins not installed yet) and its plugin list, where it would say "No game streaming":
+  - nothing installed and nothing wanted: PLUGINS-94's words;
+  - chosen plugins not installed yet and none of their tries has failed: "GameSlate's game plugins are
+    on their way." (PLUGINS-25's words for the first-run page), with no prompt to add any;
+  - the chosen ones all failed, or plugins were found and every one refused: "No game plugins could
+    be installed. See Settings → Plugins.", the last two words opening Settings at Plugins.
+
+  The PC tells the page only each wanted plugin's id (the core's own index's) and whether its last try
+  failed: never a plugin's own text or a failure's words. On a phone the sentence's last words and its
+  full stop stay together. (PLUGINS-25, 26, 94; the lead, #1104)
 
 ### Stop bundling, the build's side (step 6 of the build order)
 

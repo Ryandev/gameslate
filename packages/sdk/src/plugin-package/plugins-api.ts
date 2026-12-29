@@ -299,6 +299,11 @@ export const PluginsResponseSchema = z.object({
     known: z.array(KnownPluginSchema),
     /** plugins found but not loaded, with the reason */
     refused: z.array(RefusedPluginSchema),
+    /** the installer's chosen plugins not installed yet (PLUGINS-26, 95): the id the core's own index
+     * gives each, and whether its last try failed. Nothing of a plugin's own or of a failure's text goes
+     * out here: the page only tells "on their way" from "could not be installed". Absent from a PC
+     * that does not say: taken as none wanted. */
+    wanted: z.array(z.object({ id: z.string(), failed: z.boolean() })).optional(),
     /** why plugins can't be added, updated or removed right now (the daemon's install record is
      * damaged), or null */
     installError: z.string().nullable(),

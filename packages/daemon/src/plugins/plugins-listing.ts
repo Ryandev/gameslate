@@ -30,6 +30,10 @@ export function pluginsListing(
             }),
         })),
         refused: loaded.refused,
+        wanted: Object.entries(opts.install?.installer.wanted() ?? {}).map(([id, entry]) => ({
+            id,
+            failed: entry.reason !== null,
+        })),
         installError: opts.install?.installer.damaged ?? null,
         switchesProblem: opts.blocks.problem() === SWITCHES_UNUSABLE ? SWITCHES_UNUSABLE : null,
         blocks: blocksSummary(opts.blocks.now(), loaded, pc, checks),

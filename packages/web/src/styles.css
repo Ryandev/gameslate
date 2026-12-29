@@ -1385,6 +1385,19 @@ select {
     color: inherit;
     text-decoration: underline;
 }
+/* PLUGINS-95: the link-button runs on in the sentence (not a touch-sized row of its own) and its full
+ * stop does not wrap away from it */
+.no-game .no-game-run {
+    white-space: nowrap;
+}
+.no-game .no-game-run .text-link-btn {
+    min-height: 0;
+    padding: 0;
+    font: inherit;
+    font-weight: 600;
+    color: inherit;
+    text-decoration: underline;
+}
 
 /* SHELL-57: the next steps in the body while no game is live, plain ink on the page like the
  * unsupported-version screen below, every long word broken so nothing runs off a 360 px screen. */

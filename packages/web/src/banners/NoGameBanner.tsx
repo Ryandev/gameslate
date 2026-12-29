@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { usePcOs, startsByItself } from '../hooks/usePcOs.js';
 import { SETUP_URL } from '../settings/appConfig.js';
 import type { ConnStatus } from '../session/liveMessages.js';
+import type { NoPluginsLine } from './useNoPlugins.js';
 
 /**
  * Whether the daemon streams a game to this screen. Unknown while connecting: until `hello`
@@ -89,22 +90,30 @@ function WaitingLine(props: { reading: string | null; live: boolean }) {
     return <p>Waiting for {props.reading}…</p>;
 }
 
-/** The line when no game streams: no plugin is installed (PLUGINS-94), or the next steps (SHELL-25). */
+/** The line when no game streams: what the plugins are doing (PLUGINS-94, 95), or the next steps (SHELL-25). */
 function NoGameLine(props: {
     found: boolean;
-    noPlugins: boolean;
+    noPlugins: NoPluginsLine;
     onOpenPlugins: (() => void) | undefined;
 }) {
-    if (props.noPlugins)
+    if (props.noPlugins === 'coming') return <p>GameSlate's game plugins are on their way.</p>;
+    if (props.noPlugins !== null) {
+        const add = props.noPlugins === 'add';
         return (
             <p>
-                No game plugins are installed. Add them in{' '}
-                <button type="button" className="text-link-btn" onClick={props.onOpenPlugins}>
-                    Settings → Plugins
-                </button>
-                .
+                {add
+                    ? 'No game plugins are installed. Add them in'
+                    : 'No game plugins could be installed. See'}{' '}
+                {/* the last words and the full stop stay together on a phone */}
+                <span className="no-game-run">
+                    <button type="button" className="text-link-btn" onClick={props.onOpenPlugins}>
+                        Settings → Plugins
+                    </button>
+                    .
+                </span>
             </p>
         );
+    }
     return (
         <p>
             No game streaming.{' '}
@@ -131,7 +140,7 @@ export function NoGameBanner({
     lastPlayed,
     asked = false,
     reading = null,
-    noPlugins = false,
+    noPlugins = null,
     onOpenPlugins,
 }: {
     stream: StreamStatus;
@@ -146,8 +155,8 @@ export function NoGameBanner({
     asked?: boolean;
     /** the game the PC allowed and is reading, whose first data has not come (FIRSTRUN-22) */
     reading?: string | null;
-    /** the PC holds no plugin, so no game can be read (PLUGINS-94) */
-    noPlugins?: boolean;
+    /** what the PC's plugins are doing, when none is installed (PLUGINS-94, 95) */
+    noPlugins?: NoPluginsLine;
     /** opens Settings at Plugins */
     onOpenPlugins?: () => void;
 }) {

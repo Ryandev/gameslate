@@ -544,6 +544,8 @@ describe('the Permissions routes', () => {
                 'reading',
                 'refused',
                 'switchesProblem',
+                /* PLUGINS-95: the core's own plugin ids and a flag, as the plugin list beside it already tells */
+                'wanted',
             ].sort(),
         );
         const game = view.plugins[0]?.games[0];
