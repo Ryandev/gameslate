@@ -178,6 +178,15 @@ function useOwnPress(own: BuildQuestionFacts | null, askStands: boolean, gameId:
     return { ownShown, ownPress: press, press };
 }
 
+function BuildingElsewhereNote({ title }: { title: string }) {
+    return (
+        <p className="plugin-job-note">
+            Maps for {title} are being built on your PC, one game at a time: this game&apos;s can be
+            built when that finishes.
+        </p>
+    );
+}
+
 /** The map's place before a map exists for it: what's missing, and a nudge meanwhile. */
 export function NoMap({
     m,
@@ -203,6 +212,7 @@ export function NoMap({
         job: mapsJob,
         ask,
         refused,
+        elsewhere,
         own,
         said,
         api,
@@ -234,6 +244,8 @@ export function NoMap({
                     {refused}
                 </p>
             )}
+            {/* MAP-578: one game builds at a time; say whose, so this game's silence has a reason */}
+            {elsewhere !== null && <BuildingElsewhereNote title={elsewhere} />}
             {/* FIRSTRUN-12: after a Not now the empty Map keeps its own Build maps button */}
             {ownShown !== null && <MapsOwnButton facts={ownShown} api={api} press={ownPress} />}
             {/* FIRSTRUN-13, 15: said in the page, never in a pop-up */}
