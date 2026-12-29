@@ -1,4 +1,10 @@
-import { PairingCodeSchema, PairingViewSchema, guard, type PairingView } from '@gameslate/sdk';
+import {
+    MakeMainAnswerSchema,
+    PairingCodeSchema,
+    PairingViewSchema,
+    guard,
+    type PairingView,
+} from '@gameslate/sdk';
 import { localPage } from '../cli/commands.js';
 import { FACTORY_RESET_DONE, FACTORY_RESET_QUESTION } from './factory-reset-words.js';
 
@@ -190,6 +196,10 @@ async function makeMain(port: number, id: string, yes: boolean, io: PairingCliIo
             io.say(`No paired device has the id ${id}: see 'gameslate pairing list'.`);
             return 1;
         }
+        if (chosen.main) {
+            io.say(`${chosen.name} is already the main device.`);
+            return 0;
+        }
         if (!yes) {
             const answer = await io.ask(askedAbout(chosen, view));
             if (!/^y(es)?$/i.test(answer.trim())) {
@@ -197,8 +207,8 @@ async function makeMain(port: number, id: string, yes: boolean, io: PairingCliIo
                 return 1;
             }
         }
-        const moved = PairingViewSchema.parse(await post(port, '/api/pairing/main', io, { id }));
-        guard(moved.asker === 'pc', 'GameSlate didn’t take this as the PC itself.');
+        const moved = MakeMainAnswerSchema.parse(await post(port, '/api/pairing/main', io, { id }));
+        guard(moved.view.asker === 'pc', 'GameSlate didn’t take this as the PC itself.');
         io.say(`${chosen.name} is the main device now.`);
         return 0;
     } catch (e) {

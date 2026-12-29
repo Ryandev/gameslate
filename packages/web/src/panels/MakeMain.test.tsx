@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PairingView } from '@gameslate/sdk';
+import type { MakeMainResult } from '../hooks/usePairing.js';
 import { pairingApi } from '../testing/pairing.js';
 import { render } from '../testing/render.js';
 import { OFFER_ARMS_MS } from './MakeMainDialog.js';
@@ -37,8 +38,17 @@ afterEach(() => {
     document.body.replaceChildren();
 });
 
+/** The PC's answer to a move: the old main device was `old`. */
+const movedFrom = (old: { id: string; name: string } | null): MakeMainResult => ({
+    kind: 'made',
+    before: old,
+});
+const OLD_MAIN = { id: 'old', name: 'iPad · Safari' };
+
 /** The page with Make main pressed and Make main confirmed, so the offer is up. */
-async function toTheOffer(api = pairingApi({ view: VIEW })) {
+async function toTheOffer(
+    api = pairingApi({ view: VIEW, makeMain: vi.fn(() => Promise.resolve(movedFrom(OLD_MAIN))) }),
+) {
     const r = render(<PairingSection api={api} />);
     document.body.append(r.container);
     r.click(r.button('Make main'));
@@ -139,7 +149,12 @@ describe('Make main (PAIRING-79)', () => {
     it("PAIRING-79: a refusal is said in the open box, in the PC's words, with no offer, and is gone when asked again", async () => {
         const api = pairingApi({
             view: VIEW,
-            makeMain: vi.fn(() => Promise.resolve("That device isn't paired any more.")),
+            makeMain: vi.fn(() =>
+                Promise.resolve<MakeMainResult>({
+                    kind: 'refused',
+                    said: "That device isn't paired any more.",
+                }),
+            ),
         });
         const r = render(<PairingSection api={api} />);
         document.body.append(r.container);
@@ -155,10 +170,10 @@ describe('Make main (PAIRING-79)', () => {
     });
 
     it('PAIRING-79: while the PC answers, Make main is disabled and Cancel changes nothing', async () => {
-        let answer: (said: string | null) => void = () => {};
+        let answer: (result: MakeMainResult) => void = () => {};
         const api = pairingApi({
             view: VIEW,
-            makeMain: vi.fn(() => new Promise<string | null>(resolve => (answer = resolve))),
+            makeMain: vi.fn(() => new Promise<MakeMainResult>(resolve => (answer = resolve))),
         });
         const r = render(<PairingSection api={api} />);
         document.body.append(r.container);
@@ -169,10 +184,37 @@ describe('Make main (PAIRING-79)', () => {
         await press('Cancel');
         expect(dialog(r)).not.toBeNull();
         await act(() => {
-            answer(null);
+            answer(movedFrom(OLD_MAIN));
             return Promise.resolve();
         });
         expect(flat(dialog(r)?.textContent ?? '')).toContain('Remove the old main device?');
+    });
+
+    it("PAIRING-111: the offer names the device the PC says was the main device, not the one this page's list showed, and Remove removes that one", async () => {
+        vi.useFakeTimers();
+        /* the page's list says 'old' is main; a move made in a terminal had made 'other' the main
+         * device before this press, so the PC answers that 'other' was */
+        const api = pairingApi({
+            view: VIEW,
+            makeMain: vi.fn(() =>
+                Promise.resolve(movedFrom({ id: 'other', name: 'Pixel · Chrome' })),
+            ),
+        });
+        const { r } = await toTheOffer(api);
+        expect(flat(dialog(r)?.textContent ?? '')).toContain('Pixel · Chrome');
+        expect(flat(dialog(r)?.textContent ?? '')).not.toContain('iPad · Safari (last seen');
+        await act(() => vi.advanceTimersByTimeAsync(OFFER_ARMS_MS));
+        await press('Remove');
+        expect(api.remove).toHaveBeenCalledWith('other');
+    });
+
+    it('PAIRING-111: when the PC says there was no old main device, no Remove is offered, whatever the page’s list held', async () => {
+        const api = pairingApi({
+            view: VIEW,
+            makeMain: vi.fn(() => Promise.resolve(movedFrom(null))),
+        });
+        const { r } = await toTheOffer(api);
+        expect(dialog(r)).toBeNull();
     });
 
     it("PAIRING-79: with the PC's own browser as the main device the question says it stops being it, and no Remove follows", async () => {

@@ -1,0 +1,1 @@
+- **NEXT** (PAIRING-111): `MakeMainAnswerSchema` and `MakeMainAnswer`, the answer of `POST /api/pairing/main` between the daemon and the web app: `{ view, before }`, `view` the PC's `PairingView` and `before` the old main device's `{ id, name }` or `null`. Plugins never see it; it is core-internal, so no plugin's `minSdk` changes.

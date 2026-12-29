@@ -180,7 +180,10 @@ describe('gameslate pairing', () => {
             const t = io(
                 {
                     '/api/pairing': { status: 200, body: view('device') },
-                    '/api/pairing/main': { status: 200, body: view('device') },
+                    '/api/pairing/main': {
+                        status: 200,
+                        body: { view: view('device'), before: null },
+                    },
                 },
                 'n',
             );
@@ -196,7 +199,7 @@ describe('gameslate pairing', () => {
         it('PAIRING-79: main <id> --yes asks nothing and posts the id to the PC', async () => {
             const t = io({
                 '/api/pairing': { status: 200, body: view('pc') },
-                '/api/pairing/main': { status: 200, body: view('device') },
+                '/api/pairing/main': { status: 200, body: { view: view('device'), before: null } },
             });
             expect(await runPairing(['main', 'bbbbbbbbbbbbbbbb', '--yes'], 4310, t.deps)).toBe(0);
             expect(t.asked).toEqual([]);
@@ -208,6 +211,16 @@ describe('gameslate pairing', () => {
                 body: JSON.stringify({ id: 'bbbbbbbbbbbbbbbb' }),
             });
             expect(t.lines.join('\n')).toContain('is the main device now');
+        });
+
+        it('PAIRING-112: main <id> for the device that already is the main device says so at once, asks nothing and posts nothing', async () => {
+            const t = io({ '/api/pairing': { status: 200, body: view('device') } }, 'y');
+            expect(await runPairing(['main', 'aaaaaaaaaaaaaaaa'], 4310, t.deps)).toBe(0);
+            expect(t.asked).toEqual([]);
+            expect(t.lines).toEqual(['iPad · Safari is already the main device.']);
+            expect(t.fetch.mock.calls.map(([u]) => new URL(String(u)).pathname)).toEqual([
+                '/api/pairing',
+            ]);
         });
 
         it("PAIRING-79: an id that isn't paired, or the PC's refusal, is said and exits 1", async () => {
