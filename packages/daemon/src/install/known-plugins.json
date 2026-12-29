@@ -247,6 +247,67 @@
             }
         },
         {
+            "id": "hollow-knight",
+            "repo": "mabelguide/mabelguide-hollow-knight",
+            "version": "0.1.0",
+            "url": "https://github.com/mabelguide/mabelguide-hollow-knight/releases/download/v0.1.0/hollow-knight-0.1.0.zip",
+            "sha256": "700048ac29c8cdf3f990af91eb54b1e50e0ef814c057bf9a5847a25d98f94ae6",
+            "manifest": {
+                "id": "hollow-knight",
+                "name": "Hollow Knight",
+                "author": "Ryandev",
+                "version": "0.1.0",
+                "sdkApi": 5,
+                "minSdk": "0.53.0",
+                "credits": [],
+                "games": [
+                    {
+                        "id": "hollow-knight",
+                        "title": "Hollow Knight",
+                        "inputs": [
+                            {
+                                "label": "Hollow Knight install folder",
+                                "folders": [
+                                    "~/.local/share/Steam/steamapps/common/Hollow Knight",
+                                    "~/.steam/steam/steamapps/common/Hollow Knight"
+                                ],
+                                "files": [
+                                    "hollow_knight_Data/globalgamemanagers",
+                                    "hollow_knight_Data/globalgamemanagers.assets",
+                                    "hollow_knight_Data/resources.assets",
+                                    "hollow_knight_Data/resources.assets.resS",
+                                    "hollow_knight_Data/level*",
+                                    "hollow_knight_Data/sharedassets*.assets"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "2e9b195c70bf994e93965d18e2dd90bc",
+                                "name": "hollow_knight.exe",
+                                "kind": "program",
+                                "version": "1.5.12620",
+                                "gameCodeSha1": [
+                                    "a8d33a6c5fc2934ee51cc1184e6d9574582e479f"
+                                ]
+                            }
+                        ]
+                    }
+                ],
+                "testedWith": [
+                    "2.3.0"
+                ],
+                "code": {
+                    "file": "live.js",
+                    "sha256": "fece9e8d66424b6ae36c2294f7aa4f617fe5a7d5317591efe812c1ac47c1da74"
+                },
+                "assets": {
+                    "file": "assets.js",
+                    "sha256": "8265b0648bea858ddb3c80b0609cb2df3b93db9c18050b84b339aa6c1ef7dfeb"
+                }
+            }
+        },
+        {
             "id": "idtech1",
             "repo": "Ryandev/gameslate-idtech1",
             "version": "0.11.0",
@@ -1438,14 +1499,14 @@
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.6.0",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.6.0/ps1-0.6.0.zip",
-            "sha256": "5dcf805e4e094fb31588df1be1f97c9d0bb75a4dde2c7c012de874920df501e7",
+            "version": "0.7.0",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.7.0/ps1-0.7.0.zip",
+            "sha256": "d77de76b6acc989b49ac1c58ea26eccc9f0447507266110c930e49e9897455ad",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.6.0",
+                "version": "0.7.0",
                 "sdkApi": 5,
                 "minSdk": "0.51.0",
                 "games": [
@@ -1626,7 +1687,7 @@
                         "aliases": [
                             "ct"
                         ],
-                        "mapsSince": "0.6.0",
+                        "mapsSince": "0.7.0",
                         "inputs": [
                             {
                                 "label": "Chrono Trigger (US Disc, SLUS-01363 / Final Fantasy Chronicles)",
@@ -1820,11 +1881,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "9bab8b45d193b78c99a9669ff7771a04afdb92af8fb60d073e21072fbebba917"
+                    "sha256": "90a2623a5bef47a953bd60a0ae41cd06ea65bfccfa8affdb58a9e1a0f61cc59a"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "75c2a1f69e49ef85e47e8b261e3851e2e688d8302e87befa4feb7d1278a9d6e7"
+                    "sha256": "47d2f4aaea210597af0434b5ca6de53d767d2df9d3e3d99e826c9d240258ae69"
                 }
             }
         },

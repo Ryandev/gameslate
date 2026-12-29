@@ -18,6 +18,7 @@ You can try the app in your browser, with nothing to install, at the
 
 Each system is a plugin in its own repository, and a plugin lists the games it can read:
 [gameslate-blasphemous](https://github.com/Ryandev/gameslate-blasphemous),
+[mabelguide-hollow-knight](https://github.com/mabelguide/mabelguide-hollow-knight),
 [gameslate-dreamcast](https://github.com/Ryandev/gameslate-dreamcast),
 [gameslate-gamecube](https://github.com/Ryandev/gameslate-gamecube),
 [gameslate-idtech1](https://github.com/Ryandev/gameslate-idtech1),

@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { SettingsPlace } from '../settings/settings-route.js';
-import { controlsOf, isTextEntry, useArrowFocus } from '../gamepad/arrowFocus.js';
+import { isTextEntry, pageControlsOf, useArrowFocus } from '../gamepad/arrowFocus.js';
 import { openDialog, pressAway } from '../gamepad/dialogs.js';
 import { usePad } from '../gamepad/usePad.js';
 import { isSteamEntry } from '../gamepad/steamEntry.js';
@@ -37,7 +37,7 @@ export function useSettingsInput(
         if (!isSteamEntry()) return;
         const at = document.activeElement;
         if (at !== null && at !== document.body) return;
-        controlsOf(page.current)[0]?.focus();
+        pageControlsOf(page.current)[0]?.focus();
         document.documentElement.dataset.input = 'pad';
     }, [page]);
     const back = backFrom(at.place, at.later, at.go);

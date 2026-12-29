@@ -58,6 +58,25 @@ describe('the unsupported version screen', () => {
         expect(link?.getAttribute('href')).toBe(SOH.supportUrl);
     });
 
+    it.each([
+        [
+            'Linux',
+            'Where it works: choose the Linux version. In Steam, Properties, Compatibility, uncheck "Force the use of a specific Steam Play compatibility tool".',
+        ],
+        [
+            'Windows',
+            'Where it works: choose the Windows version. In Steam, Properties, Compatibility, tick "Force the use of a specific Steam Play compatibility tool" and pick one.',
+        ],
+    ] as const)('SHELL-72: says to choose the %s version, in fixed words', (system, line) => {
+        const r = screen({ ...SOH, useVersion: system });
+        expect(r.container.querySelector('.unsupported-version-where')?.textContent).toBe(line);
+    });
+
+    it('SHELL-72: says nothing of another version where the notice names none', () => {
+        expect(screen(SOH).container.querySelector('.unsupported-version-where')).toBeNull();
+        expect(screen(SOH).text()).not.toContain('Where it works');
+    });
+
     it("SHELL-35: a plugin the core doesn't list has no link", () => {
         expect(screen({ ...SOH, supportUrl: null }).container.querySelector('a')).toBeNull();
     });

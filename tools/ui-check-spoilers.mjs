@@ -205,7 +205,19 @@ async function checkFirstOpenOn(browser, opts, screen) {
             await dialog.locator('input[value="all"]').isChecked(),
             `SPOILERS-03 (${screen.name}): tapping a row's line didn't choose its level`,
         );
-        await dialog.getByRole('button', { name: 'Continue' }).click();
+        /* Continue is held for the question's quiet time (FIRSTRUN-101): wait for it to be
+         * enabled, with room for a loaded machine, then press */
+        const cont = dialog.getByRole('button', { name: 'Continue' });
+        await cont.waitFor({ state: 'visible' });
+        await page.waitForFunction(
+            () =>
+                [...document.querySelectorAll('.spoiler-ask button')].some(
+                    b => b.textContent === 'Continue' && !b.disabled,
+                ),
+            undefined,
+            { timeout: 20_000 },
+        );
+        await cont.click();
         await page.waitForTimeout(200);
         expect(
             game,

@@ -5,7 +5,7 @@ import { guard } from '../guard.js';
 /* everything the core exports but the watchdog's own setter and error: no one outside installs
  * or raises them */
 export {
-    WASM_HOST_MODULE,
+    WASM_HOST_MODULES,
     WASM_MAX_MODULE_BYTES,
     WASM_PAGE_BYTES,
     WasmInstances,

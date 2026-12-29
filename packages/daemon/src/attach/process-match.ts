@@ -373,7 +373,7 @@ export function matchElfProgram(
     return hinted
         ? {
               unsupportedDetail: `${baseName} (buildId ${buildId} not in verified offset table)`,
-              unsupportedVersion: { gameId: hinted.gameId, buildId },
+              unsupportedVersion: { gameId: hinted.gameId, buildId, system: 'Linux' },
           }
         : null;
 }
@@ -416,7 +416,11 @@ export function matchPeImages(
         for (const plugin of plugins) {
             if (isHinted(plugin, peBase)) {
                 unsupportedDetail = `${peBase} (PE buildId ${img.pe.buildId ?? 'none'} not in verified offset table)`;
-                unsupportedVersion = { gameId: plugin.gameId, buildId: img.pe.buildId };
+                unsupportedVersion = {
+                    gameId: plugin.gameId,
+                    buildId: img.pe.buildId,
+                    system: 'Windows',
+                };
             }
         }
     }
