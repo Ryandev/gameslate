@@ -80,7 +80,7 @@ this network connect" in Settings, Share with another device, and open the link 
 
 - GameSlate reads a game's memory while you play, as speedrun timers do. The daemon only
   reads a game you are playing; it never writes to it. (`gameslate drive`, a developer command that
-  ships with it, can press keys into a window, send RetroArch any command it takes, pause and
+  releases after 2.4.2 leave out, can press keys into a window, send RetroArch any command it takes, pause and
   resume a program, put a save into an emulator's own profile, and change memory in an emulator it
   starts itself, to test a plugin. It does nothing unless the developer types it.) On Linux it reads only games you start through its launch wrapper,
   which is your consent. As a project rule, GameSlate does not read the memory of games with
@@ -116,8 +116,8 @@ For Ocarina of Time and Majora's Mask, that is
 Most of GameSlate is written with AI. The code is written with Claude Code, Anthropic's coding
 assistant, and the commits credit it: as of 23 December 2026 (main at 017f4c9), 1,560 of this
 repository's 1,793 commits carry a `Co-Authored-By: Claude` line (Claude Opus and Claude Sonnet). The maintainer,
-Ryan Powell, directs the work, owns the project, and is responsible for what ships; he approves
-each release on GitHub.
+Ryan Powell, directs the work, owns the project, and is responsible for what ships, and
+approves each release on GitHub.
 
 What stands between AI-written code and a release, all of it in this repository:
 

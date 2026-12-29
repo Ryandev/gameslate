@@ -2083,6 +2083,80 @@ html:has(.zoom.on) .ud {
     margin-top: 18px;
 }
 
+/* the questions: one under the other, each opened by a press on its whole row (SITE-33) */
+html:has(.faq) {
+    /* the page grows as answers open: the scrollbar's room is there from the start */
+    scrollbar-gutter: stable;
+}
+.faq h2 {
+    margin: 36px 0 0;
+    padding: 0 0 8px;
+    border: 0;
+    color: var(--acc-text);
+    font-size: 20px;
+    letter-spacing: 0;
+}
+.faq details {
+    border-top: 1px solid var(--rule);
+}
+.faq h2 + details {
+    border-top: 3px solid var(--ink);
+}
+.faq details:has(+ h2),
+.faq details:last-child {
+    border-bottom: 1px solid var(--rule);
+}
+.faq summary {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    min-height: 56px;
+    padding: 12px 0;
+}
+.faq summary:hover {
+    background: var(--hover);
+}
+.faq summary:focus-visible {
+    outline-offset: -3px;
+}
+.faq h3 {
+    flex: 1;
+}
+.faq summary:hover h3,
+.faq [open] > summary h3 {
+    color: var(--acc-text);
+}
+.faq .chev {
+    flex: none;
+    transform: translateY(-3px) rotate(45deg);
+}
+.faq [open] > summary .chev {
+    transform: translateY(3px) rotate(225deg);
+}
+/* a link to an answer lands with its question in sight */
+.faq :is(.answer, h4) {
+    scroll-margin-top: 120px;
+}
+.faq .answer {
+    padding: 4px 32px 10px 0;
+}
+.faq h4 {
+    margin: 0 0 8px;
+    font-size: 18px;
+}
+.faq .answer li {
+    margin-bottom: 6px;
+}
+.faq .answer code {
+    padding: 1px 5px;
+    background: var(--panel);
+}
+@media (max-width: 480px) {
+    .faq .answer {
+        padding-right: 0;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     html,
     html:has(.front) {

@@ -17,7 +17,7 @@ import {
 } from '../tools/site/games.mjs';
 import { renderSitePage } from '../tools/site/page.mjs';
 import { readPictures } from '../tools/site/pictures.mjs';
-import { renderDetailsPage } from '../tools/site/sections.mjs';
+import { renderFaqPage } from '../tools/site/faq.mjs';
 import { readSupport, type SupportData, type SupportGame } from '../tools/site/support.mjs';
 
 /* The site's list of games and each game's page (docs/specs/site.md, SITE-10, 11, 24, 26). */
@@ -169,11 +169,11 @@ describe('what the site says of Windows', () => {
         expect(windows(NOT_YET, 'PlayStation')).toEqual(new Set(['Missing']));
         /* every other console's emulator is read on Linux only, whatever the app answers */
         expect(windows(READS, 'Nintendo 64')).toEqual(new Set(['Missing']));
-        const details = (app: typeof READS) =>
-            words(parse(renderDetailsPage(support, app)).getElementById('on-windows'));
-        expect(details(READS)).toMatch(/PlayStation games in RetroArch or DuckStation/);
-        expect(details(READS)).toMatch(/only Castlevania: Symphony of the Night has been tried/);
-        expect(details(NOT_YET)).toMatch(/It reads no game in an emulator yet/);
+        const answer = (app: typeof READS) =>
+            words(parse(renderFaqPage(support, app)).getElementById('on-windows'));
+        expect(answer(READS)).toMatch(/PlayStation games, in RetroArch or DuckStation/);
+        expect(answer(READS)).toMatch(/only tried Castlevania: Symphony of the Night/);
+        expect(answer(NOT_YET)).not.toMatch(/PlayStation|RetroArch/);
     });
 
     it('SITE-11: the PC games it names are those on the core’s list of Windows programs, each version', () => {

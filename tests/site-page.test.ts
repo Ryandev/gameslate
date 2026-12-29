@@ -8,7 +8,7 @@ import { renderGamePage } from '../tools/site/game-page.mjs';
 import { siteGames } from '../tools/site/games.mjs';
 import { BROWSERS, DEMO_MB, PLUGIN_COMMAND, renderSitePage } from '../tools/site/page.mjs';
 import { notReady } from '../tools/site/ready.mjs';
-import { renderDetailsPage } from '../tools/site/sections.mjs';
+import { renderFaqPage } from '../tools/site/faq.mjs';
 import * as shell from '../tools/site/shell.mjs';
 import { renderSohPage } from '../tools/site/soh.mjs';
 import { readSupport } from '../tools/site/support.mjs';
@@ -25,7 +25,7 @@ const APP = { readsEmulators: true };
 const { entries } = siteGames(support, APP);
 const PAGES: Record<string, string> = {
     'the front page': renderSitePage(support, APP),
-    'the details': renderDetailsPage(support, APP),
+    'the questions': renderFaqPage(support, APP),
     'the warning page': renderWarningPage(),
     'the Ship of Harkinian page': renderSohPage(support),
     ...Object.fromEntries(
@@ -88,8 +88,10 @@ describe("the site's front page", () => {
 
     it('SITE-03: it leads to the release, to the Linux steps and to the source', () => {
         const get = [...doc.querySelectorAll('#install .dl a')].map(a => a.getAttribute('href'));
-        expect(get).toEqual([`${shell.DETAILS_PATH}#linux`, shell.RELEASES_URL]);
-        expect(parse(PAGES['the details']).querySelector('#linux code')).not.toBeNull();
+        expect(get).toEqual([`${shell.FAQ_PATH}#linux`, shell.RELEASES_URL]);
+        expect(words(parse(PAGES['the questions']).querySelector('#linux + ol code'))).toMatch(
+            /^curl .*install\.sh \| sh$/,
+        );
         expect(hrefs).toContain(shell.REPO_URL);
         expect(hrefs).toContain(shell.DISCORD_URL);
     });
@@ -147,7 +149,7 @@ describe('every page of the site', () => {
             expect(csp).not.toMatch(/https?:|\*|unsafe/);
             for (const s of page.querySelectorAll('script')) {
                 expect(s.textContent).toBe('');
-                expect(s.getAttribute('src')).toMatch(/^[a-z]+\.js$/);
+                expect(s.getAttribute('src')).toMatch(/^(\.\.\/)*[a-z]+\.js$/);
             }
             /* neither would the policy allow */
             expect(page.querySelectorAll('style, [style]')).toHaveLength(0);
@@ -172,6 +174,18 @@ describe('every page of the site', () => {
         expect(all).not.toMatch(/undefined|\[object|NaN/);
     });
 
+    it('SITE-34: every link to a question names one that is there, and none names the old page', () => {
+        const faq = parse(PAGES['the questions']);
+        const links = Object.values(PAGES).flatMap(html =>
+            [...parse(html).querySelectorAll('a')].map(a => a.getAttribute('href') ?? ''),
+        );
+        expect(links.filter(h => /(^|\/)details\//.test(h))).toEqual([]);
+        const asked = links.filter(h => /^(\.\.\/)*faq\//.test(h));
+        expect(asked).toEqual(expect.arrayContaining(['faq/', 'faq/#linux']));
+        const ids = asked.filter(h => h.includes('#')).map(h => h.split('#')[1]);
+        for (const id of ids) expect(faq.querySelector(`.faq details [id="${id}"]`)).not.toBeNull();
+    });
+
     it('SITE-06: the font is served by the site, with its licence, and the sheet asks nobody else', () => {
         const css = read('tools/site/browser/site.css');
         const urls = [...css.matchAll(/url\(([^)]+)\)/g)].map(m => m[1]);
@@ -184,7 +198,7 @@ describe('every page of the site', () => {
         expect(shell.NAME).toBe(PRODUCT_NAME);
         const script = `
             const { renderSitePage } = await import('./tools/site/page.mjs');
-            const { renderDetailsPage } = await import('./tools/site/sections.mjs');
+            const { renderFaqPage } = await import('./tools/site/faq.mjs');
             const { renderSohPage } = await import('./tools/site/soh.mjs');
             const { renderWarningPage } = await import('./tools/site/warning.mjs');
             const { renderGamePage } = await import('./tools/site/game-page.mjs');
@@ -193,7 +207,7 @@ describe('every page of the site', () => {
             const support = readSupport();
             const app = { readsEmulators: true };
             console.log(JSON.stringify([
-                renderSitePage(support, app), renderDetailsPage(support, app), renderSohPage(support),
+                renderSitePage(support, app), renderFaqPage(support, app), renderSohPage(support),
                 renderWarningPage(), renderGamePage(siteGames(support, app).entries[0]),
             ]));`;
         const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], {

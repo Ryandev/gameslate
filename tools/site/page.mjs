@@ -5,13 +5,14 @@
  * play.js add the snapping, the game windows and the demo in place. Where its words differ from the
  * approved ones, the spec's "Words changed" table says which and why.
  */
+import { faqLink } from './faq.mjs';
 import { icon } from './icons.mjs';
 import { gamePath, scene } from './game-page.mjs';
 import { siteGames, windowsReads } from './games.mjs';
 import {
     DEMO_PATH,
-    DETAILS_PATH,
     DISCORD_URL,
+    FAQ_PATH,
     ISSUES_URL,
     LINUX_BY_HAND_URL,
     NAME,
@@ -169,7 +170,7 @@ export const SAFE_POINTS = [
 ];
 
 const safe = () =>
-    `<section class="screen promise" id="safe" aria-labelledby="safe-t"><div class="w"><h2 id="safe-t">Read-only by design</h2><p class="lead">Made to look, not touch. And the code is open, so anyone can check how.</p><ul>${SAFE_POINTS.map(([i, t, d]) => `<li>${icon(i)}<strong>${esc(t)}</strong>${esc(d)}</li>`).join('')}</ul><p class="more"><a ${to(PRINCIPLES_URL)}>Read our principles</a><a ${to(REPO_URL)}>Read the code</a><a href="${DETAILS_PATH}">Read every detail</a></p></div></section>`;
+    `<section class="screen promise" id="safe" aria-labelledby="safe-t"><div class="w"><h2 id="safe-t">Read-only by design</h2><p class="lead">Made to look, not touch. And the code is open, so anyone can check how.</p><ul>${SAFE_POINTS.map(([i, t, d]) => `<li>${icon(i)}<strong>${esc(t)}</strong>${esc(d)}</li>`).join('')}</ul><p class="more"><a ${to(PRINCIPLES_URL)}>Read our principles</a><a ${to(REPO_URL)}>Read the code</a><a href="${FAQ_PATH}">Read the FAQ</a></p></div></section>`;
 
 const INSTALL_SCENE = {
     game: { src: 'assets/game.jpg', alt: 'A game on the PC’s monitor' },
@@ -181,7 +182,7 @@ const INSTALL_SCENE = {
 const install =
     () => `<section class="screen need" id="install" aria-labelledby="install-t"><div class="w"><h2 id="install-t">Three steps and you’re playing</h2><p class="soft">No second computer needed. ${esc(NAME)} is just a web page: your phone, your tablet or a spare monitor can show it.</p>
 <div class="pic">${scene('', INSTALL_SCENE)}</div>
-<ol><li><strong>Install</strong>Free, on your gaming PC.<span class="dl"><a class="btn" href="${DETAILS_PATH}#linux">${icon('linux')}Linux</a><a class="btn" ${to(RELEASES_URL)}>${icon('windows')}Windows</a></span><small>Windows is in testing.</small></li><li><strong>Scan</strong>${esc(NAME)} opens on your PC when it’s installed. Press <b>Connect a phone or tablet</b> there, and scan the code with it. Then press <b>Add a device</b> and scan that code too.</li><li><strong>Play</strong>Start your game. ${esc(NAME)} asks to read it, then to build its maps. Allow both, and the map follows you.</li></ol></div></section>`;
+<ol><li><strong>Install</strong>Free, on your gaming PC.<span class="dl"><a class="btn" href="${faqLink('linux')}">${icon('linux')}Linux</a><a class="btn" ${to(RELEASES_URL)}>${icon('windows')}Windows</a></span><small>Windows is in testing.</small></li><li><strong>Scan</strong>${esc(NAME)} opens on your PC when it’s installed. Press <b>Connect a phone or tablet</b> there, and scan the code with it. Then press <b>Add a device</b> and scan that code too.</li><li><strong>Play</strong>Start your game. ${esc(NAME)} asks to read it, then to build its maps. Allow both, and the map follows you.</li></ol></div></section>`;
 
 const table = (caption, small, rows, cls) =>
     `<table${cls ? ` class="${cls}"` : ''}><caption>${caption}<small>${small}</small></caption><tbody>${rows.join('')}</tbody></table>`;

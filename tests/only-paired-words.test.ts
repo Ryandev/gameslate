@@ -9,7 +9,8 @@ const read = (file: string) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const PLACES = [
     'PRINCIPLES.md',
     'README.md',
-    'tools/site/sections.mjs',
+    'tools/site/faq.mjs',
+    'docs/safety.md',
     'packages/sdk/src/pairing.ts',
     'packages/daemon/src/cli/commands.test.ts',
     'packages/web/src/panels/ConnectCard.tsx',

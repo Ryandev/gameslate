@@ -33,6 +33,7 @@ import {
 } from './ui-check-demo-layout.mjs';
 import { checkIslands } from './ui-check-demo-islands.mjs';
 import { inventoryNamesShown } from './ui-check-demo-names.mjs';
+import { checkFaq, checkFaqLinks } from './ui-check-faq.mjs';
 import { checkNoScript, checkPage, checkPlay, checkSite } from './ui-check-site.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -56,7 +57,7 @@ const TYPES = {
  * climbs out of it (an absolute /fonts/..) finds nothing here, as it would not there */
 const SUBPATH = '/gameslate/';
 /* the pages beside the front page: one game stands for all, which share their markup */
-const BESIDE = ['details/', 'warning.html', 'shipofharkinian/', 'games/ship-of-harkinian/'];
+const BESIDE = ['faq/', 'warning.html', 'shipofharkinian/', 'games/ship-of-harkinian/'];
 const liveBuilt = fs.existsSync(path.join(DIST, 'plugin/live.js'));
 const engineBuilt = fs.existsSync(path.join(DIST, 'engine/engine.json'));
 
@@ -382,6 +383,7 @@ try {
             await site.goto(new URL(rel, siteBase).href);
             await checkPage(site, width, rel, expect);
         }
+        await checkFaq(site, new URL('faq/', siteBase).href, width, expect);
         await site.goto(siteBase);
         if (width === 390) {
             /* SITE-01: the button opens the demo, and the demo's header comes back */
@@ -404,6 +406,7 @@ try {
     const plain = await noScript.newPage();
     await plain.goto(siteBase);
     await checkNoScript(plain, expect);
+    await checkFaqLinks(plain, new URL('faq/', siteBase).href, 'with scripts off', expect);
     await noScript.close();
     const play = await openAt(browser, siteBase, { width: 1440, height: 900 }, seen);
     await checkPlay(play, { live: liveBuilt && engineBuilt, mapMs: MAP_MS }, expect);

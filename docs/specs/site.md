@@ -11,7 +11,7 @@ one wins). `tools/build-site.mjs` writes it all from `tools/site/`.
 |---|---|---|
 | `/` | The front page, a screen a section: the opening, the tabs, the games, read-only by design, the install, quick answers with the footer | `page.mjs` |
 | `games/<game>/` | One game: what it runs on, what was checked, its pictures, every feature. The front page opens it in a window | `game-page.mjs` |
-| `details/` | How to install step by step, the first time, what Windows reads, what is read, fetched and sent, how AI is used here | `sections.mjs` |
+| `faq/` | Questions a player asks, in groups, each closed until opened, with a short answer | `faq.mjs` |
 | `warning.html` | Why a phone shows a warning, and what to press | `warning.mjs` |
 | `shipofharkinian/` | The Ship of Harkinian page | `soh.mjs` |
 
@@ -22,9 +22,9 @@ one wins). `tools/build-site.mjs` writes it all from `tools/site/`.
   and fonts of 2026-12-19 (#86). The app's name for a tab and the site's differ in two places by the
   maintainer's word (2026-12-26): the site says **Items** where the app says Inventory, and
   **Manual** where it says Ref.
-- **Plain HTML first.** Every word is in the page. Two scripts of the site's own add to it:
-  `site.js` (the film, the arrows, a window for a game, the help's tabs) and `play.js` (the demo in
-  place). With scripts off a game opens its own page, the help shows all three tabs one under the
+- **Plain HTML first.** Every word is in the page. Three scripts of the site's own add to it:
+  `site.js` (the film, the arrows, a window for a game, the help's tabs), `play.js` (the demo in
+  place) and `faq.js` (a link to a question opens it). With scripts off a game opens its own page, the help shows all three tabs one under the
   other, and the demo is a link.
 - **A game's window is that game's page.** The script fetches `games/<game>/` and shows its article,
   so there is one text, and a game has an address to share.
@@ -45,6 +45,13 @@ one wins). `tools/build-site.mjs` writes it all from `tools/site/`.
 - **Pictures** _(the maintainer, 2026-12-27)_: one credited picture of each game may be shown, and
   the maintainer sees each before it is uploaded. None is in this repository. Freedoom's are the
   opening's film, a still and the app's own pages.
+- **Questions, not every detail** _(the maintainer, 2026-12-29: "its vague and highly specific at the
+  same time, reads better as a 'FAQ' with collapsed accordians for each question/answer")_. `faq/`
+  replaced `details/`. An answer is the plain answer first and only what a player needs. The exact
+  facts it had are in the repository, where they are kept once and held by the same tests, and the
+  answer links them: what is read, fetched and sent and how updates are checked in `docs/safety.md`,
+  what Windows reads in the README's "Install", the AI statement and its figures in the README's "How
+  AI is used here". Opening one question leaves the others as they are, so answers can be compared.
 - **The release is the one the page speaks of.** `main` runs ahead of what a player downloads, so what
   is published is made from a release's support data (SITE-12, SITE-28).
 - **The Ship of Harkinian page is read against its plugin** at the version `READ_AGAINST` names
@@ -82,7 +89,7 @@ None. No page has a form, stores anything or loads anything from another address
   Windows and Linux. macOS is named only to say no, with the reason, and that a Mac can be the second
   screen. No sentence says nothing leaves the PC without naming Chat.
 - **SITE-03** It says how to get the app on Windows and on Linux: the Windows button opens the latest
-  release and the Linux button the install steps in `details/`, and it links the source.
+  release and the Linux button the Linux steps in `faq/`, and it links the source.
 - **SITE-04** Each page's policy `<meta>` is the first element of its `<head>` and allows the site's own
   origin only. Its scripts are the site's own files, none inline. No request leaves the origin and
   nothing is stored. A link that leaves carries no referrer. Checked in a browser at 1440 and 390 px.
@@ -108,38 +115,43 @@ None. No page has a form, stores anything or loads anything from another address
   app's consent desk takes the first-time question from the emulator reader (`fromEmulator`) and not while it
   doesn't, and the PC games whose records have a
   Windows build, which are those on the core's list of Windows programs, each version. A game's Windows
-  mark reads "in testing" or "missing". `details/` says what was tried there and what was not.
+  mark reads "in testing" or "missing". `faq/`, "Does it work on Windows?", names both and says which
+  PlayStation game was tried; the README's "Install" says the rest (health bars, mods, what wasn't watched).
 - **SITE-12** `tools/site/support.json` is the support data of the release it names: `v` and
   `package.json`'s version, or `main` between releases. Where a release's tag is in the checkout, its
   plugin ids and versions are the tag's `plugins.lock.json`'s. `tools/site/support-refresh.mjs` writes it
   from the plugins' records at their pinned tags, for `main` those `origin/main` pins now; the build and the tests read the file and never the
   network.
-- **SITE-13** `details/` gives each system's shortest path: the Windows Setup program's steps, and on
+- **SITE-13** `faq/`, "How do I install it?", gives each system's shortest path: the Windows Setup program's steps, and on
   Linux the one-line install by the release's tag, with the link for doing it by hand.
-- **SITE-14** `details/` lists what happens the first time, in order: open the app on the PC, connect the
-  phone, add it, start the game, build the maps, play. Every label it quotes is a string of the app's own
-  source.
-- **SITE-15** `details/`, "Is it safe?", says: GameSlate only reads the game you play, apart from the
+- **SITE-14** `faq/`, "Getting started", takes a player through the first time, a question a step:
+  install, connect the phone and add it, start the game, build the maps. Every label an answer quotes
+  is a string of the app's own source, or of the Windows installer.
+- **SITE-15** `docs/safety.md`, which the answers under "Safety" link, says: GameSlate only reads the game you play, apart from the
   developer command `gameslate drive` (the Linux read opens the process's memory read-only; the
   Windows read asks Windows for read and query rights only); that no plugin is for a game with
   anti-cheat, as a project rule and not a check in the code; it has no account; it lists every
-  fetch it knows of (a plugin added by URL and its zip, the update check: about hourly on Linux, on
+  fetch it knows of (the plugins chosen when installing, a plugin added by URL and its zip, the update check: about hourly on Linux, on
   opening Settings, and in the Windows build only then; the two pinned source downloads of Ship of
   Harkinian when its maps are built; GameSlate's own releases on Windows with updates on and daily;
   a guide site's frame header and icon when one is saved; `gameslate drive`'s BizHawk download, only when asked to run a game in BizHawk) and
   Chat only when used, which sends a note only when the player taps Ask AI on it; that a fetch tells the other end the PC's internet address; and that a
   problem report leaves only when the player taps "Open on GitHub". The two read-only facts are
-  checked against the source. It says too that the
-  Linux download has a checksum and not a signature, and that Windows self-updates are signature-checked
-  while its installer is not signed yet.
+  checked against the source. It says too that
+  the Linux install line checks the release's signature before it opens the download, that a download
+  unpacked by hand has a checksum, and that Windows self-updates are signature-checked while its
+  installer is not signed yet. The short answers name each exception themselves: Chat and a problem
+  report, downloads that show the PC's address, the developers' tool, and the anti-cheat rule being
+  a rule and not a check.
 - **SITE-16** `shipofharkinian/` says: the versions of Ship of Harkinian and 2 Ship 2 Harkinian seen
   working, each with its system, from the data; that no other version is read and randomizer files are
   not supported; what it shows; what it does not track yet; and how to report a problem.
-- **SITE-17** `details/`, "How AI is used here", says that most of GameSlate is written with AI (Claude Code,
-  Anthropic's coding assistant); that commits carry a `Co-Authored-By: Claude` line; that the
+- **SITE-17** The README's "How AI is used here" says that most of GameSlate is written with AI (Claude
+  Code, Anthropic's coding assistant); that commits carry a `Co-Authored-By: Claude` line; that the
   maintainer directs the work and approves each release; what stands between AI-written code and
   a release; that this does not mean the code is free of mistakes; and that the hint chat is an AI
-  too and can be wrong. Every paragraph and bullet is the README's words (#313), compared by a test.
+  too and can be wrong (#313). `faq/`, "Was it made with AI?", says the same in short, with no figures,
+  and links it. Neither gives the maintainer a pronoun.
 - **SITE-18** Every page reads on a phone: at 390 px nothing runs off the side and every link outside a
   sentence is at least 44 px tall. _(offline UI check)_
 - **SITE-19** `tools/site/support-refresh.mjs` stops, naming the plugin, and writes nothing when a
@@ -147,7 +159,7 @@ None. No page has a form, stores anything or loads anything from another address
   a game. _(2026-12-28: it had written none for four plugins whose records had moved)_
 - **SITE-20** The Ship of Harkinian page names the plugin version its lists were read against
   (`READ_AGAINST`), and a test fails when the release's support data carries a later one.
-- **SITE-21** The first session's "Build the maps" says what the app does: GameSlate asks, listing
+- **SITE-21** `faq/`, "Why does it ask to build maps?", says what the app does: GameSlate asks, listing
   the files (FIRSTRUN-10), the maps are built while the player plays, the place they are in first
   (MAP-51, MAP-86), and how to build them after a "Not now".
 - **SITE-22** On a wide, tall enough window each section fills the screen, and one turn of the wheel or
@@ -194,3 +206,14 @@ None. No page has a form, stores anything or loads anything from another address
   that its features can't say (`tools/site/game-notes.mjs`). A game with none has no section. The two Zelda
   ports' say what their own features do, Randomizer first, then versions, texture packs, cheats, mods and
   Master Quest; their cartridges' say what the cartridge lacks. _(the maintainer, 2026-12-29)_
+- **SITE-32** `faq/` is titled "FAQ", with one short line under it, and holds 12 to 16 questions in a
+  player's words, under small headings. Each is a native `<details>`, **closed when the page opens**, so
+  it works with scripts off, by keyboard and with the browser's own search. Opening one closes no other.
+- **SITE-33** A question's whole row opens it, at least 44 px tall, with a visible focus and a mark that
+  turns when it is open. Opening one moves nothing sideways and nothing above it. _(offline UI check)_
+- **SITE-34** Each answer has an id, and `faq/#<id>` opens it with its question in sight, on arrival and
+  when the address changes: by the browser itself where it can, and by `faq.js` where it can't. Every
+  link on the site to a question names one that exists.
+- **SITE-35** **An answer is short.** It starts with the plain answer, a paragraph of at most two
+  sentences and 30 words, and is at most 75 words long, or 90 where it is steps to follow. It holds no commit
+  hash, count of commits, developer command, source path or list of versions by release; what it leaves out, it links.

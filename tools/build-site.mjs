@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The Pages site (docs/specs/site.md), beside the live demo in its own folder: the front page, a page
- * a game, `details/`, `warning.html` and `shipofharkinian/`, with their sheet, scripts, font and
+ * a game, `faq/`, `warning.html` and `shipofharkinian/`, with their sheet, scripts, font and
  * pictures, written into packages/web/dist-demo. Run by `yarn build:demo` after the demo is built
  * into dist-demo/demo/. The pictures of the app are taken from the built demo by
  * tools/site-shots.mjs.
@@ -10,11 +10,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gamePath, renderGamePage } from './site/game-page.mjs';
+import { renderFaqPage } from './site/faq.mjs';
 import { siteGames } from './site/games.mjs';
 import { renderSitePage } from './site/page.mjs';
 import { picturesFolder, readPictures } from './site/pictures.mjs';
-import { renderDetailsPage } from './site/sections.mjs';
-import { DETAILS_PATH, SOH_PATH, WARNING_PATH } from './site/shell.mjs';
+import { FAQ_PATH, SOH_PATH, WARNING_PATH } from './site/shell.mjs';
 import { renderSohPage } from './site/soh.mjs';
 import { readSupport } from './site/support.mjs';
 import { renderWarningPage } from './site/warning.mjs';
@@ -45,7 +45,7 @@ for (const folder of ['fonts', 'assets'])
     fs.cpSync(path.join(SITE, folder), path.join(OUT, folder), { recursive: true });
 const taken = picturesFolder();
 if (taken) fs.cpSync(taken, path.join(OUT, 'pictures'), { recursive: true });
-for (const file of ['site.css', 'site.js', 'play.js'])
+for (const file of ['site.css', 'site.js', 'play.js', 'faq.js'])
     fs.copyFileSync(path.join(SITE, 'browser', file), path.join(OUT, file));
 fs.copyFileSync(path.join(ROOT, 'packages/web/public/icon.svg'), path.join(OUT, 'icon.svg'));
 
@@ -53,7 +53,7 @@ write('index.html', renderSitePage(support, app));
 for (const entry of siteGames(support, app).entries) {
     write(`${gamePath(entry)}index.html`, renderGamePage(entry, pictures[entry.gameId]));
 }
-write(`${DETAILS_PATH}index.html`, renderDetailsPage(support, app));
+write(`${FAQ_PATH}index.html`, renderFaqPage(support, app));
 write(`${SOH_PATH}index.html`, renderSohPage(support));
 write(WARNING_PATH, renderWarningPage());
 console.log(`site -> ${OUT}/index.html`);

@@ -3,18 +3,12 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { RETRY_WAITS_MS } from '../packages/daemon/src/install/first-start.js';
 import { FEATURE_IDS } from '../packages/sdk/src/game-support/support-features.js';
 import { sampleFile } from '../packages/sdk/src/game-support/testing/sample-file.js';
 import { SAMPLE_YAML } from '../packages/sdk/src/game-support/testing/sample-game.js';
-import {
-    AI_CHECKS,
-    AI_STATEMENT,
-    APP_WORDS,
-    FIRST_STEPS,
-    SAFETY,
-    renderDetailsPage,
-} from '../tools/site/sections.mjs';
-import { LINUX_BY_HAND_URL, REPO_URL, SITE_CSP } from '../tools/site/shell.mjs';
+import { APP_WORDS, INSTALLER_WORDS, faqGroups, renderFaqPage } from '../tools/site/faq.mjs';
+import { AI_URL, LINUX_BY_HAND_URL, SAFETY_URL, SITE_CSP } from '../tools/site/shell.mjs';
 import { READ_AGAINST, renderSohPage } from '../tools/site/soh.mjs';
 import {
     collectPlugins,
@@ -24,15 +18,17 @@ import {
 } from '../tools/site/support-refresh.mjs';
 import { readSupport } from '../tools/site/support.mjs';
 
-/* The site's details page, its Ship of Harkinian page and the support data (docs/specs/site.md). */
+/* The site's questions and the documents their answers link, its Ship of Harkinian page and the support data (docs/specs/site.md). */
 const ROOT = path.resolve(import.meta.dirname, '..');
 const support = readSupport();
-const html = renderDetailsPage(support, { readsEmulators: true });
+const APP = { readsEmulators: true };
+const html = renderFaqPage(support, APP);
 const doc = new DOMParser().parseFromString(html, 'text/html');
 const sohHtml = renderSohPage(support);
 const soh = new DOMParser().parseFromString(sohHtml, 'text/html');
 const words = (el: Element | null | undefined) =>
     (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+const answer = (id: string) => words(doc.getElementById(id));
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const pkg = JSON.parse(read('package.json')) as { version: string };
 const lock = JSON.parse(read('plugins.lock.json')) as {
@@ -164,15 +160,118 @@ describe('the support data the games are made of', () => {
     });
 });
 
+describe('the questions', () => {
+    const questions = faqGroups(support, APP).flatMap(g => g.questions);
+
+    it('SITE-32: is titled FAQ, with a line under it and its questions in groups', () => {
+        expect(words(doc.querySelector('h1'))).toBe('FAQ');
+        expect(words(doc.querySelector('.lead')).split(' ').length).toBeLessThan(15);
+        expect([...doc.querySelectorAll('.faq > h2')].map(h => words(h))).toEqual([
+            'Getting started',
+            'Games',
+            'Safety',
+            'About',
+        ]);
+        expect(questions.length).toBeGreaterThanOrEqual(12);
+        expect(questions.length).toBeLessThanOrEqual(16);
+        for (const { q } of questions) expect(q).toMatch(/^[A-Z].*\?$/);
+    });
+
+    it('SITE-32: every question is a native accordion, closed, and none closes another', () => {
+        const all = [...doc.querySelectorAll('.faq details')];
+        expect(all.map(d => words(d.querySelector('summary')))).toEqual(questions.map(q => q.q));
+        for (const d of all) {
+            expect(d.hasAttribute('open'), words(d.querySelector('summary'))).toBe(false);
+            /* a shared name is what makes a browser close the others */
+            expect(d.hasAttribute('name')).toBe(false);
+            expect(d.firstElementChild?.tagName).toBe('SUMMARY');
+        }
+        expect(doc.querySelectorAll('.faq [hidden]')).toHaveLength(0);
+    });
+
+    it('SITE-34: every answer has an id of its own, inside its question', () => {
+        const ids = [...doc.querySelectorAll('[id]')].map(e => e.id);
+        expect(new Set(ids).size).toBe(ids.length);
+        for (const { id, q } of questions)
+            expect(words(doc.getElementById(id)?.closest('details')?.querySelector('h3'))).toBe(q);
+    });
+
+    it.each(questions.map(q => [q.q, q] as const))(
+        'SITE-35: "%s" starts with the plain answer, and is short',
+        (_, { id, steps }) => {
+            const el = doc.getElementById(id);
+            expect(el?.firstElementChild?.tagName).toBe('P');
+            const first = words(el?.firstElementChild);
+            expect(first.split(' ').length, first).toBeLessThanOrEqual(30);
+            expect(first.match(/[.!?](?= |$)/g)?.length ?? 0, first).toBeLessThanOrEqual(2);
+            const all = answer(id);
+            expect(all.split(' ').length, all).toBeLessThanOrEqual(steps ? 90 : 75);
+        },
+    );
+
+    it('SITE-35: no answer holds a hash, a count of commits, a developer command or a source path', () => {
+        for (const { id } of questions) {
+            const all = answer(id);
+            expect(all).not.toMatch(/\b(?=[0-9a-f]*\d)[0-9a-f]{7,}\b/);
+            expect(all).not.toMatch(/\bcommits?\b/i);
+            expect(all).not.toMatch(/gameslate drive|\byarn\b|\bbizhawk\b/i);
+            /* the install line is the one address with a path in it */
+            const prose = all.replace(/https:\/\/raw\.\S+/, '');
+            expect(prose).not.toMatch(/\b(docs|packages|tools|tests)\/|\.(md|ts|mjs)\b/);
+        }
+    });
+});
+
+/* a document in the repository as plain words: links are their labels, marks and breaks are gone */
+const plain = (md: string) =>
+    md
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/\*\*/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+/* one `## ` section of a document, as plain words */
+const sectionOf = (file: string, heading: string) => {
+    const text = read(file);
+    const at = text.indexOf(`\n## ${heading}\n`);
+    if (at < 0) throw new Error(`${file} has no "${heading}" section`);
+    const rest = text.slice(at + 4);
+    const end = rest.indexOf('\n## ');
+    return plain(end < 0 ? rest : rest.slice(0, end));
+};
+/* where GitHub puts a heading's link */
+const anchorOf = (heading: string) =>
+    heading
+        .toLowerCase()
+        .replace(/[^a-z0-9 -]/g, '')
+        .replace(/ /g, '-');
+
+describe('the exact facts an answer leaves out', () => {
+    it('SITE-35: each link from an answer to a document in the repository names a file and a heading in it', () => {
+        const links = [...doc.querySelectorAll('.faq a')]
+            .map(a => a.getAttribute('href') ?? '')
+            .filter(h => /^https:\/\/github\.com\/Ryandev\/gameslate(\/blob\/main\/|#)/.test(h));
+        expect(links).toEqual(expect.arrayContaining([...Object.values(SAFETY_URL), AI_URL]));
+        for (const href of links) {
+            const url = new URL(href);
+            const file = url.pathname.split('/blob/main/')[1] ?? 'README.md';
+            const headings = [...read(file).matchAll(/^#+ (.+)$/gm)].map(m => anchorOf(m[1]));
+            /* a link with no # is to the whole file */
+            expect(['', ...headings], href).toContain(url.hash.slice(1));
+        }
+    });
+});
+
 describe('the install and the first session', () => {
-    const get = words(doc.getElementById('get'));
+    const get = answer('install');
 
     it('SITE-13: gives each system the release’s own path, with the one-line Linux install', () => {
-        expect(get).toMatch(/Windows[\s\S]*GameSlate-…-Setup\.exe[\s\S]*Run GameSlate now/);
+        expect(get).toMatch(
+            /Windows \(in testing\) ?Download the Setup program from the latest release/,
+        );
         expect(get).toContain(
             `curl -fsSL https://raw.githubusercontent.com/Ryandev/gameslate/${support.release}/deploy/linux/install.sh | sh`,
         );
-        expect([...doc.querySelectorAll('#get a')].map(a => a.getAttribute('href'))).toContain(
+        expect([...doc.querySelectorAll('#install a')].map(a => a.getAttribute('href'))).toContain(
             LINUX_BY_HAND_URL,
         );
     });
@@ -183,27 +282,18 @@ describe('the install and the first session', () => {
         );
     });
 
-    it('SITE-14: lists the steps in order, with no minutes promised', () => {
-        expect(FIRST_STEPS.map(s => s.id)).toEqual([
-            'open',
-            'phone',
-            'pair',
-            'game',
-            'build',
-            'play',
-        ]);
-        expect(
-            [...doc.querySelectorAll('#first [data-step]')].map(li => li.getAttribute('data-step')),
-        ).toEqual(FIRST_STEPS.map(s => s.id));
-        expect(words(doc.getElementById('first'))).not.toMatch(/ten minutes|10 minutes/i);
-        expect(read('.claude/rules/gaming-pc.md')).toMatch(/about 11 for OoT with the HD pack/);
+    it('SITE-14: takes the first time a question a step, in order, with no minutes promised', () => {
+        const [first] = faqGroups(support, APP);
+        expect(first.questions.map(q => q.id)).toEqual(['install', 'connect', 'start', 'maps']);
+        expect(answer('connect')).toMatch(/Connect a phone or tablet.*Add a device/);
+        expect(first.questions.map(q => answer(q.id)).join(' ')).not.toMatch(/\d+ minutes/i);
     });
 
-    it('SITE-21: says GameSlate asks to build the maps, and builds them while you play', () => {
-        const step = FIRST_STEPS.find(s => s.id === 'build')?.text ?? '';
-        expect(step).not.toMatch(/until you build/);
-        expect(step).toMatch(/it asks, and lists the files[^.]*“Build maps”/);
-        expect(step).toMatch(/while you play, starting with the place you are in/);
+    it('SITE-21: says it asks to build the maps, and builds them while you play', () => {
+        const step = answer('maps');
+        expect(step).toMatch(/It asks first, and shows which files it will read/);
+        expect(step).toMatch(/Press Build maps and keep playing\. The place you’re in comes first/);
+        expect(step).toMatch(/Pressed Not now\? Open Settings, then Supported games/);
         /* the criteria it rests on, still promised by the app */
         const map = read('docs/specs/map.md');
         expect(map).toMatch(
@@ -231,24 +321,16 @@ describe('the install and the first session', () => {
         return out.join('\n');
     })();
 
-    it('SITE-14: every label it quotes from the app is in the app’s source, and in the release', () => {
-        const quoted = [...words(doc.getElementById('first')).matchAll(/“([^”]+)”/g)].map(
-            m => m[1],
-        );
-        expect(quoted.length).toBeGreaterThan(4);
-        /* the words of the Windows installer and of Windows itself are checked where they are said */
+    it('SITE-14: every label it quotes is in the app’s source, or in the installer’s', () => {
+        const quoted = [...doc.querySelectorAll('.faq b')].map(b => words(b));
+        expect(quoted.length).toBeGreaterThan(8);
+        const known = [...APP_WORDS, ...INSTALLER_WORDS];
+        for (const q of quoted) expect(known, q).toContain(q);
+        for (const w of APP_WORDS) expect(web, `"${w}" is not in the app's source`).toContain(w);
         const installer =
             read('deploy/windows/GameSlate.iss') + read('deploy/windows/README-tester.md');
-        const own = new Set(APP_WORDS);
-        for (const q of quoted) expect(own.has(q) || /^Run GameSlate now$/.test(q)).toBe(true);
-        for (const w of APP_WORDS) {
-            expect(web, `"${w}" is not in the app's source`).toContain(w);
-        }
-        expect(installer).toMatch(/Run GameSlate now/i);
-        expect(installer).toMatch(/Windows protected your PC/);
-        expect(installer).toMatch(/"More info"/);
-        expect(installer).toMatch(/"Run anyway"/);
-        expect(words(doc.getElementById('get'))).toMatch(/“More info”, then “Run anyway”/);
+        for (const w of INSTALLER_WORDS) expect(installer, w).toContain(w);
+        expect(answer('install')).toMatch(/Press More info, then Run anyway/);
     });
 });
 
@@ -276,33 +358,49 @@ describe('the labels in the release', () => {
 });
 
 describe('the safety section', () => {
-    it('SITE-15: the page says only what the updater and the release do', () => {
-        const page = words(doc.body);
-        expect(page).toMatch(/a note only when you tap Ask AI on that note/);
-        expect(page).toMatch(/The Linux download comes with a checksum, not a signature/);
-        expect(page).toMatch(/the Windows installer itself is not signed yet/);
-        expect(page).toMatch(/tells the other end your PC’s internet address/);
+    const reads = sectionOf('docs/safety.md', 'What it reads');
+    const fetches = sectionOf('docs/safety.md', 'What it fetches');
+    const leaves = sectionOf('docs/safety.md', 'What else leaves your PC');
+    const checked = sectionOf('docs/safety.md', 'How updates are checked');
+
+    it('SITE-15: the document says only what the updater and the release do', () => {
+        const page = [reads, fetches, leaves, checked, words(doc.body)].join(' ');
+        expect(leaves).toMatch(/a note only when you tap Ask AI on that note/);
+        expect(checked).toMatch(/The Windows installer itself is not signed yet/);
+        expect(checked).toMatch(/installs only a build whose signature checks out/);
+        /* the install line verifies before it lists or unpacks the tarball */
+        expect(checked).toMatch(/checks the release's signature before it opens the download/);
+        expect(checked).toMatch(/download you unpack by hand has a checksum/);
+        const line = read('deploy/linux/install.sh');
+        const verifies = line.indexOf(
+            'SIGNED="$("$WORK/node/bin/node" "$WORK/raw/verify-release.mjs"',
+        );
+        expect(verifies).toBeGreaterThan(0);
+        expect(verifies).toBeLessThan(line.indexOf('tar -tvzf'));
+        /* the updater is the Windows build's alone */
+        expect(checked).toMatch(/Linux: GameSlate doesn't update itself/);
+        expect(read('docs/specs/updates.md')).toMatch(
+            /\*\*UPDATES-08\*\* The updater exists only in the tester's build/,
+        );
         expect(page).not.toMatch(/Every release is signed/);
         expect(page).not.toMatch(/your progress, your notes and your questions/);
         expect(read('.github/workflows/release.yml')).toMatch(/sha256/);
     });
 
-    const safe = words(doc.getElementById('safe'));
-
     it('SITE-15: says it only reads the game, as the code does it', () => {
-        expect(safe).toMatch(/It only reads the game you play/);
-        expect(safe).toMatch(
-            /on Windows only RetroArch and DuckStation, and the PC games on GameSlate’s own list once you’ve said yes to that game/,
+        expect(reads).toMatch(/GameSlate only reads the game you play/);
+        expect(reads).toMatch(
+            /opens only RetroArch and DuckStation, and the PC games on GameSlate's own list, once you've said yes to that game/,
         );
-        expect(safe).toMatch(
-            /gameslate drive, which, to test a plugin, can press keys into a window, send RetroArch a command, pause a program, write to the memory of an emulator it starts itself, and put a save into an emulator’s own profile/,
+        expect(reads).toMatch(
+            /`gameslate drive`, which tests plugins\. It can press keys into a window, send RetroArch a command, pause a program, write to the memory of an emulator it starts itself, and put a save into an emulator's own profile/,
         );
-        expect(safe).toMatch(
-            /project rule, none of GameSlate’s plugins is for a game with anti-cheat/,
+        expect(reads).toMatch(
+            /project rule, none of GameSlate's plugins is for a game with anti-cheat/,
         );
-        expect(safe).toMatch(/not a check in the code/);
-        expect(safe).not.toMatch(/never touches a game you are running/);
-        expect(safe).not.toMatch(/never reads a game that has anti-cheat/);
+        expect(reads).toMatch(/not a check in the code/);
+        expect(reads).not.toMatch(/never touches a game you are running/);
+        expect(reads).not.toMatch(/never reads a game that has anti-cheat/);
         const proc = read('packages/sources/src/os/linux/proc-memory.ts');
         expect(
             [...proc.matchAll(/openSync\(`\/proc\/\$\{pid\}\/mem`, '([^']+)'\)/g)].map(m => m[1]),
@@ -314,15 +412,17 @@ describe('the safety section', () => {
     });
 
     it('SITE-15: says there is no account, and lists each fetch with its timing', () => {
-        expect(safe).toMatch(/no sign-up and no login/);
-        expect(SAFETY.map(s => s.id)).toEqual(['reads', 'account', 'fetches', 'chat', 'updates']);
-        const fetches = SAFETY.find(s => s.id === 'fetches');
-        expect(fetches?.list).toHaveLength(6);
-        const list = fetches?.list?.join(' | ') ?? '';
+        expect(leaves).toMatch(/no sign-up and no login/);
+        const list = read('docs/safety.md')
+            .split('\n## ')[2]
+            ?.match(/^- \*\*/gm);
+        expect(list).toHaveLength(8);
         /* the hourly check is Linux's: the Windows build has no timer (UPDATES-17) */
-        expect(list).toMatch(/on Linux about every hour/);
-        expect(list).toMatch(/In the Windows build only opening Settings does this, not a timer/);
-        expect(list).toMatch(/when you open Settings \(at most once a minute\)/);
+        expect(fetches).toMatch(/a minute after it starts and then hourly/);
+        expect(fetches).toMatch(
+            /In the Windows tester build only the check for GameSlate's own updates \(below\) runs on a timer/,
+        );
+        expect(fetches).toMatch(/when you open the settings \(at most once a minute\)/);
         expect(read('packages/daemon/src/install/update-timers.ts')).toMatch(
             /if \(testerBuild\) return \[\]/,
         );
@@ -336,19 +436,28 @@ describe('the safety section', () => {
             games: { downloads?: unknown[] }[];
         };
         expect(manifest.games.map(g => g.downloads?.length ?? 0)).toEqual([1, 1]);
-        expect(list).toMatch(/only Ship of Harkinian has any: two, the source code of each port/);
-        expect(list).toMatch(/Majora’s Mask/);
-        expect(list).not.toMatch(/\bMB\b/);
+        expect(fetches).toMatch(/only Ship of Harkinian has any, two, one per game/);
+        expect(fetches).toMatch(/Majora's Mask's source/);
+        expect(fetches).not.toMatch(/\bMB\b/);
         /* the plugin zips and the developer command's emulator download are on the list */
-        expect(list).toMatch(/fetches its description and its zip/);
-        expect(list).toMatch(/gameslate drive[^|]*when you ask it to run a game in BizHawk/);
-        expect(list).toMatch(/drive tas or drive attract with --emulator bizhawk/);
+        expect(fetches).toMatch(/it fetches the zip the manifest names/);
+        expect(fetches).toMatch(/gameslate drive`[^.]*asked to run a game in BizHawk/);
+        expect(fetches).toMatch(/`drive tas` or `drive attract` with `--emulator bizhawk`/);
+        /* the plugins chosen when installing, fetched at the start (PLUGINS-64, 65) */
+        expect(fetches).toMatch(
+            /plugins you chose when installing\. When it starts, GameSlate fetches/,
+        );
+        expect(fetches).toMatch(/tries again up to five times/);
+        expect(RETRY_WAITS_MS).toHaveLength(5);
+        /* the install line's own */
+        expect(fetches).toMatch(/Node, which GameSlate runs on, from nodejs\.org/);
+        expect(read('deploy/linux/install.sh')).toMatch(/https:\/\/nodejs\.org\/dist/);
         expect(read('packages/drive/src/common/bizhawk-install.ts')).toMatch(
             /io\.download\(url, zip\)/,
         );
-        expect(safe).toMatch(/every fetch we know of/);
-        expect(safe).toMatch(/once a day/);
-        expect(safe).toMatch(/internet address/);
+        expect(fetches).toMatch(/every fetch we know of/);
+        expect(fetches).toMatch(/once a day/);
+        expect(fetches).toMatch(/internet address/);
         expect(read('packages/daemon/src/install/update-timers.ts')).toMatch(
             /UPDATE_CHECK_MS = 60 \* 60 \* 1000/,
         );
@@ -359,6 +468,36 @@ describe('the safety section', () => {
         expect(read('docs/specs/reports.md')).toMatch(
             /only when the\s+tester taps \*\*Open on GitHub/,
         );
+    });
+
+    it('SITE-15: the short answers name each exception themselves', () => {
+        const data = answer('data');
+        expect(data).toMatch(/^No, unless you use Chat or send us a problem report\./);
+        expect(data).toMatch(/a note if you press Ask AI on it/);
+        expect(data).toMatch(/only when you send it, and you can read it first/);
+        expect(data).toMatch(
+            /downloads plugins, updates and a few other files.*shows the other end your internet address/,
+        );
+        const safe = answer('safe');
+        expect(safe).toMatch(/It only looks at your game/);
+        expect(safe).toMatch(/our rule, not a check in the app/);
+        expect(safe).toMatch(
+            /Our test tool can change a running game, but it isn’t in what you install/,
+        );
+        expect(safe).not.toMatch(/never reads a game|can’t get banned/i);
+        expect(answer('cost')).toMatch(/^No account, and it’s free/);
+        expect(answer('updates')).toMatch(
+            /if you turn that on\. On Linux, run the install line again/,
+        );
+        const hrefs = [...doc.querySelectorAll('.faq a')].map(a => a.getAttribute('href'));
+        expect(hrefs).toEqual(expect.arrayContaining(Object.values(SAFETY_URL)));
+    });
+
+    it('SITE-15: says of the Steam Deck only that nobody has tried a real one', () => {
+        expect(answer('steam-deck')).toMatch(
+            /^We don’t know yet\. We haven’t tried it on a real one/,
+        );
+        expect(answer('steam-deck')).toMatch(/so it may work/);
     });
 });
 
@@ -422,49 +561,39 @@ describe('the Ship of Harkinian page', () => {
 });
 
 describe('the AI statement', () => {
-    it('SITE-17: says what Claude did, what the maintainer does, and what to check', () => {
-        const ai = words(doc.getElementById('ai'));
-        expect(words(doc.querySelector('#ai h2'))).toBe('How AI is used here');
-        expect(ai).toMatch(/written with Claude Code, Anthropic's coding assistant/);
-        expect(ai).toMatch(/Ryan Powell, directs the work, owns the project/);
-        expect(ai).toMatch(/approves each release on GitHub/);
-        expect(ai).toMatch(/Co-Authored-By: Claude/);
-        expect(ai).toMatch(/not mean the code is free of mistakes/);
-        expect(ai).toMatch(/hint chat is an AI too, and can be wrong/);
-        expect(AI_STATEMENT).toHaveLength(3);
-        expect(AI_CHECKS).toHaveLength(5);
-        expect([...doc.querySelectorAll('#ai a')].map(a => a.getAttribute('href'))).toEqual(
-            expect.arrayContaining([`${REPO_URL}/issues`, `${REPO_URL}/commits/main`]),
+    const full = sectionOf('README.md', 'How AI is used here');
+
+    it('SITE-17: the README says what Claude did, what the maintainer does, and what to check', () => {
+        for (const said of [
+            /^How AI is used here Most of GameSlate is written with AI/,
+            /written with Claude Code, Anthropic's coding assistant/,
+            /as of \d+ \w+ \d{4} \(main at [0-9a-f]+\), [\d,]+ of this repository's [\d,]+ commits/,
+            /Co-Authored-By: Claude/,
+            /Ryan Powell, directs the work, owns the project, and is responsible for what ships/,
+            /approves each release on GitHub/,
+            /every bug fix gets a regression test; CI runs them on every push and pull request/,
+            /a test fails if a criterion has no test naming it/,
+            /read by separate review agents with their own checklists/,
+            /memory addresses are never guessed/,
+            /No game's files, art or text are committed/,
+            /not mean the code is free of mistakes or has been audited by anyone outside/,
+            /hint chat is an AI too, and can be wrong/,
+        ])
+            expect(full).toMatch(said);
+    });
+
+    it('SITE-17: the answer says the same in short, and links the whole of it', () => {
+        const ai = answer('ai');
+        expect(ai).toMatch(/^Yes, most of it\. The code is written with Claude Code/);
+        expect(ai).toMatch(
+            /Ryan Powell, directs the work, is responsible for it and approves each release/,
         );
-    });
-
-    /* README markdown as plain words: links are their labels, line breaks are spaces */
-    const plain = (md: string) =>
-        md
-            .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-            .replace(/\s+/g, ' ')
-            .trim();
-    const unitsOf = () => [...AI_STATEMENT, ...AI_CHECKS].map(plain);
-    /* the units of the site's statement the README's section lacks; throws when it has no section */
-    const missingFrom = (readme: string) => {
-        const at = readme.indexOf('## How AI is used here');
-        if (at < 0) throw new Error('the README has no "How AI is used here" section');
-        const rest = readme.slice(at + 3);
-        const end = rest.indexOf('\n## ');
-        const section = plain(end < 0 ? rest : rest.slice(0, end));
-        return unitsOf().filter(u => !section.includes(u));
-    };
-    it('SITE-17: the comparison fails on one changed unit, on a missing section, and compares every unit', () => {
-        const units = unitsOf();
-        expect(units).toHaveLength(8);
-        const readme = `# R\n\n## How AI is used here\n\n${units.join('\n\n')}\n\n## Credits\n`;
-        expect(missingFrom(readme)).toEqual([]);
-        for (const u of units) expect(missingFrom(readme.replace(u, 'x'))).toEqual([u]);
-        expect(() => missingFrom('# R\n\n## Credits\n')).toThrow(/no "How AI is used here"/);
-    });
-
-    it('SITE-17: every paragraph and bullet is the README’s', () => {
-        /* throws when the README has no section; otherwise lists each unit it lacks */
-        expect(missingFrom(read('README.md'))).toEqual([]);
+        expect(ai).toMatch(/separate AI reviews check the code/);
+        expect(ai).toMatch(
+            /Nobody outside the project has audited it, and it can still have mistakes/,
+        );
+        expect(ai).toMatch(/Chat is an AI too, and can be wrong/);
+        expect(doc.querySelector(`#ai a[href="${AI_URL}"]`)).not.toBeNull();
+        for (const text of [full, ai]) expect(text).not.toMatch(/\b(he|she|his|her|him)\b/i);
     });
 });

@@ -11,7 +11,8 @@ import { icon } from './icons.mjs';
 export const NAME = process.env.GAMESLATE_SITE_NAME || PRODUCT_NAME;
 
 export const DEMO_PATH = 'demo/';
-export const DETAILS_PATH = 'details/';
+/** The questions, each opened by its own link (`faq/#<id>`). */
+export const FAQ_PATH = 'faq/';
 export const WARNING_PATH = 'warning.html';
 /** The page for Ship of Harkinian. */
 export const SOH_PATH = 'shipofharkinian/';
@@ -21,6 +22,16 @@ export const ISSUES_URL = `${REPO_URL}/issues`;
 export const REPORT_URL = `${ISSUES_URL}/new?template=bug_report.yml`;
 export const LINUX_BY_HAND_URL = `${REPO_URL}/blob/main/docs/install-linux-manual.md`;
 export const PRINCIPLES_URL = `${REPO_URL}/blob/main/PRINCIPLES.md`;
+/** Where the exact facts behind a short answer are, a heading each. */
+const SAFETY_DOC = `${REPO_URL}/blob/main/docs/safety.md`;
+export const SAFETY_URL = {
+    reads: `${SAFETY_DOC}#what-it-reads`,
+    fetches: `${SAFETY_DOC}#what-it-fetches`,
+    leaves: `${SAFETY_DOC}#what-else-leaves-your-pc`,
+    updates: `${SAFETY_DOC}#how-updates-are-checked`,
+};
+export const WINDOWS_URL = `${REPO_URL}#install`;
+export const AI_URL = `${REPO_URL}#how-ai-is-used-here`;
 export const PLUGIN_GUIDE_URL = `${REPO_URL}/tree/main/packages/sdk#readme`;
 export const SOH_REPO_URL = `${REPO_URL}-shipofharkinian`;
 export const DISCORD_URL = 'https://discord.gg/nb8NW72Skd';
@@ -98,10 +109,11 @@ ${body}
 }
 
 /** A page beside the front page: the bar, one column of text, the footer. */
-export const textPage = ({ up, title, description, main }) =>
+export const textPage = ({ up, title, description, main, scripts }) =>
     pageShell({
         up,
         title,
         description,
+        scripts,
         body: `${siteHeader(up)}\n<main id="main" class="w text">\n${main}\n</main>\n${siteFooter(up)}`,
     });

@@ -1,6 +1,6 @@
 export const NAME: string;
 export const DEMO_PATH: string;
-export const DETAILS_PATH: string;
+export const FAQ_PATH: string;
 export const WARNING_PATH: string;
 export const SOH_PATH: string;
 export const REPO_URL: string;
@@ -9,6 +9,9 @@ export const ISSUES_URL: string;
 export const REPORT_URL: string;
 export const LINUX_BY_HAND_URL: string;
 export const PRINCIPLES_URL: string;
+export const SAFETY_URL: Readonly<Record<'reads' | 'fetches' | 'leaves' | 'updates', string>>;
+export const WINDOWS_URL: string;
+export const AI_URL: string;
 export const PLUGIN_GUIDE_URL: string;
 export const SOH_REPO_URL: string;
 export const DISCORD_URL: string;
@@ -30,4 +33,5 @@ export function textPage(page: {
     title: string;
     description: string;
     main: string;
+    scripts?: readonly string[];
 }): string;
