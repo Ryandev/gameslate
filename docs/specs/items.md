@@ -356,6 +356,16 @@
   arrow and no title, noun or count of the set. A row that opens a list and is a map place keeps
   its map action beside the arrow. An `opens` naming a list that isn't loaded, from a pack or an
   extractor's file, leaves a plain row. _(#619, review)_
+- **ITEMS-90** At level 2 (level 3 has no "?" rows, and a set that only
+  counts its left rows has no rows to fold), the "Not found yet" block of "?" rows that no place holds (ITEMS-83) with more
+  than 8 rows is one line, "Not found yet" and its count, closed to begin with: a "Show" button on the line
+  opens the rows, each with its Reveal and key as before (SPOILERS-51), and "Hide" closes them again.
+  With 8 rows or fewer the rows are drawn as before, and a block that falls to 8 (a row revealed) and
+  grows to 9 again is closed again. The button's name says what it opens ("Show 9 rows not found
+  yet"), it says whether it is open (`aria-expanded`) and names the rows it controls
+  (`aria-controls`), and it is at least 44 px high. The count is the one the heading already shows
+  at this level, so it names nothing more. _(#568 item 3: 34 Pieces of Heart and 68 Gold Skulltulas
+  were the same row over and over)_
 - **ITEMS-91** An item guide or Ref entry may carry `pins`, the list a mission's row takes
   (MISSIONS-55), in place of its one `pinId`: its "Show on map" opens the first whose `when` holds
   (one with no `when` only when every one before it reads unmet, as there), so a thing had in two places can point at the one still there. None holds: no button. The item
