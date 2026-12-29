@@ -455,3 +455,19 @@ html.settings-popup-open .settings-page {
 .settings-own .ai-section :is(.fm-input, .tool-btn) {
     min-height: 44px;
 }
+
+/* STEAMENTRY-03: the ring on the control in focus is 3 px and high contrast, drawn from a couch, on
+ * every control of Settings and of a question over it; after a controller's move it shows whatever
+ * the browser last saw (`data-input` is set by the pad, cleared by a touch or a click). Rows sit in
+ * lists that clip, so theirs is drawn inside. */
+.settings-own :focus-visible,
+.settings-popup :focus-visible,
+html[data-input='pad'] .settings-own :focus,
+html[data-input='pad'] .settings-popup :focus {
+    outline: 3px solid var(--ink-strong);
+    outline-offset: 3px;
+}
+.settings-list :focus-visible,
+html[data-input='pad'] .settings-list :focus {
+    outline-offset: -3px;
+}

@@ -40,6 +40,7 @@ import {
     useSettingsPermissions,
 } from './settingsLater.js';
 import { AboutSection } from './AboutSection.js';
+import { useSettingsInput } from './useSettingsInput.js';
 import { ReportSection } from './ReportSection.js';
 import { StoragePage } from './StoragePage.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
@@ -254,6 +255,7 @@ export function SettingsPage(props: SettingsPageProps) {
     const row = place === null ? undefined : rows.get(place);
     const { busy } = useBusy(props.plugins.data, props.connStatus === 'live');
     const later = laterCrumbs(place, { plugin, game, permissions, data: props.plugins.data });
+    useSettingsInput(page, { place, later, go });
     const heading = headingOf(place, later, row);
     return (
         <PermissionStates.Provider value={permissions.api.data}>

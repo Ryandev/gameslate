@@ -266,10 +266,14 @@ export function ReportSheet(props: {
     const { onClose, onSent } = props;
     useEffect(() => {
         const onKey = (ev: KeyboardEvent) => {
-            if (ev.key === 'Escape') onClose();
+            if (ev.key !== 'Escape') return;
+            /* closes the sheet and nothing else: the shell's own Escape leaves Settings (STEAMENTRY-03) */
+            ev.preventDefault();
+            ev.stopPropagation();
+            onClose();
         };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
     }, [onClose]);
     return (
         <div className="settings-backdrop" onClick={onClose}>
