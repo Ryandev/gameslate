@@ -88,8 +88,8 @@ None. No page has a form, stores anything or loads anything from another address
 - **SITE-05** The app's pictures are of the real app reading Freedoom, taken from the built demo at
   build time on a phone's and a tablet's screen (never committed): each has a text alternative and loads.
 - **SITE-06** The look is the approved page's: Jost, served by the site with its licence, on every
-  page. Every link outside a sentence and every button is at least 44 px tall; body text has a contrast of
-  at least 4.5:1 with its background; nothing runs off the side at 390, 820 or 1440 px.
+  page. Every link outside a sentence and every button is at least 44 px tall; the pages to read are set
+  at 20 px; body text has a contrast of at least 4.5:1 with its background; nothing runs off the side at 390, 820 or 1440 px.
 - **SITE-07** The front page has a page for each of the app's tabs, in the app's order, and two more:
   Map, Items, Missions, Manual, Chat, Your guide, Plugins. The bar above and the dots below move to one,
   and a swipe moves both.

@@ -2008,6 +2008,7 @@ html:has(.zoom.on) .ud {
     max-width: 808px;
     padding-top: 14px;
     padding-bottom: 72px;
+    font-size: 20px;
 }
 .text h1 {
     margin: 14px 0 12px;
@@ -2064,6 +2065,9 @@ html:has(.zoom.on) .ud {
 }
 .text .btn {
     margin-top: 0;
+}
+.text p:not(.cta) > .btn {
+    margin-top: 18px;
 }
 
 @media (prefers-reduced-motion: reduce) {

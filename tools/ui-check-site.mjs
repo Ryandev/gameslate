@@ -7,6 +7,7 @@ import { TABS } from './site/page.mjs';
 /* WCAG's minimum for body text */
 const BODY_CONTRAST = 4.5;
 const TOUCH_PX = 44;
+const READING_PX = 20;
 /* a section is this wide and tall before it fills the screen, and the demo plays in place */
 const WIDE_PX = 1100;
 const TABLET_PX = 761;
@@ -43,6 +44,9 @@ const lookOf = page =>
                 .map(el => [style(el).color, ground(el)].join(' on '))
                 .filter((c, i, all) => all.indexOf(c) === i),
             fonts: [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family),
+            reading: [...document.querySelectorAll('.text > p, .text > ol > li')].map(
+                el => style(el).fontSize,
+            ),
             stored: window.localStorage.length + window.sessionStorage.length,
         };
     }, TOUCH_PX);
@@ -68,6 +72,9 @@ export async function checkPage(page, width, name, expect) {
         seen.fonts.some(f => /Jost/.test(f)),
         `SITE-06: ${at} did not load its font (${seen.fonts})`,
     );
+    /* the pages to read are set larger than the front page's lists, as the approved one is */
+    const small = seen.reading.find(size => parseFloat(size) < READING_PX);
+    expect(small === undefined, `SITE-06: ${at} sets its text in ${small}, under ${READING_PX}px`);
     expect(seen.stored === 0, `SITE-04: ${at} stored something (${seen.stored})`);
 }
 
