@@ -252,6 +252,69 @@ describe('MAP-582: no map of the place yet, when every floor is held back', () =
         expect(noMapYet({ ...base, floors: floors([]), state: state() })).toBe(false);
     });
 
+    describe('every field that names cells (the secret sheets of Silent Hill)', () => {
+        /* each sheet is one cell under `secretWhen`, "nothing at all, until" the flag, no `exploredWhen` */
+        const sheet = (id: string, cell: string, flag: string) => ({
+            id,
+            secretWhen: { [cell]: { flag } },
+        });
+        const two = (flags: Record<string, boolean>, drawn: string[] | null = ['p1']) =>
+            noMapYet({
+                floors: [sheet('f1', 'p1', 'got1'), sheet('f2', 'p2', 'got2')],
+                shownId: 'f1',
+                level: 'left',
+                state: state({ flags }),
+                drawnCells: drawn,
+            });
+        it('two floors, each one secret cell, none held: the words', () => {
+            expect(two({ got1: false, got2: false })).toBe(true);
+        });
+        it('one held (its cell shown): not', () => {
+            expect(two({ got1: false, got2: true })).toBe(false);
+            expect(two({ got1: true, got2: false })).toBe(false);
+        });
+        it('the flag unread: the cell is withheld too, but that is not "kept back": no words', () => {
+            expect(two({})).toBe(false);
+            expect(two({ got1: false })).toBe(false);
+        });
+        it('a cell the drawing holds and no field names is drawn: no words', () => {
+            expect(two({ got1: false, got2: false }, ['p1', 'corridor'])).toBe(false);
+        });
+        it('`drawnWhen`: a cell unmet counts, one unread does not, and it holds at every level but Everything', () => {
+            const mark = (flag: string) => ({ id: 'f1', drawnWhen: { m: { flag } } });
+            const at = (flags: Record<string, boolean>, level: 'found' | 'all' = 'found') =>
+                noMapYet({
+                    floors: [mark('open')],
+                    shownId: 'f1',
+                    level,
+                    state: state({ flags }),
+                    drawnCells: ['m'],
+                });
+            expect(at({ open: false })).toBe(true);
+            expect(at({})).toBe(false);
+            expect(at({ open: true })).toBe(false);
+            expect(at({ open: false }, 'all')).toBe(false);
+        });
+        it('a cell named by two fields is held when either is unmet', () => {
+            const f = {
+                id: 'f1',
+                exploredWhen: { c: { flag: 'x' } },
+                drawnWhen: { c: { flag: 'y' } },
+            };
+            const at = (flags: Record<string, boolean>) =>
+                noMapYet({
+                    floors: [f],
+                    shownId: 'f1',
+                    level: 'found',
+                    state: state({ flags }),
+                    drawnCells: ['c'],
+                });
+            expect(at({ x: true, y: false })).toBe(true);
+            expect(at({ x: false, y: true })).toBe(true);
+            expect(at({ x: true, y: true })).toBe(false);
+        });
+    });
+
     describe('in the real Map panel', () => {
         const two = (): LocationMapConfig => {
             const map = cellMap([], ['a', 'b']);
@@ -293,6 +356,38 @@ describe('MAP-582: no map of the place yet, when every floor is held back', () =
         const tools = (r: ReturnType<typeof render>) =>
             [...r.container.querySelectorAll('.panel-tools button')].map(b => b.textContent);
 
+        it('a place of secret sheets under a floor reveal (no exploredWhen): the words until a sheet is held', async () => {
+            const map = two();
+            const sheets: LocationMapConfig = {
+                ...map,
+                layers: map.layers.map((l, i) => ({
+                    ...l,
+                    exploredWhen: undefined,
+                    secretWhen: { a: { flag: `got${i}` }, b: { flag: `got${i}` } },
+                    revealWhen: { flag: `got${i}` },
+                })),
+            };
+            const mount = async (flags: Record<string, boolean>) => {
+                const gameState = state({ position: null, flags });
+                const r = render(
+                    underSpoilers(
+                        <MapPanel
+                            {...props({
+                                gameState,
+                                mapConfig: sheets,
+                                positionRef: { current: null },
+                            })}
+                        />,
+                        scopeAt('found', { state: gameState }),
+                    ),
+                );
+                await act(() => Promise.resolve());
+                return r;
+            };
+            expect((await mount({ got0: false, got1: false })).text()).toContain(WORDS);
+            expect((await mount({ got0: true, got1: false })).text()).not.toContain(WORDS);
+            expect((await mount({})).text()).not.toContain(WORDS);
+        });
         it('every floor held back: the words, in the middle, nothing more, and no Follow', async () => {
             const r = await open(NONE);
             expect(r.container.querySelector('.map-no-map-yet')?.textContent).toBe(WORDS);
