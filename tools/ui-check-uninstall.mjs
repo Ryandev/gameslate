@@ -62,21 +62,26 @@ const gridPoints = ({ width, height }) => {
 };
 
 /** Answers the page's /api/uninstall in place of the daemon, recording every POST's body; the
- * POST's answer waits for `release`. */
+ * GET's answer waits for `answer`, the POST's for `release`. */
 async function stubUninstall(page) {
     const posts = [];
+    let answer = () => undefined;
+    const answered = new Promise(resolve => (answer = resolve));
     let release = () => undefined;
     const released = new Promise(resolve => (release = resolve));
     await page.route('**/api/uninstall', async route => {
         const req = route.request();
-        if (req.method() === 'GET') return route.fulfill({ json: INSTALLED_VIEW });
+        if (req.method() === 'GET') {
+            await answered;
+            return route.fulfill({ json: INSTALLED_VIEW }).catch(() => undefined);
+        }
         if (req.method() !== 'POST') return route.fulfill({ status: 405, body: '' });
         posts.push(req.postData());
         await released;
         /* the context may have closed while the answer was held */
         await route.fulfill({ status: 202, json: STARTED }).catch(() => undefined);
     });
-    return { posts, release };
+    return { posts, answer, release };
 }
 
 /** UNINSTALL-04 in Chrome and WebKit, in every window size; `expect(label, ok, message)`
@@ -95,19 +100,18 @@ export async function checkUninstallCovers(engines, port, expect) {
         }
 }
 
-/* A tap before the PC's answer is drawn opens the notice "try again in a moment", which goes by
- * itself when the answer comes: the tap is made again then, as a player would. */
-async function openQuestion(card) {
+/* A tap before the PC's answer opens the notice "try again in a moment", which goes by itself when
+ * the answer comes (SETTINGS-424). The answer is held until the notice is seen, so which comes
+ * first is never up to the machine's load. */
+async function openQuestion(card, answer) {
     const row = card.getByRole('button', { name: 'Uninstall GameSlate', exact: true });
-    const question = card.getByRole('dialog', { name: 'Uninstall GameSlate from this computer?' });
     const notice = card.getByRole('dialog', { name: 'Uninstall GameSlate', exact: true });
     await row.click();
-    await question.or(notice).waitFor();
-    if (await question.isVisible()) return question;
+    await notice.waitFor();
+    answer();
     await notice.waitFor({ state: 'detached' });
     await row.click();
-    await question.waitFor();
-    return question;
+    return card.getByRole('dialog', { name: 'Uninstall GameSlate from this computer?' });
 }
 
 async function checkInWindow(browser, { win, url, label, engine, expect }) {
@@ -121,7 +125,7 @@ async function checkInWindow(browser, { win, url, label, engine, expect }) {
         page.on('console', m => {
             if (m.type() === 'warning' && m.text().includes('[uninstall]')) errors.push(m.text());
         });
-        const { posts, release } = await stubUninstall(page);
+        const { posts, answer, release } = await stubUninstall(page);
         await page.goto(url);
         await page.waitForSelector('[data-panel-tab]');
         await openSettingsHome(page);
@@ -137,7 +141,7 @@ async function checkInWindow(browser, { win, url, label, engine, expect }) {
             scroller.append(room);
             scroller.scrollTop = 40;
         });
-        const question = await openQuestion(card);
+        const question = await openQuestion(card, answer);
         await question.getByRole('button', { name: 'Uninstall', exact: true }).click();
         const cover = page.locator('.uninstall-cover');
         await cover.getByText(STARTING).waitFor();
