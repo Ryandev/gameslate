@@ -7,9 +7,10 @@ GameSlate turns your phone into a second screen for a game you play on this lapt
 play Castlevania: Symphony of the Night in RetroArch or DuckStation, it reads the game as it
 runs and shows a map, your items and more on your phone, over your home Wi-Fi.
 
-On Windows that is the only game tried so far. GameSlate also reads other PlayStation games in
-RetroArch or DuckStation, but none has been seen working there. Ship of Harkinian (Ocarina of Time,
-Majora's Mask) and the other PC ports don't work on Windows yet: they are read on Linux only.
+It also reads two PC ports, as their official Windows downloads: Ship of Harkinian 9.3.3 (Ocarina
+of Time), and 2 Ship 2 Harkinian 4.0.2 and 5.0.1 (Majora's Mask). Any other version is refused, and
+the other PC ports are read on Linux only. GameSlate reads other PlayStation games in RetroArch or
+DuckStation too, but none has been seen working on Windows.
 
 Nothing leaves your home network. GameSlate runs on this laptop; your phone opens it like a web
 page.
@@ -30,6 +31,9 @@ What you need
   file.
 - Your own dump of Castlevania: Symphony of the Night (a .cue and .bin), made from your disc.
   GameSlate doesn't come with the game and can't get it for you.
+- Or one of the two PC ports, already set up and running from your own copy of the game. Keep it in
+  Games\ShipOfHarkinian or Games\2Ship2Harkinian in your user folder, and GameSlate finds the files
+  its maps are built from; from anywhere else it asks before it uses the game's own folder.
 - Your phone on the same Wi-Fi as the laptop.
 
 Installing
@@ -98,6 +102,12 @@ Playing
    it.)
 3. Start RetroArch with the PCSX-ReARMed core (or DuckStation) and your Symphony of the Night
    disc, and play. Your phone follows the game.
+   For Ship of Harkinian or 2 Ship 2 Harkinian, start the game as you always do. The first time,
+   GameSlate asks whether it may read it: press Allow. Its maps are drawn from your own files: open
+   Settings (the cog), Games, the game, then "Review files" and "Allow and build". All of them took
+   11 to 18 minutes on a Windows 11 laptop with the game closed, and much longer with it running.
+   Enemies have health bars there too, but one going down hasn't been watched on Windows yet. Mods
+   aren't checked: a modded game may show wrong things.
 4. Click GameSlate's tray icon to open GameSlate in your browser again. Right-click it for its
    menu: what it's watching ("Watching Castlevania: Symphony of the Night", or "Waiting for a
    game"), Open GameSlate, Connect a phone or tablet (opens GameSlate with a code to scan), Restart GameSlate (if your phone stops following the game), Reset
