@@ -9,9 +9,9 @@ import type { PluginView } from '@gameslate/sdk';
 type Where = NonNullable<PluginView['games'][number]['where']>[number];
 
 const WORDS: Record<Where, string> = {
-    linux: 'the Linux version (Steam on Linux and Steam Deck)',
-    proton: 'the Windows version, through Proton',
-    windows: 'Windows',
+    linux: 'the Linux version',
+    proton: 'the Windows version on Linux, through Proton',
+    windows: 'the Windows version on Windows',
 };
 
 /** "Works with: …" for a game the PC gave a `where`, null for one with none. */

@@ -21,8 +21,9 @@ export type WorksWhere = 'linux' | 'proton' | 'windows';
 
 /**
  * Where a PC game works (SETTINGS-833), from its manifest's builds: `linux` for a program not named
- * `*.exe`, `proton` for one that is (the Windows version, which Proton runs), and `windows` too when
- * `listed` says the core's own Windows list names such a build. Nothing for a game with no program
+ * `*.exe`, `proton` for one that is and the core's own Windows list does not name (the Windows
+ * version, which Proton runs), and `windows` for one `listed` says that list names (those were
+ * tested on real Windows only, so they never say Proton). Nothing for a game with no program
  * build (read in an emulator, from a disc).
  */
 export function worksWhere(
@@ -37,7 +38,7 @@ export function worksWhere(
         ...(programs.some(b => programSystem(b.name) === ProgramSystemSchema.enum.Linux)
             ? (['linux'] as const)
             : []),
-        ...(windows.length > 0 ? (['proton'] as const) : []),
+        ...(windows.some(b => !listed(b.id)) ? (['proton'] as const) : []),
         ...(windows.some(b => listed(b.id)) ? (['windows'] as const) : []),
     ];
     return where.length > 0 ? where : undefined;

@@ -668,7 +668,7 @@ describe('SETTINGS-833: a game page says where the game works', () => {
                 { ...baseGame, id: 'lin', title: 'Linux Game', where: ['linux'] },
                 { ...baseGame, id: 'win', title: 'Windows Game', where: ['proton'] },
                 { ...baseGame, id: 'both', title: 'Both Game', where: ['linux', 'proton'] },
-                { ...baseGame, id: 'soh', title: 'Listed Game', where: ['proton', 'windows'] },
+                { ...baseGame, id: 'soh', title: 'Listed Game', where: ['windows'] },
                 { ...baseGame, id: 'disc', title: 'Disc Game' },
             ],
         }),
@@ -680,13 +680,10 @@ describe('SETTINGS-833: a game page says where the game works', () => {
     };
 
     it.each([
-        ['lin', 'Works with: the Linux version (Steam on Linux and Steam Deck).'],
-        ['win', 'Works with: the Windows version, through Proton.'],
-        [
-            'both',
-            'Works with: the Linux version (Steam on Linux and Steam Deck); the Windows version, through Proton.',
-        ],
-        ['soh', 'Works with: the Windows version, through Proton; Windows.'],
+        ['lin', 'Works with: the Linux version.'],
+        ['win', 'Works with: the Windows version on Linux, through Proton.'],
+        ['both', 'Works with: the Linux version; the Windows version on Linux, through Proton.'],
+        ['soh', 'Works with: the Windows version on Windows.'],
         ['disc', null],
     ])('%s', async (id, words) => {
         expect(await line(id)).toBe(words);

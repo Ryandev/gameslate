@@ -50,9 +50,9 @@ describe('SETTINGS-833: where a PC game works, made from the manifest and the co
         ]);
         expect(worksWhere('p', both, [])).toEqual(['linux', 'proton']);
     });
-    it('a Windows program the core lists for this plugin, game and build also works on Windows', () => {
+    it('a Windows program the core lists for this plugin, game and build works on Windows, and not through Proton', () => {
         const soh = game([{ id: 'w1', name: 'soh.exe', kind: 'program' }]);
-        expect(worksWhere('port', soh, inList)).toEqual(['proton', 'windows']);
+        expect(worksWhere('port', soh, inList)).toEqual(['windows']);
         /* another plugin's, another game's or another build's entry says nothing of this one */
         expect(worksWhere('other', soh, inList)).toEqual(['proton']);
         expect(

@@ -23,8 +23,13 @@ describe('SETTINGS-833: worksWhere', () => {
     it('reads the systems of the program builds, and the core list for Windows', () => {
         expect(worksWhere([b('1', 'G.x86_64')], () => false)).toEqual(['linux']);
         expect(worksWhere([b('1', 'G.exe')], () => false)).toEqual(['proton']);
+        /* a listed Windows build was tested on real Windows only: it never says Proton */
+        expect(worksWhere([b('1', 'G.exe')], () => true)).toEqual(['windows']);
         expect(worksWhere([b('1', 'G'), b('2', 'G.exe')], id => id === '2')).toEqual([
             'linux',
+            'windows',
+        ]);
+        expect(worksWhere([b('1', 'G.exe'), b('2', 'H.exe')], id => id === '2')).toEqual([
             'proton',
             'windows',
         ]);
