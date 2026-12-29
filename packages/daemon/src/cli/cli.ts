@@ -15,7 +15,7 @@ import { PluginInstaller } from '../install/installer.js';
 import { publicOnlyFetch } from '../install/public-host.js';
 import { runDriveCommand } from './drive-command.js';
 import { pluginLogFor } from './plugin-log.js';
-import { stopForSocketPath, warnIfIpChanged } from './start-notes.js';
+import { startOrStop, stopForSocketPath, warnIfIpChanged } from './start-notes.js';
 import { runLaunchWrapper, type WrapperProblems } from '../attach/launch-wrapper.js';
 import { attachProblems, problemsFor } from '../problems/daemon-problems.js';
 import { ImageHashes } from '../pack/image-hashes.js';
@@ -415,7 +415,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
 
     daemon.setPacks(packCatalogOf(plugins, paths));
     daemon.setRegistry(plugins.registry, plugins.registryManifests);
-    await daemon.start();
+    await startOrStop(() => daemon.start());
     announceStart({ port: paths.port, daemon, plugins, firstRun }, line => console.log(line));
 
     const hashes = imageHashes(paths);
