@@ -99,7 +99,8 @@ describe('PAIRING-100: the offer on the unpaired page', () => {
         const r = door();
         await settle();
         const main = r.container.querySelector('main');
-        expect(main?.firstElementChild).toBe(offerOf(r.container));
+        expect(offerOf(r.container)?.previousElementSibling?.tagName).toBe('HEADER');
+        expect(offerOf(r.container)?.nextElementSibling?.tagName).toBe('FORM');
         expect(offerOf(r.container)?.textContent).toContain('n64mini.local');
         expect(main?.querySelector('form input')).not.toBeNull();
     });
