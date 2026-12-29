@@ -77,7 +77,13 @@ export type PairingCode = z.infer<typeof PairingCodeSchema>;
 /** POST /api/pairing/cancel and /remove */
 export const PairingIdBodySchema = z.object({ id: z.string().max(64) }).strict();
 /** POST /api/pairing/pair */
-export const PairingSpendBodySchema = z.object({ code: z.string().max(64) }).strict();
+export const PairingSpendBodySchema = z
+    .object({ code: z.string().max(64), touch: z.boolean().optional() })
+    .strict();
+/** POST /api/pairing/claim: the one word the device adds of itself, whether it has a touch screen
+ * (an iPad's Safari reads as a Mac); the PC only picks between its own fixed labels with it
+ * (PAIRING-110, 111). */
+export const PairingClaimBodySchema = z.object({ touch: z.boolean().optional() }).strict();
 
 /** What the connection protects and what it doesn't, said under every link to GameSlate: in
  * Share, under its QR code, and in the PC's start-up lines and `gameslate status` (PAIRING-21). */

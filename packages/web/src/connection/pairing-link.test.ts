@@ -33,8 +33,24 @@ describe('spendPairingCode', () => {
         const [url, init] = send.mock.calls[0] as unknown as [string, RequestInit];
         expect(url).toBe('/api/pairing/pair');
         expect(init.method).toBe('POST');
-        expect(init.body).toBe('{"code":"AAAA"}');
+        expect(init.body).toBe(JSON.stringify({ code: 'AAAA', touch: false }));
     });
+
+    it.each([
+        [0, false],
+        [1, false],
+        [5, true],
+    ])(
+        'PAIRING-114: %s touch points post touch: %s, a boolean, beside the code only',
+        async (points, touch) => {
+            vi.stubGlobal('navigator', { ...navigator, maxTouchPoints: points });
+            const send = answer(200, { asker: 'paired', name: 'iPad · Safari', hasMain: true });
+            await spendPairingCode('AAAA', send);
+            const [, init] = send.mock.calls[0] as unknown as [string, RequestInit];
+            expect(init.body).toBe(JSON.stringify({ code: 'AAAA', touch }));
+            vi.unstubAllGlobals();
+        },
+    );
 
     it("PAIRING-11: a spent or expired code says the PC's words", async () => {
         const send = answer(403, { error: REFUSED });

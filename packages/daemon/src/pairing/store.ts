@@ -122,6 +122,9 @@ export interface PairingStoreOptions {
     random?: (size: number) => Buffer;
 }
 
+/** a device's `User-Agent`, as it sent it (or none) */
+type Agent = string | undefined;
+
 interface Throttle {
     wrong: number;
     since: number;
@@ -166,7 +169,7 @@ export class PairingStore {
 
     /** A device on the network claims GameSlate (PAIRING-59): it gets a key as a pairing's, and
      * its record is the primary. A device already paired keeps its own key. */
-    claimForDevice(userAgent: string | undefined, already: PairedDevice | null): ClaimOutcome {
+    claimForDevice(agent: Agent, already: PairedDevice | null, touch?: boolean): ClaimOutcome {
         if (this.primary !== null) return { kind: 'taken' };
         const at = this.opts.now();
         if (already !== null) {
@@ -177,7 +180,7 @@ export class PairingStore {
         const record: DeviceRecord = {
             id: this.random(8).toString('hex'),
             secretHash: hashOf(secret).toString('hex'),
-            name: deviceName(userAgent),
+            name: deviceName(agent, touch),
             pairedAt: at,
             lastSeen: at,
         };
@@ -273,7 +276,7 @@ export class PairingStore {
      * (PAIRING-75); a try slowed, or a wrong code of the link's shape, leaves the typed cap's
      * count where it was (PAIRING-77).
      */
-    spendCode(code: string, address: string, userAgent: string | undefined): SpendOutcome {
+    spendCode(code: string, address: string, agent: Agent, touch?: boolean): SpendOutcome {
         this.prunePending();
         const slowed = this.slowedFor(address);
         if (slowed !== null) return { kind: 'slowed', retryInMs: slowed };
@@ -288,7 +291,7 @@ export class PairingStore {
         const record: DeviceRecord = {
             id: this.random(8).toString('hex'),
             secretHash: hashOf(secret).toString('hex'),
-            name: deviceName(userAgent),
+            name: deviceName(agent, touch),
             pairedAt: at,
             lastSeen: at,
         };
