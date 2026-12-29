@@ -224,7 +224,9 @@
   one. LiteLLM and Other say "No price known for this model"; a model the table or list doesn't
   have says so by name. A price is never guessed. A model that costs nothing says "No charge at
   <model>'s prices." With Fast AI responses on, the estimate is at the dearer of the
-  chosen and the fast model's prices, and says that fast replies cost less only where they do. The list's prices are used only for the address and key it was
+  chosen and the fast model's prices, and says that fast replies cost less only where they do. Until
+  the device has replies of its own to go by, 9 in 10 tokens are taken to be input, and 7 in 10 for a
+  model that always thinks (SETTINGS-850), whose line says why. The list's prices are used only for the address and key it was
   fetched for. _(the maintainer, 2026-12-12; the names, free models, fast replies and the list's
   address, review 2026-12-12)_
 - **SETTINGS-38** The price table names each provider's pricing page and the day it was read,
@@ -2832,7 +2834,9 @@ What goes out: the key, to its own provider only (SETTINGS-25), in requests that
   says "Not in <provider>'s list now" when the list doesn't have it.
 - **SETTINGS-836** Step 4, "Most it may use in a day", offers "About 50 questions", "About 200
   questions" and "Set my own limit", none marked until the player picks (SETTINGS-34). The limit is
-  kept in tokens, at 2,900 sent and 200 back a question, as measured in a game of Majora's Mask.
+  kept in tokens, at 2,900 sent and 200 back a question, as measured in a game of Majora's Mask, and
+  for a model that always thinks its thinking too (SETTINGS-850). A saved limit never changes with the
+  model: where it is no longer "About 50 questions" of the chosen one, it reads as its tokens.
   Each says "Up to about $X" at the chosen model's price, or with Fast AI responses on at the dearer
   of the two models'; a model with no known price shows no dollars. A monthly limit is kept when a row is picked and set under "Set my own limit", which
   starts from the limits there were, never from a row an arrow key passed.
@@ -2857,7 +2861,8 @@ What goes out: the key, to its own provider only (SETTINGS-25), in requests that
   Settings. Turned away (503, 504, 529, or an overload in the stream), it says "<model> is busy" and
   "<provider> is turning requests away for now. Your key is fine."; given up on (SETTINGS-839),
   "<model> didn't answer in time" and "<provider> sent nothing back. It may still charge for the
-  question.". Both have "Try again" and, when the provider's list has the other suggestion, "Use <it>
+  question.", or, when a ping or a thinking model's event had come, "<provider> was still at work, but
+  no words of an answer came. It may still charge for the question.". Each has "Try again" and, when the provider's list has the other suggestion, "Use <it>
   for now", which changes the model and asks again. When the model is Fast AI responses' own, the
   card offers the chosen model instead, for that question alone. A 429 may be the player's own quota:
   it keeps the provider's words.
@@ -2878,3 +2883,12 @@ What goes out: the key, to its own provider only (SETTINGS-25), in requests that
   why when it doesn't. Enter also closes the step when Change opened it. _(review,
   2026-12-29: the step closed under a key half typed, and the rest of it went into the model's
   field)_
+- **SETTINGS-850** An Anthropic model that thinks before it answers is asked in the way its
+  documentation takes, so no question is refused for it and no reply is cut short by thinking. Haiku
+  5.5, Opus 5, Sonnet 5 and Sonnet 5.5 are told not to think first; Opus 5.6 and 5.5, Sonnet 5.6, Fable
+  and Mythos always do, so they are asked for low effort. Their reply's cap has room for the thinking,
+  as has that of a model GameSlate doesn't know. Anthropic charges thinking as output, so costs and
+  limits count 1,024 tokens of it a question, the room Anthropic says to add for a chat; it is not
+  measured. The models suggested are Haiku 5.5 and Sonnet 5.6, which a device with no model starts on;
+  one saved before stays as it was chosen. _(the lead, 2026-12-29: Opus 5.5 was sent a word for it that
+  the documentation says it refuses)_
