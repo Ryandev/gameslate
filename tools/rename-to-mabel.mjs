@@ -99,10 +99,14 @@ export const RULES = [
 
     /* repos, and the folders they are cloned into */
     ['file name', shape(raw`^^gameslate-(?=${VERSION_NEXT})`), 'mabel-'],
+    /* a PS1's BIOS as the emulator is given it, and the tests' folders, before the repo once so called */
+    ['file name', shape(raw`^^gameslate-(?=psx-)`), 'mabel-'],
     ['repo', shape(raw`^^gameslate-(?=(?:${REPOS})$$)`), 'mabelguide-'],
     [
         'repo',
-        shape(raw`(?<=\.\./|/path/to/|/src/|/user/wt/|\b(?:Owner|owner|sam)/)gameslate(?![\w-])`),
+        shape(
+            raw`(?<=(?<!\.)\.\./|/path/to/|/src/|/user/wt/|\b(?:Owner|owner|sam)/)gameslate(?![\w-]|\.\w)`,
+        ),
         'mabelguide',
     ],
     ['repo', shape(raw`^^gameslate(?=#\d)`), 'mabelguide'],

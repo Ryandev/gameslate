@@ -125,7 +125,7 @@
     },
     {
       "file": "tests/rename-to-mabel.test.ts",
-      "count": 83,
+      "count": 89,
       "reason": "temporary: goes with the last old name, after the plugin repos are released under the new one"
     },
     {
@@ -135,7 +135,7 @@
     },
     {
       "file": "tools/rename-to-mabel.mjs",
-      "count": 55,
+      "count": 56,
       "reason": "temporary: goes with the last old name, after the plugin repos are released under the new one"
     }
   ]
