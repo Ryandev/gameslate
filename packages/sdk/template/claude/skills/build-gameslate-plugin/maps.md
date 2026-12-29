@@ -440,3 +440,9 @@ Anything with a place to move through, a track or a board still gets one.
   was visited: give it the `revealWhen` of the side quest that names it, from one constant (`XG-32`, 2026-12-29).
 - **A mark the game draws by subtracting its colour is drawn from the paper under it,** pixel by pixel: pasted flat, a
   red pen mark comes out the wrong red and hides the print (Silent Hill, 2026-12-29).
+- **Number pins before leaving any out** (Legend of Mana, 2026-12-29): a player's own tick is kept by the pin's id, and
+  moves to another pin when the numbers shift.
+- **A flag has more than one writer.** Before a step reads one as "done", list every object on the disc that raises it and
+  every one that drops it: an early elevator ride cleared Metroid Prime's hint for the Varia Suit, and Next led past it into
+  the heat (2026-12-29).
+- **Check a route tip against the doors on the disc,** as well as two walkthroughs: a tip began in a room that doesn't lead there.

@@ -4,12 +4,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32 } from 'node:zlib';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseBinaryVdf, readShortcuts } from '../deploy/gs-shortcuts.mjs';
 import {
     changeFile,
     checkOthersKept,
     scanShortcuts,
+    setAsideDamagedRecord,
     steamRuns,
     withEntry,
 } from '../deploy/gs-steam-entry.mjs';
@@ -397,18 +398,120 @@ describe("the entry's pictures", () => {
     );
 
     it.each(['not json', '[1]', '{"/grid":{"1p.png":"x"}}'])(
-        'STEAMENTRY-23: a damaged record (%s) leaves every picture as it is, and is named',
+        'STEAMENTRY-25: a damaged record (%s) is named once and moved aside; ours go, the player’s stay',
         text => {
             withOurs();
             add();
+            fs.writeFileSync(inGrid(`${ID}p.png`), 'mine');
+            fs.writeFileSync(inGrid(`${ID}_hero.JPG`), 'mine too');
             fs.writeFileSync(record(), text);
             const removed = remove();
             expect([removed.status, removed.stderr]).toEqual([0, '']);
             expect(removed.stdout).toContain(`${record()}, the record of them, is damaged`);
-            expect(pictures()).toEqual(four(ID));
-            expect(fs.readFileSync(record(), 'utf8')).toBe(text);
+            expect(pictures()).toEqual({ [`${ID}p.png`]: 'mine', [`${ID}_hero.JPG`]: 'mine too' });
+            expect(fs.readFileSync(`${record()}.damaged`, 'utf8')).toBe(text);
+            expect(fs.existsSync(record())).toBe(false);
+            const again = remove();
+            expect(again.stdout).not.toContain('damaged');
         },
     );
+
+    it('STEAMENTRY-25: a newer damaged record replaces an older one beside it, and a rename that fails loses neither', () => {
+        fs.mkdirSync(path.dirname(record()), { recursive: true });
+        fs.writeFileSync(record(), 'newer damage');
+        fs.writeFileSync(`${record()}.damaged`, 'older damage');
+        const said: string[] = [];
+        const rename = vi.spyOn(fs, 'renameSync').mockImplementation(() => {
+            throw new Error('rename refused');
+        });
+        try {
+            expect(() => setAsideDamagedRecord(record(), m => said.push(m))).toThrow(
+                'rename refused',
+            );
+        } finally {
+            rename.mockRestore();
+        }
+        /* the older damage is still there, and so is the record that could not be moved */
+        expect(fs.readFileSync(`${record()}.damaged`, 'utf8')).toBe('older damage');
+        expect(fs.readFileSync(record(), 'utf8')).toBe('newer damage');
+        setAsideDamagedRecord(record(), m => said.push(m));
+        expect(fs.readFileSync(`${record()}.damaged`, 'utf8')).toBe('newer damage');
+        expect(fs.existsSync(record())).toBe(false);
+    });
+
+    it('STEAMENTRY-25: a record that cannot be moved aside never fails an add: the entry is written, the reason said, exit 0', () => {
+        makeSteam();
+        /* a folder where the record is: it reads as damaged, and it cannot be renamed over a full folder */
+        fs.mkdirSync(record(), { recursive: true });
+        fs.mkdirSync(`${record()}.damaged`, { recursive: true });
+        fs.writeFileSync(path.join(`${record()}.damaged`, 'keep'), 'x');
+        const added = add();
+        expect([added.status, added.stderr]).toEqual([0, '']);
+        expect(added.stdout).toContain("GameSlate's pictures were left as they are: ");
+        expect(readShortcuts(fs.readFileSync(file())).map(x => x.name)).toContain('GameSlate');
+    });
+
+    it('STEAMENTRY-25: a damaged record is replaced by the next update, which writes a good one', () => {
+        withOurs();
+        fs.writeFileSync(path.join(root, 'tty'), 'n\n');
+        add();
+        fs.writeFileSync(record(), 'not json');
+        const updated = run('offer');
+        expect(updated.stdout).toContain('is damaged');
+        expect(fs.readFileSync(`${record()}.damaged`, 'utf8')).toBe('not json');
+        const written: Record<string, Record<string, unknown>> = JSON.parse(
+            fs.readFileSync(record(), 'utf8'),
+        );
+        expect(Object.values(written).map(files => Object.keys(files).length)).toEqual([5]);
+        newArt();
+        run('offer');
+        expect(pictures()).toEqual(four(ID, 'new'));
+    });
+
+    it('STEAMENTRY-24: with the record lost, a removal takes ours out and the player’s stay', () => {
+        withOurs();
+        add();
+        fs.rmSync(record());
+        fs.writeFileSync(inGrid(`${ID}p.png`), 'mine');
+        fs.writeFileSync(inGrid('123.png'), 'our banner');
+        remove();
+        /* 123.png holds our bytes but is another game's number: still under the five names' shape,
+         * so it is ours by bytes; the player's own bytes under our name stay */
+        expect(pictures()).toEqual({ [`${ID}p.png`]: 'mine' });
+    });
+
+    it('STEAMENTRY-24: with the record lost, an update writes it again, and the next replaces ours', () => {
+        withOurs();
+        add();
+        fs.rmSync(record());
+        add();
+        expect(fs.existsSync(record())).toBe(true);
+        newArt();
+        add();
+        expect(pictures()).toEqual(four(ID, 'new'));
+        fs.writeFileSync(inGrid(`${ID}p.png`), 'mine');
+        remove();
+        expect(pictures()).toEqual({ [`${ID}p.png`]: 'mine' });
+    });
+
+    it('STEAMENTRY-26: on ChimeraOS an uninstall whose Node can’t run still takes ours out, and not the player’s', () => {
+        makeSteam();
+        run('shortcut add', { os: 'chimeraos' });
+        const id = (crc32(`"${SCRIPT}"GameSlate`) | 0x80000000) >>> 0;
+        fs.writeFileSync(inGrid(`${id}p.png`), 'mine');
+        fs.writeFileSync(inGrid('77_logo.jpg'), 'our logo');
+        fs.writeFileSync(inGrid('notes.png'), 'our logo');
+        const node = path.join(home(), '.local/share/gameslate/node/bin/node');
+        fs.rmSync(node);
+        fs.writeFileSync(node, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+        const removed = run('shortcut remove', { os: 'chimeraos' });
+        expect(removed.status).toBe(0);
+        expect(pictures()).toEqual({
+            [`${id}p.png`]: 'mine',
+            '77_logo.jpg': 'our logo',
+            'notes.png': 'our logo',
+        });
+    });
 
     it('STEAMENTRY-23: on ChimeraOS an uninstall with no program left to do it with still ends well', () => {
         run('shortcut add', { os: 'chimeraos' });
