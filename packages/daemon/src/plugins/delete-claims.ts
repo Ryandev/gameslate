@@ -5,6 +5,9 @@ import type { JobStatus } from '@gameslate/sdk';
 export class DeleteClaims {
     private readonly claimed = new Set<string>();
 
+    /** `onOver`: a delete has ended, whatever came of it. */
+    constructor(private readonly onOver: () => void = () => {}) {}
+
     has(gameId: string): boolean {
         return this.claimed.has(gameId);
     }
@@ -17,6 +20,7 @@ export class DeleteClaims {
         this.claimed.add(gameId);
         return () => {
             this.claimed.delete(gameId);
+            this.onOver();
         };
     }
 }

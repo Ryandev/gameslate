@@ -1119,37 +1119,41 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
         expect(answer(c, 'nothing', 'x', true)).toMatch(/nothing offers/);
     });
 
+    type Listing = ReturnType<PluginControl['listing']>;
     const fetchListing = (c: PluginControl, paired: boolean) => {
         const route = c
             .routes(() => paired)
             .find(r => r.method === 'GET' && r.path === '/api/plugins');
-        let body = '';
-        route?.handle(
-            {} as never,
-            { writeHead: () => {}, end: (b: string) => (body = b) } as never,
-            '',
+        return new Promise<Listing>(resolve =>
+            route?.handle(
+                {} as never,
+                {
+                    writeHead: () => {},
+                    end: (b: string) => resolve(JSON.parse(b) as Listing),
+                } as never,
+                '',
+            ),
         );
-        return JSON.parse(body) as ReturnType<PluginControl['listing']>;
     };
 
     const listedGame = (listing: ReturnType<PluginControl['listing']>) =>
         present(listing.plugins[0]?.games[0], 'no game listed');
 
-    it('GAMEDIR-16: GET /api/plugins leaves the found folder out for a device that is not paired, and names agreed ones by their last part', () => {
+    it('GAMEDIR-16: GET /api/plugins leaves the found folder out for a device that is not paired, and names agreed ones by their last part', async () => {
         const r = rig();
         const dir = path.join(home, 'Apps', 'soh');
         touch(path.join(dir, 'oot.o2r'), path.join(home, 'Apps', 'two', 'oot.o2r'));
         const { c } = controlWith(r);
         c.setFeature('demo', 'assets', true);
         r.run(path.join(dir, 'soh'));
-        const theGame = listedGame(fetchListing(c, true));
+        const theGame = listedGame(await fetchListing(c, true));
         expect(theGame.found?.folder).toBe('~/Apps/soh');
         expect(answer(c, 'g', present(theGame.found, 'no folder found').id, true)).toBeNull();
         r.run(path.join(home, 'Apps', 'two', 'soh'));
-        const paired = listedGame(fetchListing(c, true));
+        const paired = listedGame(await fetchListing(c, true));
         expect(paired.found?.folder).toBe('~/Apps/two');
         expect(paired.sources.map(s => s.shown)).toContain('~/Apps/soh');
-        const stranger = fetchListing(c, false);
+        const stranger = await fetchListing(c, false);
         const strangerGame = listedGame(stranger);
         expect(strangerGame.found ?? null).toBeNull();
         expect(strangerGame.sources.map(s => s.shown)).toContain('soh');
@@ -1159,16 +1163,16 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
         expect(listedGame(c.listing()).found ?? null).toBeNull();
     });
 
-    it('FIRSTRUN-92: the found folder and its line are for the PC and a paired device; a stranger gets neither, nor a path', () => {
+    it('FIRSTRUN-92: the found folder and its line are for the PC and a paired device; a stranger gets neither, nor a path', async () => {
         const r = rig();
         touch(path.join(home, 'Apps', 'soh', 'oot.o2r'));
         const { c } = controlWith(r);
         c.setFeature('demo', 'assets', true);
         r.run(path.join(home, 'Apps', 'soh', 'soh'));
-        expect(listedGame(fetchListing(c, true)).found?.lines).toEqual([
+        expect(listedGame(await fetchListing(c, true)).found?.lines).toEqual([
             { folder: '~/Apps/soh', files: 'oot.o2r' },
         ]);
-        const stranger = fetchListing(c, false);
+        const stranger = await fetchListing(c, false);
         expect(listedGame(stranger).found ?? null).toBeNull();
         expect(JSON.stringify(stranger)).not.toContain('Apps');
         expect(JSON.stringify(stranger)).not.toContain(home);
