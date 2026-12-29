@@ -98,4 +98,8 @@ entry (`src/index.ts`, the `exports` map) is the one barrel and stays as it is.
   (but for the files on `OS_NAME_DEBT`, which only shrinks). "Platform" always means a console.
 - A new daemon HTTP route → an entry in its module's `Route[]` (`packages/daemon/src/http/routes.ts`),
   listed in `routesFor` (`http/http-routes.ts`); never a branch in the request handler.
+- An answer that needs the disk for every game or folder → looked at off the event loop, one look
+  shared by all who ask, each path asked once (`plugins/listing-looks.ts`, SETTINGS-851). A cache
+  shorter than the page's polling period saves nothing: count the disk calls an answer makes. Why:
+  on 2026-12-29 the plugin list's 71,000 calls held the live game for up to 21.8 s.
 - A one-off script → `tools/` (TypeScript or `.mjs`; no new Python).

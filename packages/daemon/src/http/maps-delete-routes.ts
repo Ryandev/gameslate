@@ -25,6 +25,8 @@ export function mapsDeleteDepsOf(control: PluginControl): MapsDeleteRouteDeps {
         installedCode: gameId => control.loadedPlugins().assets.get(gameId)?.assetCode ?? null,
         onDeleted: gameId => {
             forgetStorage();
+            /* before it is announced: a screen asks for the list at once (SETTINGS-853) */
+            control.looks.invalidate();
             control.opts.onAssetsUpdated(gameId);
         },
         log: control.opts.log,

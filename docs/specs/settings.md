@@ -2402,7 +2402,8 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
   timer, and a slow answer that outlasts several polling periods still counts one request. _(#919)_
 - **SETTINGS-642** The PC does not look at the disk again for every request of the list. A game's
   folder checks (which folders are offered or refused, the folder found for a running game, the
-  folders a build could read) are kept for 2 seconds: 50 requests in that time look at the folders
+  folders a build could read), what its maps folder says is built and whether a plugin has notices are
+  kept for 2 seconds: 50 requests in that time, one after another or at once, look at the disk
   once, not 50 times. What the list says of a build's progress (`job`) is never read from them. The
   Permissions page's list and every decision whether a game may be read or built are not kept: they
   look each time. The list may be up to 2 seconds behind the disk (SETTINGS-679); a build's start
@@ -2412,7 +2413,9 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
   in the very next request, with nothing to wait for. _(#919)_
 - **SETTINGS-644** Blocks are never part of what is kept. A game or folder blocked or allowed shows
   in the very next list, and a blocked folder is never the one a build would use, whatever was kept
-  before; the list makes that answer with no look at the disk of its own. _(#919, PRINCIPLES "We
+  before; the list makes that answer with no look at the disk of its own, but for a folder blocked
+  under a name the last look never followed: that list waits for a new look, which finds where the
+  name leads. _(#919, PRINCIPLES "We
   ask first")_
 - **SETTINGS-645** A control that is saving an answer (Block reading, Allow, a switch on a game's
   permissions) says "Saving…" and cannot be pressed again until the PC has answered; when it
@@ -2437,13 +2440,31 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
   Block / Allow, Remove permissions, Read the live game, and Build maps from your game files; not
   only some of them. _(#919)_
 - **SETTINGS-701** One answer of the Permissions page's list, or one question whether a game is
-  blocked, finds the PC's own folders once, however many games and folders it covers; the next answer
+  blocked, finds the PC's own folders, and looks at each folder and file, once, however many games it covers; the next answer
   finds them again (SETTINGS-642), so nothing a decision reads is older than the decision. _(2026-12-28:
   with 45 games it found them 46 times, about 11,000 looks at the disk; a game's page in Settings asks
   every 5 seconds, and on a Windows PC building maps each held every page for about half a second)_
-- **SETTINGS-655** The PC stamps a game's folder checks (SETTINGS-642) when the look is done, not
-  when it began, so a look that takes longer than the 2 seconds is still reused by the requests that
-  follow it; and one request looks at a game at most once however many times its list asks. _(#919)_
+- **SETTINGS-655** A look that takes longer than the 2 seconds serves every request made in its first
+  2 seconds, however long it then takes, so pages asking together never queue a look each; one made
+  later waits for the next look (SETTINGS-679), which all such requests share. A game no installed
+  plugin builds maps for is asked only which of its folders exist. _(#919; until 2026-12-29 it said a
+  look was kept from when it ended, which SETTINGS-679 had already ended for the list)_
+- **SETTINGS-851** The daemon is never held while the disk is looked at for the list: the look is made
+  on a thread of its own, and until it is there the live game is read and every other page, request
+  and the health check are answered. The daemon's own thread reads only the player's records (blocks,
+  permissions, grants, agreed folders), each a fixed number of times however many games there are.
+  The list is made when the look is there, from the blocks and grants as they are then, and a device
+  removed meanwhile gets none of it. A look that fails is said to the page that asked and in the
+  log, and the next request looks again; one the disk hasn't answered in 2 minutes is given up, and
+  no other begins until that thread has ended. _(2026-12-29: on a PC busy with other work the look, 71,000 disk calls for
+  12 plugins, held everything for up to 21.8 seconds during play)_
+- **SETTINGS-852** One look asks the disk each thing once (a folder's entries, a file's size, where a
+  path leads), however many games and rules want it. Looks are made one at a time: a request that
+  can't use the one under way (something changed since it began, SETTINGS-643) waits for the next,
+  and is never given what was found before the change.
+- **SETTINGS-853** A build that ended, whatever its end, and a game's maps deleted, show in the very
+  next list, as SETTINGS-643's changes do. A build run by hand in a terminal shows within the 2
+  seconds.
 
 ### One place changes a permission: a plugin's page is links (#895 item 7)
 
@@ -2580,10 +2601,9 @@ blocks are on the game's permissions page, the build is on the game's page under
   Permissions address before Settings swaps it out; that render is no return to the list, so it
   neither applies nor spends the kept place.
 
-- **SETTINGS-679** What the PC kept of a game's folders is never older than 2 seconds in any part:
-  a check made from the PC's folders late in their life expires when those folders do, not 2
-  seconds after its own look, so the list may be up to 2 seconds behind the disk and never
-  nearly 4. A build's start always looks again (#927).
+- **SETTINGS-679** What the PC kept of a game's folders is never older than 2 seconds in any part,
+  counted from when the look at the disk began to when the page asked, so the list may be up to 2
+  seconds behind the disk and never nearly 4. A build's start always looks again (#927).
 - **SETTINGS-680** A refusal the PC gave to a switch (Block reading, Allow, a game's Remove) is
   kept for the page, not for the screen showing it: leaving Permissions before the answer comes
   and returning shows the reason, and only a success of that same control clears it, never another

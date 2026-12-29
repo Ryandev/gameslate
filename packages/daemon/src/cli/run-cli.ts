@@ -3,6 +3,7 @@ import { isAssetBuilderWorker, runAssetBuilderWorker } from '../assets/builder-w
 import { isAssetJobWorker, runAssetJobWorker } from '../assets/job-worker.js';
 import { recordCrash } from '../problems/crash-record.js';
 import { DAEMON_BUNDLE, daemonProblems } from '../problems/daemon-problems.js';
+import { isListingLookWorker, runListingLookWorker } from '../plugins/listing-thread.js';
 import { isTrayWorker, runTrayWorker } from '../tray/worker.js';
 import type { Os } from '@gameslate/sources';
 import { main } from './cli.js';
@@ -15,6 +16,8 @@ export function runCli(os?: Os, dev?: DevWindows): void {
         void runAssetJobWorker(job);
     } else if (isAssetBuilderWorker(job)) {
         void runAssetBuilderWorker(job);
+    } else if (isListingLookWorker(job)) {
+        runListingLookWorker();
     } else if (isTrayWorker(job)) {
         runTrayWorker(job);
     } else {
