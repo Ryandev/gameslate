@@ -341,6 +341,7 @@ Read before you write the plugin's tests.
 - **A fixture named after a moment holds what the game has at that moment,** and a test of a value that wobbles
   uses numbers of its own, not ones read in a run (2026-12-29).
 - **`toMatchObject({ flags: {} })` passes for any flags.** "Nothing is claimed on the title screen" needs `toEqual`.
-- **Walk the whole walkthrough step by step in a test,** once doing everything and once skipping all that can be
-  missed: it found seven places where Silent Hill's Next stuck or went back (2026-12-29).
+- **Walk the whole walkthrough step by step in a test,** once doing everything and once for each step that can be missed, from there on: seven places where Silent Hill's Next stuck or went back (2026-12-29).
 - **A game not registered yet is outside the tests that loop over the games:** run their checks on it by name.
+- **Hold a load budget by counting work** (tables built, rows parsed), not by the clock: a new game in a plugin loads
+  with all the others, and the timed test passed until the machine was busy (Silent Hill, 2026-12-29).
