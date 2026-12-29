@@ -109,7 +109,7 @@ export function UnpairedPage(props: {
                 refused={props.refused}
                 onSpend={props.onSpend}
             />
-            <ol className="no-game-steps-list">
+            <ol className="no-game-steps-list unpaired-steps">
                 <li>{GETTING_A_CODE}</li>
                 <li>{onThePcLine(props.port)}</li>
                 <li>{TURN_OFF_LINE}</li>

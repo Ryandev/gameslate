@@ -1450,6 +1450,11 @@ select {
     font-size: 15px;
 }
 
+/* the steps under the form get the gap the head has, not the form's edge */
+.unpaired-steps {
+    margin-top: 16px;
+}
+
 /* FIRSTRUN-01: Connect a phone or tablet, a dark plate like Settings' items on the PC's empty page,
  * and over a game's page when the tray or `gameslate connect` asked for it. Its words are the
  * plate's ink, every long word broken so nothing runs off a 360 px screen. */

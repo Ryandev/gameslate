@@ -145,7 +145,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
 - **PAIRING-100** The unpaired page, opened at the PC's IP address over https, offers to open
   GameSlate at the PC's `.local` name **before a code is typed** (and only when the page's link holds none, PAIRING-101), so the device is paired at the
   name that keeps working when the PC's address changes: "Open GameSlate at <name>? It keeps working
-  if the IP address changes." with Check and ×, at the top of the page above the code field, in the
+  if the IP address changes." with Check and ×, directly under the page's head (its icon, name and heading, PAIRING-130) and above the code field, in the
   theme's colours, Check and × at least 44 px. It keeps the offer's rules: made once per address
   (answering it either way ends it), a Check that says "<name> isn't reachable from this device.
   Staying on the IP address." when the name can't be reached, and a × that dismisses it. It is

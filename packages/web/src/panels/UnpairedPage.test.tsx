@@ -133,6 +133,16 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         expect(reset.container.querySelector('header')).toBeNull();
     });
 
+    it('PAIRING-131: the numbered steps are set off from the button above them', async () => {
+        stubPc(() => UNPAIRED);
+        const r = door();
+        await settle();
+        const steps = r.container.querySelector('main > ol');
+        expect(steps?.classList.contains('unpaired-steps')).toBe(true);
+        const css = readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8');
+        expect(css).toMatch(/\.unpaired-steps\s*\{[^}]*margin-top:\s*16px/);
+    });
+
     it('PAIRING-131: the label, the field and the button are three rows, in the app’s own styles at 44 px', async () => {
         stubPc(() => UNPAIRED);
         const r = door();
