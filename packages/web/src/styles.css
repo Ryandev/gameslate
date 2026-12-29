@@ -7149,3 +7149,12 @@ button.guide-need {
 .nudge-suggestions-stack:empty {
     display: none;
 }
+
+/* The same offer on the unpaired page (SHELL-21): in the page's flow, there is no bar to lie over. */
+.host-switch-toast.is-inline {
+    position: static;
+    transform: none;
+    width: auto;
+    max-width: 440px;
+    margin: 12px auto;
+}

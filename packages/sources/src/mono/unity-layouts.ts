@@ -1,5 +1,5 @@
 import type { UnityNative, UnityNativeOffsets } from '@gameslate/sdk';
-import { UNITY_PLAYER } from './mono-layouts.js';
+import { UNITY_PLAYERS } from './mono-layouts.js';
 import { NotYet, type MonoProcess } from './mono-memory.js';
 
 /*
@@ -76,12 +76,15 @@ export function unityNativeOf(
     game: Pick<MonoProcess, 'buildId' | 'findModule'>,
     layouts: readonly UnityLayout[] = UNITY_LAYOUTS,
 ): UnityNative {
-    const player = game.findModule(UNITY_PLAYER);
-    if (player?.build.kind === 'unreadable') throw new NotYet(`${UNITY_PLAYER} to be readable`);
+    const loaded = UNITY_PLAYERS.map(name => ({ file: name, player: game.findModule(name) }));
+    const { file, player } = loaded.find(l => l.player !== null) ?? {
+        file: 'the program',
+        player: null,
+    };
+    if (player?.build.kind === 'unreadable') throw new NotYet(`${file} to be readable`);
     const buildId = player ? (player.build.kind === 'id' ? player.build.id : null) : game.buildId;
     const layout = layouts.find(l => l.buildId === buildId);
     if (layout) return { kind: 'known', offsets: layout.offsets };
-    const file = player ? UNITY_PLAYER : 'the program';
     const said = buildId === null ? 'no build id' : `build ${buildId}`;
     return {
         kind: 'refused',
