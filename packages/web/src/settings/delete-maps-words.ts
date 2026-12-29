@@ -6,6 +6,10 @@ export const DELETE_STAYS = 'Your game’s files and saves, and your notes and p
 const BUILD_AGAIN =
     'Build makes the maps again. GameSlate won’t build them by itself while you play, until its plugin is updated.';
 
+/** What the popup says when the maps went but some files couldn't be removed yet (SETTINGS-722). */
+export const LEFTOVER_SAYS =
+    'The maps are gone, but some files couldn’t be removed yet. GameSlate removes them when it next starts.';
+
 /** Why the maps can't be built again, for a leftover whose plugin isn't installed or is hidden. */
 export const PLUGIN_GONE = 'Its plugin isn’t installed or is hidden.';
 

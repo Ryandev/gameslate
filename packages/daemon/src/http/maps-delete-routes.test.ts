@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { StorageResponseSchema } from '@gameslate/sdk';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lastRunOf } from '../assets/build-record.js';
 import { ASSET_CODE, emptyPluginControl, loaded } from '../testing/plugin-control.js';
 import {
@@ -168,6 +168,27 @@ describe('POST /api/maps/delete', () => {
         const after = await storage(control.opts.localAssetsDir);
         const freed = (r.body as { freedBytes: number }).freedBytes;
         expect(before.totalBytes - after.totalBytes).toBe(freed);
+    });
+
+    it('SETTINGS-722: maps that went but left a folder not fully removed are 200 with leftover, never 500', async () => {
+        put(path.join(mapsDir, 'zelda', 'held.bin'), 5);
+        put(path.join(mapsDir, 'zelda', 'a.bin'), 5);
+        const real = fs.promises.unlink;
+        const spy = vi.spyOn(fs.promises, 'unlink').mockImplementation(async file => {
+            if (String(file).endsWith('held.bin'))
+                throw Object.assign(new Error(`busy ${home}`), { code: 'EBUSY' });
+            return real(file);
+        });
+        const lines: string[] = [];
+        try {
+            const r = await post(deps({ log: l => lines.push(l) }), asked('zelda'));
+            expect(r.status).toBe(200);
+            expect(r.body).toMatchObject({ leftover: true });
+            expect(deleted).toEqual(['zelda']);
+            expect(lines.join('\n')).not.toContain(home);
+        } finally {
+            spy.mockRestore();
+        }
     });
 
     it('SETTINGS-690: a failure of the disk is 500 in fixed words and is logged', async () => {

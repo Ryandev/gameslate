@@ -71,7 +71,13 @@ async function answer(
             const [status, error] = REFUSALS[done.kind];
             return reply(res, status, { error });
         }
-        reply(res, 200, { freedBytes: done.freedBytes });
+        reply(
+            res,
+            200,
+            done.leftover === true
+                ? { freedBytes: done.freedBytes, leftover: true }
+                : { freedBytes: done.freedBytes },
+        );
     } catch (e) {
         /* Reported: answers 500 in fixed words (the error's text holds paths) and logs it */
         deps.log(`[maps] could not delete ${asked.gameId}'s maps: ${String(e)}`);

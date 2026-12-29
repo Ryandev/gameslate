@@ -181,6 +181,27 @@ describe('the Delete popup', () => {
         expect(dialog(r)).toBeNull();
     });
 
+    it('SETTINGS-722: maps gone but a folder left is not a failure: the page reads again and the popup says what is left', async () => {
+        stubPc({ status: 200, body: { freedBytes: 3 * MB, leftover: true } });
+        const changed = vi.fn();
+        window.addEventListener(CHANGED, changed);
+        const r = page(entryOf({ maps: BUILT }));
+        r.click(r.button('Delete'));
+        await settle();
+        r.click(dialog(r)?.querySelectorAll('button')[1]);
+        await settle();
+        window.removeEventListener(CHANGED, changed);
+        expect(changed).toHaveBeenCalledTimes(1);
+        const said = dialog(r)?.textContent ?? '';
+        expect(said).toContain(
+            'The maps are gone, but some files couldn’t be removed yet. GameSlate removes them when it next starts.',
+        );
+        expect(said).not.toContain('didn’t delete');
+        expect(popupButtons(r)).toEqual(['Close']);
+        r.click(r.button('Close'));
+        expect(dialog(r)).toBeNull();
+    });
+
     it('SETTINGS-699: a delete the PC refuses leaves the popup open with its reason, gone when it is opened again', async () => {
         stubPc({ status: 409, body: { error: 'the maps for that game are being built' } });
         const changed = vi.fn();
