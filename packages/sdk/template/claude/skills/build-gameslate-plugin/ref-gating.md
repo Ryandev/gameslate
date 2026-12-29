@@ -146,7 +146,9 @@ Read with `ref-manuals.md`, before you gate any part of a manual on the player's
     opening following the plot's sentences under synonyms twice; two short entries in a new
     order, the time-travel sentence dropped, passed on the third. Name no source in a tracked
     README, spec or comment: data-licensing.md puts them in the commit message only (gameslate-timesplitters2
-    `manual.test.ts`, MANUAL-02, MANUAL-05). `overlap --paraphrase` is only in a newer sdk's
+    `manual.test.ts`, MANUAL-02, MANUAL-05). Run `overlap … --order` too and read its whole list:
+    it shows passages that retell a source's points in the source's order under other words
+    (a list for you to judge, not a gate; it exits 0). `overlap --paraphrase` and `--order` are only in a newer sdk's
     `gameslate-plugin`: from a repo on an older one, run the core's
     `packages/sdk/bin/gameslate-plugin.mjs`. `yarn release-plugins` takes the lock's plugin id
     (`timesplitters-2`), not the repo's name, and reads it only after its wait for a quiet
