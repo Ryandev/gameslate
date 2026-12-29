@@ -1,6 +1,7 @@
 import type { MapLayer } from '@gameslate/sdk';
+import { ownFloors } from '../session/sharedLayers.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
-import { floorUnvisited } from './floorUnvisited.js';
+import { floorUnvisited, noMapYet } from './floorUnvisited.js';
 import type { MapPanelProps } from './map-types.js';
 import type { MapPartProps } from './MapPanelParts.js';
 
@@ -32,6 +33,40 @@ export function FloorUnvisitedLine() {
         <div className="map-floor-unvisited-row">
             <p className="empty-note map-floor-unvisited" role="status">
                 You haven&apos;t been on this floor yet.
+            </p>
+        </div>
+    );
+}
+
+/** MAP-579: whether every floor of the place is held back, so there is no map to draw yet. */
+export function useNoMapYet(
+    p: Pick<MapPanelProps, 'gameState' | 'mapConfig'>,
+    activeLayer: MapLayer,
+    v: Pick<MapPartProps['v'], 'vectorFloorplan'>,
+): boolean {
+    const { scope } = useSpoilers();
+    const plan = v.vectorFloorplan;
+    return noMapYet({
+        floors: ownFloors(p.mapConfig.layers),
+        shownId: activeLayer.id,
+        level: scope.level,
+        state: p.gameState,
+        drawnCells: plan ? plan.shapes.flatMap(s => (s.cell === undefined ? [] : [s.cell])) : null,
+    });
+}
+
+/** What the Map says in its middle when every floor of the place is held back (MAP-579): nothing
+ * of where the map is found, which would be a spoiler. */
+export function NoMapYet(p: {
+    p: Pick<MapPanelProps, 'gameState' | 'mapConfig'>;
+    activeLayer: MapLayer;
+    v: Pick<MapPartProps['v'], 'vectorFloorplan'>;
+}) {
+    if (!useNoMapYet(p.p, p.activeLayer, p.v)) return null;
+    return (
+        <div className="map-no-map-yet">
+            <p className="empty-note" role="status">
+                No map of this place yet.
             </p>
         </div>
     );

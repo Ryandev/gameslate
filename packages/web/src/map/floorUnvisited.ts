@@ -19,3 +19,29 @@ export function floorUnvisited(o: {
     const view = cellViewFor(o.layer, o.state, o.level);
     return [...named, ...o.drawnCells].every(c => view(c) === 'withheld');
 }
+
+/* MAP-579: a place none of whose floors shows anything has no map to draw yet: every floor names cells it
+ * holds back and the level holds every one of them back. The shown floor's drawing must be read, and
+ * hold no cell the floor doesn't name (the rule above); another floor's drawing is not read, so its named
+ * cells alone say it. A map still loading, a state or a reveal not read, a floor with no named cells
+ * and level 3 are never "no map yet" (unknown is not "kept back"). Where the player stands is no matter:
+ * an arrow on an empty canvas says nothing. */
+export function noMapYet(o: {
+    floors: readonly Pick<MapLayer, 'id' | 'exploredWhen' | 'secretWhen'>[];
+    shownId: string;
+    level: SpoilerLevel;
+    state: GameState | null;
+    /** the cells the shown floor's drawing tags; null while the drawing isn't read */
+    drawnCells: readonly string[] | null;
+}): boolean {
+    if (o.floors.length === 0 || !o.floors.some(f => f.id === o.shownId)) return false;
+    return o.floors.every(f =>
+        floorUnvisited({
+            layer: f,
+            level: o.level,
+            state: o.state,
+            playerHere: false,
+            drawnCells: f.id === o.shownId ? o.drawnCells : [],
+        }),
+    );
+}

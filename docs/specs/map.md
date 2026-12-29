@@ -1000,6 +1000,17 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-378** The line is the whole of MAP-377's change: it names nothing on the floor, and the
   player's arrow on a floor they are not on is not touched by it (left to the maintainer's call,
   #568 item 10). _(#568 item 10)_
+- **MAP-579** A place **every floor of which is held back** says "No map of this place yet." in the
+  middle of the Map, and nothing more: no hint where the map is found, which would be a spoiler. Tilt,
+  Render and Follow are not drawn there (they have nothing to act on), and the line of MAP-377 is not
+  said under it. Held back is MAP-377's rule for every floor of the place (its own floors, not a
+  shared one): the floor names cells in `exploredWhen`, the level holds every one back (at
+  "Only what I've found" or "Where to go next"), the shown floor's drawing is read and holds no cell
+  the floor leaves unnamed (another floor's drawing is not read: its named cells alone say it). **A
+  map still loading, a state not read, a reveal that can't be read (unknown), a floor naming no cells
+  and Everything are not held back:** the Map is as it was, with no words. Where the player stands is
+  no matter. A place whose maps were not built keeps its own words (MAP-45, MAP-578). _(the lead,
+  #1070, 2026-12-29; item 2 of #1070, "the game has no map of this place", is not built)_
 - **MAP-371** Which cells are held back changes no route: the route line, its banner and its own
   floor tags (MAP-13) are the same whether or not a link's cell is explored. _(#604, #608)_
 - **MAP-315** Tapping such a tag shows the floor it names and follows the player's floor again once

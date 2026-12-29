@@ -26,7 +26,7 @@ import { usePlaceNamesDrawn } from './MapPlaceNames.js';
 import { groupTapZoom } from './map-clusters.js';
 import { arrangeMapLabels } from './map-labels.js';
 import { MapTopBar } from './MapChrome.js';
-import { MapFloorUnvisited } from './MapFloorUnvisited.js';
+import { MapFloorUnvisited, NoMapYet, useNoMapYet } from './MapFloorUnvisited.js';
 import { MapOptionsPopover, pinCategoryOptions } from './MapOptions.js';
 import type { MapPanelProps } from './map-types.js';
 import { actorsOfCard, enemyBarsFor } from './cardActor.js';
@@ -94,8 +94,11 @@ export function MapChromeLayer({
 }) {
     const { mapOptions, gameId } = p;
     const namesDrawn = usePlaceNamesDrawn(activeLayer).length > 0;
+    /* every floor held back: the Map says so in its middle, not also that this floor is unvisited (MAP-579) */
+    const noMap = useNoMapYet(p, activeLayer, v);
     return (
         <>
+            <NoMapYet p={p} activeLayer={activeLayer} v={v} />
             <MapTopBar
                 floors={floors}
                 activeFloorId={activeLayer.id}
@@ -112,12 +115,14 @@ export function MapChromeLayer({
                 onToggleOptions={p.onToggleOptions}
             >
                 <MapStatusBars p={p} />
-                <MapFloorUnvisited
-                    p={p}
-                    activeLayer={activeLayer}
-                    playerLayer={playerLayer}
-                    v={v}
-                />
+                {!noMap && (
+                    <MapFloorUnvisited
+                        p={p}
+                        activeLayer={activeLayer}
+                        playerLayer={playerLayer}
+                        v={v}
+                    />
+                )}
             </MapTopBar>
             {p.optionsOpen && (
                 <MapOptionsPopover

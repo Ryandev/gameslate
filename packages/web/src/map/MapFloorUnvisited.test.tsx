@@ -2,7 +2,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SpoilerLevel } from '@gameslate/sdk';
 import { MapPanel } from './MapPanel.js';
-import { floorUnvisited } from './floorUnvisited.js';
+import { floorUnvisited, noMapYet } from './floorUnvisited.js';
 import { mapPanelProps as props } from '../testing/mapPanelProps.js';
 import { render } from '../testing/render.js';
 import { cellMap, oneLayerMap, pos, state } from '../testing/fixtures.js';
@@ -87,15 +87,24 @@ describe('MAP-377: the Map says it', () => {
     });
 
     /* two floors: f1 at heights 0 to 5, f2 at 10 to 15, each holding cells a and b back */
-    const twoFloors = (): LocationMapConfig => {
+    /* `shows` is the floor whose cells the flag `seen` opens: a place with every floor held back says
+     * "No map of this place yet." instead (MAP-579), so the line needs a floor that shows something */
+    const twoFloors = (shows: 'f1' | 'f2' = 'f2'): LocationMapConfig => {
         const map = cellMap([], ['a', 'b']);
         const [layer] = map.layers;
         if (!layer) throw new Error('no layer');
+        const open = { exploredWhen: { a: { flag: 'seen' }, b: { flag: 'seen' } } };
         return {
             ...map,
             layers: [
-                { ...layer, yRange: [0, 5] },
-                { ...layer, id: 'f2', name: 'f2', yRange: [10, 15] },
+                { ...layer, yRange: [0, 5], ...(shows === 'f1' ? open : {}) },
+                {
+                    ...layer,
+                    id: 'f2',
+                    name: 'f2',
+                    yRange: [10, 15],
+                    ...(shows === 'f2' ? open : {}),
+                },
             ],
         };
     };
@@ -118,7 +127,7 @@ describe('MAP-377: the Map says it', () => {
     const settle = () => act(() => Promise.resolve());
 
     it('says it for a floor with nothing found that the player is not on', async () => {
-        const r = draw('found', NONE, pos(0, 12, 0), twoFloors());
+        const r = draw('found', { ...NONE, seen: true }, pos(0, 12, 0), twoFloors());
         await settle();
         /* the player is on f2: the panel shows f2, so pick f1 */
         expect(text(r)).not.toContain(LINE);
@@ -130,7 +139,7 @@ describe('MAP-377: the Map says it', () => {
     });
 
     it('MAP-387: the real panel draws the line as a row of its own inside the top bar', async () => {
-        const r = draw('found', NONE, pos(0, 12, 0), twoFloors());
+        const r = draw('found', { ...NONE, seen: true }, pos(0, 12, 0), twoFloors());
         await settle();
         const f1 = [...r.container.querySelectorAll('button')].find(b => b.textContent === 'f1');
         act(() => f1?.click());
@@ -144,7 +153,7 @@ describe('MAP-377: the Map says it', () => {
     });
 
     it('is quiet on the floor the player is on, even viewing another and back', async () => {
-        const r = draw('found', NONE, pos(0, 2, 0), twoFloors());
+        const r = draw('found', { ...NONE, seen: true }, pos(0, 2, 0), twoFloors('f1'));
         await settle();
         expect(text(r)).not.toContain(LINE);
         /* viewing f2 while on f1: said; the guard `activeLayer.id === playerLayer.id` */
@@ -201,5 +210,116 @@ describe('MAP-377: the Map says it', () => {
         act(() => f1?.click());
         await settle();
         expect(text(r)).not.toContain(LINE);
+    });
+});
+
+const WORDS = 'No map of this place yet.';
+
+describe('MAP-579: no map of the place yet, when every floor is held back', () => {
+    const floors = (...cells: string[][]) =>
+        cells.map((c, i) => ({ ...layerOf(c), id: `f${i + 1}` }));
+    const rule = (flags: Record<string, boolean>, drawn: string[] | null = ['a', 'b']) =>
+        noMapYet({
+            floors: floors(['a', 'b'], ['a', 'b']),
+            shownId: 'f1',
+            level: 'found',
+            state: state({ flags }),
+            drawnCells: drawn,
+        });
+
+    it('is every floor with every named cell held back, the shown one drawn and read', () => {
+        expect(rule(NONE)).toBe(true);
+    });
+    it('is not when a cell is found, one is not read, the drawing is not read or holds an unnamed cell', () => {
+        expect(rule({ a: true, b: false })).toBe(false);
+        expect(rule({})).toBe(false);
+        expect(rule(NONE, null)).toBe(false);
+        expect(rule(NONE, ['a', 'b', 'corridor'])).toBe(false);
+    });
+    it('is not with no state, at Everything, with no floors, or a floor that names no cells', () => {
+        const base = {
+            floors: floors(['a']),
+            shownId: 'f1',
+            level: 'found' as const,
+            drawnCells: ['a'],
+        };
+        expect(noMapYet({ ...base, state: state({ flags: { a: false } }) })).toBe(true);
+        expect(noMapYet({ ...base, state: null })).toBe(false);
+        expect(noMapYet({ ...base, state: state({ flags: { a: false } }), level: 'all' })).toBe(
+            false,
+        );
+        expect(noMapYet({ ...base, floors: [], state: state() })).toBe(false);
+        expect(noMapYet({ ...base, floors: floors([]), state: state() })).toBe(false);
+    });
+
+    describe('in the real Map panel', () => {
+        const two = (): LocationMapConfig => {
+            const map = cellMap([], ['a', 'b']);
+            const [layer] = map.layers;
+            if (!layer) throw new Error('no layer');
+            return {
+                ...map,
+                layers: [layer, { ...layer, id: 'f2', name: 'f2', yRange: [10, 15] }],
+            };
+        };
+        let loading = false;
+        beforeEach(() => {
+            loading = false;
+            vi.stubGlobal(
+                'fetch',
+                vi.fn(() =>
+                    loading
+                        ? new Promise<Response>(() => undefined)
+                        : Promise.resolve(new Response(SVG(drawn), { status: 200 })),
+                ),
+            );
+        });
+        afterEach(() => {
+            vi.unstubAllGlobals();
+        });
+        const open = async (flags: Record<string, boolean>, level: SpoilerLevel = 'found') => {
+            const gameState = state({ position: null, flags });
+            const r = render(
+                underSpoilers(
+                    <MapPanel
+                        {...props({ gameState, mapConfig: two(), positionRef: { current: null } })}
+                    />,
+                    scopeAt(level, { state: gameState }),
+                ),
+            );
+            await act(() => Promise.resolve());
+            return r;
+        };
+        const tools = (r: ReturnType<typeof render>) =>
+            [...r.container.querySelectorAll('.panel-tools button')].map(b => b.textContent);
+
+        it('every floor held back: the words, in the middle, nothing more, and no Follow', async () => {
+            const r = await open(NONE);
+            expect(r.container.querySelector('.map-no-map-yet')?.textContent).toBe(WORDS);
+            expect(tools(r)).not.toContain('Follow');
+            expect(tools(r)).not.toContain('Tilt');
+            expect(r.text()).not.toContain("You haven't been on this floor yet.");
+        });
+        it('a floor that shows something: no words, the tools as before', async () => {
+            const r = await open({ a: true, b: false });
+            expect(r.text()).not.toContain(WORDS);
+            expect(tools(r)).toContain('Follow');
+        });
+        it('a reveal that is not read is not kept back: no words, the tools as before', async () => {
+            const r = await open({});
+            expect(r.text()).not.toContain(WORDS);
+            expect(tools(r)).toContain('Follow');
+        });
+        it('a drawing still loading is not kept back: no words, the tools as before', async () => {
+            loading = true;
+            const r = await open(NONE);
+            expect(r.text()).not.toContain(WORDS);
+            expect(tools(r)).toContain('Follow');
+        });
+        it('at Everything it is the map, as ever', async () => {
+            const r = await open(NONE, 'all');
+            expect(r.text()).not.toContain(WORDS);
+            expect(tools(r)).toContain('Follow');
+        });
     });
 });
