@@ -1002,6 +1002,9 @@ change what is read.
   closes the memory in that step and ends the live game (SETTINGS-121). The question goes when the
   emulator closes, when the disc is another's, and, with no game said to have stopped, when a
   launch wrapper connects (NETCMD-15). The emulator's own folder is never offered for map builds.
+  Seen on Windows 11, with DuckStation and one PlayStation game: the question, Allow, the kept Allow at
+  the next start, Never, Not now, and Block and Forget while the game was read. Held by tests only: an
+  update's pause, RetroArch on either system, an emulator run as administrator, two emulators at once.
   _(decision 12, 2026-12-22; built 2026-12-29, #1027)_
 - **SETTINGS-121** When the daemon stops reading a game that is running, because the player
   forgot its answer (SETTINGS-119), chose Never, or an update paused it (SETTINGS-113), the game's
