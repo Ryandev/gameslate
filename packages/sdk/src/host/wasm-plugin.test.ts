@@ -6,8 +6,9 @@ import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildPlugin, MAX_WASM_BYTES, MAX_WASM_MODULES } from '../../build/build-plugin.mjs';
 import { MAX_WASM_MODULES as SCHEMA_MAX_WASM_MODULES, SDK_API } from '../index.js';
+import { MABEL_IMPORT_SDK } from '../plugin-package/manifest.js';
 import { AssetSandbox, InputSet } from './asset-sandbox.js';
-import { inspectPlugin, loadQuickJs, readPluginManifest } from './index.js';
+import { inspectPlugin, loadQuickJs, readPluginManifest, validatePlugin } from './index.js';
 import { roomyClock } from './testing/roomy-clock.js';
 import { importingModule, paletteModule } from './testing/wasm-modules.js';
 import { WASM_MAX_MODULE_BYTES } from './wasm-host.js';
@@ -216,6 +217,26 @@ describe('a plugin with WebAssembly', { timeout: 30_000 }, () => {
             fs.writeFileSync(manifestFile, JSON.stringify(manifest));
         });
         expect(problem).toMatch(/^palette\.wasm: it imports gameslate\.input_read/);
+    });
+
+    it('BRAND-09: validate asks a module importing from the new name for its minSdk, and the app loads it', async () => {
+        const validated = (dir: string) => validatePlugin(dir, { log: () => {}, now: roomyClock });
+        expect((await validated(built)).problems).toEqual([]);
+        let changed = '';
+        const refused = inspectChanged(dir => {
+            changed = dir;
+            const bytes = paletteModule({ min: MODULE_PAGES }, ['mabel']);
+            fs.writeFileSync(path.join(dir, 'palette.wasm'), bytes);
+            const manifestFile = path.join(dir, 'manifest.json');
+            const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+            manifest.wasm[0].sha256 = createHash('sha256').update(bytes).digest('hex');
+            manifest.minSdk = '0.49.0';
+            fs.writeFileSync(manifestFile, JSON.stringify(manifest));
+        });
+        expect(refused).toBeNull();
+        expect((await validated(changed)).problems).toEqual([
+            `wasm: palette.wasm imports from \`mabel\`, which an older app refuses: set "minSdk": "${MABEL_IMPORT_SDK}" or later in manifest.json (it says 0.49.0)`,
+        ]);
     });
 
     it.each([

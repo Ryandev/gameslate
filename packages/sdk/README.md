@@ -1087,7 +1087,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
 - **0.3.22**: plugins may bundle WebAssembly. `gameslate-plugin build`
   copies `wasm/*.wasm` into the build and pins each in the manifest's `wasm`; code calls them with
   `wasmModule('<file>.wasm')` (`call`, `read`, `write`, `memoryBytes`). A module may import only
-  `env.memory` and, in asset code, `gameslate.input_read`; the core caps its memory and stops a
+  `env.memory` and, in asset code, the sandbox's `input_read`; the core caps its memory and stops a
   call at the time budget. `InputFile.handle` names an input to `input_read`. The build skill's
   "WebAssembly for hot loops" has the toolchain flags.
 - **0.3.19**: no plugin code runs outside the sandbox.

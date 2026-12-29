@@ -18,7 +18,7 @@ import type { AskCompanion, MissionsOptions } from '../settings/appConfig.js';
 import { missionsOptionRows } from './missions-options.js';
 import { humanizeId } from '../settings/appConfig.js';
 import { hasSideContent } from './missionsSide.js';
-import { MissionList, TabTimelines } from '../widgets/MissionList.js';
+import { isSideTimeline, MissionList, TabTimelines } from '../widgets/MissionList.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import { OptionTogglesPopover } from './PanelChrome.js';
 import type { GuideContext } from '../prompt/guide-context.js';
@@ -358,6 +358,10 @@ export function MainQuests(props: TabProps) {
 
 function SideQuests(props: TabProps) {
     const { pack, gameState, ctx, options, onAsk: ask } = props;
+    /* the line is for a page with nothing else on it: no timeline, no personal note */
+    const sideAlone =
+        !props.timelines.some(isSideTimeline) &&
+        !(options.showPersonalNotes && props.customPins.length > 0);
     return (
         <>
             <TabTimelines {...props} tab="side" />
@@ -366,6 +370,11 @@ function SideQuests(props: TabProps) {
                     missions={pack.catalogue.missions}
                     sections={pack.catalogue.missionSections}
                     group="side"
+                    noneDrawnNote={
+                        sideAlone
+                            ? 'Side quests show up here as the story reaches them.'
+                            : undefined
+                    }
                     state={gameState}
                     ctx={ctx}
                     hideDone={options.hideCompletedSideQuests}
