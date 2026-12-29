@@ -21,9 +21,10 @@ export function mapPieceKeptBack(
     },
 ): boolean {
     const { scope, state, ctx } = c;
+    /* MAP-581: a layer with `drawnWhen` hides cells at Everything too */
+    if (layerHidesCells(pin.layer, scope.level)) return true;
     if (scope.level === 'all') return false;
     return (
-        layerHidesCells(pin.layer, scope.level) ||
         floorWithheld(pin.layer, scope.level, state, ctx) ||
         pinAreaUnvisited(pin.lm, c) ||
         (!c.done && !areaVisited(scope, pin.locationId))
