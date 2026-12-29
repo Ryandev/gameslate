@@ -227,6 +227,18 @@ async function checkSlotPage(page, { game, at, expect, noCounters }) {
     return slots + tiles.length;
 }
 
+/** One visit's count of pages and of those with no counter card. The visit's own: the parts visit
+ * side by side (DEMO-72), and one's empty pages once counted against another's. */
+export function visitTally() {
+    let pages = 0;
+    let without = 0;
+    return {
+        page: () => void pages++,
+        noCounters: () => void without++,
+        sawCounters: () => without < pages,
+    };
+}
+
 async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir, size, viewport }) {
     const ctx = await browser.newContext({ viewport });
     try {
@@ -234,15 +246,14 @@ async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir,
         const page = await ctx.newPage();
         await page.goto(url);
         await ready(page);
-        let pages = 0;
-        let withoutCounters = 0;
-        const noCounters = () => withoutCounters++;
+        const tally = visitTally();
+        const { noCounters } = tally;
         for (const label of ['Inventory', 'Ref']) {
             await openPanel(page, label);
             let drawn = 0;
             await forEachSubtab(page, async name => {
                 const at = `${engine} ${size} ${label}${name ? ` (${name})` : ''}`;
-                pages++;
+                tally.page();
                 drawn += await checkSlotPage(page, { game, at, expect, noCounters });
                 const tab = name ? `-${name.toLowerCase().replace(/\W+/g, '-')}` : '';
                 const file = `demo-${game}-${size.toLowerCase()}-${engine}-${label.toLowerCase()}${tab}.png`;
@@ -254,7 +265,7 @@ async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir,
         /* ITEMS-15 measured something: a slot game has counter cards on one of its pages */
         expect(
             game,
-            withoutCounters < pages,
+            tally.sawCounters(),
             `${engine} ${size}: no counter card to measure ITEMS-15 against`,
         );
     } finally {

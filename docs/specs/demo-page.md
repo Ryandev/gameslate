@@ -270,19 +270,27 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
 - **DEMO-69** `yarn ui:demo` runs in parts beside each other (#914): one per game, and one for what
   no game changes (the uninstall cover, a refused pairing link, the landing page, the .local offer),
   on the first game's demo. They share the build and the one WebKit (REMOTE-12); each has a demo
-  daemon, a port and a Chromium of its own, and the next starts when one ends. The run says how long
-  each part took and how many checks were made.
+  daemon (its own, never another that answers on the port), a port taken as it starts and a
+  Chromium, and the next starts when one ends. The run says how long each part took and how many
+  checks were made.
 - **DEMO-70** How many run at once is what the machine has room for: a part for every 4 threads and
   every 2.5 GB of free memory, 1 at least and 4 at most. `GAMESLATE_DEMO_PARTS=<n>` decides instead
   (1: in turn, as before #914), and any other value is refused.
 - **DEMO-71** The parts have one verdict, given once all have ended. A part that stops fails the
   run under its own name and the others still run; a check that fails names its game or the shell's
-  part; a promise a check left behind is a failure too, never the end of the run; one failure
-  anywhere writes no demo stamp.
+  part; a promise a check left behind is a failure too, never the end of the run, and is heard
+  before the verdict when the closing browser rejects it; one failure anywhere writes no demo stamp.
 - **DEMO-72** What the parts share is used by one at a time or not at all: the pages of the one WebKit
   share a clipboard, so a check holds it from its copy to its paste. A check's count of what it
   measured is its own; a module's count is only ever the whole run's. _(the first run in parts,
   2026-12-28: two parts pasted each other's report, and one's empty pages counted against another)_
+- **DEMO-73** A demo on a checkout that isn't built stops at once, before it waits for the machine,
+  naming what is missing and `yarn build`: the demo's daemon, the web app, or a pinned plugin whose
+  folder isn't there or isn't its pinned release. One sent to the PC, which builds its own, needs only
+  the Doom plugin here, for the extractor's check (DEMO-57). _(two runs lost to it, 2026-12-28)_
+- **DEMO-74** A ui-check never goes on in silence past a click or an opened page that failed; a wait
+  may, where the next line judges what it waited for. _(#914: a renamed button cost every run two
+  minutes and hid that the check no longer ran)_
 - **DEMO-37** The demo loads in islands (the maintainer, 2026-12-20, #94: "we should be able to load gameslate just not the map or assets pretty quickly … the map page is 'building...' maybe tapping to the inventory page shows the correct status, but no icons yet"): the app is on the page as soon as the page has its data, without waiting for the engine, the map or the pictures, and reads the game live once the engine runs. While the map builds, the page answers as a PC with nothing built yet answers (the game's local assets 404, its maps "none") and its plugin list carries the build as the PC's running job, with its real count, so the Map shows "Building this level's map…" for a place not built yet (MAP-45) and the app's notification area the count (MAP-53), and Inventory shows the live values with each picture's name in its place (ITEMS-31: a slot shows its label while its picture isn't built). When the build ends its files are the page's answers and the page says `assets:updated` on the app's line, as the daemon does, so the map and the pictures load in place. Checked in a browser with the build slowed: Inventory shows live values while the Map shows "Building the map…" with a rising count (and the page's list has none), each slot whose picture is not built yet showing its name in its place (the player's own level is built first, MAP-51, so its pictures may already be there, #133), and the rest of the icons and the map show after.
 - **DEMO-44** The loading list is the page's, not the app's (the maintainer, 2026-12-20, #132: "they look like they are part of the UI, they are not"). Until the app is connected (its first live reading, or the recording when there is no engine to read, DEMO-32) the app is greyed out, dimmed and `inert` (nothing in it takes a click, a key or the screen reader's focus), and the loading list stands on top of it as a panel with its own border and shadow, inside the app's frame and not inside the app, in the first screen at 1440 by 900 and at 390 px wide. Once the app is connected the panel is gone and the app is at full strength: the map build's progress shows then only in the app, on the Map (MAP-45) and in its notification area (MAP-53), and nowhere else on the page: the list has no row, bar or sentence for the build, so one build count is on the page while the map builds. Checked in a browser on a slowed network (`tools/ui-check-demo-islands.mjs`): while the list shows, the app is inert and dimmed and the list is over it and on top; after, it is not; and the page holds exactly one build count while the map builds. A failed map step (DEMO-55, DEMO-56: a Worker that stopped or could not start, or a recording with no place) is not one of the list's steps either: it neither holds the app dimmed while the live reading is on its way nor is the list's connected step waiting on it; the Map says why (DEMO-55).
 - **DEMO-33** The game's sound starts off and only a button of its own turns it on and off (#86: "do not unmute on tap, have a dedicate button"). The button is named "Sound", says its state with `aria-pressed`, an icon (a speaker, crossed out when off) and the word on or off, and is 44 px tall. The engine's own library resumes its audio on the visitor's first press anywhere, so the frame's script plays every audio context the engine makes through a gain it holds at 0 until the page's message turns it to 1; the frame takes that message only from its own page, and a frame that loads again is told the button's state. A click or a key on the game never changes it.

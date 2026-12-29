@@ -10,7 +10,7 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { writeRemoteDemoStamp } from './demo-stamp.mjs';
+import { notBuiltHere, writeRemoteDemoStamp } from './demo-stamp.mjs';
 import { EXTRACTOR_PLUGIN, freedoomExtractorCheck, gateDemo } from './freedoom-extractor-check.mjs';
 import { LOCAL_ENV_FILE, findLocalEnv } from './local-env.mjs';
 import { localPluginDirs, notInstalled, readBuild } from './local-plugins.mjs';
@@ -55,8 +55,9 @@ async function gate() {
 }
 
 /**
- * The demo where `place` says. `notBuilt(dirs)`: why dist/plugins here isn't those builds, if it
- * isn't; `gate()`: the Doom extractor's check; `here()`: the demo here; `remote(fallback)`: the one
+ * The demo where `place` says. `notBuilt(dirs, only)`: why this checkout isn't built with those
+ * builds, if it isn't (`only`: that one plugin's folder, all the PC's demo needs here, for the Doom
+ * extractor's check), asked before anything waits for the machine (DEMO-73); `gate()`: the Doom extractor's check; `here()`: the demo here; `remote(fallback)`: the one
  * on the PC. A demo here over builds that aren't installed here would pass for the pins: it fails.
  */
 export async function runAt(place, { notBuilt, gate, here, remote, log }) {
@@ -68,8 +69,11 @@ export async function runAt(place, { notBuilt, gate, here, remote, log }) {
     };
     if (place.where === 'here') return onLaptop(false);
     const gated = extractorGates(place);
-    if (gated) await gate();
-    else
+    if (gated) {
+        const reason = notBuilt(place.localPlugins, EXTRACTOR_PLUGIN);
+        if (reason !== undefined) return { passed: false, reason };
+        await gate();
+    } else
         log(
             `ui:demo: the real Doom extractor's check (DEMO-57) isn't run: none of these builds is ${EXTRACTOR_PLUGIN}`,
         );
@@ -99,7 +103,11 @@ async function main(argv) {
     if (place.why !== undefined)
         console.error(`ui:demo: ${place.why}: running the demo here instead`);
     const result = await runAt(place, {
-        notBuilt: dirs => notInstalled(dirs, path.join(ROOT, 'dist/plugins')),
+        notBuilt: (dirs, only) =>
+            notInstalled(
+                only === undefined ? dirs : dirs.filter(dir => readBuild(dir).id === only),
+                path.join(ROOT, 'dist/plugins'),
+            ) ?? notBuiltHere(ROOT, only),
         gate,
         here: demoHere,
         remote: fallback =>

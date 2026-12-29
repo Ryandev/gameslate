@@ -145,7 +145,7 @@ yarn release-plugins --remote …  # the demo on the pins and the pin commit's c
 (`GAMESLATE_DEMO_GAMES`) or approving screenshots (`GAMESLATE_APPROVE_BASELINES`) runs here, and
 says so; so does one whose PC can't be reached.
 
-**In parts** (#914, DEMO-69 to 72, `tools/demo-parts.mjs`): the demo, here and there, runs each game
+**In parts** (#914, DEMO-69 to 74, `tools/demo-parts.mjs`): the demo, here and there, runs each game
 as a part beside the others, with a demo daemon, a port and a Chromium of its own, over one build
 and one WebKit. Four run at once on the PC, fewer on a smaller or busier machine (a part for every 4
 threads and 2.5 GB free); `GAMESLATE_DEMO_PARTS=1` runs a demo here in turn, to tell a check that minds

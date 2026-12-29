@@ -1,8 +1,11 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { demoPorts } from '../tools/demo-daemon.mjs';
+import { portPicker, startDemo } from '../tools/demo-daemon.mjs';
 import {
     BYTES_PER_PART,
     MOST_AT_ONCE,
@@ -13,6 +16,7 @@ import {
     runParts,
 } from '../tools/demo-parts.mjs';
 import { endDemo } from '../tools/demo-stamp.mjs';
+import { visitTally } from '../tools/ui-check-slots.mjs';
 
 const GB = 1024 ** 3;
 const quiet = () => undefined;
@@ -21,7 +25,6 @@ const read = (file: string) =>
 
 afterEach(() => {
     vi.restoreAllMocks();
-    vi.unstubAllEnvs();
 });
 
 /* work that ends only when told, and what was started so far */
@@ -93,17 +96,47 @@ describe('parts beside each other', () => {
     });
 
     it('DEMO-69: each part has a port of its own', async () => {
-        const ports = await demoPorts(20);
+        const next = portPicker({});
+        const ports = await Promise.all(Array.from({ length: 20 }, next));
         expect(new Set(ports).size).toBe(20);
-        vi.stubEnv('GAMESLATE_DEMO_PORT', '4400');
-        expect(await demoPorts(3)).toEqual([4400, 4401, 4402]);
+        const fixed = portPicker({ GAMESLATE_DEMO_PORT: '4400' });
+        expect([await fixed(), await fixed(), await fixed()]).toEqual([4400, 4401, 4402]);
+    });
+
+    it("DEMO-69: a part's demo is its own daemon's, never whoever else answers on the port", async () => {
+        const stranger = http.createServer((_, res) => res.end('ok'));
+        await new Promise<void>(resolve => stranger.listen(0, '127.0.0.1', resolve));
+        const address = stranger.address();
+        const port = typeof address === 'object' && address !== null ? address.port : 0;
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'demo-session-'));
+        const session = (name: string, text: string) => {
+            fs.writeFileSync(path.join(dir, name), text);
+            return path.join(dir, name);
+        };
+        try {
+            /* its daemon couldn't have the port: it ends a moment after the stranger could answer */
+            const ends = session('ends.mjs', 'setTimeout(() => process.exit(3), 1000);');
+            await expect(startDemo('doom', port, ends)).rejects.toThrow(
+                'demo for doom did not start: it ended with 3',
+            );
+            const up = session('up.mjs', "process.send('up'); setInterval(() => {}, 1000);");
+            const child = await startDemo('doom', port, up);
+            expect(child.exitCode).toBeNull();
+            const ended = new Promise(resolve => child.once('exit', resolve));
+            child.kill('SIGTERM');
+            await ended;
+        } finally {
+            stranger.close();
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
     });
 
     it('DEMO-69: the demo gives every game a part, beside the one for the shell', () => {
         const source = read('ui-check-demo.mjs');
         expect(source).toMatch(/part\(SHELL_PART, games\[0\], checkShellPart\)/);
         expect(source).toMatch(/\.\.\.games\.map\(game => part\(game, game, checkGamePart\)\)/);
-        expect(source).toMatch(/demoPorts\(parts\.length\)/);
+        /* asked as the part starts, not for them all before */
+        expect(source).toMatch(/const port = await nextPort\(\);\s+const demo = await startDemo\(/);
     });
 });
 
@@ -123,6 +156,19 @@ describe('what the parts share', () => {
         expect(started).toEqual(['a', 'c']);
         await end('c');
         expect(await c).toBe('did c');
+    });
+
+    it("DEMO-72: a visit's count is its own, two visits side by side", async () => {
+        const visit = async (counters: boolean) => {
+            const tally = visitTally();
+            for (let i = 0; i < 3; i++) {
+                tally.page();
+                await Promise.resolve();
+                if (!counters) tally.noCounters();
+            }
+            return tally.sawCounters();
+        };
+        expect(await Promise.all([visit(true), visit(false)])).toEqual([true, false]);
     });
 
     it('DEMO-72: every check that copies takes the clipboard for itself', () => {
@@ -178,17 +224,65 @@ describe('one verdict over the parts', () => {
         fs.rmSync(root, { recursive: true, force: true });
     });
 
-    it("DEMO-71: a promise a check left behind is one of the run's failures, not its end", () => {
-        expect(read('ui-check-demo.mjs')).toMatch(
-            /^process\.on\('unhandledRejection', err =>\s+failures\.push\(/m,
+    /* a whole run in a process of its own, over the real demoRun and endDemo: how it ended, and
+     * whether it left a stamp. Closing its stand-in for WebKit rejects what a check left behind. */
+    function wholeRun(leaves: 'nothing' | 'one as it closes' | 'one after the verdict') {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'demo-run-'));
+        fs.writeFileSync(path.join(root, 'plugins.lock.json'), '{"plugins":[]}');
+        const tool = (file: string) =>
+            JSON.stringify(pathToFileURL(path.resolve(import.meta.dirname, '../tools', file)).href);
+        const script = path.join(root, 'run.mjs');
+        fs.writeFileSync(
+            script,
+            `import { demoRun, verdict } from ${tool('demo-parts.mjs')};
+import { endDemo } from ${tool('demo-stamp.mjs')};
+const failures = [];
+let closed = () => undefined;
+await demoRun({
+    parts: [{ name: 'doom', run: async () => {
+        if (${leaves === 'one as it closes'}) new Promise((_, reject) => (closed = reject));
+        if (${leaves === 'one after the verdict'}) process.once('beforeExit', () => Promise.reject(new Error('late')));
+    } }],
+    atOnce: 1,
+    failures,
+    close: async () => closed(new Error('the page has been closed')),
+});
+await verdict(() => endDemo({ root: ${JSON.stringify(root)}, outDir: ${JSON.stringify(root)}, failures, onlyGames: undefined }));
+`,
         );
+        const r = spawnSync(process.execPath, [script], { encoding: 'utf8' });
+        const stamped = fs.existsSync(path.join(root, '.cache/demo-passed.json'));
+        fs.rmSync(root, { recursive: true, force: true });
+        return { status: r.status, stamped, said: r.stdout + r.stderr };
+    }
+
+    it('DEMO-71: a promise a check left behind, rejected as the browser closes, fails the run and leaves no stamp', () => {
+        const run = wholeRun('one as it closes');
+        expect(run.said).toContain('UI demo check FAILED');
+        expect(run.said).toContain("[a check's own promise] Error: the page has been closed");
+        expect(run).toMatchObject({ status: 1, stamped: false });
     });
 
-    it('DEMO-71: the demo waits for every part before its verdict', () => {
+    it('DEMO-71: one rejected after the verdict still fails the run', () => {
+        const run = wholeRun('one after the verdict');
+        expect(run.said).toContain("[a check's own promise] Error: late");
+        expect(run.status).toBe(1);
+    });
+
+    it('DEMO-71: the same run with nothing left behind passes and is stamped', () => {
+        expect(wholeRun('nothing')).toMatchObject({ status: 0, stamped: true });
+    });
+
+    it('DEMO-71: the demo runs every part and all that follows before its verdict', () => {
         const source = read('ui-check-demo.mjs');
-        const at = (text: string) => source.indexOf(text);
-        expect(at('failures.push(...(await runParts(')).toBeGreaterThan(0);
-        expect(at('endDemo({')).toBeGreaterThan(at('failures.push(...(await runParts('));
-        expect(at('endDemo({')).toBeGreaterThan(at('...standaloneFailures('));
+        const steps = [
+            '\nawait demoRun({ parts, atOnce, failures, ',
+            '\nfailures.push(...standaloneFailures());',
+            '\nawait verdict(() => {',
+            '    endDemo({',
+        ].map(text => source.indexOf(text));
+        expect(steps).not.toContain(-1);
+        expect(steps).toEqual([...steps].sort((a, b) => a - b));
+        expect(source.match(/endDemo\(\{/g)).toHaveLength(1);
     });
 });

@@ -15,7 +15,7 @@ type DemoResult = import('./remote-demo.mjs').DemoResult;
 export function runAt(
     place: DemoPlace,
     deps: {
-        notBuilt(dirs: readonly string[]): string | undefined;
+        notBuilt(dirs: readonly string[], only?: string): string | undefined;
         gate(): Promise<void>;
         here(): DemoResult;
         remote(fallback: () => Promise<DemoResult>): Promise<DemoResult>;

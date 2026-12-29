@@ -39,7 +39,7 @@ import { checkPinPopover } from './ui-check-pin-card.mjs';
 import { checkLabelCollisions, checkPinAnchors, placeNamesUnreached } from './ui-check-pins.mjs';
 import { checkClockTicks, statusStripOnItems } from './ui-check-titles.mjs';
 import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
-import { demoPorts, startDemo, stopDemo } from './demo-daemon.mjs';
+import { portPicker, startDemo, stopDemo } from './demo-daemon.mjs';
 import { checkGameQuits } from './ui-check-no-game.mjs';
 import { checkScreens, checkShellScreens } from './ui-check-screens.mjs';
 import { standaloneFailures } from './ui-check-standalone.mjs';
@@ -60,7 +60,7 @@ import { checkWindWaker } from './ui-check-wind-waker.mjs';
 import { showingEverything } from './demo-spoilers.mjs';
 import { checkSpoilers } from './ui-check-spoilers.mjs';
 import { checkHostSwitch } from './ui-check-host-switch.mjs';
-import { partsAtOnce, runParts } from './demo-parts.mjs';
+import { demoRun, partsAtOnce, verdict } from './demo-parts.mjs';
 import { endDemo } from './demo-stamp.mjs';
 import { collectPageErrors } from './ui-check-csp.mjs';
 import { counterRowUnreached } from './ui-check-counters.mjs';
@@ -73,11 +73,6 @@ let checks = 0;
 /* what ui-check-marks and ui-check-facts reached: the run fails on any no game offered */
 const REACHED = ['checklists', 'rowFacts', 'blankSlots', ...FACTS_REACHED];
 const marksReached = Object.fromEntries(REACHED.map(what => [what, 0]));
-/* a promise a check left behind fails the run by its own words; unheard, it would end the process, the
- * other parts and the verdict with it (DEMO-71) */
-process.on('unhandledRejection', err =>
-    failures.push(`[a check's own promise] ${err instanceof Error ? err.stack : String(err)}`),
-);
 const expect = (game, cond, msg) => {
     checks++;
     if (!cond) failures.push(`[${game}] ${msg}`);
@@ -196,11 +191,7 @@ async function checkWalkableRoute(page, game) {
             ((await page.locator('.map-route-line').getAttribute('d')) ?? '').match(/L/g) ?? [];
         expect(game, many.length > corners, 'routing all secrets drew no longer route');
     }
-    await page
-        .locator('button[aria-label*="clear" i], .route-banner button')
-        .last()
-        .click()
-        .catch(() => undefined);
+    await page.locator('button[aria-label*="clear" i], .route-banner button').last().click();
 }
 
 /* The pack's pin categories: small stuff starts hidden, and toggling a category shows its pins. */
@@ -226,12 +217,12 @@ async function checkPinCategories(page, game) {
 }
 
 async function checkDoom(page, game) {
-    /* pins render once the local map has loaded; a missing map fails the label checks below */
+    /* pins render once the local map has loaded; attached, as item labels only show zoomed in (a
+     * wait for this one to be visible ran out every run, 5 s, and said nothing) */
     await page
-        .getByText('Player Start')
+        .locator('.map-landmark .landmark-tag', { hasText: 'Player Start' })
         .first()
-        .waitFor({ timeout: 5000 })
-        .catch(() => undefined);
+        .waitFor({ state: 'attached' });
     const strip = await page.locator('body').innerText();
     const stats = await statusStripOnItems(page);
     await openPanel(page, 'Map');
@@ -405,12 +396,14 @@ const launch = async engine =>
     showingEverything(await (engine === webkit ? launchWebkit(engine) : engine.launch()), games);
 const safari = await launch(webkit);
 
+const nextPort = portPicker();
 /* A part of the run (demo-parts.mjs): `check` with a demo of `game` and a Chromium of its own. */
 const part = (name, game, check) => ({
     name,
-    run: async port => {
+    run: async () => {
         const browser = await launch(chromium);
         try {
+            const port = await nextPort();
             const demo = await startDemo(game, port);
             const where = { game, port, url: `http://localhost:${port}/`, expect, outDir: OUT_DIR };
             await check(browser, demo, where).finally(() => stopDemo(demo, port));
@@ -432,7 +425,9 @@ async function checkGamePart(browser, demo, where) {
 /* What is the shell's, the same for every game: one game is enough. Its failures carry its name. */
 const SHELL_PART = 'the shell';
 async function checkShellPart(browser, demo, at) {
-    const where = { ...at, expect: (what, ok, msg) => expect(`${SHELL_PART}: ${what}`, ok, msg) };
+    const { tabs } = GAME_CHECKS[at.game] ?? checkZelda;
+    const say = (what, ok, msg) => expect(`${SHELL_PART}: ${what}`, ok, msg);
+    const where = { ...at, tabs, expect: say };
     await checkShellScreens(demo, { ...where, browser, safari, root: ROOT });
     await checkHostSwitch({ chromium: browser.raw, webkit: safari.raw }, where);
 }
@@ -443,13 +438,8 @@ const parts = [
 ];
 const atOnce = partsAtOnce();
 console.log(`ui:demo: ${parts.length} parts, ${atOnce} at once`);
-const ports = await demoPorts(parts.length);
-try {
-    const withPorts = parts.map(({ name, run }, i) => ({ name, run: () => run(ports[i]) }));
-    failures.push(...(await runParts(withPorts, atOnce)));
-} finally {
-    await safari.close();
-}
+
+await demoRun({ parts, atOnce, failures, close: () => safari.close() });
 
 const only = process.env.GAMESLATE_DEMO_GAMES;
 failures.push(...unmeasured(), ...counterRowUnreached(only), ...placeNamesUnreached(only));
@@ -461,6 +451,10 @@ if (!process.env.GAMESLATE_DEMO_GAMES)
 /* the scripts that measure the built stylesheet on markup of their own (DEMO-58); not with a game subset.
  * In turn: four at once lost a screenshot to a loaded PC, for about a minute gained (#914) */
 failures.push(...standaloneFailures());
-console.log(`ui:demo: ${checks} checks made in ${parts.length} parts, ${failures.length} failed`);
 
-endDemo({ root: ROOT, outDir: OUT_DIR, failures, onlyGames: process.env.GAMESLATE_DEMO_GAMES });
+await verdict(() => {
+    console.log(
+        `ui:demo: ${checks} checks made in ${parts.length} parts, ${failures.length} failed`,
+    );
+    endDemo({ root: ROOT, outDir: OUT_DIR, failures, onlyGames: only });
+});

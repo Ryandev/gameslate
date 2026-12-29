@@ -19,38 +19,59 @@ async function heldPort() {
     return { port: address.port, close: () => new Promise(resolve => server.close(resolve)) };
 }
 
-/** `count` ports, no two the same: from `GAMESLATE_DEMO_PORT` up, or ones the system says are free,
- * all held until the last is known. A fixed port made two runs at once (a worktree beside the main
- * tree) share a demo daemon and fail on each other's notes (2026-12-12). */
-export async function demoPorts(count) {
-    const first = Number(process.env.GAMESLATE_DEMO_PORT);
-    if (first) return Array.from({ length: count }, (_, i) => first + i);
-    const held = await Promise.all(Array.from({ length: count }, heldPort));
-    await Promise.all(held.map(h => h.close()));
-    return held.map(h => h.port);
-}
-
-export async function demoPort() {
-    const [port] = await demoPorts(1);
-    return port;
-}
-
-export async function startDemo(game, port) {
-    const child = spawn(process.execPath, [path.join(ROOT, 'tools/demo-session.mjs'), game], {
-        env: { ...process.env, GAMESLATE_PORT: String(port) },
-        stdio: 'ignore',
-    });
-    /* 30 s: room for a loaded machine (the demo waits as long for its daemon) */
-    for (let i = 0; i < 300; i++) {
-        try {
-            if ((await fetch(`http://127.0.0.1:${port}/healthz`)).ok) return child;
-        } catch {
-            /* Not listening yet: keep polling. */
+/** Gives a port each time it's asked, never one twice: from `GAMESLATE_DEMO_PORT` up, or one the
+ * system says is free now, so ask as the demo starts: a port asked for minutes before may be
+ * another's by then. A fixed port made two runs at once (a worktree beside the main tree) share a
+ * demo daemon and fail on each other's notes (2026-12-12). */
+export function portPicker(env = process.env) {
+    const first = Number(env.GAMESLATE_DEMO_PORT);
+    const given = new Set();
+    return async () => {
+        if (first) {
+            const port = first + given.size;
+            given.add(port);
+            return port;
         }
-        await new Promise(r => setTimeout(r, 100));
+        for (;;) {
+            const { port, close } = await heldPort();
+            await close();
+            if (given.has(port)) continue;
+            given.add(port);
+            return port;
+        }
+    };
+}
+
+export const demoPort = () => portPicker()();
+
+const SESSION = path.join(ROOT, 'tools/demo-session.mjs');
+/* past the session's own limit for its daemon (DAEMON_START_LIMIT_MS), so it says why first */
+const START_LIMIT_MS = 60_000;
+
+/** The demo of `game` on `port`, once the session says its own daemon is up: whoever else answers
+ * on that port is never taken for it, and a session that ends first is a failure at once. */
+export async function startDemo(game, port, session = SESSION) {
+    const child = spawn(process.execPath, [session, game], {
+        env: { ...process.env, GAMESLATE_PORT: String(port) },
+        stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    });
+    let limit;
+    try {
+        await new Promise((resolve, reject) => {
+            const fail = why => reject(new Error(`demo for ${game} did not start: ${why}`));
+            limit = setTimeout(() => fail(`not up in ${START_LIMIT_MS / 1000} s`), START_LIMIT_MS);
+            child.once('message', resolve);
+            child.once('error', err => fail(err.message));
+            child.once('exit', (code, signal) => fail(`it ended with ${code ?? signal}`));
+        });
+    } catch (err) {
+        child.kill('SIGTERM');
+        throw err;
+    } finally {
+        clearTimeout(limit);
+        if (child.connected) child.disconnect();
     }
-    child.kill('SIGTERM');
-    throw new Error(`demo for ${game} did not start`);
+    return child;
 }
 
 export async function stopDemo(child, port) {

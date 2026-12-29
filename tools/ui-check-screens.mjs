@@ -77,7 +77,7 @@ async function checkGameScreens({ browser, safari, game, port, expect, root, out
 }
 
 /* the uninstall cover, a refused pairing link and the rest here don't depend on the game */
-async function checkShell({ browser, safari, game, port, expect, root, outDir }) {
+async function checkShell({ browser, safari, game, tabs, port, expect, root, outDir }) {
     const url = `http://localhost:${port}/`;
     await checkUninstallCovers({ chrome: browser, webkit: safari }, port, expect);
     await checkPairingRefused({ chrome: browser, webkit: safari }, port, expect);
@@ -94,7 +94,7 @@ async function checkShell({ browser, safari, game, port, expect, root, outDir })
         ['webkit', safari],
     ]) {
         await checkPluginWords({ browser: b, engine, game, url, expect });
-        await checkReadingStopped({ browser: b, engine, game, url, root, expect, outDir });
+        await checkReadingStopped({ browser: b, engine, game, tabs, url, root, expect, outDir });
         await checkUnsupportedVersion({ browser: b, engine, game, url, expect, outDir });
     }
 }

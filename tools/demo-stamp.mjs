@@ -58,6 +58,34 @@ export function unbuiltPins(repoRoot) {
     });
 }
 
+/* what a demo runs besides the plugins: its daemon and the web app */
+const BUILT_CORE = ['dist/gameslate-demo.mjs', 'packages/web/dist/index.html'];
+
+/**
+ * Why a demo can't start on this checkout, naming what isn't built and `yarn build`; undefined when
+ * all is. `only` asks for one plugin's folder alone. A local build in a pin's place counts as built:
+ * which one it is, notInstalled (local-plugins.mjs) asks.
+ */
+export function notBuiltHere(repoRoot, only) {
+    const here = file => fs.existsSync(path.join(repoRoot, file));
+    const { plugins } = JSON.parse(fs.readFileSync(path.join(repoRoot, LOCK), 'utf8'));
+    const stale = unbuiltPins(repoRoot).filter(pin => !pin.endsWith('(a local build)'));
+    const missing = [
+        ...(only === undefined ? BUILT_CORE.filter(file => !here(file)) : []),
+        ...plugins
+            .filter(({ id }) => only === undefined || id === only)
+            .filter(
+                ({ id }) =>
+                    !here(`dist/plugins/${id}/manifest.json`) ||
+                    stale.some(pin => pin.startsWith(`${id} `)),
+            )
+            .map(({ id, version }) => `dist/plugins/${id} (${version})`),
+    ];
+    return missing.length === 0
+        ? undefined
+        : `not built here: ${missing.join(', ')}: run yarn build`;
+}
+
 /**
  * After a demo that passed: records the pins it ran on. Returns null, or why nothing was
  * recorded: the built plugins aren't the pinned ones (a pin since the last `yarn build`, or

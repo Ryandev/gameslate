@@ -7,7 +7,7 @@
  * stand-in is on the viewport. It fails when the stage turns flat while the picture was not, when
  * the stand-in is missing during the pinch, or when it is still there a while after it. A game
  * whose Map draws no picture of the ground (Outline, mesh) has no stand-in to measure and passes;
- * but a full run in which no game did, in an engine, fails (`mapPinchUnreached`, MAP-570), or the
+ * but a full run in which no game did, in an engine at a size, fails (`mapPinchUnreached`, MAP-570), or the
  * check would pass on nothing. The demo's Woodfall Temple has a generated picture on its last
  * floor for it to find (MAP-571).
  * The judging is pure: tests/ui-check-map-pinch.test.ts runs it on made-up samples.
@@ -30,22 +30,29 @@ const SETTLE_MS = 3000;
 const PICTURE_WAIT_MS = 5000;
 const SETTLED_MS = 700;
 
-/** The engines in which a game's Map had a picture of the ground and the pinch zoomed it. */
-const reachedEngines = new Set();
+/* the game whose Map has the demo's picture (MAP-571), and how long it may take: missing it fails
+ * the run, so a busy laptop gets room */
+const PICTURED_GAME = '2ship2harkinian';
+const PICTURED_WAIT_MS = 30_000;
+
+const ENGINES = ['chrome', 'webkit'];
+const pinchKey = (engine, size) => `${engine}, ${size}`;
+/** The engines and sizes in which a game's Map had a picture of the ground and the pinch zoomed it. */
+const reachedAt = new Set();
 
 /** Whether a pinch measured anything: a picture was there, and the frames zoomed it. */
 export const pinchReached = (rest, frames) =>
     Boolean(rest?.picture) && frames.some(f => f.zoom > rest.zoom * 1.05);
 
 /** The run's failures when, in a full run (a run over some games is excused), an engine pinched no
- * picture of the ground in any game (MAP-570). */
-export function mapPinchUnreached(onlyGames, reached = reachedEngines) {
+ * picture of the ground in any game, at one of the sizes (MAP-570). */
+export function mapPinchUnreached(onlyGames, reached = reachedAt) {
     if (onlyGames) return [];
-    return ['chrome', 'webkit']
-        .filter(engine => !reached.has(engine))
+    return ENGINES.flatMap(engine => SIZES.map(([size]) => pinchKey(engine, size)))
+        .filter(where => !reached.has(where))
         .map(
-            engine =>
-                `ui-check-map-pinch pinched no picture of the ground in any demo game, ${engine} (MAP-570)`,
+            where =>
+                `ui-check-map-pinch pinched no picture of the ground in any demo game, ${where} (MAP-570)`,
         );
 }
 
@@ -275,25 +282,32 @@ const pinchStep = (page, type, d) =>
 
 /** Pinches the Map in at each size and judges what the ground did. */
 export async function checkMapPinch({ browser, engine, game, url, ready, expect }) {
+    const waitMs = game === PICTURED_GAME ? PICTURED_WAIT_MS : PICTURE_WAIT_MS;
     for (const [size, viewport] of SIZES) {
         const ctx = await browser.newContext({ viewport, hasTouch: true });
         try {
             const page = await ctx.newPage();
             await page.goto(url);
             await ready(page);
-            await openPanel(page, 'Map').catch(() => undefined);
-            await page
-                .waitForLoadState('networkidle', { timeout: PICTURE_WAIT_MS })
-                .catch(() => undefined);
+            await openPanel(page, 'Map');
+            await page.waitForLoadState('networkidle', { timeout: waitMs }).catch(() => undefined);
             const settle = () =>
                 page
-                    .waitForFunction(mapSettled, SETTLED_MS, { timeout: PICTURE_WAIT_MS })
+                    .waitForFunction(mapSettled, SETTLED_MS, { timeout: waitMs })
                     .catch(() => undefined);
             await settle();
             let rest = await sample(page);
             /* MAP-570: a floor with no picture says nothing of the pinch: look at the last one */
             if (rest && !rest.picture) {
                 await showLastFloor(page);
+                if (game === PICTURED_GAME)
+                    await page
+                        .waitForSelector('.map-ground > :not(.map-standin)', {
+                            state: 'attached',
+                            timeout: waitMs,
+                        })
+                        /* Reported: with no picture this size is never reached (mapPinchUnreached) */
+                        .catch(() => undefined);
                 await settle();
                 rest = await sample(page);
             }
@@ -312,7 +326,7 @@ export async function checkMapPinch({ browser, engine, game, url, ready, expect 
             await pinchStep(page, 'touchend', 0);
             await page.waitForTimeout(SETTLE_MS);
             const after = await sample(page);
-            if (pinchReached(rest, frames.filter(Boolean))) reachedEngines.add(engine);
+            if (pinchReached(rest, frames.filter(Boolean))) reachedAt.add(pinchKey(engine, size));
             const at = `[${game}] the Map's ground in a pinch, ${engine}, ${size}`;
             judgePinch(
                 at,

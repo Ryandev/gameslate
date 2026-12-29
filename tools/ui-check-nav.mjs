@@ -12,7 +12,8 @@ export const PANEL_LABEL = {
     chat: 'Chat',
 };
 
-const idOf = label => {
+/** The tab's id of the panel the app calls `label`. */
+export const idOf = label => {
     const id = Object.keys(PANEL_LABEL).find(k => PANEL_LABEL[k] === label);
     if (!id) throw new Error(`no panel is called ${label}`);
     return id;

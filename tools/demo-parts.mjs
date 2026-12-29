@@ -5,6 +5,7 @@
  */
 import os from 'node:os';
 import { performance } from 'node:perf_hooks';
+import { setImmediate } from 'node:timers';
 
 export const PARTS_ENV = 'GAMESLATE_DEMO_PARTS';
 /* past four the longest game alone decides the time (docs/remote-check.md, "In parts") */
@@ -54,6 +55,31 @@ export function oneAtATime() {
         last = turn.catch(() => undefined);
         return turn;
     };
+}
+
+/**
+ * Every part, then the shared browser closed. A promise a check left behind (a wait whose page has
+ * closed) is one of `failures` too: the closing browser rejects those last, and `verdict` waits to
+ * hear them. One that comes later still sets the exit code.
+ */
+export async function demoRun({ parts, atOnce, failures, close }) {
+    process.on('unhandledRejection', err => {
+        const line = `[a check's own promise] ${err instanceof Error ? err.stack : String(err)}`;
+        failures.push(line);
+        process.exitCode = 1;
+        console.error(line);
+    });
+    try {
+        failures.push(...(await runParts(parts, atOnce)));
+    } finally {
+        await close();
+    }
+}
+
+/** The run's `end`, once a promise already rejected has been heard. */
+export async function verdict(end) {
+    await new Promise(resolve => setImmediate(resolve));
+    end();
 }
 
 /**

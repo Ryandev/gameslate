@@ -256,7 +256,7 @@ export async function checkBusy(page, game, expect) {
             judgeBusy(`${at}, busy and open`, idle, await page.evaluate(measureCog), (ok, msg) =>
                 expect(game, ok, msg),
             );
-            await openPanel(page, 'Map').catch(() => {});
+            await openPanel(page, 'Map');
             job.current = madeUpJob(false);
             await settled(page, true, '.fm-cog-bar.is-unknown');
             for (const reduced of [false, true]) {
