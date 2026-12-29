@@ -380,6 +380,12 @@ Castlevania found six such faults, every one visible on the screen, after all ch
 first pass, that night, took two minutes a game to judge, and both judges put the same fault at or near the
 top: an enemy's card that never says how to beat it.
 
+**Try it the way the maintainer will, before asking.** The shortcut's own command, the installed version, the
+save already loaded, and Mabel on the kind of device they hold (their iPad runs an old Safari), with the Map
+seen drawing. Offer nothing until every part is in place, and ask for one short thing. Why: on 2026-12-29 they
+were sent to Silent Hill, whose Map had only been seen in a laptop's browser and was empty on their iPad, and to
+four games whose saves weren't there yet. "I'm not faffing around with this. I'll test it, if its a quick test only."
+
 Name only what you've found in `packages/web/src`, with the file, and say how to make it show
 (the state it needs). On 2026-11-29 a "check the magic bar's percentage" went to the maintainer for a bar
 that doesn't exist: magic only feeds the "Refill Magic here?" chat chip. An invented check wastes
