@@ -34,6 +34,14 @@ export type FolderResolver = (folder: string, source?: 'device' | 'saved') => st
 
 export const FOLDER_BLOCKED = 'that folder is blocked in Settings';
 
+/** Whether "build no maps" stands for the game: its own hold, or its plugin's old plugin-wide one
+ * (SETTINGS-286, 670). The views and the build's refusal ask here, so they agree. */
+export const mapsHeldFor = (
+    now: Extract<BlocksNow, { kind: 'ok' }>,
+    pluginId: string,
+    gameId: string,
+): boolean => now.noMaps.has(gameId) || now.heldAssets.has(pluginId);
+
 /** Whether `folder` is blocked: named in the file, or the same real folder under another name (a
  * link beside the folder it leads to), so a block can't be walked around (SETTINGS-76). */
 export function folderIsBlocked(
@@ -67,6 +75,8 @@ export type BlocksNow =
           /** plugins whose old plugin-wide switch is held until each game is written (SETTINGS-270) */
           heldLive: ReadonlySet<string>;
           heldAssets: ReadonlySet<string>;
+          /** games with "build no maps" kept for them (SETTINGS-670) */
+          noMaps: ReadonlySet<string>;
       }
     | { kind: 'problem'; reason: string };
 
@@ -113,6 +123,7 @@ export class ReadingBlocks {
             filesAgain: where(r => r.filesAgain),
             heldLive: heldBy('live'),
             heldAssets: heldBy('assets'),
+            noMaps: new Set(perms.content.noMaps ?? []),
         };
     }
 
@@ -163,7 +174,7 @@ export class ReadingBlocks {
         )
             return null;
         return this.permissions.write({
-            held: perms.content.held,
+            ...perms.content,
             games: new Map(perms.content.games).set(gameId, after),
         });
     }
