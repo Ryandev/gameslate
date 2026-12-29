@@ -9,6 +9,7 @@
 
 import path from 'node:path';
 import { closeRouted } from './close-routed.mjs';
+import { pluginRowProblem } from './ui-check-credits-judge.mjs';
 import { openPluginPage, openSettingsPage } from './ui-check-nav.mjs';
 
 const TOUCH_PX = 44;
@@ -302,12 +303,13 @@ export async function checkCredits(browser, { game, port, expect, outDir }) {
         });
         expect(game, (await about.count()) === 1, `credits: About lists no row for ${name}`);
         if ((await about.count()) !== 1) return;
-        const rowHeight = (await about.boundingBox())?.height ?? 0;
-        expect(
-            game,
-            rowHeight >= TOUCH_PX,
-            `credits in About: ${name}'s row is ${rowHeight}px tall`,
-        );
+        /* the link is measured: the item around it can be tall while the row inside has collapsed */
+        const link = about.locator('a.settings-row');
+        const problem = pluginRowProblem(name, {
+            link: (await link.count()) === 1 ? ((await link.boundingBox())?.height ?? 0) : null,
+            item: (await about.boundingBox())?.height ?? 0,
+        });
+        expect(game, problem === null, problem ?? '');
         expect(
             game,
             (await page.locator('.about-section .plugin-credits-list').count()) === 0,

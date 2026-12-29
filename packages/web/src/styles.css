@@ -7205,19 +7205,3 @@ button.guide-need {
     max-width: 440px;
     margin: 12px auto;
 }
-
-/* SETTINGS-824: About's list of plugins, each a row a fingertip tall like its own credits */
-.about-plugins > span {
-    font-weight: 600;
-}
-.about-plugins ul {
-    margin: 2px 0 0;
-    padding-left: 18px;
-}
-.about-plugins > ul > li {
-    min-height: 44px;
-    box-sizing: border-box;
-    padding: 12px 0;
-    line-height: 20px;
-    overflow-wrap: anywhere;
-}

@@ -391,39 +391,32 @@ function firstRows(
 }
 
 /** Chat AI to About (Updates is its own). */
-function lastRows(
-    props: SettingsPageProps,
-): RowsOf<'ai' | 'reading' | 'storage' | 'report' | 'about'> {
+function lastRows(p: SettingsPageProps): RowsOf<'ai' | 'reading' | 'storage' | 'report' | 'about'> {
     return {
         ai: {
             title: 'Chat AI',
-            badge: limitNeeded(props.llmSettings) ? 'Limit needed' : undefined,
+            badge: limitNeeded(p.llmSettings) ? 'Limit needed' : undefined,
             isState: true,
-            body: <AiSection {...props} />,
+            body: <AiSection {...p} />,
         },
         reading: { title: `How to read ${PRODUCT_NAME}`, body: <ReadingKeySection /> },
         storage: {
             title: 'Storage',
             body: (
                 <StoragePage
-                    plugins={props.plugins.data?.plugins ?? null}
-                    mayChange={mayChangeOf(props.pairing.view) === true}
+                    plugins={p.plugins.data?.plugins ?? null}
+                    mayChange={mayChangeOf(p.pairing.view) === true}
                 />
             ),
         },
         report: {
             title: 'Report a problem',
-            body: (
-                <ReportSection
-                    onThePc={props.pairing.view?.asker === 'pc'}
-                    focus={props.problemFocus ?? null}
-                />
-            ),
+            body: <ReportSection view={p.pairing.view} focus={p.problemFocus} />,
         },
         about: {
             title: 'About',
             badge: CORE_VERSION,
-            body: <AboutSection plugins={props.plugins.data?.plugins} />,
+            body: <AboutSection plugins={p.plugins.data?.plugins} />,
         },
     };
 }

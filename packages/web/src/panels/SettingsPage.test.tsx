@@ -464,7 +464,15 @@ describe('SettingsPage', () => {
         expect(shown(settings())).toBeNull();
     });
 
-    it('SETTINGS-820: Report a problem is under Help with its own address and breadcrumbs, and holds the button', async () => {
+    it('SETTINGS-820: the Report a problem row is the other rows’ own (their class, so their 44 px) and has no state word', () => {
+        const r = settings();
+        const report = row(r, 'Report a problem');
+        const storage = row(r, 'Storage');
+        expect(report?.className).toBe(storage?.className);
+        expect(report?.querySelector('.settings-state')).toBeNull();
+    });
+
+    it('SETTINGS-820, SETTINGS-821: Report a problem is under Help with its own address and breadcrumbs, and holds the button', async () => {
         vi.stubGlobal(
             'fetch',
             vi.fn(() => Promise.resolve(new Response('{}', { status: 404 }))),

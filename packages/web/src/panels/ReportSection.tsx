@@ -5,12 +5,12 @@ import type { ProblemFocus } from '../problem-focus.js';
 import { ProblemsBlock, useProblems } from './ProblemReport.js';
 
 export function ReportSection(props: {
-    /** whether this is the PC's own page, which alone sees a plugin's own words (REPORTS-26) */
-    onThePc: boolean;
+    /** who is asking; only the PC's own page sees a plugin's own words (REPORTS-26) */
+    view: { asker: string } | undefined;
     /** the problem a stopped line's Details opened this page at (REPORTS-25) */
     focus?: ProblemFocus | null;
 }) {
-    const problems = useProblems(props.onThePc, props.focus?.seq);
+    const problems = useProblems(props.view?.asker === 'pc', props.focus?.seq);
     return (
         <div className="settings-section about-section">
             <div className="settings-plate about-text">

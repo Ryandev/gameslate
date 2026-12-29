@@ -244,3 +244,7 @@
 .about-plugins .settings-list {
     margin-top: 6px;
 }
+/* the "Plugins" heading above the list, in the weight of the Credits heading */
+.about-plugins > span {
+    font-weight: 600;
+}

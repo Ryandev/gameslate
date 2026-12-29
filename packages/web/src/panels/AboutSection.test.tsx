@@ -103,6 +103,22 @@ describe('Settings → About', () => {
         expect(rule).toMatch(/min-height:\s*(4[4-9]|[5-9]\d)px/);
     });
 
+    it('SETTINGS-824: the plugin list sits flush like the other Settings lists: no indent, no padding on its items, the row sets its own height', () => {
+        const rules = (file: string) =>
+            [
+                ...readFileSync(path.resolve(__dirname, file), 'utf8')
+                    .replace(/\/\*[\s\S]*?\*\//g, '')
+                    .matchAll(/([^{}]+)\{([^}]*)\}/g),
+            ]
+                .filter(([, sel]) => /about-plugins/.test(sel ?? ''))
+                .map(m => `${(m[1] ?? '').trim()} { ${m[2]} }`);
+        /* a copy of the credits list's rules once put an 18 px indent and 12 px padding on the list
+         * and its items (a row ~80 px tall, off the row edge) */
+        expect(rules('../styles.css')).toEqual([]);
+        for (const rule of rules('settings-plugins.css'))
+            expect(rule).not.toMatch(/padding|min-height/);
+    });
+
     it('SETTINGS-824: with no plugin installed About says so, in one plain line and no empty heading', () => {
         const r = render(<AboutSection plugins={[]} />);
         expect(r.container.querySelector('.about-plugins ul')).toBeNull();
