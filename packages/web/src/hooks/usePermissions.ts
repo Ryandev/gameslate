@@ -7,6 +7,7 @@ import {
 import { CHANGED } from './usePlugins.js';
 import { polledRead, stamp } from './pagePoller.js';
 import { readSignal } from './readTimeout.js';
+import { refusals, useLatestRefusal } from './refusals.js';
 
 /*
  * The PC's permissions as the Permissions page shows them (SETTINGS-394, 398): read when the page
@@ -23,7 +24,10 @@ export type PermissionChange =
 
 /** What names the control a change came from, for `isSaving` (SETTINGS-645). */
 export const savingKey = (c: PermissionChange): string =>
-    c.route === 'folder' ? `folder:${c.gameId}:${c.folder}` : `${c.route}:${c.gameId}`;
+    /* a list, not a joined string: an id or a Windows path may hold the separator */
+    c.route === 'folder'
+        ? JSON.stringify(['folder', c.gameId, c.folder])
+        : JSON.stringify([c.route, c.gameId]);
 
 export interface PermissionsApi {
     /** whether the change of the control `savingKey` names is being saved: it says "Saving…" and
@@ -39,6 +43,9 @@ export interface PermissionsApi {
 }
 
 const POLL_MS = 5000;
+
+/* the refusals this page was given, by the control that was refused (SETTINGS-680) */
+export const permissionRefusals = refusals();
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -58,6 +65,13 @@ async function fetchList(url: string, init?: RequestInit): Promise<PermissionsLi
 /* the one read of the list this page has going, shared by every reader (SETTINGS-640) */
 const lists = polledRead(() => fetchList('/api/permissions', { signal: readSignal() }));
 
+/* a change begun or answered: this page's reads from before it are dropped, and so are the poller's
+ * (SETTINGS-681) */
+function markChanged(at: { current: number }): void {
+    at.current = stamp();
+    lists.changed();
+}
+
 /* a change's body is small, so it may outlive the page (SETTINGS-646) */
 const KEEPALIVE = { keepalive: true } as const;
 
@@ -73,7 +87,7 @@ export function usePermissions(open: boolean): PermissionsApi {
     /* a failed read clears with the next good one; a refusal stays until the next change (a good
      * poll must not wipe the reason the player was just given) */
     const [readError, setReadError] = useState<string | null>(null);
-    const [changeError, setChangeError] = useState<string | null>(null);
+    const changeError = useLatestRefusal(permissionRefusals);
     /* when a change last began or ended (a `stamp`): a read that began before it may hold the
      * list from before the change, and is dropped */
     const changedAt = useRef(0);
@@ -119,7 +133,7 @@ export function usePermissions(open: boolean): PermissionsApi {
         (pressed: PermissionChange) => {
             const { route, ...body } = pressed;
             const key = savingKey(pressed);
-            changedAt.current = stamp();
+            markChanged(changedAt);
             saved(key, 1);
             /* sent now, and let finish if the page is left (SETTINGS-646) */
             fetchList(`/api/permissions/${route}`, {
@@ -129,10 +143,10 @@ export function usePermissions(open: boolean): PermissionsApi {
                 ...KEEPALIVE,
             }).then(
                 list => {
-                    changedAt.current = stamp();
+                    markChanged(changedAt);
                     saved(key, -1);
                     setData(list);
-                    setChangeError(null);
+                    permissionRefusals.succeed(key);
                     /* the plugins' own list carries the game's `blocked`: tell its readers */
                     guard(
                         window.dispatchEvent(new Event(CHANGED)),
@@ -140,11 +154,11 @@ export function usePermissions(open: boolean): PermissionsApi {
                     );
                 },
                 (e: unknown) => {
-                    changedAt.current = stamp();
+                    markChanged(changedAt);
                     saved(key, -1);
                     /* the PC's reason is written on the page; the list is read again so what
                      * shows is what the PC holds */
-                    setChangeError(errorText(e));
+                    permissionRefusals.refuse(key, errorText(e));
                     readAfterChange().then(
                         () => setReadError(null),
                         (f: unknown) => setReadError(errorText(f)),

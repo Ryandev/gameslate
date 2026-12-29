@@ -39,5 +39,10 @@ memory without checking its shape first. Walking a chain, count steps, not names
 - **Look early for the game's own map object:** Hollow Knight's says where each of its rooms goes. And for a
   position the game keeps in a field of its own, before measuring Unity's memory.
 - **Read an "explored" list on a new save before trusting it.** Hollow Knight's holds about 80 rooms at the
-  start of a game, the endings among them
-  (all from a look at Hollow Knight, 2026-12-28; no plugin yet).
+  start of a game, the endings among them.
+- **Refresh the mappings before following pointers.** The game's memory grows after a save loads: the
+  room's name read as nothing until `refreshMappings` was called, while older objects read fine.
+- **The title screen isn't a save.** Hollow Knight's masks already read full there: look at the room first.
+- **A long live test prints each change as it happens.** One that spoke only at its end was silent for
+  three minutes, and its failure told nothing
+  (all from a look at Hollow Knight, 2026-12-28 and 29; no plugin yet).

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { pluginsData } from '../testing/plugins.js';
 import type { PluginsResponse } from '@gameslate/sdk';
-import { usePermissions, type PermissionChange } from '../hooks/usePermissions.js';
+import { savingKey, usePermissions, type PermissionChange } from '../hooks/usePermissions.js';
 import {
     PermissionsListingSchema,
     type GamePermissions,
@@ -450,7 +450,7 @@ describe('SETTINGS-398: the page keeps up with the PC', () => {
     it('SETTINGS-645: a switch whose answer is being saved says Saving… and cannot be pressed again; the others can', () => {
         const { r, changes } = setup(listing([game()]), {
             gameId: 'oot',
-            saving: key => key === 'read:oot',
+            saving: key => key === savingKey({ route: 'read', gameId: 'oot', on: true }),
         });
         const read = switchOf(r, 'Let GameSlate read this game');
         expect(read?.disabled).toBe(true);
@@ -467,7 +467,9 @@ describe('SETTINGS-398: the page keeps up with the PC', () => {
     it('SETTINGS-645: a folder switch being saved says so by its own key', () => {
         const { r } = setup(listing([game()]), {
             gameId: 'oot',
-            saving: key => key === 'folder:oot:~/Games/Ship',
+            saving: key =>
+                key ===
+                savingKey({ route: 'folder', gameId: 'oot', folder: '~/Games/Ship', on: true }),
         });
         expect(switchOf(r, '~/Games/Ship')?.textContent).toContain('Saving…');
         expect(switchOf(r, 'Let GameSlate read this game')?.textContent).not.toContain('Saving…');
@@ -476,7 +478,7 @@ describe('SETTINGS-398: the page keeps up with the PC', () => {
     it('SETTINGS-649: the live switch being saved says so by its own key, and waits', () => {
         const { r, changes } = setup(listing([game()]), {
             gameId: 'oot',
-            saving: key => key === 'live:oot',
+            saving: key => key === savingKey({ route: 'live', gameId: 'oot', on: true }),
         });
         const live = switchOf(r, 'Follow the game live');
         expect(live?.textContent).toContain('Saving…');
@@ -489,7 +491,7 @@ describe('SETTINGS-398: the page keeps up with the PC', () => {
     it('SETTINGS-649: Remove permissions being saved says Saving… and cannot be pressed again', () => {
         const { r, changes } = setup(listing([game()]), {
             gameId: 'oot',
-            saving: key => key === 'remove:oot',
+            saving: key => key === savingKey({ route: 'remove', gameId: 'oot' }),
         });
         expect(r.button('Remove permissions')).toBeUndefined();
         const saving = r.button('Saving…');

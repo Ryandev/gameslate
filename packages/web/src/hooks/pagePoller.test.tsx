@@ -135,6 +135,40 @@ describe('the page’s one poller', () => {
     });
 });
 
+describe('a read after a change that another change overtook', () => {
+    it('SETTINGS-681: its answer, from before the second change, is not handed to a reader that mounts later', async () => {
+        const answers: Array<(n: number) => void> = [];
+        const read = polledRead(() => new Promise<number>(resolve => answers.push(resolve)));
+        const off = read.subscribe(
+            () => 60_000,
+            () => {},
+        );
+        await act(async () => {
+            await Promise.resolve();
+        });
+        /* the first poll answers, then change 1's read begins */
+        answers.shift()?.(1);
+        await act(async () => {
+            await Promise.resolve();
+        });
+        const afterOne = read.fresh();
+        /* change 2 begins while that read goes: the list it brings is from before change 2 */
+        read.changed();
+        answers.shift()?.(2);
+        expect(await afterOne).toBe(2);
+        const late: number[] = [];
+        const offLate = read.subscribe(
+            () => 60_000,
+            a => {
+                if (a.ok) late.push(a.value);
+            },
+        );
+        expect(late).toEqual([]);
+        off();
+        offLate();
+    });
+});
+
 describe('the answer held when nobody reads', () => {
     it('SETTINGS-647: the answer held is not handed to a page that reads after the last reader left', async () => {
         let n = 0;
