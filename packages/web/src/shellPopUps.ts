@@ -20,7 +20,7 @@ function useSpoilerWait(
     return useGivenUp(at.due && unsaid && !at.hold, SPOILER_WAIT_MS);
 }
 
-/** Which pop-up is up (so the .local toast waits, SHELL-22), and where the build question waits:
+/** Which pop-up is up (so the Connect card waits, SHELL-22), and where the build question waits:
  * another pop-up is up, or the page in front is not the game's (Settings, Chat, a guide). */
 export function usePopUps(
     m: AppModel,

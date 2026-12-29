@@ -8,6 +8,7 @@ import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { RunningFolders } from '../game-folders/running-folders.js';
 import { grantsFor, loaded } from '../testing/plugin-control.js';
 import { PluginControl } from './control.js';
+import { gameIsBlocked, permissionListing } from './permission-host.js';
 
 /* A busy PC is not asked to look at every game's folders for every request of the list
  * (docs/specs/settings.md, SETTINGS-642 to 644): the checks are kept a short while, and what a
@@ -148,6 +149,58 @@ describe('SETTINGS-642: the folder checks are not redone for every request', () 
     });
 });
 
+describe("SETTINGS-701: one permissions answer finds the PC's folders once", () => {
+    /* two more games beside `g`, each with maps and a folder of its own */
+    function threeGames() {
+        const { control, world } = rig();
+        const plugin = world.plugins[0];
+        const [game] = plugin?.manifest.games ?? [];
+        const assets = world.assets.get('g');
+        if (!plugin || !game || !assets) throw new Error('no game');
+        for (const id of ['h', 'i']) {
+            plugin.manifest.games.push({
+                ...game,
+                id,
+                inputs: [{ label: 'Copy', folders: [`~/Games/${id}`], files: ['*.bin'] }],
+            });
+            world.assets.set(id, assets);
+            const dir = path.join(home, 'Games', id);
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(path.join(dir, `${id}.bin`), 'x');
+        }
+        return { control, made: vi.spyOn(control.opts, 'gameFolders') };
+    }
+
+    it('SETTINGS-701: the list of every game finds them once, and the next list again', () => {
+        const { control, made } = threeGames();
+        const list = permissionListing(control);
+        expect(list.games.map(g => g.gameId)).toEqual(['g', 'h', 'i']);
+        expect(made).toHaveBeenCalledTimes(1);
+        permissionListing(control);
+        expect(made).toHaveBeenCalledTimes(2);
+    });
+
+    it('SETTINGS-701: whether one game is blocked finds them once, and sees a block at once', () => {
+        const { control, made } = threeGames();
+        expect(gameIsBlocked(control, 'h')).toBe(false);
+        expect(made).toHaveBeenCalledTimes(1);
+        expect(control.setGameBlocked('h', true)).toBeNull();
+        expect(gameIsBlocked(control, 'h')).toBe(true);
+        expect(gameIsBlocked(control, 'i')).toBe(false);
+    });
+
+    it('SETTINGS-701: a folder agreed to between two lists is in the second', () => {
+        const { control } = threeGames();
+        const listed = () => JSON.stringify(permissionListing(control).games[0]).split('"folder"');
+        const before = listed().length;
+        const elsewhere = path.join(home, 'Apps', 'copy');
+        fs.mkdirSync(elsewhere, { recursive: true });
+        fs.writeFileSync(path.join(elsewhere, 'g.bin'), 'x');
+        agreeTo(elsewhere);
+        expect(listed()).toHaveLength(before + 1);
+    });
+});
+
 describe('SETTINGS-655: a look that takes long is kept from when it ended, and made once a request', () => {
     /* every directory read of the disk takes 900 ms of the checks' clock */
     function slowDisk() {
@@ -282,5 +335,75 @@ describe('SETTINGS-644: blocks are never part of what is kept', () => {
         const game = gameOf(control);
         expect(game.blocked).toBe(true);
         expect(control.startJob('g', '~/Games/g')).not.toBeNull();
+    });
+});
+
+describe('SETTINGS-679: what is kept is never older than the lifetime in any part', () => {
+    it("SETTINGS-679: a check made from the PC's folders late in their life expires when they do", () => {
+        const { running, world } = rig();
+        const game = world.plugins[0]?.manifest.games[0];
+        if (!game) throw new Error('no game');
+        const checks = new FolderChecks(() => now);
+        const make = () => gameFolderRoots(home, () => {}, undefined, running);
+        const owner = { pluginId: 'p', paired: true };
+        const looks = diskLooks();
+        const pc = checks.pc(make);
+        now = 1500;
+        const first = checks.at(pc).of(game, owner);
+        const one = looks();
+        /* the folders are 2.1 s old and the check 0.6 s: the check is older than the disk's word */
+        now = 2100;
+        const second = checks.at(checks.pc(make)).of(game, owner);
+        expect(second).not.toBe(first);
+        expect(looks()).toBeGreaterThan(one);
+        /* one made from the new folders is kept as before */
+        now = 2200;
+        expect(checks.at(checks.pc(make)).of(game, owner)).toBe(second);
+    });
+
+    function setUp() {
+        const { running, world } = rig();
+        const game = world.plugins[0]?.manifest.games[0];
+        if (!game) throw new Error('no game');
+        const checks = new FolderChecks(() => now);
+        const make = () => gameFolderRoots(home, () => {}, undefined, running);
+        return { game, checks, make, owner: { pluginId: 'p', paired: true } };
+    }
+
+    it('SETTINGS-679: a check taken through young folders is reused; through old folders it is not', () => {
+        const { game, checks, make, owner } = setUp();
+        const pc = checks.pc(make);
+        now = 1500;
+        const first = checks.at(pc).of(game, owner);
+        /* the check is 0.4 s old and the folders 1.9 s: both young */
+        now = 1900;
+        expect(checks.at(pc).of(game, owner)).toBe(first);
+        /* the check is 0.6 s old, the folders it was made through 2.1 s: only they are old */
+        now = 2100;
+        expect(checks.at(pc).of(game, owner)).not.toBe(first);
+    });
+
+    it('SETTINGS-679: the existing folders of a kept check are given while it is young in every part, and looked at again when its folders are old', () => {
+        const { game, checks, make, owner } = setUp();
+        const pc = checks.pc(make);
+        now = 1500;
+        checks.at(pc).of(game, owner);
+        const looks = diskLooks();
+        now = 1900;
+        expect(checks.at(pc).existing(game, owner)).toEqual(['~/Games/g']);
+        expect(looks()).toBe(0);
+        now = 2100;
+        expect(checks.at(pc).existing(game, owner)).toEqual(['~/Games/g']);
+        expect(looks()).toBeGreaterThan(0);
+    });
+
+    it('SETTINGS-679: folders not made by the checks have no age of their own: only the check is judged', () => {
+        const { game, checks, make, owner } = setUp();
+        const unmade = make();
+        const first = checks.at(unmade).of(game, owner);
+        now = 1999;
+        expect(checks.at(unmade).of(game, owner)).toBe(first);
+        now = 2000;
+        expect(checks.at(unmade).of(game, owner)).not.toBe(first);
     });
 });

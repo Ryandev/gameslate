@@ -2,13 +2,13 @@
     "id": "shipofharkinian",
     "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
     "author": "Ryandev",
-    "version": "0.8.48",
+    "version": "0.8.50",
     "sdkApi": 5,
     "minSdk": "0.49.0",
     "games": [
         {
             "id": "ship-of-harkinian",
-            "mapsSince": "0.8.48",
+            "mapsSince": "0.8.49",
             "title": "The Legend of Zelda: Ocarina of Time (Ship of Harkinian)",
             "inputs": [
                 {
@@ -67,6 +67,12 @@
                     "kind": "program"
                 },
                 {
+                    "id": "2def128adc82aa4d87a1dd1c614915ee",
+                    "version": "9.3.3",
+                    "name": "soh.exe",
+                    "kind": "program"
+                },
+                {
                     "id": "CZLE.2",
                     "name": "THE LEGEND OF ZELDA",
                     "kind": "image",
@@ -76,7 +82,7 @@
         },
         {
             "id": "2ship2harkinian",
-            "mapsSince": "0.8.44",
+            "mapsSince": "0.8.49",
             "title": "The Legend of Zelda: Majora's Mask (2 Ship 2 Harkinian)",
             "inputs": [
                 {
@@ -128,9 +134,21 @@
                     "kind": "program"
                 },
                 {
+                    "id": "8b97d00ae863054089485cd2c2691d6b",
+                    "version": "4.0.2",
+                    "name": "2ship.exe",
+                    "kind": "program"
+                },
+                {
                     "id": "647eaa9b4de93af76a18450edb66256679dd949a",
                     "version": "5.0.1",
                     "name": "2s2h.elf",
+                    "kind": "program"
+                },
+                {
+                    "id": "4900875e9b7c1d4089eb9fdb30518d03",
+                    "version": "5.0.1",
+                    "name": "2ship.exe",
                     "kind": "program"
                 },
                 {
@@ -203,7 +221,7 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "2231a7c6c55597b0ff064bbe3f615132a683d12ad565ddfb4109c2f3d83b2963"
+        "sha256": "ed26a3e112780305e136bd070ed9432ec435790da37ee58495ab7f303c556e9e"
     },
     "wasm": [
         {
@@ -213,6 +231,6 @@
     ],
     "assets": {
         "file": "assets.js",
-        "sha256": "a5a61af2a5a52a00e818d365e2bea15541e707f21c752b851d38eb7557ca03b8"
+        "sha256": "258f2bd2b42aa94a0ef4f75a39facd44db3d579b22ac5d199b8803d91bb33207"
     }
 }

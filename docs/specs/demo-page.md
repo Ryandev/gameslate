@@ -264,7 +264,7 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   current says "<name> tab didn't open" with the same and "tab live". _(#562, held by
   `tests/ui-check-nav.test.ts`; under a 50x slowed CPU the app was ready after the old 30 s deadline)_
 - **DEMO-65** `tools/ui-checks-for-diff.mjs` names the standalone checks (DEMO-58) a diff touches: a check is named when a changed path is its own script or a file it loads, found by following the relative imports of the script (and `./packages/...` paths in the page it builds as text) through `.mjs`, `.ts` and `.tsx` files, however deep; a change to `tools/ui-check-standalone.mjs` or to the tool itself names every check; a change to none names none (#853). A stylesheet is not an import, so a change to `styles.css` alone names a check only where the script names that file; the full demo covers it.
-- **DEMO-66** A step of the CI job `build-and-test` (no new required check) runs, on a pull request, exactly the checks DEMO-65 names for the diff against its base, each as `node tools/<check>` after the web build, and fails the job when one exits non-zero or runs past its limit (DEMO-60); when the diff touches none it runs none (#853).
+- **DEMO-66** A step of the CI job `checks`, which `build-and-test` waits on (no new required check), runs, on a pull request, exactly the checks DEMO-65 names for the diff against its base, each as `node tools/<check>` after the web build, and fails the job when one exits non-zero or runs past its limit (DEMO-60); when the diff touches none it runs none (#853).
 - **DEMO-67** `ui-checks-for-diff.mjs` runs the checks through `runStandaloneChecks` (DEMO-60), the one runner `yarn ui:demo` uses, so a check is judged in CI by the rule it is judged by in the demo (#853).
 - **DEMO-68** The list CI runs from is `STANDALONE_CHECKS` itself: a check script that runs itself and is not in that list fails `tests/ui-check-standalone.test.ts` (DEMO-58), so a new one cannot be added without being in the CI list (#853).
 - **DEMO-69** `yarn ui:demo` runs in parts beside each other (#914): one per game, and one for what
@@ -356,19 +356,24 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   `check`, sets any permission, or uses the Pages upload, configure or deploy actions.
 - **DEMO-49** **A pull request that touches the page is checked as main is, and deploys nothing**
   (#218, after #217 and #201: a change that turned the page's check red was found only by a hand run
-  after the merge). `pages.yml` also runs on `pull_request` to main, with no paths filter: every
-  pull request runs it, since the page depends on the daemon, the sdk, the fixtures and the
+  after the merge). `pages.yml` also runs on `pull_request` to main: every
+  pull request runs it but one that changes only text the page is not made from (`docs/`,
+  `.claude/` and four `.md` files at the root, 2026-12-28: the runs of many pull requests queue for
+  GitHub's machines), since the page depends on the daemon, the sdk, the fixtures and the
   baselines as well as `packages/web` (a daemon-order change once broke DEMO-37 unseen, #163),
   through the same `engine`,
-  `plugin`, `build` and `check` jobs (no second copy of them). The trigger is `pull_request`, never
+  `plugin`, `build` and `check` jobs (no second copy of them). One thing differs: the engine's reels
+  (DEMO-30, DEMO-39, DEMO-42) are watched at laptop width alone on a pull request, and on the phone
+  too on main, before the deploy. The trigger is `pull_request`, never
   `pull_request_target`, so a pull request from a fork has a read-only token and no secret; the
   workflow's default permission stays `contents: read`, no job but `deploy` sets any, and `deploy`
   runs on main's ref only, so a pull request deploys nothing and never enters main's `pages`
   concurrency group. `tests/demo-pages-workflow.test.ts` fails on a trigger other than the three,
-  on `pull_request_target`, on a paths filter on the pull request trigger, on a permission on the four
+  on `pull_request_target`, on any other paths filter on the pull request trigger, on a build or
+  check job that does not first remove that text (so a page that reads it fails), on a permission on the four
   jobs, or on a deploy that a pull request could reach. Not held by the test (only a run shows it):
   that the jobs pass on a pull request's merge commit; making the check required to merge is a
-  Settings change, a required check now has no skipped runs to block on.
+  Settings change, and a pull request of text alone would then wait for a check that never runs.
 - **DEMO-50** **The Pages artifact is uploaded in the job before `deploy`, and `deploy` uploads
   none** (#237, GitHub's own Pages template shape). Uploading in `deploy` made "Re-run job" on a
   failed deploy upload a second artifact named `github-pages` ("Multiple artifacts named

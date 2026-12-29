@@ -92,6 +92,12 @@ describe('usePermissions on a busy PC', () => {
         unmount();
     });
 
+    it('SETTINGS-645: two folder controls whose ids and paths run together have keys of their own', () => {
+        const one = savingKey({ route: 'folder', gameId: 'a', folder: 'b:c', on: true });
+        const two = savingKey({ route: 'folder', gameId: 'a:b', folder: 'c', on: true });
+        expect(one).not.toBe(two);
+    });
+
     it('SETTINGS-646: the answer is sent when pressed and let finish after the page is left', async () => {
         vi.useFakeTimers(FAKE);
         slowPc();

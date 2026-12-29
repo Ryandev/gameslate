@@ -1,7 +1,7 @@
 import type { MemoryReader } from '../../memory.js';
 import { OsUnsupportedError, type OpenRefused } from '../os.js';
 import { guard } from '@gameslate/sdk';
-import { buildIdInMemory } from './windows-pe-memory.js';
+import { buildIdInMemory } from '../../pe-memory.js';
 import {
     allRegions,
     isReadable,

@@ -2,7 +2,7 @@ name: Demo page
 
 # The site on GitHub Pages: the front page (docs/specs/site.md) and the live demo in demo/
 # (docs/specs/demo-page.md). Deployed from main only; a manual run from any branch, and a pull
-# request (any: the page depends on most of the repo), builds and checks the page without deploying (the
+# request (any but one that changes only text the page is not made from: DEMO-49), builds and checks the page without deploying (the
 # deploy job is main only, and the github-pages environment, set in Settings, allows only main:
 # that is the real guard). DEMO-49: the plain pull request trigger only (the one that gives a PR's
 # code a read-only token and nothing else to read).
@@ -12,6 +12,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    # text no page is made from: the build and check jobs below remove these files first, so a page
+    # that starts to read one fails here. Any other .md runs it (two are served with the page)
+    paths-ignore: ['docs/**', '.claude/**', AGENTS.md, CLAUDE.md, PRINCIPLES.md, README.md]
   workflow_dispatch:
 
 # nothing is writable by default; the deploy job adds only what Pages needs
@@ -19,10 +22,11 @@ permissions:
   contents: read
 
 # one deploy at a time; a newer push replaces one still waiting, never one running. A run from
-# another branch has its own group: it must never cancel the deploy main is waiting on.
+# another branch has its own group: it must never cancel the deploy main is waiting on. A newer push
+# to a pull request stops the older push's run, which nobody waits for any more.
 concurrency:
   group: ${{ github.ref == 'refs/heads/main' && 'pages' || format('pages-{0}', github.ref) }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # The engine is built in a job of its own, with nothing to publish and no permission but
@@ -109,6 +113,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Remove the text a pull request may change without this run
+        run: rm -rf docs .claude AGENTS.md CLAUDE.md PRINCIPLES.md README.md
+
       - name: Setup Node.js 24 & Corepack (Yarn 4)
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -178,6 +185,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Remove the text a pull request may change without this run
+        run: rm -rf docs .claude AGENTS.md CLAUDE.md PRINCIPLES.md README.md
+
       - name: Setup Node.js 24 & Corepack (Yarn 4)
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -208,6 +218,8 @@ jobs:
         run: node tools/ui-check-demo-page.mjs
         env:
           GAMESLATE_CHECK_OUT: ${{ runner.temp }}/demo-check-out
+          # a pull request waits for the four-minute co-op reel once, not again on the phone
+          GAMESLATE_CHECK_REELS_ONCE: ${{ github.event_name == 'pull_request' && '1' || '' }}
 
       # what the page showed when the check failed: a picture, and its console, errors and Workers
       - name: Keep what the page showed

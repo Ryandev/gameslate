@@ -13,7 +13,7 @@
  *     last game marked "Last played"
  *   - every game: a plugin's credits in its card's Credits dropdown and in About (SETTINGS-53)
  *   - Ship of Harkinian: the spoiler levels' question, each level, a Reveal (ui-check-spoilers)
- *   - the shell's part: the .local offer over the tabs, after the spoiler question (ui-check-host-switch)
+ *   - the shell's part: the .local offer on the unpaired page, and the browser bar in the app (ui-check-host-switch)
  * It runs in parts beside each other (demo-parts.mjs): one per game, and one for the shell's own.
  * Screenshots land in `.harness/demo-*.png`.
  */

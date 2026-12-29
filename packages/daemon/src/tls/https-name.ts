@@ -24,9 +24,12 @@ export const runCommand: RunCommand = (file, args) =>
     });
 
 /* What busctl says when there is no avahi to ask: no busctl at all (Windows, macOS), or no
- * avahi on the system bus. Anything else (a timeout, a bus that is down) is a failure: the
- * minute's check then keeps the name and certificate it has (https-service.ts). */
-const NO_AVAHI = /ENOENT|ServiceUnknown|was not provided by any \.service files/i;
+ * avahi on the system bus, or avahi installed and not enabled. The two system buses word it
+ * differently: dbus-daemon (Ubuntu) and dbus-broker (Arch, Fedora). Anything else (a timeout, a
+ * bus that is down) is a failure: the minute's check then keeps the name and certificate it has
+ * (https-service.ts). */
+const NO_AVAHI =
+    /ENOENT|ServiceUnknown|was not provided by any \.service files|name is not activatable|activation request failed: unknown unit|Unit dbus-org\.freedesktop\.Avahi\.service not found/i;
 
 /** The name avahi publishes for this PC, asked over D-Bus, or null where there is no avahi to
  * ask (another system, or avahi not installed or running): then GameSlate's own name is the

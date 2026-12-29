@@ -95,6 +95,9 @@ an AI yourself: your device talks to the AI you chose, and the PC relays nothing
     GameSlate, and keeps its small icon ([GUIDES-10 and 12](docs/specs/guides.md)).
   - **GameSlate's own updates** (the Windows tester build): only the release files on
     GitHub, with a signature check ([UPDATES-10](docs/specs/updates.md)).
+  - **Our plugins' updates, once built:** a small signed list from GitHub, at most once a day and
+    never while none of our plugins is installed, with a switch to turn it off
+    ([PLUGINS-21](docs/specs/plugins-separate.md), not built yet).
 - These requests tell GitHub, or the site, your address and that you asked. They carry nothing
   about your games.
 - Held in part by a test: [PRINCIPLES-05](docs/specs/principles.md) fails when the code gains a
@@ -109,10 +112,11 @@ an AI yourself: your device talks to the AI you chose, and the PC relays nothing
 ### 5. Closed until you open it
 
 Out of the box, only the computer GameSlate runs on can reach it. Other devices connect after you
-turn on sharing there, and changing plugins, builds or updates is limited to devices you paired.
+turn on sharing there, and even then a device sees and changes nothing of yours until you pair it on
+the PC. Turn sharing off and only that computer reaches it again. The one exception is the very first device to open GameSlate on a new install or after a factory reset: it becomes the main device. Open GameSlate on the PC first and that is the PC.
 
 - Held by: [NETWORK-01 to 03](docs/specs/network-access.md) and
-  [PAIRING-16](docs/specs/pairing.md).
+  [PAIRING-69 to 71 and PAIRING-82](docs/specs/only-paired.md).
 - A service can be set to keep sharing on, as on the project's own gaming PC
   ([NETWORK-08](docs/specs/network-access.md)).
 
@@ -190,6 +194,14 @@ review for, not something a test proves.
 One game done properly comes before three half done. This is how we choose work, not something the
 code can check: see [the plan in #308](https://github.com/Ryandev/gameslate/issues/308), and the
 [game coverage report](tools/game-coverage.mjs) that shows how complete each game is.
+
+### 14. Never an edge over another player
+
+GameSlate is for single-player games without anti-cheat. We build nothing for playing against other
+people, and nothing that shows you a human opponent. Playing together is fine.
+
+- Held by: [the rule for choosing games](docs/which-games.md), which people follow when they pick and
+  review a game. It is not a check in the code: GameSlate doesn't look at whether a game is online.
 
 ## For contributors and agents
 
