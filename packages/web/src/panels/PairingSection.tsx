@@ -2,8 +2,9 @@
  * 17, 18, 60, 64): on the PC's own page and the main device's, Add a device, the Devices list and
  * Factory reset; on another device, whether it's paired and whether it is the main device. The
  * main device is the first to load GameSlate (the maintainer, 2026-12-22). */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PairedDeviceView, PairingCode, PairingView } from '@gameslate/sdk';
+import { usedKeys } from '../gamepad/keyedInput.js';
 import { useLatest } from '../hooks/useLatest.js';
 import { managesDevices, type PairingApi } from '../hooks/usePairing.js';
 import { numberedDevices } from './device-names.js';
@@ -38,8 +39,16 @@ function NewCode(props: {
 }) {
     const { code } = props;
     const typedUsedUp = props.pending.some(p => p.id === code.id && p.typedUsedUp === true);
+    const block = useRef<HTMLDivElement>(null);
+    const done = useRef<HTMLButtonElement>(null);
+    /* the code just came up: by key or controller, the player wants Done, and the ring is on it; the
+     * code, its QR and its words are brought wholly into view whatever the input (STEAMENTRY-15) */
+    useEffect(() => {
+        if (usedKeys()) done.current?.focus({ preventScroll: true });
+        block.current?.scrollIntoView?.({ block: 'nearest' });
+    }, [code.id]);
     return (
-        <div className="pairing-code">
+        <div className="pairing-code" ref={block}>
             <p className="qr-help">
                 Set up the new device first: open{' '}
                 <span className="share-address-url">{code.landingLink}</span> on it and follow the
@@ -58,7 +67,7 @@ function NewCode(props: {
             <p className="qr-help">
                 It works once, for {Math.round(code.expiresInS / 60)} minutes.
             </p>
-            <button type="button" className="tool-btn" onClick={props.onClose}>
+            <button type="button" className="tool-btn" ref={done} onClick={props.onClose}>
                 Done
             </button>
         </div>
