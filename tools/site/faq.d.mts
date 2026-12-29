@@ -9,6 +9,8 @@ export interface Question {
     a: string;
     /** the answer is steps to follow, so it may be longer */
     steps?: boolean;
+    /** the answer lists what is done to check the work, so it may be longer (SITE-35) */
+    checks?: boolean;
 }
 export function faqGroups(
     support: SupportData,

@@ -150,8 +150,8 @@ None. No page has a form, stores anything or loads anything from another address
   Code, Anthropic's coding assistant); that commits carry a `Co-Authored-By: Claude` line; that the
   maintainer directs the work and approves each release; what stands between AI-written code and
   a release; that this does not mean the code is free of mistakes; and that the hint chat is an AI
-  too and can be wrong (#313). `faq/`, "Was it made with AI?", says the same in short, with no figures,
-  and links it. Neither gives the maintainer a pronoun.
+  too and can be wrong (#313). `faq/`, "Was it made with AI?", says the same in short, with no count of
+  commits, and links it. Neither gives the maintainer a pronoun.
 - **SITE-18** Every page reads on a phone: at 390 px nothing runs off the side and every link outside a
   sentence is at least 44 px tall. _(offline UI check)_
 - **SITE-19** `tools/site/support-refresh.mjs` stops, naming the plugin, and writes nothing when a
@@ -217,3 +217,9 @@ None. No page has a form, stores anything or loads anything from another address
 - **SITE-35** **An answer is short.** It starts with the plain answer, a paragraph of at most two
   sentences and 30 words, and is at most 75 words long, or 90 where it is steps to follow. It holds no commit
   hash, count of commits, developer command, source path or list of versions by release; what it leaves out, it links.
+  One answer may be longer, up to 140 words: "Was it made with AI?", which also lists what is done to
+  check the work, in at most six points, because a bare yes leaves out what people ask next. _(the
+  maintainer, 2026-12-29: "add more about about how we have tried to do our best")_
+- **SITE-36** Each check that answer lists is one the repository runs or records today: a number of
+  tests is a floor the repository's own files are above, a nightly check has a nightly run, and an audit
+  has its dated row. A check that isn't passing is not listed: the README says so instead.
