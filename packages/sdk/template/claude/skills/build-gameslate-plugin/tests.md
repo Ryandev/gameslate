@@ -351,3 +351,7 @@ Read before you write the plugin's tests.
   letter a picture, over all the messages together.
 - **A made-up game in a test never takes its behaviour from the table the code reads** (Metroid Prime, 2026-12-29): it can't
   show that table wrong. Give it a list of its own, read off the disc: what raises and what drops each flag.
+- **A tip's words and its Needs say one fact twice, so test one against the other** (Metroid Prime, 2026-12-29): a list of
+  phrases ("charged beam", "white door") with the item each takes, held against every place, found eight that listed too little.
+- **Every step of the walkthrough has a place on the Map or a reason written in a test's list.** Late in Metroid Prime, Next
+  said "Find the way down" and nothing on the Map showed where.
