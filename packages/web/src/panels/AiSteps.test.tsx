@@ -197,12 +197,14 @@ describe('the key is checked by itself (SETTINGS-842)', () => {
 
     it('SETTINGS-842: Done is not there for another AI until its own check has answered', async () => {
         const r = setup(gemini({ apiKey: '' }), noFetch());
-        pick(r.container, 'local');
+        type(r.field('API key'), KEY);
         await flush();
         expect(r.button('Done')).toBeDefined();
-        pick(r.container, 'litellm');
-        type(r.field('Virtual key'), 'k');
+        /* it needs no key, so its check starts at once */
+        pick(r.container, 'local');
         expect(r.button('Done')).toBeUndefined();
+        await flush();
+        expect(r.button('Done')).toBeDefined();
     });
 
     it('SETTINGS-842: a server that answers later closes its address by itself', async () => {
