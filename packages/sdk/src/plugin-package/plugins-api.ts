@@ -180,7 +180,7 @@ export const PluginViewSchema = z.object({
     /** built and tested with another core version */
     untested: z.boolean(),
     /** why the plugin should be updated, each shown on its card, which is marked "needs an
-     * update" (a game read by its header only, SETTINGS-50) */
+     * update" (none is sent since contract 4 was refused, SETTINGS-832) */
     updateNotices: z.array(z.string()),
     /** null: a preset, which can be hidden but not removed */
     installed: InstalledInfoSchema.nullable(),

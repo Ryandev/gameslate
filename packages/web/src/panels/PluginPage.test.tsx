@@ -220,7 +220,7 @@ describe('a plugin page: which plugin is open', () => {
         );
     });
 
-    it('SETTINGS-50: marks a plugin read by its header only, and says what to do on its page', () => {
+    it('marks a plugin with an update notice, and says what to do on its page', () => {
         const warning =
             'Reads Mario Kart 64 by its header only: update the plugin to pin the exact image. GameSlate stops loading it at plugin contract 6.';
         const listed = api({ data: data([plugin, { ...other, updateNotices: [warning] }]) });
