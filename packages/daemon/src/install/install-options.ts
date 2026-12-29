@@ -6,6 +6,10 @@ import type * as known from './known-plugins.js';
 export interface InstallerOptions {
     /** the install folder (layout in installer.ts) */
     root: string;
+    /** the data folder's `plugins`, where a Linux update keeps copies with no install record. The
+     * daemon can't write there (the unit's sandbox), so a removed copy is hidden, not deleted
+     * (PLUGINS-92) */
+    keptDir?: string;
     fetch: FetchFn;
     now: () => number;
     /** the checks the loader runs on a plugin folder: why it can't load, or null. It runs the
