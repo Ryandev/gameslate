@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import { PRODUCT_NAME } from '../brand.js';
 import { typedCodeDigits } from '../connection/pairing-link.js';
 import { reloadDocument } from '../connection/reload-document.js';
 
@@ -33,6 +34,7 @@ function CodeField(props: {
     onSpend: (digits: string) => void;
 }) {
     const [typed, setTyped] = useState('');
+    const fieldId = useId();
     const [shapeWrong, setShapeWrong] = useState(false);
     if (!props.secure) return <p className="no-game-steps-title">{NEEDS_HTTPS_LINE}</p>;
     const send = () => {
@@ -42,23 +44,26 @@ function CodeField(props: {
     };
     return (
         <form
+            className="unpaired-form"
             onSubmit={e => {
                 e.preventDefault();
                 send();
             }}
         >
-            <label>
-                <span className="no-game-steps-title">{NOT_PAIRED_LINE}</span>
-                <input
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    placeholder="1234 5678"
-                    value={typed}
-                    onChange={e => setTyped(e.target.value)}
-                />
+            <label htmlFor={fieldId} className="no-game-steps-title">
+                {NOT_PAIRED_LINE}
             </label>
-            <button type="submit" disabled={props.sending}>
+            <input
+                id={fieldId}
+                className="unpaired-field"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="1234 5678"
+                value={typed}
+                onChange={e => setTyped(e.target.value)}
+            />
+            <button type="submit" className="tool-btn unpaired-go" disabled={props.sending}>
                 Pair this device
             </button>
             {shapeWrong && <p role="alert">{WRONG_SHAPE_LINE}</p>}
@@ -92,6 +97,11 @@ export function UnpairedPage(props: {
         );
     return (
         <main className="fm-main no-game-steps">
+            <header className="unpaired-head">
+                <img src="/icon.svg" alt="" width={40} height={40} />
+                <span className="unpaired-name">{PRODUCT_NAME}</span>
+                <h1 className="unpaired-title">Pair this device</h1>
+            </header>
             {props.offer}
             <CodeField
                 secure={props.secure}

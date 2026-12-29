@@ -166,6 +166,25 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   offer is made, that the address the move opens holds the name, the path and the query and nothing
   else, that a code sent while it looks ends the move, and that a PC slower than the limit gives
   no offer.
+- **PAIRING-130** The page an unpaired device is shown starts with the app: its icon, its name
+  ("GameSlate") and a short heading ("Pair this device"), above the offer and the code field, and
+  not on the page that says GameSlate was reset. It is not in the middle of a sentence. (the
+  maintainer, #983, 2026-12-29) Proved by: a web test that the first thing in the page is the icon
+  (the app's own `/icon.svg`, which an unpaired device may fetch), the name and the heading, before
+  the field.
+- **PAIRING-131** On the unpaired page the code's label, its field and its button each have a row
+  to themselves, so they never run into each other on a phone; the field and the button are at
+  least 44 px high and use the app's own field and button styles. (the maintainer, #983,
+  2026-12-29) Proved by: a web test that the label, the field and the button are in three separate
+  rows, the button is a `tool-btn`, and the stylesheet gives the field and the button a 44 px
+  height and the field the app's field look.
+- **PAIRING-132** A code the PC will not take gets one line, the same for a code that was never
+  made, one that was used, one cancelled and one that ran out, so a guesser learns nothing: "That
+  code didn't work. Check the eight digits, or get a new code on the PC." The PC gives the same
+  status and the same text for each. It replaces PAIRING-11's "This pairing code has expired or
+  was used." (the maintainer, #983, 2026-12-29) Proved by: a daemon test that a wrong code and a
+  spent code get an identical status and body, and that the body is this line; web tests that the
+  page and the refused banner show what the PC sent.
 - **PAIRING-73** The PC's own browser is unchanged **at the PC's own
   address**: a request from this computer, to `localhost` or `127.0.0.1`, is `pc` (PAIRING-10) and
   reaches everything as today, with no cookie and no pairing, including with no main device. It is

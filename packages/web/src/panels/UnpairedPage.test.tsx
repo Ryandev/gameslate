@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { guardNotNull } from '@gameslate/sdk';
@@ -103,14 +105,58 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         await settle();
         expect(r.container.querySelector('[data-testid="the-app"]')).toBeNull();
         expect(r.container.querySelector('.fm-panel-tabs')).toBeNull();
+        const form = r.container.querySelector('main > form');
+        expect(form?.previousElementSibling?.tagName).toBe('HEADER');
+        expect(form?.textContent).toContain(NOT_PAIRED_LINE);
+        expect(form?.querySelector('input')).not.toBeNull();
         const main = r.container.querySelector('main');
-        expect(main?.firstElementChild?.tagName).toBe('FORM');
-        expect(main?.firstElementChild?.textContent).toContain(NOT_PAIRED_LINE);
-        expect(main?.firstElementChild?.querySelector('input')).not.toBeNull();
         const steps = main?.querySelector('ol')?.textContent ?? '';
         expect(steps).toContain('Settings → Share with another device → Add a device');
         expect(steps).toContain(TURN_OFF_LINE);
         expect(pc.calls).toEqual(['GET /api/pairing']);
+    });
+
+    it('PAIRING-130: the page starts with the app’s icon, its name and a heading, before the field; the reset page has none', async () => {
+        stubPc(() => UNPAIRED);
+        const r = door();
+        await settle();
+        const head = r.container.querySelector('main')?.firstElementChild;
+        expect(head?.tagName).toBe('HEADER');
+        expect(head?.querySelector('img')?.getAttribute('src')).toBe('/icon.svg');
+        expect(head?.textContent).toContain('GameSlate');
+        expect(head?.querySelector('h1')?.textContent).toBe('Pair this device');
+        r.unmount();
+        stubPc(() => RESET);
+        const reset = door();
+        await settle();
+        expect(reset.container.querySelector('header')).toBeNull();
+    });
+
+    it('PAIRING-131: the label, the field and the button are three rows, in the app’s own styles at 44 px', async () => {
+        stubPc(() => UNPAIRED);
+        const r = door();
+        await settle();
+        const form = r.container.querySelector('main > form');
+        expect([...(form?.children ?? [])].slice(0, 3).map(c => c.tagName)).toEqual([
+            'LABEL',
+            'INPUT',
+            'BUTTON',
+        ]);
+        const button = form?.querySelector('button');
+        expect(button?.classList.contains('tool-btn')).toBe(true);
+        const css = readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8');
+        const rule = (cls: string) =>
+            [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+                .filter(([, sel]) => (sel ?? '').split(',').some(s => s.trim() === cls))
+                .map(m => m[2])
+                .join('\n');
+        expect(form?.classList.contains('unpaired-form')).toBe(true);
+        expect(rule('.unpaired-form')).toMatch(/flex-direction:\s*column/);
+        for (const el of [form?.querySelector('input'), button]) {
+            const cls = [...(el?.classList ?? [])].find(c => c.startsWith('unpaired-'));
+            expect(rule(`.${cls}`)).toMatch(/min-height:\s*44px/);
+        }
+        expect(form?.querySelector('input')?.className).toContain('unpaired-field');
     });
 
     it('SETTINGS-700: the steps say a re-added icon is a new device to pair again, and Make main on the PC when the main device is lost', async () => {
