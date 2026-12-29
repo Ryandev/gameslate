@@ -330,9 +330,9 @@ describe('a choice among rows (STEAMENTRY-03)', () => {
         expect(host.contains(document.activeElement)).toBe(true);
         radios[0]?.focus();
         act(() => void key('ArrowDown'));
-        expect(picked).toHaveBeenCalledWith('b');
+        expect(picked).toHaveBeenCalledWith('b', 'passed');
         radios[1]?.focus();
         act(() => radios[1]?.click());
-        expect(picked).toHaveBeenLastCalledWith('b');
+        expect(picked).toHaveBeenLastCalledWith('b', 'picked');
     });
 });

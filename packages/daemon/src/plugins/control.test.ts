@@ -33,6 +33,7 @@ import {
     pluginFolderProblem,
     type PcGameFolders,
 } from '../game-folders/game-folders.js';
+import { posixHost } from '../game-folders/folder-host.js';
 import { cantTellText } from '../game-folders/windows-known-folders.js';
 import {
     folderInputs,
@@ -226,32 +227,6 @@ describe('PluginControl', () => {
         expect(PluginsResponseSchema.shape.plugins.element.parse(view).credits).toEqual(credits);
         expect(control().list()[0]).toMatchObject({ author: null, credits: [] });
     });
-
-    it.each([
-        [4, [{ id: 'NTST.2', name: 'TEST' }], ['Reads Game by its header only']],
-        [4, [{ id: '0cd3fd52dd8834afa2fee593e555cb3ea893fab2', name: 'g.elf' }], []],
-        [5, [{ id: 'NTST.2', name: 'TEST', kind: 'image', sha1: 'e'.repeat(40) }], []],
-    ])(
-        'SETTINGS-50: warns on the card of a contract-%i plugin reading %j only when it reads by header',
-        (sdkApi, builds, warned) => {
-            const c = control();
-            const base = loaded();
-            const [plugin] = base.plugins;
-            if (!plugin) throw new Error('no plugin');
-            const manifest = PluginManifestSchema.parse({
-                ...plugin.manifest,
-                sdkApi,
-                games: plugin.manifest.games.map(g => ({ ...g, builds })),
-            });
-            c.setLoaded({ ...base, plugins: [{ ...plugin, manifest }] });
-            const [view] = c.list();
-            expect(view?.updateNotices.map(w => w.split(':')[0])).toEqual(warned);
-            if (warned.length)
-                expect(view?.updateNotices[0]).toBe(
-                    'Reads Game by its header only: update the plugin to pin the exact image. GameSlate stops loading it at plugin contract 6.',
-                );
-        },
-    );
 
     /* a ChimeraOS PC with EmuDeck has an ~/Emulation/roms/n64 holding only its placeholder .txt
      * files, ahead of the content folder that holds the ROMs: offering only the first folder that
@@ -694,6 +669,7 @@ describe('PluginControl: the address a plugin was added from', () => {
                 installer: {
                     info: () => installed,
                     knownList: () => [],
+                    wanted: () => ({}),
                     damaged: null,
                 } as unknown as PluginInstaller,
                 routes: { routes: () => [] } as unknown as InstallRoutes,
@@ -937,8 +913,9 @@ describe("PluginControl while the system can't say where the player's own files 
         fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
         let problem: string | null = CANT_TELL;
         let asked = 0;
+        const host = { ...posixHost, buildFoldersProblem: () => problem };
         const c = control({
-            gameFolders: () => ({ ...pcFolders(), buildFoldersProblem: problem }),
+            gameFolders: () => ({ ...pcFolders(), host, buildFoldersProblem: problem }),
             refreshFolders: () => {
                 asked++;
                 problem = null;
@@ -1951,5 +1928,43 @@ describe('assetJobFor', () => {
             ],
             outDir: '/out/g',
         });
+    });
+});
+
+describe('PLUGINS-95: GET /api/plugins says where the chosen plugins stand, in one word', () => {
+    const entry = (reason: string | null) => ({ permissions: [], reason, failedSha256: null });
+    const withInstaller = (installer: object) =>
+        control({
+            install: {
+                installer: {
+                    info: () => null,
+                    knownList: () => [],
+                    damaged: null,
+                    ...installer,
+                } as unknown as PluginInstaller,
+                routes: { routes: () => [] } as unknown as InstallRoutes,
+            },
+        });
+    const chosenOf = (wanted: object) => withInstaller({ wanted: () => wanted }).listing().chosen;
+
+    it('PLUGINS-95: one not tried yet, or one on its way beside a failed one, is coming', () => {
+        expect(chosenOf({ demo: entry(null) })).toBe('coming');
+        expect(chosenOf({ demo: entry(null), other: entry('HTTP 500') })).toBe('coming');
+    });
+
+    it('PLUGINS-95: every one failed is failed; none wanted, and a PC with no installer, are null', () => {
+        expect(chosenOf({ demo: entry('HTTP 500'), other: entry('HTTP 404') })).toBe('failed');
+        expect(chosenOf({})).toBeNull();
+        expect(control({}).listing().chosen).toBeNull();
+    });
+
+    it('PLUGINS-95: the answer holds no id and no failure words of a wanted plugin', () => {
+        const wanted = {
+            'secret-id': entry('GET https://example.test/x.zip?token=SECRET123: HTTP 500'),
+        };
+        const text = JSON.stringify(withInstaller({ wanted: () => wanted }).listing());
+        expect(text).not.toContain('SECRET123');
+        expect(text).not.toContain('secret-id');
+        expect(PluginsResponseSchema.parse(JSON.parse(text)).chosen).toBe('failed');
     });
 });

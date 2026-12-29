@@ -8,7 +8,6 @@ import type { ConsoleImage, Platform } from '../platform.js';
 import {
     MAX_SFO_BYTES,
     parseParamSfo,
-    PS3_BUILD_ID,
     ps3BuildId,
     ps3TitleOf,
     type Ps3Title,
@@ -218,7 +217,6 @@ export function createPs3Platform(files: Ps3Files = {}): Platform<Ps3Image> {
             }
             return image;
         },
-        ownsBuildId: id => PS3_BUILD_ID.test(id),
     };
     return platform;
 }

@@ -1,3 +1,4 @@
+import './polyfills.js';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.js';
@@ -7,6 +8,7 @@ import './widgets/step-pictures.css';
 import './manual/manual.css';
 import './pad/pad.css';
 import './panels/settings-shell.css';
+import './panels/ai-setup.css';
 import './panels/settings-plugins.css';
 import './panels/needs-you.css';
 import { guard } from '@gameslate/sdk';

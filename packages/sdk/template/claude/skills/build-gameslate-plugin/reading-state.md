@@ -238,6 +238,7 @@ Read before you write the decoder: phases, menus, stale values, saves and what t
   `gScreenRenderFlags & 1` with `gScreenFadeProgress == 31.0f`, marks them. A TAS replay caught
   it: snapshots a few frames after each map change read `in_stage` over a black screen. Read the
   main loop for the condition under which it skips drawing, and send those frames to `loading`.
+- **One "loading" state can serve doors and saved games alike:** sample a real door, tell them apart by the state before, and keep the bag and story through a door (Silent Hill, 2026-12-29).
 - **Read the game's own lookup tables live, don't copy them.** A per-map table in `.data` (Donkey
   Kong 64's map → world `gMapHubWorldIndex`, 221 bytes) is in RAM from boot: read the one byte
   for the current map each poll instead of committing a copy (it is game data, and a copy can

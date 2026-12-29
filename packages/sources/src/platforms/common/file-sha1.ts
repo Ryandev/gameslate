@@ -20,15 +20,20 @@ export interface Sha1Transform {
 const AS_IS: Sha1Transform = { chunk: bytes => bytes, end: () => {} };
 
 /** The sha1 of `filePath`'s bytes, through `transform`, read `chunkBytes` at a time; rejects,
- * naming the file, when it can't be read or `transform` refuses it. */
+ * naming the file, when it can't be read, isn't a regular file (a pipe never ends) or `transform`
+ * refuses it. */
 export async function fileSha1(
     filePath: string,
     transform: Sha1Transform = AS_IS,
     chunkBytes = SHA1_CHUNK_BYTES,
 ): Promise<string> {
     const hash = createHash('sha1');
+    let file: fs.promises.FileHandle | null = null;
     try {
-        for await (const chunk of fs.createReadStream(filePath, { highWaterMark: chunkBytes })) {
+        const { O_RDONLY, O_NONBLOCK } = fs.constants;
+        file = await fs.promises.open(filePath, O_RDONLY | O_NONBLOCK);
+        guard((await file.stat()).isFile(), "it isn't a file");
+        for await (const chunk of file.createReadStream({ highWaterMark: chunkBytes })) {
             guard(chunk instanceof Uint8Array, 'read as text');
             hash.update(transform.chunk(chunk));
         }
@@ -38,6 +43,8 @@ export async function fileSha1(
             `${filePath} couldn't be hashed: ${e instanceof Error ? e.message : String(e)}`,
             { cause: e },
         );
+    } finally {
+        await file?.close();
     }
     return hash.digest('hex');
 }

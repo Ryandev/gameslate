@@ -240,7 +240,7 @@
   a plugin's own tests) refuses a level that repeats the one above it (neighbours, any case, spaces ignored), a floor
   whose list doesn't start with its place's and go deeper, and a floor whose own level is
   another floor's level above. _(#18)_
-- **MAP-42** With a mouse, a press that starts on a marker (a landmark or pin, which is a button laid over the map) drags the map like a press on the bare map, once the map is zoomed in. A press on a marker is a click until it has moved more than 4 px (a shaky hand: the map stays, Follow stays on, the marker is pressed); past that it is a drag, the pan counts from where the press began, the stage shows the grabbing hand, the marker lets go of the keyboard focus, and the click that ends the drag does not press the marker. A drag on the bare map ends in its click as before (it closes an open card). Found on the demo page, where the map is covered in markers and a mouse drag mostly began on one and did nothing (#24). At the full-map zoom there is nothing to pan, and a drag still does nothing there. This does not change touch (not covered by a row here).
+- **MAP-42** With a mouse, a press that starts on a marker (a landmark or pin, which is a button laid over the map) drags the map like a press on the bare map, at any zoom (MAP-583). A press, on a marker or the bare map, is a click until it has moved more than 4 px (a shaky hand: the map stays, Follow stays on, the marker is pressed); past that it is a drag, the pan counts from where the press began, the stage shows the grabbing hand, the marker lets go of the keyboard focus, and the click that ends the drag does not press the marker. A drag on the bare map ends in its click as before (it closes an open card). Found on the demo page, where the map is covered in markers and a mouse drag mostly began on one and did nothing (#24). Touch is MAP-584. _(Until 2026-12-29 a drag did nothing at the opening zoom.)_
 - **MAP-43** The map has no + and − zoom buttons (the maintainer, 2026-12-20: "on phone we have
   pinch, and on desktop I assume scroll … so maybe we can drop this button (+/-)"). It zooms:
   on a touch screen by pinching, or by double-tapping (one finger, for anyone who can't pinch:
@@ -1009,6 +1009,19 @@ one opened) are its state, not a spoiler: a mark is drawn when its flag is on, a
 - **MAP-378** The line is the whole of MAP-377's change: it names nothing on the floor, and the
   player's arrow on a floor they are not on is not touched by it (left to the maintainer's call,
   #568 item 10). _(#568 item 10)_
+- **MAP-582** A place **every floor of which is held back** says "No map of this place yet." in the
+  middle of the Map, and nothing more: no hint where the map is found, which would be a spoiler. Tilt,
+  Render and Follow are not drawn there (they have nothing to act on), and the line of MAP-377 is not
+  said under it. A floor is held back when it names cells (`exploredWhen`, `secretWhen` and
+  `drawnWhen` together: Silent Hill's sheets are one `secretWhen` cell each, with no `exploredWhen`)
+  and **every named cell is held back by a condition that is read and unmet** (a cell that is
+  withheld only because its condition is not read is not counted: unknown is not "kept back"), and
+  the shown floor's drawing is read and holds no cell the floor leaves unnamed (another floor's
+  drawing is not read: its named cells alone say it). MAP-377's own line keeps its rule (`exploredWhen`
+  alone). **A map still loading, a state not read, a condition that can't be read (unknown), a
+  floor naming no cells and Everything are not held back:** the Map is as it was, with no words. Where the player stands is
+  no matter. A place whose maps were not built keeps its own words (MAP-45, MAP-578). _(the lead,
+  #1070, 2026-12-29; item 2 of #1070, "the game has no map of this place", is not built)_
 - **MAP-371** Which cells are held back changes no route: the route line, its banner and its own
   floor tags (MAP-13) are the same whether or not a link's cell is explored. _(#604, #608)_
 - **MAP-315** Tapping such a tag shows the floor it names and follows the player's floor again once
@@ -1017,9 +1030,9 @@ one opened) are its state, not a spoiler: a mark is drawn when its flag is on, a
   same spot) and moves only once the fade is over and only when the way's far end is off the
   screen (or within 24 px of its edge): then it is centred on it, at the zoom it had. While
   following the player nothing moves. Otherwise (floors that don't fade, tilted or turned) the
-  camera is centred on where the way comes out as near the middle as the map's edges allow (the
-  camera never pans past the map but for the top bar's room, MAP-542, so that point is always in view, though at an edge not exactly
-  centred), at least as zoomed in as a tap on the route banner. MAP-13's tags do the same, centred
+  camera is centred on where the way comes out as near the middle as the drag's limits allow (the
+  camera goes no further past the map's edge than a drag does, MAP-583, so that point is always in
+  view, though at an edge not exactly centred), at least as zoomed in as a tap on the route banner. MAP-13's tags do the same, centred
   on where the route arrives, or for "From <floor>" on the way's own place. _(#596; MAP-13 showed the floor but didn't centre)_
 - **MAP-316** Map Options' "Map view" group has a switch, "Ways to other floors", on until turned
   off and saved on the device like the others, offered only where the place has more than one
@@ -1095,12 +1108,37 @@ one opened) are its state, not a spoiler: a mark is drawn when its flag is on, a
   them. The squares are found anew on every render, so a mark with nothing near it tries one
   place. _(#651: 12 of 21 marks on Fire Temple's phone map were under 24 px, two of them 8 px)_
 - **MAP-542** No floor sign is out of reach under the floor buttons. Only the buttons take a tap in
-  the top bar's left column, so a sign the map shows beside them is tapped where it is. Zoomed in to
-  1.2 times or more, the map can be pulled down until its top edge is 12 px clear of the whole top
-  bar, whatever rows that holds. Nearer the opening zoom that room shrinks evenly to nothing, so
-  zooming out never makes the map jump; its other edges stay at the screen's, and at the opening
-  zoom the whole map sits where it did. _(#651: on Forest Temple, one zoom step in on an iPad, 7
+  the top bar's left column, so a sign the map shows beside them is tapped where it is. At any zoom
+  the map can be pulled down until its top edge is at least 12 px clear of the whole top bar,
+  whatever rows that holds, and up until its foot is as clear of the whole bottom bar. How far
+  past that it goes, and that zooming never makes it jump, is MAP-583, which on 2026-12-29 replaced
+  this row's rule that the room under the bar shrank to nothing at the opening zoom.
+  _(#651: on Forest Temple, one zoom step in on an iPad, 7
   signs took no tap: the column's empty part lay over them)_
+- **MAP-583** Every game's Map opens whole, clear of the buttons and free to drag. At the opening
+  zoom the map is as large as fits between the top bar's buttons and place name and the bottom
+  buttons, 12 px from each and from the screen's sides, in the middle of that room. Each bar takes
+  at most a quarter of the Map's height from it, so on a small screen the map keeps its size and
+  what is under a taller bar is dragged clear. Where the buttons stand in the corners of a short
+  screen (a phone on its side), the map takes the height between them instead when that makes it
+  larger: up to 12 px from the top and foot, in the middle, and at least 12 px sideways of every
+  button and the place name. Never smaller than between the bars. Rows that come and go in a bar (a route's banner, the level bar,
+  "not explored"), Reset view and North never change the map's size: those two come at
+  the left end of their row, so they push no other button toward the map. A drag, by mouse or finger, moves the map at every
+  zoom, until an edge is 15% of the Map's width or height past that room (or clear of a taller bar,
+  MAP-542); the pointer is the open hand. Zooming about a spot keeps the spot in place, and zooming
+  all the way out, by any gesture, ends Follow and brings the map back to the middle evenly, without
+  a jump; so do Reset view, offered whenever the map is off its middle, and a new place. At the
+  opening zoom a change of floor leaves the map whole where it is. A bar that changes height, or the screen turned, keeps what was in the middle there.
+  _(The maintainer, 2026-12-29: "the map when loaded you cannot move it around, it doesnt hint at
+  it being at size ... my suggestion is have some deadzone around the edges. Even on E1M1 the outer
+  edges are being clipped by our controls here"; approved from a picture the same day. It replaces
+  the parked "fills the screen on load" of 2026-12-08. The height between the corners was added in
+  review: on a phone on its side Doom had opened 36% smaller.)_
+- **MAP-584** One finger that starts on a marker and moves more than 8 px drags the map as on the
+  bare map, and the marker is not pressed; one that moves less is the marker's own tap or long
+  press (MAP-518). On the bare map such a finger is a tap or a long press, and the map stays.
+  _(Found building MAP-583: the map is covered in markers, as MAP-42 found for the mouse.)_
 - **MAP-543** The far end of the way just taken lights (MAP-451) as a round mark too: its edge and a
   ring round it are the theme's accent and its fill the tint. _(#651: a mark's dot is not drawn, so
   on a phone most far ends never lit)_
@@ -1519,7 +1557,8 @@ Nothing is read from a game or a plugin.
 - **MAP-334** Changing between two overlapping floors married up keeps the place at the centre of
   the stage and the size of a stretch of the world: the camera moves to the new drawing's spot for it
   and zooms by the ratio of the drawings' scales, and the old drawing is laid on the new one's frame
-  for the fade. While following the player the follow decides the view, and nothing moves.
+  for the fade. While following the player the follow decides the view, and nothing moves; nor does
+  the whole map at the opening zoom (MAP-583).
 - **MAP-335** The old floor fades out over the new one for 200 ms, drawn in Render, Outline and
   Hybrid; #596's tags and every pin are not in either layer, so they show at full strength
   throughout. A floor tapped again mid-fade holds the one just left, and none is held once the fade
@@ -1529,7 +1568,8 @@ Nothing is read from a game or a plugin.
   So does a change to a floor of another place (the Map of another place, a viewed area): the old
   place is never faded over the new one, and the floors of two places are not compared at all.
 - **MAP-337** Once the fade is over, a kept place that is well outside what the new floor draws (its
-  landmarks' extent, padded by a tenth of the drawing) moves to the middle of that extent; before the
+  landmarks' extent, padded by a tenth of the drawing) moves to the middle of that extent, but not at
+  the opening zoom, where all of it is on the screen (MAP-583); before the
   fade is over the view doesn't move to it.
 - **MAP-338** With the device set to reduce motion there is no fade and no old drawing held, but the
   place and zoom are kept as in MAP-333 and MAP-334 (the off-floor check of MAP-337 runs at once).
@@ -1784,3 +1824,22 @@ map, MAP-518), never from a game's name.
   launched meanwhile waits, MAP-86); the line promises nothing automatic. Said only for a game that
   builds maps and has none, never for a game whose own build runs (MAP-45), and not once the other
   build has ended. (#1000, Majora's Mask beside Ocarina of Time's build, 29 Dec.)
+
+### A picture of another shape than the outline (Hollow Knight's own map drawings)
+
+A game's own drawing of its rooms isn't the shape of the rooms' real ground, so a picture cut to the
+outline would lose its lines, and in places it lies apart from where the player stands.
+
+- **MAP-590** Where a drawing has a `cellAreas` area for a cell its layer names a condition for
+  (`exploredWhen`, `secretWhen`, `drawnWhen`), the picture and its fog (MAP-27) are cut to that area and
+  not to the shapes the Outline draws of the cell. A cell with no area is cut as before. An area of a
+  cell the layer names no condition for cuts nothing and uncovers nothing: it is there for a list's
+  marks (MAP-29), as Castlevania: Symphony of the Night's are, whose Map doesn't change.
+- **MAP-591** A map layer may say it opens in Outline (`opensAs: 'outline'`). With a picture, it opens there
+  whatever mode was picked on other maps, and the switch still offers every mode it has. A layer that says
+  nothing opens as before (MAP-212). _(the maintainer, 2026-12-29, of Hollow Knight: the game's own drawings
+  first, except in Dirtmouth and Howling Cliffs, with Render still there to switch to)_
+- **MAP-592** The pick on maps that open in Outline is kept apart from the general one, by the bottom button
+  and Map Options alike: none until the player picks there, then it holds on every such map and
+  after a reload. Neither pick changes the other.
+- **MAP-593** `opensAs` takes `outline` alone; the registry refuses any other value.

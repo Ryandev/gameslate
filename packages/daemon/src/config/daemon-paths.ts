@@ -40,10 +40,12 @@ export function daemonPaths({ env, home, uid, dirs, here }: DaemonPathsFrom) {
         firstExisting(path.resolve(here, '../packages/web/dist'), path.join(installRoot, 'web'));
     /* plugins the player added by URL (install/installer.ts) */
     const installedRoot = env.GAMESLATE_INSTALLED_DIR ?? path.join(installRoot, 'installed');
-    /* presets built with the core, then the player's own installs (later folders win) */
+    /* the data folder's plugins (a developer's deploy, or an older install's), then the player's
+     * own installs (later folders win). The bundle holds none (PLUGINS-70): a developer running
+     * `dist/` sets GAMESLATE_PLUGINS_DIR. */
+    const keptPluginsDir = path.join(installRoot, 'plugins');
     const pluginDirs = [
-        path.resolve(here, 'plugins'),
-        path.join(installRoot, 'plugins'),
+        keptPluginsDir,
         path.join(installedRoot, PLUGINS_SUBDIR),
         ...(env.GAMESLATE_PLUGINS_DIR ? [env.GAMESLATE_PLUGINS_DIR] : []),
     ].filter((d, i, all) => all.indexOf(d) === i);
@@ -69,9 +71,14 @@ export function daemonPaths({ env, home, uid, dirs, here }: DaemonPathsFrom) {
         localAssetsDir,
         downloadsDir,
         pluginDirs,
+        /* the data folder's plugins, read-only under the unit: what an update keeps (PLUGINS-92) */
+        keptPluginsDir,
+        /* what the plugin installer is given: its own folder and the kept one beside the data's */
+        installerFolders: { root: installedRoot, keptDir: keptPluginsDir },
         installedRoot,
-        /* the installer's choice of plugins (PLUGINS-05, 61): in the data folder on Linux; where the
-         * Windows installer puts it is step 3 */
-        wantedFile: path.join(installRoot, WANTED_FILE),
+        /* the installer's choice of plugins (PLUGINS-05, 61): beside the install's top folder, which
+         * the Windows launcher names (outside app\, which an update replaces); in the data folder
+         * on Linux (PLUGINS-80) */
+        wantedFile: path.join(env.GAMESLATE_APP_DIR ?? installRoot, WANTED_FILE),
     };
 }

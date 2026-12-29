@@ -2,7 +2,7 @@
  * The ground is never blank while the Map is pinched, and the sharp picture takes over after
  * (docs/specs/map.md, MAP-564 to MAP-569), in Chromium and WebKit at iPad landscape and at 360 px.
  * A two-finger pinch is sent to the stage by synthetic touches, as ui-check-gestures.mjs does, a
- * frame at a time; after each frame the stage is photographed in the page's own memory (no file,
+ * frame at a time; after each frame the map's part of the stage is photographed in the page's own memory (no file,
  * no baseline) and its ground read: the biggest share of one flat colour, and whether the
  * stand-in is on the viewport. It fails when the stage turns flat while the picture was not, when
  * the stand-in is missing during the pinch, or when it is still there a while after it. A game
@@ -181,6 +181,11 @@ function readGround() {
     const real = vp.querySelector('.map-ground > :not(.map-standin)');
     const stand = vp.querySelector('.map-standin');
     const rect = stage.getBoundingClientRect();
+    /* the map's own part of the stage: it opens clear of the buttons, with bare stage round it
+     * (MAP-583), which is one colour whatever the ground does */
+    const map = vp.getBoundingClientRect();
+    const [left, top] = [Math.max(rect.left, map.left), Math.max(rect.top, map.top)];
+    const [right, bottom] = [Math.min(rect.right, map.right), Math.min(rect.bottom, map.bottom)];
     return {
         picture: Boolean(real && stand),
         zoom: vp.getBoundingClientRect().width / Math.max(1, rect.width),
@@ -209,7 +214,7 @@ function readGround() {
             [...vp.querySelectorAll('.map-hybrid-lines, .map-heights-canvas')].some(
                 lines => (real.parentElement.compareDocumentPosition(lines) & 2) !== 0,
             ),
-        clip: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
+        clip: { x: left, y: top, width: right - left, height: bottom - top },
     };
 }
 

@@ -1,11 +1,11 @@
-import { VERSION_PATTERN, type PluginManifest } from './manifest.js';
+import { SDK_API, VERSION_PATTERN, type PluginManifest } from './manifest.js';
 import { compareVersions } from './permissions.js';
 
 /**
  * The version of this sdk, which a core built from it speaks: what a plugin's `minSdk` is checked
  * against (SETTINGS-68). `min-sdk.test.ts` fails when it drifts from package.json.
  */
-export const SDK_VERSION = '0.53.0';
+export const SDK_VERSION = '0.55.0';
 
 /**
  * Why a core with sdk `coreSdk` can't take `manifest`, or null: it needs a newer sdk than the core
@@ -31,4 +31,17 @@ export function minSdkProblemOfRaw(raw: unknown, coreSdk: string = SDK_VERSION):
     const { minSdk } = raw;
     if (typeof minSdk !== 'string' || !VERSION_PATTERN.test(minSdk)) return null;
     return minSdkProblem({ minSdk }, coreSdk);
+}
+
+/**
+ * Why a manifest not read by the schema yet is built for another plugin contract, or null
+ * (SETTINGS-50, SETTINGS-832): a contract-4 manifest fails the schema on its first build, and a
+ * key this core doesn't know adds its own words in front, so the player reads the contract first.
+ * Only a plain integer `sdkApi` is taken; anything else is the schema's to judge.
+ */
+export function contractProblemOfRaw(raw: unknown, core: number = SDK_API): string | null {
+    if (typeof raw !== 'object' || raw === null || !('sdkApi' in raw)) return null;
+    const { sdkApi } = raw;
+    if (typeof sdkApi !== 'number' || !Number.isInteger(sdkApi) || sdkApi === core) return null;
+    return `built for plugin contract ${sdkApi}, this core speaks ${core}`;
 }

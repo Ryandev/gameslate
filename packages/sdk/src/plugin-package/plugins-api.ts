@@ -180,7 +180,7 @@ export const PluginViewSchema = z.object({
     /** built and tested with another core version */
     untested: z.boolean(),
     /** why the plugin should be updated, each shown on its card, which is marked "needs an
-     * update" (a game read by its header only, SETTINGS-50) */
+     * update" (none is sent since contract 4 was refused, SETTINGS-832) */
     updateNotices: z.array(z.string()),
     /** null: a preset, which can be hidden but not removed */
     installed: InstalledInfoSchema.nullable(),
@@ -231,6 +231,10 @@ export const PluginViewSchema = z.object({
              * one line per folder (FILES-32); absent for a game that can't build maps */
             lookedFor: z.array(FileLineSchema).optional(),
             maps: MapsBuiltSchema,
+            /** where a PC game works, made by the PC from the manifest's program builds and the core's
+             * Windows list (SETTINGS-833): absent for a game with no program build (an emulated or
+             * disc game) and from a PC that doesn't say */
+            where: z.array(z.enum(['linux', 'proton', 'windows'])).optional(),
             /** what the first-run build question needs, decided by the PC (FIRSTRUN-10 to 15):
              * absent for a game that can't build maps */
             build: BuildAskSchema.optional(),
@@ -295,6 +299,11 @@ export const PluginsResponseSchema = z.object({
     known: z.array(KnownPluginSchema),
     /** plugins found but not loaded, with the reason */
     refused: z.array(RefusedPluginSchema),
+    /** where the installer's chosen plugins stand (PLUGINS-26, 95), as one word the PC works out: some not
+     * installed yet and any of them has not failed (`coming`), all of them failed (`failed`), or none
+     * wanted (null). No id and no text of a plugin or a failure goes out. Absent from a PC that does
+     * not say: taken as null. */
+    chosen: z.enum(['coming', 'failed']).nullable().optional(),
     /** why plugins can't be added, updated or removed right now (the daemon's install record is
      * damaged), or null */
     installError: z.string().nullable(),

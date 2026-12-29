@@ -14,6 +14,7 @@
  *   - every game: a plugin's credits in its card's Credits dropdown and in About (SETTINGS-53)
  *   - Ship of Harkinian: the spoiler levels' question, each level, a Reveal (ui-check-spoilers)
  *   - the shell's part: the .local offer on the unpaired page, and the browser bar in the app (ui-check-host-switch)
+ *   - the shell's part: the page of a device that isn't paired, its help and its errors (ui-check-unpaired)
  *   - the shell's part: Settings' focus ring keeps 3:1 against what is behind it, in both engines (ui-check-ring)
  * It runs in parts beside each other (demo-parts.mjs): one per game, and one for the shell's own.
  * Screenshots land in `.harness/demo-*.png`.
@@ -50,6 +51,7 @@ import { checkChecklistMarks } from './ui-check-marks.mjs';
 import { checkEntryFacts, FACTS_REACHED } from './ui-check-facts.mjs';
 import { checkCredits } from './ui-check-credits.mjs';
 import { checkPluginFiles, pluginFilesUnreached } from './ui-check-plugin-files.mjs';
+import { checkAiSetup } from './ui-check-ai-setup.mjs';
 import { checkAiUsageBars } from './ui-check-ai-usage.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
 import { mapPinchUnreached } from './ui-check-map-pinch.mjs';
@@ -61,7 +63,10 @@ import { checkWindWaker } from './ui-check-wind-waker.mjs';
 import { showingEverything } from './demo-spoilers.mjs';
 import { checkSpoilers } from './ui-check-spoilers.mjs';
 import { checkHostSwitch } from './ui-check-host-switch.mjs';
+import { checkUnpairedPage } from './ui-check-unpaired.mjs';
 import { checkRing } from './ui-check-ring.mjs';
+import { checkPairCode } from './ui-check-pair-code.mjs';
+import { checkShareSheet } from './ui-check-share-sheet.mjs';
 import { demoRun, partsAtOnce, verdict } from './demo-parts.mjs';
 import { endDemo } from './demo-stamp.mjs';
 import { collectPageErrors } from './ui-check-csp.mjs';
@@ -432,7 +437,11 @@ async function checkShellPart(browser, demo, at) {
     const where = { ...at, tabs, expect: say };
     await checkShellScreens(demo, { ...where, browser, safari, root: ROOT });
     await checkHostSwitch({ chromium: browser.raw, webkit: safari.raw }, where);
+    await checkUnpairedPage({ chromium: browser.raw, webkit: safari.raw }, where);
     await checkRing({ chromium: browser.raw, webkit: safari.raw }, where);
+    await checkPairCode({ chromium: browser.raw, webkit: safari.raw }, where);
+    await checkShareSheet({ chromium: browser.raw, webkit: safari.raw }, where);
+    await checkAiSetup({ chromium: browser, webkit: safari }, where);
 }
 
 const parts = [

@@ -1,5 +1,6 @@
 import type { PluginControl } from './control.js';
 import { gameFolderChoices } from '../game-folders/agreed-folders.js';
+import { seenOnce } from '../game-folders/folder-checks.js';
 import { hasDiscToFind } from '../game-folders/disc-search.js';
 import type { PermissionHost } from '../attach/permission-writes.js';
 import { isWindowsProgram } from '../attach/consent-decision.js';
@@ -51,7 +52,7 @@ export const PERMISSION_FILES = [
 type PcOnce = () => PcGameFolders;
 function pcOnce(control: PluginControl): PcOnce {
     let pc: PcGameFolders | null = null;
-    return () => (pc ??= control.opts.gameFolders());
+    return () => (pc ??= seenOnce(control.opts.gameFolders()));
 }
 
 /* the folders the cog offers this game's maps to be built from, as the page names them */

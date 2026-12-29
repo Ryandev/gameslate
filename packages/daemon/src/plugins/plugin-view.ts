@@ -1,22 +1,20 @@
-import type {
-    FileLine,
-    BuildAsk,
-    InstalledInfo,
-    MapsBuilt,
-    PluginManifest,
-    PluginView,
-} from '@gameslate/sdk';
+import type { FileLine, BuildAsk, InstalledInfo, PluginManifest, PluginView } from '@gameslate/sdk';
 import { WINDOWS_PROGRAMS, type WindowsProgram } from '../attach/windows-programs.js';
-import { declaredFiles, fileLines, pluginPermissions } from '@gameslate/sdk';
-import { PERMISSION_CONTEXT, updateNotices } from '../config/build-pins.js';
-import { folderResolver, type PcGameFolders } from '../game-folders/game-folders.js';
+import {
+    declaredFiles,
+    fileLines,
+    pluginPermissions,
+    worksWhere as sdkWorksWhere,
+} from '@gameslate/sdk';
+import { PERMISSION_CONTEXT } from '../config/build-pins.js';
+import { folderResolver } from '../game-folders/game-folders.js';
 import { agreedLines } from '../game-folders/agreed-folders.js';
-import { lookEveryTime, type FolderChecksAt } from '../game-folders/folder-checks.js';
+import type { FolderChecksAt } from '../game-folders/folder-checks.js';
 import { gameBuildOf } from './game-build.js';
 import type { PluginControl } from './control.js';
 import type { FileGrants } from './file-grants.js';
 import type { PluginInstaller } from '../install/installer.js';
-import { hasNotices } from './notices.js';
+import type { ListingLook } from './listing-look.js';
 import { untestedToSay } from './tested-with.js';
 import type { LoadedPlugins } from './loader.js';
 import { folderIsBlocked, mapsHeldFor, type BlocksNow } from '../attach/reading-blocks.js';
@@ -27,13 +25,11 @@ export interface PluginViewContext {
     blocks: BlocksNow;
     coreVersion: string;
     install?: { installer: PluginInstaller };
-    log: (line: string) => void;
     fileGrants: FileGrants;
-    mapsBuilt: (gameId: string) => MapsBuilt;
     /** asked for the PC's answer to the first-run build question (FIRSTRUN-10 to 15) */
     control: PluginControl;
-    /** the folder checks of this request, kept a short while (SETTINGS-642); absent: looked at now */
-    checks?: FolderChecksAt;
+    /** what the disk said, kept a short while (SETTINGS-642): nothing here asks it again */
+    look: ListingLook;
 }
 
 type ManifestGame = LoadedPlugins['plugins'][number]['manifest']['games'][number];
@@ -67,16 +63,30 @@ function withoutAddress(info: InstalledInfo | null, paired: boolean): InstalledI
 }
 
 /** Whether a Windows PC can read any of the plugin's games (FIRSTRUN-32): one read inside an
- * emulator (an image build, or a contract-4 build that says no kind and is read by name), or a
+ * emulator (an image build), or a
  * program the core's own list names for it. A native program the list doesn't name isn't read. */
 export function readsOnWindows(
     manifest: PluginManifest,
     programs: readonly WindowsProgram[] = WINDOWS_PROGRAMS,
 ): boolean {
-    const emulated = manifest.games.some(g =>
-        (g.builds ?? []).some(b => b.kind === 'image' || b.kind === undefined),
-    );
+    const emulated = manifest.games.some(g => (g.builds ?? []).some(b => b.kind === 'image'));
     return emulated || programs.some(p => p.pluginId === manifest.id);
+}
+
+const withWhere = (where: ReturnType<typeof worksWhere>) => (where === undefined ? {} : { where });
+
+/** Where a PC game works (SETTINGS-833): the sdk's rule, with the core's Windows list asked for the
+ * builds it names for this plugin and game. */
+export function worksWhere(
+    pluginId: string,
+    game: PluginManifest['games'][number],
+    programs: readonly WindowsProgram[] = WINDOWS_PROGRAMS,
+) {
+    return sdkWorksWhere(game.builds ?? [], buildId =>
+        programs.some(
+            p => p.pluginId === pluginId && p.gameId === game.id && p.buildId === buildId,
+        ),
+    );
 }
 
 /* each folder the cog offers a game of the plugin that builds maps, with the game it is for */
@@ -99,11 +109,10 @@ function offeredFoldersOf(
 export function pluginViewOf(
     ctx: PluginViewContext,
     { manifest, dir }: LoadedPlugins['plugins'][number],
-    pc: PcGameFolders,
     paired: boolean,
 ): PluginView {
-    const { loaded, blocks } = ctx;
-    const checks = ctx.checks ?? lookEveryTime(pc);
+    const { loaded, blocks, look } = ctx;
+    const { pc, checks } = look;
     const gameBlocked = (id: string) => blocks.kind === 'problem' || blocks.games.has(id);
     const folderBlocked = (f: string) =>
         blocks.kind === 'problem' || folderIsBlocked(blocks.folders, f, folderResolver(pc));
@@ -129,9 +138,9 @@ export function pluginViewOf(
         name: manifest.name,
         version: manifest.version,
         untested: untestedToSay(manifest.testedWith, ctx.coreVersion),
-        updateNotices: updateNotices(manifest),
+        updateNotices: [],
         installed: withoutAddress(ctx.install?.installer.info(manifest.id, dir) ?? null, paired),
-        notices: hasNotices(manifest.id, dir, ctx.log),
+        notices: look.hasNotices(manifest.id),
         author: manifest.author ?? null,
         credits: manifest.credits ?? [],
         mayRead: pluginPermissions(manifest, PERMISSION_CONTEXT).map(p => p.label),
@@ -164,14 +173,15 @@ export function pluginViewOf(
                 })),
                 blocked: gameBlocked(g.id),
                 ...(loaded.assets.has(g.id) ? { lookedFor: lookedForLines(g) } : {}),
-                maps: ctx.mapsBuilt(g.id),
+                maps: look.mapsBuilt(g.id),
+                ...withWhere(worksWhere(manifest.id, g)),
                 ...(loaded.assets.has(g.id)
                     ? withBuild(
                           gameBuildOf(ctx.control, g, {
                               pluginId: manifest.id,
-                              pc,
                               paired,
-                              checks,
+                              look,
+                              blocks,
                           }),
                       )
                     : {}),

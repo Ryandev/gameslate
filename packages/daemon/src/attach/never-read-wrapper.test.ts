@@ -5,7 +5,7 @@ import createDebug from 'debug';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Sources from '@gameslate/sources';
 import type { PinnedSource } from '../config/build-pins.js';
-import { ImageHashes } from '../pack/image-hashes.js';
+import { IMAGE_SHA1, KnownImageHashes } from '../testing/known-image-hashes.js';
 import { WrappedGame, WrapperProblems } from './launch-wrapper.js';
 
 /*
@@ -85,7 +85,7 @@ function scan(hints: string[], extra: PinnedSource[] = [], ticks = 1, gameBuild 
     const reading = {
         plugins: [source(hints), ...extra],
         providers: new Map(),
-        hashes: new ImageHashes({ file: null, log: () => {} }),
+        hashes: new KnownImageHashes(),
         problems: new WrapperProblems(),
         gate: { refused: () => false, titleOf: (id: string) => id },
     };
@@ -138,7 +138,7 @@ describe('a refused process whose arguments name a console game', () => {
         ...source([]),
         gameId: 'n64game',
         supportedBuildIds: new Map([['NTST.2', { region: 'x' }]]),
-        pins: new Map([['NTST.2', { kind: 'unsaid' }]]),
+        pins: new Map([['NTST.2', { kind: 'image', sha1s: [IMAGE_SHA1] }]]),
     };
 
     beforeEach(() => {

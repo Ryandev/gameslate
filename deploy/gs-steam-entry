@@ -21,6 +21,10 @@ SHORTCUT_FILE="$SHORTCUTS/chimera.gameslate-app.yaml"
 OLD_FILE="$SHORTCUTS/chimera.gameslate.yaml"
 OLD_NAME="Reset GameSlate pairing"
 OLD_CMD="$HOME/.local/bin/gs-reset-pairing"
+# the entry's pictures (tools/make-steam-art.mjs), in the web app's folder, which every install has
+ART="$DATA/web/steam"
+# what was copied of them into Steam's folder, so the player's own pictures there are never touched
+PICTURES="$DATA/steam-pictures.json"
 # the page's browser profile: the app's settings on this screen last from one start to the next
 PROFILE="$DATA/steam-browser"
 NO_BROWSER="This PC has no browser $NAME can use, so it can't be opened from Steam here."
@@ -109,34 +113,70 @@ open_app() {
 
 # a ChimeraOS shortcut file with one entry (chimera_app/shortcuts.py: a shortcut's id is its cmd and
 # name, and `deleted: true` drops it from Steam), moved into place whole
-chimera_file() { # <file> <name> <command> [deleted]
+# it names only the icon: for the others ChimeraOS deletes the player's own picture and links ours
+chimera_file() { # <file> <name> <command> <deleted | shown>
   {
     echo "- name: $2"
     echo "  cmd: '\"$3\"'"
     echo "  dir: '$HOME'"
     echo "  hidden: false"
-    if [ "${4:-}" = deleted ]; then echo "  deleted: true"; fi
+    if [ "$4" = deleted ]; then echo "  deleted: true"; else echo "  icon: '$ART/icon.png'"; fi
   } > "$1.new"
   mv -f "$1.new" "$1"
 }
 
-chimera_shortcut() { # kept | deleted
+chimera_shortcut() { # shown | deleted
   # its values are single-quoted, so a path holding a quote or a line break is refused
   case "$HOME$SELF" in *"'"* | *'"'* | *$'\n'*) echo "can't write a shortcut for a home folder with a quote or a line break in it" >&2; exit 1 ;; esac
   mkdir -p "$SHORTCUTS"
   chimera_file "$SHORTCUT_FILE" "$NAME" "$SELF" "$1"
   if [ -e "$OLD_FILE" ]; then chimera_file "$OLD_FILE" "$OLD_NAME" "$OLD_CMD" deleted; fi
-  if [ "$1" = kept ]; then echo "\"$NAME\" shows in Steam after its next start."
-  else echo "\"$NAME\" goes from Steam at its next start."; fi
+  if [ "$1" = shown ]; then
+    pictures picture-chimera
+    echo "\"$NAME\" shows in Steam after its next start."
+  else
+    pictures unpicture
+    echo "\"$NAME\" goes from Steam at its next start."
+  fi
 }
 
-steam_shortcuts() { "$NODE" "$(dirname "$SELF")/gs-steam-entry.mjs" "$1" "$SELF" "$NAME"; }
+steam_shortcuts() { "$NODE" "$(dirname "$SELF")/gs-steam-entry.mjs" "$1" "$SELF" "$NAME" "$ART" "$PICTURES"; }
+# an extra: whatever goes wrong with them is said, and stops neither an add nor an uninstall
+pictures() {
+  steam_shortcuts "$1" 2>&1 && return 0
+  local taken=0
+  # an uninstall must not leave ours behind for want of Node (STEAMENTRY-26)
+  if [ "$1" = unpicture ]; then taken=$(unpicture_by_bytes); fi
+  if [ "$taken" -gt 0 ]; then
+    echo "$NAME's pictures in Steam were left as they are, but for $taken that are byte for byte its own, taken out."
+  else
+    echo "$NAME's pictures in Steam were left as they are."
+  fi
+}
+
+# With no Node: from every account's grid folder, the files named as the entry's pictures are (a
+# number, then nothing, p, _hero or _logo, .png) whose bytes equal a picture of ours in $ART, and no
+# other (a link, a differing file or another name is the player's). Prints how many it took out.
+unpicture_by_bytes() {
+  local folder f base ours taken=0
+  for folder in .local/share/Steam .steam/steam .steam/root .steam/debian-installation; do
+    for f in "$HOME/$folder"/userdata/*/config/grid/*.png; do
+      [ -f "$f" ] && [ ! -L "$f" ] || continue
+      base=${f##*/}
+      [[ $base =~ ^[0-9]+(p|_hero|_logo)?\.png$ ]] || continue
+      for ours in banner poster background logo; do
+        if cmp -s "$f" "$ART/$ours.png"; then rm -f "$f" && taken=$((taken + 1)); break; fi
+      done
+    done
+  done
+  echo "$taken"
+}
 
 have_browser() { [ -n "$(find_minibrowser)$(find_epiphany)" ]; }
 
 add() {
   if ! have_browser; then echo "$NO_BROWSER"; return 0; fi
-  if is_chimeraos; then chimera_shortcut kept; else steam_shortcuts add; fi
+  if is_chimeraos; then chimera_shortcut shown; else steam_shortcuts add; fi
   if [ -z "$(find_minibrowser)" ]; then echo "It opens in GNOME Web, which keeps its bar at the top."; fi
 }
 
@@ -145,8 +185,16 @@ add() {
 offer() {
   local tty="${GS_STEAM_TTY:-/dev/tty}" answer='' ready=0 said=''
   # 3: there is no Steam here to add it to, or it is there already; anything else but 0 says why not
-  if ! is_chimeraos; then said=$(steam_shortcuts check 2>&1) || ready=$?
-  elif [ -e "$SHORTCUT_FILE" ] && ! grep -q '^  deleted: true$' "$SHORTCUT_FILE"; then ready=3; fi
+  # an entry that is there already gets this version's pictures: every update comes through here
+  if ! is_chimeraos; then
+    pictures picture
+    said=$(steam_shortcuts check 2>&1) || ready=$?
+  # ChimeraOS empties the file of an entry that was removed: no `cmd`, no entry
+  elif grep -qs 'cmd: ' "$SHORTCUT_FILE" && ! grep -q '^  deleted: true$' "$SHORTCUT_FILE"; then
+    chimera_file "$SHORTCUT_FILE" "$NAME" "$SELF" shown
+    pictures picture-chimera
+    ready=3
+  fi
   if [ "$ready" = 3 ]; then return 0; fi
   if ! have_browser; then echo "$NO_BROWSER"; return 0; fi
   if [ "$ready" != 0 ]; then echo "$said"; return 0; fi

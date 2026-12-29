@@ -239,6 +239,20 @@
   system, where it names a program for the system found too (the plugin or the game is out of
   date, which is not a wrong version: both Zelda plugins list both), where the system found isn't known (a disc, a launch wrapper's report without it), or
   where the listing has none. _(#1050 item 3, the maintainer, 2026-12-29)_
+- **SHELL-73** A Windows game a plugin reads, started from Steam under Proton without GameSlate's
+  launch option, is named: "Launch <title> through GameSlate to read it: ...", or the blocked
+  game's "Not read" sentence, where it used to be said that no game was running. Under the installed
+  service the system refuses such a process's program and mappings (SETTINGS-530), so it is found by
+  the Windows path Wine writes at the start of its command line: `Z:\` is the whole disk and `S:\`
+  the Steam library the game is in, or its `steamapps` (Proton's own drives; a path on any other
+  drive, `C:` included, names nothing). **The path alone names nothing:** the file there has to be a
+  build the plugin pins, with the Unity game code it pins (MONO-01), as a readable process's has to,
+  and an emulator, Wine's own programs and the never-read list (SETTINGS-104) are judged first, so a
+  plugin's word for a file name never makes a notice. It is a notice only: the process is never
+  opened (SETTINGS-531) and nothing of its command line is shown (SETTINGS-533). A game in a version
+  no plugin pins still says nothing there. A FIFO named like a game holds nothing up. Held by:
+  `packages/daemon/src/attach/windows-command-line.test.ts`. _(the maintainer's report of Hollow
+  Knight, 2026-12-29)_
 - _SHELL-40 (not built: nothing reads a running game's version yet) The version found is named
   ("We found <game> 9.3.3") only when the PC could read it from the game, never guessed from its
   build id._

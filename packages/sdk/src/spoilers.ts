@@ -46,6 +46,14 @@ export interface SpoilerFacts {
     namesUnseen?: boolean;
     /** the player pressed Reveal on it (SPOILERS-13) */
     revealed?: boolean;
+    /** false while no save is read (`saveReadIn`): what it can't tell is then kept back (SPOILERS-84) */
+    saveRead?: boolean;
+}
+
+/** Whether the state is a save's: the title is not, and nothing else is told apart from play
+ * (a load, a movie, the menu, a pause read what the save held) (SPOILERS-84). */
+export function saveReadIn(state: Pick<GameState, 'phase'> | null): boolean {
+    return state?.phase !== 'title';
 }
 
 /** What a level draws of one thing (SPOILERS-05, SPOILERS-06, SPOILERS-07). */
@@ -54,6 +62,8 @@ export function spoilerView(level: SpoilerLevel, f: SpoilerFacts): SpoilerView {
     const hidden: SpoilerView = level === 'found' ? 'withheld' : 'masked';
     if (f.namesUnseen === true) return hidden;
     if (f.safe !== undefined) return f.safe === 'met' ? 'shown' : hidden;
+    /* no save read: nothing says it was found, so it is no more named than one not found (SPOILERS-84) */
+    if (f.saveRead === false && f.found === 'unknown') return hidden;
     /* unknown is never "not found" (fail-loud): drawn, not tracked */
     if (f.found !== 'unmet') return 'shown';
     return level === 'left' && f.kind === 'title' ? 'shown' : hidden;
@@ -115,7 +125,8 @@ export function namesMatcher(names: Iterable<string>): (text: string) => boolean
         .sort((a, b) => b.length - a.length)
         .map(escapeRegExp);
     if (usable.length === 0) return () => false;
-    const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${usable.join('|')})(?![\\p{L}\\p{N}])`, 'iu');
+    /* the start or one character that isn't a letter or digit, in place of a lookbehind (BROWSER-10) */
+    const re = new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${usable.join('|')})(?![\\p{L}\\p{N}])`, 'iu');
     return text => re.test(foldQuotes(text));
 }
 
@@ -238,7 +249,11 @@ export function unseenNames(p: UnseenInput): string[] {
     const { catalogue: cat, state, ctx, level } = p;
     if (level === 'all') return [];
     const unseen = (key: string, facts: SpoilerFacts) =>
-        spoilerView(level, { ...facts, revealed: p.isRevealed(key) }) !== 'shown';
+        spoilerView(level, {
+            ...facts,
+            revealed: p.isRevealed(key),
+            saveRead: saveReadIn(state),
+        }) !== 'shown';
     const reach = cat.walkthrough ? walkthroughReach(cat.walkthrough, state, ctx) : null;
     const reachOf = (r: string): ConditionResult =>
         r === 'reached' ? 'met' : r === 'ahead' ? 'unmet' : 'unknown';

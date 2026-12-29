@@ -81,9 +81,6 @@ export interface Platform<I extends ConsoleImage = ConsoleImage> {
      * running (its settings may say what runs, as RPCS3's installed updates do); a file named
      * alone has none. */
     identify(args: readonly string[], pid?: number): I | null;
-    /** Whether `buildId` has the form of this platform's build ids ("CZLE.2"): how a contract-4
-     * build, which doesn't say its kind, is known to be an image (SETTINGS-50). */
-    ownsBuildId(buildId: string): boolean;
     /** where the emulator keeps the console's RAM, when it's a named shared-memory object
      * (`gameslate drive ram` dumps it through the emulator's open fd, with no ptrace) */
     readonly ramObject?: RamObject;

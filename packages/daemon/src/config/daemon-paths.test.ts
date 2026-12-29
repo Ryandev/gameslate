@@ -73,6 +73,22 @@ describe('the daemon unit sandbox', () => {
         expect(valuesOf('BindPaths')).toEqual([`${RUNTIME}/gameslate`]);
     });
 
+    it("PLUGINS-70: the plugin folders are the data folder's, the player's installs and the developer's, never the bundle's", () => {
+        expect(paths.pluginDirs).toEqual([
+            path.join(HOME, '.local/share/gameslate/plugins'),
+            path.join(HOME, '.local/share/gameslate/installed/plugins'),
+        ]);
+        const dev = daemonPaths({
+            env: { GAMESLATE_PLUGINS_DIR: '/work/dist/plugins' },
+            home: HOME,
+            uid: 1000,
+            dirs: osFor('linux').dirs,
+            here: '/opt/gameslate',
+        });
+        expect(dev.pluginDirs).toContain('/work/dist/plugins');
+        expect(dev.pluginDirs).not.toContain('/opt/gameslate/plugins');
+    });
+
     it('hides every place plugins may never read, but its own folders', () => {
         const own = [paths.configDir, path.join(HOME, '.local/share/gameslate')];
         const never = neverReadableIn(HOME)
@@ -143,5 +159,25 @@ describe('the daemon asks the OS for its folders and endpoint (OSDIR-01, OSDIR-0
             expect(p.imageHashesFile).toBe(path.join(HOME, ...cache, 'image-hashes.json'));
             expect(p.installedRoot).toBe(path.join(HOME, ...data, 'installed'));
         }
+    });
+});
+
+describe('PLUGINS-80: where the installer choice file is', () => {
+    const forWindows = (env: NodeJS.ProcessEnv) =>
+        daemonPaths({
+            env,
+            home: HOME,
+            uid: undefined,
+            dirs: osFor('win32').dirs,
+            here: '/opt/gameslate',
+        });
+
+    it("PLUGINS-80: beside the install's top folder when the launcher names it, else in the data folder", () => {
+        expect(forWindows({ GAMESLATE_APP_DIR: '/home/user/GameSlate' }).wantedFile).toBe(
+            path.join('/home/user/GameSlate', 'plugins-wanted.json'),
+        );
+        expect(forWindows({}).wantedFile).toBe(
+            path.join(HOME, '.local', 'share', 'gameslate', 'plugins-wanted.json'),
+        );
     });
 });

@@ -96,6 +96,8 @@ export const InstallStateSchema = z.object({
     chosen: ChoiceSchema.nullable().default(null),
     /** each chosen id still to install */
     wanted: z.record(PluginIdSchema, WantedEntrySchema).default({}),
+    /** chosen ids the player removed: not wanted again until a new choice (PLUGINS-91) */
+    removed: z.array(PluginIdSchema).default([]),
 });
 export type InstallState = z.infer<typeof InstallStateSchema>;
 
@@ -105,6 +107,7 @@ export const NOTHING_INSTALLED: InstallState = {
     loading: null,
     chosen: null,
     wanted: {},
+    removed: [],
 };
 
 /** The auto-update switch a plugin added by URL starts with: that of the one it replaces, unless

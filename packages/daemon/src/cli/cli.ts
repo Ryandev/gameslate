@@ -26,6 +26,7 @@ import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folde
 import { RunningFolders } from '../game-folders/running-folders.js';
 import { BuildQuestion } from '../plugins/build-question.js';
 import { assetJobFor, PluginControl } from '../plugins/control.js';
+import { listingThread } from '../plugins/listing-thread.js';
 import { coalescedAssetsUpdated } from '../plugins/assets-announcer.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { fileGrantsForgettingFolders } from '../plugins/found-folders.js';
@@ -51,7 +52,7 @@ import { commandOf, directAttachOn } from './commands.js';
 import { ownReaderDeps, startOwnReaders } from '../attach/own-readers.js';
 import { pickOs } from './pick-os.js';
 import { extraAllowedHosts } from '../network/host-allowlist.js';
-import type { DaemonPaths } from '../config/daemon-paths.js';
+import type { DaemonPaths as Paths } from '../config/daemon-paths.js';
 import { devLoad, networkOf, startPaths, type DevWindows } from './dev-windows.js';
 import { announceStart } from './announce.js';
 import { currentOs, processesOf, wallClockMs, type Os } from '@gameslate/sources';
@@ -74,8 +75,6 @@ const terminalFor = (paths: Paths) => ({
 
 /* a plugin's download gives up after */
 const FETCH_TIMEOUT_MS = 60 * 1000;
-
-type Paths = DaemonPaths;
 
 /** The presets the player hid, from the install record. A damaged record hides none here; the
  * daemon's cog reports it (PluginInstaller.damaged). */
@@ -120,6 +119,7 @@ function newDirectAttach(
         blocksProblem: () => control().gate().problem(),
         log: line => console.log(line),
         hashes,
+        steamLibraries: () => gameFolderRoots(os.homedir(), () => {}).steamLibraries,
     });
 }
 
@@ -213,36 +213,31 @@ function pluginControl(
         'onLiveSources' | 'onAssetsUpdated' | 'currentLocation' | 'install' | 'reading'
     >,
 ): PluginControl {
-    const running = new RunningFolders(
-        paths.configDir,
-        line => console.error(line),
-        pid => {
-            const processes = processesOf(currentOs());
-            return {
-                exePath: () => processes.exePath(pid),
-                environment: () => processes.environment(pid),
-            };
-        },
-    );
+    const log = (line: string) => console.error(line);
+    const entryFile = fileURLToPath(import.meta.url);
+    const running = new RunningFolders(paths.configDir, log, pid => {
+        const processes = processesOf(currentOs());
+        return {
+            exePath: () => processes.exePath(pid),
+            environment: () => processes.environment(pid),
+        };
+    });
     return new PluginControl({
         loaded: plugins,
-        buildQuestion: new BuildQuestion(paths.configDir, line => console.error(line)),
-        blocks: new ReadingBlocks(paths.configDir, line => console.error(line)),
-        fileGrants: new FileGrants(paths.configDir, line => console.error(line)),
+        buildQuestion: new BuildQuestion(paths.configDir, log),
+        blocks: new ReadingBlocks(paths.configDir, log),
+        fileGrants: new FileGrants(paths.configDir, log),
         coreVersion: CORE_VERSION,
-        entryFile: fileURLToPath(import.meta.url),
+        entryFile,
         consent,
         /* with no desk the control reads the answers file itself (SETTINGS-290, 296) */
-        consents:
-            consent === undefined
-                ? new ReadingConsents(paths.configDir, line => console.error(line))
-                : undefined,
+        consents: consent === undefined ? new ReadingConsents(paths.configDir, log) : undefined,
         localAssetsDir: paths.localAssetsDir,
         downloads: downloadCache(paths),
-        log: line => console.error(line),
-        gameFolders: () =>
-            gameFolderRoots(os.homedir(), line => console.error(line), undefined, running),
+        log,
+        gameFolders: () => gameFolderRoots(os.homedir(), log, undefined, running),
         runningFolders: running,
+        listingDisk: listingThread({ entryFile, home: os.homedir(), running, log }),
         refreshFolders: () => refreshKnownFolders(),
         ...hooks,
     });
@@ -259,7 +254,7 @@ async function pluginInstaller(
     const quickJs = await loadQuickJs();
     const log = (line: string) => console.error(line);
     const installer: PluginInstaller = new PluginInstaller({
-        root: paths.installedRoot,
+        ...paths.installerFolders,
         fetch: publicFetch(),
         now: wallClockMs,
         inspect: (dir, manifest) =>

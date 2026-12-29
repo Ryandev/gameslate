@@ -2,11 +2,7 @@
  * runs it). `expect(game, ok, message)` records a failure. */
 
 import { openSettingsPage } from './ui-check-nav.mjs';
-import { oneAtATime } from './demo-parts.mjs';
-
-/* the demo's parts share one WebKit, whose pages share one clipboard: from a copy to its paste, no
- * other part may copy (DEMO-72) */
-const withClipboard = oneAtATime();
+import { withClipboard } from './demo-parts.mjs';
 
 const MIN_TOUCH_PX = 44;
 const MIN_TEXT_PX = 120;

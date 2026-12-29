@@ -58,6 +58,12 @@ function spoilerCellView(layer: CellLayer, state: GameState | null, level: Spoil
     };
 }
 
+/** Whether the layer says anything of when this cell is drawn. */
+export const layerNamesCell = (layer: CellLayer, cell: string): boolean =>
+    [layer.exploredWhen, layer.secretWhen, layer.drawnWhen].some(
+        when => when !== undefined && Object.hasOwn(when, cell),
+    );
+
 /** Whether spoilers hold cells back now (MAP-19, MAP-170): `exploredWhen` or `secretWhen`, below Everything. */
 export function layerHoldsCellsBack(layer: CellLayer, level: SpoilerLevel) {
     return (layer.exploredWhen !== undefined || layer.secretWhen !== undefined) && level !== 'all';

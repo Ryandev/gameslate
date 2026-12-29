@@ -8,14 +8,14 @@ const manifest = (over: Record<string, unknown> = {}) =>
         id: 'p',
         name: 'P',
         version: '1.0.0',
-        sdkApi: 4,
+        sdkApi: 5,
         code: { file: 'live.js', sha256: sha },
         games: [
             {
                 id: 'a',
                 title: 'Game A',
                 inputs: [{ label: 'Steam', folders: ['~/Games/A'] }],
-                builds: [{ id: 'abc', name: 'a.elf' }],
+                builds: [{ id: 'abc', name: 'a.elf', kind: 'program' }],
             },
         ],
         ...over,
@@ -23,14 +23,16 @@ const manifest = (over: Record<string, unknown> = {}) =>
 
 describe('pluginPermissions', () => {
     it('names the memory of each game', () => {
-        expect(pluginPermissions(manifest()).map(p => p.key)).toEqual(['memory:a:abc#a.elf']);
+        expect(pluginPermissions(manifest()).map(p => p.key)).toEqual([
+            'memory:a:abc#a.elf@program',
+        ]);
     });
 
     /* decided 2026-12-17 (#38): the files a plugin reads are the player's own record, one
      * line per folder and grant, not a folder-wide permission kept with an install */
     it('FILES-07: names no folder: the files it reads are listed apart', () => {
         const keys = pluginPermissions(manifest({ assets: { file: 'assets.js', sha256: sha } }));
-        expect(keys.map(p => p.key)).toEqual(['memory:a:abc#a.elf']);
+        expect(keys.map(p => p.key)).toEqual(['memory:a:abc#a.elf@program']);
     });
 
     it('names each download by its host and path, once', () => {
@@ -89,21 +91,21 @@ describe('pluginPermissions', () => {
 
 /* "Closing the sandbox" item 4: the permission names what is read, and other match data asks again */
 describe('memory permissions', () => {
-    const withBuilds = (builds: Array<{ id: string; name: string }>) =>
+    const withBuilds = (builds: Array<{ id: string; name: string; kind: string }>) =>
         pluginPermissions(manifest({ games: [{ id: 'a', title: 'Game A', builds }] })).filter(p =>
             p.key.startsWith('memory:'),
         );
-    const pal = { id: '0925a5f6c1d2e3f4', name: 'pd.pal.x86_64' };
+    const pal = { id: '0925a5f6c1d2e3f4', name: 'pd.pal.x86_64', kind: 'program' };
 
     it('names each build by its executable or ROM, and says it must be launched through GameSlate', () => {
-        expect(withBuilds([pal, { id: 'CZLE.2', name: 'THE LEGEND OF ZELDA' }])).toEqual([
+        expect(withBuilds([pal, { id: 'CZLE.2', name: 'ZELDA', kind: 'program' }])).toEqual([
             {
-                key: 'memory:a:0925a5f6c1d2e3f4#pd.pal.x86_64',
+                key: 'memory:a:0925a5f6c1d2e3f4#pd.pal.x86_64@program',
                 label: 'Read the memory of pd.pal.x86_64 (Game A, build 0925a5f6…), when you launch it through GameSlate',
             },
             {
-                key: 'memory:a:CZLE.2#THE LEGEND OF ZELDA',
-                label: 'Read the memory of THE LEGEND OF ZELDA (Game A, build CZLE.2), when you launch it through GameSlate',
+                key: 'memory:a:CZLE.2#ZELDA@program',
+                label: 'Read the memory of ZELDA (Game A, build CZLE.2), when you launch it through GameSlate',
             },
         ]);
     });
@@ -112,15 +114,14 @@ describe('memory permissions', () => {
     const tails = (
         windows: boolean,
         builds: Array<{ id: string; name: string; kind?: string; sha1?: string }>,
-        sdkApi = 4,
+        sdkApi = 5,
     ) =>
         pluginPermissions(manifest({ sdkApi, games: [{ id: 'a', title: 'Game A', builds }] }), {
-            readByHeader: id => id.startsWith('CZ'),
             windows: () => windows,
         })
             .filter(p => p.key.startsWith('memory:'))
             .map(p => p.label.slice(p.label.indexOf('), ') + 3));
-    const exe = { id: 'a'.repeat(32), name: 'soh.exe' };
+    const exe = { id: 'a'.repeat(32), name: 'soh.exe', kind: 'program' };
     const image = { id: 'b'.repeat(32), name: 'game.exe', kind: 'image', sha1: 'c'.repeat(40) };
 
     it('SETTINGS-173: on a Windows PC a program named *.exe is found running: start it, and GameSlate asks', () => {
@@ -140,15 +141,12 @@ describe('memory permissions', () => {
     });
 
     it('SETTINGS-173: an emulator image, even one named *.exe, is never launched through GameSlate on Windows, and keeps the launch words elsewhere', () => {
-        const header = { id: 'CZLE.2', name: 'THE LEGEND OF ZELDA' };
         const sh = { id: 'e'.repeat(32), name: 'soh.exe.sh', kind: 'program' };
-        expect(tails(true, [image, sh], 5)).toEqual([
+        expect(tails(true, [image, sh])).toEqual([
             'when it runs in an emulator',
             'when you launch it through GameSlate',
         ]);
-        expect(tails(true, [header])).toEqual(['when it runs in an emulator']);
-        expect(tails(false, [image], 5)).toEqual(['when you launch it through GameSlate']);
-        expect(tails(false, [header])).toEqual(['when you launch it through GameSlate']);
+        expect(tails(false, [image])).toEqual(['when you launch it through GameSlate']);
     });
 
     it('SETTINGS-47: asks to read no memory of a game that lists no builds, which no code may read', () => {
@@ -280,46 +278,27 @@ describe('memory permissions', () => {
     });
 
     /* review (security, 2026-12-13): the pin is what the player agreed to, so an update that
-     * pins another image, changes a build's kind, or drops back to contract 4 asks again */
+     * pins another image or changes a build's kind asks again */
     it.each([
-        ['another sha1', { kind: 'image', sha1: 'f'.repeat(40) }, 5],
-        ['a program', { kind: 'program' }, 5],
-        ['a contract-4 build, read by its header', {}, 4],
-    ])('SETTINGS-48: asks again when an image build becomes %s', (_, next, sdkApi) => {
+        ['another sha1', { kind: 'image', sha1: 'f'.repeat(40) }],
+        ['a program', { kind: 'program' }],
+    ])('SETTINGS-48: asks again when an image build becomes %s', (_, next) => {
         const zelda = { id: 'CZLE.2', name: 'ZELDA' };
-        const perms = (build: object, api: number) =>
+        const perms = (build: object) =>
             pluginPermissions(
-                manifest({
-                    sdkApi: api,
-                    games: [{ id: 'a', title: 'A', builds: [{ ...zelda, ...build }] }],
-                }),
+                manifest({ games: [{ id: 'a', title: 'A', builds: [{ ...zelda, ...build }] }] }),
             );
-        const before = perms({ kind: 'image', sha1: 'e'.repeat(40) }, 5);
-        expect(addedPermissions(before, perms(next, sdkApi))).toHaveLength(1);
-        expect(addedPermissions(before, perms({ kind: 'image', sha1: 'e'.repeat(40) }, 5))).toEqual(
+        const before = perms({ kind: 'image', sha1: 'e'.repeat(40) });
+        expect(addedPermissions(before, perms(next))).toHaveLength(1);
+        expect(addedPermissions(before, perms({ kind: 'image', sha1: 'e'.repeat(40) }))).toEqual(
             [],
         );
-    });
-
-    it("SETTINGS-50: says a contract-4 build with a console's id form is read by its header only", () => {
-        const perms = pluginPermissions(
-            manifest({
-                games: [
-                    { id: 'a', title: 'Game A', builds: [pal, { id: 'CZLE.2', name: 'ZELDA' }] },
-                ],
-            }),
-            { readByHeader: id => id === 'CZLE.2' },
-        );
-        expect(perms.map(p => p.label)).toEqual([
-            'Read the memory of pd.pal.x86_64 (Game A, build 0925a5f6…), when you launch it through GameSlate',
-            'Read Game A running in an emulator by its header only (any image with header CZLE.2, ZELDA), when you launch it through GameSlate',
-        ]);
     });
 
     it.each([
         ['another build id', [{ ...pal, id: 'ffffffffffffffff' }]],
         ['another name for the same build', [{ ...pal, name: 'firefox' }]],
-        ['an extra build', [pal, { id: 'CZLE.2', name: 'ZELDA' }]],
+        ['an extra build', [pal, { id: 'CZLE.2', name: 'ZELDA', kind: 'program' }]],
     ])('asks again for %s', (_, next) => {
         expect(addedPermissions(withBuilds([pal]), withBuilds(next))).toHaveLength(1);
     });
@@ -337,13 +316,15 @@ describe('addedPermissions', () => {
         expect(addedPermissions(before, [])).toEqual([]);
     });
     it('lists what a new version adds', () => {
-        const builds = [{ id: 'abc', name: 'a.elf' }];
+        const builds = [{ id: 'abc', name: 'a.elf', kind: 'program' }];
         const games = [
             { id: 'a', title: 'Game A', builds },
             { id: 'b', title: 'Game B', builds },
         ];
         const after = pluginPermissions(manifest({ games }));
-        expect(addedPermissions(before, after).map(p => p.key)).toEqual(['memory:b:abc#a.elf']);
+        expect(addedPermissions(before, after).map(p => p.key)).toEqual([
+            'memory:b:abc#a.elf@program',
+        ]);
     });
 });
 

@@ -572,6 +572,7 @@ select {
 
 .panel-config-pop {
     position: absolute;
+    cursor: auto;
     top: calc(56px + env(safe-area-inset-top, 0px));
     right: max(14px, env(safe-area-inset-right, 14px));
     width: 236px;
@@ -712,6 +713,7 @@ select {
     user-select: none;
     -webkit-tap-highlight-color: transparent;
     touch-action: none;
+    cursor: grab;
 }
 
 .map-stage *:not(input):not(textarea) {
@@ -742,15 +744,9 @@ select {
     z-index: 9;
 }
 
-.map-stage.is-zoomed {
-    cursor: grab;
-}
-
+.map-stage:active,
 .map-stage.is-dragging,
 .map-stage.is-dragging * {
-    cursor: grabbing;
-}
-.map-stage.is-zoomed:active {
     cursor: grabbing;
 }
 
@@ -1389,6 +1385,19 @@ select {
     color: inherit;
     text-decoration: underline;
 }
+/* PLUGINS-95: the link-button runs on in the sentence (not a touch-sized row of its own) and its full
+ * stop does not wrap away from it */
+.no-game .no-game-run {
+    white-space: nowrap;
+}
+.no-game .no-game-run .text-link-btn {
+    min-height: 0;
+    padding: 0;
+    font: inherit;
+    font-weight: 600;
+    color: inherit;
+    text-decoration: underline;
+}
 
 /* SHELL-57: the next steps in the body while no game is live, plain ink on the page like the
  * unsupported-version screen below, every long word broken so nothing runs off a 360 px screen. */
@@ -1413,51 +1422,210 @@ select {
     max-width: 34rem;
 }
 
-/* PAIRING-130, 131: the unpaired page's head, and its label, field and button a row each */
-.unpaired-head {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    column-gap: 10px;
-    max-width: 34rem;
-    margin-bottom: 16px;
+/* PAIRING-135: what stands in for the app before a device is let in, in the middle of the screen.
+ * The page is outside the shell, so it takes the screen's height itself; the card's auto margins
+ * centre it and give way when it is taller, so it scrolls from its top with nothing cut off. */
+.door-page {
+    height: 100dvh;
+    padding-top: calc(20px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
 }
-.unpaired-name {
-    font-size: 17px;
-    font-weight: 700;
-}
-.unpaired-title {
-    grid-column: 1 / -1;
-    margin: 12px 0 0;
-    font-size: 22px;
-}
-.unpaired-form {
+.door-card {
+    margin: auto;
+    width: 100%;
+    max-width: 380px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    max-width: 34rem;
+    align-items: center;
+    gap: 14px;
 }
-.unpaired-form .no-game-steps-title {
+.door-card > .no-game-steps-title {
     margin: 0;
-}
-.unpaired-field {
-    min-height: 44px;
-    padding: 0 12px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--ink);
-    font-size: 17px;
-}
-.unpaired-go {
-    min-height: 44px;
-    justify-content: center;
-    font-size: 15px;
+    text-align: center;
 }
 
-/* the steps under the form get the gap the head has, not the form's edge */
-.unpaired-steps {
-    margin-top: 16px;
+/* PAIRING-130, 131, 134: the unpaired page's head, the hint over the code's boxes and its
+ * button, and the help */
+.unpaired-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+.unpaired-name {
+    font-size: 14px;
+    color: var(--muted);
+}
+.unpaired-title {
+    margin: 6px 0;
+    font-size: 24px;
+    line-height: 1.25;
+    text-align: center;
+}
+.unpaired-form {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.unpaired-form label {
+    color: var(--muted);
+    text-align: center;
+}
+.unpaired-form [role='alert'] {
+    margin: 0;
+    text-align: center;
+    color: var(--danger-text);
+}
+/* the real field lies over the boxes, so a tap on any of them is a tap on it. All it draws is
+ * see-through, never the field itself: iOS offers no Paste on a field it takes for invisible. Its
+ * text is 16 px or more, or iOS zooms the page in when it is tapped. */
+.code-entry {
+    position: relative;
+}
+.code-entry input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    caret-color: transparent;
+    font-size: 20px;
+}
+.code-entry input::selection {
+    background: transparent;
+    color: transparent;
+}
+/* a browser's own ground for a field it filled can't be set, only put off */
+.code-entry input:-webkit-autofill {
+    -webkit-text-fill-color: transparent;
+    transition: background-color 999999s;
+}
+.code-boxes {
+    display: flex;
+    gap: 18px;
+}
+.code-group {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+}
+.code-box {
+    height: 48px;
+    display: grid;
+    place-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--ink);
+    font-size: 22px;
+    font-weight: 600;
+}
+.code-entry input:focus + .code-boxes .is-marked {
+    border: 2px solid var(--accent);
+}
+/* a phone's page at 200% */
+@media (max-width: 260px) {
+    .code-boxes {
+        gap: 8px;
+    }
+    .code-group {
+        gap: 2px;
+    }
+    .code-box {
+        font-size: 16px;
+    }
+}
+/* with .tool-btn, so its accent edge beats that class's hover */
+.tool-btn.unpaired-go {
+    min-height: 48px;
+    padding: 0 22px;
+    justify-content: center;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--ink-on-accent);
+    font-size: 16px;
+    font-weight: 700;
+}
+/* dimmed until the eight digits are in: the accent sunk into the page, its word in the light ink,
+ * which reads on it where the dark one doesn't */
+.tool-btn.unpaired-go:disabled {
+    background: color-mix(in srgb, var(--accent) 40%, var(--surface));
+    border-color: transparent;
+    color: var(--ink);
+    cursor: default;
+}
+.unpaired-help {
+    /* set off from the form, beyond the card's own gap */
+    margin-top: 28px;
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+}
+.unpaired-help section + section {
+    border-top: 1px solid var(--border);
+}
+.unpaired-help h2 {
+    margin: 0;
+}
+.unpaired-question {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-sm);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+}
+.unpaired-question:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+.unpaired-question svg {
+    flex: none;
+    color: var(--accent-text);
+}
+.unpaired-question[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+}
+.unpaired-answer {
+    padding: 0 16px 12px;
+    color: var(--muted);
+}
+.unpaired-answer p {
+    margin: 0;
+}
+.unpaired-answer p + p {
+    margin-top: 8px;
+}
+.unpaired-answer ul {
+    margin: 0;
+    padding-left: 18px;
+}
+.unpaired-answer li + li {
+    margin-top: 6px;
+}
+/* moves to the next line whole, and breaks only where it is longer than a line of its own */
+.unpaired-whole {
+    display: inline-block;
+    max-width: 100%;
 }
 
 /* FIRSTRUN-01: Connect a phone or tablet, a dark plate like Settings' items on the PC's empty page,
@@ -2779,6 +2947,7 @@ select {
 /* Interactive Spot & Nudge Popover on Map — Strictly Bounded, Sticky Header/Footer, Scrollable Body */
 .spot-popover {
     position: absolute;
+    cursor: auto;
     top: calc(58px + env(safe-area-inset-top, 14px));
     left: max(14px, env(safe-area-inset-left, 14px));
     width: min(350px, calc(100vw - 28px));
@@ -3733,6 +3902,23 @@ select {
     min-width: 0;
     pointer-events: none;
 }
+/* MAP-582: the words in the middle of a Map none of whose floors shows anything yet */
+.map-no-map-yet {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    padding: 0 16px;
+}
+.map-no-map-yet .empty-note {
+    margin: 0;
+    padding: 6px 12px;
+    border-radius: 6px;
+    text-align: center;
+    background: var(--surface, rgba(0, 0, 0, 0.7));
+}
 .map-floor-unvisited {
     width: max-content;
     max-width: 100%;
@@ -4192,6 +4378,10 @@ select {
     flex-direction: column;
     gap: 12px;
 }
+/* it only holds the place in the page while a card in it goes; the next key moves on from it */
+.chat-feed:focus {
+    outline: none;
+}
 
 .chat-empty-state {
     margin: auto 0;
@@ -4576,9 +4766,15 @@ select {
 .share-sheet .modal-header {
     align-self: stretch;
 }
+/* SETTINGS-834: the code keeps a size that scans. The sheet is a flex column with a max-height, and an
+ * image in it is a flex item that shrinks to nothing when the window is short (a phone on its side), so
+ * it is not allowed to shrink (`flex: none`), is square by its own ratio, and has a floor in width; the
+ * sheet scrolls instead (`overflow-y: auto` on .settings-modal). */
 .share-qr {
-    width: min(78vw, 320px);
+    width: max(180px, min(78vw, 320px));
     height: auto;
+    aspect-ratio: 1;
+    flex: none;
     border-radius: var(--radius-sm);
 }
 .share-url {
@@ -4614,13 +4810,6 @@ select {
     overflow-wrap: anywhere;
 }
 
-.ai-test-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
 .ai-test-result {
     font-size: 12.5px;
     line-height: 1.4;
@@ -4639,11 +4828,6 @@ select {
     margin: 0;
     font-size: 12.5px;
     line-height: 1.4;
-}
-
-.ai-help-link {
-    align-self: flex-start;
-    padding: 0;
 }
 
 .ai-usage {
@@ -4796,7 +4980,8 @@ select {
     cursor: pointer;
 }
 /* a question's quiet time (SHELL-69): the tap is waited on, not ignored */
-.text-link-btn:disabled {
+.text-link-btn:disabled,
+.text-link-btn[aria-disabled='true'] {
     opacity: 0.5;
     cursor: default;
 }
@@ -7241,6 +7426,6 @@ button.guide-need {
     position: static;
     transform: none;
     width: auto;
-    max-width: 440px;
-    margin: 12px auto;
+    align-self: stretch;
+    margin: 0;
 }

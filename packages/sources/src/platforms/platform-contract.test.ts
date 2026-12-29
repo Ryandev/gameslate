@@ -447,15 +447,6 @@ describe.each(FIXTURES)('the $id platform', fixture => {
         );
     });
 
-    it("SETTINGS-50: owns its own build ids' form, and no other platform's", () => {
-        expect(platform.ownsBuildId(fixture.buildId)).toBe(true);
-        for (const other of FIXTURES.filter(o => o.id !== fixture.id))
-            expect(platform.ownsBuildId(other.buildId)).toBe(false);
-        /* programs: an ELF build id, a PE one */
-        expect(platform.ownsBuildId('0cd3fd52dd8834afa2fee593e555cb3ea893fab2')).toBe(false);
-        expect(platform.ownsBuildId('8a9aa6d976cb69489e87c4330cf86369')).toBe(false);
-    });
-
     it.each([0, 0x2c40, 0x13a000])(
         'attaches to its RAM placed %i bytes into a mapping',
         async offset => {

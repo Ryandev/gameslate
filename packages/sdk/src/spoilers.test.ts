@@ -28,6 +28,7 @@ import {
     isMissionSectionWithheld,
     namesMatcher,
     reachedAreas,
+    saveReadIn,
     spoilerKey,
     spoilerProblems,
     spoilerView,
@@ -142,6 +143,34 @@ describe('spoilerView: what a level draws of one thing', () => {
         expect(spoilerView(level, facts)).toBe(view);
     });
 
+    describe('SPOILERS-84: no save read (the title)', () => {
+        const title = (extra: Partial<SpoilerFacts>) =>
+            find({ found: 'unknown', saveRead: false, ...extra });
+        it.each<[string, SpoilerLevel, Partial<SpoilerFacts>, SpoilerView]>([
+            ['an item', 'left', {}, 'masked'],
+            ['an item at level 1', 'found', {}, 'withheld'],
+            ['a title (quest, chapter, step)', 'left', { kind: 'title' }, 'masked'],
+            ['a title at level 1', 'found', { kind: 'title' }, 'withheld'],
+            ['everything at level 3', 'all', {}, 'shown'],
+            ['one the pack revealed', 'left', { safe: 'met' }, 'shown'],
+            ['one the player revealed', 'left', { revealed: true }, 'shown'],
+            ['one found anyway', 'left', { found: 'met' }, 'shown'],
+            ['nothing to find (a door, a rule)', 'left', { found: 'none' }, 'shown'],
+        ])('%s', (_n, level, extra, view) => {
+            expect(spoilerView(level, title(extra))).toBe(view);
+        });
+        it('a save that is read keeps today: an unread thing is drawn, not tracked', () => {
+            expect(spoilerView('left', find({ found: 'unknown', saveRead: true }))).toBe('shown');
+            expect(spoilerView('left', find({ found: 'unknown' }))).toBe('shown');
+        });
+        it('only the title phase is no save read: loading, a cutscene, the menu and a pause keep their names', () => {
+            expect(saveReadIn(null)).toBe(true);
+            for (const phase of ['menu', 'loading', 'cutscene', 'in_stage', 'paused'] as const)
+                expect(saveReadIn({ ...state, phase })).toBe(true);
+            expect(saveReadIn({ ...state, phase: 'title' })).toBe(false);
+        });
+    });
+
     it('SPOILERS-02: a game with no level chosen is drawn at level 2', () => {
         expect(DEFAULT_SPOILER_LEVEL).toBe('left');
     });
@@ -152,7 +181,7 @@ describe('spoilerView: what a level draws of one thing', () => {
     });
 });
 
-describe('namesMatcher (SPOILERS-07)', () => {
+describe('namesMatcher (SPOILERS-07, BROWSER-11)', () => {
     const names = namesMatcher(['Bow', 'Fire Temple', 'Bottle (Milk)', 'Up']);
     it.each([
         ['a whole word', 'Get the Fairy Bow', true],
@@ -161,6 +190,14 @@ describe('namesMatcher (SPOILERS-07)', () => {
         ['not inside another word', 'Beat Bowser', false],
         ['not a name under three letters', 'Look up', false],
         ['nothing named', 'Talk to the guard', false],
+        ['at the very start', 'Bow and arrow', true],
+        ['at the very end', 'Get the Bow', true],
+        ['after punctuation', 'Get:Bow, now', true],
+        ['not after a letter', 'Crossbow', false],
+        ['not after a digit', 'Get 2Bow', false],
+        ['not after an accented letter', 'Get éBow', false],
+        ['not before an accented letter', 'Bowé is here', false],
+        ['a later match after a failed one', 'Bowser, then the Bow', true],
     ])('%s', (_c, text, named) => {
         expect(names(text)).toBe(named);
     });
@@ -332,6 +369,20 @@ describe('unseenNames (SPOILERS-07)', () => {
         );
         expect(names('found')).not.toContain('Village');
         expect(names('found')).not.toContain('Dungeon Map');
+    });
+    it('SPOILERS-84: at the title, what the save would say is unread is kept back, by name', () => {
+        const unread = ItemSchema.parse({ id: 'bow', label: 'Bow' });
+        const at = (phase: GameState['phase']) =>
+            unseenNames({
+                catalogue: { ...cat, items: [unread] },
+                state: { ...state, phase, inventoryUnread: ['bow'] },
+                ctx: {},
+                level: 'left',
+                isRevealed: () => false,
+                unvisitedAreas: [],
+            });
+        expect(at('title')).toContain('Bow');
+        expect(at('loading')).not.toContain('Bow');
     });
     it('keeps nothing back at level 3', () => {
         expect(names('all')).toEqual([]);

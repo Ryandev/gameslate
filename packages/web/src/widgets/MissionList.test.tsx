@@ -827,3 +827,42 @@ describe('MISSIONS-51: Clear times has a small picture beside each time', () => 
         expect(pictures(draw(undefined))).toEqual([null, null, null]);
     });
 });
+
+describe('SPOILERS-84: Missions on the title, where no save is read', () => {
+    const missions: CatalogueMission[] = ['a', 'b'].map(id => ({
+        id,
+        title: `Quest ${id}`,
+        group: 'main',
+        done: { flag: id },
+    }));
+    const on = (phase: 'title' | 'in_stage', level: SpoilerLevel) => {
+        const s = state({ phase, flags: {} });
+        const catalogue = packData({ missions }).catalogue;
+        return render(
+            underSpoilers(
+                <MissionList
+                    missions={catalogue.missions}
+                    group="main"
+                    state={s}
+                    ctx={createEvaluationContext(catalogue, s)}
+                    hideDone={false}
+                    onAsk={noop}
+                    guide={stubGuide()}
+                />,
+                scopeAt(level, { catalogue, state: s }),
+            ),
+        );
+    };
+    it('names no quest at level 2 or 1 and says none is missing', () => {
+        for (const level of ['left', 'found'] as const) {
+            const r = on('title', level);
+            expect(r.text()).not.toContain('Quest a');
+            expect(r.text()).not.toMatch(/not reached yet/);
+        }
+        expect(on('title', 'left').container.querySelectorAll('[data-unseen]')).toHaveLength(2);
+    });
+    it('names them at Everything, and in play where they are unread', () => {
+        expect(on('title', 'all').text()).toContain('Quest a');
+        expect(on('in_stage', 'left').text()).toContain('Quest a');
+    });
+});

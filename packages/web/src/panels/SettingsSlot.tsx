@@ -5,7 +5,12 @@ import { spoilerSettingsOf } from '../spoilers/SpoilerSlots.js';
 import { SettingsPage, shellSettingsProps } from './SettingsPage.js';
 
 /** Settings, over the pairing the shell holds (PAIRING-59) and the plugins it reads for it. */
-export function SettingsSlot(props: { m: AppModel; titleStrip: ReactNode; pairing: PairingApi }) {
+export function SettingsSlot(props: {
+    m: AppModel;
+    titleStrip: ReactNode;
+    pairing: PairingApi;
+    onStartChat: () => void;
+}) {
     const { m, titleStrip, pairing } = props;
     const { prefs, live, gameId, stayAwakeOn, stayAwakeHeld, toggleStayAwake, manifest, pack } = m;
     const plugins = useSettingsPlugins(pairing);
@@ -13,6 +18,7 @@ export function SettingsSlot(props: { m: AppModel; titleStrip: ReactNode; pairin
         <SettingsPage
             pairing={pairing}
             plugins={plugins}
+            onStartChat={props.onStartChat}
             titleStrip={titleStrip}
             connStatus={live.connStatus}
             isGameRunning={live.isGameRunning}
@@ -25,6 +31,7 @@ export function SettingsSlot(props: { m: AppModel; titleStrip: ReactNode; pairin
             llmSettings={prefs.llmSettings}
             onChangeLlmSettings={prefs.setLlmSettings}
             aiUsage={prefs.aiUsage}
+            onReplyUsage={prefs.addAiUsage}
             chatOptions={prefs.chatOptions}
             onChangeChatOptions={prefs.setChatOptions}
             spoilers={spoilerSettingsOf(m)}

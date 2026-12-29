@@ -65,13 +65,14 @@ window.mountRoute = (label, readout) => {
         <div className="fm-map-panel" style={{ height: 600 }}><div className="map-stage">
             <MapBottomBar bannerLabel={label} wayfinding onCenter={noop} navProblem={null} mapsBuild={null}
                 activeLayer={{}} onShowOwn={noop}
-                p={{ onClearOverlay: noop, onChangeMapOptions: noop, mapOptions: {} }}
+                p={{ onClearOverlay: noop, onChangeMapOptions: noop, mapOptions: {}, gameState: null, mapConfig: { layers: [] } }}
                 el={{ wayfindArrow: { current: null }, wayfindDist: distance }}
                 v={{
                     camera: { toggleFollow: noop, resetView: noop },
                     hudState: { follow: false, zoomPct: 190 },
                     base: { hasMeshLayer: true, modes: ['render', 'outline'], mode: 'render' },
                     isTiltedOrRotated: false, angles3d: { yawDeg: 0, pitchDeg: 90 }, setAngles3d: noop,
+                    vectorFloorplan: null,
                 }} />
         </div></div>,
     ));

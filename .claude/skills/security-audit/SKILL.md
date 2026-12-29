@@ -26,8 +26,9 @@ CSP, memory reader, deploy). For a single diff, `/review` runs the same checklis
    marked *Confidence: medium* at most.
 3. Read-only: don't fix anything during the audit. Write the report, then propose fixes.
 4. Probes that start a daemon use a temporary `HOME`, never the real config, and stop it by its
-   PID: `HOME=$(mktemp -d) GAMESLATE_PORT=0 GAMESLATE_SOCK=/tmp/gs-audit-$$.sock node
-   dist/gameslate.mjs daemon`. The socket needs a short path (a Unix socket path over 108 bytes
+   PID: `HOME=$(mktemp -d) GAMESLATE_PORT=0 GAMESLATE_SOCK=/tmp/gs-audit-$$.sock
+   GAMESLATE_PLUGINS_DIR=dist/plugins node dist/gameslate.mjs daemon`. Without its plugins folder
+   named, a daemon may start with none (#1093), and the probe then says nothing about them. The socket needs a short path (a Unix socket path over 108 bytes
    dies with `listen EINVAL`), and with port 0 the banner prints `:0`: read the real port from
    `ss -ltnp | grep <pid>`. Give `curl` `-m 30`: a loaded machine can slow a daemon down.
    A daemon slow to answer `/healthz` on a quiet machine is a finding, not load: pause it

@@ -7,6 +7,7 @@ import {
     isTurnedOrTilted,
     type MapViewOptions,
 } from './useMapView.js';
+import { withModePicked, type MapModePicks } from '../map/map-mode.js';
 import { categoryShownFor } from '../map/pinVisibility.js';
 
 /* The map panel's decisions that don't need a DOM, pinned while the panel is split up (#11). */
@@ -104,6 +105,44 @@ describe('baseLayerFor', () => {
         expect(hybrid).toMatchObject({ mode: 'hybrid', showRendered3d: true });
         const plain = baseLayerFor(opts({ mapOptions: { mapMode: 'hybrid' } as never }));
         expect(plain).toMatchObject({ modes: [], mode: 'outline', showRendered3d: false });
+    });
+});
+
+describe('MAP-591, MAP-592: a map that opens in Outline', () => {
+    const at = (opensAs: 'outline' | undefined, mapOptions: MapModePicks, picture = true) =>
+        baseLayerFor({
+            activeLayer: { id: 'f1', svg: 'maps/f1.svg', opensAs } as MapLayer,
+            gameId: 'g',
+            registryBaseUrl: 'https://reg',
+            localImageExt: 'webp',
+            localMapLayers: new Set(picture ? ['f1'] : []),
+            mapOptions,
+        } as unknown as MapViewOptions);
+
+    it('MAP-591: opens in Outline though Render was picked elsewhere, with every mode to pick', () => {
+        for (const mapMode of ['render', 'hybrid', undefined] as const)
+            expect(at('outline', { mapMode })).toMatchObject({
+                mode: 'outline',
+                modes: ['render', 'outline', 'hybrid'],
+                showRendered3d: false,
+            });
+        expect(at(undefined, { mapMode: 'hybrid' }).mode).toBe('hybrid');
+        expect(at(undefined, {}).mode).toBe('render');
+        expect(at('outline', {}, false)).toMatchObject({ mode: 'outline', modes: [] });
+    });
+
+    it('MAP-592: a pick on one kind of map holds there and leaves the other kind alone', () => {
+        const start: MapModePicks = { mapMode: 'hybrid' };
+        const there = withModePicked(start, 'render', 'outline');
+        expect([at('outline', there).mode, at(undefined, there).mode]).toEqual([
+            'render',
+            'hybrid',
+        ]);
+        const elsewhere = withModePicked(there, 'outline', undefined);
+        expect([at('outline', elsewhere).mode, at(undefined, elsewhere).mode]).toEqual([
+            'render',
+            'outline',
+        ]);
     });
 });
 

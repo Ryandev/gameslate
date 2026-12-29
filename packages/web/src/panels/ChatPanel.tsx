@@ -1,5 +1,5 @@
 import type { MapTrail } from '@gameslate/sdk';
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import type {
     AskCompanion,
     ChatOptions,
@@ -26,6 +26,8 @@ interface ChatPanelProps extends PanelChromeProps {
     turns: DisplayTurn[];
     onClearChat: () => void;
     streaming: boolean;
+    /** under a question the model was too busy to answer (SETTINGS-840); null otherwise */
+    busyCard?: ReactNode;
     /** kept by the app so a half-typed question survives switching panels */
     draft: string;
     onChangeDraft: (next: string) => void;
@@ -102,7 +104,7 @@ function ChatOptionsBlock(props: ChatPanelProps) {
                 }
             />
             <OptionToggle
-                label="Fast responses (Haiku 4.5)"
+                label="Fast responses (Haiku 5.5)"
                 checked={Boolean(options.fastMode)}
                 onToggle={() => onChangeOptions({ ...options, fastMode: !options.fastMode })}
             />
@@ -236,7 +238,8 @@ export function ChatPanel(props: ChatPanelProps) {
     const chatOff = useChatOff();
     return (
         <section className="standalone-panel chat-panel">
-            <div className="chat-feed" ref={props.chatLogRef}>
+            {/* takes the focus when the busy card in it goes (SETTINGS-838) */}
+            <div className="chat-feed" ref={props.chatLogRef} tabIndex={-1}>
                 {props.titleStrip}
                 {/* the hint style and the options sit in the column under the title (SHELL-14) */}
                 <HintStyleBar options={props.options} onChange={props.onChangeOptions} />
@@ -265,6 +268,7 @@ export function ChatPanel(props: ChatPanelProps) {
                         </div>
                     ),
                 )}
+                {props.busyCard}
             </div>
 
             <div className="chat-footer">

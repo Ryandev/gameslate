@@ -18,6 +18,7 @@ import {
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
+import { IMAGE_SHA1, KnownImageHashes } from '../testing/known-image-hashes.js';
 import type { GameCode } from './game-code.js';
 import { isUnreadableProgram } from './unreadable-programs.js';
 import type * as neverRead from './never-read.js';
@@ -54,7 +55,9 @@ vi.mock('./never-read.js', async importOriginal => ({
 }));
 
 /* hashes kept in memory only; a test that saves them names its own file */
-const memoryHashes = () => new ImageHashes({ file: null, log: () => {} });
+const realHashes = () => new ImageHashes({ file: null, log: () => {} });
+/* images all hashed to IMAGE_SHA1, which a test not about hashing pins */
+const memoryHashes = () => new KnownImageHashes();
 
 type ReadBytes = (path: string, offset: number, length: number) => Uint8Array | null;
 
@@ -84,12 +87,12 @@ const matchPsxDisc = (
         memoryHashes(),
     );
 
-/* a source for game `g` verifying `buildIds`, each listed in its manifest as `pin` (a contract-4
- * build, whose kind is unsaid, unless the test says) */
+/* a source for game `g` verifying `buildIds`, each listed in its manifest as `pin` (a program
+ * unless the test says) */
 const plugin = (
     unsupportedExecutables?: GamePlugin['unsupportedExecutables'],
     buildIds: string[] = [],
-    pin: BuildPin = { kind: 'unsaid' },
+    pin: BuildPin = { kind: 'image', sha1s: [IMAGE_SHA1] },
 ): PinnedSource => ({
     gameId: 'g',
     stateSchemaVersion: 1,
@@ -237,7 +240,7 @@ describe('matchConsole with an image pinned by its sha1', () => {
     it('SETTINGS-49: says it is checking the image while it is hashed, then reads the image it pins', async () => {
         const file = write('game.z64', rom);
         const source = pinned(z64Sha1);
-        const hashes = memoryHashes();
+        const hashes = realHashes();
         expect(matchConsole({ args: ['emu', file] }, [source], n64, hashes)).toEqual(
             checking('game.z64'),
         );
@@ -252,7 +255,7 @@ describe('matchConsole with an image pinned by its sha1', () => {
             rom.map((_, i) => rom[i ^ 1] ?? 0),
         );
         const source = pinned(z64Sha1);
-        expect((await settled(['emu', file], [source], memoryHashes()))?.plugin).toBe(source);
+        expect((await settled(['emu', file], [source], realHashes()))?.plugin).toBe(source);
     });
 
     it('SETTINGS-49: refuses a ROM with the pinned header but another sha1, saying so', async () => {
@@ -260,7 +263,7 @@ describe('matchConsole with an image pinned by its sha1', () => {
         patched[0x1030] = 0xff;
         const file = write('patched.z64', patched);
         const other = createHash('sha1').update(patched).digest('hex');
-        expect(await settled(['emu', file], [pinned(z64Sha1)], memoryHashes())).toEqual({
+        expect(await settled(['emu', file], [pinned(z64Sha1)], realHashes())).toEqual({
             platformId: 'n64',
             unsupportedReason: 'image-refused',
             unsupportedDetail: `g: patched.z64 has NTST.2's header but isn't the image its plugin reads (sha1 ${other}, the plugin pins ${z64Sha1})`,
@@ -270,7 +273,7 @@ describe('matchConsole with an image pinned by its sha1', () => {
     it("SETTINGS-49: refuses an image that can't be hashed, never reading it by its header", async () => {
         /* a header, then a ragged last word: identified, but not a whole ROM */
         const file = write('ragged.z64', new Uint8Array([...rom, 0]));
-        expect(await settled(['emu', file], [pinned(z64Sha1)], memoryHashes())).toEqual({
+        expect(await settled(['emu', file], [pinned(z64Sha1)], realHashes())).toEqual({
             platformId: 'n64',
             unsupportedReason: 'image-refused',
             unsupportedDetail: expect.stringMatching(
@@ -285,9 +288,9 @@ describe('matchConsole with an image pinned by its sha1', () => {
         const file = write('shared.z64', rom);
         const other = { ...pinned('0'.repeat(40)), gameId: 'other' };
         const mine = pinned(z64Sha1);
-        expect((await settled(['emu', file], [other, mine], memoryHashes()))?.plugin).toBe(mine);
+        expect((await settled(['emu', file], [other, mine], realHashes()))?.plugin).toBe(mine);
         const third = { ...pinned('1'.repeat(40)), gameId: 'third' };
-        expect(await settled(['emu', file], [other, third], memoryHashes())).toEqual({
+        expect(await settled(['emu', file], [other, third], realHashes())).toEqual({
             platformId: 'n64',
             unsupportedReason: 'image-refused',
             unsupportedDetail: expect.stringMatching(
@@ -308,9 +311,7 @@ describe('matchConsole with an image pinned by its sha1', () => {
                 ['1'.repeat(40), '2'.repeat(40), z64Sha1],
             ]) {
                 const source = several(...list);
-                expect((await settled(['emu', file], [source], memoryHashes()))?.plugin).toBe(
-                    source,
-                );
+                expect((await settled(['emu', file], [source], realHashes()))?.plugin).toBe(source);
             }
         });
 
@@ -320,7 +321,7 @@ describe('matchConsole with an image pinned by its sha1', () => {
             const file = write('none-listed.z64', patched);
             const other = createHash('sha1').update(patched).digest('hex');
             const list = Array.from({ length: 20 }, (_, i) => `${i}`.padStart(40, 'a'));
-            const refused = await settled(['emu', file], [several(...list)], memoryHashes());
+            const refused = await settled(['emu', file], [several(...list)], realHashes());
             expect(refused).toEqual({
                 platformId: 'n64',
                 unsupportedReason: 'image-refused',
@@ -336,7 +337,7 @@ describe('matchConsole with an image pinned by its sha1', () => {
             const file = write('one-listed.z64', patched);
             const other = createHash('sha1').update(patched).digest('hex');
             expect(
-                (await settled(['emu', file], [several('3'.repeat(40))], memoryHashes()))
+                (await settled(['emu', file], [several('3'.repeat(40))], realHashes()))
                     ?.unsupportedDetail,
             ).toBe(
                 `g: one-listed.z64 has NTST.2's header but isn't the image its plugin reads (sha1 ${other}, the plugin pins ${'3'.repeat(40)})`,
@@ -363,7 +364,7 @@ describe('matchConsole with an image pinned by its sha1', () => {
                 { args: ['emu', file] },
                 [{ ...pinned(z64Sha1), pins: new Map() }],
                 n64,
-                memoryHashes(),
+                realHashes(),
             ),
         ).toEqual({
             platformId: 'n64',
@@ -372,56 +373,25 @@ describe('matchConsole with an image pinned by its sha1', () => {
         });
     });
 
-    it("SETTINGS-50: reads a contract-4 build by header only when its platform owns the id's form", () => {
-        const file = write('owned.z64', rom);
-        const base = createN64Platform();
-        /* an N64 platform that doesn't own its ids' form, its images saying so */
-        const disowning: Platform = {
-            ...base,
-            ownsBuildId: () => false,
-            identify: args => {
-                const found = base.identify(args);
-                return found && { ...found, platform: disowning };
-            },
-        };
-        const unowned = [disowning];
-        const source = plugin(undefined, ['NTST.2'], { kind: 'unsaid' });
-        expect(matchConsole({ args: ['emu', file] }, [source], unowned, memoryHashes())).toEqual({
-            platformId: 'n64',
-            unsupportedReason: 'image-refused',
-            unsupportedDetail: "g: NTST.2 doesn't say it is a game image an emulator runs",
-        });
-    });
-
     it('SETTINGS-48: refuses an emulated game its manifest lists as a program', () => {
         const file = write('program.z64', rom);
         const source = plugin(undefined, ['NTST.2'], { kind: 'program' });
-        expect(matchConsole({ args: ['emu', file] }, [source], n64, memoryHashes())).toEqual({
+        expect(matchConsole({ args: ['emu', file] }, [source], n64, realHashes())).toEqual({
             platformId: 'n64',
             unsupportedReason: 'image-refused',
             unsupportedDetail:
                 'g: NTST.2 is listed as a program, not a game image an emulator runs',
         });
     });
-
-    it('SETTINGS-50: reads a contract-4 build by its header alone, hashing nothing', () => {
-        const file = write('old.z64', rom);
-        const source = plugin(undefined, ['NTST.2'], { kind: 'unsaid' });
-        expect(matchConsole({ args: ['emu', file] }, [source], n64, memoryHashes())?.plugin).toBe(
-            source,
-        );
-    });
 });
 
 describe('programMatch', () => {
-    it('SETTINGS-48: matches a program or a contract-4 build, never a build listed as an image', () => {
+    it('SETTINGS-48: matches a program, never a build listed as an image', () => {
         const program = plugin(undefined, ['abc'], { kind: 'program' });
         expect(programMatch(program, 'abc', NOT_UNITY)).toEqual({
             plugin: program,
             buildId: 'abc',
         });
-        const old = plugin(undefined, ['abc']);
-        expect(programMatch(old, 'abc', NOT_UNITY)).toEqual({ plugin: old, buildId: 'abc' });
         expect(
             programMatch(
                 plugin(undefined, ['abc'], { kind: 'image', sha1s: ['d'.repeat(40)] }),
@@ -611,7 +581,6 @@ describe('matchConsole', () => {
         const watching: Platform = {
             id: 'w',
             label: 'W',
-            ownsBuildId: () => false,
             identify: (_, pid) => {
                 asked.push(pid);
                 return null;
@@ -632,7 +601,6 @@ describe('matchConsole', () => {
         const unreadable: Platform = {
             id: 'broken',
             label: 'Broken',
-            ownsBuildId: () => false,
             identify: () => {
                 throw new Error("a disc couldn't be read: EIO");
             },
@@ -730,7 +698,7 @@ describe('matchPluginForPid', { timeout: 30_000 }, () => {
         const program = spawn(player, ['-e', 'setTimeout(() => {}, 60000)']);
         try {
             await new Promise(resolve => program.once('spawn', resolve));
-            const hashes = memoryHashes();
+            const hashes = realHashes();
             const match = (p: PinnedSource) => matchOfPid(program.pid ?? 0, [p], hashes);
             await vi.waitFor(() => expect(match(ours).plugin).toBe(ours), { timeout: 20_000 });
             expect(match(theirs)).toMatchObject({ unsupportedReason: 'image-refused' });
@@ -766,7 +734,6 @@ describe('matchPluginForPid', { timeout: 30_000 }, () => {
         const watching: Platform = {
             id: 'w',
             label: 'W',
-            ownsBuildId: () => false,
             identify: (_, pid) => {
                 asked.push(pid);
                 return null;
@@ -876,7 +843,6 @@ describe('programs a plugin never reads', () => {
         const emulator: Platform = {
             id: 'e',
             label: 'E',
-            ownsBuildId: () => false,
             identify: () => null,
             emulatorPrograms: [/^myemu$/],
         };

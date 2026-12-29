@@ -271,23 +271,25 @@ describe('signing-keys.mjs', () => {
     });
 });
 
-/* a tester zip of `version` with one plugin, laid out as package-windows-tester makes it */
-function testerZip(version: string, plugin = { id: 'demo', version: '1.0.0' }) {
+/* a tester zip of `version`, laid out as package-windows-tester makes it: no plugin folder
+ * (PLUGINS-69); `plugin` puts one in, as an older build did */
+function testerZip(version: string, plugin?: { id: string; version: string }) {
     const root = `GameSlate-${version}`;
     const files = [
         { name: `${root}/GameSlate.cmd`, data: Buffer.from('@echo off\r\n') },
         { name: `${root}/app/gameslate.mjs`, data: Buffer.from('/* bundle */\n') },
-        {
-            name: `${root}/app/plugins/${plugin.id}/manifest.json`,
-            data: Buffer.from(JSON.stringify(plugin)),
-        },
+        ...(plugin
+            ? [
+                  {
+                      name: `${root}/app/plugins/${plugin.id}/manifest.json`,
+                      data: Buffer.from(JSON.stringify(plugin)),
+                  },
+              ]
+            : []),
     ];
     return zipEntries(files);
 }
 
-const LOCK = {
-    plugins: [{ id: 'demo', version: '1.0.0', sha256: 'b'.repeat(64), repo: 'x', url: 'y' }],
-};
 const NODE_PIN = {
     version: 'v24.5.0',
     file: 'node-v24.5.0-win-x64.zip',
@@ -298,7 +300,6 @@ const NODE_PIN = {
 /* the repo's files the build step reads, for `version` */
 function builtRepo(version: string, zip = testerZip(version)) {
     fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ version }));
-    fs.writeFileSync(path.join(repo, 'plugins.lock.json'), JSON.stringify(LOCK));
     fs.mkdirSync(path.join(repo, 'deploy/windows'), { recursive: true });
     fs.writeFileSync(path.join(repo, 'deploy/windows/node.json'), JSON.stringify(NODE_PIN));
     fs.mkdirSync(path.join(repo, 'release'), { recursive: true });
@@ -307,7 +308,7 @@ function builtRepo(version: string, zip = testerZip(version)) {
 }
 
 describe('release-manifest.mjs build', () => {
-    it('UPDATES-05: the manifest holds the version, the zip, every file, the lock, Node and the notes', () => {
+    it('UPDATES-05, PLUGINS-71: the manifest holds the version, the zip, every file, Node and the notes, and no plugin', () => {
         builtRepo('2.4.0');
         const text = fs.readFileSync(buildManifest(repo, 'Fixes the map.\n'), 'utf8');
         const zip = read('release/GameSlate-2.4.0-windows.zip');
@@ -320,21 +321,17 @@ describe('release-manifest.mjs build', () => {
             files: [
                 { path: 'GameSlate.cmd', size: 11, sha256: sha(Buffer.from('@echo off\r\n')) },
                 { path: 'app/gameslate.mjs', size: 13, sha256: sha(Buffer.from('/* bundle */\n')) },
-                {
-                    path: 'app/plugins/demo/manifest.json',
-                    size: 31,
-                    sha256: sha(Buffer.from(JSON.stringify({ id: 'demo', version: '1.0.0' }))),
-                },
             ],
-            plugins: [{ id: 'demo', version: '1.0.0', sha256: 'b'.repeat(64) }],
             node: { version: 'v24.5.0', sha256: 'c'.repeat(64) },
             notes: 'Fixes the map.',
         });
     });
 
-    it('UPDATES-05: refuses plugins that aren’t the lock’s, empty or long notes, and a misnamed zip', () => {
-        builtRepo('2.4.0', testerZip('2.4.0', { id: 'demo', version: '1.0.1' }));
-        expect(() => buildManifest(repo, 'notes')).toThrow(/demo 1\.0\.0 is 1\.0\.1/);
+    it('UPDATES-05, PLUGINS-71: refuses a zip holding a plugin folder, empty or long notes, and a misnamed zip', () => {
+        builtRepo('2.4.0', testerZip('2.4.0', { id: 'demo', version: '1.0.0' }));
+        expect(() => buildManifest(repo, 'notes')).toThrow(
+            /holds a plugin folder: app\/plugins\/demo/,
+        );
         builtRepo('2.4.0');
         expect(() => buildManifest(repo, '  \n')).toThrow(/no message/);
         expect(() => buildManifest(repo, 'x'.repeat(4001))).toThrow(/over 4000/);
@@ -343,7 +340,6 @@ describe('release-manifest.mjs build', () => {
                 version: '2.4.0',
                 zipName: 'GameSlate-2.4.1-windows.zip',
                 zip: testerZip('2.4.0'),
-                lock: LOCK,
                 nodePin: NODE_PIN,
                 notes: 'n',
             }),
@@ -515,7 +511,7 @@ describe('release-manifest.mjs sign', () => {
         expect(fs.existsSync(path.join(dir, 'update-manifest.json.sig'))).toBe(false);
     });
 
-    it('UPDATES-04: signs only this checkout’s release: the tag, product, version, plugin lock and Node', async () => {
+    it('UPDATES-04, PLUGINS-71: signs only this checkout’s release: the tag, product, version and Node, and a manifest naming plugins not at all', async () => {
         const { releasePem, dir } = await signedRepo();
         const env = { GAMESLATE_RELEASE_KEY: releasePem };
         const file = path.join(dir, 'update-manifest.json');

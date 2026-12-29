@@ -81,7 +81,7 @@ const data = {
 const make = () => ({
     titleStrip: null, connStatus: 'live', isGameRunning: false, gameId: null, gameTitle: null,
     connectedClients: 1, stayAwakeOn: false, onToggleStayAwake: noop,
-    llmSettings: { kind: 'anthropic', apiKey: '', tokensPerDay: 0 }, onChangeLlmSettings: noop,
+    llmSettings: { kind: 'anthropic', apiKey: '', baseUrl: '', model: '', tokensPerDay: 0 }, onChangeLlmSettings: noop,
     aiUsage: { day: '', tokens: 0 }, chatOptions: { hintTier: 1, drawMapTrails: false },
     onChangeChatOptions: noop,
     plugins: everything({ data, error: null }),

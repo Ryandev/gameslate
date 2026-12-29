@@ -27,7 +27,6 @@ let identified: string[];
 const fakeConsole: Platform = {
     id: 'fake',
     label: 'Fake console',
-    ownsBuildId: () => true,
     identify: args => {
         const [file] = args;
         if (file === undefined) return null;

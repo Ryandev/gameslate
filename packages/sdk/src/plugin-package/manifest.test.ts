@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { filePatternProblem, MAX_FILE_PATTERN_NAME, MAX_FOLDER_CHARS } from './files.js';
 import {
     buildPin,
+    SDK_API,
     dataFolderEnvProblem,
     downloadInputName,
     downloadUrlProblem,
@@ -226,14 +227,16 @@ describe('the manifest', () => {
     it("SHELL-34: a plugin labelling a build with its game's version declares the sdk that reads it", () => {
         expect(BUILD_VERSION_SDK).toBe('0.31.0');
         expect(compareVersions(MIN_SDK_FLOOR, BUILD_VERSION_SDK)).toBe(-1);
-        const builds = [{ id: 'b', name: 'n', version: '9.1.2' }];
+        const builds = [{ id: 'b', name: 'n', kind: 'program', version: '9.1.2' }];
         const needs = [expect.stringContaining(`needs minSdk ${BUILD_VERSION_SDK}`)];
         expect(issues(manifest({}, { builds }))).toEqual(needs);
         expect(issues(manifest({ minSdk: FILES_SDK }, { builds }))).toEqual(needs);
         expect(issues(manifest({ minSdk: '0.27.0' }, { builds }))).toEqual(needs);
         expect(issues(manifest({ minSdk: BUILD_VERSION_SDK }, { builds }))).toEqual([]);
         /* a build with no label needs nothing of the sdk */
-        expect(issues(manifest({}, { builds: [{ id: 'b', name: 'n' }] }))).toEqual([]);
+        expect(issues(manifest({}, { builds: [{ id: 'b', name: 'n', kind: 'program' }] }))).toEqual(
+            [],
+        );
     });
 
     it('SETTINGS-154: mapsSince is a plain version, not later than the plugin, with the sdk that reads it', () => {
@@ -324,7 +327,7 @@ describe('the manifest', () => {
     });
 
     it('takes the builds a game is read from, and leaves them out when not declared', () => {
-        const builds = [{ id: 'CZLE.2', name: 'THE LEGEND OF ZELDA' }];
+        const builds = [{ id: 'CZLE.2', name: 'THE LEGEND OF ZELDA', kind: 'program' }];
         expect(PluginManifestSchema.parse(manifest({}, { builds })).games[0]?.builds).toEqual(
             builds,
         );
@@ -444,16 +447,21 @@ describe("the manifest's build kinds", () => {
         });
     });
 
-    it('SETTINGS-50: takes contract-4 builds without a kind, as unsaid, and refuses a kind there', () => {
+    it.each([3, 4])(
+        'SETTINGS-832: tells a build that says no kind, at contract %i, the contract this core speaks',
+        sdkApi => {
+            const old = { id: 'CZLE.2', name: 'ZELDA' };
+            expect(issues(manifest({ sdkApi }, { builds: [old] }))).toEqual([
+                `built for plugin contract ${sdkApi}, this core speaks ${SDK_API}`,
+            ]);
+        },
+    );
+
+    it('SETTINGS-832: refuses a build that says no kind at this core’s contract, naming it', () => {
         const old = { id: 'CZLE.2', name: 'ZELDA' };
-        expect(
-            PluginManifestSchema.parse(
-                manifest({ sdkApi: 4 }, { builds: [old] }),
-            ).games[0]?.builds?.map(buildPin),
-        ).toEqual([{ kind: 'unsaid' }]);
-        expect(issues(manifest({ sdkApi: 4 }, { builds: [image] })).join()).toMatch(
-            /contract 4 can't/,
-        );
+        expect(issues(manifest({ sdkApi: SDK_API }, { builds: [old] }))).toEqual([
+            `a build CZLE.2 doesn't say its kind ("program" or "image")`,
+        ]);
     });
 });
 

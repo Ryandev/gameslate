@@ -3,6 +3,11 @@
 # after checking the release; run by hand from an unpacked tarball it installs that tarball:
 #
 #   sh install-release.sh --node <unpacked Node folder> --node-sha256 <its pinned sha256> [--allow-downgrade]
+#                         [--plugins <plugin ids separated by commas, or none>]
+#
+# --plugins records the plugins to add at GameSlate's first start in plugins-wanted.json (a new
+# choice each time it is given). Without it a first install records nothing unless the stub gave
+# --plugins-default (all of the release's plugins), and a later run leaves the recorded choice.
 #
 # Everything goes under your home folder, nothing needs root. Running it again changes only what
 # differs from this release (every file is compared, not a version number), and an update that
@@ -13,12 +18,17 @@ set -eu
 NODE_DIR=''
 NODE_SHA=''
 ALLOW_DOWNGRADE=''
+PLUGINS=''
+PLUGINS_SET=''
+PLUGINS_DEFAULT=''
 while [ $# -gt 0 ]; do
   case "$1" in
     --node) NODE_DIR="${2:-}"; shift 2 ;;
     --node-sha256) NODE_SHA="${2:-}"; shift 2 ;;
     --allow-downgrade) ALLOW_DOWNGRADE=yes; shift ;;
-    *) echo "usage: install-release.sh --node <folder> --node-sha256 <sha256> [--allow-downgrade]" >&2; exit 2 ;;
+    --plugins) PLUGINS="${2:-}"; PLUGINS_SET=yes; shift 2 ;;
+    --plugins-default) PLUGINS_DEFAULT="${2:-}"; shift 2 ;;
+    *) echo "usage: install-release.sh --node <folder> --node-sha256 <sha256> [--allow-downgrade] [--plugins <ids separated by commas, or none>]" >&2; exit 2 ;;
   esac
 done
 
@@ -26,6 +36,38 @@ die() {
   echo "GameSlate install: $*" >&2
   exit 1
 }
+
+# comma_space <a,b,c>: the list as it is said aloud, "a, b, c"
+comma_space() {
+  said=''
+  said_rest="$1,"
+  while [ -n "$said_rest" ]; do
+    said="${said:+$said, }${said_rest%%,*}"
+    said_rest="${said_rest#*,}"
+  done
+  echo "$said"
+}
+
+# check_plugin_list <list>: sets WANT_IDS to the list without repeats, or to the one word none.
+# The ids are the daemon's own rule (a lower-case word, digits and dashes): a list it would refuse is never written.
+check_plugin_list() {
+  [ -n "$1" ] || die "--plugins needs a list of plugin ids separated by commas, or the one word none. Nothing was changed."
+  if [ "$1" = none ]; then WANT_IDS=none; return 0; fi
+  WANT_IDS=''
+  list_rest="$1,"
+  while [ -n "$list_rest" ]; do
+    list_id="${list_rest%%,*}"
+    list_rest="${list_rest#*,}"
+    case "$list_id" in
+      none) die "'none' can't be listed beside plugin ids: give either a list or none. Nothing was changed." ;;
+      '' | -* | *[!a-z0-9-]*) die "'$list_id' isn't a plugin id: they are lower-case letters, digits and dashes, separated by commas, or the one word none. Nothing was changed." ;;
+    esac
+    case ",$WANT_IDS," in *",$list_id,"*) ;; *) WANT_IDS="${WANT_IDS:+$WANT_IDS,}$list_id" ;; esac
+  done
+}
+WANT_IDS=''
+if [ -n "$PLUGINS_SET" ]; then check_plugin_list "$PLUGINS"; PLUGINS="$WANT_IDS"; fi
+if [ -n "$PLUGINS_DEFAULT" ]; then check_plugin_list "$PLUGINS_DEFAULT"; PLUGINS_DEFAULT="$WANT_IDS"; fi
 
 [ -n "$NODE_DIR" ] && [ -x "$NODE_DIR/bin/node" ] || die "--node must name an unpacked Node folder."
 case "$NODE_SHA" in
@@ -46,9 +88,10 @@ SERVICE=gameslate.service
 WAIT_SECONDS="${GAMESLATE_WAIT_SECONDS:-60}"
 # the daemon reads other programs' memory through /proc: where the kernel says how far it may
 YAMA_FILE="${GAMESLATE_YAMA_FILE:-/proc/sys/kernel/yama/ptrace_scope}"
-# what a release replaces as a whole: files of the program, then the two folders
+# what a release replaces as a whole: files of the program, then its folder. Never plugins/: the
+# release holds none (PLUGINS-72), so an older install keeps the ones in its data folder
 PROGRAM_FILES="gs-steam-entry gs-steam-entry.mjs gameslate.mjs quickjs.wasm webp_enc.wasm webp_enc.LICENSE THIRD_PARTY_LICENSES.txt LICENSE THIRD_PARTY_NOTICES.md"
-PROGRAM_FOLDERS="web plugins"
+PROGRAM_FOLDERS="web"
 # set while a started service still runs what it started with: removed only by a restart that worked
 RESTART_MARK="$DATA/.restart-needed"
 # the new files made ready beside the old (NEW), the old kept until the restart works (OLD), and
@@ -59,6 +102,7 @@ OLD="$DATA/.old-$$"
 CMD_NEW="$BIN/.gameslate.new-$$"
 UNIT_NEW="$UNIT_DIR/.$SERVICE.new-$$"
 STATUS=''
+WANTED_NEW=''
 UNIT_CHECK=''
 KEEP_OLD=''
 # set from just before the service is stopped until the new install has answered: an end in between
@@ -74,7 +118,7 @@ leave() {
     back_out
     echo "GameSlate install: it ended before it was done. $BACK_NOTE" >&2
   fi
-  rm -f "$CMD_NEW" "$UNIT_NEW" "$UNIT_CHECK"
+  rm -f "$CMD_NEW" "$UNIT_NEW" "$UNIT_CHECK" "$WANTED_NEW"
   [ -z "$STATUS" ] || rm -f "$STATUS"
   chmod -R u+rwX "$NEW" 2> /dev/null || true
   rm -rf "$NEW"
@@ -160,6 +204,25 @@ if ! valid_version "$INSTALLED" && [ -e "$DATA/gameslate.mjs" ]; then
   echo "GameSlate is already installed here with no version record (an install by hand): whether this release, $VERSION, is older can't be told, so it is not checked."
 fi
 
+# --- the plugin choice's place, looked at before anything is made (PLUGINS-87, LINUXINSTALL-41) --------
+# A folder (or a link to one) can't hold the file, whether or not a choice is given: mv would put the
+# new file inside it and the install would say it worked. A link to a file is never replaced by a plain
+# file, so a run that would write a choice refuses it; a run with none leaves the link alone.
+WANTED="$DATA/plugins-wanted.json"
+WANTED_NEW="$DATA/.new-wanted-$$"
+# what the daemon keeps of the choice it has read (and of everything else it records)
+RECORD="$DATA/installed/installed.json"
+CHOICE=''
+BY_DEFAULT=''
+if [ -n "$PLUGINS_SET" ]; then
+  CHOICE="$PLUGINS"
+elif [ -n "$PLUGINS_DEFAULT" ] && [ -z "$INSTALLED" ] && [ ! -e "$DATA/gameslate.mjs" ] && [ ! -e "$WANTED" ] && [ ! -e "$DATA/installed/installed.json" ]; then
+  CHOICE="$PLUGINS_DEFAULT"
+  BY_DEFAULT=yes
+fi
+if [ -d "$WANTED" ]; then die "$WANTED is a folder: move it away and run this again. Nothing was changed."; fi
+if [ -n "$CHOICE" ] && [ -L "$WANTED" ]; then die "$WANTED is a link: this install would replace it with a file of its own. Move it away and run this again, or edit the file it points to. Nothing was changed."; fi
+
 umask 077
 echo "Installing GameSlate $VERSION into $DATA"
 
@@ -203,6 +266,28 @@ remove_stale() {
 # this run's new install has answered
 remove_stale "$DATA"/.new-* "$BIN"/.gameslate.new-* "$BIN"/gameslate.back-* "$UNIT_DIR"/.gameslate.service.new-* "$UNIT_DIR"/.gameslate.service.desktop-* "$UNIT_DIR"/gameslate.service.back-*
 
+# --- the plugin choice (PLUGINS-05, 27, 86 to 88): made ready here, moved in with the swap ------------
+# The daemon reads it once, when it starts. A list or none is written when given; the default (all of
+# the release's plugins, marked byDefault) only on a first install: no version record, no program, no
+# recorded choice and no installed.json of a daemon that has run (it holds what the player removed).
+# A run with no option leaves what is recorded: it never writes "all" over a choice.
+if [ -n "$CHOICE" ]; then
+  INSTALL_ID="$("$NODE_DIR/bin/node" -e 'console.log(require("node:crypto").randomBytes(12).toString("hex"))' 2> /dev/null)" || INSTALL_ID=''
+  [ "${#INSTALL_ID}" = 24 ] || die "couldn't make a random number for the plugin choice. Nothing was changed."
+  QUOTED=''
+  if [ "$CHOICE" != none ]; then
+    choice_rest="$CHOICE,"
+    while [ -n "$choice_rest" ]; do
+      QUOTED="${QUOTED:+$QUOTED, }\"${choice_rest%%,*}\""
+      choice_rest="${choice_rest#*,}"
+    done
+  fi
+  printf '{"installId": "%s", "ids": [%s]%s}\n' "$INSTALL_ID" "$QUOTED" "${BY_DEFAULT:+, \"byDefault\": true}" > "$WANTED_NEW" ||
+    die "couldn't write $WANTED (is the disk full?). Nothing was changed."
+elif [ -e "$WANTED" ]; then
+  unchanged "your plugin choice is kept"
+fi
+
 # --- the command and the unit, made ready beside their places before anything is stopped -------------
 # ready_file <source> <destination> <the copy made beside it> [mode]
 ready_file() {
@@ -239,6 +324,8 @@ MOVED=''
 RECORD_OUT=''
 CMD_SWAPPED=''
 UNIT_SWAPPED=''
+WANTED_SWAPPED=''
+MARK_MADE=''
 
 # restore_file <saved copy> <its place> [mode]: none saved means there was none before
 restore_file() {
@@ -263,6 +350,10 @@ put_back() {
   fi
   if [ -n "$CMD_SWAPPED" ]; then restore_file "$OLD/command" "$BIN/gameslate" 755 || put_rc=1; fi
   if [ -n "$UNIT_SWAPPED" ]; then restore_file "$OLD/unit" "$UNIT_DIR/$SERVICE" || put_rc=1; fi
+  # the old choice back (or none, for a first install), and the restart mark this run made: the old
+  # install it puts back has nothing to be restarted for
+  if [ -n "$WANTED_SWAPPED" ]; then restore_file "$OLD/wanted" "$WANTED" || put_rc=1; restore_file "$OLD/record" "$RECORD" || put_rc=1; fi
+  if [ -n "$MARK_MADE" ]; then rm -f "$RESTART_MARK"; fi
   return "$put_rc"
 }
 # back_out: the old install of what this run swapped put back, and the service started again if this
@@ -308,7 +399,7 @@ keep_old_note() {
   done
 }
 
-if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT" ]; then
+if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$CHOICE" ]; then
   clear_stage
   mkdir "$NEW" "$OLD"
   ITEMS=''
@@ -329,6 +420,10 @@ if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT" ]; then
   # what the command and the unit were, kept until the restart works
   if [ -n "$NEW_CMD" ] && [ -e "$BIN/gameslate" ]; then cp "$BIN/gameslate" "$OLD/command" || die "couldn't keep the old gameslate command (is the disk full?). Nothing was changed."; fi
   if [ -n "$NEW_UNIT" ] && [ -e "$UNIT_DIR/$SERVICE" ]; then cp "$UNIT_DIR/$SERVICE" "$OLD/unit" || die "couldn't keep the old $SERVICE (is the disk full?). Nothing was changed."; fi
+  if [ -n "$CHOICE" ] && [ -e "$WANTED" ]; then cp "$WANTED" "$OLD/wanted" || die "couldn't keep the old plugin choice (is the disk full?). Nothing was changed."; fi
+  # what the daemon recorded of the choice goes with it (LINUXINSTALL-40): the new daemon reads the new
+  # file into installed.json, and an old file put back beside that record would be read as another choice
+  if [ -n "$CHOICE" ] && [ -f "$RECORD" ]; then cp "$RECORD" "$OLD/record" || die "couldn't keep the old plugin record (is the disk full?). Nothing was changed."; fi
 
   # everything is in place beside the old: only now does it stop the service. Not interrupted from
   # here: not until the new install has answered, or the old one is back (the stop may be what a
@@ -369,8 +464,16 @@ if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT" ]; then
     mv -f "$UNIT_NEW" "$UNIT_DIR/$SERVICE" || swap_failed "put the $SERVICE user service in place"
     UNIT_SWAPPED=yes
   fi
+  if [ -n "$CHOICE" ]; then
+    WANTED_SWAPPED=yes
+    mv -f "$WANTED_NEW" "$WANTED" || swap_failed "put the plugin choice in place"
+  fi
   # printf, not `: >`: dash ends the whole script (status 2) on a failed redirect of a special builtin, skipping the || below
-  if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_UNIT" ]; then printf '' > "$RESTART_MARK" || swap_failed "write the restart mark"; fi
+  # (the choice is read only as the daemon starts, so it needs the restart too)
+  if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_UNIT$CHOICE" ]; then
+    [ -e "$RESTART_MARK" ] || MARK_MADE=yes
+    printf '' > "$RESTART_MARK" || swap_failed "write the restart mark"
+  fi
 fi
 
 if [ -n "$NEW_PROGRAM" ]; then did "installed GameSlate $VERSION"; else unchanged "GameSlate $VERSION is installed"; fi
@@ -413,6 +516,16 @@ if [ -e "$RESTART_MARK" ] || ! service_active; then
   did "started GameSlate, and set it to start at every login"
 else
   unchanged "GameSlate is running"
+fi
+# said only now: a choice of a run that was put back was never made
+if [ -n "$CHOICE" ]; then
+  if [ "$CHOICE" = none ]; then
+    did "recorded that you want no plugins (add them later in Settings, Plugins)"
+  else
+    did "recorded the plugins GameSlate adds when it starts: $(comma_space "$CHOICE")"
+  fi
+  # until the release stops holding its plugins (PLUGINS-01) the choice is a record only (PLUGINS-89)
+  [ -n "$BY_DEFAULT" ] || echo "  For now GameSlate still loads every plugin that came with this release, and nothing already installed is removed."
 fi
 
 # --- wait for it, then say where to find it ------------------------------------------------------------

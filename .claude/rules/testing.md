@@ -162,6 +162,9 @@ on 53 pushes in a row (a child vitest's colour codes broke an assertion) and nob
 A targeted run for a web change takes `tests/no-outbound-requests.test.ts` and
 `tests/spec-trace.test.ts` too: a new request or a criterion fails only there (#871, 2026-12-28).
 
+An installer or shell script change is done only once a run on the system it is for has passed: for
+Linux, CI's `vitest`. Why: on 2026-12-29 #1090 passed on a Mac and failed four tests on Linux.
+
 ## Never weaken tests
 
 - Never delete, skip or loosen a test to get green. Fix the code.
@@ -376,6 +379,12 @@ in place of one that catches nothing. Why: on 2026-12-25 one evening's test of M
 Castlevania found six such faults, every one visible on the screen, after all checks had passed. The
 first pass, that night, took two minutes a game to judge, and both judges put the same fault at or near the
 top: an enemy's card that never says how to beat it.
+
+**Try it the way the maintainer will, before asking.** The shortcut's own command, the installed version, the
+save already loaded, and Mabel on the kind of device they hold (their iPad runs an old Safari), with the Map
+seen drawing. Offer nothing until every part is in place, and ask for one short thing. Why: on 2026-12-29 they
+were sent to Silent Hill, whose Map had only been seen in a laptop's browser and was empty on their iPad, and to
+four games whose saves weren't there yet. "I'm not faffing around with this. I'll test it, if its a quick test only."
 
 Name only what you've found in `packages/web/src`, with the file, and say how to make it show
 (the state it needs). On 2026-11-29 a "check the magic bar's percentage" went to the maintainer for a bar

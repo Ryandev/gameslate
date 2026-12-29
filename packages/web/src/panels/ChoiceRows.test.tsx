@@ -112,4 +112,41 @@ describe('ChoiceRows', () => {
         expect(checked(r.container)).toBe('a');
         r.container.remove();
     });
+
+    it('SETTINGS-837: tells a row picked from one an arrow key passed, and a tap on the row already marked', () => {
+        const made: string[] = [];
+        const r = render(
+            <ChoiceRows
+                legend="Pick one"
+                look="settings"
+                options={OPTIONS}
+                value="a"
+                onChange={(value, how) => made.push(`${value} ${how}`)}
+                onKeep={() => made.push('kept')}
+            />,
+        );
+        document.body.append(r.container);
+        const rows = r.container.querySelectorAll('label');
+        r.click(rows[1]);
+        r.container.querySelector('input')?.focus();
+        press(r.container, 'ArrowDown');
+        press(r.container, 'Enter');
+        r.click(rows[0]);
+        r.container.remove();
+        expect(made).toEqual(['b picked', 'b passed', 'b picked', 'kept']);
+    });
+
+    it('SETTINGS-836: marks no row while none is chosen', () => {
+        const r = render(
+            <ChoiceRows
+                legend="Pick one"
+                look="settings"
+                options={OPTIONS}
+                value={null}
+                onChange={() => undefined}
+            />,
+        );
+        expect(checked(r.container)).toBeUndefined();
+        expect(r.container.querySelector('.is-chosen')).toBeNull();
+    });
 });

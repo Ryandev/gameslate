@@ -1,9 +1,10 @@
 import type { GameManifest } from '@gameslate/sdk';
 import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadLlmSettings, settingsForKind } from '../ai/ai-settings.js';
 import { addReplyUsage, emptyUsage } from '../ai/llm-usage.js';
 import type { CompletionContext } from './completion.js';
+import { FIRST_WORDS_MS } from '../ai/ai-busy.js';
 import { errorText, offlineHintText, runCompletion } from './completion.js';
 import type { ChatTurn } from '../ai/llm.js';
 import { userTurnText } from '../prompt/prompt-data.js';
@@ -338,18 +339,163 @@ describe('runCompletion when the stream goes wrong', () => {
         );
     });
 
-    it('SETTINGS-11: a reply that fails before any count is one uncounted reply', async () => {
-        vi.stubGlobal('fetch', () =>
-            Promise.resolve(new Response('{"error":"down"}', { status: 503 })),
-        );
-        const onReplyUsage = vi.fn();
-        await expect(
-            runCompletion(
+    describe('SETTINGS-11: what a question that got no answer counts', () => {
+        afterEach(() => vi.useRealTimers());
+        const asked = (fetchFn: () => Promise<Response>, signal?: AbortSignal) => {
+            vi.stubGlobal('fetch', fetchFn);
+            const onReplyUsage = vi.fn();
+            const done = runCompletion(
                 ctx({ llmSettings: READY, onReplyUsage, manifest, gameState: state() }),
-                req,
-            ),
-        ).rejects.toThrow('down');
-        expect(onReplyUsage).toHaveBeenCalledWith(null, { completed: false });
+                { ...req, ...(signal === undefined ? {} : { signal }) },
+            ).then(
+                () => 'answered',
+                () => 'failed',
+            );
+            return { onReplyUsage, done };
+        };
+        const THINKING = JSON.stringify({ choices: [{ delta: {} }] });
+        /* the events, then silence */
+        const silentAfter = (events: string) =>
+            new Response(
+                new ReadableStream({ start: c => c.enqueue(new TextEncoder().encode(events)) }),
+            );
+
+        it.each([429, 500, 503])('SETTINGS-11: refused with %d: nothing at all', async status => {
+            const { onReplyUsage, done } = asked(() =>
+                Promise.resolve(new Response('{"error":"down"}', { status })),
+            );
+            expect(await done).toBe('failed');
+            expect(onReplyUsage).not.toHaveBeenCalled();
+        });
+
+        describe('SETTINGS-11: with the device offline', () => {
+            beforeEach(() => void vi.stubGlobal('navigator', { onLine: false }));
+            afterEach(() => void vi.unstubAllGlobals());
+
+            it('SETTINGS-11: a question that never left counts nothing', async () => {
+                const { onReplyUsage, done } = asked(() =>
+                    Promise.reject(new TypeError('Failed to fetch')),
+                );
+                expect(await done).toBe('failed');
+                expect(onReplyUsage).not.toHaveBeenCalled();
+            });
+
+            it('SETTINGS-11: one answered all the same (a server on this machine) counts', async () => {
+                const words = JSON.stringify({ choices: [{ delta: { content: 'Go north.' } }] });
+                const { onReplyUsage, done } = asked(() => Promise.resolve(sse([words])));
+                expect(await done).toBe('answered');
+                expect(onReplyUsage).toHaveBeenCalledOnce();
+            });
+        });
+
+        it('SETTINGS-11: turned away inside the stream before a word: nothing at all', async () => {
+            const { onReplyUsage, done } = asked(() =>
+                Promise.resolve(sse([JSON.stringify({ error: { message: 'x', code: 503 } })])),
+            );
+            expect(await done).toBe('failed');
+            expect(onReplyUsage).not.toHaveBeenCalled();
+        });
+
+        const ESTIMATED = { completed: false, estimatedTokens: expect.any(Number) };
+
+        it.each([
+            ['with nothing received', ''],
+            ['once it had begun', `data: ${THINKING}\n\n`],
+        ])('SETTINGS-11: given up on %s: an estimated reply', async (_when, events) => {
+            vi.useFakeTimers();
+            const { onReplyUsage, done } = asked(() => Promise.resolve(silentAfter(events)));
+            await vi.advanceTimersByTimeAsync(FIRST_WORDS_MS);
+            expect(await done).toBe('failed');
+            expect(onReplyUsage).toHaveBeenCalledExactlyOnceWith(null, ESTIMATED);
+        });
+
+        it.each([
+            ['before the answer opened', () => Promise.reject(new TypeError('Failed to fetch'))],
+            [
+                'inside the answer, before a word',
+                () =>
+                    Promise.resolve(
+                        new Response(
+                            new ReadableStream({ start: c => c.error(new TypeError('lost')) }),
+                        ),
+                    ),
+            ],
+        ])('SETTINGS-11: a connection lost %s: an estimated reply', async (_when, fetchFn) => {
+            const { onReplyUsage, done } = asked(fetchFn);
+            expect(await done).toBe('failed');
+            expect(onReplyUsage).toHaveBeenCalledExactlyOnceWith(null, ESTIMATED);
+        });
+
+        it('SETTINGS-11: turned away only after it had begun may be charged: an estimated reply', async () => {
+            const over = JSON.stringify({ error: { message: 'x', code: 503 } });
+            const { onReplyUsage, done } = asked(() => Promise.resolve(sse([THINKING, over])));
+            expect(await done).toBe('failed');
+            expect(onReplyUsage).toHaveBeenCalledExactlyOnceWith(null, ESTIMATED);
+        });
+
+        it('SETTINGS-11, SETTINGS-36: questions that time out reach the limit, and then none is sent', async () => {
+            vi.useFakeTimers({ now: NOW });
+            const fetchFn = vi.fn(() => new Promise<Response>(() => undefined));
+            vi.stubGlobal('fetch', fetchFn);
+            let aiUsage = emptyUsage(NOW);
+            const settings = { ...READY, tokensPerDay: 2000, tokensPerMonth: undefined };
+            const once = async () => {
+                const done = runCompletion(
+                    ctx({
+                        llmSettings: settings,
+                        aiUsage,
+                        onReplyUsage: (usage, end) => {
+                            aiUsage = addReplyUsage(aiUsage, usage, NOW, end);
+                        },
+                        manifest,
+                        gameState: state(),
+                    }),
+                    req,
+                ).then(
+                    r => r.cleanText,
+                    () => 'failed',
+                );
+                await vi.advanceTimersByTimeAsync(FIRST_WORDS_MS);
+                return done;
+            };
+            let last = 'failed';
+            for (let i = 0; i < 50 && last === 'failed'; i++) last = await once();
+            expect(last).toMatch(/limit/i);
+            expect(aiUsage.dayTokens).toBeGreaterThanOrEqual(2000);
+            const sent = fetchFn.mock.calls.length;
+            expect(sent).toBeGreaterThan(0);
+            await once();
+            expect(fetchFn).toHaveBeenCalledTimes(sent);
+        });
+
+        it('SETTINGS-11: a question refused here, before it was sent, counts nothing', async () => {
+            const fetchFn = vi.fn(() => Promise.resolve(sse([])));
+            vi.stubGlobal('fetch', fetchFn);
+            const onReplyUsage = vi.fn();
+            const wrongKey = { ...READY, apiKey: 'AIzaSyMadeUp' };
+            await expect(
+                runCompletion(
+                    ctx({ llmSettings: wrongKey, onReplyUsage, manifest, gameState: state() }),
+                    req,
+                ),
+            ).rejects.toThrow('This looks like a Google key');
+            expect(fetchFn).not.toHaveBeenCalled();
+            expect(onReplyUsage).not.toHaveBeenCalled();
+        });
+
+        it('SETTINGS-11: stopped by the player before a word, which may be charged: an estimated reply', async () => {
+            const stop = new AbortController();
+            const { onReplyUsage, done } = asked(
+                () =>
+                    new Promise((_resolve, reject) => {
+                        stop.signal.addEventListener('abort', () => reject(new Error('stopped')));
+                    }),
+                stop.signal,
+            );
+            stop.abort();
+            expect(await done).toBe('failed');
+            expect(onReplyUsage).toHaveBeenCalledExactlyOnceWith(null, ESTIMATED);
+        });
     });
 
     it('SETTINGS-11: a paid reply with no usage report is counted from its text, as an estimate', async () => {
@@ -406,6 +552,21 @@ describe('runCompletion when the stream goes wrong', () => {
         ).rejects.toThrow('AI stream returned empty output');
     });
 
+    it('SETTINGS-840: asks the model it is told to, instead of the chosen one', async () => {
+        const fetchSpy = vi.fn((_url: unknown, _init?: RequestInit) =>
+            Promise.resolve(sse([chunk('Hi.')])),
+        );
+        vi.stubGlobal('fetch', fetchSpy);
+        await runCompletion(ctx({ llmSettings: READY, manifest, gameState: state() }), {
+            ...req,
+            model: 'the-other-one',
+        });
+        const body = fetchSpy.mock.calls[0]?.[1]?.body;
+        expect(JSON.parse(typeof body === 'string' ? body : '{}')).toMatchObject({
+            model: 'the-other-one',
+        });
+    });
+
     it("hands the question's stop signal to the request", async () => {
         const fetchSpy = vi.fn((_url: unknown, _init?: RequestInit) =>
             Promise.resolve(sse([chunk('Hi.')])),
@@ -416,7 +577,12 @@ describe('runCompletion when the stream goes wrong', () => {
             ...req,
             signal: stop.signal,
         });
-        expect(fetchSpy.mock.calls[0]?.[1]?.signal).toBe(stop.signal);
+        /* the request has a signal of its own, which the wait for the first words can pull too
+         * (SETTINGS-839) */
+        const sent = fetchSpy.mock.calls[0]?.[1]?.signal;
+        expect(sent?.aborted).toBe(false);
+        stop.abort();
+        expect(sent?.aborted).toBe(true);
     });
 });
 

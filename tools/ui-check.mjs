@@ -5,7 +5,7 @@
  * through an SSH tunnel to its loopback (pc-tunnel.mjs): on the network, plain http now serves
  * only the landing page (PAIRING-03).
  * 1. Clean load (zero console/page/CSP errors) across Map, Inventory, and Chat panels.
- * 2. Map "Nudge" fast-mode (`claude-haiku-4-5`) response.
+ * 2. Map "Nudge" fast-mode (`claude-haiku-5-5`) response.
  * 3. Map-only Spot "Ask AI" inline response (`.spot-ai-reply`).
  * 4. Chat Companion reply with contextual action buttons (`.reply-act-btn`), plus Fast Mode toggle & the Chat AI usage line.
  */
@@ -167,7 +167,7 @@ if (await noteBtn.count()) {
     }
 }
 
-// 2b. Test Map Nudge (Fast Haiku 4.5) + End-of-Text Suggestions + Wayfind HUD + Continue in Chat
+// 2b. Test Map Nudge (Fast Haiku 5.5) + End-of-Text Suggestions + Wayfind HUD + Continue in Chat
 const nudgeBtn = page.locator('button', { hasText: 'Nudge' }).first();
 let nudgeText = '';
 let nudgeSuggestionCount = 0;
@@ -298,7 +298,7 @@ const chatNav = page.locator('nav button, header button', { hasText: 'Chat' }).f
 if (await chatNav.count()) await chatNav.click();
 await page.waitForTimeout(300);
 
-// Toggle Chat Options -> verify Fast responses (Haiku 4.5) toggle exists
+// Toggle Chat Options -> verify Fast responses (Haiku 5.5) toggle exists
 const chatOptsBtn = page
     .locator('button[aria-label="Chat panel options"], button[title="Chat panel options"]')
     .first();
@@ -306,7 +306,7 @@ let fastToggleFound = false;
 if (await chatOptsBtn.count()) {
     await chatOptsBtn.click();
     await page.waitForTimeout(200);
-    const fastBtn = page.locator('button.opt-row-btn', { hasText: 'Fast responses (Haiku 4.5)' });
+    const fastBtn = page.locator('button.opt-row-btn', { hasText: 'Fast responses (Haiku 5.5)' });
     fastToggleFound = (await fastBtn.count()) > 0;
     await chatOptsBtn.click();
 }

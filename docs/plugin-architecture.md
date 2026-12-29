@@ -528,10 +528,10 @@ self-built or ad-hoc-signed binaries).
 
 ## Versions
 
-- **`sdkApi`** is the contract version. A mismatch is refused: the plugin can't work. The one
-  exception is the previous contract during a transition the maintainer decided: since
-  2026-12-13 contract 4 still loads beside 5, its emulated games read by header only with a
-  warning ("Closing the sandbox" item 4).
+- **`sdkApi`** is the contract version. A mismatch is refused: the plugin can't work. Contract 4
+  loaded beside 5 from 2026-12-13, its emulated games read by header only; it is refused since
+  2026-12-29 (SETTINGS-832, #1067): a build that says no kind has a permission key its name
+  alone, which a contract-5 name can imitate.
 - **`minSdk`** (optional, sdk 0.14.0, #19) is the oldest core sdk whose features the plugin uses,
   set by its author only for a feature added in that version, never below 0.14.0 (the schema refuses it). A core refuses a plugin whose
   `minSdk` is newer than its own sdk, at install and at every load, and the cog says to update
@@ -714,7 +714,7 @@ shown as a permission, and asks for consent again when it changes.
    of its game's stats until the game is relaunched. A game's manifest entry lists
    `builds: [{ id, name, kind, sha1? }]` (the build id its source matches, and the executable's
    file name or the ROM's title); each is a permission keyed by id, name and pin (`@program`,
-   `@image:<sha1>`; none for a contract-4 build), so another image or another kind asks again
+   `@image:<sha1>`), so another image or another kind asks again
    ("Read the memory of
    pd.pal.x86_64 (Perfect Dark, build 0925a5f6…)", or for an image "Read Ocarina of Time running
    in an emulator (THE LEGEND OF ZELDA, CZLE.2, sha1 1a2b3c4d…)"), and the core refuses live code
@@ -739,13 +739,12 @@ shown as a permission, and asks for consent again when it changes.
      whose sha1 it has. `gameslate drive sha1 <file>` prints the id and sha1 a manifest pins. A program build seen inside an emulator, or an image build run natively,
      is refused too (`attach/process-match.ts`). The hash file is trusted as the player's own: anything
      that can write it could write the ROM.
-   - **The transition.** A plugin at the previous contract (4) still loads: its builds can't say
-     their kind (a core of its time refuses the keys), so its programs are matched as before and
-     its emulated games are read by their header only, which its permission and its card say: "Reads <game> by its
-     header only: update the plugin to pin the exact image. GameSlate stops loading it at plugin
-     contract 6." Which contract-4 builds are images is the platforms' to say
-     (`Platform.ownsBuildId`). Contract 6 refuses contract 4 (`PREVIOUS_SDK_API`,
-     `HEADER_ONLY_REFUSED_FROM` in `plugin-package/manifest.ts`).
+   - **Contract 4 is refused** (SETTINGS-832, #1067; it loaded from 2026-12-13 with its emulated
+     games read by header only). Its builds say no kind, so a permission's key was its name alone,
+     and a contract-5 image named `SH` with sha1 A keys as `#SH@image:A`, as does a contract-4
+     build named `SH@image:A`: an update from the first to the second asked nothing and read any
+     image with that header. A manifest whose build says no kind is not a manifest, and its
+     reason says the contract: "built for plugin contract 4, this core speaks 5".
 
    `gameslate-plugin verify` starts its emulator through the wrapper by default. Executable hints and
    `unsupportedExecutables` stay out of the permission: they only name a build GameSlate won't
@@ -775,8 +774,8 @@ The boundary is made real inside this repo first, then repos are split:
 1. **Plugin manifest and loader.** *Done (2026-11-28).* The daemon loads plugins at runtime from
    plugin folders (`packages/daemon/src/plugins/loader.ts`): `PluginManifestSchema` in the sdk,
    `games/plugins/<id>/` as the future repos' entry points, bundled by `scripts/bundle-plugins.mjs`
-   into `dist/plugins/<id>/` and synced by the deploy. Folders searched: next to the bundle, the
-   install's `plugins/`, then `GAMESLATE_PLUGINS_DIR` (later wins).
+   into `dist/plugins/<id>/` and synced by the deploy. Folders searched: the
+   install's `plugins/`, then `GAMESLATE_PLUGINS_DIR` (later wins); never the folder beside the bundle (PLUGINS-70).
 2. **Web app stops importing `games/`.** *Done (2026-11-28).* Plugins export their packs; the
    daemon serves each pack's data at `/api/packs/<gameId>` (`PackDataSchema`) and runs the pack's
    code over the live state, streaming `pack:views` (AI facts, status strip, timelines) when they

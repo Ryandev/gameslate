@@ -1,4 +1,3 @@
-import { PAN_MIN_ZOOM } from './mapZoomGestures.js';
 import type { GestureCtx } from './useMapGestures.js';
 import {
     CONTROL_SELECTOR,
@@ -8,7 +7,7 @@ import {
     swallowNextClick,
 } from './stageTargets.js';
 
-/* The map's mouse gestures: drag pan (zoomed in), shift/middle-drag orbit. */
+/* The map's mouse gestures: drag pan, shift/middle-drag orbit. */
 
 export function onMouseDown(ctx: GestureCtx, e: MouseEvent): void {
     const { g } = ctx;
@@ -25,7 +24,7 @@ export function onMouseDown(ctx: GestureCtx, e: MouseEvent): void {
         g.lastY = e.clientY;
         return;
     }
-    if (e.button !== 0 || env.camRef.current.zoom <= PAN_MIN_ZOOM) return;
+    if (e.button !== 0) return;
     g.mouseDown = true;
     g.mouseMoved = false;
     g.mouseOnMarker = onMarker;
@@ -55,16 +54,16 @@ export function onMouseMove(ctx: GestureCtx, e: MouseEvent): void {
     const c = env.camRef.current;
     const dx = e.clientX - g.lastX;
     const dy = e.clientY - g.lastY;
-    if (g.mouseOnMarker && !g.mouseMoved) {
-        /* a press on a marker is a click until it has moved further than a shaky hand does; the
-         * pan then catches up from where the press began */
+    if (!g.mouseMoved) {
+        /* a press is a click until it has moved further than a shaky hand does; the pan then
+         * catches up from where the press began */
         if (Math.hypot(e.clientX - g.mouseStartX, e.clientY - g.mouseStartY) <= DRAG_PX) return;
         g.mouseMoved = true;
         ctx.stage.classList.add('is-dragging');
         const held = document.activeElement;
         if (held instanceof HTMLElement && held.matches(MARKER_SELECTOR)) held.blur();
     }
-    if (Math.hypot(dx, dy) > 2 && c.follow) c.follow = false;
+    c.follow = false;
     const clamped = env.clampPan(c.zoom, c.panX + dx, c.panY + dy);
     c.panX = clamped.panX;
     c.panY = clamped.panY;

@@ -53,8 +53,8 @@ gets carte blanche access; the maintainer, 2026-12-13). Each build is a permissi
 memory of pd.pal.x86_64 (Perfect Dark, build 0925a5f6…)", "Read Ocarina of Time running in an
 emulator (THE LEGEND OF ZELDA, CZLE.2, sha1 1a2b3c4d…)"), keyed by id and name: adding a build or
 renaming one, pinning another image or changing a build's kind makes every player confirm the
-update (so moving to contract 5 asks once). A contract-4 plugin still loads, but its
-emulated games are read by their header only, with a warning on its card, until contract 6.
+update (so moving to contract 5 asks once). A contract-4 plugin is refused ("built for plugin
+contract 4, this core speaks 5"): its builds say no kind, so its permission key could be imitated.
 
 Read each name from the build itself, never from memory. An N64 ROM's name is its header's own
 title (bytes `0x20`-`0x33`, trimmed), which often differs from the box: `STARFOX64`,

@@ -4,7 +4,7 @@ import type * as Sources from '@gameslate/sources';
 import { createN64Platform } from '@gameslate/sources/consoles';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PinnedSource } from '../config/build-pins.js';
-import { ImageHashes } from '../pack/image-hashes.js';
+import { IMAGE_SHA1, KnownImageHashes } from '../testing/known-image-hashes.js';
 import { isUnreadableProgram, platformsRunning } from './unreadable-programs.js';
 import { isEmulatorName } from './windows-programs.js';
 
@@ -93,9 +93,9 @@ const game: PinnedSource = {
     supportedBuildIds: new Map([['NTST.2', { region: 'x' }]]),
     executableHints: [],
     createSession: () => null,
-    pins: new Map([['NTST.2', { kind: 'unsaid' }]]),
+    pins: new Map([['NTST.2', { kind: 'image', sha1s: [IMAGE_SHA1] }]]),
 };
-const hashes = new ImageHashes({ file: null, log: () => {} });
+const hashes = new KnownImageHashes();
 const platforms = [n64, gameCube];
 
 afterEach(() => {
