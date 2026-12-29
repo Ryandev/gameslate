@@ -1160,6 +1160,31 @@ html:has(dialog[open]) {
 .scene span {
     display: block;
 }
+/* each kind of device has its own screen's shape (inside its rim), whether its picture has come or
+ * not; until then the screen is dark, and it holds the picture's words if it never does (SITE-37) */
+.tabl .f,
+.phon .f {
+    box-sizing: content-box;
+    min-height: 0;
+}
+.tabl .f {
+    aspect-ratio: 1180 / 820;
+}
+.phon .f {
+    aspect-ratio: 390 / 844;
+}
+:is(.tabl, .phon) img {
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+}
+.dev img,
+.scr img {
+    overflow: hidden;
+    background: #1b1c21;
+    color: #fff;
+    font-size: 16px;
+}
 .dev {
     position: absolute;
     bottom: calc(var(--u) * 46);

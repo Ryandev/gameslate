@@ -233,3 +233,10 @@ None. No page has a form, stores anything or loads anything from another address
 - **SITE-36** Each check that answer lists has its run in this repository: the number of tests is a
   floor the files are above, and a nightly check has a nightly run. That those runs pass is for
   "Before the site is published" above.
+- **SITE-37** The drawn device round a picture is at its full size from the start, on every page: each
+  kind of device has its own fixed shape, and the picture fills it from the top. Until a picture comes its
+  screen is dark, with nothing turning; when it lands nothing moves, and one that never comes leaves the
+  frame as it was. _(the maintainer, 2026-12-29: "they start with no height & then grow (looks weird)";
+  checked in Chromium and WebKit, at 390 and 1280 px, by `node tools/ui-check-frames.mjs`; the demo
+  page's check runs its Chromium half)_
+
