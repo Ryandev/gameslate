@@ -1487,11 +1487,13 @@ describe('SettingsPage', () => {
     ])(
         'SETTINGS-119: Plugins lists what was answered, with Forget, on %s: %s',
         async (_who, asker, lists) => {
-            const fetched = vi.fn((_url: string) =>
+            const fetched = vi.fn((url: string) =>
                 Promise.resolve(
                     new Response(
                         JSON.stringify({
                             problem: null,
+                            /* the permissions' own list, which Plugins reads for what is blocked */
+                            games: url === '/api/permissions' ? [] : undefined,
                             answers: [
                                 {
                                     plugin: { id: 'a', name: 'Plugin A' },
