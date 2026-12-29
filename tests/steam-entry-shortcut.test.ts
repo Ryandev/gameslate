@@ -343,6 +343,16 @@ describe('asking before it is added', () => {
         expect(run(['offer']).stdout).toContain('Add GameSlate to Steam');
     });
 
+    it('STEAMENTRY-07: an entry removed and then emptied out by ChimeraOS is asked about again, never put back', () => {
+        run(['shortcut', 'add']);
+        run(['shortcut', 'remove']);
+        fs.writeFileSync(entryFile(), '[]\n');
+        const offered = run(['offer']);
+        expect(offered.status).toBe(0);
+        expect(offered.stdout).toContain('shortcut add');
+        expect(fs.readFileSync(entryFile(), 'utf8')).toBe('[]\n');
+    });
+
     it('STEAMENTRY-07: with no terminal to ask at, nothing is added and it says how to', () => {
         const offered = run(['offer']);
         expect(offered.status).toBe(0);

@@ -161,7 +161,8 @@ offer() {
   if ! is_chimeraos; then
     pictures picture
     said=$(steam_shortcuts check 2>&1) || ready=$?
-  elif [ -e "$SHORTCUT_FILE" ] && ! grep -q '^  deleted: true$' "$SHORTCUT_FILE"; then
+  # ChimeraOS empties the file of an entry that was removed: no `cmd`, no entry
+  elif grep -qs 'cmd: ' "$SHORTCUT_FILE" && ! grep -q '^  deleted: true$' "$SHORTCUT_FILE"; then
     chimera_file "$SHORTCUT_FILE" "$NAME" "$SELF" shown
     pictures picture-chimera
     ready=3
