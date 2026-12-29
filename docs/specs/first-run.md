@@ -101,14 +101,14 @@ Linux the launch option is the player's yes to it, and the build question then f
 - **FIRSTRUN-01** The PC's own page has a **Connect a phone or tablet**
   button where a first-time player sees it: the page the install opens, and the empty Map while no
   other device has ever connected. The press is the yes, so beside the button, before it, the page
-  says what it does: "Devices on your network will be able to see your game." and NETWORK-13's
+  says what it does: "Devices on your network will be able to connect, but only a device you pair will see your game." and NETWORK-13's
   line about public Wi-Fi ("anyone on that network could open GameSlate: turn this off there"), and
   where to turn it off. One press lets other devices connect (the switch of NETWORK-03) and shows
   the code (the QR code and link of NETWORK-10). The code screen is kept simple (the maintainer:
   "reading our instructions is not" the way to sell it): "Scan this with your phone's camera", the
   code, its address, and **Turn off** (and **Close**, over a game) beside the code on a wide
   screen, one short line about public Wi-Fi and, on Windows, that Windows may ask (choose Allow),
-  and the rest, "Devices on your network can now see your game. Turn this off in Settings." and
+  and the rest, "Devices on your network can now connect, but only a device you pair sees your game. Turn this off in Settings." and
   what the connection means, behind **About this connection**, closed. Over a running game the card
   is drawn as the scrolling pop-up the share sheet uses, so on a short screen its buttons are
   reached by scrolling and never lie off it. The button is offered only once the page's claim
@@ -172,7 +172,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   came up and falls with the count, so a device leaving and another joining is seen, and once said
   the line stays until the card is closed or the network turned off. It stays open, with a **Done** button, because scanning only
   connects (it does not pair, so there is no core-made name yet) and any device on the network can
-  load the page. It names no device: a name a device sent is never shown, and the paired name
+  load the unpaired page, which shows nothing of the game. It names no device: a name a device sent is never shown, and the paired name
   (PAIRING-13) is not given to a card that appears before pairing.
 - **FIRSTRUN-09** On an iPhone or iPad the certificate steps still follow the scan
   (PAIRING-31), and the landing page says how many there are before the first one ("4 short

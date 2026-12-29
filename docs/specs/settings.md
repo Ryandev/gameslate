@@ -2459,3 +2459,18 @@ blocks are on the game's permissions page, the build is on the game's page under
 - **SETTINGS-664** "Reading now" names the matched build by its version when the plugin gives one,
   and by its name only when it gives none; the program's own file name is already in the line
   (#920).
+
+- **SETTINGS-676** A game whose maps are built and whose last build ended with failures (this
+  game's job failed, or finished with parts failed, or the build record says the last run failed)
+  does not say "Every map is built" on its page: the Maps headline says "The last build ended with
+  failures" and the button stays Rebuild (#942). A cancelled build is not a failure.
+- **SETTINGS-677** A build's failed parts are told by reason, each reason once: one line per
+  distinct reason with how many parts it stopped ("… (stopped 177 parts)"); a reason that stopped
+  one part keeps that part's name. The reason in "The last build failed: …" is not listed again
+  below it (#942). A reason with nothing in it is told as "could not be built", never an empty
+  bracket, and a build error with nothing in it gives way to the failed parts, then the count.
+  Parts the PC did not list are one separate phrase ("and 157 more parts it did not list"), tied
+  to no reason, and only the parts the PC listed are counted under a reason (#942).
+- **SETTINGS-678** "The last build failed: …" ends in exactly one full stop, whatever stops its
+  reason already ends with: a reason that ends in `?`, `!` or `…` is left as it is and gets no
+  stop, any other gets one (#942).

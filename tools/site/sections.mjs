@@ -94,7 +94,7 @@ export const FIRST_STEPS = [
     {
         id: 'pair',
         title: 'Add the phone, if you want it to change things',
-        text: 'Any device on your network can look. Only a device you add can install plugins or build maps: on the PC choose “Add a device” and scan its code.',
+        text: 'A device sees nothing of GameSlate until you add it. On the PC choose “Add a device”, then scan its code or type its short code.',
     },
     {
         id: 'game',

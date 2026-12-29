@@ -66,7 +66,7 @@ Claude Code identity line the proxy sent went with it (docs/github-issues.md, is
   provider-side cap each setup page recommends (SETTINGS-31) is what covers all devices.
 
 Therefore:
-- The gaming PC user account is inside the trust boundary, and the home Wi-Fi for what any device may do: view, and change pins and notes. Plugins, map builds and updates need the PC itself or a device it paired (`docs/specs/pairing.md`).
+- The gaming PC user account is inside the trust boundary, and the home Wi-Fi only for who may try to connect: a device sees and changes nothing, pins and notes included, unless it is the PC itself or a device the PC paired (`docs/specs/only-paired.md`).
 - Release builds publish the release tarball's SHA-256 (`release.yml`). The app's scripts and styles are served same-origin by the daemon from that tarball, under a CSP of `script-src 'self'` (`packages/daemon/src/http/file-routes.ts`), so there are no Subresource Integrity (SRI) attributes: SRI guards a file fetched from another origin, and whoever could change the daemon's files could change `index.html`'s hashes with them (security audit 2026-12-12, L4).
 - Every request and WebSocket upgrade checks the `Host` header against this machine's names (against DNS rebinding), and every change (a POST, a WebSocket upgrade) refuses a cross-site `Origin`; a request with no `Origin` (any non-browser client) passes that check (`packages/daemon/src/network/access.ts`).
 
@@ -84,10 +84,10 @@ computer it runs on until Settings → Share with another device's "Let other de
 network connect" is turned on, from that computer only (`docs/specs/network-access.md`; the
 gaming PC's service keeps it on). Other devices then reach it over https on the same port, with a
 certificate the PC's own certificate authority signs, installed from the http landing page
-(`docs/specs/pairing.md`). Any device on the LAN or Wi-Fi can see the live game state, the
-player's pins and notes, the hostname and the plugin list, and change pins and what other screens
-show. Only the PC itself (a loopback page) and a device it **paired** may change what the PC runs
-or reads: plugins, map builds and updates (PAIRING-16). The primary, the first device to load
+(`docs/specs/pairing.md`). A device on the LAN or Wi-Fi that is not paired gets only the unpaired page: not the live game
+state, the player's pins and notes, the hostname or the plugin list. Only the PC itself (a
+loopback page) and a device it **paired** see them or change anything, plugins, map builds and
+updates included (PAIRING-69). The one exception is the very first device to open GameSlate on a new install or after a factory reset: it becomes the main device. Open GameSlate on the PC first and that is the PC. (PAIRING-59, 73) The primary, the first device to load
 GameSlate (PAIRING-59), or the PC's own page pairs a device with a
 one-time code in an https link's fragment; the device gets a `__Host-` cookie, and the PC keeps
 only its hash (`packages/daemon/src/pairing*.ts`). No other device manages devices

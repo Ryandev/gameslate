@@ -38,9 +38,8 @@ a switch in Settings → Share with another device.
   the network address (the WINDOWS-13 of before) finds its page settings, AI key included, on
   that address, not on localhost: they're set again once.
 - **Pairing (#17) is the switch's next step.** Since 2026-12-18 the network gets https and a
-  landing page (`pairing.md`, PAIRING-01..05), and pairing: on, every device that can connect may
-  view and change pins and notes, and only a device the PC paired may change plugins, builds and
-  updates (PAIRING-16). The switch stays the outer gate (no listener on the network at all while
+  landing page (`pairing.md`, PAIRING-01..05), and pairing: on, every device that can connect gets only the unpaired page, and only a device the PC paired
+  sees or changes anything of the player's (PAIRING-69 to 71). The switch stays the outer gate (no listener on the network at all while
   off), and turning it on stays a PC-only act, as adding a device is (PAIRING-27).
 
 ## What leaves the PC (`security-design.md`)
@@ -80,7 +79,7 @@ address.
   off (NETWORK-04) is still judged by the socket alone, before any header is read: a proxy on
   the PC that the Host allowlist (`allowsHost`) lets through is served while off, but can't turn
   it on.
-- **NETWORK-04** _(Decided 2026-12-28, the maintainer, #929: turning it off is for a paired device or the PC, never an unpaired device; replaced by PAIRING-82 in [only-paired.md](only-paired.md) when built. What follows is today's rule until then.)_ Turning it off is taken from any device that can connect. The answer goes
+- **NETWORK-04** _(Decided 2026-12-28, the maintainer, #929: turning it off is for a paired device or the PC, never an unpaired device; replaced by PAIRING-82 in [only-paired.md](only-paired.md) when built. What follows is the rule built.)_ Turning it off is taken from a paired device or the PC, never from an unpaired one. The answer goes
   first; then every connection from the network closes (the one that asked included) and new
   ones are refused, while this computer's stay. On a device other than the PC, Share says that
   turning it off disconnects that device too and that only the PC can turn it back on.
