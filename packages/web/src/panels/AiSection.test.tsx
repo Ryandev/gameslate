@@ -1,121 +1,56 @@
-import { act, useState } from 'react';
+import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { endpointId, settingsForKind, type LlmSettings } from '../ai/ai-settings.js';
-import type { ChatOptions } from '../settings/appConfig.js';
 import type { FetchFn } from '../ai/llm-stream.js';
-import { addReplyUsage, emptyUsage, type UsageRecord } from '../ai/llm-usage.js';
-import { render } from '../testing/render.js';
-import { AiSection, currentModels } from './AiSection.js';
+import { addReplyUsage, emptyUsage } from '../ai/llm-usage.js';
+import { currentModels } from '../hooks/useKeyCheck.js';
+import {
+    blur,
+    flush,
+    HOST,
+    listing,
+    noFetch,
+    pick,
+    setup,
+    TEST,
+    type,
+    urlOf,
+} from '../testing/aiSection.js';
 
-/* Settings → Chat AI: the type rows, the fields each type needs, Test, models and usage. */
+/* Settings → Chat AI: the type rows, the fields each type needs, the test question, models, limits
+ * and usage. The steps themselves are in AiSteps.test.tsx. */
 
-/* the URL a fake fetch was called with */
-const urlOf = (u: unknown): string =>
-    typeof u === 'string' ? u : u instanceof URL ? u.href : u instanceof Request ? u.url : '';
-
-const HOST = 'gamingpc.local';
-/* a paid type's Test needs a usage limit chosen (SETTINGS-36) */
+/* a paid type's test question needs a usage limit chosen (SETTINGS-36) */
 const LIMIT = { tokensPerMonth: 1_000_000 };
-
-function Harness(props: {
-    initial: LlmSettings;
-    fetchFn: FetchFn;
-    usage?: UsageRecord;
-    chatOptions?: ChatOptions;
-    onChange?: (s: LlmSettings) => void;
-}) {
-    const [s, setS] = useState(props.initial);
-    return (
-        <AiSection
-            llmSettings={s}
-            onChangeLlmSettings={next => {
-                setS(next);
-                props.onChange?.(next);
-            }}
-            chatOptions={props.chatOptions ?? { hintTier: 2, drawMapTrails: true }}
-            onChangeChatOptions={() => undefined}
-            aiUsage={props.usage ?? emptyUsage(new Date())}
-            fetchFn={props.fetchFn}
-            pageHost={HOST}
-        />
-    );
-}
-
-const noFetch = () => vi.fn<FetchFn>(() => Promise.reject(new Error('no network in this test')));
-
-function setup(
-    initial: LlmSettings,
-    fetchFn: FetchFn = noFetch(),
-    extra: Partial<Parameters<typeof Harness>[0]> = {},
-) {
-    const onChange = vi.fn<(s: LlmSettings) => void>();
-    const r = render(
-        <Harness initial={initial} fetchFn={fetchFn} onChange={onChange} {...extra} />,
-    );
-    const field = (label: string) =>
-        [...r.container.querySelectorAll('label.ai-field')]
-            .find(l => l.querySelector('span')?.textContent === label)
-            ?.querySelector<HTMLInputElement | HTMLSelectElement>('input, select') ?? null;
-    const labels = () =>
-        [...r.container.querySelectorAll('label.ai-field > span')].map(s => s.textContent);
-    return { ...r, onChange, field, labels };
-}
 
 /* the origins a fake fetch was asked for */
 const originsOf = (fetchFn: ReturnType<typeof vi.fn<FetchFn>>) =>
     new Set(fetchFn.mock.calls.map(c => new URL(urlOf(c[0])).origin));
 
-/* the field losing focus (React's onBlur listens for focusout) */
-function blur(el: HTMLInputElement | HTMLSelectElement | null) {
-    if (!el) throw new Error('no such field');
-    act(() => {
-        el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-    });
-}
-
-/* React reads a field's value through the prototype setter, then an input/change event */
-function type(el: HTMLInputElement | HTMLSelectElement | null, value: string) {
-    if (!el) throw new Error('no such field');
-    const proto =
-        el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
-    act(() => {
-        Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(el, value);
-        el.dispatchEvent(
-            new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }),
-        );
-    });
-}
-
-/* a tap on the row of a type (the label wraps its radio button, so the click reaches it) */
-function pickKind(root: HTMLElement, kind: string) {
-    const input = root.querySelector<HTMLInputElement>(`fieldset input[value="${kind}"]`);
-    if (!input) throw new Error(`no row for ${kind}`);
-    act(() => input.closest('label')?.click());
-}
+/* a tap on "Set my own limit", which shows the two token fields */
+const ownLimit = (r: { container: HTMLElement }) => pick(r.container, 'own');
 const checkedKind = (root: HTMLElement) =>
     root.querySelector<HTMLInputElement>('fieldset input:checked')?.value;
-
-const flush = () =>
-    act(async () => {
-        await vi.advanceTimersByTimeAsync(1000);
-    });
 
 afterEach(() => vi.useRealTimers());
 
 describe('the Chat AI section', () => {
-    it('SETTINGS-12, SETTINGS-354, SETTINGS-358: starts with "Type of AI key", a row for each of the seven types, no dropdown', () => {
+    it('SETTINGS-12, SETTINGS-354, SETTINGS-358: asks "Which AI do you use?", a row for each of the seven types, no dropdown', () => {
         const r = setup(settingsForKind('anthropic', HOST));
         const group = r.container.querySelector('fieldset');
-        expect(group?.querySelector('legend')?.textContent).toBe('Type of AI key');
+        const named = group?.getAttribute('aria-labelledby') ?? '';
+        expect(r.container.querySelector(`[id="${named}"]`)?.textContent).toBe(
+            'Which AI do you use?',
+        );
         expect(r.container.querySelector('select')).toBeNull();
         expect(group?.querySelector<HTMLInputElement>('input:checked')?.value).toBe('anthropic');
         const options = [...(group?.querySelectorAll('.choice-row-name') ?? [])].map(
             o => o.textContent,
         );
         expect(options).toEqual([
+            'Google Gemini',
             'Anthropic API key',
             'OpenAI API key',
-            'Google Gemini',
             'OpenRouter',
             'LiteLLM (self-hosted)',
             'Ollama / LM Studio (local)',
@@ -124,30 +59,25 @@ describe('the Chat AI section', () => {
     });
 
     it.each([
-        ['anthropic', ['API key', 'Model', 'Daily limit (tokens)', 'Monthly limit (tokens)']],
-        ['gemini', ['API key', 'Model', 'Daily limit (tokens)', 'Monthly limit (tokens)']],
-        [
-            'litellm',
-            ['Address', 'Virtual key', 'Model', 'Daily limit (tokens)', 'Monthly limit (tokens)'],
-        ],
-        ['local', ['Address', 'Model', 'Daily limit (tokens)', 'Monthly limit (tokens)']],
-        [
-            'openai-compatible',
-            [
-                'Address',
-                'API key (optional)',
-                'Model',
-                'Daily limit (tokens)',
-                'Monthly limit (tokens)',
-            ],
-        ],
+        ['anthropic', ['API key']],
+        ['gemini', ['API key']],
+        ['litellm', ['Address', 'Virtual key']],
+        ['openai-compatible', ['Address', 'API key (optional)']],
     ] as const)('SETTINGS-13: %s shows only the fields it needs', (kind, fields) => {
-        expect(setup(settingsForKind(kind, HOST)).labels()).toEqual(fields);
+        const r = setup({ ...settingsForKind(kind, HOST), baseUrl: '' });
+        expect(r.labels()).toEqual(fields);
+    });
+
+    it('SETTINGS-13: Ollama / LM Studio asks for an address and no key', () => {
+        const r = setup({ ...settingsForKind('local', HOST), baseUrl: '' });
+        expect(r.labels()).toEqual(['Address']);
+        expect(r.text()).not.toContain('It stays on this device.');
     });
 
     it('SETTINGS-13: choosing a self-hosted type fills in its usual address, and drops the old key', () => {
         const r = setup({ ...settingsForKind('anthropic', HOST), apiKey: 'sk-ant-k' });
-        pickKind(r.container, 'litellm');
+        r.change('AI');
+        pick(r.container, 'litellm');
         expect(r.field('Address')?.value).toBe('http://gamingpc.local:4000/v1');
         expect(r.field('Virtual key')?.value).toBe('');
         expect(r.onChange).toHaveBeenLastCalledWith(
@@ -157,6 +87,8 @@ describe('the Chat AI section', () => {
 
     it("SETTINGS-357: arrowing across rows and back keeps each type's typed key, and the limits follow", () => {
         const r = setup({ ...settingsForKind('anthropic', HOST), apiKey: 'sk-ant-k', ...LIMIT });
+        r.change('AI');
+        r.change('Key');
         const arrow = (key: string) => {
             const on = r.container.querySelector<HTMLInputElement>('fieldset input:checked');
             act(() => {
@@ -173,33 +105,31 @@ describe('the Chat AI section', () => {
         expect(r.field('API key')?.value).toBe('sk-openai-k');
         arrow('ArrowUp');
         expect(checkedKind(r.container)).toBe('anthropic');
+        /* its key was taken before, so its step is finished again */
+        expect(r.field('API key')).toBeNull();
+        r.change('Key');
         expect(r.field('API key')?.value).toBe('sk-ant-k');
         expect(r.onChange).toHaveBeenLastCalledWith(
             expect.objectContaining({ kind: 'anthropic', apiKey: 'sk-ant-k', ...LIMIT }),
         );
     });
 
-    it("SETTINGS-15: the model field offers the provider's models, and still takes a typed name", async () => {
+    it("SETTINGS-15: the models are the provider's own, as rows, with no name to type and no datalist", async () => {
         vi.useFakeTimers();
-        const fetchFn = vi.fn<FetchFn>(() =>
-            Promise.resolve(Response.json({ data: [{ id: 'gemini-b' }, { id: 'gemini-a' }] })),
-        );
-        const r = setup({ ...settingsForKind('gemini', HOST), apiKey: 'AIza' }, fetchFn);
+        const fetchFn = listing(['gemini-b', 'gemini-a']);
+        const r = setup({ ...settingsForKind('gemini', HOST), apiKey: 'AIza', model: '' }, fetchFn);
         await flush();
-        const listed = [...r.container.querySelectorAll('#ai-model-list option')].map(o =>
-            o.getAttribute('value'),
-        );
-        expect(listed).toEqual(['gemini-a', 'gemini-b']);
+        expect(r.rows('Model')).toEqual(['gemini-a', 'gemini-b']);
         expect(urlOf(fetchFn.mock.calls[0]?.[0])).toBe(
             'https://generativelanguage.googleapis.com/v1beta/openai/models',
         );
-        type(r.field('Model'), 'my-own-model');
-        expect(r.onChange).toHaveBeenLastCalledWith(
-            expect.objectContaining({ model: 'my-own-model' }),
-        );
+        expect(r.field('Model')).toBeNull();
+        expect(r.container.querySelector('datalist')).toBeNull();
+        pick(r.container, 'gemini-a');
+        expect(r.onChange).toHaveBeenLastCalledWith(expect.objectContaining({ model: 'gemini-a' }));
     });
 
-    it('SETTINGS-16: Test shows "Connected", or the provider\'s own words', async () => {
+    it('SETTINGS-16: the test question shows "Connected", or the provider\'s own words', async () => {
         const replies = [
             new Response('data: {"choices":[{"delta":{"content":"OK"}}]}\n'),
             new Response(
@@ -218,10 +148,10 @@ describe('the Chat AI section', () => {
             { ...settingsForKind('gemini', HOST), apiKey: 'AIza', model: 'gemini-a', ...LIMIT },
             fetchFn,
         );
-        r.click(r.button('Test'));
+        r.click(r.button(TEST));
         await act(async () => {});
         expect(r.container.querySelector('.ai-test-result')?.textContent).toBe('Connected');
-        r.click(r.button('Test'));
+        r.click(r.button(TEST));
         await act(async () => {});
         expect(r.container.querySelector('.ai-test-result')?.textContent).toBe(
             'API key not valid. Please pass a valid API key.',
@@ -234,7 +164,7 @@ describe('the Chat AI section', () => {
             "This device opens GameSlate securely (https), so it can't reach an AI server at an http:// address. Chat with this server from GameSlate in the PC's own browser.";
         const own = { ...settingsForKind('litellm', HOST), baseUrl: 'http://192.168.1.9:4000/v1' };
 
-        it("a plain-http address says why it can't be reached, and Test says the same without sending", async () => {
+        it("a plain-http address says why it can't be reached, once, and sends nothing", async () => {
             vi.useFakeTimers();
             vi.stubGlobal('location', { origin: 'https://gamingpc.local:4311', hostname: HOST });
             const fetchFn = noFetch();
@@ -242,14 +172,12 @@ describe('the Chat AI section', () => {
             /* the model list is asked for once the address settles: its refusal isn't said again */
             await flush();
             expect(r.container.querySelector('.ai-insecure-note')?.textContent).toBe(SAYS);
-            r.click(r.button('Test'));
-            await act(async () => {});
-            /* said once: Test points at the note rather than repeating it */
-            expect(r.container.querySelector('.ai-test-result')?.textContent).toBe(
-                'Not sent: see the note under Address.',
-            );
+            expect(r.text().split(SAYS)).toHaveLength(2);
+            /* the setup waits at the address: no test, no model */
+            expect(r.button(TEST)).toBeUndefined();
+            expect(r.rows('Model')).toEqual([]);
+            expect(r.container.querySelector('.ai-check')).toBeNull();
             expect(r.field('Address')?.getAttribute('aria-describedby')).toBe('ai-address-note');
-            expect(r.text()).not.toContain('No model list');
             expect(fetchFn).not.toHaveBeenCalled();
         });
 
@@ -289,6 +217,7 @@ describe('the Chat AI section', () => {
 
     it('SETTINGS-28: shows the key masked, in a password field', () => {
         const r = setup({ ...settingsForKind('anthropic', HOST), apiKey: 'sk-ant-api03-masked' });
+        r.change('Key');
         expect(r.field('API key')?.getAttribute('type')).toBe('password');
         expect(r.container.textContent).not.toContain('sk-ant-api03-masked');
     });
@@ -306,6 +235,7 @@ describe('the Chat AI section', () => {
         expect(r.container.querySelector('.ai-usage-line.is-warn')?.textContent).toBe(
             "Nearly at today's limit on this device.",
         );
+        r.change('Daily limit');
         type(r.field('Monthly limit (tokens)'), '50,000');
         expect(r.onChange).toHaveBeenLastCalledWith(
             expect.objectContaining({ tokensPerMonth: 50_000 }),
@@ -344,7 +274,7 @@ describe('the Chat AI section', () => {
         expect(fetchFn).not.toHaveBeenCalled();
     });
     it("SETTINGS-19: How to set this up opens the type's steps over the page, and closes", () => {
-        const r = setup(settingsForKind('local', HOST));
+        const r = setup({ ...settingsForKind('local', HOST), baseUrl: '' });
         r.click(r.button('How to set this up'));
         const sheet = r.container.querySelector('.ai-help-sheet');
         expect(sheet?.getAttribute('aria-label')).toBe('Ollama / LM Studio (local)');
@@ -356,14 +286,21 @@ describe('the Chat AI section', () => {
         expect(r.container.querySelector('.ai-help-sheet')).toBeNull();
     });
 
-    it('CHAT-05, SETTINGS-358: with no AI set up, the free options note sits above the type rows; set up, it goes', () => {
+    it('CHAT-05, SETTINGS-358: the rows say which are free, with no sponsor and a way to choose', () => {
         const r = setup(settingsForKind('anthropic', HOST));
-        const note = r.container.querySelector('.no-ai-note');
-        expect(note?.textContent).toContain('No AI set up yet. Free ways to try it:');
-        const order = [...r.container.querySelectorAll('.no-ai-note, fieldset.choice-rows')];
-        expect(order[0]?.classList.contains('no-ai-note')).toBe(true);
-        type(r.field('API key'), 'sk-ant-api03-k');
-        expect(r.container.querySelector('.no-ai-note')).toBeNull();
+        const line = (kind: string) =>
+            r.container
+                .querySelector(`fieldset input[value="${kind}"]`)
+                ?.closest('label')
+                ?.querySelector('.choice-row-desc')?.textContent;
+        expect(line('gemini')).toBe('Has a free tier');
+        expect(line('local')).toBe('On your own PC, no charge');
+        /* the paid-only APIs are never called free (CHAT-07) */
+        expect(line('anthropic')).toBeUndefined();
+        expect(line('openai')).toBeUndefined();
+        expect(r.text()).toContain('Not sponsored: GameSlate gets nothing from these links.');
+        r.click(r.button('How to choose'));
+        expect(r.container.querySelector('.ai-help-sheet')).not.toBeNull();
     });
 
     it('SETTINGS-17: an address typed a letter at a time is never asked, with the key or without', async () => {
@@ -408,7 +345,7 @@ describe('the Chat AI section', () => {
             const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(Response.json({ data: [] })));
             const r = setup(settings, fetchFn);
             await flush();
-            r.click(r.button('Test'));
+            r.click(r.button(TEST));
             await flush();
             expect(fetchFn.mock.calls.length).toBeGreaterThanOrEqual(2);
             expect(originsOf(fetchFn)).toEqual(new Set([origin]));
@@ -416,7 +353,8 @@ describe('the Chat AI section', () => {
         }
     });
 
-    it('SETTINGS-16: a Test answer for settings since changed is dropped, and Test waits for its answer', async () => {
+    it('SETTINGS-16: an answer for settings since changed is dropped, and the button waits for its answer', async () => {
+        vi.useFakeTimers();
         let answer: (r: Response) => void = () => undefined;
         const fetchFn = vi.fn<FetchFn>(url =>
             urlOf(url).endsWith('/v1/messages')
@@ -429,9 +367,11 @@ describe('the Chat AI section', () => {
             { ...settingsForKind('anthropic', HOST), apiKey: 'sk-ant-api03-old', ...LIMIT },
             fetchFn,
         );
-        r.click(r.button('Test'));
-        expect(r.button('Testing…')?.disabled).toBe(true);
-        type(r.field('API key'), 'sk-ant-api03-new');
+        await flush();
+        r.click(r.button(TEST));
+        expect(r.button('Asking…')?.getAttribute('aria-disabled')).toBe('true');
+        r.change('Model');
+        type(r.field('Model'), 'claude-other');
         await act(async () => {
             answer(
                 new Response('data: {"type":"content_block_delta","delta":{"text":"OK"}}\n\n', {
@@ -442,40 +382,47 @@ describe('the Chat AI section', () => {
         });
         await act(async () => {});
         expect(r.container.querySelector('.ai-test-result')).toBeNull();
-        expect(r.button('Test')?.disabled).toBe(false);
+        expect(r.button(TEST)?.disabled).toBe(false);
     });
 
-    it("SETTINGS-15: says why there's no model list under the model field", async () => {
+    it('SETTINGS-15: with no list, says why, and takes a typed name', async () => {
         vi.useFakeTimers();
         const fetchFn = vi.fn<FetchFn>(() =>
-            Promise.resolve(Response.json({ error: { message: 'Invalid key.' } }, { status: 401 })),
+            Promise.resolve(
+                Response.json({ error: { message: 'This key may not list.' } }, { status: 403 }),
+            ),
         );
         const r = setup({ ...settingsForKind('openai', HOST), apiKey: 'sk-k' }, fetchFn);
         await flush();
-        expect(r.container.querySelector('.ai-field-note')?.textContent).toBe(
-            'No model list: Invalid key.',
+        expect(r.field('Model')?.parentElement?.querySelector('.ai-field-note')?.textContent).toBe(
+            'There is no list to pick from: This key may not list.',
+        );
+        type(r.field('Model'), 'my-own-model');
+        expect(r.onChange).toHaveBeenLastCalledWith(
+            expect.objectContaining({ model: 'my-own-model' }),
         );
     });
 
-    it('SETTINGS-11: says beside the limits when replies went uncounted, and only with a limit set', () => {
+    it('SETTINGS-11: says with the usage when replies went uncounted, and only with a limit set', () => {
         const now = new Date();
         const usage = addReplyUsage(addReplyUsage(emptyUsage(now), null, now), null, now);
+        const COUNT =
+            "2 replies this month came without a token count, so the limits couldn't count them.";
         const limited = setup(
             { ...settingsForKind('local', HOST), model: 'm', tokensPerDay: 1000 },
             noFetch(),
             { usage },
         );
-        expect(limited.container.querySelector('.ai-limits + .ai-usage-line')?.textContent).toBe(
-            "2 replies this month came without a token count, so the limits couldn't count them.",
-        );
+        expect(limited.container.querySelector('.ai-usage')?.textContent).toContain(COUNT);
         limited.unmount();
         const unlimited = setup({ ...settingsForKind('local', HOST), model: 'm' }, noFetch(), {
             usage,
         });
-        expect(unlimited.container.querySelector('.ai-limits + .ai-usage-line')).toBeNull();
+        expect(unlimited.container.querySelector('.ai-usage')).not.toBeNull();
+        expect(unlimited.text()).not.toContain('without a token count');
     });
 
-    it('SETTINGS-16: Test uses the address as typed, even when the field never lost focus', async () => {
+    it('SETTINGS-16: Done and the test question use the address as typed, even when the field never lost focus', async () => {
         const fetchFn = vi.fn<FetchFn>(() =>
             Promise.resolve(new Response('data: {"choices":[{"delta":{"content":"OK"}}]}\n')),
         );
@@ -483,15 +430,25 @@ describe('the Chat AI section', () => {
             { ...settingsForKind('litellm', HOST), apiKey: 'sk-virtual', model: 'm', ...LIMIT },
             fetchFn,
         );
+        r.change('Key');
         type(r.field('Address'), 'http://192.168.1.10:4000/v1');
         /* iOS Safari: the tap doesn't blur the field */
-        r.click(r.button('Test'));
+        r.click(r.button(TEST));
         await act(async () => {});
         expect(originsOf(fetchFn)).toEqual(new Set(['http://192.168.1.10:4000']));
         expect(r.onChange).toHaveBeenLastCalledWith(
             expect.objectContaining({ baseUrl: 'http://192.168.1.10:4000/v1' }),
         );
-        expect(r.container.querySelector('.ai-test-result')?.textContent).toBe('Connected');
+        const done = setup(
+            { ...settingsForKind('litellm', HOST), apiKey: 'sk-virtual', model: 'm', ...LIMIT },
+            noFetch(),
+        );
+        done.change('Key');
+        type(done.field('Address'), 'http://192.168.1.11:4000/v1');
+        done.click(done.button('Done'));
+        expect(done.onChange).toHaveBeenLastCalledWith(
+            expect.objectContaining({ baseUrl: 'http://192.168.1.11:4000/v1' }),
+        );
     });
 });
 
@@ -697,6 +654,7 @@ describe('the usage limit a paid AI needs', () => {
 
     it('SETTINGS-34: both fields start empty and are marked required until one is set', () => {
         const r = setup({ ...settingsForKind('anthropic', HOST), apiKey: 'k' });
+        ownLimit(r);
         expect(r.field('Daily limit (tokens)')?.value).toBe('');
         expect(r.field('Monthly limit (tokens)')?.value).toBe('');
         expect(r.field('Daily limit (tokens)')?.getAttribute('placeholder')).toBe('Not chosen');
@@ -723,6 +681,7 @@ describe('the usage limit a paid AI needs', () => {
 
     it('SETTINGS-36: no "Required" labels, and the one line is muted, not the limit\'s red', () => {
         const r = setup({ ...settingsForKind('anthropic', HOST), apiKey: 'k' });
+        ownLimit(r);
         expect(r.text()).not.toContain('Required');
         expect(neededNote(r)?.classList.contains('is-quiet')).toBe(true);
         expect(neededNote(r)?.classList.contains('is-limited')).toBe(false);
@@ -730,6 +689,8 @@ describe('the usage limit a paid AI needs', () => {
 
     it('SETTINGS-34: Ollama / LM Studio needs none, and says why', () => {
         const r = setup({ ...settingsForKind('local', HOST), model: 'm' });
+        r.change('Daily limit');
+        ownLimit(r);
         expect(required(r)).toEqual([false, false]);
         expect(r.text()).toContain('No limit needed. This AI runs on your own machine: no charge.');
         expect(r.field('Daily limit (tokens)')?.getAttribute('placeholder')).toBe('No limit');
@@ -741,11 +702,13 @@ describe('the usage limit a paid AI needs', () => {
             baseUrl: 'https://llm-proxy.example.net/v1',
             model: 'm',
         });
+        ownLimit(r);
         expect(r.text()).not.toContain('No limit needed');
         expect(required(r)).toEqual([true, true]);
-        expect(neededNote(r)?.textContent).toBe(
-            `This address isn't on your own machine or network, so it may charge. ${NEEDED}`,
+        expect(r.text()).toContain(
+            "This address isn't on your own machine or network, so it may charge.",
         );
+        expect(neededNote(r)).not.toBeNull();
         expect(r.field('Daily limit (tokens)')?.getAttribute('placeholder')).toBe('Not chosen');
     });
 
@@ -753,6 +716,7 @@ describe('the usage limit a paid AI needs', () => {
         'SETTINGS-35: %s is refused with a message by the field, and is no limit',
         bad => {
             const r = setup({ ...settingsForKind('openai', HOST), apiKey: 'k' });
+            ownLimit(r);
             type(r.field('Daily limit (tokens)'), bad);
             expect(r.field('Daily limit (tokens)')?.value).toBe(bad);
             expect(r.field('Daily limit (tokens)')?.getAttribute('aria-invalid')).toBe('true');
@@ -766,24 +730,22 @@ describe('the usage limit a paid AI needs', () => {
         },
     );
 
-    it('SETTINGS-36: Test with no limit says to set one and sends nothing that costs', async () => {
-        const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(Response.json({ data: [] })));
-        const r = setup(
-            { ...settingsForKind('anthropic', HOST), apiKey: 'sk-ant-api03-k' },
-            fetchFn,
-        );
-        r.click(r.button('Test'));
-        await act(async () => {});
-        expect(r.container.querySelector('.ai-test-result')?.textContent).toBe(
-            'Set a usage limit in Settings → Chat AI to start chatting.',
-        );
+    it('SETTINGS-36: with no limit nothing that costs can be sent: Start is dim and there is no test question', async () => {
+        vi.useFakeTimers();
+        const fetchFn = listing(['claude-sonnet-5-5']);
+        const r = setup({ ...settingsForKind('anthropic', HOST), apiKey: 'k' }, fetchFn);
+        await flush();
+        expect(r.button('Start chatting')?.disabled).toBe(true);
+        expect(r.button(TEST)).toBeUndefined();
         expect(
-            fetchFn.mock.calls.map(c => urlOf(c[0])).filter(u => u.endsWith('/messages')),
+            fetchFn.mock.calls.map(c => urlOf(c[0])).filter(u => !u.endsWith('/models?limit=100')),
         ).toEqual([]);
     });
 
     it("SETTINGS-37: beside each limit, an estimate in dollars at the model's prices", () => {
-        const r = setup({ ...settingsForKind('anthropic', HOST), apiKey: 'k' });
+        const claude = { ...settingsForKind('anthropic', HOST), apiKey: 'k' };
+        const r = setup({ ...claude, model: 'claude-sonnet-5-5' });
+        ownLimit(r);
         type(r.field('Daily limit (tokens)'), '200,000');
         expect(noteBy(r, 'Daily limit (tokens)')).toBe(
             "About $0.56 a day at claude-sonnet-5-5's prices: an estimate, assuming 9 in 10 tokens are input, as GameSlate's chats mostly are.",
@@ -798,6 +760,7 @@ describe('the usage limit a paid AI needs', () => {
             model: 'claude-next',
             tokensPerDay: 1000,
         });
+        r.change('Daily limit');
         expect(noteBy(r, 'Daily limit (tokens)')).toBe(
             'No price known for claude-next, so no estimate in dollars.',
         );
@@ -807,6 +770,7 @@ describe('the usage limit a paid AI needs', () => {
             model: 'm',
             tokensPerMonth: 1000,
         });
+        lite.change('Monthly limit');
         expect(noteBy(lite, 'Monthly limit (tokens)')).toBe(
             'No price known for this model, so no estimate in dollars.',
         );
@@ -818,8 +782,9 @@ describe('the usage limit a paid AI needs', () => {
             noFetch(),
             { chatOptions: { hintTier: 2, drawMapTrails: true, fastMode: true } },
         );
+        r.change('Daily limit');
         expect(noteBy(r, 'Daily limit (tokens)')).toMatch(
-            /\. Fast replies use claude-haiku-4-5, which costs less\.$/,
+            /\. Fast replies use claude-haiku-5-5, which costs less\.$/,
         );
     });
 
@@ -849,6 +814,7 @@ describe('the usage limit a paid AI needs', () => {
             fetchFn,
         );
         await flush();
+        r.change('Monthly limit');
         /* 900,000 in at $1/M plus 100,000 out at $4/M */
         expect(noteBy(r, 'Monthly limit (tokens)')).toMatch(
             /^About \$1\.30 a month at x\/y's prices/,

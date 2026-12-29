@@ -8,6 +8,7 @@ import './widgets/step-pictures.css';
 import './manual/manual.css';
 import './pad/pad.css';
 import './panels/settings-shell.css';
+import './panels/ai-setup.css';
 import './panels/settings-plugins.css';
 import './panels/needs-you.css';
 import './panels/settings-share.css';

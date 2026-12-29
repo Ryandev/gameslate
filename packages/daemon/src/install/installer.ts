@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import createDebug from 'debug';
 import {
@@ -103,10 +104,17 @@ export class PluginInstaller {
         return path.dirname(path.resolve(dir)) === path.resolve(this.pluginsDir);
     }
 
+    /* a copy in the data folder's `plugins`, which a Linux update keeps (PLUGINS-92) */
+    private isKeptDir(dir: string): boolean {
+        const { keptDir } = this.opts;
+        return keptDir !== undefined && path.dirname(path.resolve(dir)) === path.resolve(keptDir);
+    }
+
     /** What the cog shows for a loaded plugin: null for a preset (loaded from another folder). */
     info(id: string, dir: string): InstalledInfo | null {
         const entry = this.find(id);
-        if (!this.isInstalledDir(dir)) return null;
+        if (!this.isInstalledDir(dir))
+            return !entry && this.isKeptDir(dir) ? this.keptInfo(id, dir) : null;
         if (!entry) return this.keptInfo(id, dir);
         const pending = entry.pending;
         const automatic = this.installsItself(entry);
@@ -132,12 +140,21 @@ export class PluginInstaller {
         };
     }
 
-    /** The loaded copy under `<root>/plugins` that has no install record: what a Linux update keeps
-     * from a tarball that held plugins (PLUGINS-72, 87). */
+    /** The loaded copy under `<root>/plugins` or the data folder's `plugins` that has no install
+     * record: what a Linux update keeps from a tarball that held plugins (PLUGINS-72, 87, 92). */
     private kept(id: string): PluginManifest | undefined {
         if (this.find(id)) return undefined;
-        return this.opts.loaded().find(p => p.manifest.id === id && this.isInstalledDir(p.dir))
-            ?.manifest;
+        return this.opts
+            .loaded()
+            .find(
+                p => p.manifest.id === id && (this.isInstalledDir(p.dir) || this.isKeptDir(p.dir)),
+            )?.manifest;
+    }
+
+    /* a copy in the data folder, which the daemon can't delete: Remove hides it (PLUGINS-92, 67) */
+    private keepsCopyOf(id: string): boolean {
+        const { keptDir } = this.opts;
+        return keptDir !== undefined && fs.existsSync(path.join(keptDir, id));
     }
 
     /* a kept copy: nothing to update from, the core's newer pin over it (PLUGINS-92) */
@@ -288,8 +305,10 @@ export class PluginInstaller {
             this.opts.fileGrants.forget(id);
             removeFolders(this.opts.root, id);
             const { [id]: _removed, ...rest } = this.state.plugins;
+            const removed = withRemoved(withoutWanted(this.state, id), id, true);
+            /* a copy kept in the data folder would load again once the installs folder's is gone */
             this.write({
-                ...withRemoved(withoutWanted(this.state, id), id, true),
+                ...(this.keepsCopyOf(id) ? withHidden(removed, id, true) : removed),
                 plugins: rest,
             });
             await this.opts.reload();

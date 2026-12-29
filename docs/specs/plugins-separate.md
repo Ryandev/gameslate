@@ -176,8 +176,10 @@ that fails a check is used, and a failed list never lowers what the core's own i
   "the old install is put back" is true of the choice as well. Held for a failed copy, a failed move
   and a restart that fails, each with a choice given. (the lead, #1090, 2026-12-29)
 - **PLUGINS-87** A folder at `plugins-wanted.json`, or a link to one, stops the Linux install before
-  anything is written, saying so and that nothing was changed (as for the command and the unit).
-  (the lead, #1090, 2026-12-29)
+  anything is written, saying so and that nothing was changed (as for the command and the unit):
+  with a choice to write or without one (a plain run says nothing of "your plugin choice is kept"),
+  and before the data folder's own folders are made, so "nothing was changed" is true on a home
+  with no install. (the lead, #1090, 2026-12-29; #1105)
 - **PLUGINS-88** The Linux default "all" is marked `"byDefault": true` (PLUGINS-81, 83) and is written
   only on a first install, which is all of these: no version record, no `gameslate.mjs`, no
   `plugins-wanted.json` and no `installed/installed.json` (a daemon that has run has recorded what it
@@ -349,11 +351,19 @@ once that is built. What the installer and the daemon do with the file is held h
   the index holds is wanted when it is not installed, not loaded, not hidden, not wanted already,
   and **not removed by the player**: removing a chosen plugin is recorded (`removed` in
   `installed.json`) and a new `installId` clears it (PLUGINS-05). An unreadable file does this for
-  nothing. (PLUGINS-26, 67; the lead, #1093, 2026-12-29)
-- _PLUGINS-92 (not built: the offer looks in `installed/plugins`, where the test harness keeps a kept copy, but a real Linux update keeps them in `<dataDir>/plugins`, so on a real install the card is not offered the pin; the lead, #1093) A plugin kept by a Linux update, a bare folder in `<dataDir>/plugins` with no
+  nothing. Decided (the lead, 2026-12-29, #1104): the fetch stays automatic although the permissions
+  the player was shown are not recorded; a wanted entry keeps the pin's permissions as they were when it
+  was wanted, and a later pin that asks for more still waits for a yes (PLUGINS-67). The installer page
+  and the index come from one build, so what was shown and what is fetched differ only when a later
+  GameSlate finds a chosen plugin still missing, and "Read this game?" asks for each build before
+  anything is read. The shown list is not put in `plugins-wanted.json`. (PLUGINS-26, 67; the lead, #1093, 2026-12-29)
+- **PLUGINS-92** A plugin kept by a Linux update, a bare folder in `<dataDir>/plugins` with no
   install record (PLUGINS-72), is offered the core's newer pin like an index install: its card says
   "Update to <version>", Install over it works, and it can be removed. A copy as new as the pin gets
-  no offer. (SETTINGS-95; the lead, #1093, 2026-12-29)_
+  no offer. The data folder is read-only to the daemon (the unit's sandbox), so Install writes the
+  new copy under `installed/plugins`, which wins, and Remove deletes that copy and hides the kept
+  one (PLUGINS-67): neither comes back after a restart. Held with the folders `daemonPaths` gives.
+  (SETTINGS-95; the lead, #1093, 2026-12-29)
 - **PLUGINS-93** Every artifact we package either holds plugins or has a writer of
   `plugins-wanted.json`: the zip's packer, the installer script, the Linux installer. A new
   `tools/package-*.mjs` fails a test until it is listed with its writer. (PLUGINS-01, 85)
@@ -361,6 +371,18 @@ once that is built. What the installer and the daemon do with the file is held h
   page says "No game plugins are installed. Add them in Settings → Plugins." in place of "No game
   streaming", and the words Settings → Plugins open Settings at Plugins; until the list has come it
   says nothing of plugins. (PLUGINS-25; the lead, #1093, 2026-12-29)
+- **PLUGINS-95** The front page tells three states apart from the PC's own record (PLUGINS-26: the
+  chosen plugins not installed yet) and its plugin list, where it would say "No game streaming":
+  - nothing installed and nothing wanted: PLUGINS-94's words;
+  - chosen plugins not installed yet and any of them has not failed: "GameSlate's game plugins are
+    on their way." (PLUGINS-25's words for the first-run page), with no prompt to add any;
+  - the chosen ones all failed, or plugins were found and every one refused: "No game plugins could
+    be installed. See Settings → Plugins.", the last two words opening Settings at Plugins.
+
+  The PC tells the page one word, `chosen` (`coming`, `failed` or none), worked out on the PC (the
+  refused half is the page's, from the list it already has): never an id or a plugin's or a failure's
+  words (SETTINGS-257). On a phone the sentence's last words and its
+  full stop stay together. (PLUGINS-25, 26, 94; the lead, #1104)
 
 ### Stop bundling, the build's side (step 6 of the build order)
 

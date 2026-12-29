@@ -17,6 +17,7 @@ const SHEETS = [
     '../manual/manual.css',
     '../pad/pad.css',
     './settings-shell.css',
+    './ai-setup.css',
     './settings-plugins.css',
     './needs-you.css',
     './settings-share.css',
@@ -96,6 +97,7 @@ describe('no other rule draws a different ring (STEAMENTRY-03)', () => {
         const rules: Array<{ sel: string; body: string }> = [];
         for (const f of [
             './settings-shell.css',
+            './ai-setup.css',
             './settings-plugins.css',
             './needs-you.css',
             './settings-share.css',
