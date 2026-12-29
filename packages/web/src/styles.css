@@ -1413,51 +1413,182 @@ select {
     max-width: 34rem;
 }
 
-/* PAIRING-130, 131: the unpaired page's head, and its label, field and button a row each */
-.unpaired-head {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    column-gap: 10px;
-    max-width: 34rem;
-    margin-bottom: 16px;
+/* PAIRING-135: what stands in for the app before a device is let in, in the middle of the screen.
+ * The page is outside the shell, so it takes the screen's height itself; the card's auto margins
+ * centre it and give way when it is taller, so it scrolls from its top with nothing cut off. */
+.door-page {
+    height: 100dvh;
+    padding-top: calc(20px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
 }
-.unpaired-name {
-    font-size: 17px;
-    font-weight: 700;
-}
-.unpaired-title {
-    grid-column: 1 / -1;
-    margin: 12px 0 0;
-    font-size: 22px;
-}
-.unpaired-form {
+.door-card {
+    margin: auto;
+    width: 100%;
+    max-width: 380px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    max-width: 34rem;
+    align-items: center;
+    gap: 14px;
 }
-.unpaired-form .no-game-steps-title {
+.door-card > .no-game-steps-title {
     margin: 0;
-}
-.unpaired-field {
-    min-height: 44px;
-    padding: 0 12px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--ink);
-    font-size: 17px;
-}
-.unpaired-go {
-    min-height: 44px;
-    justify-content: center;
-    font-size: 15px;
+    text-align: center;
 }
 
-/* the steps under the form get the gap the head has, not the form's edge */
-.unpaired-steps {
-    margin-top: 16px;
+/* PAIRING-130, 131, 134: the unpaired page's head, the hint over the code's boxes and its
+ * button, and the help */
+.unpaired-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+.unpaired-name {
+    font-size: 14px;
+    color: var(--muted);
+}
+.unpaired-title {
+    margin: 6px 0;
+    font-size: 24px;
+    line-height: 1.25;
+    text-align: center;
+}
+.unpaired-form {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.unpaired-form label {
+    color: var(--muted);
+    text-align: center;
+}
+.unpaired-form [role='alert'] {
+    margin: 0;
+    text-align: center;
+    color: var(--danger-text);
+}
+/* the real field lies unseen over the boxes, so a tap on any of them is a tap on it; its text is
+ * 16 px or more, or iOS zooms the page in when it is tapped */
+.code-entry {
+    position: relative;
+}
+.code-entry input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    font-size: 20px;
+}
+.code-boxes {
+    display: flex;
+    gap: 18px;
+}
+.code-group {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+}
+.code-box {
+    height: 48px;
+    display: grid;
+    place-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--ink);
+    font-size: 22px;
+    font-weight: 600;
+}
+.code-entry input:focus + .code-boxes .is-next {
+    border: 2px solid var(--accent);
+}
+/* with .tool-btn, so its accent edge beats that class's hover */
+.tool-btn.unpaired-go {
+    min-height: 48px;
+    padding: 0 22px;
+    justify-content: center;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--ink-on-accent);
+    font-size: 16px;
+    font-weight: 700;
+}
+/* dimmed until the eight digits are in: the accent sunk into the page, its word in the light ink,
+ * which reads on it where the dark one doesn't */
+.tool-btn.unpaired-go:disabled {
+    background: color-mix(in srgb, var(--accent) 40%, var(--surface));
+    border-color: transparent;
+    color: var(--ink);
+    cursor: default;
+}
+.unpaired-help {
+    /* set off from the form, beyond the card's own gap */
+    margin-top: 28px;
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+}
+.unpaired-help section + section {
+    border-top: 1px solid var(--border);
+}
+.unpaired-help h2 {
+    margin: 0;
+}
+.unpaired-question {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-sm);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+}
+.unpaired-question:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+.unpaired-question svg {
+    flex: none;
+    color: var(--accent-text);
+}
+.unpaired-question[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+}
+.unpaired-answer {
+    padding: 0 16px 12px;
+    color: var(--muted);
+}
+.unpaired-answer p {
+    margin: 0;
+}
+.unpaired-answer p + p {
+    margin-top: 8px;
+}
+.unpaired-answer ul {
+    margin: 0;
+    padding-left: 18px;
+}
+.unpaired-answer li + li {
+    margin-top: 6px;
+}
+.unpaired-whole {
+    white-space: nowrap;
 }
 
 /* FIRSTRUN-01: Connect a phone or tablet, a dark plate like Settings' items on the PC's empty page,
@@ -7241,6 +7372,6 @@ button.guide-need {
     position: static;
     transform: none;
     width: auto;
-    max-width: 440px;
-    margin: 12px auto;
+    align-self: stretch;
+    margin: 0;
 }

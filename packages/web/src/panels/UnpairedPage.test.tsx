@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { guardNotNull } from '@gameslate/sdk';
@@ -25,14 +23,8 @@ vi.mock('../connection/reload-document.js', () => ({
 }));
 
 const { PairingGate } = await import('./PairingGate.js');
-const {
-    NOT_PAIRED_LINE,
-    NEEDS_HTTPS_LINE,
-    WAS_RESET_LINE,
-    TURN_OFF_LINE,
-    WRONG_SHAPE_LINE,
-    LOST_MAIN_LINE,
-} = await import('./UnpairedPage.js');
+const { NEEDS_HTTPS_LINE, WAS_RESET_LINE } = await import('./UnpairedPage.js');
+const { CODE_HINT } = await import('./CodeField.js');
 
 const UNPAIRED = { asker: 'unpaired', hasMain: true };
 const RESET = { asker: 'unpaired', hasMain: false };
@@ -58,10 +50,14 @@ function stubPc(view: () => unknown, pair: () => Response = () => json(PAIRED)) 
 }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const settle = () => act(async () => {});
-/** Types `text` into the page's field and presses its button, as a player does. */
-async function typeAndSend(container: HTMLElement, text: string) {
+function fieldOf(container: HTMLElement): HTMLInputElement {
     const input = container.querySelector('input');
     guardNotNull(input, 'the page has no field');
+    return input;
+}
+/** The field's text becomes `text`, as typing or a phone's autofill makes it. */
+function type(container: HTMLElement, text: string) {
+    const input = fieldOf(container);
     act(() => {
         /* React reads the value through the prototype's setter, which a plain assignment skips */
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
@@ -70,12 +66,28 @@ async function typeAndSend(container: HTMLElement, text: string) {
         );
         input.dispatchEvent(new Event('input', { bubbles: true }));
     });
+}
+/** Types `text` into the page's field and sends the form, as a player does. */
+async function typeAndSend(container: HTMLElement, text: string) {
+    type(container, text);
     act(() => {
         container
             .querySelector('form')
             ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
     await settle();
+}
+/** What each drawn box shows. */
+const boxesOf = (container: HTMLElement) =>
+    [...container.querySelectorAll('.code-box')].map(b => b.textContent).join('|');
+const WHY = 'Why am I seeing this?';
+const STOP = 'How do I stop seeing it?';
+/** The help's answer to `question`, opened if it is closed. */
+function answerTo(r: ReturnType<typeof render>, question: string): string {
+    const button = r.button(question);
+    guardNotNull(button, () => `the help has no "${question}"`);
+    if (button.getAttribute('aria-expanded') === 'false') r.click(button);
+    return button.closest('section')?.querySelector('.unpaired-answer')?.textContent ?? '';
 }
 const door = () =>
     render(
@@ -100,20 +112,16 @@ afterEach(() => {
 });
 
 describe('PAIRING-72: the page an unpaired device is shown', () => {
-    it('PAIRING-72: with a main device, the page is the code field first, then the steps, with no app, no bar and no request but /api/pairing', async () => {
+    it('PAIRING-72: with a main device, the page is the head, the code field, then the help, with no app, no bar and no request but /api/pairing', async () => {
         const pc = stubPc(() => UNPAIRED);
         const r = door();
         await settle();
         expect(r.container.querySelector('[data-testid="the-app"]')).toBeNull();
         expect(r.container.querySelector('.fm-panel-tabs')).toBeNull();
-        const form = r.container.querySelector('main > form');
+        const form = r.container.querySelector('main form');
         expect(form?.previousElementSibling?.tagName).toBe('HEADER');
-        expect(form?.textContent).toContain(NOT_PAIRED_LINE);
         expect(form?.querySelector('input')).not.toBeNull();
-        const main = r.container.querySelector('main');
-        const steps = main?.querySelector('ol')?.textContent ?? '';
-        expect(steps).toContain('Settings → Share with another device → Add a device');
-        expect(steps).toContain(TURN_OFF_LINE);
+        expect(form?.nextElementSibling?.className).toBe('unpaired-help');
         expect(pc.calls).toEqual(['GET /api/pairing']);
     });
 
@@ -121,7 +129,7 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         stubPc(() => UNPAIRED);
         const r = door();
         await settle();
-        const head = r.container.querySelector('main')?.firstElementChild;
+        const head = r.container.querySelector('main > div')?.firstElementChild;
         expect(head?.tagName).toBe('HEADER');
         expect(head?.querySelector('img')?.getAttribute('src')).toBe('/icon.svg');
         expect(head?.textContent).toContain('GameSlate');
@@ -133,80 +141,180 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         expect(reset.container.querySelector('header')).toBeNull();
     });
 
-    it('PAIRING-131: the numbered steps are set off from the button above them', async () => {
+    it('PAIRING-131: one field, named by the hint above it and asking for the number pad, under eight drawn boxes no screen reader hears', async () => {
         stubPc(() => UNPAIRED);
         const r = door();
         await settle();
-        const steps = r.container.querySelector('main > ol');
-        expect(steps?.classList.contains('unpaired-steps')).toBe(true);
-        const css = readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8');
-        expect(css).toMatch(/\.unpaired-steps\s*\{[^}]*margin-top:\s*16px/);
+        expect(r.container.querySelectorAll('input')).toHaveLength(1);
+        const input = fieldOf(r.container);
+        const label = r.container.querySelector(`label[for="${input.id}"]`);
+        expect(label?.textContent).toBe('Enter the code shown on your PC');
+        expect(input.inputMode).toBe('numeric');
+        expect(input.getAttribute('autocomplete')).toBe('one-time-code');
+        const groups = [...r.container.querySelectorAll('[aria-hidden="true"] > .code-group')];
+        expect(groups.map(g => g.querySelectorAll('.code-box').length)).toEqual([4, 4]);
     });
 
-    it('PAIRING-131: the label, the field and the button are three rows, in the app’s own styles at 44 px', async () => {
+    it.each([
+        ['', '|||||||', 0],
+        ['4', '4|||||||', 1],
+        ['40718', '4|0|7|1|8|||', 5],
+        ['4071 8', '4|0|7|1|8|||', 5],
+        ['4a-0', '4|0||||||', 2],
+        ['4071 8263', '4|0|7|1|8|2|6|3', null],
+        ['4071 8263 99', '4|0|7|1|8|2|6|3', null],
+    ])(
+        'PAIRING-131: "%s" in the field shows %s, the next box marked; only eight digits light Pair, and none is sent by itself',
+        async (text, boxes, next) => {
+            const pc = stubPc(() => UNPAIRED);
+            const r = door();
+            await settle();
+            type(r.container, text);
+            await settle();
+            expect(boxesOf(r.container)).toBe(boxes);
+            const marked = [...r.container.querySelectorAll('.code-box')].flatMap((b, i) =>
+                b.classList.contains('is-next') ? [i] : [],
+            );
+            expect(marked).toEqual(next === null ? [] : [next]);
+            expect(r.button('Pair')?.type).toBe('submit');
+            expect(r.button('Pair')?.disabled).toBe(next !== null);
+            expect(pc.calls).toEqual(['GET /api/pairing']);
+        },
+    );
+
+    it('PAIRING-131: a whole code pasted takes the place of the one there; part of one is left to the field', async () => {
         stubPc(() => UNPAIRED);
         const r = door();
         await settle();
-        const form = r.container.querySelector('main > form');
-        expect([...(form?.children ?? [])].slice(0, 3).map(c => c.tagName)).toEqual([
-            'LABEL',
-            'INPUT',
-            'BUTTON',
-        ]);
-        const button = form?.querySelector('button');
-        expect(button?.classList.contains('tool-btn')).toBe(true);
-        const css = readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8');
-        const rule = (cls: string) =>
-            [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
-                .filter(([, sel]) => (sel ?? '').split(',').some(s => s.trim() === cls))
-                .map(m => m[2])
-                .join('\n');
-        expect(form?.classList.contains('unpaired-form')).toBe(true);
-        expect(rule('.unpaired-form')).toMatch(/flex-direction:\s*column/);
-        for (const el of [form?.querySelector('input'), button]) {
-            const cls = [...(el?.classList ?? [])].find(c => c.startsWith('unpaired-'));
-            expect(rule(`.${cls}`)).toMatch(/min-height:\s*44px/);
+        type(r.container, '12345678');
+        const paste = (text: string) => {
+            const event = new Event('paste', { bubbles: true, cancelable: true });
+            Object.defineProperty(event, 'clipboardData', { value: { getData: () => text } });
+            act(() => void fieldOf(r.container).dispatchEvent(event));
+            return event.defaultPrevented;
+        };
+        expect(paste('4071 8263')).toBe(true);
+        expect(boxesOf(r.container)).toBe('4|0|7|1|8|2|6|3');
+        expect(paste('99')).toBe(false);
+    });
+
+    it('PAIRING-131: the caret stays at the end, where the marked box is; a selection is left alone', async () => {
+        stubPc(() => UNPAIRED);
+        const r = door();
+        await settle();
+        type(r.container, '4071');
+        const input = fieldOf(r.container);
+        const select = (from: number, to: number) => {
+            act(() => input.focus());
+            input.setSelectionRange(from, to);
+            /* React looks at the selection once a key or the pointer is let go */
+            act(() => void input.dispatchEvent(new Event('keyup', { bubbles: true })));
+            return [input.selectionStart, input.selectionEnd];
+        };
+        document.body.append(r.container);
+        try {
+            expect(select(1, 1)).toEqual([4, 4]);
+            expect(select(0, 4)).toEqual([0, 4]);
+        } finally {
+            r.container.remove();
         }
-        expect(form?.querySelector('input')?.className).toContain('unpaired-field');
     });
 
-    it('SETTINGS-700: the steps say a re-added icon is a new device to pair again, and Make main on the PC when the main device is lost', async () => {
+    it('PAIRING-131: a refusal is an alert directly under the boxes, and the digits stay to be corrected', async () => {
+        const pc = stubPc(
+            () => UNPAIRED,
+            () => json({ error: 'That code is not right.' }, 400),
+        );
+        const r = door();
+        await settle();
+        const underBoxes = () => r.container.querySelector('.code-entry')?.nextElementSibling;
+        expect(underBoxes()?.tagName).toBe('BUTTON');
+        await typeAndSend(r.container, '12345678');
+        expect(underBoxes()?.getAttribute('role')).toBe('alert');
+        expect(underBoxes()?.textContent).toBe('That code is not right.');
+        expect(fieldOf(r.container).value).toBe('12345678');
+        expect(r.button('Pair')?.disabled).toBe(false);
+        await typeAndSend(r.container, '12345679');
+        expect(pc.bodies).toEqual([
+            { code: '12345678', touch: false },
+            { code: '12345679', touch: false },
+        ]);
+    });
+
+    it('PAIRING-134: under the form is the help, all closed; one answer opens at a time, in these words', async () => {
+        secure.origin = 'https://gameslate.local:4310';
+        const pc = stubPc(() => UNPAIRED);
+        const r = door();
+        await settle();
+        const help = r.container.querySelector('form')?.nextElementSibling;
+        guardNotNull(help, 'the page has no help');
+        const questions = [...help.querySelectorAll<HTMLButtonElement>('h2 > button')];
+        expect(questions.map(q => q.textContent)).toEqual(['How do I pair?', WHY, STOP]);
+        const opened = () => questions.map(q => q.getAttribute('aria-expanded') === 'true');
+        const answers = () => [...help.querySelectorAll('li, p')].map(e => e.textContent);
+        expect(opened()).toEqual([false, false, false]);
+        expect(answers()).toEqual([]);
+        r.click(questions[0]);
+        expect(opened()).toEqual([true, false, false]);
+        const steps = [
+            'On your PC, open GameSlate',
+            'Go to Settings→Share',
+            'Press Add a device',
+            'Type the code here and press Pair',
+        ];
+        expect(answers()).toEqual(steps);
+        expect(help.querySelectorAll('ul > li')).toHaveLength(steps.length);
+        r.click(questions[1]);
+        expect(opened()).toEqual([false, true, false]);
+        expect(answers()).toEqual([
+            'Only devices you’ve paired can open GameSlate. This one is new to your PC, or was removed from it. A Home Screen icon you deleted and added again counts as new.',
+        ]);
+        r.click(questions[2]);
+        expect(opened()).toEqual([false, false, true]);
+        expect(answers()).toEqual([
+            'Pair once, and it won’t come back.',
+            'Using the PC itself? Open http://localhost:4310 there instead.',
+        ]);
+        r.click(questions[2]);
+        expect(opened()).toEqual([false, false, false]);
+        expect(answers()).toEqual([]);
+        expect(pc.calls).toEqual(['GET /api/pairing']);
+    });
+
+    it('PAIRING-134: no answer speaks of turning sharing off, Make main or a factory reset (SETTINGS-700)', async () => {
         stubPc(() => UNPAIRED);
         const r = door();
         await settle();
-        const steps = r.container.querySelector('ol')?.textContent ?? '';
-        expect(steps).toContain(LOST_MAIN_LINE);
-        expect(LOST_MAIN_LINE).toContain('new device');
-        expect(LOST_MAIN_LINE).toContain('pair it again with a code from the PC');
-        expect(LOST_MAIN_LINE).toContain('Make main');
+        for (const question of ['How do I pair?', WHY, STOP])
+            expect(answerTo(r, question)).not.toMatch(/sharing off|make main|factory reset/i);
     });
 
-    it('SETTINGS-700: the page never names Factory reset', async () => {
+    it('SETTINGS-700: the help says a re-added icon counts as a new device', async () => {
         stubPc(() => UNPAIRED);
         const r = door();
         await settle();
-        expect(r.container.textContent ?? '').not.toMatch(/factory reset/i);
-        expect(LOST_MAIN_LINE).not.toMatch(/factory reset/i);
+        expect(answerTo(r, WHY)).toContain(
+            'A Home Screen icon you deleted and added again counts as new.',
+        );
     });
 
-    it('PAIRING-72: it says the PC itself opens http://localhost:<port>/, with the port the page was opened on', async () => {
+    it('PAIRING-72: its help says the PC itself opens http://localhost:<port>, with the port the page was opened on', async () => {
         secure.origin = 'https://gameslate.local:4310';
         stubPc(() => UNPAIRED);
         const r = door();
         await settle();
-        expect(r.text()).toContain('On the PC itself, open http://localhost:4310/');
+        expect(answerTo(r, STOP)).toContain('Open http://localhost:4310 there');
     });
 
     it('PAIRING-72: a page whose address shows no port names its scheme’s own, and guesses nothing else', async () => {
         stubPc(() => UNPAIRED);
         const https = door();
         await settle();
-        expect(https.text()).toContain('On the PC itself, open http://localhost:443/');
-        expect(https.text()).not.toContain('with the port GameSlate shows');
+        expect(answerTo(https, STOP)).toContain('Open http://localhost:443 there');
         secure.origin = 'http://gameslate.local';
         const http = door();
         await settle();
-        expect(http.text()).toContain('On the PC itself, open http://localhost:80/');
+        expect(answerTo(http, STOP)).toContain('Open http://localhost:80 there');
     });
 
     it('PAIRING-72: on plain http the field is not drawn and its reason is said in its place', async () => {
@@ -216,7 +324,8 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         await settle();
         expect(r.container.querySelector('input')).toBeNull();
         expect(r.text()).toContain(NEEDS_HTTPS_LINE);
-        expect(r.text()).not.toContain(NOT_PAIRED_LINE);
+        expect(r.text()).not.toContain(CODE_HINT);
+        expect(answerTo(r, 'How do I pair?')).toContain('Settings→Share');
     });
 
     it('PAIRING-72: typing the eight digits, with or without the space, sends them as the code and loads the page again once paired', async () => {
@@ -249,7 +358,7 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         const r = door();
         await settle();
         await typeAndSend(r.container, '1234');
-        expect(r.text()).toContain(WRONG_SHAPE_LINE);
+        expect(r.container.querySelector('[role="alert"]')).toBeNull();
         expect(pc.calls).toEqual(['GET /api/pairing']);
         await typeAndSend(r.container, '12345678');
         expect(r.text()).toContain('That code is not right.');

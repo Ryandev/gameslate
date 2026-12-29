@@ -58,12 +58,12 @@ export function takePairingCode(
     return code;
 }
 
-/** The eight digits typed into the unpaired page's field, "1234 5678" or "12345678" (PAIRING-72,
- * 75); null for anything else, which is never sent. */
-export function typedCodeDigits(typed: string): string | null {
-    const digits = typed.replace(/\s/g, '');
-    return /^\d{8}$/.test(digits) ? digits : null;
-}
+/** How many digits a typed code has (PAIRING-75). */
+export const CODE_LENGTH = 8;
+
+/** The code's digits in what was typed or pasted, "1234 5678" say: anything else is dropped, and
+ * what follows the eighth (PAIRING-131). */
+export const codeDigits = (typed: string): string => typed.replace(/\D/g, '').slice(0, CODE_LENGTH);
 
 /** The words a refusal comes with: the PC's own, or what went wrong reaching it. */
 const reasonOf = async (res: Response): Promise<string> => {
