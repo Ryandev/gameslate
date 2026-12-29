@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { PluginManifestSchema, type PluginManifest } from '@gameslate/sdk';
+import { PluginManifestSchema, SDK_API, type PluginManifest } from '@gameslate/sdk';
 import { GameSlateDaemon } from '../server.js';
 import type { PluginControl } from '../plugins/control.js';
 import type { LoadedPlugins } from '../plugins/loader.js';
@@ -68,7 +68,7 @@ export function manifestOf(spec: {
         id: spec.id,
         name: spec.name ?? `${spec.id} plugin`,
         version: spec.version ?? '1.0.0',
-        sdkApi: 3,
+        sdkApi: SDK_API,
         /* a build's version needs a newer sdk (SETTINGS-621) */
         ...(spec.builds.some(b => b.version !== undefined) ? { minSdk: '0.31.0' } : {}),
         testedWith: ['1.0.0'],
