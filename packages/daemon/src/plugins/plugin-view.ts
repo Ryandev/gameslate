@@ -1,4 +1,11 @@
-import type { FileLine, BuildAsk, InstalledInfo, PluginManifest, PluginView } from '@gameslate/sdk';
+import type {
+    FileLine,
+    BuildAsk,
+    InstalledInfo,
+    PluginManifest,
+    PluginView,
+    ReadPlace,
+} from '@gameslate/sdk';
 import { WINDOWS_PROGRAMS, type WindowsProgram } from '../attach/windows-programs.js';
 import {
     declaredFiles,
@@ -8,13 +15,13 @@ import {
 } from '@gameslate/sdk';
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
 import { folderResolver } from '../game-folders/game-folders.js';
-import { agreedLines, placesOfGame } from '../game-folders/agreed-folders.js';
-import type { PcGameFolders } from '../game-folders/game-folders.js';
+import { agreedLines } from '../game-folders/agreed-folders.js';
 import type { FolderChecksAt } from '../game-folders/folder-checks.js';
 import { gameBuildOf } from './game-build.js';
 import type { PluginControl } from './control.js';
 import type { FileGrants } from './file-grants.js';
 import type { PluginInstaller } from '../install/installer.js';
+import { listedPlaces } from './listed-places.js';
 import type { ListingLook } from './listing-look.js';
 import { untestedToSay } from './tested-with.js';
 import type { LoadedPlugins } from './loader.js';
@@ -48,18 +55,34 @@ function lookedForLines(game: ManifestGame): FileLine[] {
 }
 
 /* where a game's files are looked for (FILES-32), and its own part of what its plugin reads
- * (SETTINGS-852) */
+ * (SETTINGS-854) */
 function filesOfGame(
     game: ManifestGame,
-    of: { builds: boolean; manifest: PluginManifest; pc: PcGameFolders; paired: boolean },
+    of: {
+        builds: boolean;
+        manifest: PluginManifest;
+        placesOf: (game: ManifestGame) => ReadPlace[];
+    },
 ): Pick<PluginView['games'][number], 'lookedFor' | 'places'> {
-    const { manifest, paired } = of;
-    const reads = manifest.assets !== undefined && game.inputs.length > 0;
     return {
         ...(of.builds ? { lookedFor: lookedForLines(game) } : {}),
-        ...(reads ? { places: placesOfGame(game, of.pc, { pluginId: manifest.id, paired }) } : {}),
+        ...(of.manifest.assets && game.inputs.length > 0 ? { places: of.placesOf(game) } : {}),
     };
 }
+
+/** What the plugin's page says it may read: its permissions, and the one value of a running game that
+ * the PC itself looks up by the name the plugin gives (GAMEDIR-54). That one is no permission of the
+ * plugin's code, which never sees the value, so an update that names one asks nothing again. */
+const mayReadLines = (manifest: PluginManifest, builds: (gameId: string) => boolean): string[] => [
+    ...pluginPermissions(manifest, PERMISSION_CONTEXT).map(p => p.label),
+    ...manifest.games.flatMap(g =>
+        g.dataFolderEnv !== undefined && builds(g.id)
+            ? [
+                  `Read one setting (environment variable) of ${g.title} while it runs, ${g.dataFolderEnv}, to find the folder its files are in`,
+              ]
+            : [],
+    ),
+];
 
 /** What a device that isn't paired is told in place of a failed check's own words, which name the
  * address the plugin was added from (SETTINGS-360). */
@@ -128,6 +151,7 @@ export function pluginViewOf(
 ): PluginView {
     const { loaded, blocks, look } = ctx;
     const { pc, checks } = look;
+    const placesOf = listedPlaces({ look, blocks }, { pluginId: manifest.id, paired });
     const gameBlocked = (id: string) => blocks.kind === 'problem' || blocks.games.has(id);
     const folderBlocked = (f: string) =>
         blocks.kind === 'problem' || folderIsBlocked(blocks.folders, f, folderResolver(pc));
@@ -158,7 +182,7 @@ export function pluginViewOf(
         notices: look.hasNotices(manifest.id),
         author: manifest.author ?? null,
         credits: manifest.credits ?? [],
-        mayRead: pluginPermissions(manifest, PERMISSION_CONTEXT).map(p => p.label),
+        mayRead: mayReadLines(manifest, id => loaded.assets.has(id)),
         features: {
             live: {
                 available: loaded.sources.some(s => ids.has(s.gameId)),
@@ -170,7 +194,7 @@ export function pluginViewOf(
             },
         },
         readsOnWindows: readsOnWindows(manifest),
-        files: agreedLines(ctx.fileGrants.view(manifest), manifest, pc, { paired }),
+        files: agreedLines(ctx.fileGrants.view(manifest), manifest, pc, { paired, placesOf }),
         games: manifest.games.map(g => {
             const choices = loaded.assets.has(g.id)
                 ? checks.of(g, { pluginId: manifest.id, paired }).choices
@@ -184,7 +208,7 @@ export function pluginViewOf(
                     blocked: mapsHeld(g.id) || folderBlocked(f.folder),
                 })),
                 blocked: gameBlocked(g.id),
-                ...filesOfGame(g, { builds: loaded.assets.has(g.id), manifest, pc, paired }),
+                ...filesOfGame(g, { builds: loaded.assets.has(g.id), manifest, placesOf }),
                 maps: look.mapsBuilt(g.id),
                 ...withWhere(worksWhere(manifest.id, g)),
                 ...(loaded.assets.has(g.id)

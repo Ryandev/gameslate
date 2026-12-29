@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import {
     ANY_SUBFOLDER,
     declaredFiles,
@@ -12,6 +11,7 @@ import {
 } from '@gameslate/sdk';
 import { PRODUCT_NAME } from '../brand.js';
 import { expandHome, judgeInputFolder, shown, type PcGameFolders } from './game-folders.js';
+import { liveDisk } from './folder-disk.js';
 import { coveredBy } from './pattern-cover.js';
 import {
     holdsInputs,
@@ -90,9 +90,25 @@ function agreedLocation(location: InputLocation, shownFiles: readonly string[]):
 const agreedFilesOf = (pc: PcGameFolders, owner: { pluginId: string; game: Game; dir: string }) =>
     pc.running?.agreedFiles(owner.pluginId, owner.game.id, owner.dir) ?? [];
 
+/* why nothing is read from an agreed folder the folder rule allows: it holds none of the game's files,
+ * or only ones the yes was not for, which the next offer asks about (GAMEDIR-49, 53) */
+function whyNothingHeld(
+    game: Game,
+    pc: PcGameFolders,
+    of: { dir: string; name: string; files: readonly string[]; askedAgain: string },
+): string {
+    if (of.files.length === 0) return of.askedAgain;
+    const check = askableFolder(game, pc)(of.dir);
+    if (typeof check !== 'string') return check.refused;
+    return check === 'ask'
+        ? of.askedAgain
+        : `${of.name} holds none of the files ${game.title} is built from`;
+}
+
 /* the folders the player agreed to for the game (GAMEDIR-08..10), each judged again now: offered
  * under the first location it holds files for, or not offered with why. An agreement with no files
- * recorded says it needs the yes again (GAMEDIR-49), `again`, left out while its offer is up. */
+ * recorded (GAMEDIR-49), or whose folder holds only files an update added (GAMEDIR-53), says it needs
+ * the yes again, `again`, left out while its offer is up. */
 function agreedChoices(game: Game, pc: PcGameFolders, owner: Owner) {
     const sources: Array<{ label: string; folder: string; shown: string; dir: string }> = [];
     const unoffered: Array<{ folder: string; reason: string; dir: string; again: boolean }> = [];
@@ -102,32 +118,32 @@ function agreedChoices(game: Game, pc: PcGameFolders, owner: Owner) {
         const alias = running?.aliasOf(dir) ?? dir;
         const name = owner.paired ? shown(dir, pc.homePath) : lastPart(dir);
         const files = agreedFilesOf(pc, { pluginId: owner.pluginId, game, dir });
-        const again = files.length === 0;
         /* starting the game only helps while the offer can still come: after a no it can't, and
          * Remove permissions is how the player is asked again (SETTINGS-712) */
         const askedAgain = saidNo.includes(dir)
             ? `${PRODUCT_NAME} reads nothing from ${name}: you said no; Remove permissions on the game's page asks again`
             : `${PRODUCT_NAME} needs your yes again for ${name}: start the game, then answer on its permissions page`;
-        let reason = again
-            ? askedAgain
-            : `${name} holds none of the files ${game.title} is built from`;
+        let refusal: string | null = null;
         const location = game.inputs.find(whole => {
             const input = agreedLocation(whole, files);
             const judged = judgeOffered(alias, locationSubfolders(input), pc);
             if (judged.verdict !== 'game' || judged.dir !== dir) {
-                reason = judged.verdict === 'game' ? `${name} now leads elsewhere` : judged.reason;
+                refusal = judged.verdict === 'game' ? `${name} now leads elsewhere` : judged.reason;
                 return false;
             }
             return holdsInputs(input, dir, pc, true);
         });
-        if (location) sources.push({ label: location.label, folder: alias, shown: name, dir });
-        else
-            unoffered.push({
-                folder: name,
-                reason: owner.paired ? reason : `${name} is not offered`,
-                dir,
-                again: again && reason.startsWith(PRODUCT_NAME),
-            });
+        if (location) {
+            sources.push({ label: location.label, folder: alias, shown: name, dir });
+            continue;
+        }
+        const reason = refusal ?? whyNothingHeld(game, pc, { dir, name, files, askedAgain });
+        unoffered.push({
+            folder: name,
+            reason: owner.paired ? reason : `${name} is not offered`,
+            dir,
+            again: reason === askedAgain,
+        });
     }
     return { sources, unoffered };
 }
@@ -183,8 +199,9 @@ export function gameFolderChoices(
             ...game.inputs.flatMap(input => unofferedFolders(input, pc)),
             ...agreed.unoffered
                 .filter(u => !(u.again && offer?.kind === 'offer' && offer.dir === u.dir))
-                /* the manifest's own copy of the folder is listed, so no yes is asked for it (SETTINGS-712) */
-                .filter(u => !(u.again && theirs.includes(u.dir)))
+                /* the manifest's own copy of the folder is listed: nothing is asked or said of this
+                 * one (SETTINGS-712, FILES-40) */
+                .filter(u => !theirs.includes(u.dir))
                 .map(({ folder, reason }) => ({ folder, reason })),
             ...(problem ? [{ folder: 'Folders you agreed to', reason: problem }] : []),
             /* the move sentence is said whatever else is listed: an empty folder doesn't cure it */
@@ -302,9 +319,9 @@ function agreedGrants(game: Game, pc: PcGameFolders, owner: Owner) {
 }
 
 /* whether a folder is on this PC; undefined when the PC can't look, which is not "missing" */
-function isFolder(dir: string): boolean | undefined {
+function isFolder(dir: string, pc: PcGameFolders): boolean | undefined {
     try {
-        return fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory() ?? false;
+        return (pc.disk ?? liveDisk).stat(dir)?.isDirectory() ?? false;
     } catch {
         /* Recovered: a folder that may not be looked at is unknown, and the page then says neither */
         return undefined;
@@ -313,18 +330,19 @@ function isFolder(dir: string): boolean | undefined {
 
 /** What a game's maps are built from, folder by folder: the manifest's folders and those the player
  * agreed to, each marked with the PC's look at that very folder, a named subfolder included
- * (FILES-37). Unmarked while the PC cannot say where it looks (FILES-19), and to a screen that is
+ * (FILES-37). An agreed folder that a manifest's folder leads to is that one, once: the maps are
+ * built from it by the manifest's name (FILES-40). Unmarked while the PC cannot say where it looks (FILES-19), and to a screen that is
  * not paired, which is not told which folders exist (FIRSTRUN-92). */
 export function placesOfGame(game: Game, pc: PcGameFolders, owner: Owner): ReadPlace[] {
     const mayMark = owner.paired && pc.buildFoldersProblem === null;
     const marked = (place: ReadPlace, dir: string): ReadPlace => {
         if (!mayMark) return place;
         const { sub } = place;
-        const parent = isFolder(dir);
+        const parent = isFolder(dir, pc);
         const here =
             parent !== true || sub === null || sub === ANY_SUBFOLDER
                 ? parent
-                : isFolder(pc.host.join(dir, sub));
+                : isFolder(pc.host.join(dir, sub), pc);
         return here === undefined ? place : { ...place, here };
     };
     const declared = readPlaces(
@@ -334,25 +352,13 @@ export function placesOfGame(game: Game, pc: PcGameFolders, owner: Owner): ReadP
             ),
         ),
     ).map(place => marked(place, expandHome(place.folder, pc.homePath)));
-    const agreed = agreedGrants(game, pc, owner);
+    const grants = agreedGrants(game, pc, owner);
+    const offered = grants.length === 0 ? [] : manifestDirs(game, pc);
+    const agreed = grants.filter(g => !offered.includes(g.dir));
     const named = new Map(agreed.map(g => [g.folder, g]));
     const theirs = readPlaces(agreed).flatMap(place => {
         const of = named.get(place.folder);
-        if (!of) return [];
-        /* the manifest names this folder too: one folder, by the manifest's name for it */
-        if (game.inputs.some(input => input.folders.includes(of.shown)))
-            return [marked({ ...place, folder: of.shown }, of.dir)];
-        return [marked({ ...place, shown: of.shown }, of.dir)];
+        return of ? [marked({ ...place, shown: of.shown }, of.dir)] : [];
     });
     return mergedPlaces([...declared, ...theirs]);
 }
-
-/** The manifest's folders for a game that are on this PC. Only until the look main moved to a thread of
- * its own carries `placesOfGame` (SETTINGS-851). */
-export const existingOfGame = (game: Game, pc: PcGameFolders): string[] => [
-    ...new Set(
-        placesOfGame(game, pc, { pluginId: '', paired: true })
-            .filter(p => p.here === true)
-            .map(p => p.folder),
-    ),
-];

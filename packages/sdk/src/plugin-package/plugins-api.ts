@@ -234,7 +234,7 @@ export const PluginViewSchema = z.object({
              * one line per folder (FILES-32); absent for a game that can't build maps */
             lookedFor: z.array(FileLineSchema).optional(),
             /** what this game's maps are built from, folder by folder, with the folders the player
-             * agreed to for it (SETTINGS-852); absent for a plugin that reads no files */
+             * agreed to for it (SETTINGS-854); absent for a plugin that reads no files */
             places: z.array(ReadPlaceSchema).optional(),
             maps: MapsBuiltSchema,
             /** where a PC game works, made by the PC from the manifest's program builds and the core's

@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { readPlaces, type ReadPlace } from '@gameslate/sdk';
 import { questionPlugin } from '../testing/buildQuestion.js';
-import { filesInWords, fullPath, placesOf, readGroups, type ReadGroup } from './readGroups.js';
+import {
+    filesInWords,
+    fullPath,
+    laterRead,
+    placesOf,
+    readGroups,
+    type ReadGroup,
+} from './readGroups.js';
 
 /* What a plugin reads, by one rule (FILES-34 to 38). */
 
@@ -68,6 +75,41 @@ describe('FILES-34: the kinds of file, each of them said', () => {
                         g.rows.some(r => r.path === p.folder),
                 ),
             ).toBe(true);
+    });
+});
+
+describe('FILES-34: what takes files of any type comes first', () => {
+    it('among the groups: every file, then a name ending in a star, then the found folders', () => {
+        const groups = readGroups([
+            place('~/found', ['*.iso'], { here: true }),
+            place('~/a', ['*.*'], { here: false }),
+            place('~/b', ['level*'], { here: false }),
+            place('~/c', ['*'], { here: false }),
+        ]);
+        expect(groups.map(g => said(g)[0])).toEqual([
+            'every file',
+            'files named like *.*',
+            'files named like level*',
+            '.iso files',
+        ]);
+    });
+
+    it('inside a group too', () => {
+        expect(filesInWords(['*.iso', 'a.bin', 'x*y', 'level*', '*.*', '*'])).toBe(
+            'every file, files named like level*, files named like *.*, .iso files, a.bin and files named like x*y',
+        );
+    });
+});
+
+describe('FILES-41: what a yes reads later', () => {
+    it.each([
+        ['one missing', [{ here: false }], true],
+        ['one missing and switched off', [{ here: false, blocked: true }], false],
+        ['one of each', [{ here: false, blocked: true }, { here: false }], true],
+        ['none missing', [{ here: true }], false],
+        ['the PC did not look', [{}], false],
+    ])('%s', (_, over, later) => {
+        expect(laterRead(over.map((o, i) => place(`~/f${i}`, ['x'], o)))).toBe(later);
     });
 });
 

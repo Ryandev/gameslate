@@ -1173,9 +1173,9 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
         expect(strangerGame.found ?? null).toBeNull();
         expect(strangerGame.sources.map(s => s.shown)).toContain('soh');
         /* FILES-38: a paired screen is told what stands behind the ~, once; a stranger never */
-        const body = JSON.stringify(fetchListing(c, true));
-        expect(fetchListing(c, true).home).toBe(home);
-        expect(body.split(home)).toHaveLength(2);
+        const told = await fetchListing(c, true);
+        expect(told.home).toBe(home);
+        expect(JSON.stringify(told).split(home)).toHaveLength(2);
         expect('home' in stranger).toBe(false);
         /* FILES-37: the agreed folder is among the game's places, by the name its switch has */
         expect(paired.places).toContainEqual({

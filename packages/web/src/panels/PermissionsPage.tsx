@@ -7,10 +7,11 @@ import {
 } from '../settings/permissions-state.js';
 import { usePcOs } from '../hooks/usePcOs.js';
 import { hashOfGamePlace } from '../settings/game-hash.js';
+import { hashOfPluginPlace } from '../settings/plugin-hash.js';
 import { FilesAsk } from './PluginFiles.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
-import type { FileGrant, PluginsResponse, ReadPlace } from '@gameslate/sdk';
+import type { FileGrant, PluginsResponse, PluginView, ReadPlace } from '@gameslate/sdk';
 import { FilesSection } from './PermissionDetails.js';
 import { SwitchRow } from './PermissionSwitch.js';
 import { AskAgain } from './AskAgain.js';
@@ -205,6 +206,31 @@ function FilesAgainAsk(props: { game: GamePermissions; files: FilesAgain }) {
     );
 }
 
+/* SETTINGS-856: the page's switches are about files; what else the plugin reads is on its own page */
+function ElseRead({ plugin }: { plugin: PluginView }) {
+    if (plugin.mayRead.length === 0) return null;
+    return (
+        <ul className="settings-list">
+            <li>
+                <a
+                    className="settings-row plugin-row"
+                    href={hashOfPluginPlace({ id: plugin.id, credits: false })}
+                >
+                    <span className="plugin-row-text">
+                        <span className="settings-row-title">
+                            What else this plugin may read or download
+                        </span>
+                        <span className="plugin-row-line">{plugin.name}</span>
+                    </span>
+                    <span className="settings-chevron">
+                        <SettingsIcon name="chevron" size={16} />
+                    </span>
+                </a>
+            </li>
+        </ul>
+    );
+}
+
 function GamePage(props: {
     game: GamePermissions;
     api: PermissionsApi;
@@ -240,6 +266,7 @@ function GamePage(props: {
                 plugin={plugin}
                 home={props.plugins?.home}
             />
+            {plugin && <ElseRead plugin={plugin} />}
             <FoldersError message={props.plugins?.foldersError ?? null} />
             {usable && game.filesAgain && props.files && (
                 <FilesAgainAsk game={game} files={props.files} />

@@ -1,4 +1,10 @@
-import { ANY_SUBFOLDER, readPlaces, type PluginFiles, type ReadPlace } from '@gameslate/sdk';
+import {
+    ANY_SUBFOLDER,
+    readPlaces,
+    takesAnyType,
+    type PluginFiles,
+    type ReadPlace,
+} from '@gameslate/sdk';
 
 /*
  * What a plugin reads, as a page draws it (docs/specs/plugin-files.md, FILES-34 to 38): the kinds of
@@ -13,12 +19,14 @@ export interface ReadRow {
     path: string;
     /** "Each folder inside <path>" (FILES-35) */
     each: boolean;
-    /** the folder its permission is for (SETTINGS-853); null for a bullet that stands for several */
+    /** the folder its permission is for (SETTINGS-855); null for a bullet that stands for several */
     folder: string | null;
     /** what the PC says; undefined when it says nothing (FILES-37) */
     here: boolean | undefined;
     /** why no map is built from it, though it is here (FILES-39) */
     unused?: ReadPlace['unused'];
+    /** the player's answers keep it from being read (FILES-41) */
+    blocked?: true;
 }
 
 export type ReadGroup =
@@ -37,16 +45,20 @@ const listed = (parts: readonly string[]): string =>
         ? parts.join('')
         : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1] ?? ''}`;
 
-/** Some file patterns in words, each of them said: "every file", ".iso and .img files", a name as it
- * is, "files named like x*y" (FILES-34). */
+/** Some file patterns in words, each of them said, those that take files of any type first: "every
+ * file", "files named like x*", ".iso and .img files", a name as it is, "files named like x*y"
+ * (FILES-34). */
 export function filesInWords(names: readonly string[]): string {
     const kinds = names.filter(isKind).map(n => n.slice(1));
-    const others = names.filter(n => n !== '*' && !isKind(n));
+    const wide = names.filter(n => n !== '*' && takesAnyType(n));
+    const others = names.filter(n => !takesAnyType(n) && !isKind(n));
+    const alike = (name: string) => `files named like ${name}`;
     return listed([
         ...(names.includes('*') ? ['every file'] : []),
+        ...wide.map(alike),
         ...(kinds.length > 0 ? [`${listed(kinds)} files`] : []),
         ...others.filter(n => !n.includes('*')),
-        ...others.filter(n => n.includes('*')).map(n => `files named like ${n}`),
+        ...others.filter(n => n.includes('*')).map(alike),
     ]);
 }
 
@@ -69,6 +81,7 @@ const rowOf = (p: ReadPlace): ReadRow => ({
     folder: p.folder,
     here: p.here,
     ...(p.unused === undefined ? {} : { unused: p.unused }),
+    ...(p.blocked === true ? { blocked: true as const } : {}),
 });
 
 /* the folder a manifest's folder is in, and its own name there; null for one with none */
@@ -101,8 +114,9 @@ interface SameSet {
     others: { parent: string; places: ReadPlace[] }[];
 }
 
-/* the sets named in several places (FILES-36). A place with a folder found, or one that must be
- * shown by itself (it has a switch), is written out; the first is, when no other is. */
+/* the sets named in several places (FILES-36). A place with a folder found, one that must be shown by
+ * itself (it has a switch) or one switched off, which its bullet says, is written out; the first is,
+ * when no other is. */
 function sameSets(places: readonly ReadPlace[], byItself: (p: ReadPlace) => boolean): SameSet[] {
     const byParent = new Map<string, { name: string; place: ReadPlace }[]>();
     for (const place of places) {
@@ -122,7 +136,9 @@ function sameSets(places: readonly ReadPlace[], byItself: (p: ReadPlace) => bool
     return [...bySet.values()].flatMap(sets => {
         const [first] = sets;
         if (!first || sets.length < 2) return [];
-        const written = sets.filter(s => s.places.some(p => p.here === true || byItself(p)));
+        const written = sets.filter(s =>
+            s.places.some(p => p.here === true || p.blocked === true || byItself(p)),
+        );
         const full = written.length > 0 ? written : [first];
         const others = sets.filter(s => !full.includes(s));
         return others.length > 0 ? [{ as: (full[0] ?? first).parent, others }] : [];
@@ -134,6 +150,18 @@ function hereRank(row: ReadRow): number {
     if (row.here === true) return row.unused === undefined ? 0 : 1;
     return row.here === undefined ? 2 : 3;
 }
+
+/* how wide what is read is: every file, then files of any type by their name, then the rest by its
+ * folders. A wide permission is never below a narrow one (FILES-34). */
+function wideRank(names: readonly string[]): number | null {
+    if (names.includes('*')) return -3;
+    return names.some(takesAnyType) ? -2 : null;
+}
+
+/** Whether a yes to these folders reads one that isn't on the PC as soon as it appears: one the PC says
+ * is missing, and the player's answers don't keep from being read (FILES-41). */
+export const laterRead = (places: readonly ReadPlace[]): boolean =>
+    places.some(p => p.here === false && p.blocked !== true);
 
 /** The groups a page draws. `byItself`: a folder that must have a bullet of its own, since a switch
  * is on it. `top`: which folders come first (the one the game was found in), else those `byItself`. */
@@ -161,8 +189,7 @@ export function readGroups(
         const rows = at.map(rowOf).sort((a, b) => rank(a) - rank(b));
         const best = Math.min(...rows.map(rank));
         return {
-            /* a wide permission is never below a narrow one (FILES-34) */
-            rank: names.includes('*') ? -2 : best,
+            rank: wideRank(names) ?? best,
             group: { kind: 'files' as const, words: filesInWords(names), rows },
         };
     });

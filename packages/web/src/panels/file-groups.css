@@ -44,6 +44,11 @@
     flex-direction: column;
     gap: 3px;
 }
+/* a folder's own characters: every space in it shows, and none reorders the words beside it */
+.file-group-path {
+    white-space: pre-wrap;
+    unicode-bidi: isolate;
+}
 .file-group li .file-group-path {
     font-weight: 600;
 }

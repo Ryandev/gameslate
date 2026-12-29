@@ -52,7 +52,7 @@ describe('mergedPlaces (FILES-37)', () => {
 
     it.each([
         ['empty', 'empty', 'empty'],
-        ['empty', 'other', undefined],
+        ['empty', 'other', 'other'],
         ['empty', undefined, undefined],
         [undefined, 'empty', undefined],
     ] as const)('FILES-39: unused for %s and for %s is unused for %s', (a, b, both) => {
@@ -63,6 +63,17 @@ describe('mergedPlaces (FILES-37)', () => {
         const [merged] = mergedPlaces([copy(a), copy(b)]);
         expect(merged?.here).toBe(true);
         expect(merged?.unused).toBe(both);
+    });
+
+    it.each([
+        [true, true, true],
+        [true, undefined, undefined],
+        [undefined, true, undefined],
+    ] as const)('FILES-41: switched off for %s and for %s is off for %s', (a, b, both) => {
+        const copy = (blocked?: true) => ({ ...at(false), ...(blocked ? { blocked } : {}) });
+        const [merged] = mergedPlaces([copy(a), copy(b)]);
+        expect(merged?.here).toBe(false);
+        expect(merged?.blocked).toBe(both);
     });
 
     it('keeps two folders with one name on screen apart: only the PC’s own name joins them', () => {

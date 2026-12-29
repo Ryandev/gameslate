@@ -143,8 +143,8 @@ describe('FILES-39: a folder that is here and that no map is built from says why
             unused: Object.fromEntries(places.map(p => [p.folder, p.unused])),
         };
     };
-    const put = (folder: string, file: string) =>
-        fs.writeFileSync(path.join(home, 'ROMs', folder, file), 'x');
+    const at = (folder: string, file: string) => path.join(home, 'ROMs', folder, file);
+    const put = (folder: string, file: string) => fs.writeFileSync(at(folder, file), 'x');
 
     it('one that holds none of the files, beside one that does, is empty until a file is put in it', () => {
         make('ROMs', 'a');
@@ -161,6 +161,24 @@ describe('FILES-39: a folder that is here and that no map is built from says why
             unused: { '~/ROMs/b': undefined },
         });
     });
+
+    it.each([
+        ['a link to a file', () => fs.symlinkSync(at('a', 'game.iso'), at('b', 'game.iso'))],
+        ['a folder of the name', () => fs.mkdirSync(at('b', 'game.iso'))],
+        ['a hidden file', () => fs.writeFileSync(at('b', '.game.iso'), 'x')],
+    ])(
+        'FILES-39: %s is not read, and only what the PC found to read is said of the folder',
+        (_, add) => {
+            make('ROMs', 'a');
+            make('ROMs', 'b');
+            put('a', 'game.iso');
+            add();
+            expect(look()).toMatchObject({
+                offered: ['~/ROMs/a'],
+                unused: { '~/ROMs/b': 'empty' },
+            });
+        },
+    );
 
     it('with no file anywhere every folder here is offered, so none is said to be unused', () => {
         make('ROMs', 'a');

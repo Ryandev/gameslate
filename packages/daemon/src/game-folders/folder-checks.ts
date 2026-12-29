@@ -1,13 +1,7 @@
 import type { PluginManifest, ReadPlace } from '@gameslate/sdk';
-import {
-    existingOfGame,
-    gameFolderChoices,
-    inputLocationFor,
-    placesOfGame,
-    type Owner,
-} from './agreed-folders.js';
+import { gameFolderChoices, inputLocationFor, placesOfGame, type Owner } from './agreed-folders.js';
 import { askedOnce, diskOnce } from './folder-disk.js';
-import type { PcGameFolders } from './game-folders.js';
+import { resolvedFolder, type PcGameFolders } from './game-folders.js';
 import { readableInputs } from './input-folders.js';
 
 /*
@@ -43,9 +37,10 @@ export function lookAtFolders(game: Game, pc: PcGameFolders, owner: Owner): Fold
         const readable = readableInputs(s.folder, location, pc);
         return typeof readable !== 'string' && readable.inputs.length > 0 ? [s.folder] : [];
     });
+    /* by where they lead: an offered folder may be listed under a second name (FILES-40) */
+    const read = new Set(choices.sources.map(s => resolvedFolder(s.folder, pc)));
     const places = placesOfGame(game, pc, owner).map(place => {
-        if (place.here !== true || choices.sources.some(s => s.folder === place.folder))
-            return place;
+        if (place.here !== true || read.has(resolvedFolder(place.folder, pc))) return place;
         return { ...place, unused: whyUnused(game, place.folder, pc) };
     });
     return { choices, buildable, places };
@@ -63,15 +58,15 @@ function whyUnused(game: Game, folder: string, pc: PcGameFolders): 'empty' | 'ot
 /** What one request asks of the folder checks: kept or looked at. */
 export interface FolderChecksAt {
     of(game: Game, owner: Owner): FolderChecked;
-    /** the game's folders that are there, for a game that is not looked at in full (a hidden
-     * plugin's, one with no map builder): a look per folder, not the whole look */
-    existing(game: Game, owner: Owner): string[];
+    /** the folders of any game: a hidden plugin's, or one with no map builder, has a look per folder
+     * and not the whole look */
+    places(game: Game, owner: Owner): readonly ReadPlace[];
 }
 
 /** Looks every time: for a caller whose answer must be what the disk holds now (a build's start). */
 export const lookEveryTime = (pc: PcGameFolders): FolderChecksAt => ({
     of: (game, owner) => lookAtFolders(game, pc, owner),
-    existing: game => existingOfGame(game, pc),
+    places: (game, owner) => placesOfGame(game, pc, owner),
 });
 
 /** The PC's folders as one look at the disk sees them: each path followed, each folder listed and

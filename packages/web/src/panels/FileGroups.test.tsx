@@ -3,7 +3,7 @@ import type { ReadPlace } from '@gameslate/sdk';
 import { render } from '../testing/render.js';
 import { FileGroups, type FolderSwitch } from './FileGroups.js';
 
-/* The one drawing of what a plugin reads (FILES-34 to 38, SETTINGS-852, 853). */
+/* The one drawing of what a plugin reads (FILES-34 to 38, SETTINGS-854, 855). */
 
 const HOME = '/home/user';
 const PLACES: ReadPlace[] = [
@@ -67,10 +67,27 @@ describe('FileGroups', () => {
         const r = draw({ places: [at('a', 'empty'), at('b', 'other'), at('c')] });
         expect(rows(r)).toEqual([
             '/home/user/c Found on this PC',
-            '/home/user/aFound on this PC, with none of these files in it',
+            '/home/user/aFound on this PC, but GameSlate found nothing to read in it',
             '/home/user/bFound on this PC, but not read',
         ]);
         expect(r.container.querySelectorAll('.file-group-here')).toHaveLength(1);
+    });
+
+    it('FILES-41: a missing folder that is switched off says so, and is written out by itself', () => {
+        const disc = (root: string, blocked?: true): ReadPlace[] =>
+            ['map', 'chr'].map(name => ({
+                folder: `${root}/${name}`,
+                sub: null,
+                files: [`*.${name}`],
+                here: false,
+                ...(blocked && name === 'map' ? { blocked } : {}),
+            }));
+        const r = draw({ places: [...disc('~/A'), ...disc('~/B', true)] });
+        expect(rows(r)).toEqual([
+            '/home/user/B/mapNot found on this PC, and switched off',
+            '/home/user/B/chrNot found on this PC',
+            '/home/user/ANone of these found on this PC',
+        ]);
     });
 
     it('draws a manifest’s text as text', () => {
@@ -80,7 +97,7 @@ describe('FileGroups', () => {
         expect(r.container.querySelector('b, i')).toBeNull();
     });
 
-    it('SETTINGS-853: one folder’s bullets show one switch: the same state, and any of them presses it', () => {
+    it('SETTINGS-855: one folder’s bullets show one switch: the same state, and any of them presses it', () => {
         const onPress = vi.fn();
         const r = draw({ switches: [sw({ onPress })] });
         const all = switches(r);
@@ -94,7 +111,7 @@ describe('FileGroups', () => {
         expect(all[0]?.getAttribute('aria-label')).toBe('/home/user/Games/X');
     });
 
-    it('SETTINGS-853: all wait while it is saved, and say so; one that may not be changed is not pressable', () => {
+    it('SETTINGS-855: all wait while it is saved, and say so; one that may not be changed is not pressable', () => {
         const saving = draw({ switches: [sw({ saving: true, shared: 'Also used by Y' })] });
         expect(switches(saving).map(b => b.disabled)).toEqual([true, true, true]);
         expect(saving.text().match(/Saving…/g)).toHaveLength(3);
@@ -103,7 +120,7 @@ describe('FileGroups', () => {
         );
     });
 
-    it('SETTINGS-852: says which other games use the folder, on its own bullet', () => {
+    it('SETTINGS-854: says which other games use the folder, on its own bullet', () => {
         const r = draw({ switches: [sw({ shared: 'Also used by Doom II' })] });
         expect(rows(r)[0]).toBe('/home/user/Games/X Found on this PCAlso used by Doom II');
         expect(rows(r).find(t => t?.includes('Downloads'))).not.toContain('Also used by');

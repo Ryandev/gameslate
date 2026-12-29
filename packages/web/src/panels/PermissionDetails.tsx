@@ -3,9 +3,9 @@ import { savingKey, type PermissionsApi } from '../hooks/usePermissions.js';
 import type { GamePermissions } from '../settings/permissions-state.js';
 import { FileGroups, NOT_FOUND_ALLOWED, type FolderSwitch } from './FileGroups.js';
 import { SwitchRow } from './PermissionSwitch.js';
-import { fullPath } from './readGroups.js';
+import { fullPath, laterRead } from './readGroups.js';
 
-/* "Files, to build maps" on a game's permissions page (SETTINGS-852): everything the game's maps are
+/* "Files, to build maps" on a game's permissions page (SETTINGS-854): everything the game's maps are
  * built from, folder by folder, each folder's switch on its own bullet. The PC says what is read,
  * what is there and which switch is on; nothing here works any of it out. Every word from a manifest
  * or a game is shown as text. */
@@ -29,13 +29,9 @@ function folderSwitches(game: GamePermissions, usable: boolean, api: Permissions
     });
 }
 
-/* the yes given covers a folder that appears later, until the player takes it back: the game or every
- * folder switched off, or files to be asked about again */
-const laterAllowed = (game: GamePermissions, plugin: PluginView | undefined): boolean => {
-    const { read, folders } = game.switches;
-    const mapsOff = folders.length > 0 && folders.every(f => !f.on);
-    return plugin?.files.accepted === true && !game.filesAgain && read.on && !mapsOff;
-};
+/* the yes given stands: the files are allowed, none is to be asked about again, and the game is on */
+const allowed = (game: GamePermissions, plugin: PluginView | undefined): boolean =>
+    plugin?.files.accepted === true && !game.filesAgain && game.switches.read.on;
 
 export function FilesSection(props: {
     game: GamePermissions;
@@ -68,7 +64,7 @@ export function FilesSection(props: {
                 </p>
             )}
             <FileGroups places={places} home={home} switches={switches} />
-            {places.some(p => p.here === false) && laterAllowed(game, plugin) && (
+            {laterRead(places) && allowed(game, plugin) && (
                 <p className="plugin-job-note">{NOT_FOUND_ALLOWED}</p>
             )}
             {alone.length > 0 && (

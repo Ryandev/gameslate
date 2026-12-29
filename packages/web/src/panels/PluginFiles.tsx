@@ -8,7 +8,7 @@ import {
 } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { FileGroups, NOT_FOUND_ALLOWED } from './FileGroups.js';
-import { placesOf } from './readGroups.js';
+import { laterRead, placesOf } from './readGroups.js';
 
 /*
  * The files a plugin reads (docs/specs/plugin-files.md). Before an install, one line per folder in
@@ -56,9 +56,7 @@ export function FilesToAllow(props: {
                 home={props.home}
                 {...(props.top ? { top: props.top } : {})}
             />
-            {props.places.some(p => p.here === false) && (
-                <p className="plugin-job-note">{NOT_FOUND_ALLOWED}</p>
-            )}
+            {laterRead(props.places) && <p className="plugin-job-note">{NOT_FOUND_ALLOWED}</p>}
         </>
     );
 }

@@ -7,7 +7,7 @@ import type { GamePermissions } from '../settings/permissions-state.js';
 import { NOT_FOUND_ALLOWED } from './FileGroups.js';
 import { PermissionsPage } from './PermissionsPage.js';
 
-/* What a game's permissions page says of its files, and of what is read now (SETTINGS-71, 852). */
+/* What a game's permissions page says of its files, and of what is read now (SETTINGS-71, 854). */
 
 const sw = (on: boolean) => ({ on, usable: true });
 const game: GamePermissions = {
@@ -129,7 +129,7 @@ describe('SETTINGS-106: Never read, once, under the list of games', () => {
     });
 });
 
-describe('SETTINGS-852: Files, to build maps', () => {
+describe('SETTINGS-854: Files, to build maps', () => {
     const doom = (over: Partial<PluginView['games'][number]> = {}) =>
         pluginView({
             files: {
@@ -222,7 +222,7 @@ describe('SETTINGS-852: Files, to build maps', () => {
         );
     });
 
-    it('SETTINGS-852: a switch whose folder the PC lists nowhere is still there, as a row', () => {
+    it('SETTINGS-854: a switch whose folder the PC lists nowhere is still there, as a row', () => {
         const folders = [{ folder: '~/Old/doom', on: false, usable: true, sharedWith: [] }];
         const { r, change } = open(doom(), folders);
         const row = [...r.container.querySelectorAll<HTMLElement>('[role="switch"]')].find(e =>
@@ -249,14 +249,27 @@ describe('SETTINGS-852: Files, to build maps', () => {
         expect(shown(p, [steam(true)])).toBe(true);
         expect(shown(p, [])).toBe(true);
         expect(shown(p, [steam(false), gog])).toBe(true);
-        /* every folder off: no maps are built, from a later folder either (SETTINGS-670) */
-        expect(shown(p, [steam(false)])).toBe(false);
+        /* the PC says it of the folder: switched off, or the game's maps held (FILES-41) */
+        const gone = { ...at('~/GOG/doom', ['*.wad'], false), blocked: true };
+        expect(shown(doom({ places: [gone] }), [steam(true)])).toBe(false);
+        expect(shown(doom({ places: [gone, at('~/a', ['*.wad'], false)] }), [])).toBe(true);
         expect(shown(p, [steam(true)], { filesAgain: true })).toBe(false);
         expect(shown(p, [], { switches: { read: sw(false), live: sw(true), folders: [] } })).toBe(
             false,
         );
         expect(shown({ ...p, files: { ...p.files, accepted: false } }, [steam(true)])).toBe(false);
         expect(shown(doom({ places: [at('~/a', ['*.wad'], true)] }), [steam(true)])).toBe(false);
+    });
+
+    it('SETTINGS-856: a link leads to what else the plugin may read or download, where it says any', () => {
+        const link = (mayRead: string[]) =>
+            [...open({ ...doom(), mayRead }).r.container.querySelectorAll('a')].find(a =>
+                a.textContent?.includes('What else this plugin may read or download'),
+            );
+        expect(link(['Read the memory of doom'])?.getAttribute('href')).toBe(
+            '#settings/plugins/idtech1',
+        );
+        expect(link([])).toBeUndefined();
     });
 
     it('is not there, empty, for a game with nothing to read', () => {

@@ -304,7 +304,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   for that screen; the whole-answer test (GAMEDIR-44's style) covers the new field.
 - **FIRSTRUN-93** The question writes out everything its yes covers (FILES-34): the running game's own
   folder first, then the others on this PC, then those that are not, each marked (FILES-37). Nothing is under a closed line
-  (the maintainer, 2026-12-29). When any folder is marked not found, one fixed sentence follows: "Folders not found on this PC are
+  (the maintainer, 2026-12-29). When any folder is marked not found and is not switched off (FILES-41), one fixed sentence follows: "Folders not found on this PC are
   allowed too, if they appear later.", because FILES-09 asks for all of them to be allowed.
 - **FIRSTRUN-95** The PC says of each folder a plugin reads whether it is there (`here`, with the
   `places` of `GET /api/plugins`), over all the plugin's

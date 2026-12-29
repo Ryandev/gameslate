@@ -6,6 +6,7 @@ import { blocksSummary, readingEntries } from '../attach/reading-view.js';
 import { replyNoStore } from '../http/reply-no-store.js';
 import type { Route } from '../http/routes.js';
 import type { PluginControl } from './control.js';
+import { listedPlaces } from './listed-places.js';
 import type { ListingLook, LookAsk } from './listing-look.js';
 import { SWITCHES_UNUSABLE } from './settings.js';
 
@@ -120,7 +121,10 @@ function listingOf(
             id: m.id,
             name: m.name,
             version: m.version,
-            files: agreedLines(opts.fileGrants.view(m), m, pc, { paired }),
+            files: agreedLines(opts.fileGrants.view(m), m, pc, {
+                paired,
+                placesOf: listedPlaces({ look, blocks }, { pluginId: m.id, paired }),
+            }),
         })),
         refused: loaded.refused,
         chosen: chosenState(opts.install?.installer.wanted() ?? {}),

@@ -273,6 +273,18 @@ describe('the manifest', () => {
         },
     );
 
+    /* a Hangul filler, a combining grapheme joiner, a variation selector: drawn as nothing */
+    it.each(['~/Games/a\u3164', '~/Games/a\u034fb', '~/Games/a\ufe0fb'])(
+        "FILES-42: refuses a folder holding a character that isn't drawn (%j)",
+        folder => {
+            expect(issues(manifest({}, { inputs: [{ label: 'L', folders: [folder] }] }))).toEqual([
+                expect.stringContaining("isn't drawn"),
+            ]);
+            const plain = { label: 'L', folders: ['~/Games/ab', '~/Games/ポケモン é'] };
+            expect(issues(manifest({}, { inputs: [plain] }))).toEqual([]);
+        },
+    );
+
     /* what the player's yes carries back must fit what the daemon takes (FILES-07, 08) */
     it('FILES-07: refuses a folder, a subfolder or a count of pairs past what a yes carries', () => {
         const at = (folder: string) => ({ label: 'L', folders: [folder] });

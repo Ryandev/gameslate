@@ -9,7 +9,7 @@ import { fullPath, readGroups, type ReadGroup, type ReadRow } from './readGroups
  * permissions page, the question before a build and every other ask about files.
  */
 
-/** A folder's permission, drawn on each of its bullets (SETTINGS-852, 853). */
+/** A folder's permission, drawn on each of its bullets (SETTINGS-854, 855). */
 export interface FolderSwitch {
     folder: string;
     on: boolean;
@@ -44,7 +44,7 @@ function Mark({ row }: { row: ReadRow }) {
         return (
             <span className="file-group-gone">
                 {row.unused === 'empty'
-                    ? 'Found on this PC, with none of these files in it'
+                    ? 'Found on this PC, but GameSlate found nothing to read in it'
                     : 'Found on this PC, but not read'}
             </span>
         );
@@ -54,11 +54,12 @@ function Mark({ row }: { row: ReadRow }) {
                 <IconCheck size={15} /> Found on this PC
             </span>
         );
-    return (
-        <span className="file-group-gone">
-            {row.folder === null ? 'None of these found on this PC' : 'Not found on this PC'}
-        </span>
-    );
+    const gone = row.blocked
+        ? 'Not found on this PC, and switched off'
+        : row.folder === null
+          ? 'None of these found on this PC'
+          : 'Not found on this PC';
+    return <span className="file-group-gone">{gone}</span>;
 }
 
 function Row(props: { row: ReadRow; home: string | undefined; of: FolderSwitch | undefined }) {
@@ -108,7 +109,8 @@ function Heading({ group, home }: { group: ReadGroup; home: string | undefined }
     );
 }
 
-/** Said under a list with a folder that isn't on the PC (FIRSTRUN-93): the yes covers it too. */
+/** Said under a list with a folder that isn't on the PC (FIRSTRUN-93): the yes covers it too, unless
+ * it is switched off, which its own bullet says (FILES-41, `laterRead`). */
 export const NOT_FOUND_ALLOWED =
     'Folders not found on this PC are allowed too, if they appear later.';
 

@@ -208,6 +208,14 @@ describe("the running game's own folder (FIRSTRUN-90, 91, 93)", () => {
         for (const name of names) expect(shownRows().join('\n')).toContain(name);
     });
 
+    it('FILES-41: does not say a missing folder is allowed when the only one is switched off', () => {
+        const places = [{ ...at('~/Games/oot', false), blocked: true }];
+        const files = { ...questionPlugin().files, places };
+        start(<BuildQuestion facts={askOf({ files })} api={api()} />);
+        expect(document.body.textContent).toContain('Not found on this PC, and switched off');
+        expect(document.body.textContent).not.toContain(NOT_FOUND_ALLOWED);
+    });
+
     it('FIRSTRUN-93: says nothing of missing folders where every folder is on this PC, or the PC does not say', () => {
         for (const here of [true, undefined]) {
             const files = { ...questionPlugin().files, places: [at('~/Games/oot', here)] };

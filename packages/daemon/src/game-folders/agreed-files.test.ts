@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { guard, guardNotNull, PluginManifestSchema, type PluginManifest } from '@gameslate/sdk';
 import { PRODUCT_NAME } from '../brand.js';
 import { agreedLines, askableFolder, gameFolderChoices, jobInputsFor } from './agreed-folders.js';
+import { lookAtFolders } from './folder-checks.js';
 import { gameFolderRoots } from './game-folders.js';
 import { NOT_THE_OFFER, RunningFolders } from './running-folders.js';
 
@@ -261,6 +262,95 @@ describe('GAMEDIR-49: an older record asks for a yes again, in its own words', (
         const reasons = gameFolderChoices(game, r.pc(), owner).unoffered;
         expect(reasons.map(u => u.reason)).toEqual([
             expect.stringMatching(/holds none of the files/),
+        ]);
+    });
+});
+
+describe('GAMEDIR-53: a folder that holds only files an update added', () => {
+    const reasonsAfter = (declared: string[]) => {
+        const data = dataFolder();
+        const before = gameIn(manifestOf({ g: ['a.bin'] }), 'g');
+        expect(answer(runFrom(before, data), before, true)).toBeNull();
+        fs.rmSync(path.join(data, 'a.bin'));
+        const after = gameIn(manifestOf({ g: declared }), 'g');
+        const r = runFrom(after, data);
+        const whileUp = gameFolderChoices(after, r.pc(), owner);
+        r.running.gone('g');
+        const stopped = gameFolderChoices(after, r.pc(), owner);
+        return { whileUp, stopped: stopped.unoffered.map(u => u.reason) };
+    };
+
+    it('GAMEDIR-53: it needs the yes again, and is never said to hold none of the files', () => {
+        const { whileUp, stopped } = reasonsAfter(['a.bin', 'b.bin']);
+        expect(stopped).toEqual([
+            `${PRODUCT_NAME} needs your yes again for ~/Apps/data: start the game, then answer on its permissions page`,
+        ]);
+        /* the offer is the question itself */
+        expect(whileUp.found?.folder).toBe('~/Apps/data');
+        expect(whileUp.unoffered.map(u => u.reason).join()).not.toMatch(/yes again|holds none/);
+    });
+
+    it('GAMEDIR-53: one that holds none of the new files either is said to hold none', () => {
+        expect(reasonsAfter(['a.bin', 'c.bin']).stopped).toEqual([
+            expect.stringMatching(/holds none of the files/),
+        ]);
+    });
+});
+
+describe('FILES-40: one folder with two names is listed once, as read', () => {
+    it('FILES-40: a folder agreed to that a manifest folder leads to', () => {
+        const real = path.join(home, 'Games', 'real');
+        touch(path.join(real, 'a.bin'));
+        const game = gameIn(manifestOf({ g: ['a.bin'] }), 'g');
+        expect(answer(runFrom(game, real), game, true)).toBeNull();
+        const listed = () => {
+            const { choices, places } = lookAtFolders(game, runFrom(game, real).pc(), owner);
+            return {
+                sources: choices.sources.map(s => s.shown ?? s.folder),
+                unoffered: choices.unoffered,
+                places: places.map(p => [p.shown ?? p.folder, p.here, p.unused]),
+            };
+        };
+        expect(listed()).toEqual({
+            sources: ['~/Games/real'],
+            unoffered: [],
+            places: [
+                ['~/Games/g', false, undefined],
+                ['~/Games/real', true, undefined],
+            ],
+        });
+        fs.symlinkSync(real, path.join(home, 'Games', 'g'));
+        expect(listed()).toEqual({
+            sources: ['~/Games/g'],
+            unoffered: [],
+            places: [['~/Games/g', true, undefined]],
+        });
+        /* emptied, it is still the manifest's folder: nothing is said of a second one */
+        fs.rmSync(path.join(real, 'a.bin'));
+        expect(listed().unoffered).toEqual([]);
+    });
+});
+
+describe('FILES-40: a folder read under one of its names is not said to be unread under another', () => {
+    it('FILES-40: two manifest folders that lead to one place, read for different files', () => {
+        const at = (...parts: string[]) => path.join(home, 'Games', ...parts);
+        touch(at('disc', 'a.iso'), at('packs', 'b.zip'));
+        fs.symlinkSync(at('disc'), at('link'));
+        const location = (folders: string[], files: string[]) => ({ label: 'L', folders, files });
+        const base = manifestOf({ g: ['a.bin'] });
+        const inputs = [
+            location(['~/Games/disc'], ['*.iso']),
+            location(['~/Games/link', '~/Games/packs'], ['*.zip']),
+        ];
+        const games = base.games.map(g => ({ ...g, inputs }));
+        const game = gameIn(PluginManifestSchema.parse({ ...base, games }), 'g');
+        const pc = gameFolderRoots(home, () => {}, undefined, undefined);
+        const { choices, places } = lookAtFolders(game, pc, owner);
+        expect(choices.sources.map(s => s.folder)).toEqual(['~/Games/disc', '~/Games/packs']);
+        expect(places.map(p => [p.folder, p.here, p.unused])).toEqual([
+            ['~/Games/disc', true, undefined],
+            ['~/Games/link', true, undefined],
+            ['~/Games/packs', true, undefined],
         ]);
     });
 });

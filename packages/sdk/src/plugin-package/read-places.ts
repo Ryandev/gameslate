@@ -9,7 +9,7 @@ import { z } from 'zod';
  * subfolder of it that a pattern names. */
 export const ReadPlaceSchema = z.object({
     /** the folder as the manifest writes it (`~/…`), or an agreed folder's own name, which carries
-     * no path; its permission is this folder's, whatever `sub` is (SETTINGS-853) */
+     * no path; its permission is this folder's, whatever `sub` is (SETTINGS-855) */
     folder: z.string(),
     /** how a screen names a folder the player agreed to (GAMEDIR-07) */
     shown: z.string().optional(),
@@ -21,8 +21,11 @@ export const ReadPlaceSchema = z.object({
     /** whether the PC found this very folder (for `*`, the folder it looks inside); absent when it
      * has not looked, which is not "missing" (FILES-37) */
     here: z.boolean().optional(),
-    /** why no map is built from a folder that is here (FILES-39): it holds none of the files read
-     * there, or `other` (refused by the folder rule, or it can't be opened) */
+    /** true when the player's answers keep maps from being built from it, now or when it appears: the
+     * game or the folder blocked, or the game's maps held (FILES-41) */
+    blocked: z.boolean().optional(),
+    /** why no map is built from a folder that is here (FILES-39): the PC found nothing in it to
+     * read, or `other` (refused by the folder rule, or it can't be opened) */
     unused: z.enum(['empty', 'other']).optional(),
 });
 export type ReadPlace = z.infer<typeof ReadPlaceSchema>;
@@ -40,11 +43,14 @@ export function mergedPlaces(places: readonly ReadPlace[]): ReadPlace[] {
             continue;
         }
         const here = had.here === true || place.here === true ? true : (had.here ?? place.here);
-        /* unused only when it is for every copy: a folder one game builds from is read */
-        const { unused, ...rest } = had;
+        /* unused, or blocked, only when it is for every copy: a folder one game builds from is read */
+        const { unused, blocked, ...rest } = had;
         byKey.set(placeKey(place), {
             ...rest,
-            ...(unused !== undefined && unused === place.unused ? { unused } : {}),
+            ...(unused !== undefined && place.unused !== undefined
+                ? { unused: unused === place.unused ? unused : ('other' as const) }
+                : {}),
+            ...(blocked === true && place.blocked === true ? { blocked } : {}),
             files: [...new Set([...had.files, ...place.files])],
             ...(here === undefined ? {} : { here }),
         });

@@ -10,7 +10,7 @@
   stays unused: pairing came back on 2026-12-18 with its own criteria (`pairing.md`, PAIRING-17)._
 - **SETTINGS-05** Each plugin is its own dark card. The plugin of the game being played comes
   first, open, tagged "Playing"; one plugin is open at a time. _(the maintainer, 2026-12-09)_
-- _SETTINGS-06 (not built any more: the plugin's page lists no folders, SETTINGS-590; a game's folders are on its permissions page, SETTINGS-852) A game's folder is shown only when the game has more than one. (the maintainer, 2026-12-09)_
+- _SETTINGS-06 (not built any more: the plugin's page lists no folders, SETTINGS-590; a game's folders are on its permissions page, SETTINGS-854) A game's folder is shown only when the game has more than one. (the maintainer, 2026-12-09)_
 - **SETTINGS-07** "Keep the screen awake" is a switch, on Settings' front page (SETTINGS-553; it
   was in its own "This screen" section, whose card said "Awake"). _(the maintainer, 2026-12-09)_
 - **SETTINGS-361** "Keep the screen awake" is remembered on the device, with the app's other
@@ -2160,7 +2160,7 @@ breadcrumb's styling, changed elsewhere.
   and a word (SETTINGS-391), and its plugin's name only when that differs from the game's name.
 - **SETTINGS-462** "Let GameSlate read this game", "Follow the game live" and each folder switch
   are the same row as "Keep the screen awake" on This screen (`OptionToggle`), the words on the
-  left and the mark on the right (a folder's words are its bullet's, SETTINGS-852), and are announced as switches (`role="switch"`, `aria-checked`).
+  left and the mark on the right (a folder's words are its bullet's, SETTINGS-854), and are announced as switches (`role="switch"`, `aria-checked`).
 - **SETTINGS-463** The list of games puts every game that is not Allowed (Blocked, Asks first,
   Partly allowed) first, then the Allowed ones, each group in the PC's order.
 - **SETTINGS-464** A game row says its plugin's name only when it differs from the game's name:
@@ -2488,7 +2488,7 @@ blocks are on the game's permissions page, the build is on the game's page under
   a button, 44 px high at least, and says no state of its own.
 - **SETTINGS-592** A game's permissions page has no "Exact details" section (the maintainer,
   2026-12-29: each thing is said once). What it held is where it belongs: the files and folders with their
-  switches under "Files, to build maps" (SETTINGS-852), "Never read" under the list (SETTINGS-106),
+  switches under "Files, to build maps" (SETTINGS-854), "Never read" under the list (SETTINGS-106),
   and "Reading now" (SETTINGS-71) at the end of the page, drawn only while a game is being read. A
   screen that may not change things is shown none of it (SETTINGS-397). No new request is made.
 - **SETTINGS-593** The Plugins list no longer carries "Reading now" and "Never read": they are under
@@ -2526,16 +2526,19 @@ blocks are on the game's permissions page, the build is on the game's page under
   others stay off. While one folder is still on, no hold is set. The hold is the plugin's, as it was
   for its old switch, so the game's last folder counts only when no other game of the plugin has a
   folder on. _(changed by SETTINGS-670: the hold is the game's, not the plugin's)_
-- **SETTINGS-852** "Files, to build maps" on a game's permissions page lists what FILES-34 to 38 say for
+- **SETTINGS-854** "Files, to build maps" on a game's permissions page lists what FILES-34 to 38 say for
   that game, and no other game's files: the kinds of file, then every folder, the found ones first.
   A folder its maps can be built from carries its switch (SETTINGS-76) and "Also used by …"
   (SETTINGS-393) on its own bullet. Why a folder found on the PC isn't offered (SETTINGS-43), and why
   the record of allowed files can't be read (FILES-07), are said there too. While the game's files are
-  allowed, a page with a folder not found says under the list what the question said (FIRSTRUN-93):
+  allowed, a page with a folder not found, and not switched off (FILES-41), says under the list what the question said (FIRSTRUN-93):
   "Folders not found on this PC are allowed too, if they appear later." _(the maintainer, 2026-12-29)_
-- **SETTINGS-853** A folder drawn on more than one bullet (read for several kinds of file, or with a
+- **SETTINGS-855** A folder drawn on more than one bullet (read for several kinds of file, or with a
   subfolder of its own) is one permission: each of its bullets shows the same switch in the same
   state, pressing any of them turns all of them, and all wait while it is saved. _(the maintainer, 2026-12-29)_
+- **SETTINGS-856** Under what a game's page says of its files, one row, "What else this plugin may read or
+  download", with the plugin's name, leads to the plugin's page, while that page lists any such line
+  (SETTINGS-72): "Files, to build maps" covers files only. _(the security review of the built page, 2026-12-29)_
 - **SETTINGS-670** "Build no maps" is kept for each game, not for the plugin (#921): switching off the
   last folder a game's maps are built from sets that game's hold, whatever the plugin's other games
   still have on; a folder offered to that game later starts off, and is never built from, while another
