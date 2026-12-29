@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as Sources from '@gameslate/sources';
 import WebSocket, { WebSocketServer } from 'ws';
 import { CROSS_ORIGIN, isThisComputer } from './access.js';
+import { WINDOWS_PROGRAMS } from '../attach/windows-programs.js';
 import { ONLY_PAIRED } from '../pairing/pairing.js';
 import { serveOn } from '../http/http-routes.js';
 import { SocketCounts } from '../http/ws-limits.js';
@@ -320,7 +321,8 @@ describe('the network switch, off (the default)', () => {
             fixed: false,
             link: null,
             pcOs: process.platform === 'win32' ? 'windows' : 'other',
-            windowsGames: false,
+            /* a real daemon, so as the list it ships says */
+            windowsGames: WINDOWS_PROGRAMS.length > 0,
             here: true,
             problem: null,
         });

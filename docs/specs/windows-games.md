@@ -45,23 +45,66 @@ what waits is in italics, with why.
 
 - **WINGAME-22** While the list has an entry, no page that tells a player what Windows reads says
   that the PC ports are "read on Linux only": the site's front page, the README and the Windows
-  tester's README. `tests/windows-first-entry.test.ts` fails the first time an entry is added
-  with those words still in place, so the words and the first entry go in one change.
+  tester's README. "The other PC ports are read on Linux only" is true and stays. `tests/windows-first-entry.test.ts` fails on those words, so the words and the first entry go in one change.
+  Those pages also say that enemies have health bars there, and that mods aren't checked, so a modded
+  game may show wrong things.
 - **WINGAME-23** The steps for adding an entry are these, in this order, and a reviewer records
   each answer in the entry (`antiCheat`, `loadsSteamClient`, and a short `checked.source`):
   1. Read the plugin's pinned manifest: the build is named `*.exe` (WINGAME-21), has no game code
      beside it, and its build id is the one in the entry.
   2. Record the anti-cheat finding, before the program is run by anything of ours (only `none`
      is listed, WINGAME-03): an open handle on a game with anti-cheat can get a player banned.
+     Save, as you go, what it rests on: the official download's file list, the exe's import table,
+     and the search of its source at that version. Note there too whether other people can appear in
+     the game, how, and whether it is off until the player turns it on.
   3. Run the developer build (WINGAME-20) on Windows with the exact exe and the plugin folder.
   4. Record whether the program loads Steam's client library (`steamclient64.dll`, as
      `steam_api64.dll` does when the game is started by Steam), in the entry's
      `loadsSteamClient`: if it does, that library's private memory (the player's Steam session)
      is readable through the same handle, and `review-security` decides before it is listed.
-     `checked.source` is a short line on where the answers came from, not where they go.
-  5. Change the site's front page, the README and the tester's README so none says "read on Linux
-     only" (WINGAME-22).
+     Save the program's module list (names only) once a save is loaded, and say how the game was
+     started: a run started directly says nothing about one started from Steam.
+     `checked.source` is a short line on where the answers came from, not where they go. It claims
+     only what a saved record backs: how the game was started, which code read it (the plugin's
+     commit, and what differs in the release), which build of GameSlate, what was seen, and the
+     anti-cheat and online findings.
+  5. Change the site's front page, the README and the tester's README so none says a listed game is
+     "read on Linux only" (WINGAME-22), and add the game to the site's `WINDOWS_SEEN` (SITE-11).
+  The entry's hashes are those of the plugin's release zip, never of a build made here: the bundle
+  names the folders its packages were built from, so the same source gives another hash on another
+  machine.
   `tests/windows-first-entry.test.ts` holds that these steps are in this file, in this order.
+
+## Seen on Windows
+
+What `WINDOWS_SEEN` on the site rests on. All on one Windows 11 laptop, with the official programs
+and a list of our own (WINGAME-20), so with the plugin's code of that day and its Windows entries, which no release had yet:
+
+- Ship of Harkinian 9.3.3: place, room, position, hearts, rupees and items as the game's own screen
+  had them (2026-12-27, 0.8.43's code); the Map followed 212 moves between five places, and all 321
+  map parts were built (2026-12-28, 0.8.47's).
+- 2 Ship 2 Harkinian 5.0.1: place, rupees, hearts, day and items as the game's own screen had them
+  (2026-12-27, 0.8.43's code); all 391 map parts were built (2026-12-28, 0.8.47's).
+- 2 Ship 2 Harkinian 4.0.2: place, rupees, hearts, day, time and items as the game's own screen had
+  them (2026-12-27, 0.8.43's code).
+
+- All three again in a trial package of GameSlate (2026-12-28, the plugin's commit 9ea520a, which
+  0.8.50 is but for its version): the question and Allow, place, hearts, rupees and items as the
+  game's screen had them, and the Map through a door. Enemies had full health bars, and Queen Gohma
+  and Odolwa were marked as bosses with full bars; no enemy was hurt, so a bar going down wasn't
+  watched. A few maps of each game were drawn, not all. The games were started directly, not from
+  Steam.
+
+Anti-cheat and other people (`docs/which-games.md`), as found on 2026-12-28 in the official downloads
+and the source at each version: no anti-cheat in any of the three, and no Steam library loaded when
+they are started directly. 2 Ship 2 Harkinian has no online play. Ship of Harkinian has Anchor, online
+rooms for a shared game, off until the player turns it on; a room can let teams hurt each other, and
+one the player makes starts that way. The game keeps other people's Links in its list of characters,
+as an actor the plugin has no name for, so it leaves them off the Map. That is read in the source: it
+hasn't been watched in a room, and no test holds it yet.
+
+Mods aren't checked: the program's file is, and a modded game may show wrong things.
+Neither game was played through there. What wasn't watched is in the plugin's READMEs.
 
 ## Exactly this build, before its memory is opened
 

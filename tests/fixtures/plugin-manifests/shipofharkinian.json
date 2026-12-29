@@ -2,7 +2,7 @@
     "id": "shipofharkinian",
     "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
     "author": "Ryandev",
-    "version": "0.8.49",
+    "version": "0.8.50",
     "sdkApi": 5,
     "minSdk": "0.49.0",
     "games": [
@@ -67,6 +67,12 @@
                     "kind": "program"
                 },
                 {
+                    "id": "2def128adc82aa4d87a1dd1c614915ee",
+                    "version": "9.3.3",
+                    "name": "soh.exe",
+                    "kind": "program"
+                },
+                {
                     "id": "CZLE.2",
                     "name": "THE LEGEND OF ZELDA",
                     "kind": "image",
@@ -128,9 +134,21 @@
                     "kind": "program"
                 },
                 {
+                    "id": "8b97d00ae863054089485cd2c2691d6b",
+                    "version": "4.0.2",
+                    "name": "2ship.exe",
+                    "kind": "program"
+                },
+                {
                     "id": "647eaa9b4de93af76a18450edb66256679dd949a",
                     "version": "5.0.1",
                     "name": "2s2h.elf",
+                    "kind": "program"
+                },
+                {
+                    "id": "4900875e9b7c1d4089eb9fdb30518d03",
+                    "version": "5.0.1",
+                    "name": "2ship.exe",
                     "kind": "program"
                 },
                 {
@@ -203,7 +221,7 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "17d02a450488c203475a336f458f7199746a1cbfb2077eed8e3a444fcfbe70e3"
+        "sha256": "ed26a3e112780305e136bd070ed9432ec435790da37ee58495ab7f303c556e9e"
     },
     "wasm": [
         {
@@ -213,6 +231,6 @@
     ],
     "assets": {
         "file": "assets.js",
-        "sha256": "5a5d98f90635e6abc2e0ce098a7d8db449a966acf0b29946c8f0130111e5aa5a"
+        "sha256": "258f2bd2b42aa94a0ef4f75a39facd44db3d579b22ac5d199b8803d91bb33207"
     }
 }
