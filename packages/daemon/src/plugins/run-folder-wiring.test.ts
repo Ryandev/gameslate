@@ -38,8 +38,8 @@ function rig(inputs: unknown[] = [main, rom]) {
     Object.assign(game, {
         inputs,
         builds: [
-            { id: 'b1', name: 'One' },
-            { id: 'b2', name: 'Two' },
+            { id: 'b1', name: 'One', kind: 'program' },
+            { id: 'b2', name: 'Two', kind: 'program' },
         ],
     });
     const running = new RunningFolders(

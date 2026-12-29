@@ -528,10 +528,10 @@ self-built or ad-hoc-signed binaries).
 
 ## Versions
 
-- **`sdkApi`** is the contract version. A mismatch is refused: the plugin can't work. The one
-  exception is the previous contract during a transition the maintainer decided: since
-  2026-12-13 contract 4 still loads beside 5, its emulated games read by header only with a
-  warning ("Closing the sandbox" item 4).
+- **`sdkApi`** is the contract version. A mismatch is refused: the plugin can't work. Contract 4
+  loaded beside 5 from 2026-12-13, its emulated games read by header only; it is refused since
+  2026-12-29 (SETTINGS-832, #1067): a build that says no kind has a permission key its name
+  alone, which a contract-5 name can imitate.
 - **`minSdk`** (optional, sdk 0.14.0, #19) is the oldest core sdk whose features the plugin uses,
   set by its author only for a feature added in that version, never below 0.14.0 (the schema refuses it). A core refuses a plugin whose
   `minSdk` is newer than its own sdk, at install and at every load, and the cog says to update
@@ -739,13 +739,12 @@ shown as a permission, and asks for consent again when it changes.
      whose sha1 it has. `gameslate drive sha1 <file>` prints the id and sha1 a manifest pins. A program build seen inside an emulator, or an image build run natively,
      is refused too (`attach/process-match.ts`). The hash file is trusted as the player's own: anything
      that can write it could write the ROM.
-   - **The transition.** A plugin at the previous contract (4) still loads: its builds can't say
-     their kind (a core of its time refuses the keys), so its programs are matched as before and
-     its emulated games are read by their header only, which its permission and its card say: "Reads <game> by its
-     header only: update the plugin to pin the exact image. GameSlate stops loading it at plugin
-     contract 6." Which contract-4 builds are images is the platforms' to say
-     (`Platform.ownsBuildId`). Contract 6 refuses contract 4 (`PREVIOUS_SDK_API`,
-     `HEADER_ONLY_REFUSED_FROM` in `plugin-package/manifest.ts`).
+   - **Contract 4 is refused** (SETTINGS-832, #1067; it loaded from 2026-12-13 with its emulated
+     games read by header only). Its builds say no kind, so a permission's key was its name alone,
+     and a contract-5 image named `SH` with sha1 A keys as `#SH@image:A`, as does a contract-4
+     build named `SH@image:A`: an update from the first to the second asked nothing and read any
+     image with that header. A manifest whose build says no kind is not a manifest, and its
+     reason says the contract: "built for plugin contract 4, this core speaks 5".
 
    `gameslate-plugin verify` starts its emulator through the wrapper by default. Executable hints and
    `unsupportedExecutables` stay out of the permission: they only name a build GameSlate won't

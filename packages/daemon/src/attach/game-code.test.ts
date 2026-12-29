@@ -200,11 +200,9 @@ describe.each([
         /* what went wrong, not a fault of the plugin's */
         ['unreadable', { kind: 'unreadable', reason: 'the store is damaged' }, 'store is damaged'],
     ])('MONO-02: is refused to a build that pins no code (%s)', (_kind, code, said) => {
-        for (const pin of [{ kind: 'program' }, { kind: 'unsaid' }] as const) {
-            const found = match([plugin('any', pin)], code);
-            expect(found?.plugin).toBeUndefined();
-            expect(found?.unsupportedDetail).toContain(said);
-        }
+        const found = match([plugin('any', { kind: 'program' })], code);
+        expect(found?.plugin).toBeUndefined();
+        expect(found?.unsupportedDetail).toContain(said);
     });
 
     it("a program that isn't Unity's is matched by its build id, as before", () => {

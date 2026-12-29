@@ -39,16 +39,6 @@ import { BuildVersionSchema } from '../unsupported-version.js';
  */
 export const SDK_API = 5;
 
-/**
- * The previous contract, which still loads (decided by the maintainer, 2026-12-13): its builds
- * carry no kind, so its programs are checked as before and its emulated games are read by their
- * header only, with a warning on the plugin's card (SETTINGS-50). `HEADER_ONLY_REFUSED_FROM`
- * refuses it.
- */
-export const PREVIOUS_SDK_API = 4;
-/** The contract from which a build read by its header only is refused (SETTINGS-50). */
-export const HEADER_ONLY_REFUSED_FROM = SDK_API + 1;
-
 /** A plugin or game id. `constructor` passes it: records keyed by id use `Object.hasOwn`. */
 export const PluginIdSchema = z
     .string()
@@ -546,31 +536,27 @@ export const BUILD_VERSION_SDK = '0.31.0';
 
 export type PluginManifest = z.infer<typeof PluginManifestSchema>;
 
-/* Contract 5 builds say their kind; a contract-4 manifest's can't, since a core of its time
- * refuses the keys (SETTINGS-48, 48). */
+/* Every build says its kind. One that says none is a contract-4 build, which a core no longer
+ * takes: its permission key would be its name alone, which a contract-5 name can imitate
+ * (SETTINGS-832). */
 function buildKindProblem(
     sdkApi: number,
     games: ReadonlyArray<{ id: string; builds?: readonly GameBuild[] | undefined }>,
 ): string | null {
     const builds = games.flatMap(g => (g.builds ?? []).map(b => ({ game: g.id, ...b })));
-    if (sdkApi <= PREVIOUS_SDK_API) {
-        const newer = builds.find(b => b.kind !== undefined);
-        return newer
-            ? `${newer.game} build ${newer.id} says its kind, which contract ${sdkApi} can't: build the plugin for contract ${SDK_API}`
-            : null;
-    }
     const kindless = builds.find(b => b.kind === undefined);
-    return kindless
+    if (!kindless) return null;
+    /* an older plugin is told its contract, as the load's own check says it, not a build's field */
+    return sdkApi === SDK_API
         ? `${kindless.game} build ${kindless.id} doesn't say its kind ("program" or "image")`
-        : null;
+        : `built for plugin contract ${sdkApi}, this core speaks ${SDK_API}`;
 }
 
-/** How the core matches a build (SETTINGS-48, 48): a program by its build id; an image by its
- * header id and sha1; a contract-4 build, whose kind isn't said, by its id alone, as before. */
+/** How the core matches a build (SETTINGS-48): a program by its build id; an image by its
+ * header id and sha1. */
 export type BuildPin =
     | { kind: 'program'; gameCodeSha1?: readonly string[] }
-    | { kind: 'image'; sha1s: readonly string[] }
-    | { kind: 'unsaid' };
+    | { kind: 'image'; sha1s: readonly string[] };
 
 export function buildPin(build: GameBuild): BuildPin {
     switch (build.kind) {
@@ -586,6 +572,7 @@ export function buildPin(build: GameBuild): BuildPin {
             return { kind: 'image', sha1s };
         }
         case undefined:
-            return { kind: 'unsaid' };
+            /* the manifest's own check (buildKindProblem) refuses a build that says no kind */
+            throw new TypeError(`build ${build.id} says no kind`);
     }
 }

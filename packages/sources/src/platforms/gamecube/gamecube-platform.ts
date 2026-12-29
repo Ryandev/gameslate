@@ -5,7 +5,6 @@ import { unverifiedDiscRevision } from '../common/disc-revision.js';
 import { readFileStart } from '../common/file-start.js';
 import type { ConsoleImage, Platform } from '../platform.js';
 import {
-    GAMECUBE_BUILD_ID,
     GAMECUBE_HEADER_BYTES,
     gameCubeBuildId,
     readGameCubeDisc,
@@ -113,7 +112,6 @@ export function createGameCubePlatform(files: GameCubeFiles = {}): Platform<Game
             }
             return null;
         },
-        ownsBuildId: id => GAMECUBE_BUILD_ID.test(id),
         ramObject: DOLPHIN_RAM_OBJECT,
     };
     return platform;

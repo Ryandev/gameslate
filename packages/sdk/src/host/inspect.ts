@@ -2,12 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import {
-    PluginManifestSchema,
-    PREVIOUS_SDK_API,
-    SDK_API,
-    type PluginManifest,
-} from '../plugin-package/manifest.js';
+import { PluginManifestSchema, SDK_API, type PluginManifest } from '../plugin-package/manifest.js';
 import { minSdkProblemOfRaw } from '../plugin-package/min-sdk.js';
 import type { SandboxDescription } from '../sandbox-protocol.js';
 import type { PluginModule } from '../plugin/index.js';
@@ -247,8 +242,8 @@ export function inspectPlugin(
     manifest: PluginManifest,
     opts: InspectOptions,
 ): InspectedPlugin | string {
-    if (manifest.sdkApi !== SDK_API && manifest.sdkApi !== PREVIOUS_SDK_API) {
-        return `built for plugin contract ${manifest.sdkApi}, this core speaks ${SDK_API} (and still loads ${PREVIOUS_SDK_API})`;
+    if (manifest.sdkApi !== SDK_API) {
+        return `built for plugin contract ${manifest.sdkApi}, this core speaks ${SDK_API}`;
     }
     const pinned = pinnedCode(dir, manifest);
     if (typeof pinned === 'string') return pinned;

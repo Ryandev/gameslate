@@ -40,7 +40,7 @@ const PromptSchema = z.object({
     build: Named.extend({
         /** the game's version this build is, when the plugin gives one (SETTINGS-621) */
         version: z.string().optional(),
-        matchedBy: z.enum(['build-id', 'image', 'header']).nullable(),
+        matchedBy: z.enum(['build-id', 'image']).nullable(),
     }).nullable(),
     started: z.enum(['through-gameslate', 'found-running']),
     warnings: z.array(WarningSchema),

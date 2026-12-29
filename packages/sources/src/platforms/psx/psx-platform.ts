@@ -12,10 +12,6 @@ import {
 } from './psx-process.js';
 import { RETROARCH_PROGRAM } from '../common/emulator-programs.js';
 
-/* psxBuildId's form: a serial (bootPathToSerial: `SLUS-01041`, or the boot file's own name
- * made safe), a dot, the boot EXE's CRC-32 in eight hex digits */
-const PSX_BUILD_ID = /^[A-Za-z0-9._-]+\.[0-9a-f]{8}$/;
-
 /* The PlayStation behind the Platform interface: a disc image on the emulator's command line
  * (psx-process.ts), its 2 MB RAM found by the boot executable's code (psx.ts). */
 
@@ -85,7 +81,6 @@ export function createPsxPlatform(files: PsxFiles = {}): Platform<PsxImage> {
             }
             return file ? psxImage(platform, file.disc, file.path, reads) : null;
         },
-        ownsBuildId: id => PSX_BUILD_ID.test(id),
     };
     return platform;
 }

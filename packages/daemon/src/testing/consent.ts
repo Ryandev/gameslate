@@ -13,10 +13,15 @@ import { emptyPluginControl, loaded } from './plugin-control.js';
 
 export const BUILD_ID = 'abc';
 
-export function pluginListing(
-    gameId: string,
-    builds: { id: string; name: string }[],
-): LoadedPlugins {
+/** A build a test lists: a program unless it says it is an image, with its sha1 */
+export interface ListedBuild {
+    id: string;
+    name: string;
+    kind?: 'program' | 'image';
+    sha1?: string;
+}
+
+export function pluginListing(gameId: string, builds: ListedBuild[]): LoadedPlugins {
     const base = loaded();
     return {
         ...base,
@@ -24,7 +29,11 @@ export function pluginListing(
             ...p,
             manifest: {
                 ...p.manifest,
-                games: p.manifest.games.map(g => ({ ...g, id: gameId, builds })),
+                games: p.manifest.games.map(g => ({
+                    ...g,
+                    id: gameId,
+                    builds: builds.map(b => ({ kind: 'program' as const, ...b })),
+                })),
             },
         })),
     };
@@ -53,7 +62,7 @@ export function manifestOf(spec: {
     version?: string;
     gameId?: string;
     title?: string;
-    builds: { id: string; name: string; version?: string }[];
+    builds: { id: string; name: string; version?: string; kind?: 'program' | 'image' }[];
 }): PluginManifest {
     return PluginManifestSchema.parse({
         id: spec.id,
@@ -70,7 +79,8 @@ export function manifestOf(spec: {
                 title: spec.title ?? 'Game',
                 inputs: [{ label: 'Copy', folders: ['~/Games/g'] }],
                 downloads: [],
-                builds: spec.builds,
+                /* every build says its kind (SETTINGS-832): a program unless the test says */
+                builds: spec.builds.map(b => ({ kind: 'program', ...b })),
             },
         ],
     });
@@ -91,11 +101,11 @@ export const allowingDesk = (): EmulatorDesk => ({
  * tests of what a direct reader asks and what its states reach. */
 export function readerDaemon(
     dir: string,
-    builds: { id: string; name: string }[],
+    builds: ListedBuild[],
 ): {
     daemon: GameSlateDaemon;
     control: PluginControl;
-    update: (builds: { id: string; name: string }[]) => void;
+    update: (builds: ListedBuild[]) => void;
 } {
     const daemon = new GameSlateDaemon({
         port: 0,
