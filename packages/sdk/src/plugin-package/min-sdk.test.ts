@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { minSdkProblem, minSdkProblemOfRaw, SDK_VERSION } from './min-sdk.js';
+import { contractProblemOfRaw, minSdkProblem, minSdkProblemOfRaw, SDK_VERSION } from './min-sdk.js';
 import { PluginManifestSchema } from './manifest.js';
 
 describe('SDK_VERSION', () => {
@@ -130,5 +130,28 @@ describe('what plugin authors are told about minSdk', () => {
         expect(skill).toMatch(/Never set it to the sdk you build with/);
         expect(skill).not.toMatch(/6a\./);
         expect(read('../../README.md')).toMatch(/\*\*0\.14\.0\*\*: a manifest may carry `minSdk`/);
+    });
+});
+
+describe('SETTINGS-50, SETTINGS-832: contractProblemOfRaw tells a manifest of another contract its contract, before the schema', () => {
+    /* shaped like a real contract-4 manifest: kindless builds, a key this schema doesn't know */
+    const four = {
+        id: 'demo',
+        name: 'Demo',
+        version: '1.0.0',
+        sdkApi: 4,
+        author: 'A',
+        retiredKey: 1,
+        games: [{ id: 'g', title: 'G', builds: [{ id: 'NTST.2', name: 'G' }] }],
+    };
+    it('says the exact words, whatever else the manifest holds', () => {
+        expect(contractProblemOfRaw(four)).toBe('built for plugin contract 4, this core speaks 5');
+        expect(contractProblemOfRaw({ ...four, sdkApi: 6 })).toBe(
+            'built for plugin contract 6, this core speaks 5',
+        );
+    });
+    it("says nothing for this core's contract or a value that is no contract (the schema judges it)", () => {
+        for (const raw of [{ sdkApi: 5 }, { sdkApi: '4' }, { sdkApi: 4.5 }, {}, null, 'x'])
+            expect(contractProblemOfRaw(raw)).toBeNull();
     });
 });

@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PinnedSource } from '../config/build-pins.js';
-import { ImageHashes } from '../pack/image-hashes.js';
+import { IMAGE_SHA1, KnownImageHashes } from '../testing/known-image-hashes.js';
 import type { GameSlateDaemon } from '../server.js';
 import { readerDaemon, writeAllow } from '../testing/consent.js';
 import { NetcmdAttach } from './netcmd-attach.js';
@@ -28,7 +28,12 @@ import { windowsHost } from '../game-folders/windows-rule.js';
  * test runs over both readers, with a real daemon (not started). `touched` counts what the player
  * is asked about: an emulator opened for reading, or a memory command sent to RetroArch. */
 
-const BUILD = { id: 'SLUS-00001.0badf00d', name: 'SLUS-00001 (Game)' };
+const BUILD = {
+    id: 'SLUS-00001.0badf00d',
+    name: 'SLUS-00001 (Game)',
+    kind: 'image' as const,
+    sha1: IMAGE_SHA1,
+};
 const ADDED = { id: 'SLUS-00002.0badf00d', name: 'SLUS-00002 (Game, disc 2)' };
 const DISC = '/home/user/Games/PSX/game.cue';
 const EXE = 'duckstation-qt-x64-ReleaseLTCG.exe';
@@ -56,7 +61,7 @@ const source = (): PinnedSource => ({
         },
         close: () => {},
     }),
-    pins: new Map([[BUILD.id, { kind: 'unsaid' }]]),
+    pins: new Map([[BUILD.id, { kind: 'image', sha1s: [IMAGE_SHA1] }]]),
 });
 
 const memoryOf = (): ConsoleMemory => ({
@@ -75,7 +80,6 @@ function platformWith(over: Pick<ConsoleImage, 'attach'> & Partial<ConsoleImage>
         id: 'test',
         label: 'Test console',
         identify: args => (args[0] === DISC ? image : null),
-        ownsBuildId: () => true,
     };
     const image: ConsoleImage = {
         platform,
@@ -154,7 +158,7 @@ function processRig(): Rig {
     };
     const attach = new ProcessAttach(daemon, daemon.consent, [source()], {
         disc: () => (lost ? { notice: 'No disc found.' } : { path: DISC }),
-        hashes: new ImageHashes({ file: null, log: () => {} }),
+        hashes: new KnownImageHashes(),
         problem: gate.problem,
         emulators,
         log: () => {},
@@ -216,7 +220,7 @@ function netcmdRig(): Rig {
     const attach = new NetcmdAttach(daemon, daemon.consent, [source()], {
         settings: { disc: DISC, port: 55355 },
         problem: gate.problem,
-        hashes: new ImageHashes({ file: null, log: () => {} }),
+        hashes: new KnownImageHashes(),
         log: () => {},
         now: () => clock,
         open: () =>
@@ -606,7 +610,7 @@ describe("SETTINGS-120: RetroArch's network commands, while RetroArch is asked",
         let give: (m: NetcmdMemory) => void = () => {};
         const attach = new NetcmdAttach(daemon, daemon.consent, [plugin], {
             settings: { disc: DISC, port: 55355 },
-            hashes: new ImageHashes({ file: null, log: () => {} }),
+            hashes: new KnownImageHashes(),
             problem: () => null,
             log: () => {},
             now: () => 2000,
@@ -644,7 +648,7 @@ describe("SETTINGS-120: RetroArch's network commands, while RetroArch is asked",
         writeAllow(dir, 'g', [BUILD.id]);
         const attach = new NetcmdAttach(daemon, daemon.consent, [source()], {
             settings: { disc: DISC, port: 55355 },
-            hashes: new ImageHashes({ file: null, log: () => {} }),
+            hashes: new KnownImageHashes(),
             problem: () => control.gate().problem(),
             log: () => {},
             now: () => (clock += 2000),
@@ -706,7 +710,7 @@ describe("SETTINGS-120: RetroArch's network commands, while RetroArch is asked",
         ] as Array<() => Promise<NetcmdMemory | null>>;
         const attach = new NetcmdAttach(daemon, daemon.consent, [source()], {
             settings: { disc: DISC, port: 55355 },
-            hashes: new ImageHashes({ file: null, log: () => {} }),
+            hashes: new KnownImageHashes(),
             problem: () => null,
             log: () => {},
             now: () => (clock += 2000),
@@ -739,7 +743,7 @@ describe("SETTINGS-120: RetroArch's network commands, while RetroArch is asked",
             const version = () => new Promise<string>(resolve => (give = resolve));
             const attach = new NetcmdAttach(daemon, daemon.consent, [source()], {
                 settings: { disc: DISC, port: 55355 },
-                hashes: new ImageHashes({ file: null, log: () => {} }),
+                hashes: new KnownImageHashes(),
                 problem: () => null,
                 log: () => {},
                 now: () => 2000,
@@ -777,7 +781,7 @@ describe("SETTINGS-120: RetroArch's network commands, while RetroArch is asked",
             const said = vi.spyOn(daemon, 'reportUnsupported');
             const attach = new NetcmdAttach(daemon, daemon.consent, [], {
                 settings: { disc: DISC, port: 55355 },
-                hashes: new ImageHashes({ file: null, log: () => {} }),
+                hashes: new KnownImageHashes(),
                 problem: () => control.gate().problem(),
                 log: () => {},
                 now: () => 2000,
@@ -821,7 +825,7 @@ describe("SETTINGS-120: the emulator's memory, which run is asked about", () => 
         let clock = 0;
         const attach = new ProcessAttach(daemon, daemon.consent, [source()], {
             disc: () => ({ path: DISC }),
-            hashes: new ImageHashes({ file: null, log: () => {} }),
+            hashes: new KnownImageHashes(),
             problem: () => control.gate().problem(),
             onProblem,
             emulators: {

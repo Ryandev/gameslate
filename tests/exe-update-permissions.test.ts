@@ -78,13 +78,10 @@ function installerOver(routes: Map<string, FakeRoute>) {
 }
 
 function publish(routes: Map<string, FakeRoute>, version: string, builds: GameBuild[]) {
-    /* a build with no kind is a contract-4 manifest, in which none says it */
-    const sdkApi = builds.some(b => b.kind === undefined) ? 4 : undefined;
     const release = makeRelease({
         version,
         builds,
         minSdk: '0.29.0',
-        ...(sdkApi ? { sdkApi } : {}),
     });
     const tag = `${BASE}/download/v${version}`;
     serve(routes, tag, release);
@@ -274,10 +271,16 @@ describe('SETTINGS-650: what an update may not slip past a Linux player', () => 
         expect(update?.wants).toHaveLength(1);
     });
 
-    it('SETTINGS-650: an image that becomes the same id with no kind, named zelda.exe, is asked', async () => {
-        const image: GameBuild = { id: 'img', name: 'zelda.z64', kind: 'image', sha1: SHA_A };
-        const update = await holds([LINUX, image], [{ id: 'img', name: 'zelda.exe' }]);
-        expect(update?.wants).toHaveLength(1);
+    it('SETTINGS-832: an image that becomes a build with no kind, named as the image key reads, is no update (#1067)', async () => {
+        const image: GameBuild = { id: 'img', name: 'SH', kind: 'image', sha1: SHA_A };
+        const { installer } = await foundUpdate(
+            [LINUX, image],
+            [LINUX, { id: 'img', name: `SH@image:${SHA_A}` }],
+            false,
+        );
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        expect(installer.info('demo', dir())?.update?.wants ?? []).toEqual([]);
     });
 
     it('SETTINGS-650: the same over two updates, one dropping the id and the next bringing it back', async () => {
@@ -290,9 +293,9 @@ describe('SETTINGS-650: what an update may not slip past a Linux player', () => 
         expect(installer.info('demo', dir())?.update?.wants).toHaveLength(1);
     });
 
-    it('SETTINGS-654: a new game in an emulator, no kind, named *.exe, is listed at the update', async () => {
-        const old: GameBuild = { id: 'lin', name: 'game' };
-        const update = await holds([old], [old, { id: 'emu', name: 'zelda.exe' }]);
+    it('SETTINGS-654: a new game in an emulator, named *.exe, is listed at the update', async () => {
+        const image: GameBuild = { id: 'emu', name: 'zelda.exe', kind: 'image', sha1: SHA_A };
+        const update = await holds([LINUX], [LINUX, image]);
         expect(update?.wants.map(w => w.key)).toEqual([expect.stringContaining('emu#zelda.exe')]);
     });
 

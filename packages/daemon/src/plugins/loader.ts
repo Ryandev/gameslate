@@ -19,14 +19,8 @@ import {
     type InspectedPlugin,
     type InspectOptions,
 } from '@gameslate/sdk/host';
-import { PLATFORMS } from '@gameslate/sources';
 import { assetCodeHash, type InstalledAssetCode } from '../assets/build-record.js';
-import {
-    headerOnlyGames,
-    headerOnlyWarning,
-    pinnedSources,
-    type PinnedSource,
-} from '../config/build-pins.js';
+import { pinnedSources, type PinnedSource } from '../config/build-pins.js';
 import { pluginFolderProblem, type PcGameFolders } from '../game-folders/game-folders.js';
 import type { PackProvider } from '../pack/pack-views.js';
 import type { KnownEntry } from '../install/known-plugins.js';
@@ -161,14 +155,10 @@ function loadOne(
     if (tooNew) return tooNew;
     const inspected = inspectPlugin(quickJs, candidate.dir, candidate.manifest, opts);
     if (typeof inspected === 'string') return inspected;
-    const headerOnly = headerOnlyWarning(headerOnlyGames(candidate.manifest, PLATFORMS));
     /* PLUGINS-50: a plugin this release pins was shipped with this core, so "wasn't tested with
      * core" says nothing the player or the maintainer can act on; any other warning stays */
     const shipped = releasePinned(candidate.manifest, opts.known);
-    for (const w of [
-        ...inspected.warnings.filter(w => !(shipped && NOT_TESTED_WITH.test(w))),
-        ...(headerOnly ? [`${candidate.manifest.id}: ${headerOnly}`] : []),
-    ])
+    for (const w of [...inspected.warnings.filter(w => !(shipped && NOT_TESTED_WITH.test(w)))])
         opts.log(`[plugins] ${w}`);
     return inspected;
 }
