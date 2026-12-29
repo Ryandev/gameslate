@@ -227,32 +227,6 @@ describe('PluginControl', () => {
         expect(control().list()[0]).toMatchObject({ author: null, credits: [] });
     });
 
-    it.each([
-        [4, [{ id: 'NTST.2', name: 'TEST' }], ['Reads Game by its header only']],
-        [4, [{ id: '0cd3fd52dd8834afa2fee593e555cb3ea893fab2', name: 'g.elf' }], []],
-        [5, [{ id: 'NTST.2', name: 'TEST', kind: 'image', sha1: 'e'.repeat(40) }], []],
-    ])(
-        'SETTINGS-50: warns on the card of a contract-%i plugin reading %j only when it reads by header',
-        (sdkApi, builds, warned) => {
-            const c = control();
-            const base = loaded();
-            const [plugin] = base.plugins;
-            if (!plugin) throw new Error('no plugin');
-            const manifest = PluginManifestSchema.parse({
-                ...plugin.manifest,
-                sdkApi,
-                games: plugin.manifest.games.map(g => ({ ...g, builds })),
-            });
-            c.setLoaded({ ...base, plugins: [{ ...plugin, manifest }] });
-            const [view] = c.list();
-            expect(view?.updateNotices.map(w => w.split(':')[0])).toEqual(warned);
-            if (warned.length)
-                expect(view?.updateNotices[0]).toBe(
-                    'Reads Game by its header only: update the plugin to pin the exact image. GameSlate stops loading it at plugin contract 6.',
-                );
-        },
-    );
-
     /* a ChimeraOS PC with EmuDeck has an ~/Emulation/roms/n64 holding only its placeholder .txt
      * files, ahead of the content folder that holds the ROMs: offering only the first folder that
      * exists left every N64 game with nothing to build from (2026-12-06) */

@@ -194,9 +194,7 @@ function pinnedPlugin(
 }
 
 /* Whether `image` is the one its plugin's manifest pins (SETTINGS-49): `read` it, wait while its
- * sha1 is `hashing` (the next scan asks again), or why it's `refused`. A contract-4 build, whose
- * kind is unsaid, is read by its header alone, as its card says (SETTINGS-50), and only when its
- * platform owns that id's form, the test the card's warning makes. */
+ * sha1 is `hashing` (the next scan asks again), or why it's `refused`. */
 function imagePinned(
     plugin: PinnedSource,
     image: ConsoleImage,
@@ -210,10 +208,6 @@ function imagePinned(
             return {
                 refused: `${image.buildId} is listed as a program, not a game image an emulator runs`,
             };
-        case 'unsaid':
-            return image.platform.ownsBuildId(image.buildId)
-                ? 'read'
-                : { refused: `${image.buildId} doesn't say it is a game image an emulator runs` };
         case 'image': {
             const hashed = hashes.sha1Of(image);
             if (hashed.state === 'hashing') return 'hashing';
@@ -273,8 +267,6 @@ export function programMatch(
     switch (pin?.kind) {
         case 'program':
             return codeMatch(plugin, buildId, { pinned: pin.gameCodeSha1, gameCode });
-        case 'unsaid':
-            return codeMatch(plugin, buildId, { pinned: undefined, gameCode });
         case 'image':
             return {
                 unsupportedDetail: `${plugin.gameId}: ${buildId} is listed as a game image, not a program`,

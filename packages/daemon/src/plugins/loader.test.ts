@@ -7,7 +7,6 @@ import {
     MAPS_SINCE_SDK,
     PluginManifestSchema,
     type PluginManifest,
-    PREVIOUS_SDK_API,
     SDK_API,
     SDK_VERSION,
     type GamePack,
@@ -232,15 +231,15 @@ describe('loadPlugins', () => {
         ]);
     });
 
-    it.each([PREVIOUS_SDK_API - 1, SDK_API + 1])(
-        'refuses a plugin built for contract %i, neither this one nor the previous',
+    it.each([SDK_API - 1, SDK_API + 1])(
+        'refuses a plugin built for contract %i, the one before included',
         async sdkApi => {
             const root = tmp();
             writePlugin(root, { sdkApi });
             const { ids, loaded } = await load([root]);
             expect(ids).toEqual([]);
             expect(loaded.refused[0]?.reason).toBe(
-                `built for plugin contract ${sdkApi}, this core speaks ${SDK_API} (and still loads ${PREVIOUS_SDK_API})`,
+                `built for plugin contract ${sdkApi}, this core speaks ${SDK_API}`,
             );
         },
     );
@@ -384,7 +383,7 @@ describe('loadPlugins', () => {
 
     /* M3 (security audit 2026-12-12): a manifest listing no builds skipped the check, so its code
      * could match any process under a wrapper */
-    it.each([SDK_API, PREVIOUS_SDK_API])(
+    it.each([SDK_API])(
         'SETTINGS-47: refuses, at contract %i, code reading a game whose manifest lists no builds',
         async sdkApi => {
             const root = tmp();
@@ -401,19 +400,18 @@ describe('loadPlugins', () => {
         },
     );
 
-    it('SETTINGS-50: loads a contract-4 plugin, its emulated game read by header with a warning', async () => {
+    it('SETTINGS-50, SETTINGS-832: refuses a contract-4 plugin, whose build says no kind, in plain words', async () => {
         const root = tmp();
         writePlugin(root, {
-            sdkApi: PREVIOUS_SDK_API,
+            sdkApi: 4,
             codeBuilds: ['NTST.2'],
             builds: [{ id: 'NTST.2', name: 'TEST' }],
         });
-        const { ids, loaded, lines } = await load([root]);
-        expect(ids).toEqual(['demo']);
-        expect(loaded.sources[0]?.pins).toEqual(new Map([['NTST.2', { kind: 'unsaid' }]]));
-        expect(lines).toEqual([
-            '[plugins] demo: Reads demo-game by its header only: update the plugin to pin the exact image. GameSlate stops loading it at plugin contract 6.',
-        ]);
+        const { ids, loaded } = await load([root]);
+        expect(ids).toEqual([]);
+        expect(loaded.refused[0]?.reason).toContain(
+            'built for plugin contract 4, this core speaks 5',
+        );
     });
 
     it('SETTINGS-47: loads a game with no builds that no code reads (its pack alone)', async () => {

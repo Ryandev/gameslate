@@ -18,7 +18,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { allowingDesk } from '../testing/consent.js';
 import { switchedOffSource } from '../testing/switched-off-source.js';
 import type { PinnedSource } from '../config/build-pins.js';
-import { ImageHashes } from '../pack/image-hashes.js';
+import { IMAGE_SHA1, KnownImageHashes } from '../testing/known-image-hashes.js';
 import { daemonLoop } from '../loop-watch.js';
 import {
     PROCESS_LOOK_MS,
@@ -53,7 +53,6 @@ function platformFor(results: Map<number, AttachResult[]>) {
         id: 'test',
         label: 'Test console',
         identify: args => (args[0] === DISC ? image : null),
-        ownsBuildId: () => true,
     };
     const image: ConsoleImage = {
         platform,
@@ -124,7 +123,7 @@ function pluginPolling(states: Array<GameState | null | Error>): PinnedSource {
             },
             close: () => {},
         }),
-        pins: new Map([[BUILD, { kind: 'unsaid' }]]),
+        pins: new Map([[BUILD, { kind: 'image', sha1s: [IMAGE_SHA1] }]]),
     };
 }
 
@@ -154,7 +153,7 @@ function attachWith(
     const onProblem = vi.fn();
     const attach = new ProcessAttach(daemon, allowingDesk(), [plugin], {
         disc,
-        hashes: new ImageHashes({ file: null, log: () => {} }),
+        hashes: new KnownImageHashes(),
         problem: () => null,
         emulators,
         log,
@@ -469,7 +468,7 @@ describe('the process reader', () => {
         const daemon = fakeDaemon();
         const attach = new ProcessAttach(daemon, allowingDesk(), [], {
             disc: () => ({ path: DISC }),
-            hashes: new ImageHashes({ file: null, log: () => {} }),
+            hashes: new KnownImageHashes(),
             problem: () => null,
             emulators: access,
             log: () => {},
@@ -680,7 +679,6 @@ describe("the Windows reader's emulators come from the OS's process view", () =>
             id: 'test',
             label: 'Test console',
             identify: args => (args[0] === DISC ? image : null),
-            ownsBuildId: () => true,
         };
         const image: ConsoleImage = {
             platform,
@@ -706,7 +704,6 @@ describe("the Windows reader's emulators come from the OS's process view", () =>
             id: 'test',
             label: 'Test console',
             identify: args => (args[0] === DISC ? image : null),
-            ownsBuildId: () => true,
         };
         const image: ConsoleImage = {
             platform,

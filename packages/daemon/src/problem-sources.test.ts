@@ -12,6 +12,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { IpcMessageSchema, type IpcMessage } from './config/boundaries.js';
 import type { PinnedSource } from './config/build-pins.js';
 import { ImageHashes } from './pack/image-hashes.js';
+import { IMAGE_SHA1, KnownImageHashes } from './testing/known-image-hashes.js';
 import { sendState, WrapperProblems, type WrapperProblem } from './attach/launch-wrapper.js';
 import { NetcmdAttach } from './attach/netcmd-attach.js';
 import { allowingDesk } from './testing/consent.js';
@@ -35,7 +36,6 @@ function platformWith(opts: {
         id: 'psx',
         label: 'Test console',
         identify: args => (opts.identify !== false && args[0] === DISC ? image : null),
-        ownsBuildId: () => true,
     };
     const image: ConsoleImage = {
         platform,
@@ -59,10 +59,14 @@ const plugin: PinnedSource = {
     supportedBuildIds: new Map([[BUILD, { region: 'US' }]]),
     executableHints: [],
     createSession: () => ({ poll: () => null, close: () => {} }),
-    pins: new Map([[BUILD, { kind: 'unsaid' }]]),
+    pins: new Map([[BUILD, { kind: 'image', sha1s: [IMAGE_SHA1] }]]),
 };
 
-async function readerProblems(platform: Platform, plugins = [plugin]): Promise<ProblemRecord[]> {
+async function readerProblems(
+    platform: Platform,
+    plugins = [plugin],
+    hashes: ImageHashes = new KnownImageHashes(),
+): Promise<ProblemRecord[]> {
     const problems: ProblemRecord[] = [];
     const attach = new NetcmdAttach(
         {
@@ -77,7 +81,7 @@ async function readerProblems(platform: Platform, plugins = [plugin]): Promise<P
         plugins,
         {
             settings: { disc: DISC, port: 55355 },
-            hashes: new ImageHashes({ file: null, log: () => {} }),
+            hashes,
             problem: () => null,
             log: () => {},
             open: () => Promise.reject(new Error('faked')),
@@ -127,7 +131,9 @@ describe('records from the RetroArch reader', () => {
             pins: new Map([[BUILD, { kind: 'image', sha1s: ['1'.repeat(40)] }]]),
         };
         const hashing = platformWith({ sha1: () => new Promise<string>(() => {}) });
-        expect(await readerProblems(hashing, [pinned])).toEqual([]);
+        expect(
+            await readerProblems(hashing, [pinned], new ImageHashes({ file: null, log: () => {} })),
+        ).toEqual([]);
     });
 
     it('REPORTS-19: RetroArch not answering, or holding another game, records nothing', async () => {

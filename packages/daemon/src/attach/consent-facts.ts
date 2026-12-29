@@ -22,7 +22,7 @@ export type Warning =
 export type Started = 'through-gameslate' | 'found-running';
 
 /** How a build was matched, by the kind its manifest gives it (SETTINGS-48). */
-export type MatchedBy = 'build-id' | 'image' | 'header';
+export type MatchedBy = 'build-id' | 'image';
 
 type Game = PluginManifest['games'][number];
 
@@ -48,8 +48,7 @@ export const noScreenLine = (
 export function matchedBy(game: Game, buildId: string | null): MatchedBy | null {
     const build = game.builds?.find(b => b.id === buildId);
     if (!build) return null;
-    const kind = buildPin(build).kind;
-    return kind === 'program' ? 'build-id' : kind === 'image' ? 'image' : 'header';
+    return buildPin(build).kind === 'image' ? 'image' : 'build-id';
 }
 
 /** The program's file as a screen names it: `~/…`, or only its last part outside home

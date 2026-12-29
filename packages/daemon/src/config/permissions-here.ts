@@ -10,7 +10,7 @@ import { PERMISSION_CONTEXT } from './build-pins.js';
 /** A plain Windows program: a build that WRITES `kind: "program"`, is named `*.exe` (any case) and
  * has no `gameCodeSha1`. Only for that is the id the program itself, so an Allow by id covers it.
  * A permission key holds the pin and the kind where an Allow holds only build ids, so anything
- * with a pin, or with no kind written (an image, a contract-4 emulator game), must still ask
+ * with a pin, or with no kind written (an image), must still ask
  * (SETTINGS-650). */
 const isPlainWindowsProgram = (build: GameBuild): boolean =>
     build.kind === 'program' && build.gameCodeSha1 === undefined && /\.exe$/i.test(build.name);

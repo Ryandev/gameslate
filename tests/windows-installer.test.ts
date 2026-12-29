@@ -14,6 +14,7 @@ import {
     readInnoPin,
 } from '../tools/package-windows-installer.mjs';
 import { daemonPaths } from '../packages/daemon/src/config/daemon-paths.js';
+import { KNOWN_PLUGINS } from '../packages/daemon/src/install/known-plugins.js';
 import { osFor } from '../packages/sources/src/os/current.js';
 import { MENU_IDS } from '../packages/daemon/src/tray/menu.js';
 import { DATA_FOLDERS, uninstallArgs } from '../packages/daemon/src/cli/uninstall.js';
@@ -85,7 +86,7 @@ describe('the installer script', () => {
             'ClickNext=Click Install, or Advanced install... to choose the folder, or Cancel to exit Setup.',
         );
         expect(routine('function ShouldSkipPage')).toMatch(
-            /Result := \(not AdvancedInstall\) and \(\(PageID = wpSelectDir\) or \(PageID = wpSelectTasks\)\)/,
+            /Result := \(not AdvancedInstall\) and \(\(PageID = wpSelectDir\) or \(PageID = wpSelectTasks\) or \(PageID = PluginsPage\.ID\)\)/,
         );
         /* the tickbox starts unticked, and only it makes the desktop icon */
         expect(section('Tasks')).toEqual([
@@ -167,11 +168,16 @@ describe('the installer script', () => {
     });
 
     it("INSTALLER-07, INSTALLER-09: an update's build is removed on uninstall and replaced on upgrade", () => {
-        for (const s of ['UninstallDelete', 'InstallDelete'])
-            expect(section(s)).toEqual([
-                'Type: filesandordirs; Name: "{app}\\app"',
-                'Type: filesandordirs; Name: "{app}\\update"',
-            ]);
+        const build = [
+            'Type: filesandordirs; Name: "{app}\\app"',
+            'Type: filesandordirs; Name: "{app}\\update"',
+        ];
+        expect(section('InstallDelete')).toEqual(build);
+        /* and the plugin choice the installer wrote (PLUGINS-83) */
+        expect(section('UninstallDelete')).toEqual([
+            ...build,
+            'Type: files; Name: "{app}\\plugins-wanted.json"',
+        ]);
     });
 
     it('INSTALLER-08: asks whether to keep the data, keeps it when silent, and deletes it only on a No or /REMOVEDATA', () => {
@@ -267,7 +273,7 @@ describe('the installer script', () => {
 
     it('INSTALLER-10: asks nothing about the game, no setup script, no firewall, no environment, and an interactive elevated run refuses', () => {
         expect(section('Files')[0]).toMatch(
-            /Excludes: "Setup-GameSlate\.ps1,Setup-GameSlate\.cmd"/,
+            /Excludes: "Setup-GameSlate\.ps1,Setup-GameSlate\.cmd,plugins-wanted\.json"/,
         );
         expect(ISS).not.toMatch(
             /\[Registry\]|netsh|NetFirewall|SetEnvironmentVariable|HKCU\\Environment|RegWrite/i,
@@ -636,6 +642,164 @@ describe.runIf(LIVE)(
                 );
                 expect(fs.existsSync(dir)).toBe(false);
                 fs.rmSync(work, { recursive: true, force: true });
+            },
+        );
+
+        it(
+            'PLUGINS-83: every /VERYSILENT /SUPPRESSMSGBOXES install writes the choice it is asked for: the index by default, none, a list; a bad list stops it with status 1 and no folder; a plain Install over kept data never brings a removed plugin back',
+            { timeout: 900_000 },
+            async () => {
+                const work = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-choice-'));
+                const home = path.join(work, 'home');
+                fs.mkdirSync(home);
+                const port = await freePort();
+                const env = {
+                    ...process.env,
+                    USERPROFILE: home,
+                    GAMESLATE_PORT: String(port),
+                    GAMESLATE_OPEN_PAGE: '0',
+                    GAMESLATE_DISC: '',
+                    GAMESLATE_NETCMD_DISC: '',
+                };
+                const index = KNOWN_PLUGINS.map(k => k.id);
+                const [first = '', second = ''] = index;
+                expect(index.length).toBeGreaterThanOrEqual(2);
+                const dirOf = (name: string) => path.join(work, name);
+                const install = (dir: string, ...extra: string[]) =>
+                    run(
+                        INSTALLER ?? '',
+                        ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', `/DIR=${dir}`, ...extra],
+                        env,
+                    );
+                const uninstall = (dir: string) =>
+                    run(
+                        path.join(dir, 'unins000.exe'),
+                        ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'],
+                        env,
+                    );
+                const wantedOf = (dir: string) =>
+                    z
+                        .object({
+                            installId: z.string(),
+                            ids: z.array(z.string()),
+                            byDefault: z.literal(true).optional(),
+                        })
+                        .parse(
+                            JSON.parse(
+                                fs.readFileSync(path.join(dir, 'plugins-wanted.json'), 'utf8'),
+                            ),
+                        );
+                const rawOf = (dir: string) =>
+                    fs.readFileSync(path.join(dir, 'plugins-wanted.json'));
+                /* the daemon's record, found under the data folder (installed.json) */
+                const chosenOf = () => {
+                    const found = (function look(folder: string, depth: number): string | null {
+                        if (!fs.existsSync(folder) || depth > 3) return null;
+                        for (const e of fs.readdirSync(folder, { withFileTypes: true })) {
+                            const at = path.join(folder, e.name);
+                            if (e.isFile() && e.name === 'installed.json') return at;
+                            const inner = e.isDirectory() ? look(at, depth + 1) : null;
+                            if (inner !== null) return inner;
+                        }
+                        return null;
+                    })(path.join(home, '.local', 'share', 'gameslate'), 0);
+                    expect(found, 'installed.json after a start').not.toBeNull();
+                    return z
+                        .object({
+                            chosen: z.object({ installId: z.string(), ids: z.array(z.string()) }),
+                        })
+                        .parse(JSON.parse(fs.readFileSync(found ?? '', 'utf8'))).chosen;
+                };
+                const startAndStop = async (dir: string) => {
+                    const windows = process.env.SystemRoot;
+                    if (!windows) throw new Error('no SystemRoot in the environment');
+                    spawn(
+                        path.join(windows, 'SysWOW64', 'cmd.exe'),
+                        ['/d', '/c', path.join(dir, 'GameSlate.cmd'), '--open'],
+                        { env, cwd: dir, stdio: 'ignore', detached: true },
+                    ).unref();
+                    expect(await answers(port, START_BUDGET_MS)).toBe(true);
+                    /* the choice is read at the start (PLUGINS-61): let it be written */
+                    expect(
+                        await waitFor(() => {
+                            try {
+                                return chosenOf().installId.length > 0;
+                            } catch {
+                                /* Recovered: not written yet, the wait asks again */
+                                return false;
+                            }
+                        }),
+                    ).toBe(true);
+                    stopIn(dir);
+                    expect(await waitFor(() => nodesOf(dir) === '0')).toBe(true);
+                };
+
+                try {
+                    /* a fresh install: every plugin of the index, as the default; a start records it */
+                    const a = dirOf('a');
+                    expect(install(a)).toBe(0);
+                    const fresh = wantedOf(a);
+                    expect(fresh.ids).toEqual(index);
+                    expect(fresh.byDefault).toBe(true);
+                    await startAndStop(a);
+                    expect(chosenOf()).toEqual({ installId: fresh.installId, ids: index });
+
+                    /* a silent reinstall with no choice: the file is left as it was */
+                    const before = rawOf(a);
+                    expect(install(a)).toBe(0);
+                    expect(rawOf(a).equals(before)).toBe(true);
+
+                    /* /PLUGINS=none: no id, a new installId, and no default mark */
+                    expect(install(a, '/PLUGINS=none')).toBe(0);
+                    const none = wantedOf(a);
+                    expect(none.ids).toEqual([]);
+                    expect(none.installId).not.toBe(fresh.installId);
+                    expect(none.byDefault).toBeUndefined();
+
+                    /* /PLUGINS=<a list>: those, in that order */
+                    expect(install(a, `/PLUGINS=${second},${first}`)).toBe(0);
+                    const some = wantedOf(a);
+                    expect(some.ids).toEqual([second, first]);
+                    expect(some.installId).not.toBe(none.installId);
+                    expect(uninstall(a)).toBe(0);
+                    expect(await waitFor(() => !keyThere())).toBe(true);
+
+                    /* a list the installer does not hold, an id twice, an empty one: status exactly 1
+                     * (-1 is the timeout of a hang), nothing installed */
+                    for (const bad of ['nosuch', `${first},${first}`, `${first},nosuch`, '']) {
+                        const dir = dirOf(`bad-${bad.replaceAll(',', '_') || 'empty'}`);
+                        expect(install(dir, `/PLUGINS=${bad}`), `/PLUGINS=${bad}`).toBe(1);
+                        expect(fs.existsSync(dir), `/PLUGINS=${bad}`).toBe(false);
+                        expect(keyThere()).toBe(false);
+                    }
+
+                    /* a plain Install after an uninstall that kept the data: the choice the player
+                     * made stays, though app\ was gone and the installer wrote "all" by default */
+                    const c = dirOf('c');
+                    expect(install(c, `/PLUGINS=${first}`)).toBe(0);
+                    await startAndStop(c);
+                    const made = chosenOf();
+                    expect(made.ids).toEqual([first]);
+                    expect(uninstall(c)).toBe(0);
+                    expect(await waitFor(() => !keyThere())).toBe(true);
+                    expect(install(c)).toBe(0);
+                    const again = wantedOf(c);
+                    expect(again.ids).toEqual(index);
+                    expect(again.byDefault).toBe(true);
+                    await startAndStop(c);
+                    expect(chosenOf()).toEqual(made);
+                } finally {
+                    for (const name of fs.readdirSync(work)) {
+                        const unins = path.join(work, name, 'unins000.exe');
+                        if (fs.existsSync(unins))
+                            run(
+                                unins,
+                                ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/REMOVEDATA'],
+                                env,
+                            );
+                    }
+                    fs.rmSync(work, { recursive: true, force: true });
+                }
             },
         );
 

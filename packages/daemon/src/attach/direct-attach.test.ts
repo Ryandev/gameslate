@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import type { GameState } from '@gameslate/sdk';
 import type { PinnedSource } from '../config/build-pins.js';
-import { ImageHashes } from '../pack/image-hashes.js';
+import { IMAGE_SHA1, KnownImageHashes } from '../testing/known-image-hashes.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DirectAttach } from './direct-attach.js';
 import type * as Sources from '@gameslate/sources';
@@ -35,7 +35,7 @@ const plugin: PinnedSource = {
 const host = {
     titleOf: () => 'G',
     log: () => {},
-    hashes: new ImageHashes({ file: null, log: () => {} }),
+    hashes: new KnownImageHashes(),
     steamLibraries: () => [],
 };
 
@@ -221,7 +221,7 @@ describe('DirectAttach.pollTick over this machine', () => {
                 const native: PinnedSource = {
                     ...plugin,
                     supportedBuildIds: new Map([[unmatched, { region: 'x' }]]),
-                    pins: new Map([[unmatched, { kind: 'unsaid' }]]),
+                    pins: new Map([[unmatched, { kind: 'image', sha1s: [IMAGE_SHA1] }]]),
                 };
                 const daemon = {
                     activeGame: () => null,
