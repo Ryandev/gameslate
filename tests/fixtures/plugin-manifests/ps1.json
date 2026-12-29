@@ -2,7 +2,7 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.5.1",
+    "version": "0.6.0",
     "sdkApi": 5,
     "minSdk": "0.51.0",
     "games": [
@@ -12,7 +12,7 @@
             "aliases": [
                 "cc"
             ],
-            "mapsSince": "0.4.69",
+            "mapsSince": "0.6.0",
             "inputs": [
                 {
                     "label": "Chrono Cross (US Disc 1 & Disc 2)",
@@ -51,7 +51,7 @@
             "aliases": [
                 "vs"
             ],
-            "mapsSince": "0.4.50",
+            "mapsSince": "0.6.0",
             "inputs": [
                 {
                     "label": "Vagrant Story (US Disc, SLUS-01040)",
@@ -150,7 +150,7 @@
             "aliases": [
                 "fft"
             ],
-            "mapsSince": "0.4.69",
+            "mapsSince": "0.6.0",
             "inputs": [
                 {
                     "label": "Final Fantasy Tactics (US Disc, SCUS-94221)",
@@ -183,7 +183,7 @@
             "aliases": [
                 "ct"
             ],
-            "mapsSince": "0.4.46",
+            "mapsSince": "0.6.0",
             "inputs": [
                 {
                     "label": "Chrono Trigger (US Disc, SLUS-01363 / Final Fantasy Chronicles)",
@@ -216,7 +216,7 @@
             "aliases": [
                 "xg"
             ],
-            "mapsSince": "0.4.69",
+            "mapsSince": "0.6.0",
             "inputs": [
                 {
                     "label": "Xenogears (US Disc 1 & Disc 2, SLUS-00664 / SLUS-00669)",
@@ -255,7 +255,7 @@
             "aliases": [
                 "ff7"
             ],
-            "mapsSince": "0.4.69",
+            "mapsSince": "0.6.0",
             "inputs": [
                 {
                     "label": "Final Fantasy VII (US Discs 1 to 3, SCUS-94163 / 94164 / 94165)",
@@ -377,10 +377,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "af07b549ce429254a1027b9f969f60c5a7575b2a465f9639c9960292f113954d"
+        "sha256": "9bab8b45d193b78c99a9669ff7771a04afdb92af8fb60d073e21072fbebba917"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "d41d1eed5b5eb24c15bc0b33a21f9ec4e2b1a7ce5515a92177df3b22dda86d8f"
+        "sha256": "75c2a1f69e49ef85e47e8b261e3851e2e688d8302e87befa4feb7d1278a9d6e7"
     }
 }
