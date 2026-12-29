@@ -1584,6 +1584,10 @@ describe('SettingsPage', () => {
 });
 
 describe('Settings → Permissions, through the page (SETTINGS-390, 392, 394, 397)', () => {
+    beforeEach(() => {
+        /* a touch: no key from an earlier test is this one's (keyedInput.ts) */
+        window.dispatchEvent(new Event('pointerdown'));
+    });
     afterEach(() => {
         vi.unstubAllGlobals();
         window.location.hash = '';

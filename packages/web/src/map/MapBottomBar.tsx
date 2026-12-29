@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { withMapMode } from './map-mode.js';
+import { withModePicked } from './map-mode.js';
 import { isSharedFloor } from '../session/sharedLayers.js';
 import { followOwn } from './followOwn.js';
 import { CameraTools, RouteBanner } from './MapChrome.js';
@@ -88,7 +88,9 @@ export function MapBottomBar({
                     modes={base.modes}
                     mode={base.mode}
                     onChangeMode={mapMode =>
-                        p.onChangeMapOptions(withMapMode(p.mapOptions, mapMode))
+                        p.onChangeMapOptions(
+                            withModePicked(p.mapOptions, mapMode, activeLayer.opensAs),
+                        )
                     }
                     follow={hudState.follow}
                     onToggleFollow={

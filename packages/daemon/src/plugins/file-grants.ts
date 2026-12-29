@@ -87,6 +87,8 @@ export class FileGrants {
     private readonly file: string;
     /* the last problem logged: the list is read every few seconds, the log says it once */
     private logged: string | null = null;
+    /* the record as `onOneRead` read it, while its work runs */
+    private held: Loaded | null = null;
 
     constructor(
         private readonly configDir: string,
@@ -97,8 +99,20 @@ export class FileGrants {
         this.file = path.join(configDir, FILE);
     }
 
+    /** `work` with one read of the record for everything it asks (the list asks for every plugin).
+     * Only for work that reads, and in one go. */
+    onOneRead<T>(work: () => T): T {
+        this.held = this.read();
+        try {
+            return work();
+        } finally {
+            this.held = null;
+        }
+    }
+
     /* read at each use: the record is small, and a fix by hand takes effect at once */
     private read(): Loaded {
+        if (this.held) return this.held;
         const loaded = load(this.file);
         if (loaded.kind === 'ok') {
             this.logged = null;

@@ -128,10 +128,10 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   _(the lead, #1073, 2026-12-29; the room at the bottom, #1075; the two steps, the maintainer,
   2026-12-29)_
 - **STEAMENTRY-16** An arrow key moves the focus to the nearest row (or column) in its direction,
-  and in it to the control nearest across: from the second of two buttons on a row, Down is the
-  button under them, to its left, never a wider one below that. Up and Down never move to a control
-  beside the one in focus (on the same line, a few px taller or shorter) while any control lies on
-  another line that way. _(the lead, #1073, 2026-12-29)_
+  and in it to the control nearest across: from the second of two buttons on a row,
+  Down is the button under them, to its left, never a wider one below that. Up and Down never move to a control beside the one
+  in focus (on the same line, a few px taller or shorter) while any control lies on another line that way. Right and Left move along their line only: with nothing beside the
+  control in focus they move nowhere, not to a button on a lower line. _(the lead, #1073, 2026-12-29; #1088 round 4)_
 
 - **STEAMENTRY-17** A held Enter (or Space) presses nothing in Settings after its first press: a
   repeated key press (`event.repeat`) never activates a control of the page or of a question over it,
@@ -139,6 +139,44 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   page has just put there (STEAMENTRY-14, 15); a controller's A arrives as Enter from Steam's layouts.
   _(the lead, #1075, 2026-12-29)_
 
+- **STEAMENTRY-18** Every page of Settings opened by a key or a controller (in the Steam entry and in
+  an ordinary browser alike) has its first control in focus, ringed, once the page has loaded, and
+  every control of it can be reached by the arrows and pressed. A page with no control to press
+  (Storage with no map to delete) has the way back in focus, so a key always has somewhere to
+  start and Escape and B go back; a control that arrives takes the focus from it, and nothing
+  the player has moved to is taken. The maintainer's words: "gamepad didn't work on the
+  settings->storage". Held by `packages/web/src/panels/SettingsByKeys.test.tsx` (each page, both
+  ways in) and `tools/ui-check-steam-settings.mjs` (1280 x 800 and 1920 x 1080, both engines, by keys
+  alone). _(the maintainer, #1088, 2026-12-29)_
+- **STEAMENTRY-19** On opening, the focus goes to the first item of Settings' list (in an ordinary browser too, where the cog that opened it has had the focus until then), never to a toast
+  or banner above it; the toast stays reachable by moving up from the first item, a key pressed
+  with nothing in focus goes to the first item and not to the toast, and a toast that arrives later
+  never takes the focus. The maintainer's words: "ON first load the active element is the toast
+  notification, make it the first item in the list if you can". Held by the same test and check.
+  _(the maintainer, #1088, 2026-12-29)_
+- **STEAMENTRY-20** After a switch is pressed by a key or a controller the focus stays on that switch,
+  also when the page draws it again from the PC's answer (the switch is disabled while the PC
+  answers, or a new one replaces it): the same control, or the one of the same words in the same
+  place, takes the focus back when nothing else has it, the press was lately and the page is the
+  same. A press by a finger forces nothing. The maintainer's words: "when toggling permissions the
+  active element reset to the top". Held by the same test (a switch disabled during the answer,
+  and one redrawn) and check (the network switch, its answer from the PC). _(the maintainer, #1088,
+  2026-12-29)_
+
+- **STEAMENTRY-22** In the Steam entry (`?steam`) a short, quiet sound plays when a switch goes on and
+  a different one when it goes off: two notes rising for on, two falling for off, made in the page
+  (WebAudio, no sound file), at about a twentieth of full volume. It plays when the switch is drawn
+  in its new state, which is the PC's answer (the pages draw a switch from what the PC says),
+  and not when it is pressed; a switch the PC changed by itself, with no press lately, makes none,
+  and a phone or an ordinary browser never makes any. The page makes and wakes its audio context at the
+  first key or click, since a browser may allow sound only after a real one; where audio can't start
+  the switch works as before, silently. The maintainer's words: "I think we need an audio clue for
+  toggles". Held by `packages/web/src/gamepad/switchSound.test.tsx` and `tools/ui-check-steam-sound.mjs`
+  (the PC's answer held for 0.9 s, so the sound is told from one at the press; at both sizes, both engines; its judge is tested in `tests/ui-check-steam-sound.test.ts`); **every
+  test of sound runs muted**: a fake context records the notes asked for and makes none, and the check
+  replaces the page's before it starts. Not claimed to be heard until the maintainer has heard it in
+  Steam: that a controller's A alone lets WebKitGTK play it is not proved (#1088). _(the maintainer,
+  #1088, 2026-12-29)_
 - **STEAMENTRY-27** Share, Add a device and Help are worked by the
   arrows and Enter, and so by a controller: from the switch, Down reaches the i, then Add a device,
   then each device; an opened device's buttons are reached and pressed; in the name field Escape or

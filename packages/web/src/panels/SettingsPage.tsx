@@ -1,6 +1,4 @@
-import { focusFirstControlWhenReady } from '../gamepad/firstControl.js';
-import { usedKeys } from '../gamepad/keyedInput.js';
-import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { SpoilerLevel, UpdatesResponse } from '@gameslate/sdk';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { postConsentAnswer } from '../session/consent-answer.js';
@@ -36,6 +34,7 @@ import {
 } from './settingsLater.js';
 import { AboutSection } from './AboutSection.js';
 import { useSettingsInput } from './useSettingsInput.js';
+import { useKeptPlace } from './useKeptPlace.js';
 import { ReportSection } from './ReportSection.js';
 import { StoragePage } from './StoragePage.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
@@ -128,37 +127,6 @@ function askedPlace({ problemFocus, pluginFocus }: SettingsPageProps): SettingsP
     return null;
 }
 
-/** What the home list returns to (SETTINGS-159): its scroll position, and the row that was
- * opened, which takes the focus again. */
-function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | null>) {
-    const left = useRef<{ from: SettingsPageId; scrollTop: number } | null>(null);
-    const last = useRef<SettingsPlace>(null);
-    const stopFirst = useRef<() => void>(() => undefined);
-    useEffect(() => () => stopFirst.current(), []);
-    useLayoutEffect(() => {
-        const el = page.current;
-        if (el === null) return;
-        stopFirst.current();
-        if (place === null) {
-            const kept = left.current;
-            left.current = null;
-            if (kept === null) return;
-            el.scrollTop = kept.scrollTop;
-            const row = el.querySelector<HTMLElement>(`[data-page="${kept.from}"]`);
-            row?.focus({ preventScroll: true });
-            /* a page that was short or long leaves the row off screen: the ring must show (STEAMENTRY-03) */
-            row?.scrollIntoView({ block: 'nearest' });
-        } else if (last.current === null) {
-            left.current = { from: place, scrollTop: el.scrollTop };
-            el.scrollTop = 0;
-            /* a key or a controller opened it: the first control of the page is in focus, ringed
-             * (STEAMENTRY-14); a touch or a click leaves the page as it was */
-            if (usedKeys()) stopFirst.current = focusFirstControlWhenReady(el);
-        }
-        last.current = place;
-    }, [place, page]);
-}
-
 /* Settings, the page, then its later steps, on the shared breadcrumbs (one line, SETTINGS-444) */
 function PageCrumbs(props: {
     place: NonNullable<SettingsPlace>;
@@ -246,7 +214,6 @@ export function SettingsPage(props: SettingsPageProps) {
         if (settled && place !== null && !rows.has(place)) correct(null);
     }, [settled, place, rows, correct]);
     const page = useRef<HTMLDivElement>(null);
-    useKeptPlace(place, page);
     useKeptGameRow(permissions.place.gameId, place === 'permissions', page);
     const row = place === null ? undefined : rows.get(place);
     const { busy } = useBusy(props.plugins.data, props.connStatus === 'live');
@@ -257,6 +224,7 @@ export function SettingsPage(props: SettingsPageProps) {
         share,
         data: props.plugins.data,
     });
+    useKeptPlace(place, later, page);
     useSettingsInput(page, { place, later, go });
     const heading = headingOf(place, later, row);
     return (

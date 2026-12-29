@@ -103,6 +103,8 @@ describe('the front page by the Steam entry (STEAMENTRY-03)', () => {
         document.body.replaceChildren();
         document.documentElement.removeAttribute('data-input');
         at('');
+        /* a touch, not a key: an earlier test's key press is not this one's */
+        window.dispatchEvent(new Event('pointerdown'));
         shown();
         expect(document.activeElement).toBe(document.body);
         expect(document.documentElement.dataset.input).toBeUndefined();

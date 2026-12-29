@@ -129,6 +129,9 @@ export function nextControl(
      * up and down, those on another line (one beside, a few px taller or shorter, is not below) */
     const sideways = dir === 'left' || dir === 'right';
     const preferred = forward.filter(el => linesOverlap(from, el) === sideways);
+    /* Right and Left stay on their line: with nothing beside, they move nowhere, not to a button on a lower
+     * line that happens to lie to the right of the row's middle (a wide one is not "right") */
+    if (sideways && preferred.length === 0) return null;
     const ahead = (preferred.length > 0 ? preferred : forward).map(el => ({
         el,
         gap: gapBetween(from, el, dir),
@@ -138,6 +141,14 @@ export function nextControl(
     const row = ahead.filter(c => c.gap <= nearest + SAME_ROW_PX);
     row.sort((a, b) => a.across - b.across || a.along - b.along);
     return row[0]?.el ?? null;
+}
+
+/* where a key goes from `from`: on from the page's control in focus; with nothing of the page in focus,
+ * the first control of the page, not a toast or banner above it, which moving up reaches (STEAMENTRY-19) */
+function target(page: Element | null, from: HTMLElement | null, dir: Dir): HTMLElement | null {
+    const list = controlsOf(page);
+    if (from !== null && list.includes(from)) return nextControl(list, from, dir);
+    return (openModal(page) === null ? pageControlsOf(page) : list)[0] ?? null;
 }
 
 /** The arrow keys move the focus inside `page` (or an open question). A key nothing can answer is left
@@ -151,7 +162,7 @@ export function useArrowFocus(page: RefObject<HTMLElement | null>): void {
             const from =
                 document.activeElement instanceof HTMLElement ? document.activeElement : null;
             if (usesArrows(from, dir) && !padKeys.has(ev)) return;
-            const to = nextControl(controlsOf(page.current), from, dir);
+            const to = target(page.current, from, dir);
             if (to === null || to === from) return;
             to.focus();
             /* only a move that happened is the key's: a control that took no focus leaves the key to the browser */

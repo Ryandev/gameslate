@@ -52,6 +52,8 @@ const fakePad = () => ({
 
 let pageShown = true;
 beforeEach(() => {
+    /* a touch: no key from an earlier test is this one's (keyedInput.ts) */
+    window.dispatchEvent(new Event('pointerdown'));
     localStorage.clear();
     window.location.hash = '';
     held.a = held.b = held.down = held.right = false;
