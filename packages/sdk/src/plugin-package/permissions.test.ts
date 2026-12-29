@@ -187,7 +187,14 @@ describe('memory permissions', () => {
     });
 
     describe('an image build with several sha1s', () => {
-        const [a, b, c] = ['1a2b3c4d', '5e6f7a8b', '9c0d1e2f'].map(s => s.padEnd(40, '0'));
+        const sha = (head: string) => head.padEnd(40, '0');
+        const [a, b, c, d, e] = [
+            sha('1a2b3c4d'),
+            sha('5e6f7a8b'),
+            sha('9c0d1e2f'),
+            sha('3a4b5c6d'),
+            sha('7e8f9a0b'),
+        ] as const;
         const perms = (pin: object) =>
             pluginPermissions(
                 manifest({
@@ -203,13 +210,25 @@ describe('memory permissions', () => {
                 }),
             );
 
-        it('SETTINGS-829: says in one line that there are several, and one reads as SETTINGS-48 words it', () => {
+        it('SETTINGS-829: names each sha1 cut short, up to three, then how many more, and one reads as SETTINGS-48 words it', () => {
+            const head = 'Read Silent Hill running in an emulator (SH, SLUS-00707, sha1 ';
+            const tail = '), when you launch it through GameSlate';
             expect(perms({ sha1s: [a, b, c] })[0]?.label).toBe(
-                'Read Silent Hill running in an emulator (SH, SLUS-00707, sha1 1a2b3c4d… or 2 others), when you launch it through GameSlate',
+                `${head}1a2b3c4d…, 5e6f7a8b…, 9c0d1e2f…${tail}`,
             );
-            expect(perms({ sha1s: [a, b] })[0]?.label).toContain('sha1 1a2b3c4d… or 1 other)');
+            expect(perms({ sha1s: [a, b] })[0]?.label).toBe(`${head}1a2b3c4d…, 5e6f7a8b…${tail}`);
+            expect(perms({ sha1s: [a, b, c, d] })[0]?.label).toBe(
+                `${head}1a2b3c4d…, 5e6f7a8b…, 9c0d1e2f… and 1 more${tail}`,
+            );
+            expect(perms({ sha1s: [a, b, c, d, e] })[0]?.label).toContain('… and 2 more)');
             expect(perms({ sha1s: [a] })[0]?.label).toBe(perms({ sha1: a })[0]?.label);
             expect(perms({ sha1: a })[0]?.key).toBe(`memory:sh:SLUS-00707#SH@image:${a}`);
+        });
+
+        it('SETTINGS-829: an update swapping one listed sha1 for another does not read the same', () => {
+            const label = (sha1s: string[]) => perms({ sha1s })[0]?.label;
+            expect(label([a, b])).not.toBe(label([a, c]));
+            expect(label([a, b, c])).not.toBe(label([a, b, d]));
         });
 
         it('SETTINGS-830: asks again when an update only adds a sha1, or drops one', () => {

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PROGRESS_COUNTS_REFUSED } from '../counter-opens.js';
-import { MABEL_IMPORT_SDK, SDK_API } from '../plugin-package/manifest.js';
+import { MABEL_IMPORT_SDK, SDK_API, SHA1S_SDK } from '../plugin-package/manifest.js';
 import { SDK_VERSION } from '../plugin-package/min-sdk.js';
 import { importingModule } from './testing/wasm-modules.js';
 import {
@@ -303,5 +303,15 @@ describe('BRAND-09: a module importing from the new name needs the sdk that take
             .globSync('template/claude/skills/build-*-plugin/assets.md', { cwd: sdk })
             .map(file => fs.readFileSync(path.join(sdk, file), 'utf8'));
         expect(skill).toEqual([expect.stringContaining(`"minSdk": "${MABEL_IMPORT_SDK}"`)]);
+    });
+
+    it('SHA1S_SDK names the version the several-sha1s change ships in', () => {
+        const sdk = path.resolve(import.meta.dirname, '../..');
+        const [major, minor] = SDK_VERSION.split('.').map(Number);
+        const readme = fs.readFileSync(path.join(sdk, 'README.md'), 'utf8');
+        const shipsIn = fs.existsSync(path.join(sdk, 'changes/image-sha1s.md'))
+            ? `${major}.${(minor ?? 0) + 1}.0`
+            : /^- \*\*([\d.]+)\*\* \([^)]*SETTINGS-827/m.exec(readme)?.[1];
+        expect(SHA1S_SDK).toBe(shipsIn);
     });
 });

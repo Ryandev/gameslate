@@ -114,13 +114,13 @@ function memoryLabel(
     }
 }
 
-/* the first sha1 cut as one always was, then how many more may be read (SETTINGS-829) */
+/* each sha1 cut as one always was, up to three, then how many more: a swap of one reads differently
+ * (SETTINGS-829) */
+const SHA1S_NAMED = 3;
 function imageSha1sShown(sha1s: readonly string[]): string {
-    const [first, ...rest] = sha1s;
-    guard(first !== undefined, 'an image build lists no sha1');
-    const more =
-        rest.length === 0 ? '' : ` or ${rest.length} ${rest.length === 1 ? 'other' : 'others'}`;
-    return `${shortBuildId(first)}${more}`;
+    guard(sha1s.length > 0, 'an image build lists no sha1');
+    const named = sha1s.slice(0, SHA1S_NAMED).map(shortBuildId).join(', ');
+    return sha1s.length > SHA1S_NAMED ? `${named} and ${sha1s.length - SHA1S_NAMED} more` : named;
 }
 
 function shortBuildId(id: string): string {

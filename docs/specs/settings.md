@@ -2741,14 +2741,16 @@ only hex, from the plugin's list or from the player's own file, is ever shown.)_
   whose sha1 is none of them is refused as before, never read on its header: the reason names the
   sha1 of the player's file and the plugin's, which with several is its first and how many more
   ("the plugin pins 34278d31… and 2 more"), on one short line however many are listed.
-- **SETTINGS-829** The permission for an image build with several sha1s says so in one line:
-  "Read <game> running in an emulator (<name>, <id>, sha1 1a2b3c4d… or 2 others)", each sha1 cut as
-  one is now; a build with one reads exactly as SETTINGS-48 words it.
+- **SETTINGS-829** The permission for an image build with several sha1s names each one, cut as one
+  is now, up to three, then how many more: "Read <game> running in an emulator (<name>, <id>, sha1
+  1a2b3c4d…, 5e6f7a8b…, 9c0d1e2f… and 2 more)"; so an update that swaps one listed sha1 for another
+  does not read as it did before. A build with one reads exactly as SETTINGS-48 words it.
 - **SETTINGS-830** An update that only adds a sha1 to an image build the player has allowed asks again,
   as one that pins another image does (SETTINGS-48): the new list is another permission, since
-  more files may be read than the player agreed to. _(Decided 2026-12-29 by the writer as the safe
-  default, for the maintainer to confirm: the alternative is that adding a sha1 to a build already
-  allowed is not asked, as #876 does for a Windows program, which reads nothing new in an emulator.)_
+  more files may be read than the player agreed to. The question is the one asked when the update is
+  installed; the game's own "now wants to read" question goes by build id and does not come back.
+  _(the lead, 2026-12-29: the alternative, that adding a sha1 to a build already allowed is not
+  asked, as #876 does for a Windows program, was not chosen)_
 - **SETTINGS-831** A sha1 the daemon keeps for an image, in its cache of hashes, is the file's own
   and is never keyed by what a plugin lists, so a second plugin's list, or a later update's, finds
   the same saved hash.
