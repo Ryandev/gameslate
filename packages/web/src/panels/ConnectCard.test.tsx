@@ -13,6 +13,7 @@ import {
     CONNECT_JOINED,
     CONNECT_KEPT,
     CONNECT_LABEL,
+    THEN_ADD_LINE,
     CARD_ASKED_FOR_MS,
     ConnectCard,
     FOCUS_QUIET_MS,
@@ -161,6 +162,26 @@ describe('the press and the code card', () => {
             url: '/api/network',
             body: '{"lan":false}',
         });
+    });
+
+    it('SETTINGS-790: under the QR code the card says to press Add a device for its code, with the button', async () => {
+        const pc: Pc = { network: ON, calls: [] };
+        stubPc(pc);
+        const onAdd = vi.fn();
+        const r = render(<ConnectCard pairing={PC} away={1} onAddDevice={onAdd} />);
+        await settle();
+        const qr = r.container.querySelector('.share-qr');
+        const then = r.container.querySelector('.connect-then');
+        expect(then?.textContent).toContain(THEN_ADD_LINE);
+        expect(qr?.compareDocumentPosition(then as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        r.click(r.button('Add a device'));
+        expect(onAdd).toHaveBeenCalledTimes(1);
+        /* it sends nothing of its own */
+        expect(pc.calls.filter(c => c.method === 'POST')).toEqual([]);
+        r.unmount();
+        const none = render(<ConnectCard pairing={PC} away={1} />);
+        await settle();
+        expect(none.text()).not.toContain(THEN_ADD_LINE);
     });
 
     it('FIRSTRUN-01: a refusal is said in the PC’s words, and the button stays', async () => {

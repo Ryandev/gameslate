@@ -20,6 +20,8 @@ export function NoGameSteps(props: {
     /** the screens that are not on the PC (`null` until the PC says) */
     away?: number | null;
     recheck?: () => void;
+    /** Add a device: makes the code and opens it in Settings (SETTINGS-790) */
+    onAddDevice?: () => void;
     /** the link to the PC is live: when it goes live the PC is asked what it is (SHELL-58) */
     live?: boolean;
     /** a game is running and waits for an answer: its own line says so, not these steps (SHELL-60) */
@@ -59,6 +61,7 @@ export function NoGameSteps(props: {
                 full={ask.asked}
                 told={ask.problem}
                 {...(props.recheck ? { recheck: props.recheck } : {})}
+                {...(props.onAddDevice ? { onAddDevice: props.onAddDevice } : {})}
             />
         </main>
     );

@@ -165,6 +165,10 @@ export function CodeNote(props: { pcOs: 'windows' | 'other' }) {
     );
 }
 
+/** What follows the scan (SETTINGS-790): the first code only opens the set-up page, and a device
+ * is paired by a second one, from Add a device. */
+export const THEN_ADD_LINE = 'Then press Add a device for its code.';
+
 /** The card with the code (FIRSTRUN-01, 07, 08): what to scan, the code, its address and the
  * buttons beside it; the rest of what it means behind "About this connection". */
 function Code(props: {
@@ -173,6 +177,7 @@ function Code(props: {
     joined: boolean;
     onDone: () => void;
     onClose: (() => void) | undefined;
+    onAddDevice: (() => void) | undefined;
 }) {
     const { network, joined } = props;
     const { view } = network;
@@ -226,6 +231,14 @@ function Code(props: {
                     </div>
                 </>
             )}
+            {link !== null && props.onAddDevice && (
+                <div className="connect-then">
+                    <p className="connect-line">{THEN_ADD_LINE}</p>
+                    <button type="button" className="tool-btn" onClick={props.onAddDevice}>
+                        Add a device
+                    </button>
+                </div>
+            )}
             {view && <CodeNote pcOs={view.pcOs} />}
             <details className="connect-about">
                 <summary>About this connection</summary>
@@ -249,6 +262,7 @@ export function ConnectPopup(props: {
     told?: string | null;
     recheck?: () => void;
     onClose: () => void;
+    onAddDevice?: () => void;
 }) {
     const { onClose } = props;
     useEffect(() => {
@@ -272,6 +286,14 @@ export function ConnectPopup(props: {
                     told={props.told ?? null}
                     full
                     {...(props.recheck ? { recheck: props.recheck } : {})}
+                    {...(props.onAddDevice
+                        ? {
+                              onAddDevice: () => {
+                                  onClose();
+                                  props.onAddDevice?.();
+                              },
+                          }
+                        : {})}
                     onClose={onClose}
                 />
             </section>
@@ -329,6 +351,8 @@ function PcCard(props: {
     recheck?: () => void;
     /** where the card sits over a page that is not its own (a game is showing): a way to close it */
     onClose?: () => void;
+    /** makes the pairing code and shows it in Settings (SETTINGS-790): the card has no code of its own */
+    onAddDevice?: () => void;
 }) {
     const { network, set, refresh } = useNetwork();
     const [done, setDone] = useState(false);
@@ -385,6 +409,7 @@ function PcCard(props: {
                     joined={joined}
                     onDone={props.onClose ?? (() => setDone(true))}
                     onClose={props.onClose}
+                    onAddDevice={props.onAddDevice}
                 />
             ) : (
                 <Before

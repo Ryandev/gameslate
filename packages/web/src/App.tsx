@@ -39,6 +39,7 @@ import { NetworkProvider } from './panels/NetworkSwitch.js';
 import { ShellBanners } from './banners/ShellBanners.js';
 import { UnsupportedVersionScreen, versionToSay } from './banners/UnsupportedVersionScreen.js';
 import { consentHoldsGame, consentReadingGame } from './banners/ConsentBanners.js';
+import type { SettingsPageId } from './settings/settings-route.js';
 import { NoGameSteps } from './banners/NoGameSteps.js';
 // prettier-ignore
 import { SpoilerQuestionSlot, spoilerQuestionFor } from './spoilers/SpoilerSlots.js';
@@ -219,6 +220,15 @@ function pageShown(p: {
 const gameRunsUnread = (live: AppModel['live']): boolean =>
     live.unsupportedGame !== null || live.readingStopped !== null;
 
+/** The Connect card's Add a device (SETTINGS-790): opens Settings at Share with another device and
+ * makes the code there, as its own Add a device does (the same `add`, nothing new sent). */
+export const addDeviceIn =
+    (openSettings: (page?: SettingsPageId) => void) =>
+    (pairing: PairingApi): void => {
+        openSettings('share');
+        pairing.add();
+    };
+
 /** The page under the bar, every part of it reading the game's spoiler level (SPOILERS-05);
  * while a game opened here for the first time asks for its level, no page of it is drawn behind
  * the pop-up (SPOILERS-03). */
@@ -231,6 +241,7 @@ function PageBody(props: {
     place: Place;
     guides: GuideTabs;
     live: boolean;
+    onAddDevice: () => void;
 }) {
     const { m, pairing, page, chrome, guides, live } = props;
     const askSpoilersFor = spoilerQuestionFor(m);
@@ -254,6 +265,7 @@ function PageBody(props: {
                             pairing={pairing.view}
                             away={m.live.screensAway}
                             recheck={pairing.recheck}
+                            onAddDevice={props.onAddDevice}
                             live={m.live.connStatus === 'live'}
                             asked={consentHoldsGame(m.live.consent)}
                             reading={consentReadingGame(m.live.consent) !== null}
@@ -332,6 +344,7 @@ export const App = () => <PairingGate>{door => <PairedApp door={door} />}</Pairi
 
 function Shell({ m, door }: { m: AppModel; door?: PairingDoor | undefined }) {
     const { toastMsg, nav, setActivePanel, loc, openSettings, shell } = m;
+    const addDevice = addDeviceIn(openSettings);
     /* PAIRING-59: the first load of any page claims, so this is the shell's, not Settings' */
     const pairing = usePairing(
         m.live.connStatus,
@@ -396,6 +409,7 @@ function Shell({ m, door }: { m: AppModel; door?: PairingDoor | undefined }) {
                 mayChange={mayChange}
                 pairing={pairing.view}
                 recheck={pairing.recheck}
+                onAddDevice={() => addDevice(pairing)}
                 hold={pops.hold}
                 readAway={pops.readAway}
                 onReadAway={pops.onReadAway}
@@ -404,6 +418,7 @@ function Shell({ m, door }: { m: AppModel; door?: PairingDoor | undefined }) {
             <PageBody
                 m={m}
                 pairing={pairing}
+                onAddDevice={() => addDevice(pairing)}
                 page={page}
                 currentPanel={currentPanel}
                 chrome={chrome}

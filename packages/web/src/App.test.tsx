@@ -1185,3 +1185,13 @@ describe('SHELL-70: no offer to move to the .local name inside the app', () => {
         }
     });
 });
+
+describe('SETTINGS-790: the Connect card’s Add a device', () => {
+    it('SETTINGS-790: opens Settings at Share with another device and makes the code there', () => {
+        const calls: string[] = [];
+        const open = vi.fn((page?: string) => void calls.push(`open ${page}`));
+        const pairing = { add: vi.fn(() => void calls.push('add')) };
+        appModule.addDeviceIn(open)(pairing as never);
+        expect(calls).toEqual(['open share', 'add']);
+    });
+});

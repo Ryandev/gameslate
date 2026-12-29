@@ -27,6 +27,7 @@ export function ShellBanners({
     mayChange,
     pairing,
     recheck,
+    onAddDevice,
     hold,
     readAway,
     onReadAway,
@@ -40,6 +41,8 @@ export function ShellBanners({
     pairing: PairingView | undefined;
     /** reads who this page is again (a press the PC refused for want of a main device) */
     recheck?: () => void;
+    /** Add a device: makes the code and opens it in Settings (SETTINGS-790) */
+    onAddDevice?: () => void;
     /** another page or pop-up has the player's attention: the build question waits */
     hold: boolean;
     readAway: string | null;
@@ -67,6 +70,7 @@ export function ShellBanners({
                 popUpUp={readUp !== null}
                 stream={stream}
                 {...(recheck ? { recheck } : {})}
+                {...(onAddDevice ? { onAddDevice } : {})}
             />
             <PairingRefusedBanner
                 reason={m.pairingLink.refused}

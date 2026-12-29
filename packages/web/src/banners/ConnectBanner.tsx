@@ -18,6 +18,8 @@ export function ConnectBanner(props: {
     /** the read question's pop-up is up (FIRSTRUN-17), known in this render */
     popUpUp?: boolean;
     recheck?: () => void;
+    /** Add a device: makes the code and opens it in Settings (SETTINGS-790) */
+    onAddDevice?: () => void;
 }) {
     const { asked, problem } = useCardAsk();
     const buildAsked = useBuildAsked();
@@ -48,6 +50,7 @@ export function ConnectBanner(props: {
             away={props.away}
             told={problem}
             {...(props.recheck ? { recheck: props.recheck } : {})}
+            {...(props.onAddDevice ? { onAddDevice: props.onAddDevice } : {})}
             onClose={() => setClosed(true)}
         />
     );
