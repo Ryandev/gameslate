@@ -31,19 +31,18 @@ export const plainBuildId = (buildId: string | null): string | null =>
     buildId !== null && BUILD_ID.test(buildId) ? buildId : null;
 const REPO = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 
-/** The other system's version, when the listing names a program build for it and the program
- * found is the first system's (SHELL-72); never a word of the listing's, only its file names read
- * by the core. */
+/** The other system's version, when the listing names a program build for it and none for the
+ * system found (SHELL-72): a listing for both systems has a plugin or a game that is out of date,
+ * not a wrong version; never a word of the listing's, only its file names read by the core. */
 function otherSystemListed(
     found: ProgramSystem | undefined,
     builds: ReadonlyArray<{ name: string; kind?: string | undefined }>,
 ): ProgramSystem | undefined {
     if (found === undefined) return undefined;
     const other: ProgramSystem = found === 'Linux' ? 'Windows' : 'Linux';
-    const listed = builds.some(
-        b => (b.kind === undefined || b.kind === 'program') && programSystem(b.name) === other,
-    );
-    return listed ? other : undefined;
+    const programs = builds.filter(b => b.kind === undefined || b.kind === 'program');
+    const names = (system: ProgramSystem) => programs.some(b => programSystem(b.name) === system);
+    return names(other) && !names(found) ? other : undefined;
 }
 
 /** The notice for `found`, from `index` (the core's pinned plugins). A game the index doesn't

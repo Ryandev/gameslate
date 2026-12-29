@@ -226,7 +226,8 @@
   banner where this screen isn't, is unchanged and may still carry a plugin's own `reason`.
   _(#317; `security-design.md`)_
 - **SHELL-72** Where the plugin's listing names a supported program for the other system than the
-  one found (a Windows game under Proton, the plugin reading Linux; or the reverse), the screen
+  one found and none for the system found (a Windows game under Proton, the plugin reading only
+  Linux; or the reverse), the screen
   adds one line under the sentence saying which version to choose in Steam. For a Windows version
   found: "Where it works: choose the Linux version. In Steam, Properties, Compatibility, uncheck
   "Force the use of a specific Steam Play compatibility tool"." For a Linux version found:
@@ -235,7 +236,8 @@
   the core's own reading of its file name (`.exe` is Windows, any other name a Linux program), in
   the listing's builds and in the program found; the line is fixed words and one of two system
   names, never a word of the plugin's. No line where the listing names no program for the other
-  system, where the system found isn't known (a disc, a launch wrapper's report without it), or
+  system, where it names a program for the system found too (the plugin or the game is out of
+  date, which is not a wrong version: both Zelda plugins list both), where the system found isn't known (a disc, a launch wrapper's report without it), or
   where the listing has none. _(#1050 item 3, the maintainer, 2026-12-29)_
 - _SHELL-40 (not built: nothing reads a running game's version yet) The version found is named
   ("We found <game> 9.3.3") only when the PC could read it from the game, never guessed from its

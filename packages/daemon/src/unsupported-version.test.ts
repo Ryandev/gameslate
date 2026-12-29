@@ -122,6 +122,16 @@ describe('unsupportedVersionNotice', () => {
 
         it.each([
             ['the listing names only the system found', 'Windows', ['Made.exe']],
+            [
+                'the listing names a program for both systems, found on Windows',
+                'Windows',
+                ['Made.exe', 'Made.x86_64'],
+            ],
+            [
+                'the listing names a program for both systems, found on Linux',
+                'Linux',
+                ['Made.exe', 'Made.x86_64'],
+            ],
             ['the system found is not known', undefined, ['Made.exe', 'Made.x86_64']],
             ['the listing names no program', 'Linux', []],
         ] as const)('says nothing when %s', (_why, system, names) => {
@@ -153,4 +163,18 @@ describe('unsupportedVersionNotice', () => {
             'https://github.com/Ryandev/gameslate-shipofharkinian/issues',
         );
     });
+
+    it.each([
+        ['ship-of-harkinian', 'soh'],
+        ['2ship2harkinian', '2s'],
+    ])(
+        'SHELL-72: the real pinned %s listing names a program for both systems, so a game found on either says nothing about the version to choose',
+        game => {
+            for (const system of ['Linux', 'Windows'] as const) {
+                const notice = unsupportedVersionNotice({ gameId: game, buildId: 'abc', system });
+                expect(notice.game).not.toBeNull();
+                expect(notice).not.toHaveProperty('useVersion');
+            }
+        },
+    );
 });
