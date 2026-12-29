@@ -82,7 +82,7 @@ export const PairingSpendBodySchema = z
     .strict();
 /** POST /api/pairing/claim: the one word the device adds of itself, whether it has a touch screen
  * (an iPad's Safari reads as a Mac); the PC only picks between its own fixed labels with it
- * (PAIRING-110, 111). */
+ * (PAIRING-120, 111). */
 export const PairingClaimBodySchema = z.object({ touch: z.boolean().optional() }).strict();
 
 /** What the connection protects and what it doesn't, said under every link to GameSlate: in

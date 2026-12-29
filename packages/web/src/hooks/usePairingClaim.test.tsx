@@ -59,7 +59,7 @@ describe('the first claim, under an open page (PAIRING-72)', () => {
         [0, false],
         [5, true],
     ])(
-        'PAIRING-114: with %s touch points the claim posts touch: %s and nothing else',
+        'PAIRING-124: with %s touch points the claim posts touch: %s and nothing else',
         async (points, touch) => {
             vi.stubGlobal('navigator', { ...navigator, maxTouchPoints: points });
             const pc = slowPc(UNCLAIMED);

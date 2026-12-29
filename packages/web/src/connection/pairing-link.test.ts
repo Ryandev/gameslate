@@ -41,7 +41,7 @@ describe('spendPairingCode', () => {
         [1, false],
         [5, true],
     ])(
-        'PAIRING-114: %s touch points post touch: %s, a boolean, beside the code only',
+        'PAIRING-124: %s touch points post touch: %s, a boolean, beside the code only',
         async (points, touch) => {
             vi.stubGlobal('navigator', { ...navigator, maxTouchPoints: points });
             const send = answer(200, { asker: 'paired', name: 'iPad · Safari', hasMain: true });

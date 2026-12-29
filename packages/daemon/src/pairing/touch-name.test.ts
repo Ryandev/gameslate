@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GameSlateDaemon } from '../server.js';
 
 /*
- * `touch`, the one boolean a device adds to the claim and to the code it spends (PAIRING-110 to
+ * `touch`, the one boolean a device adds to the claim and to the code it spends (PAIRING-120 to
  * 113), against a running daemon. A connection to this machine's own network address comes from
  * that address, not loopback: the test's stand-in for a phone. The claim can't be undone, so it
  * is the last test.
@@ -149,7 +149,7 @@ async function pairWith(
 }
 
 describe('touch in the pair body', () => {
-    it('PAIRING-111: a Mac that says touch is named iPad; no touch, or false, stays Mac', async () => {
+    it('PAIRING-121: a Mac that says touch is named iPad; no touch, or false, stays Mac', async () => {
         const names = [];
         for (const extra of [{ touch: true }, { touch: false }, {}])
             names.push(nameIn((await pairWith(extra)).answer));
@@ -157,7 +157,7 @@ describe('touch in the pair body', () => {
         expect(await deviceNames()).toContain('iPad · Safari');
     });
 
-    it('PAIRING-111: touch on a system that is not a Mac changes nothing', async () => {
+    it('PAIRING-121: touch on a system that is not a Mac changes nothing', async () => {
         const { answer } = await pairWith({ touch: true }, ANDROID);
         expect(nameIn(answer)).toBe('Android · Chrome');
     });
@@ -168,7 +168,7 @@ describe('touch in the pair body', () => {
         ['null', null],
         ['an object', {}],
     ])(
-        'PAIRING-110: a touch of %s is refused as a malformed body is, and the code is not spent',
+        'PAIRING-120: a touch of %s is refused as a malformed body is, and the code is not spent',
         async (_label, touch) => {
             const { answer, code } = await pairWith({ touch });
             expect(answer.status).toBe(400);
@@ -178,7 +178,7 @@ describe('touch in the pair body', () => {
         },
     );
 
-    it('PAIRING-110: any other extra key is refused', async () => {
+    it('PAIRING-120: any other extra key is refused', async () => {
         const { answer, code } = await pairWith({ touch: true, name: 'Ryan’s iPad' });
         expect(answer.status).toBe(400);
         const good = await send('/api/pairing/pair', { code }, {});
@@ -186,7 +186,7 @@ describe('touch in the pair body', () => {
         expect(await deviceNames()).not.toContain('Ryan’s iPad');
     });
 
-    it('PAIRING-112: touch decides no level: a device that said it and one that did not are told the same', async () => {
+    it('PAIRING-122: touch decides no level: a device that said it and one that did not are told the same', async () => {
         const touched = await pairWith({ touch: true });
         const plain = await pairWith({});
         for (const { cookie } of [touched, plain]) {
@@ -198,7 +198,7 @@ describe('touch in the pair body', () => {
         expect(touched.answer.status).toBe(plain.answer.status);
     });
 
-    it('PAIRING-113: a hostile User-Agent with touch reads a fixed label only', async () => {
+    it('PAIRING-123: a hostile User-Agent with touch reads a fixed label only', async () => {
         const hostile = '<img src=x onerror=alert(1)> Macintosh';
         const { answer } = await pairWith({ touch: true }, hostile);
         expect(nameIn(answer)).toBe('iPad');
@@ -212,19 +212,19 @@ describe('touch in the claim body', () => {
         ['1', 1],
         ['null', null],
     ])(
-        'PAIRING-110: a claim with a touch of %s is refused and claims nothing',
+        'PAIRING-120: a claim with a touch of %s is refused and claims nothing',
         async (_label, touch) => {
             const claim = await send('/api/pairing/claim', { touch }, {});
             expect(claim.status).toBe(400);
         },
     );
 
-    it('PAIRING-110: a claim with another key is refused', async () => {
+    it('PAIRING-120: a claim with another key is refused', async () => {
         const claim = await send('/api/pairing/claim', { touch: true, name: 'x' }, {});
         expect(claim.status).toBe(400);
     });
 
-    it('PAIRING-111: the claim of a Mac that says touch names the main device iPad', async () => {
+    it('PAIRING-121: the claim of a Mac that says touch names the main device iPad', async () => {
         const claim = await send('/api/pairing/claim', { touch: true }, {});
         expect(claim.status).toBe(200);
         expect(json(claim)).toMatchObject({ asker: 'primary', name: 'iPad · Safari' });

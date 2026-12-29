@@ -31,7 +31,7 @@ const pick = (table: readonly (readonly [RegExp, string])[], text: string) =>
     table.find(([pattern]) => pattern.test(text))?.[1];
 
 /** "iPad · Safari", "Android · Chrome", "Windows", or "Device". An iPad that reports itself as a
- * Mac reads "iPad" when the device says it has a touch screen (PAIRING-111): `touch` only picks
+ * Mac reads "iPad" when the device says it has a touch screen (PAIRING-121): `touch` only picks
  * between these fixed words. */
 export function deviceName(userAgent: string | undefined, touch?: boolean): string {
     if (userAgent === undefined) return 'Device';
