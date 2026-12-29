@@ -248,7 +248,7 @@ export const GameBuildSchema = z
             .max(100)
             /* shown to the player in a permission: one plain line */
             .regex(/^[^\p{Cc}]+$/u, 'a name without control characters'),
-        /** absent only in a contract-4 manifest */
+        /** every build says it; a contract-4 manifest, whose builds don't, is refused (SETTINGS-832) */
         kind: z.enum(['program', 'image']).optional(),
         /** an image's sha1 (contract 5); a program has none */
         sha1: Sha1Schema.optional(),

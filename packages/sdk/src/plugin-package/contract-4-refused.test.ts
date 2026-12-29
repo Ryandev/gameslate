@@ -33,10 +33,22 @@ describe('SETTINGS-832: a contract-4 manifest is no update path for a contract-5
         );
     });
 
-    it('nothing a parsed manifest holds asks for nothing new against the contract-5 one', () => {
-        const parsed = PluginManifestSchema.safeParse(four);
-        const next = parsed.success ? pluginPermissions(parsed.data) : null;
-        expect(next).toBeNull();
-        expect(addedPermissions(pluginPermissions(five), next ?? [])).toEqual([]);
+    it('no contract-5 build can take the contract-5 key by its name: the pin is in the key', () => {
+        /* a name that spells the image's key, as a contract-4 build named `SH@image:A` did */
+        const spelled = `SH@image:${sha1A}`;
+        const keys = (build: Record<string, unknown>) =>
+            pluginPermissions(PluginManifestSchema.parse(manifest(5, build))).map(p => p.key);
+        const original = keys({ name: 'SH', kind: 'image', sha1: sha1A });
+        expect(keys({ name: spelled, kind: 'program' })).not.toEqual(original);
+        expect(keys({ name: spelled, kind: 'image', sha1: sha1A })).not.toEqual(original);
+        /* so the imitation is a permission the player is asked for, never an update to the original */
+        expect(
+            addedPermissions(
+                pluginPermissions(five),
+                pluginPermissions(
+                    PluginManifestSchema.parse(manifest(5, { name: spelled, kind: 'program' })),
+                ),
+            ),
+        ).toHaveLength(1);
     });
 });

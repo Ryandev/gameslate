@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import {
     PluginManifestSchema,
     guard,
+    contractProblemOfRaw,
     minSdkProblemOfRaw,
     type PluginManifest,
 } from '@gameslate/sdk';
@@ -119,7 +120,7 @@ export async function download(
 
 export function parseManifest(raw: unknown, what: string): PluginManifest {
     /* before the schema: an older core can't read a newer manifest's shape (SETTINGS-147) */
-    const tooNew = minSdkProblemOfRaw(raw);
+    const tooNew = minSdkProblemOfRaw(raw) ?? contractProblemOfRaw(raw);
     guard(!tooNew, `${what}: ${tooNew}`);
     const parsed = PluginManifestSchema.safeParse(raw);
     if (parsed.success) return parsed.data;

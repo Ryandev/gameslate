@@ -67,15 +67,13 @@ function withoutAddress(info: InstalledInfo | null, paired: boolean): InstalledI
 }
 
 /** Whether a Windows PC can read any of the plugin's games (FIRSTRUN-32): one read inside an
- * emulator (an image build, or a contract-4 build that says no kind and is read by name), or a
+ * emulator (an image build), or a
  * program the core's own list names for it. A native program the list doesn't name isn't read. */
 export function readsOnWindows(
     manifest: PluginManifest,
     programs: readonly WindowsProgram[] = WINDOWS_PROGRAMS,
 ): boolean {
-    const emulated = manifest.games.some(g =>
-        (g.builds ?? []).some(b => b.kind === 'image' || b.kind === undefined),
-    );
+    const emulated = manifest.games.some(g => (g.builds ?? []).some(b => b.kind === 'image'));
     return emulated || programs.some(p => p.pluginId === manifest.id);
 }
 

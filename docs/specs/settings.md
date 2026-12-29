@@ -1353,7 +1353,7 @@ no sub-pages" (`docs/game-skins.md`).
 - **SETTINGS-173** Each program in a plugin's "May read" says how the game gets read, by the PC's
   own system (the daemon says it, not the program's name): on a Windows PC a program named `*.exe`
   ends "when you start it, and GameSlate asks" (a game is found running there), and an emulator's
-  game (an image build, or a header-only one) ends "when it runs in an emulator", since GameSlate
+  game (an image build) ends "when it runs in an emulator", since GameSlate
   can't launch it there; on any other PC everything ends "when you launch it through GameSlate", a
   `.exe` run under Proton included. The words are not part of the permission's key, so nothing asks
   again. _(#741 item 1; the lead's review)_

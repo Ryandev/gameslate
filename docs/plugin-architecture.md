@@ -714,7 +714,7 @@ shown as a permission, and asks for consent again when it changes.
    of its game's stats until the game is relaunched. A game's manifest entry lists
    `builds: [{ id, name, kind, sha1? }]` (the build id its source matches, and the executable's
    file name or the ROM's title); each is a permission keyed by id, name and pin (`@program`,
-   `@image:<sha1>`; none for a contract-4 build), so another image or another kind asks again
+   `@image:<sha1>`), so another image or another kind asks again
    ("Read the memory of
    pd.pal.x86_64 (Perfect Dark, build 0925a5f6…)", or for an image "Read Ocarina of Time running
    in an emulator (THE LEGEND OF ZELDA, CZLE.2, sha1 1a2b3c4d…)"), and the core refuses live code
