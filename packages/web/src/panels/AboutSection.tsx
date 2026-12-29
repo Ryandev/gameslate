@@ -4,6 +4,7 @@ import type { PluginView } from '@gameslate/sdk';
 import { PRODUCT_NAME } from '../brand.js';
 import { CORE_VERSION, SOURCE_URL } from '../connection/version.js';
 import { hashOfPluginPlace } from '../settings/plugin-hash.js';
+import { SettingsIcon } from './SettingsIcons.js';
 
 /* the fonts' licence, shipped with them (packages/web/public/fonts/); below the page's base, which
  * is `/` on the PC and a subfolder on GitHub Pages (the demo) */
@@ -15,7 +16,6 @@ const LICENCE_URL = `${import.meta.env.BASE_URL}LICENSE.txt`;
 const PLUGIN_EXCEPTION_URL = `${import.meta.env.BASE_URL}PLUGIN-EXCEPTION.txt`;
 
 export function AboutSection(props: { plugins: readonly PluginView[] | undefined }) {
-    const plugins = props.plugins ?? [];
     return (
         <div className="settings-section about-section">
             {/* one block of text, not a card per fact (the maintainer, 2026-12-12) */}
@@ -63,22 +63,37 @@ export function AboutSection(props: { plugins: readonly PluginView[] | undefined
                         </li>
                     </ul>
                 </div>
-                {/* SETTINGS-824: the plugins' own credits are on their pages (SETTINGS-315) */}
-                {plugins.length > 0 && (
-                    <div className="about-plugins">
-                        <span>Plugins</span>
-                        <ul>
-                            {plugins.map(p => (
-                                <li key={p.id}>
-                                    <a href={hashOfPluginPlace({ id: p.id, credits: false })}>
-                                        {p.name}
-                                    </a>
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                )}
+                <AboutPlugins plugins={props.plugins} />
             </div>
+        </div>
+    );
+}
+
+/** SETTINGS-824: each plugin a row that opens its page (its credits are there, SETTINGS-315), or a
+ * line saying none is installed; nothing until the list is known. */
+function AboutPlugins(props: { plugins: readonly PluginView[] | undefined }) {
+    const { plugins } = props;
+    if (plugins === undefined) return null;
+    if (plugins.length === 0)
+        return <div className="about-plugins about-plugins-none">No plugins are installed.</div>;
+    return (
+        <div className="about-plugins">
+            <span>Plugins</span>
+            <ul className="settings-list">
+                {plugins.map(p => (
+                    <li key={p.id}>
+                        <a
+                            className="settings-row"
+                            href={hashOfPluginPlace({ id: p.id, credits: false })}
+                        >
+                            <span className="settings-row-title">{p.name}</span>
+                            <span className="settings-chevron">
+                                <SettingsIcon name="chevron" size={16} />
+                            </span>
+                        </a>
+                    </li>
+                ))}
+            </ul>
         </div>
     );
 }

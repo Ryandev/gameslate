@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import type { PluginView } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { render } from '../testing/render.js';
@@ -77,8 +79,41 @@ describe('Settings → About', () => {
         expect(r.container.querySelector('.plugin-credits-list')).toBeNull();
     });
 
-    it('SETTINGS-824: with no plugin installed there is no plugins heading', () => {
+    it('SETTINGS-824: the plugin links are the Settings lists’ own rows, a finger tall, not inline text', () => {
+        const r = render(<AboutSection plugins={[plugin('n64', false), plugin('doom', false)]} />);
+        const rows = [...r.container.querySelectorAll('.about-plugins li > a')];
+        expect(rows).toHaveLength(2);
+        for (const row of rows) {
+            expect(row.classList.contains('settings-row')).toBe(true);
+            expect(row.querySelector('.settings-row-title')).not.toBeNull();
+        }
+        expect(
+            r.container.querySelector('.about-plugins ul')?.classList.contains('settings-list'),
+        ).toBe(true);
+        /* the About link rule would make them inline text: a rule for the row sets them back */
+        const css = readFileSync(path.resolve(__dirname, 'settings-plugins.css'), 'utf8').replace(
+            /\/\*[\s\S]*?\*\//g,
+            '',
+        );
+        const rule = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+            .filter(([, sel]) => (sel ?? '').trim() === '.about-section a.settings-row')
+            .map(m => m[2])
+            .join('\n');
+        expect(rule).toMatch(/display:\s*flex/);
+        expect(rule).toMatch(/min-height:\s*(4[4-9]|[5-9]\d)px/);
+    });
+
+    it('SETTINGS-824: with no plugin installed About says so, in one plain line and no empty heading', () => {
         const r = render(<AboutSection plugins={[]} />);
+        expect(r.container.querySelector('.about-plugins ul')).toBeNull();
+        expect(r.container.querySelector('.about-plugins span')).toBeNull();
+        expect(r.container.querySelector('.about-plugins-none')?.textContent).toBe(
+            'No plugins are installed.',
+        );
+    });
+
+    it('SETTINGS-824: before the plugins are known About says nothing of them', () => {
+        const r = render(<AboutSection plugins={undefined} />);
         expect(r.container.querySelector('.about-plugins')).toBeNull();
     });
 });
