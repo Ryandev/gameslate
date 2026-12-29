@@ -351,7 +351,12 @@ once that is built. What the installer and the daemon do with the file is held h
   the index holds is wanted when it is not installed, not loaded, not hidden, not wanted already,
   and **not removed by the player**: removing a chosen plugin is recorded (`removed` in
   `installed.json`) and a new `installId` clears it (PLUGINS-05). An unreadable file does this for
-  nothing. (PLUGINS-26, 67; the lead, #1093, 2026-12-29)
+  nothing. Decided (the lead, 2026-12-29, #1104): the fetch stays automatic although the permissions
+  the player was shown are not recorded; a wanted entry keeps the pin's permissions as they were when it
+  was wanted, and a later pin that asks for more still waits for a yes (PLUGINS-67). The installer page
+  and the index come from one build, so what was shown and what is fetched differ only when a later
+  GameSlate finds a chosen plugin still missing, and "Read this game?" asks for each build before
+  anything is read. The shown list is not put in `plugins-wanted.json`. (PLUGINS-26, 67; the lead, #1093, 2026-12-29)
 - **PLUGINS-92** A plugin kept by a Linux update, a bare folder in `<dataDir>/plugins` with no
   install record (PLUGINS-72), is offered the core's newer pin like an index install: its card says
   "Update to <version>", Install over it works, and it can be removed. A copy as new as the pin gets
