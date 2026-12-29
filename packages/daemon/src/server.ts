@@ -243,6 +243,7 @@ export class GameSlateDaemon {
         this.ipc = new LaunchWrapperIpc(opts.ipcSocketPath, {
             onMessage: (msg, opened) => this.handleIpcMessage(msg, opened),
             onGameGone: gameId => this.ingestGameStopped(gameId),
+            onNoWrappers: () => this.consent.wrappersGone(),
         });
         this.wsHost = {
             live: this.live,
