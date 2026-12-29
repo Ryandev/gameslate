@@ -205,6 +205,7 @@ Read when you write a walkthrough, a Ref manual or hint text.
     shows as 196.0%, while `include/game.h`'s comment beside the ending names reads the other
     way. Derive the text's figure from the constant in code (`roomsToTenthsOfPercent(1847)`), so
     a test holds it.
+  - **A tip found in one guide only waits for the game's code or a second guide** before it is written (Silent Hill, 2026-12-29).
   - **A walkthrough step's title is a name `spoilerProblems` guards,** and Next shows it before its
     own `revealWhen` is met: `next-step.test.ts` (every scaffold) plays the guide as Next. A boss step titled with
     the bare boss name ("Olrox") makes its own zone's name ("Olrox’s Quarters") in a chapter

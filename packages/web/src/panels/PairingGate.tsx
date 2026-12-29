@@ -5,6 +5,7 @@ import { postPageProblem, reportPageProblems } from '../connection/page-problems
 import { pageOriginNow } from '../connection/secure-page.js';
 import { usePairingGate } from '../hooks/usePairingGate.js';
 import type { PairingDoor } from '../hooks/usePairing.js';
+import { DoorPage } from './DoorPage.js';
 import { UnpairedPage } from './UnpairedPage.js';
 
 export const CONNECTING_LINE = 'Connecting to your PC…';
@@ -50,9 +51,9 @@ export function PairingGate(props: { children: (door: PairingDoor) => ReactNode 
     switch (gate.kind) {
         case 'checking':
             return (
-                <main className="fm-main no-game-steps">
+                <DoorPage>
                     <p className="no-game-steps-title">{CONNECTING_LINE}</p>
-                </main>
+                </DoorPage>
             );
         case 'open':
             return (
