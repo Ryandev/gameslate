@@ -1,4 +1,4 @@
-import type { Condition, GameManifest } from '@gameslate/sdk';
+import { spoilerKey, type Condition, type GameManifest } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { packData, state } from '../testing/fixtures.js';
 import { scopeAt } from '../testing/spoilers.js';
@@ -139,5 +139,62 @@ describe('SPOILERS-46: an area the save has reached counts as visited', () => {
         const scope = at(withReach(when));
         expect(scope.visited.has('cellar')).toBe(false);
         expect(scope.namesUnseen('Down to the Shadow Cellar')).toBe(true);
+    });
+});
+
+describe('SPOILERS-84: no save read, the title keeps back what it cannot tell', () => {
+    const cat = packData({
+        items: [{ id: 'bow', label: 'Fairy Bow' }],
+        missions: [{ id: 'rescue', title: 'Rescue Zelda', group: 'main', done: { flag: 'zelda' } }],
+        walkthrough: {
+            chapters: [
+                {
+                    id: 'c1',
+                    title: 'Fire Temple',
+                    steps: [{ id: 's1', title: 'Light it', text: 'Light the torch.' }],
+                },
+            ],
+        },
+        reference: [
+            {
+                id: 'songs',
+                title: 'Songs',
+                entries: [{ id: 'e1', title: 'Bolero', done: { flag: 'bolero' } }],
+            },
+        ],
+    }).catalogue;
+    const at = (level: 'found' | 'left' | 'all', phase: 'title' | 'loading' | 'in_stage') =>
+        scopeAt(level, {
+            catalogue: cat,
+            state: state({ phase, inventoryUnread: ['bow'], flags: {} }),
+        });
+    const kinds = {
+        item: (sc: ReturnType<typeof at>) =>
+            sc.view(spoilerKey.item('bow'), { found: 'unknown', kind: 'find' }, ['Fairy Bow']),
+        quest: (sc: ReturnType<typeof at>) =>
+            sc.view(spoilerKey.mission('rescue'), { found: 'unknown', kind: 'title' }, []),
+        step: (sc: ReturnType<typeof at>) =>
+            sc.view(spoilerKey.step('s1'), { found: 'unknown', kind: 'title' }, []),
+    };
+    it.each(Object.entries(kinds))(
+        'a %s unread is a "?" at level 2 and left out at level 1 on the title',
+        (_n, view) => {
+            expect(view(at('left', 'title'))).toBe('masked');
+            expect(view(at('found', 'title'))).toBe('withheld');
+            expect(view(at('all', 'title'))).toBe('shown');
+        },
+    );
+    it.each(Object.entries(kinds))('a %s unread keeps today in a load and in play', (_n, view) => {
+        expect(view(at('left', 'loading'))).toBe('shown');
+        expect(view(at('left', 'in_stage'))).toBe('shown');
+    });
+    it('the AI prompt and the text checks name none of them on the title: every place that asks', () => {
+        const title = at('left', 'title');
+        expect(title.namesUnseen('You hold the Fairy Bow')).toBe(true);
+        expect(title.namesUnseen('Go to the Fire Temple')).toBe(true);
+        expect(title.namesUnseen('Rescue Zelda')).toBe(true);
+        expect(title.namesUnseen('Bolero')).toBe(true);
+        expect(at('left', 'loading').namesUnseen('You hold the Fairy Bow')).toBe(false);
+        expect(at('all', 'title').namesUnseen('You hold the Fairy Bow')).toBe(false);
     });
 });

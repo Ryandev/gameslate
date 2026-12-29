@@ -491,6 +491,18 @@ device and never sent anywhere but as the filter above.
   of scenes), not a method, and a page of them under buttons hid nothing worth hiding. Only a
   side quest's detail (SPOILERS-81) waits. A pack's own mark for a detail that is a note, not
   a method, is left for later. _(#866)_
+- **SPOILERS-84** While no save is read, a thing whose found or reached state is unknown, and whose
+  pack gave no `revealWhen` (one the player has not revealed either), is a "?" at "Where to go next"
+  and left out at "Only what I've found", never drawn by name; a title (quest, chapter, step, Ref
+  entry) as an item. This is a state whose `phase` is `title` (`saveReadIn`), and only that: a
+  `loading` screen, a cutscene, the menu and a pause read the save's last values, so a load in play
+  or Castlevania's game over and movies never blink names to "?" and back. Everything is unchanged.
+  The rule is `spoilerView`'s, so every place that asks follows it: Items, Missions and the
+  walkthrough, Ref lists, pins, and the names the AI's prompt and its replies are cut by
+  (`unseenNames`). Nothing is said to be missing, and no count changes: a thing kept back is counted
+  as SPOILERS-22 counts one not read (the unknown mark, never "not found"). One unread value during
+  play (an item the inventory doesn't carry) is as before. Enemies are QUEST-10's.
+  _(the lead, 2026-12-29, #1061; the "?" for the AI prompt is a name left out of it, as any unseen name)_
 - **SPOILERS-82** The first-open question and Settings say the level in one line: "Shows where to
   go next. How to do it is one tap away." The words are defined once, in `SPOILER_LEVEL_HELP`.
   _(#840)_
