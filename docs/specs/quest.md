@@ -115,7 +115,9 @@
   choice is kept while the page is open, not after a reload. A filter whose area starts "here"
   (`startsOnHere`) starts on the choice naming the place the player is in, when there is one. A
   There is no search box: buttons only (#523, the maintainer). When nothing is left the
-  list says why: which filters are on. The line of how many are "Not met yet" and "Not
+  list says why: which filters are on; when the chip's enemies are all held back it says none
+  are met yet ("No bosses met yet.", "No enemies in Keep met yet."), naming none and giving no
+  count. The line of how many are "Not met yet" and "Not
   tracked" (the whole list's, as it is without any chip) is drawn only while no chip is held; it is never counted from the chips. _(#458, the maintainer, 2026-12-24;
   the lead's review: a whole list's number under a filtered one reads as a mistake)_
 - **QUEST-24** Below "Everything", a choice whose `revealWhen` is not met is not offered as a
