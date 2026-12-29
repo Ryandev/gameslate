@@ -12,6 +12,7 @@ import {
     type MapsCode,
 } from '@gameslate/sdk';
 import { z } from 'zod';
+import { hasMaps } from './job-format.js';
 import { MANIFEST } from './writer.js';
 
 /*
@@ -290,6 +291,8 @@ export function readMapsBuilt(outDir: string, installed: InstalledAssetCode | nu
              * latest word (SETTINGS-140) */
             const failed =
                 record.lastRun?.outcome === 'failed' ? { lastBuildFailed: true as const } : {};
+            /* a run that stopped before it was whole leaves what it built: Delete is offered for it */
+            const someBuilt = hasMaps(outDir) ? { someBuilt: true as const } : {};
             return record.builtAt
                 ? {
                       state: 'built',
@@ -297,7 +300,14 @@ export function readMapsBuilt(outDir: string, installed: InstalledAssetCode | nu
                       code: codeOf(record.builtWith, installed),
                       ...failed,
                   }
-                : { state: 'none', ...failed };
+                : {
+                      state: 'none',
+                      ...failed,
+                      ...someBuilt,
+                      ...(record.lastRun?.outcome === 'cancelled'
+                          ? { cancelled: true as const }
+                          : {}),
+                  };
         }
         /* a run from before this was recorded (whole, cancelled or failed: it can't say) */
         return readIfThere(path.join(outDir, 'manifest.json')) !== null

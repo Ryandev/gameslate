@@ -72,6 +72,11 @@ describe('SETTINGS-376: the maps headline and its button', () => {
             button: 'Build',
         });
     });
+    it('SETTINGS-695, SETTINGS-716: none built after a cancel or a delete: not built, and nothing says they are built as you play', () => {
+        const words = head({ maps: { state: 'none', cancelled: true } });
+        expect(words).toMatchObject({ headline: 'Maps are not built', button: 'Build' });
+        expect(words.headline).not.toContain('as you play');
+    });
     it.each([
         ['the player said Not now', { folder: 'f', missing: false, declined: true, ended: null }],
         [

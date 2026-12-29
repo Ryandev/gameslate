@@ -2,7 +2,7 @@
     "id": "gamecube",
     "name": "GameCube",
     "author": "Ryandev",
-    "version": "0.8.37",
+    "version": "0.8.38",
     "minSdk": "0.46.0",
     "sdkApi": 5,
     "credits": [
@@ -67,7 +67,7 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "b2aa1f3ac6b7211ec6b00138a6065730f662770caa1d1c03ff3989c70efbc549"
+        "sha256": "4b948cde11cf3cec3c91abe0ff3d864b2b35be98583f41d3ad1d4fb685f4c8c5"
     },
     "assets": {
         "file": "assets.js",

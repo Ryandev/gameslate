@@ -1201,8 +1201,8 @@ core: an older core carries older pins, and moving a PC to an older core is the 
   the ones shown. _(the maintainer, 2026-12-15, #36)_
 - **SETTINGS-93** An index install is recorded as `kind: 'index'` with the zip's URL and sha256
   and no manifest URL. It is never checked for updates, never installs by itself, has no
-  auto-update switch and keeps no version to roll back to. _(the maintainer, 2026-12-15, #36;
-  review finding 1)_
+  auto-update switch. No plugin keeps a version to go back to (PLUGINS-09). _(the maintainer,
+  2026-12-15, #36; review finding 1; last sentence 2026-12-25, #547)_
 - **SETTINGS-94** A plugin added by URL under a known plugin's id isn't shown as the known one:
   its preview says "uses the id of the known plugin <the index's name>; it is not that plugin",
   and installing it replaces the known plugin's record by the URL's. _(the maintainer,
@@ -1769,7 +1769,7 @@ still reachable (the table in the commit that built this).
   with their hosts, and its third-party notices.
 - **SETTINGS-316** The page keeps what the old card did that is the plugin's own, unchanged: the update
   and its review ("Allow and update" with what it wants), the core's newer pin, "Update automatically",
-  "Go back to <version>", and Hide for a built-in plugin. The switches (read the live game, build
+  and Hide for a built-in plugin ("Go back to <version>" went with the rollback: PLUGINS-09). The switches (read the live game, build
   maps), the games' folders, builds and notes are no longer on it: a permission is changed on the
   game's permissions page and a build on the game's page (SETTINGS-590 to 594). _(changed in #895)_
 - **SETTINGS-317** Remove plugin is the red-outline button, and opens a popup saying what goes (the
@@ -1809,8 +1809,8 @@ still reachable (the table in the commit that built this).
   "Scan a QR code" with no icon and no `title` (SETTINGS-320). It appears nowhere else: that
   field is its only caller, and it is on the Plugins list.
 - **SETTINGS-328** One change at a time on a plugin's page (the old card's rule): while an update,
-  the core's newer pin, Update automatically, Go back or Remove is being sent, those buttons and Remove
-  plugin are all off, so a double tap can't send two and a Remove can't overtake a Go back.
+  the core's newer pin, Update automatically or Remove is being sent, those buttons and Remove
+  plugin are all off, so a double tap can't send two and a Remove can't overtake an update.
 - **SETTINGS-360** The address a plugin was added by link from can carry a private token, so the
   PC sends it, and any text made from it (a failed update check's reason), only to the PC's own
   browser and to paired devices. To any other device `GET /api/plugins` says the plugin was added
@@ -2468,6 +2468,14 @@ blocks are on the game's permissions page, the build is on the game's page under
   the same value the front page's Spoilers row shows.
 - **SETTINGS-662** A game that already has its own level keeps it when the starting level is changed with no game
   playing, and so do its reveals; only games not yet chosen for start at the new one.
+- **SETTINGS-700** The page an unpaired device is shown (PAIRING-72), with a main device existing, says in its steps
+  that a Home Screen icon deleted and added again is a new device that must be paired again with a code from the PC,
+  and that when the lost one was the main device, **Make main** beside the new device on the PC (PAIRING-79) moves it.
+  The line is "A Home Screen icon deleted and added again is a new device: pair it again with a code from the PC. If the
+  lost one was your main device, choose Make main beside the new one on the PC." The page never names Factory reset
+  there: the PC's own page adds a device with no main device in hand (PAIRING-10), and Make main replaces the lost
+  one (#928, the maintainer on an iPad, 2026-12-28; the lead's review of #970). Items 2 and 3 of #928 hold already: an
+  unpaired device is shown no Settings (PAIRING-72), and the Spoilers page is SETTINGS-660 to 662.
 - **SETTINGS-620** The offer of a folder the PC found for a game ("Use this folder", GAMEDIR-07) lists
   only the files that game's maps are built from, under the found folder: no other game's folders,
   and none of the plugin's other folders (the maintainer, 2026-12-27, #741). It is one line: the PC
@@ -2532,3 +2540,82 @@ blocks are on the game's permissions page, the build is on the game's page under
 - **SETTINGS-678** "The last build failed: …" ends in exactly one full stop, whatever stops its
   reason already ends with: a reason that ends in `?`, `!` or `…` is left as it is and gets no
   stop, any other gets one (#942).
+
+## Settings: delete a game's built maps (#894, from #546)
+
+A player can see what each game's maps take (Settings → Storage, SETTINGS-410 to 414) and can now
+delete them, from the game's page and, for maps a removed plugin left, from Storage. _(For the lead
+session's review, line by line: a route that removes files. Security design: the fields that go out
+are one number, `freedBytes`, made by the core; the receiver is the page that asked.)_
+
+- **SETTINGS-690** `POST /api/maps/delete` takes `{ "gameId": "<id>" }` and answers `{ "freedBytes": n }`.
+  Its level is `paired` (a paired device or the PC, as for starting a build: PAIRING-70, listed in
+  `tests/route-levels`), and a request from another site's page is refused (`fromOwnPage`) before any
+  folder is read. Its refusals are fixed words with no path in them.
+- **SETTINGS-691** It takes a game's id and never a path. The id must be a plain game id
+  (`STORAGE_GAME_ID`) and is matched, as a whole name, against the folders under the maps folder;
+  the text it was sent is never joined into a path. An id like `../x` or `a/b` is refused (400), and
+  an id with no folder of maps is answered 404 "no maps are built for that game": nothing is removed.
+  A loaded game's folder and the folder a removed plugin left are both known this way.
+- **SETTINGS-692** It removes only what is under that game's own maps folder, and follows no link out
+  of it: each entry is read without following links, a link inside the folder is removed as a link
+  and what it points at is left whole, and a maps folder that is itself a link (or a file) is
+  refused (409) and left as it is.
+- **SETTINGS-693** It refuses (409, "the maps for that game are being built") while that game's
+  build is running here, or while another program's build of it is (`extract-assets` in a terminal:
+  MAP-106), and removes nothing. Another game's build doesn't stop it.
+- **SETTINGS-694** `freedBytes` is measured as Storage measures (`folderBytes`, each hard-linked file
+  once, links never followed): the game's folder before, minus after. Storage's kept answer
+  (SETTINGS-413) is forgotten by the delete, so the next `GET /api/storage` has its total lower by
+  exactly `freedBytes`, and the game is gone from "Built maps by game" (or left with only the small
+  record of SETTINGS-695).
+- **SETTINGS-695** After a delete the game doesn't go straight back to building as it is played: the
+  PC keeps the player's no, the way a cancelled build is kept (MAP-81): a cancelled run of the
+  installed asset code in the game's `.last-build.json`, so the build on launch (MAP-80) leaves it,
+  until the plugin's asset code changes. The maps are then "not built", and Build still builds them.
+  A game whose plugin isn't installed keeps nothing: the folder goes whole. The page agrees: a
+  game whose last run was cancelled reads "Maps aren't built", never "Maps are built as you play"
+  (SETTINGS-716). _(Not the per-game hold of the open #954: that hold means the game's files are
+  switched off, so the page would say the maps are paused and offer no Build. The cancelled record
+  stays this delete's own, and a game held by it still offers Delete and keeps its hold.)_
+- **SETTINGS-696** A game's page shows **Delete** in its Maps block, beside Build or Rebuild, when
+  any of its maps are on the PC: built, or left by a build that was stopped (`someBuilt`,
+  SETTINGS-716), or the PC can't tell (`unknown`, whose maps may be there), also when the game's
+  files are off and there is no Build. It is a red outline and a red word (`SettingsButton` `danger`),
+  only for a device that may change settings, and not while that game's build runs (Stop is there).
+- **SETTINGS-697** Delete opens a popup, the only confirmation (SETTINGS-160 to 162): "Delete the maps
+  for <game>?" Goes: its built maps and "freeing <size>", the size being the game's row in Storage;
+  Stays: the game's files and saves, and the notes and pins. Under it, either that Build makes the
+  maps again and they aren't built by themselves as the game is played until its plugin is updated
+  (SETTINGS-695), or, where
+  they can't be built again (the game's files are off, no game files were found, or the plugin isn't
+  installed), that and why in the page's own words. Its buttons are **Delete** (red) and **Cancel**,
+  which has the focus. When the PC can't say the size, the popup says "the space they take" and no number.
+- **SETTINGS-698** **Storage** offers the same Delete on each row whose game no installed plugin lists
+  ("Its plugin isn't installed or is hidden"), with the same popup (it says the maps can't be built
+  again because the plugin isn't installed), only for a device that may change settings. A row for a
+  game a plugin lists has none: its page is where Delete is. After a delete Storage reads the PC
+  again, and shows the lower total; a read that fails is said beside the old sizes, which are marked
+  as from before.
+- **SETTINGS-699** A delete the PC refused or couldn't do leaves the popup open with its reason in it
+  ("The PC didn't delete: …"), so the player never believes the space is free when it isn't; Cancel
+  closes it and the reason is gone when it is opened again. A delete that worked closes the popup and
+  the page reads the PC again. While the PC is answering ("Deleting…"), Cancel, Escape and a tap
+  outside do nothing, so the answer, a failure included, is never lost.
+- **SETTINGS-714** A build never starts in a game while its maps are being deleted. The PC marks the
+  game "deleting" in the same tick as it asks whether its build runs, before anything is read, and
+  clears it when the delete ends, however it ends. While it is marked, the cog's Build and the build
+  on launch (MAP-80) are refused ("the maps for that game are being deleted"), and a second delete of
+  it is refused (409, "already being deleted"). Another game's build or delete is not held.
+- **SETTINGS-715** A delete that stops half way never leaves maps under a record that says they are
+  built. The game's folder is renamed whole, in one step, to a name no game id can match
+  (`.deleting-<id>`; a locked rename is retried briefly as `config/replace-file.ts` does). If the
+  rename is refused nothing has changed, the answer is 500 "couldn't delete" and nothing is said gone.
+  Then the player's no (SETTINGS-695) is written in the fresh folder, and last the renamed folder is
+  removed. A removal that stops leaves the maps gone from the game's page, the no kept, and a leftover
+  that the game's next delete clears first; the screens are told, and Storage forgets its answer,
+  whenever anything went. _(Storage's total counts a leftover while it is there; it is not named as a game.)_
+- **SETTINGS-716** The PC says whether a stopped build left maps (`someBuilt` on `none`: a manifest is
+  there while no run was whole) and whether the last run was cancelled (`cancelled`). A page offers
+  Delete for the first (SETTINGS-696) and, for the second, says "Maps aren't built" in place of "Maps
+  are built as you play" (SETTINGS-695), so the page and the popup agree.

@@ -49,6 +49,11 @@ memory without checking its shape first. Walking a chain, count steps, not names
   above the thing. How far real benches sit from their marks also proves the rooms are placed right.
 - **Rooms that share an area's name share its `reachedWhen`,** or one unvisited room hides the name
   everywhere. A place behind a breakable wall waits for that wall, and so do its pins.
+- **Check the drawing against every room's own file, not pictures of a few:** no floor, door or thing cut, every
+  pin on the paper. It found a door the cropping had cut. A way out can stand far outside its room, so clamp
+  it to the room before measuring from it.
+- **On the Whole map, say where the player is.** One shared by all rooms can't draw the arrow (core #1006):
+  put the area's name on the player's own room, which the Map then rings.
 - **Round a live position.** A player standing still trembles in the sixth decimal, so every poll looked
   like a change.
 - **Open the app early.** 440 passing tests missed the absent `registry/games/<id>/manifest.json` (no map at

@@ -7,6 +7,7 @@ import {
     checkStaged,
     clearInstalled,
     endDemo,
+    notBuiltHere,
     recordInstalled,
     unbuiltPins,
     writeDemoStamp,
@@ -358,5 +359,50 @@ describe('REMOTE-22: a merge of main brings in pins main already has checked', (
         const m = merging(null);
         m.run('checkout', '-q', 'HEAD', '--', INDEX);
         expect(m.staged()).toMatch(/staged without the index its pins make/);
+    });
+});
+
+describe('a demo on a checkout that is not built (DEMO-73)', () => {
+    const built = () => {
+        const r = repo('1.0.0');
+        const files = [
+            'dist/gameslate-demo.mjs',
+            'packages/web/dist/index.html',
+            'dist/plugins/soh/manifest.json',
+        ].map(file => path.join(r.dir, file));
+        for (const file of files) {
+            fs.mkdirSync(path.dirname(file), { recursive: true });
+            fs.writeFileSync(file, '{}');
+        }
+        r.build('1.0.0');
+        return r;
+    };
+
+    it('DEMO-73: goes on when all is built, over a local build too', () => {
+        const r = built();
+        expect(notBuiltHere(r.dir)).toBeUndefined();
+        r.build('1.0.0', ['soh']);
+        expect(notBuiltHere(r.dir)).toBeUndefined();
+    });
+
+    it.each(['dist/gameslate-demo.mjs', 'packages/web/dist/index.html', 'dist/plugins/soh'])(
+        'DEMO-73: says %s is missing, and to run yarn build',
+        gone => {
+            const r = built();
+            fs.rmSync(path.join(r.dir, gone), { recursive: true });
+            const why = notBuiltHere(r.dir);
+            expect(why).toContain(gone);
+            expect(why).toMatch(/run yarn build$/);
+            /* the one plugin alone, for a demo on the PC */
+            expect(notBuiltHere(r.dir, 'soh') === undefined).toBe(gone !== 'dist/plugins/soh');
+        },
+    );
+
+    it('DEMO-73: says so of a pin taken since the last build', () => {
+        const r = built();
+        r.pin('1.1.0');
+        expect(notBuiltHere(r.dir)).toBe(
+            'not built here: dist/plugins/soh (1.1.0): run yarn build',
+        );
     });
 });

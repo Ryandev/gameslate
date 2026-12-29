@@ -143,18 +143,20 @@ describe('the ground in a pinch (MAP-564, 565, 566)', () => {
 });
 
 describe('a run that pinched no picture fails (MAP-570)', () => {
-    it('MAP-570: a full run in which no game reached a picture fails, for each engine', () => {
-        expect(mapPinchUnreached(undefined, new Set())).toEqual([
-            expect.stringContaining('chrome'),
-            expect.stringContaining('webkit'),
-        ]);
+    const EVERYWHERE = ['chrome', 'webkit'].flatMap(engine =>
+        SIZES.map(([size]) => `${engine}, ${size}`),
+    );
+    it('MAP-570: a full run in which no game reached a picture fails, for each engine and size', () => {
+        expect(mapPinchUnreached(undefined, new Set())).toHaveLength(EVERYWHERE.length);
+        expect(EVERYWHERE).toHaveLength(4);
     });
 
-    it('MAP-570: a run in which one game did, in an engine, passes that engine only', () => {
-        expect(mapPinchUnreached(undefined, new Set(['chrome']))).toEqual([
-            expect.stringContaining('webkit'),
-        ]);
-        expect(mapPinchUnreached(undefined, new Set(['chrome', 'webkit']))).toEqual([]);
+    it('MAP-570: one size missed in one engine fails, naming it, whatever the other sizes and engines reached', () => {
+        for (const missed of EVERYWHERE)
+            expect(
+                mapPinchUnreached(undefined, new Set(EVERYWHERE.filter(w => w !== missed))),
+            ).toEqual([expect.stringContaining(missed)]);
+        expect(mapPinchUnreached(undefined, new Set(EVERYWHERE))).toEqual([]);
     });
 
     it('MAP-570: a run over some games only is excused', () => {

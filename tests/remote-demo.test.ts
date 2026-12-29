@@ -753,6 +753,30 @@ describe('a remote demo over unreleased plugin builds', () => {
         ]);
     });
 
+    it('DEMO-73: an unbuilt checkout stops the demo before the extractor check waits, on the PC for its plugin alone', async () => {
+        const asked: (string | undefined)[] = [];
+        const did: string[] = [];
+        const at = (where: 'here' | 'pc') =>
+            runAt(
+                { where, localPlugins: [] },
+                {
+                    notBuilt: (_, only) => {
+                        asked.push(only);
+                        return 'not built here: run yarn build';
+                    },
+                    gate: () => Promise.resolve(void did.push('extractor check')),
+                    here: () => ({ passed: true }),
+                    remote: () => Promise.resolve({ passed: true }),
+                    log: line => void did.push(line),
+                },
+            );
+        const refused = { passed: false, reason: 'not built here: run yarn build' };
+        expect(await at('here')).toEqual(refused);
+        expect(await at('pc')).toEqual(refused);
+        expect(asked).toEqual([undefined, 'idtech1']);
+        expect(did).toEqual([]);
+    });
+
     it("REMOTE-35: says in one line when the extractor's check isn't run, and needs no build here for the PC", async () => {
         const { did, result } = await ranAt('pc', 'ps3', false);
         expect(result).toEqual({ passed: true });

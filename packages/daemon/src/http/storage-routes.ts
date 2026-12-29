@@ -69,6 +69,11 @@ async function readStorage(deps: StorageDeps): Promise<StorageResponse> {
 /* Kept across requests: the route table is built per request, so this lives here. */
 const kept = new Map<string, { at: number; answer: Promise<StorageResponse> }>();
 
+/** Forgets the kept answer, so the next ask walks again: a delete of maps changes what it says (SETTINGS-694). */
+export function forgetStorage(): void {
+    kept.clear();
+}
+
 function sharedStorage(deps: StorageDeps): Promise<StorageResponse> {
     const now = (deps.now ?? monotonicMs)();
     const key = `${deps.home}\0${deps.localAssetsDir ?? ''}`;

@@ -164,7 +164,7 @@ What bounds it, and what doesn't:
   device claim: knowing the PC's name and port is enough.
 - *What a primary can do* (the part most needing review; the table in PAIRING-16): add a device
   (a pairing code the primary's page shows to whoever it pleases), see and remove every device,
-  and Factory reset; and, as a paired device, install, update, roll back and remove plugins
+  and Factory reset; and, as a paired device, install, update and remove plugins
   (a plugin's code runs in the PC's GameSlate, as the player, and reads game memory), start map
   builds, change the update channel and install an update. Plugin installation is the reach into
   the PC's account: a stranger who becomes the primary can run their own plugin there. Nothing here is new for a paired
@@ -327,9 +327,9 @@ What bounds it, and what doesn't:
   everyday play on a shared screen, and the maintainer's list of what needs pairing names
   plugin installs and map builds. Everything that runs new code, fetches from the internet or
   reads new files needs a paired device:
-  - every POST under `/api/plugins/`, including preview, install, update, rollback, remove,
+  - every POST under `/api/plugins/`, including preview, install, update, remove,
     hide, auto-update, feature and check;
-  - `/api/jobs/start` and `/api/jobs/cancel` (map builds);
+  - `/api/jobs/start` and `/api/jobs/cancel` (map builds), and `/api/maps/delete` (deleting built maps);
   - every POST under `/api/updates/`;
   - the pairing routes, which only the PC may use, except spending a code.
 
@@ -1107,7 +1107,7 @@ PAIRING-21):
   this" (no WebSocket message does any of them today, and a future one that does is refused the
   same way):
   - every POST under `/api/plugins/`;
-  - `/api/jobs/start` and `/api/jobs/cancel`;
+  - `/api/jobs/start`, `/api/jobs/cancel` and `/api/maps/delete`;
   - every POST under `/api/updates/`;
   - the pairing routes except spending a code (the rest only the PC may use: PAIRING-27).
 
@@ -1124,7 +1124,7 @@ PAIRING-21):
   | `POST /api/pairing/pair` (over TLS only, PAIRING-12) | anyone |
   | WebSocket: `resync`, `spotlight`, `trail`, `pin:done`, `pin:resetGame`, `pin:custom:upsert`, `pin:custom:delete`, and an old app's `auth` (ignored, PAIRING-23) | anyone |
   | `POST /api/guides`, `POST /api/guides/remove` (a guide saved makes the PC ask its site and changes the page's frame policy, GUIDES-10) | paired |
-  | Every POST under `/api/plugins/` (preview, install, update, rollback, remove, auto-update, hide, check, feature, files), `/api/jobs/start`, `/api/jobs/cancel` | paired |
+  | Every POST under `/api/plugins/` (preview, install, update, remove, auto-update, hide, check, feature, files), `/api/jobs/start`, `/api/jobs/cancel`, `/api/maps/delete` (a game's built maps, SETTINGS-690) | paired |
   | Every POST under `/api/updates/` (switch, check, install, accept) | paired |
   | `POST /api/pairing/add`, `/cancel`, `/remove`, `/reset` | PC; primary (PAIRING-60) |
   | `POST /api/pairing/claim` (PAIRING-59) | anyone, once: refused when GameSlate has a primary |

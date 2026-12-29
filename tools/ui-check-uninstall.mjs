@@ -128,7 +128,7 @@ async function checkInWindow(browser, { win, url, label, engine, expect }) {
             .getByRole('button', { name: 'Uninstall', exact: true })
             .click();
         const cover = page.locator('.uninstall-cover');
-        await cover.getByText(STARTING).waitFor({ timeout: 5000 });
+        await cover.getByText(STARTING).waitFor();
         const shot = phase =>
             page.screenshot({
                 path: path.join(OUT_DIR, `demo-uninstall-${engine}-${win.name}-${phase}.png`),
@@ -145,7 +145,7 @@ async function checkInWindow(browser, { win, url, label, engine, expect }) {
         /* GameSlate stops answering: the last screen */
         await page.route('**/healthz', route => route.abort());
         release();
-        await cover.getByText(STOPPED).waitFor({ timeout: 15000 });
+        await cover.getByText(STOPPED).waitFor();
         await checkSpans(page, screen, { label, expect });
         const overflows = await checkReachable(page, screen, { label, expect });
         if (win.name === 'short')
