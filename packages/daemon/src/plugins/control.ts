@@ -51,7 +51,7 @@ import { consentPosts, consentRoutes } from '../attach/consent-posts.js';
  * worker. Jobs read only from folders the plugin's manifest names and that exist, checked again as
  * game folders when a job starts (SETTINGS-43): the phone picks from those, never browses the PC,
  * plus the files the game declares as downloads, fetched by the core when the job starts. Plugins
- * added by URL (install/) are listed here too, with their source, updates and rollback; their
+ * added by URL (install/) are listed here too, with their source and updates; their
  * routes are install/install-routes.ts.
  */
 
@@ -158,7 +158,7 @@ export class PluginControl {
     /** Whether an answer posted to its routes reaches `desk` (SETTINGS-107). */
     answersAt = (desk: ConsentDesk): boolean => this.opts.consent === desk;
 
-    /** The plugins loaded again (an install, update, rollback or removal). */
+    /** The plugins loaded again (an install, update or removal). */
     setLoaded(loaded: LoadedPlugins): void {
         this.loaded = loaded;
         this.folderChecks.invalidate();

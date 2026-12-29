@@ -9,6 +9,14 @@ Read before you write the decoder: phases, menus, stale values, saves and what t
 
 ## Pitfalls seen in real plugins: Reading the state right
 
+- **Count the calls out of the sandbox, and time a poll while maps are being built.** Doom walked its 500 to
+  1,000 map objects one small read at a time: 2,700 calls a poll. That took 31 ms on an idle machine and up
+  to 321 ms during a build, past the sandbox's 250 ms, and after a few such polls the page went dead for half
+  a minute. A sample longer than the game's own step is also found torn and taken again, up to three times.
+  Read a list's objects by 4 KB page with one `readMany`: the pages the last sample needed first (remember
+  their places, never what they held), then any new ones. An unreadable page drops the sample, and a walk
+  has a bound and ends on a loop. A test holds the number of calls for a made-up level at the size the game
+  allows (gameslate-idtech1 `src/pages.ts`, DOOM-41, 2026-12-29).
 - **"None yet" needs its own evidence.** A counter the save doesn't hold reads "unknown", so show
   a zero only on a flag that says the save has loaded. A counter whose label names an item the
   player doesn't hold is masked at the lower spoiler levels: name the ammo, not the gun. Before
