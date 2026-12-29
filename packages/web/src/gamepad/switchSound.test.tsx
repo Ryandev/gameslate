@@ -1,4 +1,4 @@
-import { act, useRef, useState } from 'react';
+import { act, useEffect, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsPage } from '../panels/SettingsPage.js';
@@ -95,14 +95,19 @@ const sounds = (): number[][] => {
 function Page(props: { answerMs: number }) {
     const page = useRef<HTMLDivElement>(null);
     const [on, setOn] = useState(false);
+    const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
     useSwitchSounds(page);
+    /* an answer still on its way when the test ends must not land on a torn-down page */
+    useEffect(() => () => timers.current.forEach(clearTimeout), []);
     return (
         <div ref={page}>
             <button
                 type="button"
                 role="switch"
                 aria-checked={on}
-                onClick={() => setTimeout(() => setOn(v => !v), props.answerMs)}
+                onClick={() =>
+                    timers.current.push(setTimeout(() => setOn(v => !v), props.answerMs))
+                }
             >
                 Allow
             </button>
