@@ -28,3 +28,4 @@ export function run(
     args: string[],
     deps: { home: string; procRoot: string; uid: number; say: (line: string) => void },
 ): number;
+export function setAsideDamagedRecord(file: string, say: (message: string) => void): void;

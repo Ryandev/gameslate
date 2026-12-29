@@ -4,12 +4,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32 } from 'node:zlib';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseBinaryVdf, readShortcuts } from '../deploy/gs-shortcuts.mjs';
 import {
     changeFile,
     checkOthersKept,
     scanShortcuts,
+    setAsideDamagedRecord,
     steamRuns,
     withEntry,
 } from '../deploy/gs-steam-entry.mjs';
@@ -414,6 +415,41 @@ describe("the entry's pictures", () => {
             expect(again.stdout).not.toContain('damaged');
         },
     );
+
+    it('STEAMENTRY-25: a newer damaged record replaces an older one beside it, and a rename that fails loses neither', () => {
+        fs.mkdirSync(path.dirname(record()), { recursive: true });
+        fs.writeFileSync(record(), 'newer damage');
+        fs.writeFileSync(`${record()}.damaged`, 'older damage');
+        const said: string[] = [];
+        const rename = vi.spyOn(fs, 'renameSync').mockImplementation(() => {
+            throw new Error('rename refused');
+        });
+        try {
+            expect(() => setAsideDamagedRecord(record(), m => said.push(m))).toThrow(
+                'rename refused',
+            );
+        } finally {
+            rename.mockRestore();
+        }
+        /* the older damage is still there, and so is the record that could not be moved */
+        expect(fs.readFileSync(`${record()}.damaged`, 'utf8')).toBe('older damage');
+        expect(fs.readFileSync(record(), 'utf8')).toBe('newer damage');
+        setAsideDamagedRecord(record(), m => said.push(m));
+        expect(fs.readFileSync(`${record()}.damaged`, 'utf8')).toBe('newer damage');
+        expect(fs.existsSync(record())).toBe(false);
+    });
+
+    it('STEAMENTRY-25: a record that cannot be moved aside never fails an add: the entry is written, the reason said, exit 0', () => {
+        makeSteam();
+        /* a folder where the record is: it reads as damaged, and it cannot be renamed over a full folder */
+        fs.mkdirSync(record(), { recursive: true });
+        fs.mkdirSync(`${record()}.damaged`, { recursive: true });
+        fs.writeFileSync(path.join(`${record()}.damaged`, 'keep'), 'x');
+        const added = add();
+        expect([added.status, added.stderr]).toEqual([0, '']);
+        expect(added.stdout).toContain("GameSlate's pictures were left as they are: ");
+        expect(readShortcuts(fs.readFileSync(file())).map(x => x.name)).toContain('GameSlate');
+    });
 
     it('STEAMENTRY-25: a damaged record is replaced by the next update, which writes a good one', () => {
         withOurs();
