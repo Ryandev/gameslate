@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { PairingView } from '@gameslate/sdk';
@@ -66,6 +68,26 @@ describe('the Devices list', () => {
         expect(buttons.map(b => b.textContent)).toEqual(['Remove', 'Make main']);
         expect(buttons.every(b => b.classList.contains('settings-btn'))).toBe(true);
         expect(buttons[0]?.classList.contains('settings-btn-danger')).toBe(true);
+    });
+
+    it('SETTINGS-743: the row’s text keeps a width of its own and the buttons wrap under it, at any width', () => {
+        const css = readFileSync(path.resolve(__dirname, 'settings-plugins.css'), 'utf8').replace(
+            /\/\*[\s\S]*?\*\//g,
+            '',
+        );
+        const rule = (selector: string) =>
+            [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+                .filter(([, sel]) => (sel ?? '').split(',').some(s => s.trim() === selector))
+                .map(m => m[2])
+                .join('\n');
+        expect(rule('.device-row')).toMatch(/flex-wrap:\s*wrap/);
+        expect(rule('.device-row .plugin-row-text')).toMatch(/flex:\s*1 1 200px/);
+        expect(rule('.device-row .plugin-row-text')).toMatch(/min-width:\s*min\(200px/);
+        expect(rule('.device-buttons')).toMatch(/flex-wrap:\s*wrap/);
+        /* the rule is the row's own: Plugins' rows, which share the text class, keep theirs */
+        expect(rule('.plugin-row-text')).toMatch(/flex:\s*1;/);
+        /* no screen-size rule stands in for the wrapping */
+        expect(css).not.toMatch(/@media[^{]*\{[^}]*\.device-/);
     });
 
     it('SETTINGS-741: two devices with one name are numbered in order; a unique name is left alone', () => {

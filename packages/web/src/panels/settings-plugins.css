@@ -23,6 +23,12 @@
 .device-row {
     flex-wrap: wrap;
 }
+/* the text keeps a width of its own (a basis of 200px, not 0): where that and the buttons don't fit
+ * the row's width, the buttons wrap under it, and the text is never squeezed beside them */
+.device-row .plugin-row-text {
+    flex: 1 1 200px;
+    min-width: min(200px, 100%);
+}
 .device-title {
     display: flex;
     flex-wrap: wrap;

@@ -2544,6 +2544,12 @@ what the pairing request carries; it is not built here and waits for a decision.
   a line below the name, never run on after it. Remove and Make main are Settings buttons on the
   row, 44 px or more to touch, and the row wraps them under the text where they don't fit
   (#983 item 4).
+- **SETTINGS-743** On a narrow screen a device row never squeezes its text: the name and the last
+  seen line keep a width of their own (200 px) and the buttons wrap under them as soon as both
+  don't fit the row, at any width, not at one screen size: a 390 px phone showed "Mac · Safari 2"
+  over two lines and the last seen line over four (#983 item 4, a real-browser finding). Proved
+  by: a web test that reads the stylesheet's rules for the row: the row wraps, the text's basis is
+  200 px with a minimum width, and the buttons wrap; the layout itself is checked in a browser.
 - **SETTINGS-741** Two devices the PC has given the same name are told apart by number, in the
   order of the devices' ids, which doesn't change, while the list stays drawn by last seen: a
   device keeps its number when the list reorders, and a question or the offer after Make main that
