@@ -13,6 +13,7 @@ export function recordInstalled(
     localVersions?: Record<string, string>,
 ): void;
 export function unbuiltPins(repoRoot: string): string[];
+export function notBuiltHere(repoRoot: string, only?: string): string | undefined;
 export function endDemo(o: {
     root: string;
     outDir: string;

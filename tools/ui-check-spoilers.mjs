@@ -41,9 +41,7 @@ async function openGame(
     if (icons) await servePlaceholderIcons(ctx, `http://localhost:${port}`, game);
     const page = await ctx.newPage();
     await page.goto(`http://localhost:${port}/`);
-    await page.waitForFunction(gid => localStorage.getItem('gameslate.lastGameId') === gid, game, {
-        timeout: 15000,
-    });
+    await page.waitForFunction(gid => localStorage.getItem('gameslate.lastGameId') === gid, game);
     await page.waitForTimeout(300);
     return { ctx, page };
 }

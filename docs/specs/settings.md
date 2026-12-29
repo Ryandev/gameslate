@@ -1201,8 +1201,8 @@ core: an older core carries older pins, and moving a PC to an older core is the 
   the ones shown. _(the maintainer, 2026-12-15, #36)_
 - **SETTINGS-93** An index install is recorded as `kind: 'index'` with the zip's URL and sha256
   and no manifest URL. It is never checked for updates, never installs by itself, has no
-  auto-update switch and keeps no version to roll back to. _(the maintainer, 2026-12-15, #36;
-  review finding 1)_
+  auto-update switch. No plugin keeps a version to go back to (PLUGINS-09). _(the maintainer,
+  2026-12-15, #36; review finding 1; last sentence 2026-12-25, #547)_
 - **SETTINGS-94** A plugin added by URL under a known plugin's id isn't shown as the known one:
   its preview says "uses the id of the known plugin <the index's name>; it is not that plugin",
   and installing it replaces the known plugin's record by the URL's. _(the maintainer,
@@ -1769,7 +1769,7 @@ still reachable (the table in the commit that built this).
   with their hosts, and its third-party notices.
 - **SETTINGS-316** The page keeps what the old card did that is the plugin's own, unchanged: the update
   and its review ("Allow and update" with what it wants), the core's newer pin, "Update automatically",
-  "Go back to <version>", and Hide for a built-in plugin. The switches (read the live game, build
+  and Hide for a built-in plugin ("Go back to <version>" went with the rollback: PLUGINS-09). The switches (read the live game, build
   maps), the games' folders, builds and notes are no longer on it: a permission is changed on the
   game's permissions page and a build on the game's page (SETTINGS-590 to 594). _(changed in #895)_
 - **SETTINGS-317** Remove plugin is the red-outline button, and opens a popup saying what goes (the
@@ -1809,8 +1809,8 @@ still reachable (the table in the commit that built this).
   "Scan a QR code" with no icon and no `title` (SETTINGS-320). It appears nowhere else: that
   field is its only caller, and it is on the Plugins list.
 - **SETTINGS-328** One change at a time on a plugin's page (the old card's rule): while an update,
-  the core's newer pin, Update automatically, Go back or Remove is being sent, those buttons and Remove
-  plugin are all off, so a double tap can't send two and a Remove can't overtake a Go back.
+  the core's newer pin, Update automatically or Remove is being sent, those buttons and Remove
+  plugin are all off, so a double tap can't send two and a Remove can't overtake an update.
 - **SETTINGS-360** The address a plugin was added by link from can carry a private token, so the
   PC sends it, and any text made from it (a failed update check's reason), only to the PC's own
   browser and to paired devices. To any other device `GET /api/plugins` says the plugin was added
@@ -1961,9 +1961,13 @@ Where the approved mock-up and an earlier line here differ, the mock-up wins (SE
 - **SETTINGS-487** The same for a system's games: Back from one of its games returns to that
   system's list scrolled as it was, with the game's row focused; Back from the system to Games
   returns to the list with the system's row focused.
-- **SETTINGS-488** "Now" says what is true under the headline: "Each area is built the first time
-  you reach it, with a short wait." only under "Maps are built as you play"; "Every map is being
+- **SETTINGS-488** "Now" says what is true under the headline: "Your PC builds them slowly while
+  you play, starting with where you are." (the PC starts one build of every map when the game is first
+  seen, the player's place first: MAP-80, MAP-86; #935) only under "Maps are built as you play"; "Every map is being
   built." while building; "Every map is already built." when built;
+  where the PC starts no build by itself (the player said Not now, FIRSTRUN-12, or the last run of
+  this asset code was cancelled or failed, MAP-81) the headline is "Maps are not built" and "Now"
+  says "Your PC won’t build them by itself." with the Build button;
   and under "Maps are paused" and "No game files were found" no "Now" line, nor a line for a button.
 - **SETTINGS-489** On a game's page the Maps button sits beside the headline, to its right, and is
   outlined like the rest (the approved mock-up; this replaces "solid red" in SETTINGS-378).
@@ -2464,6 +2468,14 @@ blocks are on the game's permissions page, the build is on the game's page under
   the same value the front page's Spoilers row shows.
 - **SETTINGS-662** A game that already has its own level keeps it when the starting level is changed with no game
   playing, and so do its reveals; only games not yet chosen for start at the new one.
+- **SETTINGS-700** The page an unpaired device is shown (PAIRING-72), with a main device existing, says in its steps
+  that a Home Screen icon deleted and added again is a new device that must be paired again with a code from the PC,
+  and that when the lost one was the main device, **Make main** beside the new device on the PC (PAIRING-79) moves it.
+  The line is "A Home Screen icon deleted and added again is a new device: pair it again with a code from the PC. If the
+  lost one was your main device, choose Make main beside the new one on the PC." The page never names Factory reset
+  there: the PC's own page adds a device with no main device in hand (PAIRING-10), and Make main replaces the lost
+  one (#928, the maintainer on an iPad, 2026-12-28; the lead's review of #970). Items 2 and 3 of #928 hold already: an
+  unpaired device is shown no Settings (PAIRING-72), and the Spoilers page is SETTINGS-660 to 662.
 - **SETTINGS-620** The offer of a folder the PC found for a game ("Use this folder", GAMEDIR-07) lists
   only the files that game's maps are built from, under the found folder: no other game's folders,
   and none of the plugin's other folders (the maintainer, 2026-12-27, #741). It is one line: the PC
@@ -2492,6 +2504,16 @@ blocks are on the game's permissions page, the build is on the game's page under
 - **SETTINGS-664** "Reading now" names the matched build by its version when the plugin gives one,
   and by its name only when it gives none; the program's own file name is already in the line
   (#920).
+- **SETTINGS-682** Back to the Games list through a game's Permissions page keeps what Back
+  from the game alone keeps (SETTINGS-486): what was typed in "Find a game", how far the page was
+  scrolled and the row that was opened, which takes the focus again. Opening Permissions unmounts
+  the Games page, so the place is held by Settings, which stays; it is let go once the player is
+  on a page that is neither Games nor Permissions, and when the Games list is reached straight
+  from a Permissions page (its crumb or a link) rather than by Back through the game's own page:
+  that is a new visit, with an empty search (#889). The Games page also re-renders on the
+  Permissions address before Settings swaps it out; that render is no return to the list, so it
+  neither applies nor spends the kept place.
+
 - **SETTINGS-679** What the PC kept of a game's folders is never older than 2 seconds in any part:
   a check made from the PC's folders late in their life expires when those folders do, not 2
   seconds after its own look, so the list may be up to 2 seconds behind the disk and never

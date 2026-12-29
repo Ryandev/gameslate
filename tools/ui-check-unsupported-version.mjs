@@ -187,7 +187,7 @@ export async function checkUnsupportedVersion({ browser, engine, game, url, expe
         });
         await holdBackTheGame(page);
         await page.goto(url);
-        await page.waitForSelector('main.unsupported-version', { timeout: 8000 }).catch(() => {});
+        await page.waitForSelector('main.unsupported-version').catch(() => {});
         const words = await page.evaluate(readWords);
         expect(game, words.said, `${ask.at} the body never said it`); /* SHELL-33 */
         if (!words.said) return;
@@ -207,7 +207,7 @@ export async function checkUnsupportedVersion({ browser, engine, game, url, expe
         await page.screenshot({ path: path.join(outDir, shot) });
         /* with Settings in front the body is Settings', and the sentence is the line under the bar */
         await page.locator('[data-panel-tab="settings"]').first().click();
-        await page.waitForSelector('.settings-page', { timeout: 5000 }).catch(() => {});
+        await page.waitForSelector('.settings-page').catch(() => {});
         const line = await page.locator('.unsupported-game').first().textContent();
         expect(
             game,

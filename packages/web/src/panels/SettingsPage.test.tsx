@@ -23,7 +23,6 @@ const plugins: PluginsApi = {
     install: vi.fn(() => Promise.resolve()),
     update: vi.fn(async () => {}),
     installKnown: vi.fn(async () => {}),
-    rollback: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
     setHidden: vi.fn(async () => {}),
     setAutoUpdate: vi.fn(async () => {}),
@@ -81,7 +80,6 @@ function pluginWith(id: string, name: string, update: object | null, extra: obje
             url: `https://example.test/${id}`,
             updates: true,
             autoUpdate: false,
-            previous: null,
             update,
             checkError: null,
             index: null,
@@ -772,7 +770,12 @@ describe('SettingsPage', () => {
         });
 
         it.each([
-            ['maps are built as you play', {}, 'Maps are built as you play', 'Each area is built'],
+            [
+                'maps are built as you play',
+                {},
+                'Maps are built as you play',
+                'Your PC builds them slowly',
+            ],
             [
                 'every map is built',
                 {
@@ -806,7 +809,7 @@ describe('SettingsPage', () => {
                     now !== null,
                 );
                 /* the line that is true of one headline stays under that one */
-                expect(r.text().includes('Each area is built the first time')).toBe(
+                expect(r.text().includes('builds them slowly while you play')).toBe(
                     headline === 'Maps are built as you play',
                 );
                 leave(r);
