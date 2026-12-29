@@ -7,7 +7,7 @@ import {
     type ReadPlace,
 } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
-import { FileGroups } from './FileGroups.js';
+import { FileGroups, NOT_FOUND_ALLOWED } from './FileGroups.js';
 import { placesOf } from './readGroups.js';
 
 /*
@@ -35,10 +35,6 @@ export function FileLines(props: { lines: readonly FileLine[] }) {
         </div>
     );
 }
-
-/** Said under a list with a folder that isn't on the PC (FIRSTRUN-93): the yes covers it too. */
-export const NOT_FOUND_ALLOWED =
-    'Folders not found on this PC are allowed too, if they appear later.';
 
 /** What a yes covers, before it is given: everything read, folder by folder (FILES-34). */
 export function FilesToAllow(props: {

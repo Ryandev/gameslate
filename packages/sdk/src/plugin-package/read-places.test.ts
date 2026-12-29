@@ -50,6 +50,21 @@ describe('mergedPlaces (FILES-37)', () => {
         expect(merged[0]?.here).toBe(both);
     });
 
+    it.each([
+        ['empty', 'empty', 'empty'],
+        ['empty', 'other', undefined],
+        ['empty', undefined, undefined],
+        [undefined, 'empty', undefined],
+    ] as const)('FILES-39: unused for %s and for %s is unused for %s', (a, b, both) => {
+        const copy = (unused?: 'empty' | 'other') => ({
+            ...at(true),
+            ...(unused ? { unused } : {}),
+        });
+        const [merged] = mergedPlaces([copy(a), copy(b)]);
+        expect(merged?.here).toBe(true);
+        expect(merged?.unused).toBe(both);
+    });
+
     it('keeps two folders with one name on screen apart: only the PC’s own name joins them', () => {
         const place = (folder: string) => ({ folder, shown: '…/roms', sub: null, files: ['x'] });
         expect(mergedPlaces([place('@a'), place('@b')])).toHaveLength(2);

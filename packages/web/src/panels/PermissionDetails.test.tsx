@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pluginsData, pluginView } from '../testing/plugins.js';
 import { render } from '../testing/render.js';
 import type { GamePermissions } from '../settings/permissions-state.js';
+import { NOT_FOUND_ALLOWED } from './FileGroups.js';
 import { PermissionsPage } from './PermissionsPage.js';
 
 /* What a game's permissions page says of its files, and of what is read now (SETTINGS-71, 850). */
@@ -155,9 +156,13 @@ describe('SETTINGS-850: Files, to build maps', () => {
                 },
             ],
         });
-    const open = (p: PluginView, folders: GamePermissions['switches']['folders'] = []) => {
+    const open = (
+        p: PluginView,
+        folders: GamePermissions['switches']['folders'] = [],
+        over: Partial<GamePermissions> = {},
+    ) => {
         const change = vi.fn();
-        const withFolders = { ...game, switches: { ...game.switches, folders } };
+        const withFolders = { ...game, switches: { ...game.switches, folders }, ...over };
         const r = render(
             <PermissionsPage
                 api={{
@@ -225,6 +230,33 @@ describe('SETTINGS-850: Files, to build maps', () => {
         );
         r.click(row);
         expect(change).toHaveBeenCalledTimes(1);
+    });
+
+    it('says folders not found are allowed too, as the question did, only while the files are allowed', () => {
+        const steam = (on: boolean) => ({
+            folder: '~/Steam/rerelease',
+            on,
+            usable: true,
+            sharedWith: [],
+        });
+        const shown = (
+            p: PluginView,
+            on: GamePermissions['switches']['folders'],
+            over: Partial<GamePermissions> = {},
+        ) => details(open(p, on, over).r)?.textContent?.includes(NOT_FOUND_ALLOWED);
+        const p = doom();
+        const gog = { ...steam(true), folder: '~/GOG/doom' };
+        expect(shown(p, [steam(true)])).toBe(true);
+        expect(shown(p, [])).toBe(true);
+        expect(shown(p, [steam(false), gog])).toBe(true);
+        /* every folder off: no maps are built, from a later folder either (SETTINGS-670) */
+        expect(shown(p, [steam(false)])).toBe(false);
+        expect(shown(p, [steam(true)], { filesAgain: true })).toBe(false);
+        expect(shown(p, [], { switches: { read: sw(false), live: sw(true), folders: [] } })).toBe(
+            false,
+        );
+        expect(shown({ ...p, files: { ...p.files, accepted: false } }, [steam(true)])).toBe(false);
+        expect(shown(doom({ places: [at('~/a', ['*.wad'], true)] }), [steam(true)])).toBe(false);
     });
 
     it('is not there, empty, for a game with nothing to read', () => {

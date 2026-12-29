@@ -175,6 +175,11 @@ lines of FILES-06 stay for the terminal, an install's preview and a game's page.
   path puts it in place of the `~`. Agreements, blocks, the log, problem reports, the AI's prompt and
   the demo's recording keep `~/…`: none of them carries the home folder's name. A folder outside
   the home folder is still named by its last part (WINDOWS-08).
+- **FILES-39** A folder that is on the PC and that no map is built from says so on its bullet, with no tick:
+  "Found on this PC, with none of these files in it" when the PC looked and it holds none of the files
+  the plugin reads there, else "Found on this PC, but not read" (the folder rule refuses it, or it can't
+  be opened). So a found folder with no switch never looks like one that is read. When one of the files is
+  put in it, it is offered, with its switch. (The lead's review of the built page, 2026-12-29.)
 
 ### Plugins already out there (`packages/sdk/src/plugin-package/manifest.ts`)
 

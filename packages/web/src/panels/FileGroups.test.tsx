@@ -56,6 +56,23 @@ describe('FileGroups', () => {
         );
     });
 
+    it('FILES-39: a found folder no map is built from says so, with no tick, after those that are', () => {
+        const at = (name: string, unused?: 'empty' | 'other'): ReadPlace => ({
+            folder: `~/${name}`,
+            sub: null,
+            files: ['*.iso'],
+            here: true,
+            ...(unused ? { unused } : {}),
+        });
+        const r = draw({ places: [at('a', 'empty'), at('b', 'other'), at('c')] });
+        expect(rows(r)).toEqual([
+            '/home/user/c Found on this PC',
+            '/home/user/aFound on this PC, with none of these files in it',
+            '/home/user/bFound on this PC, but not read',
+        ]);
+        expect(r.container.querySelectorAll('.file-group-here')).toHaveLength(1);
+    });
+
     it('draws a manifest’s text as text', () => {
         const r = draw({ places: [{ folder: '~/<b>x</b>', sub: null, files: ['<i>y</i>'] }] });
         expect(r.text()).toContain('<b>x</b>');

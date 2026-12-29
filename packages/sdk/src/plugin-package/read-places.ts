@@ -21,6 +21,9 @@ export const ReadPlaceSchema = z.object({
     /** whether the PC found this very folder (for `*`, the folder it looks inside); absent when it
      * has not looked, which is not "missing" (FILES-37) */
     here: z.boolean().optional(),
+    /** why no map is built from a folder that is here (FILES-39): it holds none of the files read
+     * there, or `other` (refused by the folder rule, or it can't be opened) */
+    unused: z.enum(['empty', 'other']).optional(),
 });
 export type ReadPlace = z.infer<typeof ReadPlaceSchema>;
 
@@ -37,8 +40,11 @@ export function mergedPlaces(places: readonly ReadPlace[]): ReadPlace[] {
             continue;
         }
         const here = had.here === true || place.here === true ? true : (had.here ?? place.here);
+        /* unused only when it is for every copy: a folder one game builds from is read */
+        const { unused, ...rest } = had;
         byKey.set(placeKey(place), {
-            ...had,
+            ...rest,
+            ...(unused !== undefined && unused === place.unused ? { unused } : {}),
             files: [...new Set([...had.files, ...place.files])],
             ...(here === undefined ? {} : { here }),
         });

@@ -134,6 +134,18 @@ describe('FILES-36: the same folders in several places are written out once', ()
             [...disc('~/A'), ...disc('~/B').map(p => ({ ...p, files: [...p.files, 'extra.bin'] }))],
         ],
         [
+            'the same files one folder deeper in one place',
+            [...disc('~/A'), ...disc('~/B').map(p => ({ ...p, sub: null }))],
+        ],
+        [
+            'the folders’ files swapped in one place',
+            [
+                ...disc('~/A'),
+                place('~/B/map', ['*.chrbnd'], { sub: '*' }),
+                place('~/B/chr', ['*.msb'], { sub: 'mapstudio' }),
+            ],
+        ],
+        [
             'a folder more in one place',
             [...disc('~/A'), ...disc('~/B'), place('~/B/menu', ['*.tpf'])],
         ],

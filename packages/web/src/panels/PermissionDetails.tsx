@@ -1,7 +1,7 @@
 import type { PluginView } from '@gameslate/sdk';
 import { savingKey, type PermissionsApi } from '../hooks/usePermissions.js';
 import type { GamePermissions } from '../settings/permissions-state.js';
-import { FileGroups, type FolderSwitch } from './FileGroups.js';
+import { FileGroups, NOT_FOUND_ALLOWED, type FolderSwitch } from './FileGroups.js';
 import { SwitchRow } from './PermissionSwitch.js';
 import { fullPath } from './readGroups.js';
 
@@ -28,6 +28,14 @@ function folderSwitches(game: GamePermissions, usable: boolean, api: Permissions
         };
     });
 }
+
+/* the yes given covers a folder that appears later, until the player takes it back: the game or every
+ * folder switched off, or files to be asked about again */
+const laterAllowed = (game: GamePermissions, plugin: PluginView | undefined): boolean => {
+    const { read, folders } = game.switches;
+    const mapsOff = folders.length > 0 && folders.every(f => !f.on);
+    return plugin?.files.accepted === true && !game.filesAgain && read.on && !mapsOff;
+};
 
 export function FilesSection(props: {
     game: GamePermissions;
@@ -60,6 +68,9 @@ export function FilesSection(props: {
                 </p>
             )}
             <FileGroups places={places} home={home} switches={switches} />
+            {places.some(p => p.here === false) && laterAllowed(game, plugin) && (
+                <p className="plugin-job-note">{NOT_FOUND_ALLOWED}</p>
+            )}
             {alone.length > 0 && (
                 <div className="settings-section">
                     {alone.map(s => (

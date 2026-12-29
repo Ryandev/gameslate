@@ -7,7 +7,8 @@ import { BUILD_LEAVES, BuildQuestion } from './BuildQuestion.js';
 import { MapsOwnButton } from './MapsOwnButton.js';
 import { MapQuestionNote } from './MapQuestionNote.js';
 import { AskAgain } from './AskAgain.js';
-import { MayChange, NOT_FOUND_ALLOWED } from './PluginFiles.js';
+import { NOT_FOUND_ALLOWED } from './FileGroups.js';
+import { MayChange } from './PluginFiles.js';
 import {
     ANSWER_ELSEWHERE,
     BUILD_MEANWHILE,

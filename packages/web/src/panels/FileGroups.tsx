@@ -40,6 +40,14 @@ function FolderPath({ path, home }: { path: string; home: string | undefined }) 
 /* the PC's look at the folder (FILES-37); nothing where it said nothing */
 function Mark({ row }: { row: ReadRow }) {
     if (row.here === undefined) return null;
+    if (row.unused !== undefined)
+        return (
+            <span className="file-group-gone">
+                {row.unused === 'empty'
+                    ? 'Found on this PC, with none of these files in it'
+                    : 'Found on this PC, but not read'}
+            </span>
+        );
     if (row.here)
         return (
             <span className="file-group-here">
@@ -57,7 +65,7 @@ function Row(props: { row: ReadRow; home: string | undefined; of: FolderSwitch |
     const { row, home, of } = props;
     const line = of?.saving ? 'Saving…' : of?.shared;
     return (
-        <li className={row.here === false ? 'is-missing' : undefined}>
+        <li className={row.here === false || row.unused !== undefined ? 'is-missing' : undefined}>
             <span className="file-group-text">
                 <span>
                     {row.each && 'Each folder inside '}
@@ -99,6 +107,10 @@ function Heading({ group, home }: { group: ReadGroup; home: string | undefined }
         </p>
     );
 }
+
+/** Said under a list with a folder that isn't on the PC (FIRSTRUN-93): the yes covers it too. */
+export const NOT_FOUND_ALLOWED =
+    'Folders not found on this PC are allowed too, if they appear later.';
 
 export function FileGroups(props: {
     places: readonly ReadPlace[];

@@ -2505,7 +2505,9 @@ blocks are on the game's permissions page, the build is on the game's page under
   that game, and no other game's files: the kinds of file, then every folder, the found ones first.
   A folder its maps can be built from carries its switch (SETTINGS-76) and "Also used by …"
   (SETTINGS-393) on its own bullet. Why a folder found on the PC isn't offered (SETTINGS-43), and why
-  the record of allowed files can't be read (FILES-07), are said there too. _(the maintainer, 2026-12-29)_
+  the record of allowed files can't be read (FILES-07), are said there too. While the game's files are
+  allowed, a page with a folder not found says under the list what the question said (FIRSTRUN-93):
+  "Folders not found on this PC are allowed too, if they appear later." _(the maintainer, 2026-12-29)_
 - **SETTINGS-851** A folder drawn on more than one bullet (read for several kinds of file, or with a
   subfolder of its own) is one permission: each of its bullets shows the same switch in the same
   state, pressing any of them turns all of them, and all wait while it is saved. _(the maintainer, 2026-12-29)_

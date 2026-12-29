@@ -43,7 +43,21 @@ export function lookAtFolders(game: Game, pc: PcGameFolders, owner: Owner): Fold
         const readable = readableInputs(s.folder, location, pc);
         return typeof readable !== 'string' && readable.inputs.length > 0 ? [s.folder] : [];
     });
-    return { choices, buildable, places: placesOfGame(game, pc, owner) };
+    const places = placesOfGame(game, pc, owner).map(place => {
+        if (place.here !== true || choices.sources.some(s => s.folder === place.folder))
+            return place;
+        return { ...place, unused: whyUnused(game, place.folder, pc) };
+    });
+    return { choices, buildable, places };
+}
+
+/* why a folder that is here is not among those offered (FILES-39) */
+function whyUnused(game: Game, folder: string, pc: PcGameFolders): 'empty' | 'other' {
+    const locations = game.inputs.filter(i => i.folders.includes(folder));
+    /* an agreed folder has no location: why it isn't offered is said beside it (GAMEDIR-10) */
+    if (locations.length === 0) return 'other';
+    const looks = locations.map(location => readableInputs(folder, location, pc));
+    return looks.every(l => typeof l !== 'string' && l.inputs.length === 0) ? 'empty' : 'other';
 }
 
 /** What the folder checks of one request ask: kept or looked at. */

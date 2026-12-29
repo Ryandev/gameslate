@@ -17,6 +17,8 @@ export interface ReadRow {
     folder: string | null;
     /** what the PC says; undefined when it says nothing (FILES-37) */
     here: boolean | undefined;
+    /** why no map is built from it, though it is here (FILES-39) */
+    unused?: ReadPlace['unused'];
 }
 
 export type ReadGroup =
@@ -66,6 +68,7 @@ const rowOf = (p: ReadPlace): ReadRow => ({
     each: p.sub === ANY_SUBFOLDER,
     folder: p.folder,
     here: p.here,
+    ...(p.unused === undefined ? {} : { unused: p.unused }),
 });
 
 /* the folder a manifest's folder is in, and its own name there; null for one with none */
@@ -126,8 +129,11 @@ function sameSets(places: readonly ReadPlace[], byItself: (p: ReadPlace) => bool
     });
 }
 
-/* found before unknown before not found, those of `top` before all */
-const hereRank = (row: ReadRow): number => (row.here === true ? 0 : row.here === undefined ? 1 : 2);
+/* found, then found but unused, then unknown, then not found; those of `top` before all */
+function hereRank(row: ReadRow): number {
+    if (row.here === true) return row.unused === undefined ? 0 : 1;
+    return row.here === undefined ? 2 : 3;
+}
 
 /** The groups a page draws. `byItself`: a folder that must have a bullet of its own, since a switch
  * is on it. `top`: which folders come first (the one the game was found in), else those `byItself`. */

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PluginManifestSchema } from '@gameslate/sdk';
 import { FileGrants } from '../plugins/file-grants.js';
 import { agreedLines } from './agreed-folders.js';
+import { lookAtFolders } from './folder-checks.js';
 import { gameFolderRoots } from './game-folders.js';
 
 /* Which of the folders a plugin reads are on this PC (FIRSTRUN-95, FILES-37): said by the PC over all
@@ -116,5 +117,76 @@ describe('FIRSTRUN-95: the PC says which folders are on it', () => {
         const { places } = agreedLines(grants.view(manifest), manifest, pc, { paired: true });
         expect(places?.length).toBeGreaterThan(0);
         expect(places?.filter(p => 'here' in p)).toEqual([]);
+    });
+});
+
+describe('FILES-39: a folder that is here and that no map is built from says why', () => {
+    const several = PluginManifestSchema.parse({
+        ...manifest,
+        games: [
+            {
+                id: 'g',
+                title: 'G',
+                inputs: [
+                    { label: 'g', folders: ['~/ROMs/a', '~/ROMs/b', '~/ROMs/c'], files: ['*.iso'] },
+                ],
+            },
+        ],
+    });
+    const look = (paired = true) => {
+        const pc = gameFolderRoots(home, () => {}, undefined, undefined);
+        const [g] = several.games;
+        if (!g) throw new Error('no game');
+        const { choices, places } = lookAtFolders(g, pc, { pluginId: 'demo', paired });
+        return {
+            offered: choices.sources.map(s => s.folder),
+            unused: Object.fromEntries(places.map(p => [p.folder, p.unused])),
+        };
+    };
+    const put = (folder: string, file: string) =>
+        fs.writeFileSync(path.join(home, 'ROMs', folder, file), 'x');
+
+    it('one that holds none of the files, beside one that does, is empty until a file is put in it', () => {
+        make('ROMs', 'a');
+        make('ROMs', 'b');
+        put('a', 'game.iso');
+        put('b', 'notes.txt');
+        expect(look()).toEqual({
+            offered: ['~/ROMs/a'],
+            unused: { '~/ROMs/a': undefined, '~/ROMs/b': 'empty', '~/ROMs/c': undefined },
+        });
+        put('b', 'other.iso');
+        expect(look()).toMatchObject({
+            offered: ['~/ROMs/a', '~/ROMs/b'],
+            unused: { '~/ROMs/b': undefined },
+        });
+    });
+
+    it('with no file anywhere every folder here is offered, so none is said to be unused', () => {
+        make('ROMs', 'a');
+        make('ROMs', 'b');
+        expect(look()).toMatchObject({
+            offered: ['~/ROMs/a', '~/ROMs/b'],
+            unused: { '~/ROMs/a': undefined, '~/ROMs/b': undefined },
+        });
+    });
+
+    it('one the folder rule refuses is not said to be empty', () => {
+        make('ROMs', 'a');
+        put('a', 'game.iso');
+        make('elsewhere');
+        fs.writeFileSync(path.join(home, 'elsewhere', 'x.iso'), 'x');
+        fs.symlinkSync(path.join(home, 'elsewhere'), path.join(home, 'ROMs', 'b'));
+        expect(look()).toMatchObject({
+            offered: ['~/ROMs/a'],
+            unused: { '~/ROMs/b': 'other' },
+        });
+    });
+
+    it('a screen that is not paired is told nothing of it', () => {
+        make('ROMs', 'a');
+        make('ROMs', 'b');
+        put('a', 'game.iso');
+        expect(Object.values(look(false).unused).filter(u => u !== undefined)).toEqual([]);
     });
 });
