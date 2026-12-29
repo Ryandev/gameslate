@@ -86,6 +86,7 @@ function FactoryReset(props: { onReset: () => Promise<unknown> }) {
         <div
             className="pairing-reset"
             role="alertdialog"
+            aria-modal="true"
             aria-label="Factory reset"
             aria-describedby="factory-reset-question"
             onKeyDown={e => {

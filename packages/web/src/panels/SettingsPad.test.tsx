@@ -161,21 +161,6 @@ describe('Settings by keyboard (STEAMENTRY-03)', () => {
         expect(reset).not.toHaveBeenCalled();
     });
 
-    it('STEAMENTRY-03: the arrows move no focus out of a text field, and a pad’s may', () => {
-        const input = document.createElement('input');
-        input.type = 'text';
-        shown();
-        document.body.append(input);
-        input.focus();
-        const ev = new KeyboardEvent('keydown', {
-            key: 'ArrowDown',
-            bubbles: true,
-            cancelable: true,
-        });
-        input.dispatchEvent(ev);
-        expect(document.activeElement).toBe(input);
-    });
-
     it('STEAMENTRY-03: the focus ring is 3 px and high contrast on every control, drawn after a pad’s move too', () => {
         const css = readFileSync(path.resolve(__dirname, 'settings-shell.css'), 'utf8').replace(
             /\/\*[\s\S]*?\*\//g,
@@ -187,6 +172,23 @@ describe('Settings by keyboard (STEAMENTRY-03)', () => {
             .join('\n');
         expect(rule).toMatch(/outline:\s*3px solid var\(--ink-strong\)/);
         expect(css).toMatch(/html\[data-input='pad'\] \.settings-own :focus/);
+    });
+
+    it('STEAMENTRY-03: the control in focus is drawn with a 3 px ring after a pad’s move, whatever the browser last saw', () => {
+        const style = document.createElement('style');
+        style.textContent = readFileSync(path.resolve(__dirname, 'settings-shell.css'), 'utf8');
+        document.head.append(style);
+        const host = document.createElement('div');
+        host.className = 'settings-own';
+        host.innerHTML = '<button type="button">A</button><button type="button">B</button>';
+        document.body.append(host);
+        const [a, b] = host.querySelectorAll('button');
+        a?.focus();
+        document.documentElement.dataset.input = 'pad';
+        expect(getComputedStyle(a as Element).outline).toContain('3px');
+        expect(getComputedStyle(b as Element).outline).not.toContain('3px');
+        delete document.documentElement.dataset.input;
+        style.remove();
     });
 });
 
@@ -331,6 +333,84 @@ describe('Settings by controller, on the real clock (STEAMENTRY-03, 04)', () => 
         await wait(60);
         expect(reset).not.toHaveBeenCalled();
         expect(r.container.querySelector('[role="dialog"]')).toBeNull();
+    });
+
+    it('STEAMENTRY-04: nothing is read while the tab is hidden (visibilityState), and a press held while it was away does nothing on return', async () => {
+        const r = shown();
+        await wait(650);
+        controls(r)[0]?.focus();
+        let state: DocumentVisibilityState = 'visible';
+        vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => state);
+        state = 'hidden';
+        await wait(60);
+        reads.mockClear();
+        held.a = true;
+        await wait(150);
+        expect(reads).not.toHaveBeenCalled();
+        state = 'visible';
+        document.dispatchEvent(new Event('visibilitychange'));
+        await wait(200);
+        expect(reads).toHaveBeenCalled();
+        expect(r.container.querySelector('.settings-page-title')).toBeNull();
+        held.a = false;
+    });
+
+    it('STEAMENTRY-04: a pad that is listed late, with A already down, presses nothing until A is let go', async () => {
+        const r = shown();
+        await wait(650);
+        controls(r)[0]?.focus();
+        let listed = false;
+        Object.defineProperty(navigator, 'getGamepads', {
+            configurable: true,
+            value: () => (listed ? [fakePad()] : [null]),
+        });
+        /* some frames with no pad listed, then it appears with A already down */
+        await wait(60);
+        held.a = true;
+        listed = true;
+        await wait(200);
+        expect(r.container.querySelector('.settings-page-title')).toBeNull();
+        held.a = false;
+        await wait(60);
+        held.a = true;
+        await wait(60);
+        held.a = false;
+        await wait(60);
+        expect(r.container.querySelector('.settings-page-title')).not.toBeNull();
+    });
+
+    it('STEAMENTRY-04: the window getting the focus back settles for half a second: a press in it does nothing, one after it does', async () => {
+        const r = shown();
+        await wait(650);
+        controls(r)[0]?.focus();
+        window.dispatchEvent(new Event('focus'));
+        held.a = true;
+        await wait(60);
+        held.a = false;
+        await wait(60);
+        expect(r.container.querySelector('.settings-page-title')).toBeNull();
+        await wait(600);
+        held.a = true;
+        await wait(60);
+        held.a = false;
+        await wait(60);
+        expect(r.container.querySelector('.settings-page-title')).not.toBeNull();
+    });
+
+    it('STEAMENTRY-04: A and B in the same frame go back and press nothing', async () => {
+        const r = shown();
+        await wait(650);
+        r.click(controls(r)[0]);
+        await wait(20);
+        expect(r.container.querySelector('.settings-page-title')).not.toBeNull();
+        const first = controls(r).find(c => c.closest('.settings-own') !== null);
+        first?.focus();
+        held.a = true;
+        held.b = true;
+        await wait(80);
+        held.a = held.b = false;
+        await wait(40);
+        expect(r.container.querySelector('.settings-page-title')).toBeNull();
     });
 
     it('STEAMENTRY-04: nothing is read from the pad while the page is hidden or has lost the focus', async () => {

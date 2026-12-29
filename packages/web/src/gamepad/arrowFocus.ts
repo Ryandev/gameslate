@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from 'react';
+import { openModal } from './dialogs.js';
 
 /*
  * The arrow keys move the focus between a page's controls (STEAMENTRY-03): the controller's moves
@@ -19,23 +20,43 @@ const ARROWS = new Map<string, Dir>([
 /** The key presses a controller made (a keyboard's are not in it): only these may leave a text field. */
 export const padKeys = new WeakSet<Event>();
 
+/** A control the player types in: text, a number, a search, a note. */
+export function isTextEntry(el: Element | null): boolean {
+    if (el instanceof HTMLTextAreaElement) return true;
+    if (!(el instanceof HTMLElement)) return false;
+    if (el.isContentEditable) return true;
+    return (
+        el instanceof HTMLInputElement &&
+        !['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'image', 'range'].includes(
+            el.type,
+        )
+    );
+}
+
 /* a control that uses the arrow keys itself: text, a slider, a list, a choice among radios */
 function usesArrows(el: Element | null): boolean {
     if (!(el instanceof HTMLElement)) return false;
-    if (el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return true;
-    if (el.isContentEditable) return true;
-    if (el instanceof HTMLInputElement)
-        return !['checkbox', 'button', 'submit', 'reset', 'file', 'image'].includes(el.type);
+    if (el instanceof HTMLSelectElement || isTextEntry(el)) return true;
+    if (el instanceof HTMLInputElement) return el.type === 'radio' || el.type === 'range';
     return ['slider', 'listbox', 'menu', 'radio', 'tab'].includes(el.getAttribute('role') ?? '');
 }
 
-const visible = (el: HTMLElement): boolean => el.getAttribute('aria-hidden') !== 'true';
+/* a control the player can't see can't take the focus: hidden, inert, in a closed details, under
+ * aria-hidden, or (where there is layout) with no box */
+const shut = (el: HTMLElement): boolean => {
+    if (el.closest('[hidden], [inert], [aria-hidden="true"]') !== null) return true;
+    const closed = el.closest('details:not([open])');
+    return closed !== null && !(el.tagName === 'SUMMARY' && el.parentElement === closed);
+};
 
 /** The controls the focus may move between: the open question's, else the page's. */
 export function controlsOf(page: Element | null): HTMLElement[] {
-    const modal = '[role="dialog"][aria-modal="true"]';
-    const scope = page?.querySelector(modal) ?? document.querySelector(modal) ?? page;
-    return [...(scope?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter(visible);
+    const scope = openModal(page) ?? page;
+    const all = [...(scope?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter(
+        el => !shut(el),
+    );
+    const laidOut = all.some(el => el.getClientRects().length > 0);
+    return laidOut ? all.filter(el => el.getClientRects().length > 0) : all;
 }
 
 const centreOf = (el: HTMLElement) => {
@@ -91,8 +112,9 @@ export function useArrowFocus(page: RefObject<HTMLElement | null>): void {
             if (usesArrows(from) && !padKeys.has(ev)) return;
             const to = nextControl(controlsOf(page.current), from, dir);
             if (to === null || to === from) return;
-            ev.preventDefault();
             to.focus();
+            /* only a move that happened is the key's: a control that took no focus leaves the key to the browser */
+            if (document.activeElement === to) ev.preventDefault();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);

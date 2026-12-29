@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { padKeys } from './arrowFocus.js';
+import { DIALOGS } from './dialogs.js';
 import { newPadState, readPads, step, unsettle, type PadAction, type PadDir } from './padRules.js';
 
 /*
@@ -51,7 +52,7 @@ export function usePad(): void {
             if (document.visibilityState !== 'visible' || !document.hasFocus()) return;
             const now = performance.now();
             /* a question that opens settles again: the press that opened it never answers it */
-            const open = document.querySelector('[role="dialog"]');
+            const open = document.querySelector(DIALOGS);
             if (open !== question) {
                 question = open;
                 if (open !== null) settleAgain();

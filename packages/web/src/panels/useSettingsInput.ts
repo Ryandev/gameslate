@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { SettingsPlace } from '../settings/settings-route.js';
-import { useArrowFocus } from '../gamepad/arrowFocus.js';
+import { isTextEntry, useArrowFocus } from '../gamepad/arrowFocus.js';
+import { openDialog, pressAway } from '../gamepad/dialogs.js';
 import { usePad } from '../gamepad/usePad.js';
 
 /*
@@ -35,13 +36,25 @@ export function useSettingsInput(
     latest.current = back;
     useEffect(() => {
         const onKey = (ev: KeyboardEvent) => {
-            if (ev.key !== 'Escape' || ev.defaultPrevented) return;
-            /* a question or sheet that is open answers its own Escape */
-            if (
-                page.current?.querySelector('[role="dialog"]') ??
-                document.querySelector('[role="dialog"]')
-            )
+            if (ev.key !== 'Escape' || ev.defaultPrevented || ev.isComposing) return;
+            const dialog = openDialog(page.current);
+            if (dialog !== null) {
+                /* a question or sheet that is open answers its own Escape; one that does not leaves
+                 * Settings where it is, and its own way out (Cancel, Close) is pressed once the
+                 * others have had the key: the shell must never leave Settings under a question */
+                ev.preventDefault();
+                setTimeout(() => {
+                    if (dialog.isConnected) pressAway(dialog);
+                }, 0);
                 return;
+            }
+            const at = document.activeElement;
+            if (isTextEntry(at) && at instanceof HTMLElement) {
+                /* the first Escape leaves the field (what was typed stays), the second goes back */
+                ev.preventDefault();
+                at.blur();
+                return;
+            }
             if (latest.current === null) return;
             ev.preventDefault();
             latest.current();

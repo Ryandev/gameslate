@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { IconClose, IconCopy } from '../icons.js';
 import { SECURITY_NOTICE, authorityText, type AuthorityCheck } from '@gameslate/sdk';
 import { encodeQrMatrix } from '../qr.js';
+import { keepFocusIn, useRestoreFocus } from './useModalFocus.js';
 
 /** Copies the share link (`shareLink`: this app, with no token or setup in it); says "Copied"
  * for a moment. */
@@ -99,6 +100,8 @@ export function ShareSheet(props: {
     onClose: () => void;
 }) {
     const { url, onClose } = props;
+    const box = useRef<HTMLElement>(null);
+    useRestoreFocus(box);
     useEffect(() => {
         const onKey = (ev: KeyboardEvent) => {
             if (ev.key !== 'Escape') return;
@@ -113,11 +116,13 @@ export function ShareSheet(props: {
     return (
         <div className="settings-backdrop" onClick={onClose}>
             <section
+                ref={box}
                 className="settings-modal share-sheet"
                 role="dialog"
                 aria-modal="true"
                 aria-label="Share with another device"
                 onClick={e => e.stopPropagation()}
+                onKeyDown={ev => keepFocusIn(box, ev)}
             >
                 <div className="modal-header">
                     <h2>Scan to open GameSlate</h2>

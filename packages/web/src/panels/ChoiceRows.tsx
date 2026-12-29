@@ -1,4 +1,5 @@
 import { useId, type KeyboardEvent } from 'react';
+import { padKeys } from '../gamepad/arrowFocus.js';
 import { guard } from '@gameslate/sdk';
 
 /*
@@ -38,6 +39,9 @@ export function ChoiceRows<T extends string>(props: {
     const { options } = props;
     /* the arrow keys move the choice, wrapping at the ends, as native radio buttons do */
     const onKeyDown = (e: KeyboardEvent<HTMLFieldSetElement>) => {
+        /* a controller's arrows leave the group (they move the focus; A chooses): they never
+         * change the choice (STEAMENTRY-03) */
+        if (padKeys.has(e.nativeEvent)) return;
         const step = ARROW_STEP[e.key];
         /* Alt or Cmd with an arrow is the browser's Back and assistive tech's: never ours */
         if (step === undefined || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
