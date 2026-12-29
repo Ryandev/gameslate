@@ -1,6 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
 import { HostSwitchToast } from '../banners/HostSwitchToast.js';
-import { pairingLinkHash } from '../connection/pairing-link.js';
 import { useHostSwitch } from '../hooks/useHostSwitch.js';
 import { postPageProblem, reportPageProblems } from '../connection/page-problems.js';
 import { pageOriginNow } from '../connection/secure-page.js';
@@ -25,15 +24,10 @@ function PageProblemReports() {
 }
 
 /** The offer to open at the .local name, made before a code is typed (PAIRING-100): a device is
- * paired at the name that keeps working when the PC's address changes. A code in the link goes
- * along in the new address's fragment alone, and nothing else does: no settings, and no cookie,
- * which belongs to this address. */
-function OfferAtName(props: { heldCode: string | null; onStay: () => void }) {
-    const { heldCode, onStay } = props;
-    const offer = useHostSwitch(undefined, {
-        hash: () => (heldCode === null ? '' : pairingLinkHash(heldCode)),
-        onStay,
-    });
+ * paired at the name that keeps working when the PC's address changes. The move carries nothing:
+ * no code, no settings, and no cookie, which belongs to this address (PAIRING-101). */
+function OfferAtName() {
+    const offer = useHostSwitch();
     return (
         <HostSwitchToast
             inline
@@ -52,7 +46,7 @@ function OfferAtName(props: { heldCode: string | null; onStay: () => void }) {
  * mounted, so it holds nothing of what it saw while it was paired.
  */
 export function PairingGate(props: { children: (door: PairingDoor) => ReactNode }) {
-    const { gate, refused, sending, spend, leave, heldCode, releaseHeld } = usePairingGate();
+    const { gate, refused, sending, spend, leave, linkHadCode } = usePairingGate();
     switch (gate.kind) {
         case 'checking':
             return (
@@ -74,8 +68,8 @@ export function PairingGate(props: { children: (door: PairingDoor) => ReactNode 
                     hasMain={gate.hasMain}
                     secure={origin.startsWith('https:')}
                     offer={
-                        origin.startsWith('https:') ? (
-                            <OfferAtName heldCode={heldCode} onStay={releaseHeld} />
+                        origin.startsWith('https:') && !linkHadCode && !sending ? (
+                            <OfferAtName />
                         ) : null
                     }
                     port={portOfOrigin(origin)}

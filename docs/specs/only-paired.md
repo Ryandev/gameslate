@@ -143,7 +143,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   and, through the real `App`, in `App.test.tsx`; the app is not mounted for an unpaired device, so
   it has no socket.)
 - **PAIRING-100** The unpaired page, opened at the PC's IP address over https, offers to open
-  GameSlate at the PC's `.local` name **before a code is typed**, so the device is paired at the
+  GameSlate at the PC's `.local` name **before a code is typed** (and only when the page's link holds none, PAIRING-101), so the device is paired at the
   name that keeps working when the PC's address changes: "Open GameSlate at <name>? It keeps working
   if the IP address changes." with Check and ×, at the top of the page above the code field, in the
   theme's colours, Check and × at least 44 px. It keeps the offer's rules: made once per address
@@ -155,17 +155,17 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   2026-12-28) Proved by: a web test that renders the page at an IP address with a PC that gives its
   names and finds the offer above the field, one that finds none at a `.local` name, none once
   answered, none on plain http, none on the reset page, the unreachable line, and the ×.
-- **PAIRING-101** A code in the link (a scanned QR code) goes along with the move to the `.local`
-  name, **only in the new address's fragment** (`#pair=<code>`, which a browser never sends, so it
-  is in no request, no Referer and no server log): never a path or query, and with no settings,
-  cookie or key. While the offer is open the code is held in the page, not spent, so it is not
-  spent at an address the device is about to leave; when the offer ends with the device staying
-  (dismissed, the name unreachable, no names given) the held code is spent here as before
-  (PAIRING-42). The pairing itself is not carried to the other address: that would be a new way to
-  hand out a key. (the lead's decision, #978, 2026-12-28) Proved by: a web test of the address the
-  move is opened at (the name, the same path, a fragment holding the code and nothing else, no
-  query), of no request carrying the code while the offer is open, and of the code spent at the IP
-  address when the offer is dismissed.
+- **PAIRING-101** A link's code (a scanned QR code) is spent where the link was opened, at once
+  (PAIRING-42), and the offer of PAIRING-100 is made only when there is no code in the link. **No
+  code is ever put into another address:** the move to the `.local` name carries nothing after the
+  path and query, so no code, no settings, and no cookie or key, which belong to the address they
+  were given on (carrying one would be a new way to hand out a key). The move stops, with no
+  navigation, when the page it was made on has gone (a reset) or a code is being sent while it
+  looks, and the PC is given a few seconds to say its names, after which there is no offer. (the
+  lead's decision, #978, 2026-12-28) Proved by: web tests that a link's code is spent at once and no
+  offer is made, that the address the move opens holds the name, the path and the query and nothing
+  else, that a code sent while it looks ends the move, and that a PC slower than the limit gives
+  no offer.
 - **PAIRING-73** The PC's own browser is unchanged **at the PC's own
   address**: a request from this computer, to `localhost` or `127.0.0.1`, is `pc` (PAIRING-10) and
   reaches everything as today, with no cookie and no pairing, including with no main device. It is

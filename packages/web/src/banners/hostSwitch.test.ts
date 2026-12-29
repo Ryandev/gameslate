@@ -61,11 +61,30 @@ describe('fetchHostNames', () => {
     it("returns the daemon's names", async () => {
         const f = vi.fn<typeof fetch>().mockResolvedValue(json({ names: ['n64mini.local'] }));
         await expect(fetchHostNames(f)).resolves.toEqual(['n64mini.local']);
-        expect(f).toHaveBeenCalledWith('/api/hostnames');
+        expect(f).toHaveBeenCalledWith('/api/hostnames', expect.anything());
     });
     it('throws on an error status (fail loud: the daemon serves this route)', async () => {
         const f = vi.fn<typeof fetch>().mockResolvedValue(json({}, 404));
         await expect(fetchHostNames(f)).rejects.toThrow('404');
+    });
+    it('gives up on a PC that answers later than the limit, even one that ignores the abort', async () => {
+        vi.useFakeTimers();
+        try {
+            const late = new Promise<Response>(resolve =>
+                setTimeout(() => resolve(json({ names: ['n64mini.local'] })), 9000),
+            );
+            const f = vi.fn<typeof fetch>().mockReturnValue(late);
+            const result = fetchHostNames(f, 5000);
+            const seen = result.then(
+                () => 'answered',
+                (e: Error) => e.message,
+            );
+            await vi.advanceTimersByTimeAsync(5000);
+            expect(await seen).toContain('no answer in 5000 ms');
+            await vi.advanceTimersByTimeAsync(5000);
+        } finally {
+            vi.useRealTimers();
+        }
     });
     it('throws on a body that is not a list of names', async () => {
         const f = vi.fn<typeof fetch>().mockResolvedValue(json({ names: [] }));

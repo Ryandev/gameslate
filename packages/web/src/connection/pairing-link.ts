@@ -44,13 +44,6 @@ export function takePairingCode(
     return code;
 }
 
-/** `#pair=…` for a link's code, the one place a code is put into an address: a fragment, which the
- * browser never sends to a server, and never a query or path, which it does (and which logs and the
- * Referer keep) (PAIRING-12, PAIRING-101). */
-export function pairingLinkHash(code: string): string {
-    return `#${new URLSearchParams({ [PAIR_PARAM]: code }).toString()}`;
-}
-
 /** The eight digits typed into the unpaired page's field, "1234 5678" or "12345678" (PAIRING-72,
  * 75); null for anything else, which is never sent. */
 export function typedCodeDigits(typed: string): string | null {

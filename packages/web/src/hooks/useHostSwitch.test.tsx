@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEYS } from '../settings/appConfig.js';
 import { HostSwitchToast } from '../banners/HostSwitchToast.js';
 import type { HostSwitchState } from './useHostSwitch.js';
-import { ASKED_KEY, importCarried } from '../banners/hostSwitch.js';
+import { ASKED_KEY } from '../banners/hostSwitch.js';
 import { render } from '../testing/render.js';
 import { renderHook } from '../testing/renderHook.js';
 import { useHostSwitch, type HostSwitchEnv } from './useHostSwitch.js';
@@ -64,24 +64,22 @@ describe('useHostSwitch', () => {
         expect(fetchFn).not.toHaveBeenCalled();
     });
 
-    it('Check on a reachable name switches there, carrying the settings', async () => {
+    it('PAIRING-101: Check on a reachable name switches there, with nothing in the address after the path', async () => {
         const { hook, store, navigate } = setup({ reachable: true });
         await settle();
         await act(() => hook.result.current.check());
         expect(hook.result.current.state).toEqual({ kind: 'found', name: 'n64mini.local' });
         expect(store.get(ASKED_KEY)).toBe('1');
-        const url = navigate.mock.calls[0]?.[0] ?? '';
-        expect(url.startsWith('http://n64mini.local:4310/#carry=')).toBe(true);
-        const arrived = new Map<string, string>();
-        importCarried(
-            new URL(url).hash,
-            {
-                getItem: k => arrived.get(k) ?? null,
-                setItem: (k, v) => void arrived.set(k, v),
-            },
-            'n64mini.local',
-        );
-        expect(arrived.get(STORAGE_KEYS.activePanel)).toBe('map');
+        expect(navigate.mock.calls).toEqual([['http://n64mini.local:4310/']]);
+    });
+
+    it('PAIRING-101: Check stops when the offer has gone while it looked: no move follows', async () => {
+        const { hook, navigate } = setup({ reachable: true });
+        await settle();
+        const checking = hook.result.current.check();
+        hook.unmount();
+        await checking;
+        expect(navigate).not.toHaveBeenCalled();
     });
 
     it('SHELL-11: Check on an unreachable name stays, says so, and does not ask again', async () => {

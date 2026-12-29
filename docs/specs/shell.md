@@ -37,12 +37,12 @@
 - **SHELL-22** The offer never shows on top of a pop-up (the first-visit spoiler question, adding a
   guide). It was made inside the app and waited for them to close; it is no longer made there, for
   a move after pairing loses the pairing (the lead's decision, #978, 2026-12-28), and the unpaired
-  page it is made on has none.
+  page it is made on has none. _(found live on a Pixel,
+  2026-12-19: it showed over the spoiler question)_
 - **SHELL-70** A device that is paired at the address it is on is never offered the move to the
   `.local` name: the app asks for the PC's names and for the name, and draws the offer, for no
   paired device, at an IP address or any other. Proved by: a web test of the app opened at an IP
-  address by a paired device, which finds no offer and no request for `/api/hostnames`. _(found live on a Pixel,
-  2026-12-19: it showed over the spoiler question)_
+  address by a paired device, which finds no offer and no request for `/api/hostnames`.
 - **SHELL-15** A page's options button is drawn the same height as the tool buttons beside it
   (the Map's Note and Nudge), its touch area still 44 px. _(the maintainer, 2026-12-10)_
 - **SHELL-14** Nothing is pinned under the bar: a page's content, its options and Chat's hint style

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
     ASKED_KEY,
-    carryHash,
     openReplacing,
     fetchHostNames,
     findReachableName,
@@ -35,28 +34,19 @@ const browserEnv: HostSwitchEnv = {
     navigate: url => openReplacing(url),
 };
 
-/** What differs where the offer is made (the unpaired page, PAIRING-100). */
-export interface HostSwitchOptions {
-    /** the fragment the new address is opened with, given the name it moves to; the paired app's
-     * is the device's saved settings, the unpaired page's is a link's pairing code alone */
-    hash?: (name: string) => string;
-    /** called once when the offer ends with the device staying here: dismissed, the name not
-     * reachable, or the names not got; what was held back for the move is let go then */
-    onStay?: () => void;
-}
-
-/** The once-per-origin offer to move from an IP address to this machine's .local name. */
-export function useHostSwitch(env: HostSwitchEnv = browserEnv, options: HostSwitchOptions = {}) {
+/** The once-per-origin offer to move from an IP address to this machine's .local name. It moves
+ * with nothing in the address: no settings, and no code (PAIRING-101). It stops when the page that
+ * holds it is gone (a reset, or a code sent while it looks): no move follows. */
+export function useHostSwitch(env: HostSwitchEnv = browserEnv) {
     const [state, setState] = useState<HostSwitchState>({ kind: 'hidden' });
     const { location, storage } = env;
-    const settings = useRef(options);
-    settings.current = options;
-    const stayed = useRef(false);
-    const stay = () => {
-        if (stayed.current) return;
-        stayed.current = true;
-        settings.current.onStay?.();
-    };
+    const mounted = useRef(true);
+    useEffect(() => {
+        mounted.current = true;
+        return () => {
+            mounted.current = false;
+        };
+    }, []);
 
     useEffect(() => {
         if (!shouldOfferHostname(env.location.hostname, env.storage)) return;
@@ -66,9 +56,8 @@ export function useHostSwitch(env: HostSwitchEnv = browserEnv, options: HostSwit
                 if (live) setState({ kind: 'offer', names });
             },
             () => {
-                /* Recovered: no names (a PC that can't say), so there is no offer and the page goes on
-                 * at this address; what was held for the move is let go. */
-                if (live) stay();
+                /* Recovered: no names (a PC that can't say, or slowly): no offer, and the page goes on
+                 * at this address. */
             },
         );
         return () => {
@@ -84,20 +73,18 @@ export function useHostSwitch(env: HostSwitchEnv = browserEnv, options: HostSwit
         storage.setItem(ASKED_KEY, '1');
         setState({ kind: 'checking', names: state.names });
         const name = await findReachableName(state.names, origin, env.fetch);
+        if (!mounted.current) return;
         if (name === null) {
             setState({ kind: 'unreachable', names: state.names });
-            stay();
             return;
         }
         setState({ kind: 'found', name });
-        const hash = options.hash ? options.hash(name) : carryHash(storage);
-        env.navigate(`${origin(name)}${location.pathname}${location.search}${hash}`);
+        env.navigate(`${origin(name)}${location.pathname}${location.search}`);
     };
 
     const dismiss = () => {
         storage.setItem(ASKED_KEY, '1');
         setState({ kind: 'hidden' });
-        stay();
     };
 
     return { state, check, dismiss };

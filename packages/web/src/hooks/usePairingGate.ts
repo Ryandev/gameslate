@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PairingViewSchema, type PairingView } from '@gameslate/sdk';
-import { dropCarry, shouldOfferHostname } from '../banners/hostSwitch.js';
+import { dropCarry } from '../banners/hostSwitch.js';
 import { fetchWithin, spendPairingCode, takePairingCode } from '../connection/pairing-link.js';
 import { reloadDocument } from '../connection/reload-document.js';
 import { forgetPlayer } from '../settings/forget-player.js';
@@ -34,10 +34,8 @@ export interface PairingGateApi {
     spend: (code: string) => Promise<void>;
     /** the app found out it is unpaired (its socket closed): swap it for the page, dropping its state */
     leave: (hasMain: boolean) => void;
-    /** a link's code is held while the offer to move to the .local name is open (PAIRING-100) */
-    heldCode: string | null;
-    /** the offer ended with the device staying: the held code is spent here */
-    releaseHeld: () => void;
+    /** the page was opened with a code in its link: spent at once, so no offer is made (PAIRING-101) */
+    linkHadCode: boolean;
 }
 
 /** Who the PC says this page is; null when nothing answered in time or the answer isn't a pairing
@@ -56,36 +54,6 @@ async function readView(): Promise<PairingView | null> {
 
 const sawNoMainDevice = (view: PairingView | null): boolean =>
     view !== null && (view.asker === 'unpaired' || view.asker === 'paired') && !view.hasMain;
-
-/** A link's code is spent now, or held while the offer to move to the .local name is open: that
- * offer is made before a link's code is spent, where this address is one it is made at
- * (PAIRING-100), and the move takes the code along (PAIRING-101). */
-function useHeldCode(spend: (code: string) => Promise<void>) {
-    const [heldCode, setHeldCode] = useState<string | null>(null);
-    const held = useRef<string | null>(null);
-    const offering = useRef(
-        window.location.protocol === 'https:' &&
-            shouldOfferHostname(window.location.hostname, localStorage),
-    );
-    const takeLink = useCallback(
-        (code: string) => {
-            if (!offering.current) return spend(code);
-            held.current = code;
-            setHeldCode(code);
-            return Promise.resolve();
-        },
-        [spend],
-    );
-    const releaseHeld = useCallback(() => {
-        offering.current = false;
-        const code = held.current;
-        held.current = null;
-        setHeldCode(null);
-        /* nothing to await: `spend` reports its own failure under the field */
-        if (code !== null) void spend(code);
-    }, [spend]);
-    return { heldCode, takeLink, releaseHeld };
-}
 
 export function usePairingGate(): PairingGateApi {
     const [gate, setGate] = useState<PairingGate>({ kind: 'checking' });
@@ -106,7 +74,7 @@ export function usePairingGate(): PairingGateApi {
             setSending(false);
         }
     }, []);
-    const { heldCode, takeLink, releaseHeld } = useHeldCode(spend);
+    const [linkHadCode, setLinkHadCode] = useState(false);
     const started = useRef(false);
     useEffect(() => {
         /* once: React's development mode runs an effect twice */
@@ -121,12 +89,14 @@ export function usePairingGate(): PairingGateApi {
                 setGate({ kind: 'open', mayClaim: sawNoMainDevice(view) });
                 return;
             }
-            setGate({ kind: 'unpaired', hasMain: true });
-            /* taken now, not before: a link opened while the door was asking is spent too */
+            /* taken now, not before: a link opened while the door was asking is spent too, here, at
+             * once: with a code in the link the offer to move is not made (PAIRING-101) */
             const code = takePairingCode(window.location, history);
-            if (code !== null) await takeLink(code);
+            setLinkHadCode(code !== null);
+            setGate({ kind: 'unpaired', hasMain: true });
+            if (code !== null) await spend(code);
         })();
-    }, [takeLink]);
+    }, [spend]);
     const unpaired = gate.kind === 'unpaired';
     useEffect(() => {
         if (!unpaired) return undefined;
@@ -149,14 +119,14 @@ export function usePairingGate(): PairingGateApi {
         const onHash = () => {
             const code = takePairingCode(window.location, history);
             /* `spend` reports its own failure under the field */
-            if (code !== null) void takeLink(code);
+            if (code !== null) void spend(code);
         };
         window.addEventListener('hashchange', onHash);
         return () => {
             window.clearInterval(timer);
             window.removeEventListener('hashchange', onHash);
         };
-    }, [unpaired, takeLink]);
+    }, [unpaired, spend]);
     const leave = useCallback((hasMain: boolean) => setGate({ kind: 'unpaired', hasMain }), []);
-    return { gate, refused, sending, spend, leave, heldCode, releaseHeld };
+    return { gate, refused, sending, spend, leave, linkHadCode };
 }

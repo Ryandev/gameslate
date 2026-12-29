@@ -30,7 +30,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const settle = () => act(async () => {});
 
 /** A PC that is unpaired to this device, gives its names, and answers (or not) at its name. */
-function stubPc(opts: { nameReachable: boolean; names?: string[]; pairs?: boolean }) {
+function stubPc(opts: { nameReachable: boolean; names?: string[]; pingHeld?: Promise<void> }) {
     const calls: string[] = [];
     vi.stubGlobal(
         'fetch',
@@ -38,6 +38,8 @@ function stubPc(opts: { nameReachable: boolean; names?: string[]; pairs?: boolea
             calls.push(`${init?.method ?? 'GET'} ${url}`);
             if (url === '/api/hostnames')
                 return Promise.resolve(json({ names: opts.names ?? ['n64mini.local'] }));
+            if (url.endsWith('/api/ping') && opts.pingHeld)
+                return opts.pingHeld.then(() => json({ ok: true }));
             if (url.endsWith('/api/ping'))
                 return opts.nameReachable
                     ? Promise.resolve(json({ ok: true }))
@@ -164,52 +166,56 @@ describe('PAIRING-100: the offer on the unpaired page', () => {
     });
 });
 
-describe('PAIRING-101: a link’s code goes along with the move', () => {
-    it('PAIRING-101: the new address holds the code in its fragment alone, and the code is sent nowhere while the offer is open', async () => {
-        openedAt('https://192.168.1.20:4310/?x=1#pair=12345678');
-        const calls = stubPc({ nameReachable: true });
-        const r = door();
-        await settle();
-        expect(offerOf(r.container)).not.toBeNull();
-        click(r.container, '.host-switch-check');
-        await settle();
-        expect(opened.urls).toHaveLength(1);
-        const url = new URL(opened.urls[0] ?? '');
-        expect(url.hash).toBe('#pair=12345678');
-        expect(url.search).toBe('?x=1');
-        expect(url.pathname).toBe('/');
-        expect(opened.urls[0]?.replace(url.hash, '')).not.toContain('12345678');
-        expect(calls.filter(c => c.startsWith('POST'))).toEqual([]);
-        expect(calls.join(' ')).not.toContain('12345678');
-    });
-
-    it('PAIRING-101: a dismissed offer spends the held code here, as before', async () => {
+describe('PAIRING-101: a link’s code is spent where it is opened', () => {
+    it('PAIRING-101: with a code in the link the code is spent at once, here, and no offer is made', async () => {
         openedAt('https://192.168.1.20:4310/#pair=12345678');
         const calls = stubPc({ nameReachable: true });
         const r = door();
-        await settle();
-        expect(calls.filter(c => c.startsWith('POST'))).toEqual([]);
-        click(r.container, '.host-switch-close');
         await settle();
         expect(calls.filter(c => c.startsWith('POST'))).toEqual(['POST /api/pairing/pair']);
+        expect(calls).not.toContain('GET /api/hostnames');
+        expect(offerOf(r.container)).toBeNull();
+        expect(opened.urls).toEqual([]);
     });
 
-    it('PAIRING-101: a name that cannot be reached spends the held code here', async () => {
-        openedAt('https://192.168.1.20:4310/#pair=12345678');
-        const calls = stubPc({ nameReachable: false });
+    it('PAIRING-101: the move Check makes carries no code and nothing after the path', async () => {
+        openedAt('https://192.168.1.20:4310/?x=1');
+        const calls = stubPc({ nameReachable: true });
         const r = door();
         await settle();
         click(r.container, '.host-switch-check');
         await settle();
-        expect(calls.filter(c => c.startsWith('POST'))).toEqual(['POST /api/pairing/pair']);
+        expect(opened.urls).toEqual(['https://n64mini.local:4310/?x=1']);
+        expect(calls.filter(c => c.startsWith('POST'))).toEqual([]);
     });
 
-    it('PAIRING-101: with no offer to make (an address already answered) the code is spent at once', async () => {
-        openedAt('https://192.168.1.20:4310/#pair=12345678');
-        localStorage.setItem(ASKED_KEY, '1');
-        const calls = stubPc({ nameReachable: true });
-        door();
+    it('PAIRING-101: a code typed and sent while the offer looks takes the offer away, and no move follows', async () => {
+        openedAt('https://192.168.1.20:4310/');
+        let release: () => void = () => {};
+        const held = new Promise<void>(resolve => (release = resolve));
+        stubPc({ nameReachable: true, pingHeld: held });
+        const r = door();
         await settle();
-        expect(calls.filter(c => c.startsWith('POST'))).toEqual(['POST /api/pairing/pair']);
+        click(r.container, '.host-switch-check');
+        await settle();
+        const input = r.container.querySelector('input');
+        guardNotNull(input, 'no field');
+        act(() => {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+                input,
+                '12345678',
+            );
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        act(() => {
+            r.container
+                .querySelector('form')
+                ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        });
+        await settle();
+        expect(offerOf(r.container)).toBeNull();
+        release();
+        await settle();
+        expect(opened.urls).toEqual([]);
     });
 });
