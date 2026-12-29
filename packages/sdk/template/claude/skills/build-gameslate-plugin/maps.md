@@ -353,8 +353,7 @@ Anything with a place to move through, a track or a board still gets one.
 - **Filler in a placement table makes false pins:** find how the game pads it (one entry four times
   over in Final Fantasy Tactics), and test that the extractor puts the pins on the maps it builds.
 - **A pin's text must still be true once the thing is found** (Final Fantasy Tactics, 2026-12-24).
-- **A map file can hold several rooms.** Take which one a scene is from the doors that lead to it:
-  Legend of Mana drew 191 scenes with another room's plan (2026-12-24).
+- **A map file can hold several rooms, and a door can leave the map number as it was.** Follow the doors, and test the place list against every map they set or carry over: Legend of Mana drew 191 scenes with another room's plan, Silent Hill lost Harry in two buildings (2026-12-29).
 - **A list of rooms left holds only rooms the player can enter.** Fill the open tiles from behind each
   shut way, and compare the map with a finished save: what is still grey or pinned there is a square
   nobody enters, or a rule of yours that is wrong. Check boss arenas and a second character's road
@@ -439,3 +438,5 @@ Anything with a place to move through, a track or a board still gets one.
   rule keyed by name too left 20 spots with two pins that disagreed (`XG-31`).
 - **A place's late half needs a condition of its own.** A pin held back by its `area` shows once the place's early half
   was visited: give it the `revealWhen` of the side quest that names it, from one constant (`XG-32`, 2026-12-29).
+- **A mark the game draws by subtracting its colour is drawn from the paper under it,** pixel by pixel: pasted flat, a
+  red pen mark comes out the wrong red and hides the print (Silent Hill, 2026-12-29).

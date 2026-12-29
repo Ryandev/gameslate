@@ -1,0 +1,14 @@
+{
+  "from": {
+    "tools/steam-art/icon.svg": "8f949a04ce4b6d3157865f183a4b9338ccbdb23ee4ff13d4eb1b3c4abd92ef87",
+    "tools/steam-art/word.png": "7c789679177895d51a5c950c4cbd04fd1a8ee2670c453bc084b60558c9450b45",
+    "tools/steam-art/logo.png": "eebddaaf7590373e17a7e12ec47ffebd853fe11dfed870652c804cda0f4ad73a"
+  },
+  "made": {
+    "packages/web/public/steam/icon.png": "b3a06df38e4ddec7663dc36df74ad11e84044b0728306ff7a29d4421d74c959e",
+    "packages/web/public/steam/poster.png": "835056cdc05f97a46656305a0db73f68c4b621daef0a90c2ece69482db8caf5c",
+    "packages/web/public/steam/banner.png": "d9059fbce721345f51afaa2826ee3daad0ae233064ff23b021838b8ec09cc9cb",
+    "packages/web/public/steam/background.png": "5bc1d92c3892fa749c2657566283485a70ba9a4dd91bdbf4097287249100e36d",
+    "packages/web/public/steam/logo.png": "eebddaaf7590373e17a7e12ec47ffebd853fe11dfed870652c804cda0f4ad73a"
+  }
+}

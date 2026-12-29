@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { crc32 } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseBinaryVdf, readShortcuts } from '../deploy/gs-shortcuts.mjs';
 import {
@@ -31,11 +32,11 @@ const i32 = (value: number) => {
 };
 /* another game, with fields no version of ours writes: every kind of value, a nested map, bytes
  * that are no valid text, and values that only look like the end of a map */
-const game = (name: string, exe = `"/games/${name}"`) =>
+const game = (name: string, exe = `"/games/${name}"`, appid = 0x80000808) =>
     Buffer.concat([
         Buffer.from([2]),
         z('AppId'),
-        i32(0x80000808),
+        i32(appid),
         Buffer.from([1]),
         z('appname'),
         z(name),
@@ -73,6 +74,7 @@ const config = (user = '1234') => path.join(home(), '.local/share/Steam/userdata
 const file = (user?: string) => path.join(config(user), 'shortcuts.vdf');
 const backup = () => `${file()}.gameslate-backup`;
 const proc = () => path.join(root, 'proc');
+const art = () => path.join(home(), '.local/share/gameslate/web/steam');
 
 const makeSteam = (bytes: Buffer | null = TWO, user?: string) => {
     fs.mkdirSync(config(user), { recursive: true });
@@ -113,6 +115,9 @@ beforeEach(() => {
     fs.mkdirSync(path.join(proc(), '5'), { recursive: true });
     fs.writeFileSync(path.join(proc(), '5/comm'), 'bash\n');
     fs.writeFileSync(path.join(proc(), 'uptime'), '1\n');
+    fs.mkdirSync(art(), { recursive: true });
+    for (const kind of ['icon', 'banner', 'poster', 'background', 'logo'])
+        fs.writeFileSync(path.join(art(), `${kind}.png`), `our ${kind}`);
 });
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -136,6 +141,7 @@ describe("adding it to Steam's list", () => {
         expect(fs.readFileSync(backup()).equals(TWO)).toBe(true);
         expect(fs.statSync(file()).mode & 0o777).toBe(0o640);
         expect(fs.readdirSync(config()).sort()).toEqual([
+            'grid',
             'shortcuts.vdf',
             'shortcuts.vdf.gameslate-backup',
         ]);
@@ -227,6 +233,211 @@ describe('taking it out', () => {
     });
 });
 
+describe("the entry's pictures", () => {
+    const grid = (user?: string) => path.join(config(user), 'grid');
+    const inGrid = (name: string, user?: string) => path.join(grid(user), name);
+    const record = () => path.join(home(), '.local/share/gameslate/steam-pictures.json');
+    /* each file there and what it holds; a link shows as one */
+    const pictures = (user?: string) =>
+        Object.fromEntries(
+            fs
+                .readdirSync(grid(user))
+                .map(name => [
+                    name,
+                    fs.lstatSync(inGrid(name, user)).isSymbolicLink()
+                        ? 'a link'
+                        : fs.readFileSync(inGrid(name, user), 'utf8'),
+                ]),
+        );
+    /* what Steam looks for by an entry's number, written out here from ChimeraOS's shortcuts.py */
+    const four = (id: number, of = 'our') => ({
+        [`${(BigInt(id) << 32n) | 0x02000000n}.png`]: `${of} banner`,
+        [`${id}.png`]: `${of} banner`,
+        [`${id}p.png`]: `${of} poster`,
+        [`${id}_hero.png`]: `${of} background`,
+        [`${id}_logo.png`]: `${of} logo`,
+    });
+    /* our entry's number as the list has it, by a parser of its own */
+    const listed = (user?: string) => {
+        const entries = Object.values(parseBinaryVdf(fs.readFileSync(file(user))).shortcuts ?? {});
+        return Number(Reflect.get(Object(entries.at(-1)), 'appid')) >>> 0;
+    };
+    const ID = 0x80000999;
+    const withOurs = (user?: string) =>
+        makeSteam(listOf(game('One'), game('Renamed by hand', `"${SCRIPT}"`, ID)), user);
+    const newArt = () => {
+        for (const kind of fs.readdirSync(art()))
+            fs.writeFileSync(path.join(art(), kind), `new ${path.parse(kind).name}`);
+    };
+
+    it("STEAMENTRY-23: added with its icon, and copies of the others under the number in each account's list", () => {
+        makeSteam();
+        makeSteam(TWO, '99');
+        expect(add().stderr).toBe('');
+        expect(
+            Object.values(parseBinaryVdf(fs.readFileSync(file())).shortcuts ?? {}).at(-1),
+        ).toMatchObject({ icon: path.join(art(), 'icon.png') });
+        expect(pictures()).toEqual(four(listed()));
+        expect(pictures('99')).toEqual(four(listed('99')));
+    });
+
+    it('STEAMENTRY-23: an entry renamed since gets them under the number the list has, Steam open or not', () => {
+        withOurs();
+        startProgram('steam');
+        expect(add().stdout).toContain('in Steam already');
+        expect(pictures()).toEqual(four(ID));
+    });
+
+    it("STEAMENTRY-23: on ChimeraOS they are copied under the number its shortcuts.py will give, and the list isn't touched", () => {
+        makeSteam();
+        startProgram('steam');
+        /* shortcuts.py: crc32(cmd + name) | 0x80000000 */
+        const id = (crc32(`"${SCRIPT}"GameSlate`) | 0x80000000) >>> 0;
+        const added = run('shortcut add', { os: 'chimeraos' });
+        expect([added.status, added.stderr]).toEqual([0, '']);
+        expect(pictures()).toEqual(four(id));
+        expect(run('shortcut remove', { os: 'chimeraos' }).stderr).toBe('');
+        expect(fs.readdirSync(grid())).toEqual([]);
+        expect(fs.readFileSync(file()).equals(TWO)).toBe(true);
+    });
+
+    it('STEAMENTRY-23: a picture the player chose stays, whatever its kind; where they moved the logo is no picture', () => {
+        withOurs();
+        fs.mkdirSync(grid());
+        fs.writeFileSync(inGrid(`${ID}p.JPG`), 'mine');
+        fs.symlinkSync('/games/art/one.png', inGrid(`${ID}_hero.png`));
+        fs.writeFileSync(inGrid(`${ID}.json`), 'where the logo is');
+        fs.writeFileSync(inGrid('123.png'), 'another game');
+        add();
+        const theirs = {
+            [`${ID}p.JPG`]: 'mine',
+            [`${ID}_hero.png`]: 'a link',
+            [`${ID}.json`]: 'where the logo is',
+            '123.png': 'another game',
+        };
+        const { [`${ID}p.png`]: _, ...ours } = four(ID);
+        expect(pictures()).toEqual({ ...ours, ...theirs });
+        remove();
+        expect(pictures()).toEqual(theirs);
+    });
+
+    it('STEAMENTRY-23: one the player put over ours is theirs from then on, and ours beside another of theirs goes', () => {
+        withOurs();
+        add();
+        fs.writeFileSync(inGrid(`${ID}p.png`), 'mine');
+        fs.writeFileSync(inGrid(`${ID}_logo.jpg`), 'mine too');
+        newArt();
+        add();
+        const { [`${ID}_logo.png`]: _, ...ours } = four(ID, 'new');
+        const theirs = { [`${ID}p.png`]: 'mine', [`${ID}_logo.jpg`]: 'mine too' };
+        expect(pictures()).toEqual({ ...ours, ...theirs });
+        remove();
+        expect(pictures()).toEqual(theirs);
+        expect(JSON.parse(fs.readFileSync(record(), 'utf8'))).toEqual({});
+    });
+
+    it.each(['debian', 'chimeraos'])(
+        "STEAMENTRY-23: on %s the links an earlier build left are replaced, the app's own pictures unharmed",
+        name => {
+            withOurs();
+            fs.mkdirSync(grid());
+            const id = name === 'debian' ? ID : (crc32(`"${SCRIPT}"GameSlate`) | 0x80000000) >>> 0;
+            fs.symlinkSync(path.join(art(), 'poster.png'), inGrid(`${id}p.png`));
+            fs.symlinkSync(path.join(art(), 'poster.png'), inGrid('7p.png'));
+            run('shortcut add', { os: name });
+            expect(pictures()).toEqual(four(id));
+            fs.writeFileSync(inGrid(`${id}p.png`), 'Steam wrote here');
+            expect(fs.readFileSync(path.join(art(), 'poster.png'), 'utf8')).toBe('our poster');
+        },
+    );
+
+    it.each(['debian', 'chimeraos'])(
+        "STEAMENTRY-23: on %s an update brings the new version's pictures, asking nothing",
+        name => {
+            withOurs();
+            fs.writeFileSync(path.join(root, 'tty'), 'n\n');
+            run('shortcut add', { os: name });
+            const before = fs.readdirSync(grid());
+            newArt();
+            const updated = run('offer', { os: name });
+            expect([updated.status, updated.stdout, updated.stderr]).toEqual([0, '', '']);
+            expect(fs.readdirSync(grid())).toEqual(before);
+            expect(new Set(Object.values(pictures()))).toEqual(
+                new Set(['new banner', 'new poster', 'new background', 'new logo']),
+            );
+        },
+    );
+
+    it('STEAMENTRY-23: an update that is refused or not answered puts no picture in: there is no entry', () => {
+        makeSteam();
+        fs.writeFileSync(path.join(root, 'tty'), 'n\n');
+        expect(run('offer').stdout).toContain('Not added');
+        expect(run('offer', { os: 'chimeraos' }).stdout).toContain('Not added');
+        expect(fs.existsSync(grid())).toBe(false);
+        expect(fs.existsSync(record())).toBe(false);
+    });
+
+    it.each(['debian', 'chimeraos'])(
+        "STEAMENTRY-23: on %s a folder that can't be used is said, and neither the add, the other account nor the uninstall stops",
+        name => {
+            makeSteam();
+            makeSteam(TWO, '99');
+            fs.writeFileSync(grid(), 'not a folder');
+            const added = run('shortcut add', { os: name });
+            expect([added.status, added.stderr]).toEqual([0, '']);
+            expect(added.stdout).toContain(
+                "GameSlate's pictures were left as they are for the Steam account 1234: ",
+            );
+            expect(Object.keys(pictures('99'))).toHaveLength(5);
+            const removed = run('shortcut remove', { os: name });
+            expect([removed.status, removed.stderr]).toEqual([0, '']);
+            expect(removed.stdout).toContain('the Steam account 1234: ');
+            expect(pictures('99')).toEqual({});
+        },
+    );
+
+    it.each(['not json', '[1]', '{"/grid":{"1p.png":"x"}}'])(
+        'STEAMENTRY-23: a damaged record (%s) leaves every picture as it is, and is named',
+        text => {
+            withOurs();
+            add();
+            fs.writeFileSync(record(), text);
+            const removed = remove();
+            expect([removed.status, removed.stderr]).toEqual([0, '']);
+            expect(removed.stdout).toContain(`${record()}, the record of them, is damaged`);
+            expect(pictures()).toEqual(four(ID));
+            expect(fs.readFileSync(record(), 'utf8')).toBe(text);
+        },
+    );
+
+    it('STEAMENTRY-23: on ChimeraOS an uninstall with no program left to do it with still ends well', () => {
+        run('shortcut add', { os: 'chimeraos' });
+        const node = path.join(home(), '.local/share/gameslate/node/bin/node');
+        fs.rmSync(node);
+        fs.writeFileSync(node, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+        const removed = run('shortcut remove', { os: 'chimeraos' });
+        expect(removed.status).toBe(0);
+        expect(removed.stdout).toContain("GameSlate's pictures in Steam were left as they are.");
+        expect(removed.stdout).toContain('goes from Steam');
+    });
+
+    it('STEAMENTRY-23: a run cut short leaves no picture of ours taken for the player’s', () => {
+        withOurs();
+        add();
+        newArt();
+        /* the third picture can't be written: two are new, three old */
+        fs.mkdirSync(`${inGrid(`${ID}p.png`)}.gameslate-new`);
+        expect(add().stdout).toContain('left as they are');
+        expect(
+            new Set(Object.values(four(ID))).has(fs.readFileSync(inGrid(`${ID}_logo.png`), 'utf8')),
+        ).toBe(true);
+        expect(fs.readFileSync(inGrid(`${ID}.png`), 'utf8')).toBe('new banner');
+        fs.rmdirSync(`${inGrid(`${ID}p.png`)}.gameslate-new`);
+        remove();
+        expect(pictures()).toEqual({});
+    });
+});
+
 describe('when the list is left alone', () => {
     it.each(['steam', 'steam.sh', 'steamwebhelper'])(
         'STEAMENTRY-07: with %s running nothing is added or removed, and it says to close Steam',
@@ -309,7 +520,8 @@ describe('when the list is left alone', () => {
         expect(fs.readdirSync(config())).toEqual(['shortcuts.vdf']);
     });
 
-    const change = (buf: Buffer) => withEntry(buf, { command: '/c', name: 'n', home: '/h' });
+    const change = (buf: Buffer) =>
+        withEntry(buf, { command: '/c', name: 'n', home: '/h', art: '/a' });
 
     it('STEAMENTRY-07: Steam starting while it works stops it before the list is replaced', () => {
         makeSteam();
