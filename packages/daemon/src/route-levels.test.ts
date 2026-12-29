@@ -156,7 +156,6 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/plugins/install': 'paired',
             'POST /api/plugins/install-known': 'paired',
             'POST /api/plugins/update': 'paired',
-            'POST /api/plugins/rollback': 'paired',
             'POST /api/plugins/remove': 'paired',
             'POST /api/plugins/auto-update': 'paired',
             'POST /api/plugins/hide': 'paired',
@@ -194,6 +193,8 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'GET /api/uninstall': 'paired',
             'POST /api/uninstall': 'pc',
             'GET /api/storage': 'paired',
+            /* SETTINGS-690: removes a game's built maps, as starting a build is for the paired */
+            'POST /api/maps/delete': 'paired',
             'GET /api/network': 'paired',
             'POST /api/network': 'paired',
             'POST /api/certificate/reset': 'pc',

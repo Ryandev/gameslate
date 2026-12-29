@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FileGrant, FileLine, JobStatus, PluginsResponse } from '@gameslate/sdk';
 import { usePlugins, type PluginsApi } from './usePlugins.js';
-import { mapsJobOf } from './useMapsJob.js';
+import { buildingForOther, mapsJobOf } from './useMapsJob.js';
 import type { ConsentState } from '../session/consent-messages.js';
 import { questionFor, type BuildQuestionFacts } from '../panels/buildQuestionRules.js';
 
@@ -110,6 +110,8 @@ export function useMapsBuild(
     job: JobStatus | null;
     ask: MapsAsk | null;
     refused: string | null;
+    /** the other game the PC is building maps for, which this game waits on (MAP-578) */
+    elsewhere: string | null;
     own: BuildQuestionFacts | null;
     /** what the Map says in words: files not found, or the answer is elsewhere */
     said: BuildQuestionFacts | null;
@@ -133,6 +135,7 @@ export function useMapsBuild(
     return {
         job,
         refused: job === null && mayChange ? reasonFor(refusal, gameId) : null,
+        elsewhere: wanted ? buildingForOther(data, gameId) : null,
         api,
         ...asks({ data, gameId, mayChange, question, api, setRefusal }),
     };

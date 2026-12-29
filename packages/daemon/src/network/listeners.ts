@@ -1,6 +1,7 @@
 import type http from 'node:http';
 import net from 'node:net';
 import { guard } from '@gameslate/sdk';
+import debug from 'debug';
 import { makeHttpServer, SERVER_LIMITS, type ServerLimits } from './request-limits.js';
 
 /*
@@ -16,6 +17,7 @@ import { makeHttpServer, SERVER_LIMITS, type ServerLimits } from './request-limi
 
 /** A TLS record's first byte when it carries a handshake: every TLS connection starts so. */
 export const TLS_HANDSHAKE_BYTE = 0x16;
+const trace = debug('gameslate:network');
 const LOOPBACK_V4 = '127.0.0.1';
 const LOOPBACK_V6 = '::1';
 const ANY_V4 = '0.0.0.0';
@@ -72,6 +74,14 @@ export function routeByFirstByte(
          * resume here would let the handshake's first bytes flow past it */
         tlsServer.emit('connection', socket);
     });
+}
+
+/** Another program holds the port (LINUXINSTALL-38): the message is the whole line a player reads. */
+export class PortTakenError extends Error {
+    constructor(readonly port: number) {
+        super(`Another program is using port ${port}`);
+        this.name = 'PortTakenError';
+    }
 }
 
 interface Listening {
@@ -169,6 +179,10 @@ export class Listeners {
         } catch (e) {
             /* `plain` was told it listens, so its slow-request check runs until it is closed */
             plain.close();
+            if (e instanceof Error && 'code' in e && e.code === 'EADDRINUSE') {
+                trace(`${address}:${port}: ${e.stack ?? e.message}`);
+                throw new PortTakenError(port);
+            }
             if (!isNoIpv6(address, e)) throw e;
             this.log(`[gameslate] no IPv6 loopback here (${String(e)}): listening on IPv4 only`);
             return;

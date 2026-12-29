@@ -255,6 +255,9 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
 - To test a time budget, inject the clock (`now`, fake timers) and assert on what the budget
   did: stopped, at which clock reading, by which check. A real watchdog you can't fake (Node's
   `vm` timeout) is asserted by the budget it was given, not by how long it took.
+- A shell tool's wait that must run out is held by counting its sleeps (a `sleep` of the test's own first on
+  the PATH), not by sitting through it: faster, and it fails when the wait is cut short, which "gave up after
+  30 s" in the output doesn't (`tests/gs-shortcuts.test.ts`, 2026-12-29).
 - A test about something else gets a budget with room for a loaded machine (seconds, not the
   production 250 ms); the budget is proved by its own test, on an injected clock.
 - A test that runs a plugin's code in the core's sandbox and isn't about its budgets
@@ -293,6 +296,10 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
   `yarn ui:demo` asks the system for a free port too (`GAMESLATE_DEMO_PORT` overrides): with a
   fixed one, two runs at once (a worktree beside the main tree) shared a demo daemon and failed
   on each other's notes and pins (2026-12-12).
+- **A `ui:demo` check shares its process with the other games' checks, which run beside it** (DEMO-69):
+  what it counts or remembers sits in the function, never compared before and after in a module's
+  variable, and WebKit's clipboard is taken in turn (DEMO-72). Why: the first run in parts failed on
+  both (#914, 2026-12-28).
 
 Why: on 2026-12-05 and 06 the endless-loop test (1963 ms against a 1000 ms bound), the builder
 deadline (2 s) and the WebAssembly reach test (300 ms, first call compiling) failed in loaded

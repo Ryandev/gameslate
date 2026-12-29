@@ -4,6 +4,9 @@ import { folderResolver, type PcGameFolders } from '../game-folders/game-folders
 import type { OwnReader } from './own-readers.js';
 import { ReadingBlocks } from './reading-blocks.js';
 
+/** What the daemon clears as it starts watching: a delete of maps that was interrupted (SETTINGS-721). */
+export { clearLeftoversAtStart as clearLeftovers } from '../plugins/delete-leftovers.js';
+
 /** The `extract-assets` check of a folder the player offered: why it may not be read, or null (SETTINGS-76). */
 export function folderCheck(configDir: string, pc: PcGameFolders) {
     const blocks = new ReadingBlocks(configDir, line => console.error(line));

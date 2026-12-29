@@ -1,5 +1,5 @@
 /*
- * SETTINGS-53 in the browser: a plugin's credits in its card's Credits dropdown and in About.
+ * SETTINGS-53 and SETTINGS-824 in the browser: a plugin's credits on its Credits page, and About's row for it.
  * The demo's plugins are pinned releases without credits, so the plugin list the page loads is
  * given credits on its way in (in its own browser context, so the other checks see the real
  * list): an ordinary link, a host at the 100-character cap, a punycode host and a credit with no
@@ -9,6 +9,7 @@
 
 import path from 'node:path';
 import { closeRouted } from './close-routed.mjs';
+import { pluginRowProblem } from './ui-check-credits-judge.mjs';
 import { openPluginPage, openSettingsPage } from './ui-check-nav.mjs';
 
 const TOUCH_PX = 44;
@@ -296,28 +297,29 @@ export async function checkCredits(browser, { game, port, expect, outDir }) {
             .screenshot({ path: path.join(outDir, `demo-${game}-credits-settings.png`) });
 
         await openSettingsPage(page, 'about');
-        const about = page.locator('.about-plugin', {
-            has: page.locator('.about-plugin-name', { hasText: name }),
+        /* SETTINGS-824: About lists the plugin as a row that opens its page, and holds none of its credits */
+        const about = page.locator('.about-plugins li', {
+            has: page.locator('a', { hasText: name }),
         });
-        /* SETTINGS-53 */
-        expect(game, (await about.count()) === 1, `credits: About lists no credits under ${name}`);
+        expect(game, (await about.count()) === 1, `credits: About lists no row for ${name}`);
         if ((await about.count()) !== 1) return;
-        checkList(await about.locator('.plugin-credits-list').evaluate(measureCredits), {
-            ...where,
-            where: 'About',
+        /* the link is measured: the item around it can be tall while the row inside has collapsed */
+        const link = about.locator('a.settings-row');
+        const problem = pluginRowProblem(name, {
+            link: (await link.count()) === 1 ? ((await link.boundingBox())?.height ?? 0) : null,
+            item: (await about.boundingBox())?.height ?? 0,
         });
+        expect(game, problem === null, problem ?? '');
+        expect(
+            game,
+            (await page.locator('.about-section .plugin-credits-list').count()) === 0,
+            "credits: About still lists a plugin's credits",
+        );
         await checkOwnLinks(page, { game, expect });
-        const indent = await about.evaluate(el => {
-            const credits = el.closest('.about-credits')?.querySelector(':scope > span');
-            const name = el.querySelector('.about-plugin-name');
-            return name && credits
-                ? name.getBoundingClientRect().left - credits.getBoundingClientRect().left
-                : 0;
-        });
-        /* SETTINGS-53: the plugin's name reads as an entry under "Credits", not a peer of it */
-        expect(game, indent >= 12, `credits in About: the plugin's name is indented ${indent}px`);
         await about.evaluate(el => el.scrollIntoView({ block: 'end' }));
         await page.screenshot({ path: path.join(outDir, `demo-${game}-credits-about.png`) });
+        await about.locator('a').click();
+        await page.locator('.plugin-page').waitFor({ timeout: 5000 });
     } finally {
         await closeRouted(ctx);
     }

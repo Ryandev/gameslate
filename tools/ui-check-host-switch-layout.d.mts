@@ -1,6 +1,7 @@
 export interface OfferMeasure {
     inline: boolean;
-    firstInMain: boolean;
+    afterHead: boolean;
+    headBottom: number | null;
     offerTop: number;
     offerBottom: number;
     offerLeft: number;

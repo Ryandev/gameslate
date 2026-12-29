@@ -72,6 +72,28 @@ describe('SETTINGS-376: the maps headline and its button', () => {
             button: 'Build',
         });
     });
+    it('SETTINGS-695, SETTINGS-716: none built after a cancel or a delete: not built, and nothing says they are built as you play', () => {
+        const words = head({ maps: { state: 'none', cancelled: true } });
+        expect(words).toMatchObject({ headline: 'Maps are not built', button: 'Build' });
+        expect(words.headline).not.toContain('as you play');
+    });
+    it.each([
+        ['the player said Not now', { folder: 'f', missing: false, declined: true, ended: null }],
+        [
+            'the last run was cancelled',
+            { folder: 'f', missing: false, declined: false, ended: 'cancelled' },
+        ],
+        ['the last run failed', { folder: 'f', missing: false, declined: false, ended: 'failed' }],
+    ] as const)(
+        'SETTINGS-488, SETTINGS-720: %s: no promise that the PC builds them while you play',
+        (_why, build) => {
+            const h = head({ maps: { state: 'none' }, build });
+            expect(h.headline).not.toBe('Maps are built as you play');
+            expect(h.now ?? '').not.toMatch(/builds them slowly/);
+            expect(h.now).toMatch(/won’t build them by itself/);
+            expect(h.button).toBe('Build');
+        },
+    );
     it('built: every map is built, Rebuild', () => {
         const maps = {
             state: 'built',

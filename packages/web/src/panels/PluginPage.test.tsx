@@ -100,7 +100,6 @@ function api(over: Partial<PluginsApi> = {}): PluginsApi {
         install: vi.fn(() => Promise.resolve()),
         update: vi.fn(async () => {}),
         installKnown: vi.fn(async () => {}),
-        rollback: vi.fn(async () => {}),
         remove: vi.fn(async () => {}),
         setHidden: vi.fn(async () => {}),
         setAutoUpdate: vi.fn(async () => {}),
@@ -411,7 +410,6 @@ const installedInfo = (over: Partial<InstalledInfo> = {}): InstalledInfo => ({
     url: 'https://example.com/latest/download/manifest.json',
     updates: true,
     autoUpdate: true,
-    previous: null,
     update: null,
     checkError: null,
     index: null,
@@ -524,7 +522,7 @@ describe('a plugin page: plugins added by URL', () => {
         expect(a.update).toHaveBeenCalledWith('idtech1', 'b'.repeat(64));
     });
 
-    /* Review fix: after a rollback, the version left was shown as installing itself */
+    /* Review fix: a version the daemon won't install by itself was shown as installing itself */
     it('says an update installs itself only when the daemon says so', () => {
         const update = {
             version: '1.1.0',
@@ -568,16 +566,12 @@ describe('a plugin page: plugins added by URL', () => {
         expect(r.button('Update')).toBeUndefined();
     });
 
-    it('rolls back, removes and switches auto-update for an installed plugin', async () => {
-        const a = api({
-            data: data([{ ...plugin, installed: installedInfo({ previous: '0.9.0' }) }]),
-        });
+    it('removes and switches auto-update for an installed plugin', async () => {
+        const a = api({ data: data([{ ...plugin, installed: installedInfo() }]) });
         const r = render(<OnPluginPage mayChange api={a} />);
         /* where it came from is a fact of the page (SETTINGS-314), not a line of the controls */
         expect(r.text()).toContain('https://example.com/latest/download/manifest.json');
         expect(r.button(/Hide/)).toBeUndefined();
-        await clickAsync(r.button('Go back to 0.9.0'));
-        expect(a.rollback).toHaveBeenCalledWith('idtech1');
         /* Remove plugin asks in a popup first (SETTINGS-317) and its one button removes */
         await clickAsync(r.button('Remove plugin'));
         expect(a.remove).not.toHaveBeenCalled();
@@ -590,24 +584,50 @@ describe('a plugin page: plugins added by URL', () => {
         expect(a.setAutoUpdate).toHaveBeenCalledWith('idtech1', false);
     });
 
-    /* Review fix, from the card: a double tap on "Go back" rolled back twice, ending on the
-     * version left (SETTINGS-328) */
+    /* the update waiting for a tap, with nothing new asked: its button is "Update" */
+    const waiting = installedInfo({
+        update: {
+            version: '1.1.0',
+            sha256: 'b'.repeat(64),
+            wants: [],
+            automatic: false,
+            waitingForGame: false,
+        },
+    });
+
+    /* a double tap on one action sent it twice (SETTINGS-328) */
     it('SETTINGS-328: takes one action at a time, Remove plugin included', () => {
         const a = api({
-            data: data([{ ...plugin, installed: installedInfo({ previous: '0.9.0' }) }]),
-            rollback: vi.fn(() => new Promise<void>(() => {})),
+            data: data([{ ...plugin, installed: waiting }]),
+            update: vi.fn(() => new Promise<void>(() => {})),
         });
         const r = render(<OnPluginPage mayChange api={a} />);
-        r.click(r.button('Go back to 0.9.0'));
-        expect(r.button('Go back to 0.9.0')?.disabled).toBe(true);
+        r.click(r.button('Update'));
+        expect(r.button('Update')?.disabled).toBe(true);
         expect(r.button('Remove plugin')?.disabled).toBe(true);
         expect(r.button(/Update automatically/)?.disabled).toBe(true);
-        expect(a.rollback).toHaveBeenCalledTimes(1);
+        expect(a.update).toHaveBeenCalledTimes(1);
+    });
+
+    /* PLUGINS-09: a version that couldn't be installed is said at the plugin, and nothing offers
+     * a way back to an older one */
+    it('PLUGINS-09: says why a version was dropped and which one is still in use, with no way back', () => {
+        const said = "1.1.0 couldn't be installed: it didn't load, 1.0.0 is still in use";
+        const r = render(
+            <OnPluginPage
+                mayChange
+                api={api({
+                    data: data([{ ...plugin, installed: installedInfo({ checkError: said }) }]),
+                })}
+            />,
+        );
+        expect(r.text()).toContain(said);
+        expect(r.text()).not.toMatch(/Go back|Roll back/);
     });
 
     it('SETTINGS-328: while Remove is being sent nothing else on the page can be changed or removed again', async () => {
         const a = api({
-            data: data([{ ...plugin, installed: installedInfo({ previous: '0.9.0' }) }]),
+            data: data([{ ...plugin, installed: waiting }]),
             remove: vi.fn(() => new Promise<void>(() => {})),
         });
         const r = render(<OnPluginPage mayChange api={a} />);
@@ -617,7 +637,7 @@ describe('a plugin page: plugins added by URL', () => {
                 undefined,
         );
         expect(a.remove).toHaveBeenCalledTimes(1);
-        expect(r.button('Go back to 0.9.0')?.disabled).toBe(true);
+        expect(r.button('Update')?.disabled).toBe(true);
         expect(r.button(/Update automatically/)?.disabled).toBe(true);
         expect(r.button('Remove plugin')?.disabled).toBe(true);
     });

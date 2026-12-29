@@ -11,6 +11,7 @@ import {
     type GameEntry,
     type GameSystem,
 } from '../settings/games-list.js';
+import type { GamesKept } from '../hooks/useGamesKept.js';
 import { GamePage } from './GamePage.js';
 import { MayChange } from './PluginFiles.js';
 import { PlayingTag } from './PluginRows.js';
@@ -191,9 +192,14 @@ const keyOf = (view: GamesView): string =>
  * system, is shown again scrolled as it was with the row that was opened focused; a page opened
  * from nothing starts at the top. The scrolling element is the Settings page that holds this one.
  */
-function useKeptPlace(viewKey: string, root: RefObject<HTMLElement | null>) {
-    const at = useRef(viewKey);
-    const kept = useRef(new Map<string, { scrollTop: number; opened: string }>());
+function useKeptPlace(
+    viewKey: string,
+    root: RefObject<HTMLElement | null>,
+    places: GamesKept['places'],
+    /* `away`: the address is off Games, so this render is no return to a list */
+    shown: 'away' | 'waiting' | 'drawn',
+) {
+    const at = useRef<string | null>(null);
     const scroller = useCallback(
         () => root.current?.closest<HTMLElement>('.settings-page') ?? null,
         [root],
@@ -201,26 +207,36 @@ function useKeptPlace(viewKey: string, root: RefObject<HTMLElement | null>) {
     /** Called as a row is tapped, while the list is still on the screen. */
     const remember = useCallback(
         (to: NonNullable<GamesTarget>) => {
-            kept.current.set(at.current, {
+            places.set(at.current ?? viewKey, {
                 scrollTop: scroller()?.scrollTop ?? 0,
                 opened: openedOf(to),
             });
         },
-        [scroller],
+        [scroller, places, viewKey],
     );
     useLayoutEffect(() => {
-        if (at.current === viewKey) return;
+        /* the rows aren't drawn until the games are listed: the place waits for them */
+        /* the address left Games (a game's Permissions) while this page is still up for a render:
+         * that is no return to the list, so its place is neither used nor spent */
+        if (shown === 'away') {
+            at.current = null;
+            return;
+        }
+        if (shown === 'waiting' || at.current === viewKey) return;
+        const first = at.current === null;
         at.current = viewKey;
         const el = scroller();
-        const back = kept.current.get(viewKey);
-        kept.current.delete(viewKey);
+        const back = places.get(viewKey);
+        places.delete(viewKey);
+        /* a page that mounts on its view, with no place kept, is where it was opened: not moved */
+        if (first && back === undefined) return;
         if (el !== null) el.scrollTop = back?.scrollTop ?? 0;
         if (back === undefined) return;
         const row = [...(root.current?.querySelectorAll<HTMLElement>('[data-open]') ?? [])].find(
             r => r.dataset.open === back.opened,
         );
         row?.focus({ preventScroll: true });
-    }, [viewKey, root, scroller]);
+    }, [viewKey, root, scroller, places, shown]);
     return remember;
 }
 
@@ -229,15 +245,31 @@ export function GamesPage(props: {
     /** the game being played, or null */
     playingId: string | null;
     mayChange: boolean | undefined;
+    /** where the place is held across a visit to Permissions (SETTINGS-682); its own when none */
+    kept?: GamesKept;
 }) {
     const { data, error } = props.api;
-    const { place, go } = useGamePlace();
+    const { place, away, go } = useGamePlace();
     const entries = data === null ? null : gamesOf(data.plugins);
     useLeaveGone(entries, place.game, go);
     const root = useRef<HTMLDivElement>(null);
-    const [query, setQuery] = useState('');
+    const own = useRef<GamesKept>({ places: new Map(), query: '' });
+    const kept = props.kept ?? own.current;
+    const [query, setQueryState] = useState(kept.query);
+    const setQuery = useCallback(
+        (value: string) => {
+            kept.query = value;
+            setQueryState(value);
+        },
+        [kept],
+    );
     const view = entries === null ? null : viewOf(entries, place);
-    const remember = useKeptPlace(view === null ? 'list' : keyOf(view), root);
+    const remember = useKeptPlace(
+        view === null ? 'list' : keyOf(view),
+        root,
+        kept.places,
+        away ? 'away' : view === null ? 'waiting' : 'drawn',
+    );
     const open = useCallback(
         (to: GamesTarget) => {
             if (to !== null) remember(to);

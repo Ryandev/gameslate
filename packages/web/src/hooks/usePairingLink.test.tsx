@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '../testing/renderHook.js';
 import { pairedWords, usePairingLink } from './usePairingLink.js';
 
-const REFUSED = 'This pairing code has expired or was used. Ask for a new one on the PC.';
+const REFUSED = "That code didn't work. Check the eight digits, or get a new code on the PC.";
 const NAME = 'iPad · Safari';
 
 /** A PC that pairs the codes in `good` and refuses the rest in its own words. */

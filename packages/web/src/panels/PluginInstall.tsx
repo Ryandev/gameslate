@@ -8,7 +8,7 @@ import { QrButton, useScan } from './QrButton.js';
 
 /*
  * The cog's parts for plugins added by URL: the "Add plugin" field with the confirmation of what
- * the plugin may do, and, for an installed plugin, its source, updates, rollback and removal.
+ * the plugin may do, and, for an installed plugin, its source, updates and removal.
  */
 
 const CHECKSUM_NOTE: Record<PluginPreview['checksum'], string> = {
@@ -270,7 +270,7 @@ function PinLine(props: {
     );
 }
 
-/** The update, the core's newer pin, Update automatically and Go back (SETTINGS-316); the page
+/** The update, the core's newer pin and Update automatically (SETTINGS-316); the page
  * shows where the plugin came from and its Remove itself (SETTINGS-314, 317). `onBusy` tells it
  * when one is being sent, so Remove waits too (SETTINGS-328). */
 export function InstalledControls(props: {
@@ -282,7 +282,7 @@ export function InstalledControls(props: {
     locked?: boolean;
 }) {
     const { id, info, api } = props;
-    /* one request at a time: a double tap mustn't roll back twice */
+    /* one request at a time: a double tap mustn't send an update twice */
     const [sending, setBusy] = useState(false);
     const busy = sending || props.locked === true;
     /* SETTINGS-97: why the daemon refused the update to the core's pin, shown at the plugin */
@@ -327,18 +327,6 @@ export function InstalledControls(props: {
                     onToggle={() => run(() => api.setAutoUpdate(id, !info.autoUpdate))}
                 />
             )}
-            <div className="plugin-job-line">
-                {info.previous && (
-                    <button
-                        type="button"
-                        className="text-link-btn"
-                        disabled={busy}
-                        onClick={() => run(() => api.rollback(id))}
-                    >
-                        Go back to {info.previous}
-                    </button>
-                )}
-            </div>
         </div>
     );
 }

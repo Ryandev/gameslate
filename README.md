@@ -57,8 +57,9 @@ Those two on Windows, beside Linux:
 - Enemies have health bars there too, but one going down hasn't been watched on Windows yet.
 - GameSlate checks that the program is the official one. It doesn't check mods, and a modded game may
   show wrong things.
-- If the game isn't in `Games\ShipOfHarkinian` or `Games\2Ship2Harkinian` in your user folder,
-  GameSlate asks before it builds maps from the folder it is in.
+- Keep the game in a folder of its own under `Games` in your user folder, such as
+  `Games\ShipOfHarkinian`. GameSlate asks before it builds maps from it. On the Desktop, in Downloads
+  or in Documents it reads the game but builds no maps, since your own files are there.
 - Building every map took 11 to 18 minutes on a Windows 11 laptop with the game closed. With the game
   running, Ocarina of Time's took about 50, since a build gives way to its game.
 - They have been checked place by place, not played through: later dungeons' items, other forms and

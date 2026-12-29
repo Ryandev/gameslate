@@ -7,7 +7,7 @@ export interface Landing {
     scrollTop: number | null;
     scrollHeight: number | null;
     clientHeight: number | null;
-    aboutOpen: boolean;
+    reportOpen: boolean;
     marked: boolean;
     focused: boolean;
     onScreen: boolean;

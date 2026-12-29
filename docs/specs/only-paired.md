@@ -145,7 +145,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
 - **PAIRING-100** The unpaired page, opened at the PC's IP address over https, offers to open
   GameSlate at the PC's `.local` name **before a code is typed** (and only when the page's link holds none, PAIRING-101), so the device is paired at the
   name that keeps working when the PC's address changes: "Open GameSlate at <name>? It keeps working
-  if the IP address changes." with Check and ×, at the top of the page above the code field, in the
+  if the IP address changes." with Check and ×, directly under the page's head (its icon, name and heading, PAIRING-130) and above the code field, in the
   theme's colours, Check and × at least 44 px. It keeps the offer's rules: made once per address
   (answering it either way ends it), a Check that says "<name> isn't reachable from this device.
   Staying on the IP address." when the name can't be reached, and a × that dismisses it. It is
@@ -166,6 +166,35 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   offer is made, that the address the move opens holds the name, the path and the query and nothing
   else, that a code sent while it looks ends the move, and that a PC slower than the limit gives
   no offer.
+- **PAIRING-130** The page an unpaired device is shown starts with the app: its icon, its name
+  ("GameSlate") and a short heading ("Pair this device"), above the offer and the code field, and
+  not on the page that says GameSlate was reset. It is not in the middle of a sentence. (the
+  lead session, #983, 2026-12-29) Proved by: a web test that the first thing in the page is the icon
+  (the app's own `/icon.svg`, which an unpaired device may fetch), the name and the heading, before
+  the field.
+- **PAIRING-131** On the unpaired page the code's label, its field and its button each have a row
+  to themselves, so they never run into each other on a phone; the field and the button are at
+  least 44 px high and use the app's own field and button styles. (the lead session, #983,
+  2026-12-29) Proved by: a web test that the label, the field and the button are in three separate
+  rows, the button is a `tool-btn`, and the stylesheet gives the field and the button a 44 px
+  height and the field the app's field look.
+- **PAIRING-132** A code the PC will not take gets one line, the same for a code that was never
+  made, one that was used, one cancelled and one that ran out, so a guesser learns nothing: "That
+  code didn't work. Check the eight digits, or get a new code on the PC." The PC gives the same
+  status and the same text for each. It replaces PAIRING-11's "This pairing code has expired or
+  was used." (the lead session, #983, 2026-12-29) Proved by: a daemon test that a wrong code and a
+  spent code get an identical status and body, and that the body is this line; web tests that the
+  page and the refused banner show what the PC sent.
+- **PAIRING-133** A code that came in a link (a scanned QR code) and is refused says "That code
+  didn't work. Get a new code on the PC." on the unpaired page: somebody who scanned a link never
+  saw eight digits to check. The PC's answer is unchanged (PAIRING-132: one status and one text for
+  a wrong, used, cancelled or expired code); the page chooses its line from how the code came, so
+  it depends only on what the device sent and tells a guesser nothing. A typed code's refusal, and
+  any other reason (a slow-down, PAIRING-77), are said in the PC's own words as before; the in-app
+  refused banner for a link opened in a paired app is not changed. (the lead session, #983,
+  2026-12-29) Proved by: web tests that the link's refusal is the shorter line and a typed one the
+  PC's, and that another reason is relayed; and `tests/pairing-refused-words.test.ts`, which holds
+  the web's copy of the PC's line to the daemon's.
 - **PAIRING-73** The PC's own browser is unchanged **at the PC's own
   address**: a request from this computer, to `localhost` or `127.0.0.1`, is `pc` (PAIRING-10) and
   reaches everything as today, with no cookie and no pairing, including with no main device. It is

@@ -266,6 +266,21 @@ describe('gs-game stop', () => {
     const calls = (h: string) =>
         fs.readFileSync(path.join(h, 'gameslate.log'), 'utf8').trim().split('\n');
 
+    /* a `sleep` first on gs-game's PATH that writes down how long it was asked for and returns: a
+     * wait that runs out is held by its count, not sat through */
+    function countedSleep(h: string) {
+        const bin = path.join(h, 'counted-sleep');
+        const slept = path.join(h, 'slept');
+        fs.mkdirSync(bin);
+        fs.writeFileSync(path.join(bin, 'sleep'), `#!/bin/sh\necho "$1" >> "${slept}"\n`, {
+            mode: 0o755,
+        });
+        return {
+            PATH: `${bin}:${process.env.PATH}`,
+            waits: () => fs.readFileSync(slept, 'utf8').trim().split('\n'),
+        };
+    }
+
     /* gs-game headless with a gamescope that only writes down its arguments and ends */
     function gamescopeArgs(h: string, ...more: string[]) {
         const bin = path.join(h, 'fake-bin');
@@ -550,6 +565,7 @@ describe('gs-game stop', () => {
                 waitUntil('RetroArch runs under the headless gamescope', () =>
                     childrenOf(scope).some(isFakeRetroarch),
                 );
+                const sleep = countedSleep(h);
                 const run = spawnSync('bash', [gsGame, 'shot', 'Perfect', path.join(h, 's.png')], {
                     encoding: 'utf8',
                     env: {
@@ -557,9 +573,12 @@ describe('gs-game stop', () => {
                         ...ENV,
                         GS_GAME_RETROARCH_PORT: String(commands.port),
                         HOME: h,
+                        PATH: sleep.PATH,
                     },
                 });
                 expect(run.stderr).toContain('no new screenshot under');
+                /* the 15 s it says it waited */
+                expect(sleep.waits()).toEqual(Array(30).fill('0.5'));
                 expect(run.status).toBe(1);
                 /* sent while the test was blocked in spawnSync: the datagram waits in the socket */
                 await vi.waitFor(() => expect(commands.heard).toEqual(['SCREENSHOT']));
@@ -648,16 +667,21 @@ describe('gs-game stop', () => {
             expect(notRunning.stderr).toContain("Perfect Dark isn't running headless");
             headlessGame(h);
             try {
-                const none = gs(h, 'press', 'Perfect', 'Cross');
+                const sleep = countedSleep(h);
+                const none = spawnSync('bash', [gsGame, 'press', 'Perfect', 'Cross'], {
+                    encoding: 'utf8',
+                    env: { ...process.env, ...ENV, HOME: h, PATH: sleep.PATH },
+                });
                 expect(none.status).toBe(1);
                 expect(none.stderr).toContain('no emulator GameSlate can press buttons in');
+                /* a game just started is given 30 s for its emulator to appear */
+                expect(sleep.waits()).toEqual(Array(30).fill('1'));
                 expect(calls(h).some(c => c.includes('headless press'))).toBe(false);
             } finally {
                 stop(h, 'Perfect');
             }
         },
-        /* the press waits 30 s for an emulator to appear */
-        STOP_TIMEOUT_MS * 4,
+        STOP_TIMEOUT_MS * 2,
     );
 
     it.each([

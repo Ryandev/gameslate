@@ -113,6 +113,47 @@ describe('the demo snapshot tool', () => {
         expect(() => demoPluginList(list(), 'absent')).toThrow(/does not list/);
     });
 
+    it("DEMO-75: a refusal for this machine's state says which plugin and why, cut short", () => {
+        const base = {
+            plugins: [{ id: 'idtech1' }],
+            blocks: { problem: null, games: [], folders: [] },
+        };
+        const message = (extra: object): string => {
+            try {
+                demoPluginList(JSON.stringify({ ...base, ...extra }));
+            } catch (e) {
+                return e instanceof Error ? e.message : String(e);
+            }
+            throw new Error('expected a refusal');
+        };
+        const two = message({
+            refused: [
+                {
+                    name: 'alpha',
+                    version: '9.9.9-secret',
+                    reason: 'invalid manifest:\n  id  missing',
+                },
+                { name: 'beta', version: null, reason: 'needs sdk 0.9' },
+            ],
+        });
+        expect(two).toContain("this machine's refused");
+        expect(two).toContain('alpha: invalid manifest: id missing');
+        expect(two).toContain('beta: needs sdk 0.9');
+        expect(two).not.toContain('9.9.9-secret');
+        const long = message({
+            refused: Array.from({ length: 40 }, (_, i) => ({
+                name: `plugin-${i}`,
+                version: '1',
+                reason: 'x'.repeat(500),
+            })),
+        });
+        expect(long).toContain('plugin-0:');
+        expect(long).not.toContain('x'.repeat(81));
+        expect(long.length).toBeLessThan(400);
+        expect(message({ installError: 'boom' })).toContain('boom');
+        expect(message({ refused: ['bare'] })).toMatch(/refused/);
+    });
+
     it("DEMO-16: the opening is hello, state:full, pack:views in that order, the PC's name replaced", () => {
         const seen = new Map<string, Record<string, unknown>>([
             ['pack:views', { type: 'pack:views' }],

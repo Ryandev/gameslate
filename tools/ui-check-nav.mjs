@@ -12,7 +12,8 @@ export const PANEL_LABEL = {
     chat: 'Chat',
 };
 
-const idOf = label => {
+/** The tab's id of the panel the app calls `label`. */
+export const idOf = label => {
     const id = Object.keys(PANEL_LABEL).find(k => PANEL_LABEL[k] === label);
     if (!id) throw new Error(`no panel is called ${label}`);
     return id;
@@ -41,6 +42,7 @@ export const SETTINGS_PAGE_IDS = [
     'reading',
     'storage',
     'updates',
+    'report',
     'about',
 ];
 
@@ -60,7 +62,7 @@ export async function openSettingsPage(page, id) {
     await openSettingsHome(page);
     await page.locator(`.settings-row[data-page="${id}"]`).click();
     const card = page.locator('.settings-card');
-    await card.waitFor({ timeout: 5000 });
+    await card.waitFor();
     return card;
 }
 
@@ -128,7 +130,7 @@ async function walkPlugins(page, name) {
  * before is one crumb back). */
 export async function openPluginsList(page) {
     await walkPlugins(page, null);
-    await page.locator('a.plugin-row').first().waitFor({ timeout: 5000 });
+    await page.locator('a.plugin-row').first().waitFor();
 }
 
 /** The page of the installed plugin called `name` (`.plugin-page`), opened from its row in
@@ -136,7 +138,7 @@ export async function openPluginsList(page) {
 export async function openPluginPage(page, name) {
     await walkPlugins(page, name);
     const view = page.locator('.plugin-page');
-    await view.waitFor({ timeout: 5000 });
+    await view.waitFor();
     return view;
 }
 

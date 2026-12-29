@@ -2,6 +2,11 @@
  * runs it). `expect(game, ok, message)` records a failure. */
 
 import { openSettingsPage } from './ui-check-nav.mjs';
+import { oneAtATime } from './demo-parts.mjs';
+
+/* the demo's parts share one WebKit, whose pages share one clipboard: from a copy to its paste, no
+ * other part may copy (DEMO-72) */
+const withClipboard = oneAtATime();
 
 const MIN_TOUCH_PX = 44;
 const MIN_TEXT_PX = 120;
@@ -14,7 +19,7 @@ const OPEN_TRIES = 4;
 export async function openReportDialog(page) {
     const sheet = page.getByRole('dialog', { name: 'Report a problem' });
     for (let attempt = 1; attempt <= OPEN_TRIES; attempt += 1) {
-        const about = await openSettingsPage(page, 'about');
+        const about = await openSettingsPage(page, 'report');
         const open = about.getByRole('button', { name: 'Report a problem' });
         await open.scrollIntoViewIfNeeded();
         await open.click();
@@ -121,7 +126,8 @@ async function pasted(page) {
 /** REPORTS-04, REPORTS-27: Copy puts the whole report on the clipboard, byte for byte, on the
  * PC's own browser and on a phone over plain http, then says to paste it in a message. */
 export async function checkReportCopies({ browser, engine, game, url, expect }) {
-    for (const c of COPY_CASES) await checkReportCopy(browser, { engine, game, url, expect, c });
+    for (const c of COPY_CASES)
+        await withClipboard(() => checkReportCopy(browser, { engine, game, url, expect, c }));
 }
 
 async function checkReportCopy(browser, { engine, game, url, expect, c }) {
@@ -145,7 +151,7 @@ async function checkReportCopy(browser, { engine, game, url, expect, c }) {
         const shown = await sheet.locator('textarea.problem-text').inputValue();
         await sheet.getByRole('button', { name: 'Copy' }).click();
         const said = sheet.locator('.problem-help[role="status"]');
-        await said.waitFor({ timeout: 5000 });
+        await said.waitFor();
         /* REPORTS-27 */
         expect(
             game,
@@ -197,7 +203,9 @@ const PLUGIN_WORDS = {
 /** REPORTS-26: on the PC's own page (the demo's localhost), a plugin's words show under its
  * problem, inside About's plate at a phone's width, and Copy puts the report without them on the
  * clipboard. The PC's answers are stubbed: the demo's plugins don't fail. */
-export async function checkPluginWords({ browser, engine, game, url, expect }) {
+export const checkPluginWords = opts => withClipboard(() => pluginWords(opts));
+
+async function pluginWords({ browser, engine, game, url, expect }) {
     const at = `${engine}, a plugin's own words:`;
     const ctx = await browser.newContext({ viewport: { width: 360, height: 780 } });
     try {
@@ -210,9 +218,9 @@ export async function checkPluginWords({ browser, engine, game, url, expect }) {
         await page.route('**/api/problems/messages', json(PLUGIN_WORDS));
         await page.goto(url);
         await page.waitForSelector('[data-panel-tab]');
-        const about = await openSettingsPage(page, 'about');
+        const about = await openSettingsPage(page, 'report');
         const said = about.locator('.problem-said');
-        await said.waitFor({ timeout: 5000 }).catch(() => {});
+        await said.waitFor().catch(() => {});
         const shown = await said.textContent().catch(() => null);
         expect(
             game,
@@ -238,7 +246,7 @@ export async function checkPluginWords({ browser, engine, game, url, expect }) {
         const sheet = page.getByRole('dialog', { name: 'Report a problem' });
         const report = await sheet.locator('textarea.problem-text').inputValue();
         await sheet.getByRole('button', { name: 'Copy' }).click();
-        await sheet.locator('.problem-help[role="status"]').waitFor({ timeout: 5000 });
+        await sheet.locator('.problem-help[role="status"]').waitFor();
         await page.keyboard.press('Escape');
         const clipboard = await pasted(page);
         expect(

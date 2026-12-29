@@ -1,0 +1,137 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach } from 'vitest';
+import { readPluginManifest } from '@gameslate/sdk/host';
+import { guard, type PluginManifest } from '@gameslate/sdk';
+import { FileGrants } from '../plugins/file-grants.js';
+import { PluginInstaller } from '../install/installer.js';
+import type { KnownEntry } from '../install/known-plugins.js';
+import {
+    fakeFetch,
+    makeRelease,
+    serve,
+    type FakeRoute,
+    type ReleaseOptions,
+} from './plugin-release.js';
+
+/*
+ * What the installer's tests share: a throwaway install folder (`root`, a live binding: read it
+ * inside a test, never at the top of a file) and an installer over a fake network.
+ */
+
+export const BASE = 'https://github.com/o/gameslate-demo/releases';
+export const LATEST = `${BASE}/latest/download/manifest.json`;
+
+export let root = '';
+beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-install-'));
+});
+afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+/** An empty install folder in place of the one in use (a test that starts over). */
+export function freshRoot(): void {
+    fs.rmSync(root, { recursive: true, force: true });
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-install-'));
+}
+
+/* An installer over a fake network; `latest` publishes a release at the latest-download URL.
+ * Reloading reads the installed folders back, as the daemon's loader would. */
+export function setup(
+    opts: {
+        inspect?: (dir: string, manifest: PluginManifest) => string | null;
+        /** why this PC can't take a manifest (not a fault of the zip) */
+        pcProblem?: (manifest: PluginManifest) => string | null;
+        others?: PluginManifest[];
+        /** a version the loader refuses (as for a broken after-assets module) */
+        refuse?: string;
+        /** false: the tester's build (UPDATES-17) */
+        selfUpdates?: boolean;
+        /** the core's index of known plugins (SETTINGS-86) */
+        known?: KnownEntry[];
+    } = {},
+) {
+    const routes = new Map<string, FakeRoute>();
+    const net = fakeFetch(routes);
+    let loaded: Array<{ manifest: PluginManifest; dir: string }> = [];
+    const world = { running: new Array<string>(), reloads: 0 };
+    const pluginsDir = path.join(root, 'plugins');
+    const reloadNow = () => {
+        world.reloads++;
+        const installed = fs.existsSync(pluginsDir)
+            ? fs.readdirSync(pluginsDir).flatMap(name => {
+                  const read = readPluginManifest(path.join(pluginsDir, name));
+                  return 'manifest' in read && read.manifest.version !== opts.refuse
+                      ? [{ manifest: read.manifest, dir: path.join(pluginsDir, name) }]
+                      : [];
+              })
+            : [];
+        loaded = [
+            ...(opts.others ?? []).map(m => ({ manifest: m, dir: '/presets/x' })),
+            ...installed,
+        ];
+    };
+    reloadNow();
+    const grants = new FileGrants(path.join(root, 'config'), () => {});
+    const options = (): ConstructorParameters<typeof PluginInstaller>[0] => ({
+        root,
+        fetch: net.fetch,
+        now: () => 1000,
+        inspect: (dir, manifest) => opts.inspect?.(dir, manifest) ?? null,
+        pcProblem: manifest => opts.pcProblem?.(manifest) ?? null,
+        loaded: () => loaded,
+        isRunning: games => games.some(g => world.running.includes(g)),
+        reload: () => Promise.resolve(reloadNow()),
+        selfUpdates: opts.selfUpdates ?? true,
+        fileGrants: grants,
+        ...(opts.known ? { known: opts.known } : {}),
+    });
+    const make = () => new PluginInstaller(options());
+    const latest = (o: ReleaseOptions = {}) => {
+        const release = makeRelease(o);
+        const tag = `${BASE}/download/v${release.manifest.version}`;
+        serve(routes, tag, release);
+        routes.set(
+            LATEST,
+            JSON.stringify({
+                ...release.published,
+                ...release.unknownKeys,
+                bundle: {
+                    ...release.published.bundle,
+                    url: `${tag}/${release.published.bundle?.url}`,
+                },
+            }),
+        );
+        return release;
+    };
+    return {
+        routes,
+        net,
+        world,
+        make,
+        options,
+        latest,
+        reloadNow,
+        installed: () => loaded.filter(p => p.dir.startsWith(root)),
+    };
+}
+
+export const versionIn = (dir: string) => {
+    const read = readPluginManifest(dir);
+    return 'manifest' in read ? read.manifest.version : null;
+};
+
+export const versionOn = (id = 'demo') => {
+    const read = readPluginManifest(path.join(root, 'plugins', id));
+    guard('manifest' in read, () => `no readable plugin ${id}`);
+    return read.manifest.version;
+};
+
+export async function installLatest(s: ReturnType<typeof setup>, o: ReleaseOptions = {}) {
+    /* the release it serves isn't needed here */
+    void s.latest(o);
+    const installer = s.make();
+    const preview = await installer.preview(LATEST);
+    await installer.install(LATEST, preview.sha256);
+    return installer;
+}

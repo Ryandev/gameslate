@@ -62,9 +62,10 @@ export const MIGRATED_NOTICE =
 export const ALREADY_CLAIMED = 'GameSlate already has a main device.';
 /** The refusal for what only the PC may do: uninstalling, the certificate, the PC's page. */
 export const ONLY_PC = 'Only GameSlate on the PC itself can do this: open it in the PC’s browser.';
-/** A spent, cancelled, expired or wrong code (PAIRING-11). */
+/** A spent, cancelled, expired or wrong code (PAIRING-11): one line for all of them, so a guesser
+ * learns nothing (PAIRING-132). */
 export const CODE_REFUSED =
-    'This pairing code has expired or was used. Ask for a new one on the PC.';
+    "That code didn't work. Check the eight digits, or get a new code on the PC.";
 
 /* the cookie lasts as long as the PC keeps the device, the browsers' 400-day cap (PAIRING-15) */
 const COOKIE_MAX_AGE_S = DEVICE_LIFETIME_MS / 1000;

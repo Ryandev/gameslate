@@ -223,6 +223,20 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   than before.
 - **LINUXINSTALL-37** The README's by-hand steps don't turn the network switch on for a desktop:
   they name the `# gaming-pc-only` lines of `gameslate.service` to delete, and the one-step install.
+- **LINUXINSTALL-38** A taken port is said plainly, and never taken for success (#988). (a) The
+  daemon, when its port is held by another program (`EADDRINUSE`), prints one line, "Another
+  program is using port 4310.", with the real port, and exits with code 98 and no stack trace
+  (the trace goes to the `gameslate:network` debug log); any other failure to listen still ends as
+  a fatal error. (b) The service unit has `RestartPreventExitStatus=98`, so systemd leaves it
+  stopped instead of restarting it every 3 seconds. (c) Before the installer starts a service that
+  isn't running, it asks whether the port (`GAMESLATE_PORT`, 4310) accepts a connection: when it
+  does and `gameslate status` doesn't answer, it says "Another program is using port 4310"; when
+  `status` answers, the GameSlate there isn't the service this install set up (that one isn't
+  running), so it says "Another GameSlate is already answering on port 4310" and what to do. Either
+  way it says nothing of "installed and running", exits 1, and puts the old install back when it
+  had stopped it. (That `status` answers is a message only, never trusted for a decision about
+  what to read or send.) Tests: `LINUXINSTALL-38` in `tests/linux-install.test.ts`,
+  `packages/daemon/src/network/listeners.test.ts` and `packages/daemon/src/cli/start-notes.test.ts`.
 - **LINUXINSTALL-20** The signature covers the tarball: the release has `linux-manifest.json`, the
   Linux install's own signed entry, apart from the Windows `update-manifest.json`: `format` 1,
   `product` `gameslate-linux`, `version`, `serial` (the committed release-key statement's),

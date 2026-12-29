@@ -16,7 +16,7 @@ const off: Landing = {
     scrollTop: 4210,
     scrollHeight: 9000,
     clientHeight: 700,
-    aboutOpen: true,
+    reportOpen: true,
     marked: true,
     focused: true,
     onScreen: false,
@@ -33,7 +33,7 @@ describe('the Details check (REPORTS-52)', () => {
             'clientHeight 700',
             'waited 4003 ms',
             'the settle limit is 3000 ms',
-            'aboutOpen true, marked true, focused true, onScreen false',
+            'reportOpen true, marked true, focused true, onScreen false',
         ])
             expect(said).toContain(part);
     });
@@ -54,10 +54,10 @@ describe('the Details check (REPORTS-52)', () => {
         expect(said).toContain('scrollTop none');
     });
 
-    it('REPORTS-52: it passes only when About is open and the row is marked, focused and on screen', () => {
+    it('REPORTS-52: it passes only when Report a problem is open and the row is marked, focused and on screen', () => {
         expect(landed({ ...off, onScreen: true })).toBe(true);
         expect(landed(off)).toBe(false);
-        for (const k of ['aboutOpen', 'marked', 'focused'] as const)
+        for (const k of ['reportOpen', 'marked', 'focused'] as const)
             expect(landed({ ...off, onScreen: true, [k]: false })).toBe(false);
     });
 

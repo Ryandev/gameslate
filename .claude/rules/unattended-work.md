@@ -171,8 +171,11 @@ in its settings before it starts, and say so in the brief of any agent that star
 the machine's output too, and tell the maintainer, who has to unmute it. Why: on 2026-12-26 at 22:25 a
 Windows test's 2 Ship played its music beside the sleeping maintainer, who had to ask three times for
 silence (#737 makes headless runs silent by themselves).
-A settings file isn't proof: that game ignored `0` where it wanted `0.0`. Read the machine's own sound
-meter in the first seconds, and close a game that shows a level.
+A settings file isn't proof: 2 Ship ignores `0` and wants `0.0`; Ship of Harkinian ignores `0.0`, wants
+`0`, and otherwise plays at 40%. So also start it with `SDL_AUDIODRIVER=dummy` (SDL games; for others find
+the like), and have the machine's sound meter **running before** the start, closing a game that shows any
+level. Why: on 2026-12-29 a brief's "literal 0.0" played Ship of Harkinian for some ten seconds beside the
+sleeping maintainer, and the meter was read only after the start.
 
 **Decided (the maintainer, 2026-12-07): attract demos and shared saves, never live play.** Besides
 TAS replays, a run here may be a game's attract demos (`gameslate drive attract`, no input) or a
@@ -260,7 +263,7 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   a `stash pop` can take another agent's entry. Commit the work in progress, or make a fresh
   worktree. Why: on 2026-12-22 the Vagrant Story agent stashed in its own core worktree to
   fast-forward it; only its own entry was taken, by luck.
-- **A script that makes a throwaway repo never relies on `cd`.** Start it with `set -e`, make the
+- **A script that makes a throwaway repo never relies on `cd`.** Make it a script file run with `bash`, start it with `set -e`, make the
   folder with `mktemp -d`, name it in every git call (`git -C "$dir" …`), and stop unless
   `git -C "$dir" rev-parse --show-toplevel` is that folder. Give identities through `GIT_AUTHOR_*`
   and `GIT_COMMITTER_*`, never `git config`: every worktree shares that file. Why: on 2026-12-23 a
@@ -268,6 +271,10 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   `main`, changed `tools/` files, and the shared git identity and hook path. It put everything
   back within two minutes, and nothing was pushed; another agent's unsaved edits there would
   have been lost.
+- **`set -e` typed into an agent's shell tool does nothing**: the tool runs the command inside a list, where
+  the shell ignores it, so the lines after a failure still run. Put steps that depend on each other in a
+  script file and run it with `bash`, or join them with `&&`. Why: on 2026-12-29 an edit failed and the same
+  command went on to commit, push and open a pull request that described it.
 - **No command prints the shell's environment** (a bare `export`, `env`, `set` or `printenv`): what
   it holds is not for a log. Test one variable with `[ -n "${NAME:-}" ]`. Every agent's brief says
   so. Why: a stray `export` printed one (2026-12-25).

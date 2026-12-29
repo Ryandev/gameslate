@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { guardNotNull } from '@gameslate/sdk';
+import { CODE_REFUSED_WORDS, LINK_REFUSED_WORDS } from '../connection/pairing-link.js';
 import type * as SecurePage from '../connection/secure-page.js';
 import { render } from '../testing/render.js';
 
@@ -22,8 +25,14 @@ vi.mock('../connection/reload-document.js', () => ({
 }));
 
 const { PairingGate } = await import('./PairingGate.js');
-const { NOT_PAIRED_LINE, NEEDS_HTTPS_LINE, WAS_RESET_LINE, TURN_OFF_LINE, WRONG_SHAPE_LINE } =
-    await import('./UnpairedPage.js');
+const {
+    NOT_PAIRED_LINE,
+    NEEDS_HTTPS_LINE,
+    WAS_RESET_LINE,
+    TURN_OFF_LINE,
+    WRONG_SHAPE_LINE,
+    LOST_MAIN_LINE,
+} = await import('./UnpairedPage.js');
 
 const UNPAIRED = { asker: 'unpaired', hasMain: true };
 const RESET = { asker: 'unpaired', hasMain: false };
@@ -97,14 +106,87 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         await settle();
         expect(r.container.querySelector('[data-testid="the-app"]')).toBeNull();
         expect(r.container.querySelector('.fm-panel-tabs')).toBeNull();
+        const form = r.container.querySelector('main > form');
+        expect(form?.previousElementSibling?.tagName).toBe('HEADER');
+        expect(form?.textContent).toContain(NOT_PAIRED_LINE);
+        expect(form?.querySelector('input')).not.toBeNull();
         const main = r.container.querySelector('main');
-        expect(main?.firstElementChild?.tagName).toBe('FORM');
-        expect(main?.firstElementChild?.textContent).toContain(NOT_PAIRED_LINE);
-        expect(main?.firstElementChild?.querySelector('input')).not.toBeNull();
         const steps = main?.querySelector('ol')?.textContent ?? '';
         expect(steps).toContain('Settings → Share with another device → Add a device');
         expect(steps).toContain(TURN_OFF_LINE);
         expect(pc.calls).toEqual(['GET /api/pairing']);
+    });
+
+    it('PAIRING-130: the page starts with the app’s icon, its name and a heading, before the field; the reset page has none', async () => {
+        stubPc(() => UNPAIRED);
+        const r = door();
+        await settle();
+        const head = r.container.querySelector('main')?.firstElementChild;
+        expect(head?.tagName).toBe('HEADER');
+        expect(head?.querySelector('img')?.getAttribute('src')).toBe('/icon.svg');
+        expect(head?.textContent).toContain('GameSlate');
+        expect(head?.querySelector('h1')?.textContent).toBe('Pair this device');
+        r.unmount();
+        stubPc(() => RESET);
+        const reset = door();
+        await settle();
+        expect(reset.container.querySelector('header')).toBeNull();
+    });
+
+    it('PAIRING-131: the numbered steps are set off from the button above them', async () => {
+        stubPc(() => UNPAIRED);
+        const r = door();
+        await settle();
+        const steps = r.container.querySelector('main > ol');
+        expect(steps?.classList.contains('unpaired-steps')).toBe(true);
+        const css = readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8');
+        expect(css).toMatch(/\.unpaired-steps\s*\{[^}]*margin-top:\s*16px/);
+    });
+
+    it('PAIRING-131: the label, the field and the button are three rows, in the app’s own styles at 44 px', async () => {
+        stubPc(() => UNPAIRED);
+        const r = door();
+        await settle();
+        const form = r.container.querySelector('main > form');
+        expect([...(form?.children ?? [])].slice(0, 3).map(c => c.tagName)).toEqual([
+            'LABEL',
+            'INPUT',
+            'BUTTON',
+        ]);
+        const button = form?.querySelector('button');
+        expect(button?.classList.contains('tool-btn')).toBe(true);
+        const css = readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8');
+        const rule = (cls: string) =>
+            [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+                .filter(([, sel]) => (sel ?? '').split(',').some(s => s.trim() === cls))
+                .map(m => m[2])
+                .join('\n');
+        expect(form?.classList.contains('unpaired-form')).toBe(true);
+        expect(rule('.unpaired-form')).toMatch(/flex-direction:\s*column/);
+        for (const el of [form?.querySelector('input'), button]) {
+            const cls = [...(el?.classList ?? [])].find(c => c.startsWith('unpaired-'));
+            expect(rule(`.${cls}`)).toMatch(/min-height:\s*44px/);
+        }
+        expect(form?.querySelector('input')?.className).toContain('unpaired-field');
+    });
+
+    it('SETTINGS-700: the steps say a re-added icon is a new device to pair again, and Make main on the PC when the main device is lost', async () => {
+        stubPc(() => UNPAIRED);
+        const r = door();
+        await settle();
+        const steps = r.container.querySelector('ol')?.textContent ?? '';
+        expect(steps).toContain(LOST_MAIN_LINE);
+        expect(LOST_MAIN_LINE).toContain('new device');
+        expect(LOST_MAIN_LINE).toContain('pair it again with a code from the PC');
+        expect(LOST_MAIN_LINE).toContain('Make main');
+    });
+
+    it('SETTINGS-700: the page never names Factory reset', async () => {
+        stubPc(() => UNPAIRED);
+        const r = door();
+        await settle();
+        expect(r.container.textContent ?? '').not.toMatch(/factory reset/i);
+        expect(LOST_MAIN_LINE).not.toMatch(/factory reset/i);
     });
 
     it('PAIRING-72: it says the PC itself opens http://localhost:<port>/, with the port the page was opened on', async () => {
@@ -172,6 +254,24 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         await typeAndSend(r.container, '12345678');
         expect(r.text()).toContain('That code is not right.');
         expect(reload.count).toBe(0);
+    });
+
+    it('PAIRING-133: a refused link’s code says to get a new code, a refused typed code says to check the digits', async () => {
+        stubPc(
+            () => UNPAIRED,
+            () => json({ error: CODE_REFUSED_WORDS }, 403),
+        );
+        history.replaceState(null, '', '/#pair=AAAAAAAAAAAAAAAAAAAAAA');
+        const linked = door();
+        await settle();
+        expect(linked.text()).toContain(LINK_REFUSED_WORDS);
+        expect(linked.text()).not.toContain('Check the eight digits');
+        linked.unmount();
+        history.replaceState(null, '', '/');
+        const typed = door();
+        await settle();
+        await typeAndSend(typed.container, '12345678');
+        expect(typed.text()).toContain(CODE_REFUSED_WORDS);
     });
 
     it('PAIRING-72: a device the PC then pairs leaves the page by itself: it asks again every few seconds', async () => {

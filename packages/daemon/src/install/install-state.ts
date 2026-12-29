@@ -15,8 +15,8 @@ import { replaceFile } from '../config/replace-file.js';
 
 /*
  * What the daemon remembers about plugins the player added by URL (`installed.json` in the install
- * folder): where each came from, the version and permissions the player accepted, the version kept
- * for a rollback, and an update found but not installed yet. Also the presets the player hid.
+ * folder): where each came from, the version and permissions the player accepted, and an update
+ * found but not installed yet. Also the presets the player hid, and the mark of a load in progress.
  */
 
 const debug = createDebug('gameslate:install');
@@ -54,24 +54,36 @@ export const InstalledPluginSchema = AcceptedSchema.extend({
     kind: z.enum(['manifest', 'zip', 'index']),
     autoUpdate: z.boolean(),
     installedAt: z.number(),
-    previous: AcceptedSchema.nullable(),
-    /** the version a rollback stepped back from: not reinstalled automatically */
-    skipVersion: PluginVersionSchema.nullable(),
     /** a newer version found at the URL: its published manifest, its zip (absolute URL), and the
      * permissions it adds */
     pending: z.preprocess(pendingStillValid, PendingSchema.nullable()),
     checkError: z.string().nullable(),
-    /** the zip of an update that failed to install by itself: not tried again by itself */
+    /** the zip of an update that passed its hash and then failed the checks or didn't load: not
+     * tried again by itself (PLUGINS-09) */
     failedSha256: Sha256Schema.nullable().default(null),
 });
 export type InstalledPlugin = z.infer<typeof InstalledPluginSchema>;
+
+/** A new version being loaded in place of the working one (PLUGINS-09). Written before the swap and
+ * cleared once the new one has loaded or been undone: `settleInstall` (install-recovery.ts) puts the
+ * working copy back. `working` is null for a plugin that had no version before; `sha256` is the
+ * new zip's, recorded as failed by the start that finds the mark (PLUGINS-39). */
+export const LoadingMarkSchema = z.object({
+    id: PluginIdSchema,
+    working: PluginVersionSchema.nullable(),
+    next: PluginVersionSchema,
+    sha256: Sha256Schema.nullable().default(null),
+});
 
 export const InstallStateSchema = z.object({
     plugins: z.record(PluginIdSchema, InstalledPluginSchema),
     /** preset ids the player hid */
     hidden: z.array(PluginIdSchema),
+    loading: LoadingMarkSchema.nullable().default(null),
 });
 export type InstallState = z.infer<typeof InstallStateSchema>;
+
+export const NOTHING_INSTALLED: InstallState = { plugins: {}, hidden: [], loading: null };
 
 /** The auto-update switch a plugin added by URL starts with: that of the one it replaces, unless
  * that was an index install, which has none. */
@@ -84,7 +96,7 @@ export const STATE_FILE = 'installed.json';
  * the folders it describes would be orphaned, and guessing their sources isn't possible. */
 export function readInstallState(root: string): InstallState {
     const file = path.join(root, STATE_FILE);
-    if (!fs.existsSync(file)) return { plugins: {}, hidden: [] };
+    if (!fs.existsSync(file)) return NOTHING_INSTALLED;
     const parsed = InstallStateSchema.safeParse(JSON.parse(fs.readFileSync(file, 'utf8')));
     guard(
         parsed.success,
