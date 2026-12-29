@@ -22,3 +22,18 @@ describe('who may identify and read a PC game', () => {
         expect(osFor('linux').games).toBeUndefined();
     });
 });
+
+describe('whether a path names a file, in the OS’s own rules', () => {
+    it('SETTINGS-120: Windows ignores case and splits on both separators; Linux compares exactly, on a slash', () => {
+        const windows = osFor('win32');
+        expect(windows.isFileNamed('Z:\\Games\\RetroArch\\RETROARCH.EXE', 'retroarch.exe')).toBe(
+            true,
+        );
+        expect(windows.isFileNamed('C:/Games/retroarch.exe', 'RetroArch.exe')).toBe(true);
+        expect(windows.isFileNamed('C:\\Games\\other.exe', 'retroarch.exe')).toBe(false);
+        const linux = osFor('linux');
+        expect(linux.isFileNamed('/opt/retroarch/retroarch', 'retroarch')).toBe(true);
+        expect(linux.isFileNamed('/opt/retroarch/RetroArch', 'retroarch')).toBe(false);
+        expect(linux.isFileNamed('/opt/retroarch/retroarch', 'other')).toBe(false);
+    });
+});
