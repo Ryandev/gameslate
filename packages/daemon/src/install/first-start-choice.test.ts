@@ -96,6 +96,7 @@ describe('PLUGINS-62: the record of the choice', () => {
             demo: {
                 permissions: pluginPermissions(pin.entry.manifest, PERMISSION_CONTEXT),
                 reason: null,
+                failedSha256: null,
             },
         });
         expect(saved.wanted.demo?.permissions.length).toBeGreaterThan(0);

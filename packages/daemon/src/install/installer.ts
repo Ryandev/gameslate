@@ -31,7 +31,7 @@ import * as known from './known-plugins.js';
 import { previewOf } from './preview.js';
 import { checkedEntry } from './update-check.js';
 import { recordYes } from './record-yes.js';
-import { withoutWanted } from './wanted-choice.js';
+import { withHidden, withoutWanted } from './wanted-choice.js';
 import { wantedHostFor } from './wanted-host.js';
 import { adoptChoice, tryWanted, type WantedHost, type WantedOutcome } from './wanted-install.js';
 
@@ -214,8 +214,8 @@ export class PluginInstaller {
     }
 
     /** Tries one wanted plugin: its pinned zip, installed as a first start (PLUGINS-63, 64). */
-    installWanted(id: string): Promise<WantedOutcome> {
-        return this.serial(() => tryWanted(this.wantedHost(), id));
+    installWanted(id: string, again = false): Promise<WantedOutcome> {
+        return this.serial(() => tryWanted(this.wantedHost(), id, again));
     }
 
     private wantedHost(): WantedHost {
@@ -269,8 +269,7 @@ export class PluginInstaller {
             guard(!hidden || preset, `${id} isn't a built-in plugin in use`);
             guard(hidden || this.state.hidden.includes(id), `${id} isn't hidden`);
             guard(hidden || !this.find(id), `remove the installed copy of ${id} first`);
-            const others = this.state.hidden.filter(h => h !== id);
-            this.write({ ...this.state, hidden: hidden ? [...others, id] : others });
+            this.write(withHidden(this.state, id, hidden));
             await this.opts.reload();
         });
     }

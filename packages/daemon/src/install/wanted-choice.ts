@@ -27,20 +27,36 @@ export function withChoice(
         const pin = knownEntry(id, index);
         if (!pin) {
             log('plugins-wanted.json names %s, which this GameSlate does not hold: left out', id);
-        } else if (!isHere(id)) {
+        } else if (!isHere(id) && !state.hidden.includes(id)) {
             wanted[id] = {
                 permissions: pluginPermissions(pin.manifest, PERMISSION_CONTEXT),
                 reason: null,
+                failedSha256: null,
             };
         }
     }
     return { ...state, chosen: choice, wanted };
 }
 
+/** The state with `id` hidden or shown (PLUGINS-67). A hidden built-in plugin isn't wanted: it
+ * isn't loaded and has no record, so it would be fetched as a copy under `plugins/`. */
+export function withHidden(state: InstallState, id: string, hidden: boolean): InstallState {
+    const others = state.hidden.filter(h => h !== id);
+    const next = { ...state, hidden: hidden ? [...others, id] : others };
+    return hidden ? withoutWanted(next, id) : next;
+}
+
 /** The state with `id` no longer wanted (installed, removed, or found here). */
 export function withoutWanted(state: InstallState, id: string): InstallState {
     const { [id]: _done, ...rest } = state.wanted;
     return { ...state, wanted: rest };
+}
+
+/** The state with the failed-zip mark of `id`'s wanted entry cleared (Try again, or a newer pin). */
+export function withoutMark(state: InstallState, id: string): InstallState {
+    const entry = Object.hasOwn(state.wanted, id) ? state.wanted[id] : undefined;
+    if (!entry) return state;
+    return { ...state, wanted: { ...state.wanted, [id]: { ...entry, failedSha256: null } } };
 }
 
 /** The state with the reason `id` isn't installed yet, kept at its wanted entry. */

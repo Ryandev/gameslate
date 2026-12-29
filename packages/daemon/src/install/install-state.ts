@@ -81,6 +81,9 @@ export const LoadingMarkSchema = z.object({
 export const WantedEntrySchema = z.object({
     permissions: z.array(PluginPermissionSchema),
     reason: z.string().max(300).nullable(),
+    /** the zip of this plugin that stopped the process while it loaded, with no record to keep it
+     * at: not fetched again by the start (PLUGINS-64); Try again or another pin clears it */
+    failedSha256: Sha256Schema.nullable().default(null),
 });
 export type WantedEntry = z.infer<typeof WantedEntrySchema>;
 

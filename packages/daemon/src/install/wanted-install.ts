@@ -1,10 +1,10 @@
 import createDebug from 'debug';
-import { guard, guardNotNull, type PluginManifest } from '@gameslate/sdk';
+import { guard, type PluginManifest } from '@gameslate/sdk';
 import { downloadKnownZip, NetworkFailure, type FetchFn } from './fetch-plugin.js';
 import { RejectedVersion } from './install-rejected.js';
 import type { InstallState } from './install-state.js';
 import { addedByPin, knownEntry, type KnownEntry } from './known-plugins.js';
-import { withChoice, withoutWanted, withReason } from './wanted-choice.js';
+import { withChoice, withoutMark, withoutWanted, withReason } from './wanted-choice.js';
 import { readWantedFile } from './wanted-file.js';
 
 /*
@@ -52,15 +52,32 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Fetches and installs one wanted plugin's pinned zip. What can't be installed stays wanted, with
  * its reason in the core's words; the caller decides whether to try again. */
-export async function tryWanted(host: WantedHost, id: string): Promise<WantedOutcome> {
+export async function tryWanted(
+    host: WantedHost,
+    id: string,
+    again = false,
+): Promise<WantedOutcome> {
     const { wanted } = host.state();
     const want = Object.hasOwn(wanted, id) ? wanted[id] : undefined;
     guard(want, `${id} isn't a plugin the installer chose`);
     const pin = knownEntry(id, host.index);
-    guardNotNull(pin, `${id} isn't a plugin the core knows`);
-    if (host.isHere(id)) {
+    if (!pin) {
+        /* a newer core's index no longer holds it: nothing can be fetched, and no reason would
+         * be kept to say so */
+        log('%s is wanted but this GameSlate no longer holds it: dropped', id);
+        host.write(withoutWanted(host.state(), id));
+        return { kind: 'failed', reason: NOT_INSTALLED };
+    }
+    if (host.isHere(id) || host.state().hidden.includes(id)) {
+        /* hidden wins over the file: the player shows it again in Settings */
         host.write(withoutWanted(host.state(), id));
         return { kind: 'here' };
+    }
+    if (want.failedSha256 !== null) {
+        if (want.failedSha256 === pin.sha256 && !again) {
+            return { kind: 'failed', reason: want.reason ?? NOT_INSTALLED };
+        }
+        host.write(withoutMark(host.state(), id));
     }
     if (addedByPin(pin, want.permissions).length > 0) {
         host.write(withReason(host.state(), id, WAITS_FOR_YES));

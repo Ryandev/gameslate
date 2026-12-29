@@ -150,7 +150,12 @@ that fails a check is used, and a failed list never lowers what the core's own i
   `installId`, so a reinstall's new choice is read (PLUGINS-26). A plain Install or a silent install
   over an existing one with no choice given writes nothing and leaves the old choice. The zip a
   tester unpacks by hand carries its own `plugins-wanted.json` listing every id of the index it was
-  built from, so that path says "all" in a file and not by a missing one. The uninstaller removes
+  built from, so that path says "all" in a file and not by a missing one. **Step 3 requirement
+  (the writer isn't built; the reader can't yet tell the hand-unpacked zip's file apart, so only
+  this note):** a new `installId` brings back every plugin the player removed under the last one,
+  which is right for a reinstall where they ticked boxes; the zip's own file, which names every
+  id, never replaces a choice already recorded (it must carry a marker the reader can see, and the
+  reader keeps the recorded choice when it has one). The uninstaller removes
   the file with the install's folder (INSTALLER-07). (the maintainer, 2026-12-25, #547)_
 - _PLUGINS-27 (not built: #547) On Linux the one-line command takes the same choice, with the default
   still all and no question: `... | sh -s -- --plugins n64,idtech1` for a named list, `--plugins
@@ -249,7 +254,11 @@ screen and the daemon until the shown list is put in the file.
   reason in the core's words (a rejected version's fixed words, or the network's own; anything
   else, which may carry a plugin's text, is the fixed "it could not be installed" and the detail
   goes to the debug log only). **A failed
-  download never fails the start**, and a failure never stops the next id. (PLUGINS-06, 26)
+  download never fails the start**, and a failure never stops the next id. A wanted id that the
+  index no longer holds is dropped from `wanted` when tried. A wanted plugin whose install ended
+  the process (a mark found at the start, with no plugin record to keep it at) keeps the zip's
+  sha256 and the fixed "it didn't load" words at its wanted entry: a start doesn't fetch it again
+  while the pin's sha256 is that one; "Try again" or another pin does. (PLUGINS-06, 26, 39)
 - **PLUGINS-65** A wanted plugin that failed on the network is tried again after 15 seconds, then 1,
   5 and 15 minutes, then 1 hour, and no more (five retries; the next start begins again), each
   wait counted on the monotonic clock. A hash or manifest mismatch, or a rejected version, is not
@@ -266,7 +275,10 @@ screen and the daemon until the shown list is put in the file.
   later start, a new core or the same file read again. A wanted plugin whose pin now asks for more
   than the permissions kept with it (a newer core's pin) is not installed by itself: it waits for
   the player's yes, with the reason "it asks for more than you were shown". Removing a plugin
-  that is wanted but was never installed drops it from `wanted`. (PLUGINS-06, 08, 10)
+  that is wanted but was never installed drops it from `wanted`. A built-in plugin the player
+  hid is never wanted or fetched, and hiding one drops it from `wanted`: hidden wins over the file,
+  and the player shows it again in Settings. The retry timer is not armed again for a plugin whose
+  try has begun, even queued behind another's download. (PLUGINS-06, 08, 10)
 
 ### A plugin that won't load, and no going back
 

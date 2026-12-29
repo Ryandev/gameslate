@@ -89,7 +89,7 @@ export class FirstStartInstall {
         if (this.running.has(id)) return { kind: 'busy' };
         this.retries.delete(id);
         this.due.delete(id);
-        return this.attempt(id);
+        return this.attempt(id, true);
     }
 
     /** Stops the waiting timer and every try not yet begun (the daemon is stopping). */
@@ -99,13 +99,16 @@ export class FirstStartInstall {
         this.cancelTimer = null;
     }
 
-    private async attempt(id: string): Promise<TryAgainResult> {
+    private async attempt(id: string, again = false): Promise<TryAgainResult> {
         if (this.stopped) return { kind: 'stopped' };
         if (this.running.has(id)) return { kind: 'busy' };
         this.running.add(id);
+        /* no longer due once it begins: queued behind another download it would stay due in the
+         * past, and the timer would be armed for 0 ms over and over */
+        this.due.delete(id);
         try {
             const outcome = await this.installer
-                .installWanted(id)
+                .installWanted(id, again)
                 .catch((e: unknown): WantedOutcome => {
                     /* Reported: the outcome says "failed" in fixed words, kept at the plugin; the
                      * detail is in the debug log only (it may hold a plugin's own text) */
