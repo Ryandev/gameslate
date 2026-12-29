@@ -10,6 +10,7 @@ import { importingModule } from './testing/wasm-modules.js';
 import {
     missingMapProblems,
     newNameSdkProblems,
+    singleSystemProgramWarnings,
     unreadBuildProblems,
     validatePlugin,
 } from './validate.js';
@@ -216,6 +217,41 @@ describe('validatePlugin', () => {
             report: [],
             problems: ["refused: live.js doesn't match its hash"],
         });
+    });
+});
+
+describe('singleSystemProgramWarnings', () => {
+    const source = (gameId: string, executableHints: string[]) => ({ gameId, executableHints });
+
+    it.each([
+        [['Made.x86_64'], 'Windows'],
+        [['Made', 'Made.x86_64'], 'Windows'],
+        [['Made.exe'], 'Linux'],
+        [['Made.EXE', 'Other.exe'], 'Linux'],
+    ])('PLUGINS-68: %j names one system only, so it warns of the %s file', (hints, lacks) => {
+        const warnings = singleSystemProgramWarnings([source('made-up', hints)]);
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0]).toContain('made-up');
+        expect(warnings[0]).toContain(lacks);
+    });
+
+    it('PLUGINS-68: no warning for both systems, or for a game with no program names', () => {
+        expect(
+            singleSystemProgramWarnings([
+                source('both', ['Made.x86_64', 'Made.exe']),
+                source('emulated', []),
+            ]),
+        ).toEqual([]);
+    });
+
+    it('PLUGINS-68: is a warning line of the report, not a problem', async () => {
+        const v = await validatePlugin(builtPlugin([], { listed: ['b'], read: ['b'] }), {
+            log: () => {},
+        });
+        expect(v.problems.filter(p => /Linux|Windows/.test(p))).toEqual([]);
+        expect(v.report.filter(l => l.startsWith('  warning: ')).join('\n')).toMatch(
+            /only Linux program/,
+        );
     });
 });
 

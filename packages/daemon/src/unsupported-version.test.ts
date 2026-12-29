@@ -5,7 +5,7 @@ import { unsupportedVersionNotice } from './unsupported-version.js';
 
 /* a listing the core pins: one game, its aliases, and its builds with their version labels */
 function listing(
-    builds: Array<{ id: string; version?: string }>,
+    builds: Array<{ id: string; version?: string; name?: string }>,
     over: { repo?: string; title?: string } = {},
 ): KnownEntry[] {
     const base = KNOWN_PLUGINS[0];
@@ -97,6 +97,50 @@ describe('unsupportedVersionNotice', () => {
         expect(UnsupportedVersionSchema.safeParse(notice).success).toBe(true);
         expect(notice.game).not.toMatch(/[\u202e\u200b\n]/u);
         expect(notice.game?.length).toBeLessThanOrEqual(300);
+    });
+
+    describe('SHELL-72: the version to choose in Steam', () => {
+        const noticeOf = (
+            system: 'Linux' | 'Windows' | undefined,
+            names: string[],
+            version = 'x',
+        ) =>
+            unsupportedVersionNotice(
+                { gameId: 'game-a', buildId: 'abc', ...(system ? { system } : {}) },
+                listing(names.map((name, i) => ({ id: `${version}${i}`, name }))),
+            );
+
+        it('a Windows version found, a Linux program listed: choose Linux', () => {
+            const notice = noticeOf('Windows', ['Made.x86_64']);
+            expect(notice.useVersion).toBe('Linux');
+            expect(UnsupportedVersionSchema.safeParse(notice).success).toBe(true);
+        });
+
+        it('a Linux version found, a Windows program listed: choose Windows', () => {
+            expect(noticeOf('Linux', ['Made.exe']).useVersion).toBe('Windows');
+        });
+
+        it.each([
+            ['the listing names only the system found', 'Windows', ['Made.exe']],
+            ['the system found is not known', undefined, ['Made.exe', 'Made.x86_64']],
+            ['the listing names no program', 'Linux', []],
+        ] as const)('says nothing when %s', (_why, system, names) => {
+            expect(noticeOf(system, [...names])).not.toHaveProperty('useVersion');
+        });
+
+        it('a plugin that lists an image build only is not a program for another system', () => {
+            const base = listing([{ id: 'x' }]);
+            const entry = base[0];
+            guardNotNull(entry, 'no listing');
+            const [game] = entry.manifest.games;
+            guardNotNull(game, 'no game');
+            game.builds = [{ id: 'rom', name: 'Made.exe', kind: 'image', sha1: 'a'.repeat(40) }];
+            const notice = unsupportedVersionNotice(
+                { gameId: 'game-a', buildId: 'abc', system: 'Linux' },
+                base,
+            );
+            expect(notice).not.toHaveProperty('useVersion');
+        });
     });
 
     it("SHELL-32: the real pinned Ship of Harkinian listing names the game and the plugin's issues", () => {
