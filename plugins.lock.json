@@ -53,9 +53,9 @@
     {
       "id": "ps1",
       "repo": "Ryandev/gameslate-ps1",
-      "version": "0.9.0",
-      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.9.0/ps1-0.9.0.zip",
-      "sha256": "c2abea3c52022a7f45887801b4400ae349b0a203f31355e41e832e81ddf6f3cf"
+      "version": "0.9.1",
+      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.9.1/ps1-0.9.1.zip",
+      "sha256": "d1d4aa72feb5af62cf3e580fb5195252397318d5332960b00ed7b0d46d7f52f2"
     },
     {
       "id": "ps3",
