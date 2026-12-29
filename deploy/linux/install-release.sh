@@ -101,6 +101,7 @@ OLD="$DATA/.old-$$"
 CMD_NEW="$BIN/.gameslate.new-$$"
 UNIT_NEW="$UNIT_DIR/.$SERVICE.new-$$"
 STATUS=''
+WANTED_NEW=''
 UNIT_CHECK=''
 KEEP_OLD=''
 # set from just before the service is stopped until the new install has answered: an end in between
