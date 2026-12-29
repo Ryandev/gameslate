@@ -221,6 +221,12 @@ see if the code were wrong.
 - **A wait is tested with an event longer than the wait,** or one counted from the wrong moment passes (2026-12-28).
 - **Something shared is broken by another caller too,** not only by the one under test: a pack's views switched
   off the sandbox its session read through, and nothing said so (2026-12-28).
+- **A judge that sorts by a value fails on one it doesn't know,** and settles before it reads on every
+  branch: the no-game page's check passed an unknown system, and on Windows read too soon (#994, 2026-12-29).
+- **A changed criterion is looked for by id in `tools/` and `tests/`** (`git grep MAP-578 tools tests`): the
+  demo check that holds the old wording is changed with it, not found by the demo.
+- **Words built from another part's string are tested with that part's real string,** never one made up for
+  the test: a reason that already ended in a full stop got a second one (#942, #1023, 2026-12-29).
 - **Omitted means omitted with everything on.** A test of what a decoder leaves out decodes with
   every source or group on; one that decodes the shipped set passes while that set is empty.
 - **A gated test sweeps the run.** A test on a real run's snapshots decodes every snapshot, not
