@@ -2469,4 +2469,6 @@ blocks are on the game's permissions page, the build is on the game's page under
   the Games page, so the place is held by Settings, which stays; it is let go once the player is
   on a page that is neither Games nor Permissions, and when the Games list is reached straight
   from a Permissions page (its crumb or a link) rather than by Back through the game's own page:
-  that is a new visit, with an empty search (#889).
+  that is a new visit, with an empty search (#889). The Games page also re-renders on the
+  Permissions address before Settings swaps it out; that render is no return to the list, so it
+  neither applies nor spends the kept place.

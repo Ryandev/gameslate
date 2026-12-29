@@ -162,6 +162,41 @@ describe('SETTINGS-682: Back from a game through its Permissions page', () => {
         r.unmount();
     });
 
+    it('SETTINGS-682: two Backs through Permissions, on a scroller that clamps as a browser does, return to the place', async () => {
+        stubPc();
+        window.location.hash = '#settings/games';
+        const r = mount();
+        document.body.append(r.container);
+        typeInto(r, 'nintendo');
+        const scroller = r.container.querySelector<HTMLElement>('.settings-page');
+        if (scroller === null) throw new Error('no settings page');
+        /* a real scroller holds no more than its content allows: the list is tall, the rest short */
+        let top = 0;
+        const room = () => (r.container.querySelector('input') === null ? 0 : 400);
+        Object.defineProperty(scroller, 'scrollTop', {
+            get: () => Math.min(top, room()),
+            set: (value: number) => {
+                top = Math.max(0, Math.min(value, room()));
+            },
+        });
+        scroller.scrollTop = 400;
+        r.click(rowOf(r, 'Yoshi'));
+        await tick();
+        r.click(rowOf(r, 'Permissions'));
+        await tick();
+        expect(window.location.hash).toBe('#settings/permissions/ys');
+        await back();
+        await tick();
+        await back();
+        await tick();
+        expect(window.location.hash).toBe('#settings/games');
+        expect(r.container.querySelector('input')?.value).toBe('nintendo');
+        expect(scroller.scrollTop).toBe(400);
+        expect(document.activeElement).toBe(rowOf(r, 'Yoshi'));
+        r.container.remove();
+        r.unmount();
+    });
+
     it('SETTINGS-682: returns to the list as it was left: what was typed, the scroll and the opened row', async () => {
         vi.stubGlobal(
             'fetch',

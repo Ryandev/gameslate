@@ -1,3 +1,4 @@
+import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GamesKept } from '../hooks/useGamesKept.js';
 import { pluginsApi, pluginView } from '../testing/plugins.js';
@@ -59,6 +60,25 @@ describe('SETTINGS-682: the list mounted with its place kept', () => {
         r.rerender(page(loaded, kept));
         expect(r.container.querySelector('.settings-page')?.scrollTop).toBe(300);
         expect(document.activeElement).toBe(rowOf(r.container, 'ys'));
+        r.container.remove();
+    });
+
+    it('SETTINGS-682: a render while the address is on a game’s Permissions page neither uses nor spends the place', () => {
+        /* the order a browser gives: Games re-renders on the new address before Settings swaps it out */
+        window.location.hash = '#settings/permissions/ys';
+        const kept = keptPlace();
+        const r = render(page(loaded, kept));
+        document.body.append(r.container);
+        expect(kept.places.get('list')).toEqual({ scrollTop: 300, opened: 'game:ys' });
+        expect(r.container.querySelector('.settings-page')?.scrollTop).toBe(0);
+        /* and the real return, through the Games address, still finds it */
+        act(() => {
+            window.location.hash = '#settings/games';
+            window.dispatchEvent(new HashChangeEvent('hashchange'));
+        });
+        expect(r.container.querySelector('.settings-page')?.scrollTop).toBe(300);
+        expect(document.activeElement).toBe(rowOf(r.container, 'ys'));
+        expect(kept.places.has('list')).toBe(false);
         r.container.remove();
     });
 

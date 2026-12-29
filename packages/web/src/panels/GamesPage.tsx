@@ -196,7 +196,8 @@ function useKeptPlace(
     viewKey: string,
     root: RefObject<HTMLElement | null>,
     places: GamesKept['places'],
-    drawn: boolean,
+    /* `away`: the address is off Games, so this render is no return to a list */
+    shown: 'away' | 'waiting' | 'drawn',
 ) {
     const at = useRef<string | null>(null);
     const scroller = useCallback(
@@ -215,7 +216,13 @@ function useKeptPlace(
     );
     useLayoutEffect(() => {
         /* the rows aren't drawn until the games are listed: the place waits for them */
-        if (!drawn || at.current === viewKey) return;
+        /* the address left Games (a game's Permissions) while this page is still up for a render:
+         * that is no return to the list, so its place is neither used nor spent */
+        if (shown === 'away') {
+            at.current = null;
+            return;
+        }
+        if (shown === 'waiting' || at.current === viewKey) return;
         const first = at.current === null;
         at.current = viewKey;
         const el = scroller();
@@ -229,7 +236,7 @@ function useKeptPlace(
             r => r.dataset.open === back.opened,
         );
         row?.focus({ preventScroll: true });
-    }, [viewKey, root, scroller, places, drawn]);
+    }, [viewKey, root, scroller, places, shown]);
     return remember;
 }
 
@@ -242,7 +249,7 @@ export function GamesPage(props: {
     kept?: GamesKept;
 }) {
     const { data, error } = props.api;
-    const { place, go } = useGamePlace();
+    const { place, away, go } = useGamePlace();
     const entries = data === null ? null : gamesOf(data.plugins);
     useLeaveGone(entries, place.game, go);
     const root = useRef<HTMLDivElement>(null);
@@ -261,7 +268,7 @@ export function GamesPage(props: {
         view === null ? 'list' : keyOf(view),
         root,
         kept.places,
-        view !== null,
+        away ? 'away' : view === null ? 'waiting' : 'drawn',
     );
     const open = useCallback(
         (to: GamesTarget) => {
