@@ -6,7 +6,6 @@ const info = (over: Partial<InstalledInfo> = {}): InstalledInfo => ({
     url: 'https://example.test/m.json',
     updates: true,
     autoUpdate: false,
-    previous: null,
     update: null,
     checkError: null,
     index: null,

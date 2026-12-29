@@ -293,6 +293,10 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
   `yarn ui:demo` asks the system for a free port too (`GAMESLATE_DEMO_PORT` overrides): with a
   fixed one, two runs at once (a worktree beside the main tree) shared a demo daemon and failed
   on each other's notes and pins (2026-12-12).
+- **A `ui:demo` check shares its process with the other games' checks, which run beside it** (DEMO-69):
+  what it counts or remembers sits in the function, never compared before and after in a module's
+  variable, and WebKit's clipboard is taken in turn (DEMO-72). Why: the first run in parts failed on
+  both (#914, 2026-12-28).
 
 Why: on 2026-12-05 and 06 the endless-loop test (1963 ms against a 1000 ms bound), the builder
 deadline (2 s) and the WebAssembly reach test (300 ms, first call compiling) failed in loaded
