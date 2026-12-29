@@ -42,6 +42,12 @@ export function discPatterns(patterns: readonly string[]): string[] {
         return takesAnyType(p) || isDiscFile(p) ? [p] : [];
     });
 }
+
+/** Whether the search looks for this game's disc at all: some folder it declares holds a disc's
+ * file type (a game read from a cartridge's ROM has none). */
+export const hasDiscToFind = (game: Pick<Game, 'inputs'>): boolean =>
+    game.inputs.some(input => discPatterns(declaredFiles(input)).length > 0);
+
 /* a .cue is a few lines; the PS1 parser reads no more (psx-process.ts) */
 const MAX_CUE_BYTES = 65536;
 /* the most folders named where a disc goes */
@@ -143,21 +149,56 @@ export class DiscSearch {
         },
     ) {}
 
-    /** One search over `games`, for the discs `plugins` read, in `pc`'s game folders. */
-    look(games: readonly Game[], plugins: readonly PinnedSource[], pc: PcGameFolders): DiscLook {
-        const into: SearchInto = { found: new Map(), notRead: [], suggested: [], lines: new Set() };
-        /* nowhere while Windows hasn't said where the player's own files are (FILES-16, 19) */
-        if (pc.buildFoldersProblem !== null)
-            into.lines.add(`Looking for a disc: ${pc.buildFoldersProblem}`);
-        else this.searchGames(games, plugins, pc, into);
+    /** One search over `games`, for the discs `plugins` read, in `pc`'s game folders. Only when
+     * there is none, one of the `blocked` games' is looked for, so it isn't said to be missing
+     * (SETTINGS-75); beside an allowed game's it never makes two. */
+    look(
+        games: readonly Game[],
+        plugins: readonly PinnedSource[],
+        pc: PcGameFolders,
+        blocked: readonly PinnedSource[] = [],
+    ): DiscLook {
+        const lines = new Set<string>();
+        const look = this.lookFor(games, { plugins, blocked }, pc, lines);
         /* each problem said in the log once, and again only after it went away */
-        for (const line of into.lines) if (!this.said.has(line)) this.o.log(line);
-        this.said = into.lines;
-        if (pc.buildFoldersProblem !== null)
+        for (const line of lines) if (!this.said.has(line)) this.o.log(line);
+        this.said = lines;
+        return look;
+    }
+
+    private lookFor(
+        games: readonly Game[],
+        { plugins, blocked }: Record<'plugins' | 'blocked', readonly PinnedSource[]>,
+        pc: PcGameFolders,
+        lines: Set<string>,
+    ): DiscLook {
+        /* nowhere while Windows hasn't said where the player's own files are (FILES-16, 19) */
+        if (pc.buildFoldersProblem !== null) {
+            lines.add(`Looking for a disc: ${pc.buildFoldersProblem}`);
             return { kind: 'cant-tell', reason: pc.buildFoldersProblem };
+        }
+        const look = this.discsOf(games, plugins, pc, lines);
+        if (look.kind !== 'none' || blocked.length === 0) return look;
+        const other = this.discsOf(games, blocked, pc, lines, true);
+        const saysNothing = look.folders.length === 0 && look.notRead.length === 0;
+        return other.kind !== 'none' || saysNothing ? other : look;
+    }
+
+    /* the discs `plugins` read */
+    private discsOf(
+        games: readonly Game[],
+        plugins: readonly PinnedSource[],
+        pc: PcGameFolders,
+        lines: Set<string>,
+        /* blocked games' discs: none would be read, so "keep one" is no advice (DISC-22) */
+        oneWillDo = false,
+    ): DiscLook {
+        const into: SearchInto = { found: new Map(), notRead: [], suggested: [], lines };
+        this.searchGames(games, plugins, pc, into);
         const discs = [...into.found.values()];
         const [only] = discs;
         if (only && discs.length === 1) return { kind: 'found', disc: only };
+        if (only && oneWillDo) return { kind: 'found', disc: only };
         if (discs.length > 1)
             return { kind: 'several', files: discs.map(d => path.basename(d.file)) };
         return {

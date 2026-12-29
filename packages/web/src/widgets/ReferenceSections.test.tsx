@@ -366,3 +366,33 @@ describe("QUEST-18: a Ref entry's large picture", () => {
         expect(r.container.querySelectorAll('img')).toHaveLength(0);
     });
 });
+
+describe('SPOILERS-84: a Ref list on the title, where no save is read', () => {
+    const section: ReferenceSection = {
+        id: 'songs',
+        title: 'Songs',
+        entries: [{ id: 'bolero', title: 'Bolero of Fire', done: { flag: 'bolero' } }],
+    };
+    const on = (phase: 'title' | 'in_stage', level: SpoilerLevel) => {
+        const s = state({ phase, flags: {} });
+        return render(
+            underSpoilers(
+                <ReferenceSections
+                    sections={[section]}
+                    state={s}
+                    ctx={{}}
+                    isOpen={() => true}
+                    onToggle={() => undefined}
+                    guide={guide}
+                />,
+                scopeAt(level, { state: s }),
+            ),
+        );
+    };
+    it('names no entry at level 2 or 1, and names it at Everything and in play', () => {
+        expect(on('title', 'left').text()).not.toContain('Bolero');
+        expect(on('title', 'found').text()).not.toContain('Bolero');
+        expect(on('title', 'all').text()).toContain('Bolero');
+        expect(on('in_stage', 'left').text()).toContain('Bolero');
+    });
+});

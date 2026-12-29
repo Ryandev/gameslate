@@ -173,7 +173,8 @@ commands (`netcmd.md`) still take a named disc.
   and checked against its plugin's pin), handed the data track the search checked, never the
   `.cue` to read again (DISC-06), and Settings → Connection says "Game disc: `<game>`
   (`<file>` in `<folder>`)", naming the file found (the `.cue`, never the track it names) and its
-  game folder as screens name folders (WINDOWS-08).
+  game folder as screens name folders (WINDOWS-08). A blocked game's disc is looked for only when no
+  allowed game's is found, so it is never said to be missing (SETTINGS-75) and never makes two.
 - **DISC-03** None found: the screens' notice (and Settings, beside the QR code) says "GameSlate
   didn't find a game disc. Put your disc's files in `<folder>`, or `<folder>`, and it finds it by
   itself.", naming up to three declared folders that are offered, those there first and dot
@@ -219,6 +220,9 @@ commands (`netcmd.md`) still take a named disc.
   file or folder it couldn't read (that player has a disc, and is told why it isn't read). So do a
   disc the player named that isn't there (DISC-04) and "GameSlate is loading its plugins."
   _(the lead, 2026-12-28, #870)_
+- **DISC-22** Two discs that both belong to blocked games are not "more than one game disc, keep
+  one": neither would be read, so one of them is given and the reader says why it isn't read
+  (SETTINGS-75). "More than one" is said only of discs of games that may be read. _(#1039)_
 
 ## Security design (`.claude/rules/security-design.md`)
 

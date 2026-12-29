@@ -17,6 +17,13 @@ const logged = new Set<string>();
 /* what Linux appends to a running program's name once its file was replaced */
 const DELETED_SUFFIX = / \(deleted\)$/;
 
+/** A running program's path as it was before its file was replaced, by an update say. */
+export const withoutDeleted = (exePath: string): string => exePath.replace(DELETED_SUFFIX, '');
+
+/** Whether a plugin names the program of file name `program`, in any case of letters. */
+export const isHinted = (plugin: Pick<PinnedSource, 'executableHints'>, program: string): boolean =>
+    plugin.executableHints.some(h => h.toLowerCase() === program.toLowerCase());
+
 /** The program's name as a notice shows it: no path, no arguments, plain text, cut at 64
  * characters (the name is the game's own text, hostile: SETTINGS-84). */
 export function shownRefusedName(program: string): string {
@@ -49,9 +56,8 @@ export function namedRefusal(
     for (const name of names) {
         if (!isNeverRead(name)) continue;
         /* the file's own name: the folders above it hold the player's name and are never kept */
-        const base = path.basename(name.replace(/\\/g, '/')).replace(DELETED_SUFFIX, '');
-        if (plugins.some(p => p.executableHints.some(h => h.toLowerCase() === base.toLowerCase())))
-            return base;
+        const base = path.basename(withoutDeleted(name.replace(/\\/g, '/')));
+        if (plugins.some(p => isHinted(p, base))) return base;
     }
     return undefined;
 }

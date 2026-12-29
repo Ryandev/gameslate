@@ -16,6 +16,7 @@ import { gameFolderRoots, type PcGameFolders } from './game-folders.js';
 
 const BUILD = 'SLUS-00001.11111111';
 const OTHER = 'SLUS-00002.22222222';
+const THIRD = 'SLUS-00003.33333333';
 
 type Game = PluginManifest['games'][number];
 
@@ -78,8 +79,11 @@ function search(log: (line: string) => void = () => {}) {
     return {
         pc,
         s: {
-            look: (games: readonly Game[], plugins: readonly PinnedSource[]) =>
-                discs.look(games, plugins, pc()),
+            look: (
+                games: readonly Game[],
+                plugins: readonly PinnedSource[],
+                blocked: readonly PinnedSource[] = [],
+            ) => discs.look(games, plugins, pc(), blocked),
         },
     };
 }
@@ -91,6 +95,59 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
 
 describe('the disc search', () => {
+    describe('SETTINGS-75: with a game blocked', () => {
+        const games = [game('g', ['~/Games/PSX']), game('b', ['~/Games/Other'])];
+        const allowed = [reader('g')];
+        const blocked = [reader('b', [OTHER])];
+        const blockedDisc = () => write('Games/Other/B.bin', `DISC:${OTHER}`);
+
+        it('DISC-02, SETTINGS-75: a blocked game’s disc beside an allowed one leaves the allowed game’s found', () => {
+            const file = write('Games/PSX/Game.bin', `DISC:${BUILD}`);
+            blockedDisc();
+            const look = search().s.look(games, allowed, blocked);
+            expect(look).toMatchObject({ kind: 'found', disc: { file, gameId: 'g' } });
+        });
+
+        it('SETTINGS-75: alone, the blocked game’s disc is found, so it isn’t said to be missing', () => {
+            blockedDisc();
+            const look = search().s.look(games, allowed, blocked);
+            expect(look).toMatchObject({ kind: 'found', disc: { gameId: 'b' } });
+        });
+
+        it('DISC-22: two discs of two blocked games are not "more than one disc": one is given, so the reader says why it isn’t read', () => {
+            blockedDisc();
+            write('Games/Third/C.bin', `DISC:${THIRD}`);
+            const two = [...games, game('c', ['~/Games/Third'])];
+            const look = search().s.look(two, allowed, [...blocked, reader('c', [THIRD])]);
+            expect(look.kind).toBe('found');
+        });
+
+        it('DISC-22: two discs of two allowed games are still more than one', () => {
+            write('Games/PSX/Game.bin', `DISC:${BUILD}`);
+            write('Games/Other/B.bin', `DISC:${OTHER}`);
+            const look = search().s.look(games, [reader('g'), reader('b', [OTHER])], []);
+            expect(look.kind).toBe('several');
+        });
+
+        it('DISC-03: with no disc at all, the folders named are the allowed games’; with every game blocked, the blocked ones’', () => {
+            fs.mkdirSync(path.join(home, 'Games/PSX'), { recursive: true });
+            fs.mkdirSync(path.join(home, 'Games/Other'), { recursive: true });
+            const { s } = search();
+            expect(s.look(games, allowed, blocked)).toMatchObject({ folders: ['~/Games/PSX'] });
+            expect(s.look(games, [], blocked)).toMatchObject({ folders: ['~/Games/Other'] });
+        });
+
+        it('DISC-05: a file that can’t be read is logged once, whichever search meets it', () => {
+            write('Games/PSX/Bad.bin', 'BAD');
+            write('Games/Other/Bad2.bin', 'BAD');
+            const lines: string[] = [];
+            const { s } = search(line => lines.push(line));
+            s.look(games, allowed, blocked);
+            s.look(games, allowed, blocked);
+            expect(lines).toHaveLength(2);
+        });
+    });
+
     it('DISC-01, 02: finds the one disc a loaded plugin reads, by its cue, in a declared game folder', () => {
         write('Games/PSX/Game.bin', `DISC:${BUILD}`);
         const cue = write('Games/PSX/Game.cue', 'FILE "Game.bin" BINARY\n');

@@ -167,11 +167,6 @@
     margin: 0;
     color: var(--muted);
 }
-.settings-row:focus-visible,
-.settings-crumbs a:focus-visible {
-    outline: 2px solid var(--ink-strong);
-    outline-offset: -2px;
-}
 .settings-row-title {
     font-weight: 600;
 }
@@ -228,10 +223,6 @@
 .settings-btn-danger {
     border-color: var(--brand-red);
     color: var(--danger-text);
-}
-.settings-btn:focus-visible {
-    outline: 3px solid var(--ink-strong);
-    outline-offset: 2px;
 }
 .settings-btn:disabled {
     opacity: 0.55;
@@ -424,11 +415,6 @@ html.settings-popup-open .settings-page {
     color: var(--ink);
     cursor: pointer;
 }
-.settings-need-open:focus-visible,
-.settings-need-dismiss:focus-visible {
-    outline: 2px solid var(--ink-strong);
-    outline-offset: -2px;
-}
 .settings-need-note {
     margin: 0 4px;
     color: var(--muted);
@@ -454,4 +440,66 @@ html.settings-popup-open .settings-page {
 }
 .settings-own .ai-section :is(.fm-input, .tool-btn) {
     min-height: 44px;
+}
+
+/* STEAMENTRY-03: the ring on the control in focus is 3 px and high contrast, drawn from a couch, on
+ * every control of Settings and of a question over it; after a controller's move it shows whatever
+ * the browser last saw (`data-input` is set by the pad, cleared by a touch or a click). Rows sit in
+ * lists that clip, so theirs is drawn inside, and so is a link-like button's (the page edge cut one
+ * by 6 px). The selectors lead with `html`, so no later rule of equal weight in the other sheets
+ * (a row's 2 px, a choice row's) can take the ring back, whatever order the sheets load in.
+ *
+ * The ring has two colours, a dark outline on a light band, so it keeps 3:1 against whatever is
+ * behind it, a pale card (242, 242, 242: the white ring it had was 1.1:1) or a dark one alike: the
+ * dark shows on the pale, the light band on the dark. The band is a shadow 3 px either side of the
+ * outline (it fills the gap the offset leaves, so the dark outline sits in the middle of it). Inside a
+ * row the band is the 3 px outside the dark outline only (an inset 6 px): rows are padded 8 px, and
+ * a band to 9 px reached into the text. A theme moves neither colour. */
+:root {
+    --ring-dark: #0d0d0c;
+    --ring-light: #ffffff;
+}
+html .settings-own :focus-visible,
+html .settings-popup :focus-visible,
+html [data-banners] :focus-visible,
+html[data-input='pad'] .settings-own :focus,
+html[data-input='pad'] [data-banners] :focus,
+html[data-input='pad'] .settings-popup :focus {
+    outline: 3px solid var(--ring-dark);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 9px var(--ring-light);
+}
+html .settings-own .text-link-btn:focus-visible,
+html .settings-list :focus-visible,
+html[data-input='pad'] .settings-own .text-link-btn:focus,
+html[data-input='pad'] .settings-list :focus {
+    outline-offset: -3px;
+    box-shadow: inset 0 0 0 6px var(--ring-light);
+}
+/* a choice's row draws the ring for its radio, inside it like the rows of a list */
+html .choice-row input:focus-visible,
+html[data-input='pad'] .choice-row input:focus {
+    outline: none;
+    box-shadow: none;
+}
+html .choice-row:has(input:focus-visible),
+html[data-input='pad'] .choice-row:has(input:focus) {
+    outline: 3px solid var(--ring-dark);
+    outline-offset: -3px;
+    box-shadow: inset 0 0 0 6px var(--ring-light);
+}
+/* A link or button in a line of words (the banners', 16 px high) draws its ring inside its own box,
+ * which is padded 2 px all round (the margin takes it back, so no word moves; across, no more than the
+ * space before it, so the full stop before it stays clear): an outside
+ * ring and its band covered the words beside it. The box is white with dark words, so the dark ring
+ * keeps 3:1 against what is behind it (the amber tint under a bar made the dark outline 1.4:1). */
+html [data-banners] :is(a, .text-link-btn):focus-visible,
+html[data-input='pad'] [data-banners] :is(a, .text-link-btn):focus {
+    padding: 2px;
+    margin: -2px;
+    background: var(--ring-light);
+    color: var(--ring-dark);
+    outline: 3px solid var(--ring-dark);
+    outline-offset: -3px;
+    box-shadow: none;
 }

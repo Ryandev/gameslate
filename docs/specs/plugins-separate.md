@@ -150,7 +150,12 @@ that fails a check is used, and a failed list never lowers what the core's own i
   `installId`, so a reinstall's new choice is read (PLUGINS-26). A plain Install or a silent install
   over an existing one with no choice given writes nothing and leaves the old choice. The zip a
   tester unpacks by hand carries its own `plugins-wanted.json` listing every id of the index it was
-  built from, so that path says "all" in a file and not by a missing one. The uninstaller removes
+  built from, so that path says "all" in a file and not by a missing one. **Step 3 requirement
+  (the writer isn't built; the reader can't yet tell the hand-unpacked zip's file apart, so only
+  this note):** a new `installId` brings back every plugin the player removed under the last one,
+  which is right for a reinstall where they ticked boxes; the zip's own file, which names every
+  id, never replaces a choice already recorded (it must carry a marker the reader can see, and the
+  reader keeps the recorded choice when it has one). The uninstaller removes
   the file with the install's folder (INSTALLER-07). (the maintainer, 2026-12-25, #547)_
 - _PLUGINS-27 (not built: #547) On Linux the one-line command takes the same choice, with the default
   still all and no question: `... | sh -s -- --plugins n64,idtech1` for a named list, `--plugins
@@ -215,6 +220,65 @@ that fails a check is used, and a failed list never lowers what the core's own i
   plugin is not wanted again at the next start, and can be installed again at whatever version is
   then published (PLUGINS-17). The maps and pictures built for its games are kept unless the player
   says otherwise (SETTINGS-102). (the maintainer, 2026-12-25, #547)_
+
+### The first start, daemon side (step 2 of the build order)
+
+The criteria above that name the first run's page, the Plugins page, the cog's busy bar and the
+signed list (PLUGINS-06's list request, PLUGINS-07, the page lines of PLUGINS-25) stay italic until
+their screens are built. What the daemon does alone is held here, in narrower criteria that cite
+the ones they build on. Nothing writes `plugins-wanted.json` yet (step 3). Step 3 (PLUGINS-05): a
+wanted plugin's `permissions` are read from the daemon's own index when the file is read, so
+"it asks for more than you were shown" (PLUGINS-67) cannot catch a gap between the installer's
+screen and the daemon until the shown list is put in the file.
+
+- **PLUGINS-61** The daemon reads `plugins-wanted.json` (PLUGINS-05, 26) once at its start, checked
+  with a schema: `installId` (a short plain string) and `ids` (plugin ids, no repeats, at most as
+  many as the index holds). **A missing file means nothing is wanted**: nothing is installed, no
+  request is made, and the daemon never reads it as "all". A file that can't be read (not JSON, a
+  wrong shape, an id that isn't a plugin id, a repeat, more ids than the index holds) installs
+  nothing, is left where it is, is never read as "all" (a file over 16 KB, or not a plain file, is
+  one of these), and its reason is kept for Settings →
+  Plugins (`choiceProblem`). An id of the right shape that the index does not hold is not installed
+  and is left out of `wanted`. (PLUGINS-26; the maintainer, 2026-12-25, #547)
+- **PLUGINS-62** Reading a file writes into `installed.json` `chosen` (the file's `installId` and
+  ids, empty for none) and `wanted` (each id of the index still to install, with the permissions
+  the index shows for it). The file is read again only when its `installId` is not the recorded one;
+  after that losing the file changes nothing, and the record survives a restart. (PLUGINS-26)
+- **PLUGINS-63** A first-start install (`how = 'first-start'`) records no file line and gives no
+  reading Allow, so "Read this game?" and the first build's question ask as for any plugin the
+  player has not yet answered (FILES-09); it forgets an earlier yes under the same id, as an added
+  plugin does. It is saved as an index install with its update switch off (SETTINGS-93). (PLUGINS-06)
+- **PLUGINS-64** At its start the daemon installs each wanted id, one at a time, through
+  `installKnown`'s path: one GET of the pinned zip each, nothing else. An id leaves `wanted` when it
+  is installed, or found already installed or loaded. One that fails stays in `wanted` with the
+  reason in the core's words (a rejected version's fixed words, or the network's own; anything
+  else, which may carry a plugin's text, is the fixed "it could not be installed" and the detail
+  goes to the debug log only). **A failed
+  download never fails the start**, and a failure never stops the next id. A wanted id that the
+  index no longer holds is dropped from `wanted` when tried. A wanted plugin whose install ended
+  the process (a mark found at the start, with no plugin record to keep it at) keeps the zip's
+  sha256 and the fixed "it didn't load" words at its wanted entry: a start doesn't fetch it again
+  while the pin's sha256 is that one; "Try again" or another pin does. (PLUGINS-06, 26, 39)
+- **PLUGINS-65** A wanted plugin that failed on the network is tried again after 15 seconds, then 1,
+  5 and 15 minutes, then 1 hour, and no more (five retries; the next start begins again), each
+  wait counted on the monotonic clock. A hash or manifest mismatch, or a rejected version, is not
+  retried by itself. These retries are not a check for updates. Once the daemon is stopping, no
+  timer is set and no further plugin is tried. (PLUGINS-25)
+- **PLUGINS-66** `POST /api/plugins/try-again { pluginId }` tries one wanted plugin at once and
+  starts its waits over. It is taken only from the PC's own page (PAIRING-10): a socket that is
+  not loopback, a Host that is not a loopback name, a proxy header or a foreign Origin is refused,
+  and an id that is not wanted, or one being installed now, is refused with 409 and its reason; an
+  error nobody planned for is 500 in fixed words. A "Try again" during an earlier plugin's try
+  starts that plugin's waits over and it is not tried a second time at once. (PLUGINS-25)
+- **PLUGINS-67** No request is made for a plugin the player did not choose, or while nothing is
+  wanted; a plugin the player removes or installs by hand leaves `wanted` and is not put back by a
+  later start, a new core or the same file read again. A wanted plugin whose pin now asks for more
+  than the permissions kept with it (a newer core's pin) is not installed by itself: it waits for
+  the player's yes, with the reason "it asks for more than you were shown". Removing a plugin
+  that is wanted but was never installed drops it from `wanted`. A built-in plugin the player
+  hid is never wanted or fetched, and hiding one drops it from `wanted`: hidden wins over the file,
+  and the player shows it again in Settings. The retry timer is not armed again for a plugin whose
+  try has begun, even queued behind another's download. (PLUGINS-06, 08, 10)
 
 ### A plugin that won't load, and no going back
 
@@ -442,6 +506,14 @@ no list, or a list that fails a check, nothing changes and every install works a
   `map:` and names the missing file, so the author learns why the app would show no map. A pack with
   `panels: { map: false }`, one with a registry manifest, and one whose asset code serves its game,
   pass. _(#997 item 1)_
+- **PLUGINS-68** `gameslate-plugin validate` warns (a `warning:` line, exit 0) of a game whose
+  source names program files for one system only: every name ends `.exe` (Windows only), or none
+  does (Linux only). The warning names the game and the system it lacks, and says to name the
+  program the other version ships under too, so that version is told "this version isn't
+  supported yet" (SHELL-32) rather than nothing. A source with no program names (a game read in an
+  emulator), and one naming both systems' files, get no warning. _(#1050 item 2, the maintainer,
+  2026-12-29: Blasphemous named only its Linux file, so its Windows version under Proton was not
+  recognised)_
 
 - **PLUGINS-50** A plugin the release pins (its manifest equals the one in the release's own
   `known-plugins.json`, `releasePinned`, WINGAME-02) prints no "wasn't tested with core X" line when

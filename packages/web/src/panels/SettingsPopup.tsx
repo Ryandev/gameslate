@@ -1,12 +1,11 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { guard } from '@gameslate/sdk';
 import { SettingsButton, SettingsButtons } from './SettingsButton.js';
+import { keepFocusIn, useRestoreFocus } from './useModalFocus.js';
 
 /* how many popups are open: a second one is a bug, never a popup on a popup (SETTINGS-160) */
 let openPopups = 0;
 const SCROLL_LOCK_CLASS = 'settings-popup-open';
-const FOCUSABLE =
-    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** A notice: one short thing said, and a Close that has the focus first (SETTINGS-430). */
 export interface NoticePopupProps {
@@ -71,18 +70,7 @@ export function SettingsPopup(props: SettingsPopupProps) {
             document.documentElement.classList.remove(SCROLL_LOCK_CLASS);
         };
     }, []);
-    /* the focus goes back to what opened the popup when it closes (SETTINGS-161): read in the
-     * first render, before Cancel's autofocus takes it */
-    const [opener] = useState(() => document.activeElement);
-    useEffect(() => {
-        const el = box.current;
-        return () => {
-            /* only when the popup is really gone: StrictMode's trial unmount runs this with the
-             * popup still in the page, and the focus then is Cancel's, not the opener's */
-            if (el?.isConnected) return;
-            if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
-        };
-    }, [opener]);
+    useRestoreFocus(box);
     /* Escape cancels the popup and nothing else: taken in the capture phase and stopped, so the
      * shell's own Escape (which leaves Settings) never sees it */
     useEffect(() => {
@@ -95,21 +83,6 @@ export function SettingsPopup(props: SettingsPopupProps) {
         window.addEventListener('keydown', onKey, true);
         return () => window.removeEventListener('keydown', onKey, true);
     }, [onCancel]);
-    /* Tab stays inside the popup: over everything that can take the focus, not its buttons only */
-    const keepFocusIn = (ev: KeyboardEvent) => {
-        if (ev.key !== 'Tab') return;
-        const inside = [...(box.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
-        const first = inside[0];
-        const last = inside[inside.length - 1];
-        const at = document.activeElement;
-        if (ev.shiftKey && (at === first || !box.current?.contains(at))) {
-            ev.preventDefault();
-            last?.focus();
-        } else if (!ev.shiftKey && (at === last || !box.current?.contains(at))) {
-            ev.preventDefault();
-            first?.focus();
-        }
-    };
     return (
         <div className="settings-popup-backdrop" onClick={onCancel}>
             <div
@@ -119,7 +92,7 @@ export function SettingsPopup(props: SettingsPopupProps) {
                 aria-modal="true"
                 aria-labelledby={titleId}
                 onClick={e => e.stopPropagation()}
-                onKeyDown={keepFocusIn}
+                onKeyDown={ev => keepFocusIn(box, ev)}
             >
                 <h2 id={titleId}>{props.title}</h2>
                 <Says {...props} />

@@ -9,6 +9,7 @@ import {
     GameStateSchema,
     PluginSaidSchema,
     ProblemRecordSchema,
+    ProgramSystemSchema,
 } from '@gameslate/sdk';
 import type WebSocket from 'ws';
 import { z } from 'zod';
@@ -283,7 +284,12 @@ export const IpcMessageSchema = z.discriminatedUnion('type', [
         /* a game a plugin knows, in a version none verified (SHELL-37): the daemon says it in its
          * own words from these two, so a wrapper's text never reaches the screen's sentence */
         version: z
-            .object({ gameId: z.string().min(1).max(200), buildId: z.string().max(200).nullable() })
+            .object({
+                gameId: z.string().min(1).max(200),
+                buildId: z.string().max(200).nullable(),
+                /* the program's system, as the matcher read it (SHELL-72) */
+                system: ProgramSystemSchema.optional(),
+            })
             .strict()
             .optional(),
     }),

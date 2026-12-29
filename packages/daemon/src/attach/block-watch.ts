@@ -16,7 +16,8 @@ export function folderCheck(configDir: string, pc: PcGameFolders) {
 /** What the readers are given when the cog's switches or the blocks change (SETTINGS-73). */
 export function readerSources(direct: DirectAttach, own: readonly OwnReader[]) {
     return (sources: PinnedSource[], blocked: PinnedSource[]) => {
-        [direct, ...own].forEach(r => r.setPlugins(sources));
+        direct.setPlugins(sources);
+        own.forEach(r => r.setPlugins(sources, blocked));
         direct.setBlocked(blocked);
     };
 }

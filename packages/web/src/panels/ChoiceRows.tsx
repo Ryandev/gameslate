@@ -1,4 +1,5 @@
 import { useId, type KeyboardEvent } from 'react';
+import { padKeys } from '../gamepad/arrowFocus.js';
 import { guard } from '@gameslate/sdk';
 
 /*
@@ -21,6 +22,9 @@ const ARROW_STEP: Record<string, number> = {
     ArrowLeft: -1,
 };
 
+/* Alt or Cmd with an arrow is the browser's Back and assistive tech's: never ours */
+const withModifier = (e: KeyboardEvent) => e.altKey || e.metaKey || e.ctrlKey || e.shiftKey;
+
 export function ChoiceRows<T extends string>(props: {
     /** the group's visible name (Settings); a pop-up names it by its own question instead */
     legend?: string;
@@ -36,17 +40,36 @@ export function ChoiceRows<T extends string>(props: {
     );
     const id = useId();
     const { options } = props;
-    /* the arrow keys move the choice, wrapping at the ends, as native radio buttons do */
+    /* the arrow keys move the choice, as native radio buttons do */
     const onKeyDown = (e: KeyboardEvent<HTMLFieldSetElement>) => {
+        /* a controller's arrows leave the group (they move the focus; A chooses): they never
+         * change the choice (STEAMENTRY-03) */
+        if (padKeys.has(e.nativeEvent)) return;
+        if (withModifier(e)) return;
+        /* the row that has the focus is not always the chosen one: a focus that moved in from
+         * outside lands on the first */
+        const inputs = [...e.currentTarget.querySelectorAll('input')];
+        const focused = inputs.findIndex(i => i === document.activeElement);
+        /* a browser gives Enter no meaning on a radio button, and a controller's A comes as Enter
+         * from Steam's layouts (STEAMENTRY-03) */
+        if (e.key === 'Enter' && !e.repeat) {
+            const here = options[focused];
+            if (here) props.onChange(here.value);
+            return;
+        }
         const step = ARROW_STEP[e.key];
-        /* Alt or Cmd with an arrow is the browser's Back and assistive tech's: never ours */
-        if (step === undefined || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
-        const at = options.findIndex(o => o.value === props.value);
+        if (step === undefined) return;
+        /* from the row that has the focus, else from the chosen one */
+        const at = focused >= 0 ? focused : options.findIndex(o => o.value === props.value);
+        /* Up and Down stop at the ends and leave the group (the focus moves on, STEAMENTRY-03): a
+         * player with only the arrow keys, as a controller mapped to them is, could never leave it
+         * otherwise. Left and Right wrap, as radio buttons do. */
+        const vertical = e.key === 'ArrowDown' || e.key === 'ArrowUp';
+        if (vertical && (at + step < 0 || at + step >= options.length)) return;
         const next = options[(at + step + options.length) % options.length];
         if (!next) return;
         e.preventDefault();
         props.onChange(next.value);
-        const inputs = e.currentTarget.querySelectorAll('input');
         inputs[options.indexOf(next)]?.focus();
     };
     return (

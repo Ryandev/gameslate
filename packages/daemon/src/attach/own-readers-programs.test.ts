@@ -21,6 +21,8 @@ import type { WindowsProgram } from './windows-programs.js';
 vi.mock('./process-attach.js', async importOriginal => ({
     ...(await importOriginal<typeof processAttach>()),
     runProcessAttach: vi.fn(() => () => {}),
+}));
+vi.mock('./emulator-access.js', () => ({
     osEmulators: vi.fn(() => ({ list: () => [], open: () => null })),
 }));
 
@@ -45,6 +47,7 @@ function start() {
         onWrapperMessage: vi.fn(),
         setDiscStatus: vi.fn(),
         onUnread,
+        onAnswersChanged: vi.fn(),
         consent: {},
         readingNow: {},
     } as unknown as GameSlateDaemon;
@@ -63,6 +66,7 @@ function start() {
             log: () => {},
             games: () => [],
             pc,
+            problem: () => null,
             programs: [entry],
         },
         windows,
@@ -88,8 +92,7 @@ describe('WINGAME-05: the PC-game reader the daemon starts', () => {
         const { loop, onUnread } = start();
         const attach = loop?.[0] as ProgramAttach;
         const unread = vi.spyOn(attach, 'unread');
-        const told = onUnread.mock.calls[0]?.[0] as (gameId: string) => void;
-        told('g');
+        for (const [told] of onUnread.mock.calls as [(gameId: string) => void][]) told('g');
         expect(unread).toHaveBeenCalledWith('g');
     });
 

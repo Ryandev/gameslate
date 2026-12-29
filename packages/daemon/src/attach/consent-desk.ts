@@ -25,7 +25,7 @@ import {
 import { UpdatePauses } from './consent-pauses.js';
 import { readChanged, type FolderDeps } from './consent-folders.js';
 import type { ConsentEntry, ConsentsNow, ReadingConsents } from './reading-consents.js';
-import type { BlocksNow, ReadingBlocks } from './reading-blocks.js';
+import { notReadNotice, type BlocksNow, type ReadingBlocks } from './reading-blocks.js';
 
 /*
  * The first-time read prompt, as the daemon holds it (docs/specs/settings.md, SETTINGS-107..113,
@@ -67,6 +67,9 @@ export interface ConsentDeskDeps extends FolderDeps {
     /** a program is read from now on / no longer */
     readable: (attach: Attach) => void;
     unreadable: (gameId: string) => void;
+    /** an answer, a block or the plugins changed, and every program asked about was decided again:
+     * a reader still searching for a game no question is open about looks at the answers itself */
+    changed?: () => void;
 }
 
 /* the game and plugin of a state line: ids and names, no version */
@@ -74,6 +77,19 @@ const namedOf = (slots: ReturnType<typeof slotsOf>) => ({
     game: slots.game,
     plugin: { id: slots.plugin.id, name: slots.plugin.name },
 });
+
+/* whether the run is one found on Windows, where every run is "found running": not RetroArch's
+ * network commands, which run off Windows (WINMEM-12) */
+function isWindowsRun(run: Run | undefined): boolean {
+    if (run === undefined) return false;
+    switch (run.via) {
+        case undefined:
+        case 'emulator-memory':
+            return true;
+        case 'network-commands':
+            return false;
+    }
+}
 
 const BUILD_ID = /^[A-Za-z0-9._-]{1,128}$/;
 
@@ -95,6 +111,9 @@ export class ConsentDesk {
      * is sent nothing, so an app that doesn't know these messages is never sent one */
     private readonly screens = new Map<ConsentScreen, boolean>();
     private nextId = 1;
+    /* games whose Not now was said to a reader that a launch wrapper then took over from, with the
+     * build it was said for: the wrapper's session for that same build starts from it (SETTINGS-825) */
+    private readonly handedNotNow = new Map<string, string>();
     /* the files as read for the frame being decided: one read of each, however many games ask (a
      * hand edit still applies at the next frame, since each entry point starts a new one) */
     private frame: { consents: ConsentsNow; blocks: BlocksNow } | null = null;
@@ -119,12 +138,15 @@ export class ConsentDesk {
         }
         /* another run of the game: the first run's folder goes with it (GAMEDIR-43) */
         if (old?.attach.run !== undefined) this.deps.programGone?.(attach.gameId);
+        /* taken only by a wrapper's session for the same build, and by nothing later */
+        const handed = this.handedNotNow.get(attach.gameId);
+        this.handedNotNow.delete(attach.gameId);
         const session: Session = {
             attach,
             exe: null,
             facts: null,
             promptId: null,
-            notNowFirst: false,
+            notNowFirst: attach.started === 'through-gameslate' && handed === attach.buildId,
             answeredNoBuild: false,
             journaled: false,
             last: null,
@@ -147,14 +169,7 @@ export class ConsentDesk {
         const found = this.find(attach.gameId);
         const pc = this.deps.pc();
         if (!found || !pc) return null;
-        /* no process id is a program not seen, never one that has gone: its file is not taken as
-         * safe (SETTINGS-541) */
-        const looked: ExeRead =
-            attach.run !== undefined
-                ? { kind: 'path', path: attach.run.path }
-                : attach.pid === null
-                  ? { kind: 'refused' }
-                  : this.deps.exePathOf(attach.pid);
+        const looked = this.exeOf(attach);
         /* a program gone since the question was asked keeps what it showed (SETTINGS-540) */
         if (looked.kind !== 'gone') session.exe = looked;
         const exe: ExeRead = looked.kind === 'gone' ? (session.exe ?? looked) : looked;
@@ -165,10 +180,17 @@ export class ConsentDesk {
             exePath: exe.kind === 'path' ? exe.path : null,
             ...(exe.kind === 'refused' ? { pathRefused: true as const } : {}),
             started: attach.started,
-            ...(attach.run !== undefined ? { windowsRun: true as const } : {}),
+            ...(isWindowsRun(attach.run) ? { windowsRun: true as const } : {}),
             others: (this.deps.plugins() ?? []).map(p => p.manifest),
             pc,
         });
+    }
+
+    /* the program's file. No process id is a program not seen, never one that has gone: its file is
+     * not taken as safe (SETTINGS-541) */
+    private exeOf({ run, pid }: Attach): ExeRead {
+        if (run === undefined) return pid === null ? { kind: 'refused' } : this.deps.exePathOf(pid);
+        return run.path === null ? { kind: 'refused' } : { kind: 'path', path: run.path };
     }
 
     /** A launch wrapper opened a game (`bridge:reading`): the program is asked about. */
@@ -180,6 +202,38 @@ export class ConsentDesk {
      * program the daemon found, not one it started. */
     fromProgram(msg: { gameId: string; program: string; pid: number; buildId: string; run: Run }) {
         return this.attached({ ...msg, started: 'found-running' });
+    }
+
+    /** An emulator was found running, and the game's disc is known (SETTINGS-120): asked about
+     * with the emulator as the program and the disc's image as the build. A PC game already asked
+     * about under the same game id keeps the game's one question. */
+    fromEmulator(msg: {
+        gameId: string;
+        program: string;
+        pid: number | null;
+        buildId: string;
+        run: Run;
+    }): void {
+        const held = this.sessions.get(msg.gameId)?.attach.run;
+        if (held !== undefined && held.via === undefined) return;
+        /* the reader asks `standing` and `mayReadRun`: the decision here is for the screens */
+        void this.attached({ ...msg, started: 'found-running' });
+    }
+
+    /** What the answers kept say of a game's build with no program asked about: whether an
+     * emulator may be opened to look for it at all (SETTINGS-120). Nothing is made by asking. */
+    standing(gameId: string, buildId: string): Decision {
+        this.frame = null;
+        return this.decisionOf({
+            attach: { gameId, buildId, program: null, pid: null, started: 'found-running' },
+            answeredNoBuild: false,
+            notNowFirst: false,
+        });
+    }
+
+    /** "Not read: ..." for a blocked game, or for the file that can't be used (SETTINGS-75, 78). */
+    notReadLine(gameId: string, problem: string | null): string {
+        return notReadNotice(this.find(gameId)?.game.title ?? gameId, problem);
     }
 
     /** Whether one run of a PC game may be read now (WINGAME-10): only the run the player was
@@ -198,13 +252,31 @@ export class ConsentDesk {
      * can't be stored for a program that is gone. Only that exact run (process id and start time):
      * a second run of the game keeps its own question. */
     runEnded(run: RunIdentity): void {
+        const session = this.dropRun(run);
+        if (session?.last === 'read') readChanged(this.deps, session.attach, false);
+        if (session) this.broadcast();
+    }
+
+    /** A launch wrapper takes the game over from the daemon's own reader (NETCMD-15): that
+     * reader's question goes, and no screen is told a game stopped. */
+    handedOver(run: RunIdentity): void {
+        const session = this.dropRun(run);
+        if (!session) return;
+        /* the player's Not now was for the game, not for the reader that asked: the wrapper's
+         * session starts from it (SETTINGS-825), until the game stops */
+        if (session.notNowFirst) this.handedNotNow.set(run.gameId, run.buildId);
+        this.broadcast();
+    }
+
+    /* forgets exactly this run's question, with the "you chose Never" line it put up */
+    private dropRun(run: RunIdentity): Session | null {
+        this.frame = null;
         const session = this.sessions.get(run.gameId);
-        if (!session || session.attach.pid !== run.pid || !sameRun(session.attach.run, run)) return;
+        if (!session || session.attach.pid !== run.pid || !sameRun(session.attach.run, run))
+            return null;
         this.sessions.delete(run.gameId);
         if (session.last === 'refused') this.deps.say(null, this.neverNotice(run.gameId));
-        if (session.last === 'read') readChanged(this.deps, session.attach, false);
-        this.frame = null;
-        this.broadcast();
+        return session;
     }
 
     /** Whether the game's state may be taken now (SETTINGS-107, 113, 117). `opened` is what the
@@ -243,6 +315,12 @@ export class ConsentDesk {
         return !!this.find(gameId) && this.pauses.list().some(p => p.gameId === gameId);
     }
 
+    /** The last launch wrapper left: one that never opened the game takes no Not now with it
+     * (SETTINGS-825); a game it did open has its own session, which is not touched. */
+    wrappersGone(): void {
+        this.handedNotNow.clear();
+    }
+
     /** The game stopped: what it was asked is forgotten, and "Not now" with it (SETTINGS-108). */
     gameStopped(gameId: string): void {
         this.frame = null;
@@ -250,6 +328,7 @@ export class ConsentDesk {
         /* its "you chose Never" line goes with the game, while it is still the one shown */
         if (session?.last === 'refused') this.deps.say(null, this.neverNotice(gameId));
         this.deps.programGone?.(gameId);
+        this.handedNotNow.delete(gameId);
         if (this.sessions.delete(gameId)) this.broadcast();
     }
 
@@ -290,6 +369,7 @@ export class ConsentDesk {
         this.frame = null;
         this.deps.say(null, this.neverNotice(gameId));
         const session = this.sessions.get(gameId);
+        if (which === 'all') this.handedNotNow.delete(gameId);
         if (session && which === 'all') {
             session.notNowFirst = false;
             session.answeredNoBuild = false;
@@ -304,6 +384,7 @@ export class ConsentDesk {
             this.settle(session);
         }
         this.broadcast();
+        this.deps.changed?.();
     }
 
     /* ---- screens ---- */
@@ -353,7 +434,9 @@ export class ConsentDesk {
         );
     }
 
-    private decisionOf(session: Session): Decision {
+    private decisionOf(
+        session: Pick<Session, 'attach' | 'answeredNoBuild' | 'notNowFirst'>,
+    ): Decision {
         const { gameId, buildId } = session.attach;
         const found = this.find(gameId);
         if (!found) return { kind: 'refused', reason: 'no-plugin' };
@@ -465,6 +548,7 @@ export class ConsentDesk {
         this.frame = null;
         for (const session of this.sessions.values()) this.settle(session);
         this.broadcast();
+        this.deps.changed?.();
     }
 
     /* ---- what screens are told ---- */

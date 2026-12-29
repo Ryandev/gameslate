@@ -17,6 +17,13 @@ memory without checking its shape first. Walking a chain, count steps, not names
   poll took 273 ms on a busy laptop, and the sandbox switches a plugin off over its time. Read about
   a hundred objects a poll, start again when the list changes part of the way through, and hold it
   with a test that counts the reads of each poll.
+- **A list that grows with the save is read some at a time, round and round, the last answer kept between.**
+  Count a settled poll's reads at the size a finished save has: the game's scene files give it when no such
+  save is at hand. Hollow Knight's walls took about as many reads as the save had records, 2,500 by the end.
+- **Never keep a thing by its address alone.** The game puts a new record in an old one's place, so a broken wall
+  was missed. Test it by rewriting one record where it stands.
+- **What is kept over a failed read belongs to one save.** Test with two saves that share nothing, and fail each
+  read of the second's first poll: the last save's rooms and ticks showed for a moment (all 2026-12-29).
 - **Read each part apart:** the place, the map, the finds. One that can't be read keeps its last for
   about two seconds, then shows nothing and says why in the plugin's log; the others go on.
 - **A made-up memory needs bytes after each object, and gaps where there is nothing.** With neither,
@@ -70,3 +77,21 @@ memory without checking its shape first. Walking a chain, count steps, not names
 - **Open the app early.** 440 passing tests missed the absent `registry/games/<id>/manifest.json` (no map at
   all), lines too thick for a phone, and pins that gave hidden places away
   (all from Hollow Knight, 2026-12-28 and 29; not released, and only its first room read in the game).
+- **A copied save puts the player beside almost anything:** Hollow Knight's dream gate, written into the copy, set
+  them down in the room to test. On a bench the first key only stands them up. Never the owner's save (2026-12-29).
+- **A second system's version of a game you already read:** first compare the two, before any run. Disassemble both
+  `Assembly-CSharp.dll`s (Mono.Cecil prints every type, field and instruction) and build everything from both sets of
+  files, hashing each output. Blasphemous's Windows and Linux code differed by one line of text and all 384 outputs were
+  the same, so only the core's two layouts were new: Mono's, and the engine's when the plugin uses `readUnityPlaces`.
+- **Both versions' programs go in `executableHints`,** and each build gives its `gameCodeSha1`: a Windows Unity program is
+  the stock player, the same file in many games.
+- **A test copy that starts but breaks may be your sandbox:** Blasphemous makes an empty `DLC` folder in its own data
+  folder as it starts, and in a read-only one the new game was a black screen. Read the game's own log
+  (`output_log.txt`) for the first exception, not the last (all gameslate-blasphemous, 2026-12-29).
+- **Read a count from the field the game counts in, never a list's length.** Three grubs freed in one room are one
+  entry on Hollow Knight's list, so "Free the grubs" could never end. A fixture keeps its lists as the game does.
+- **The game's own map says which save field reveals each mark.** A name learned on meeting is two pins with
+  opposite `hiddenWhen`, over a "known" flag that is always sent; check every person has exactly one pin at every
+  save point (2026-12-29).
+- **Before drawing a state from a save, check the save has the case.** All the freed grubs in the shared saves were
+  in one room the game's map leaves out.

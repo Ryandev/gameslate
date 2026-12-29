@@ -483,6 +483,9 @@ describe('Updater: the checks, in order', () => {
 
 const OLD_RELEASES = 'https://github.com/Ryandev/gameslate/releases/';
 const MOVED_RELEASES = 'https://github.com/NewOrg/gameslate/releases/';
+/* a redirect inside GitHub gives the path alone */
+const OLD_PATH = new URL(OLD_RELEASES).pathname;
+const MOVED_PATH = new URL(MOVED_RELEASES).pathname;
 
 /* The repository moved: every address under the old releases now answers with a redirect to the
  * same path under the new owner's, where what was published is served. */
@@ -491,10 +494,8 @@ function moveRepository(s: World) {
         if (!url.startsWith(OLD_RELEASES)) continue;
         const moved = MOVED_RELEASES + url.slice(OLD_RELEASES.length);
         const rewritten =
-            typeof route === 'object' &&
-            'location' in route &&
-            route.location.startsWith('/Ryandev/gameslate/releases/')
-                ? { location: route.location.replace('/Ryandev/', '/NewOrg/') }
+            typeof route === 'object' && 'location' in route && route.location.startsWith(OLD_PATH)
+                ? { location: MOVED_PATH + route.location.slice(OLD_PATH.length) }
                 : route;
         s.routes.set(moved, rewritten);
         s.routes.set(url, { location: moved });

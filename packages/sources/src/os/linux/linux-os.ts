@@ -3,6 +3,7 @@ import { linuxDesktop } from './linux-desktop.js';
 import { linuxDirs } from './linux-dirs.js';
 import { linuxNetwork } from './linux-network.js';
 import { linuxProcesses } from './linux-processes.js';
+import path from 'node:path';
 
 /* Linux reads a game through /proc, not by opening an emulator, so this is said only by a
  * refusal that isn't built; it names no Windows */
@@ -17,6 +18,7 @@ export const linuxOs: Os = {
     desktop: linuxDesktop,
     dirs: linuxDirs,
     refusalText: linuxRefusalText,
+    isFileNamed: (filePath, name) => path.posix.basename(filePath) === name,
     ownReader: 'network-commands',
     bind: () => {},
 };

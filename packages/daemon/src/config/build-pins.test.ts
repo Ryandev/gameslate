@@ -30,7 +30,7 @@ describe('pinnedSources', () => {
             manifest(5, [{ id: 'NTST.2', name: 'TEST', kind: 'image', sha1 }]),
             [source()],
         );
-        expect(pinned?.pins).toEqual(new Map([['NTST.2', { kind: 'image', sha1 }]]));
+        expect(pinned?.pins).toEqual(new Map([['NTST.2', { kind: 'image', sha1s: [sha1] }]]));
         expect(pinned?.supportedBuildIds.has('NTST.2')).toBe(true);
         expect(pinned?.gameId).toBe('g');
     });

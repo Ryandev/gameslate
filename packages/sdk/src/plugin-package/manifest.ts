@@ -262,6 +262,9 @@ export const GameBuildSchema = z
         kind: z.enum(['program', 'image']).optional(),
         /** an image's sha1 (contract 5); a program has none */
         sha1: Sha1Schema.optional(),
+        /** an image dumped more than one way, each dump someone checked: any of them is the image
+         * (SETTINGS-827); in place of `sha1`, never beside it */
+        sha1s: z.array(Sha1Schema).min(1).max(20).optional(),
         /** the game's version this build is ("9.1.2"), shown to the player as one of the versions
          * that work when another is found (SHELL-34), and the first-time read question's Build line
          * when given, in place of the name (SETTINGS-621); never read as anything else */
@@ -275,13 +278,21 @@ export const GameBuildSchema = z
         message: 'only a program build has game code beside it',
         path: ['gameCodeSha1'],
     })
-    .refine(b => b.sha1 === undefined || b.kind === 'image', {
+    .refine(b => (b.sha1 === undefined && b.sha1s === undefined) || b.kind === 'image', {
         message: 'only an image build has a sha1',
         path: ['sha1'],
     })
-    .refine(b => b.kind !== 'image' || b.sha1 !== undefined, {
+    .refine(b => b.kind !== 'image' || b.sha1 !== undefined || b.sha1s !== undefined, {
         message: 'an image build is pinned by its sha1',
         path: ['sha1'],
+    })
+    .refine(b => b.sha1 === undefined || b.sha1s === undefined, {
+        message: 'an image build lists exactly one of sha1 and sha1s',
+        path: ['sha1s'],
+    })
+    .refine(b => b.sha1s === undefined || new Set(b.sha1s).size === b.sha1s.length, {
+        message: 'a sha1 is listed twice',
+        path: ['sha1s'],
     });
 export type GameBuild = z.infer<typeof GameBuildSchema>;
 
@@ -482,6 +493,7 @@ export const PluginManifestSchema = z
                 message: `a game's mapsSince needs minSdk ${MAPS_SINCE_SDK} or later`,
                 path: ['minSdk'],
             });
+        sha1sNeedTheirSdk(m, ctx);
         const pinsGameCode = m.games.some(g => g.builds?.some(b => b.gameCodeSha1 !== undefined));
         if (pinsGameCode && !atLeast(m.minSdk, GAME_CODE_SDK))
             ctx.addIssue({
@@ -494,6 +506,33 @@ export const PluginManifestSchema = z
 /** The sdk whose core first reads a game's `mapsSince` (SETTINGS-151); an older core's strict
  * schema refuses the key. */
 export const MAPS_SINCE_SDK = '0.44.0';
+
+/** The sdk whose core first takes a WebAssembly module importing from the project's new name
+ * (BRAND-09). The manifest can't show what a module imports, so `gameslate-plugin validate` asks for
+ * it, not this schema. Written before that version is out: validate.test.ts fails if it ships as
+ * another. */
+export const MABEL_IMPORT_SDK = '0.54.0';
+
+/* a manifest listing `sha1s` says the minSdk that reads them (SETTINGS-827) */
+function sha1sNeedTheirSdk(
+    m: {
+        minSdk?: string | undefined;
+        games: ReadonlyArray<{ builds?: readonly GameBuild[] | undefined }>;
+    },
+    ctx: z.RefinementCtx,
+): void {
+    const lists = m.games.some(g => g.builds?.some(b => b.sha1s !== undefined));
+    if (lists && !atLeast(m.minSdk, SHA1S_SDK))
+        ctx.addIssue({
+            code: 'custom',
+            message: `a build with sha1s needs minSdk ${SHA1S_SDK} or later`,
+            path: ['minSdk'],
+        });
+}
+
+/** The sdk whose core first reads an image build's `sha1s` (SETTINGS-827); an older core's strict
+ * schema refuses the key. Written before that version is out, like `MABEL_IMPORT_SDK`. */
+export const SHA1S_SDK = '0.54.0';
 
 /** The sdk whose core first checks a build's `gameCodeSha1` (MONO-01). */
 export const GAME_CODE_SDK = '0.29.0';
@@ -530,7 +569,7 @@ function buildKindProblem(
  * header id and sha1; a contract-4 build, whose kind isn't said, by its id alone, as before. */
 export type BuildPin =
     | { kind: 'program'; gameCodeSha1?: readonly string[] }
-    | { kind: 'image'; sha1: string }
+    | { kind: 'image'; sha1s: readonly string[] }
     | { kind: 'unsaid' };
 
 export function buildPin(build: GameBuild): BuildPin {
@@ -540,10 +579,12 @@ export function buildPin(build: GameBuild): BuildPin {
                 kind: 'program',
                 ...(build.gameCodeSha1 ? { gameCodeSha1: build.gameCodeSha1 } : {}),
             };
-        case 'image':
-            /* GameBuildSchema refuses an image build without one */
-            guard(build.sha1 !== undefined, `image build ${build.id} has no sha1`);
-            return { kind: 'image', sha1: build.sha1 };
+        case 'image': {
+            /* GameBuildSchema refuses an image build with neither */
+            const sha1s = build.sha1s ?? (build.sha1 === undefined ? undefined : [build.sha1]);
+            guard(sha1s !== undefined, `image build ${build.id} has no sha1`);
+            return { kind: 'image', sha1s };
+        }
         case undefined:
             return { kind: 'unsaid' };
     }

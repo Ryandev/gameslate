@@ -426,8 +426,9 @@ Read when you write a walkthrough, a Ref manual or hint text.
   button as the starting spoiler level draws it, not `pins` alone (The Wind Waker's Hero's Charm, 2026-12-27).
 - **What a side quest needs next is what the giver's own code counts** (three goods in the shop, pendants handed
   over in all), not a guide's order of trades: the save often holds just that (2026-12-27).
-- **Enemies' tips in a built file reach a player only after Build in the cog:** the release note says so. Every
-  `seenWhen` in it is met or unmet at the title too, since the app draws one it can't read as met (2026-12-27).
+- **Enemies' tips in a built file reach a player only after Build in the cog:** the release note says so. An
+  enemy whose `seenWhen` can't be read (the title, a load) is not named below Everything and is counted Not
+  tracked (QUEST-10, 2026-12-29).
 - **Write guide text from the game's code or from what the player sees, never down a guide's page.** Reworded line
   by line it shares no run of words and still copies the source's order of facts, which `overlap` can't see. Then
   set the finished passage beside each source and compare the order of its facts. Five games had it, two of them
@@ -437,3 +438,5 @@ Read when you write a walkthrough, a Ref manual or hint text.
   only), or the two files import each other and one reads it before it exists (Demon's Souls, 2026-12-27).
 - **When a tip or a page's name changes, search the other tabs for the old words:** a boss's short tip on its card,
   "see People" in Side Quests after the page became Characters (2026-12-27).
+- **`overlap` at 0 doesn't clear a reworded sentence:** `--paraphrase` lists the ones to read beside their source
+  (2026-12-29).

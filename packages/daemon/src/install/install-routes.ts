@@ -4,7 +4,9 @@ import { PluginIdSchema, Sha256Schema } from '@gameslate/sdk';
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import { readRequestBody } from '../config/boundaries.js';
 import type { Route } from '../http/routes.js';
+import { FirstStartInstall, type RetryClock } from './first-start.js';
 import type { PluginInstaller } from './installer.js';
+import { tryAgainRoute } from './try-again-route.js';
 import { monotonicMs } from '@gameslate/sources';
 
 /*
@@ -17,6 +19,8 @@ import { monotonicMs } from '@gameslate/sources';
  *   /api/plugins/hide         { pluginId, hidden }  hide or show a preset
  *   /api/plugins/auto-update  { pluginId, on }
  *   /api/plugins/check        {}                re-read every manifest URL (the cog opened)
+ *   /api/plugins/try-again    { pluginId }      the PC only: try a chosen plugin again
+ *                                               (try-again-route.ts)
  */
 
 const MAX_BODY_CHARS = 4000;
@@ -69,7 +73,28 @@ export class InstallRoutes {
     constructor(
         private readonly installer: PluginInstaller,
         private readonly now: () => number = monotonicMs,
-    ) {}
+        /** the installer's choice (PLUGINS-05): with it the daemon installs it at its start and
+         * answers "Try again" (PLUGINS-66); without it, neither */
+        wantedFile?: string,
+        clock?: RetryClock,
+    ) {
+        this.firstStart =
+            wantedFile === undefined ? null : new FirstStartInstall(installer, wantedFile, clock);
+    }
+
+    readonly firstStart: FirstStartInstall | null;
+
+    /** Reads the choice and installs it in the background; the start never waits for it or fails
+     * on it (PLUGINS-64). */
+    startFirstStart(): void {
+        /* the install reports each failure at its plugin and never rejects (first-start.ts) */
+        void this.firstStart?.start();
+    }
+
+    /** The daemon is stopping: no timer is left and no further plugin is tried. */
+    stop(): void {
+        this.firstStart?.stop();
+    }
 
     /** Re-reads the manifest URLs unless that was done within the last minute. */
     private async checkSoon(): Promise<unknown> {
@@ -86,12 +111,13 @@ export class InstallRoutes {
             ...Object.entries(ACTIONS),
             ['/api/plugins/check', () => this.checkSoon()],
         ];
-        return actions.map(([pathname, action]) => ({
+        const own: Route[] = actions.map(([pathname, action]) => ({
             method: 'POST',
             path: pathname,
             who: 'paired',
             handle: (req, res) => this.answer(req, res, action),
         }));
+        return this.firstStart === null ? own : [...own, tryAgainRoute(this.firstStart)];
     }
 
     private answer(req: http.IncomingMessage, res: http.ServerResponse, action: Action): void {

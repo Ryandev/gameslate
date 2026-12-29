@@ -19,9 +19,11 @@ import {
     type NetcmdSettings,
 } from './netcmd-attach.js';
 import type { ProblemLog } from '../problems/problem-log.js';
+import type { SourceGate } from './source-gate.js';
 import { osPrograms } from './program-access.js';
 import { ProgramAttach } from './program-attach.js';
-import { ProcessAttach, osEmulators, runProcessAttach, type DiscAnswer } from './process-attach.js';
+import { osEmulators } from './emulator-access.js';
+import { ProcessAttach, runProcessAttach, type DiscAnswer } from './process-attach.js';
 import type { WindowsProgram } from './windows-programs.js';
 import type { GameSlateDaemon } from '../server.js';
 
@@ -38,7 +40,8 @@ export const DISC_SEARCH_MS = 10_000;
 
 /** A reader the daemon runs itself, and how it's told the cog's sources and stopped. */
 export interface OwnReader {
-    setPlugins(sources: readonly PinnedSource[]): void;
+    /** `blocked`: the games the player blocked, whose disc is known and memory never opened */
+    setPlugins(sources: readonly PinnedSource[], blocked?: readonly PinnedSource[]): void;
     stop(): void;
 }
 
@@ -50,6 +53,8 @@ export interface ReaderDeps {
     games: () => ReadonlyArray<PluginManifest['games'][number]>;
     /** this PC's game folders, as the folder rule judges them */
     pc: () => PcGameFolders;
+    /** why a file every reader depends on can't be used, or null (SETTINGS-367) */
+    problem: () => string | null;
     now?: () => number;
     /** the PC games to read (the developer build's own list); absent, the core's */
     programs?: readonly WindowsProgram[];
@@ -61,7 +66,10 @@ export function ownReaderDeps({
     control,
     ...rest
 }: Pick<ReaderDeps, 'hashes' | 'problems' | 'log' | 'programs'> & {
-    control: () => { manifests(): ReadonlyArray<{ manifest: PluginManifest }> };
+    control: () => {
+        manifests(): ReadonlyArray<{ manifest: PluginManifest }>;
+        gate(): Pick<SourceGate, 'problem'>;
+    };
 }): ReaderDeps {
     /* the disc search judges the folders every DISC_SEARCH_MS: a folder left out is said when
      * it first is, and again only after it was let in for a while */
@@ -80,6 +88,7 @@ export function ownReaderDeps({
                 .manifests()
                 .flatMap(p => p.manifest.games),
         pc: judged,
+        problem: () => control().gate().problem(),
     };
 }
 
@@ -88,7 +97,8 @@ export function ownReaderDeps({
 export interface DiscSource {
     disc(): DiscAnswer;
     status(): DiscStatus | null;
-    setPlugins(sources: readonly PinnedSource[]): void;
+    /** `blocked`: the blocked games' sources, whose disc counts only when there is no other */
+    setPlugins(sources: readonly PinnedSource[], blocked?: readonly PinnedSource[]): void;
 }
 
 /** The disc the player named: read as named, nothing searched (DISC-04); a name that leads
@@ -134,12 +144,13 @@ const LOADING = 'GameSlate is loading its plugins.';
 export function searchedDiscSource(deps: ReaderDeps, search: Pick<DiscSearch, 'look'>): DiscSource {
     const now = deps.now ?? monotonicMs;
     let plugins: readonly PinnedSource[] | null = null;
+    let blockedGames: readonly PinnedSource[] = [];
     let last: { at: number; status: DiscStatus; file: string | null; track: string | null } | null =
         null;
     const current = (loaded: readonly PinnedSource[]) => {
         if (last && now() - last.at < DISC_SEARCH_MS) return last;
         const pc = deps.pc();
-        const look = search.look(deps.games(), loaded, pc);
+        const look = search.look(deps.games(), loaded, pc, blockedGames);
         const found = look.kind === 'found' ? look.disc : null;
         const status = discStatusOf(look, pc);
         /* the full path in the log only (DISC-05); said again only when it changes */
@@ -158,8 +169,9 @@ export function searchedDiscSource(deps: ReaderDeps, search: Pick<DiscSearch, 'l
             return noDiscYet(status) ? { notice, whenEmulatorRuns: true } : { notice };
         },
         status: () => (plugins === null ? null : current(plugins).status),
-        setPlugins: sources => {
+        setPlugins: (sources, blocked = []) => {
             plugins = sources;
+            blockedGames = blocked;
             last = null;
         },
     };
@@ -176,21 +188,25 @@ function newProcessAttach(
     deps: ReaderDeps,
     os: Os,
 ): OwnReader {
-    const attach = new ProcessAttach(daemon, [], {
+    const attach = new ProcessAttach(daemon, daemon.consent, [], {
         disc: () => discs.disc(),
         hashes: deps.hashes,
+        problem: deps.problem,
         emulators: osEmulators(os),
         log: deps.log,
         onProblem: record => deps.problems.add(record),
     });
     daemon.onWrapperMessage(() => attach.wrapperConnected());
+    daemon.onUnread(gameId => attach.unread(gameId));
+    daemon.onAnswersChanged(() => attach.answersChanged());
     daemon.setDiscStatus(() => discs.status());
     const stop = runProcessAttach(attach, DIRECT_POLL_MS);
-    deps.log("  Reading the game disc's game in running emulators' memory");
+    deps.log("  Reading the game disc's game in running emulators' memory, once it is allowed");
     return {
-        setPlugins: sources => {
-            discs.setPlugins(sources);
-            attach.setPlugins(sources);
+        setPlugins: (sources, blocked = []) => {
+            /* a blocked game's disc is still found, so it isn't said to be missing */
+            discs.setPlugins(sources, blocked);
+            attach.setPlugins(sources, blocked);
         },
         stop,
     };
@@ -226,18 +242,20 @@ function newNetcmdAttach(
     settings: NetcmdSettings,
     deps: ReaderDeps,
 ): OwnReader {
-    const netcmd = new NetcmdAttach(daemon, [], {
+    const netcmd = new NetcmdAttach(daemon, daemon.consent, [], {
         settings,
         hashes: deps.hashes,
+        problem: deps.problem,
         log: deps.log,
         onProblem: record => deps.problems.add(record),
     });
     daemon.onWrapperMessage(() => netcmd.wrapperConnected());
+    daemon.onUnread(gameId => netcmd.unread(gameId));
     const stop = runNetcmdAttach(netcmd);
     deps.log(
-        `  Reading ${path.basename(settings.disc)} through RetroArch's network commands (UDP ${settings.port})`,
+        `  Reading ${path.basename(settings.disc)} through RetroArch's network commands (UDP ${settings.port}), once it is allowed`,
     );
-    return { setPlugins: sources => netcmd.setPlugins(sources), stop };
+    return { setPlugins: (sources, blocked) => netcmd.setPlugins(sources, blocked), stop };
 }
 
 /** The reader for the named disc on this system, started; none when no disc is named. */

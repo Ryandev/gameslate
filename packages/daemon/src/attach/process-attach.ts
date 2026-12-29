@@ -1,26 +1,26 @@
 import {
     monotonicMs,
     PLATFORMS,
-    processesOf,
-    processMemoryOf,
     RamNotFoundError,
     sessionOn,
     type ConsoleImage,
     type ConsoleMemory,
-    type Os,
     type OpenRefused,
     type Platform,
     type ProcessEntry,
-    type ProcessMemory,
 } from '@gameslate/sources';
 import { isNeverRead, type ProblemRecord } from '@gameslate/sdk';
 import type { PluginSession } from '@gameslate/sdk/plugin';
 import type { PinnedSource } from '../config/build-pins.js';
+import { isPlainWindowsPath } from '../game-folders/windows-rule.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { daemonLoop } from '../loop-watch.js';
 import { logRefused } from './never-read.js';
 import type { FoundVersion } from '../unsupported-version.js';
 import { matchConsole, type PluginMatch } from './process-match.js';
+import type { RunIdentity } from './consent-view.js';
+import { EmulatorQuestion, type EmulatorDesk } from './emulator-question.js';
+import type { EmulatorAccess, OpenEmulator } from './emulator-access.js';
 import type { ReadingNow } from './reading-now.js';
 import { waitsToRestart } from './restart-wait.js';
 import type { GameSlateDaemon } from '../server.js';
@@ -29,7 +29,8 @@ import type { GameSlateDaemon } from '../server.js';
  * The daemon's own reader on Windows (docs/specs/windows-memory.md): the named disc's game read
  * straight from a running emulator's memory, as the launch wrapper reads /proc/<pid>/mem on Linux.
  * Only known emulators are opened here, with read and query rights (WINMEM-02; a listed PC game
- * is read by program-attach.ts, after the player's yes); the console's RAM is
+ * is read by program-attach.ts), and only once the player has allowed the disc's build
+ * (SETTINGS-120): until then an emulator is only listed and told apart. The console's RAM is
  * found by its platform's own search (WINMEM-04). It is the only emulator reader the daemon runs there:
  * RetroArch's network commands don't start on Windows (WINMEM-12).
  */
@@ -39,50 +40,10 @@ export const PROCESS_LOOK_MS = 1200;
 /* samples in a row that may fail before the game is taken as stopped (NETCMD-14's count) */
 const FAILED_SAMPLES = 3;
 
-/** An emulator open for reading: its memory, whether it still runs, and its handle's close. */
-export interface OpenEmulator extends ProcessMemory {
-    readonly pid: number;
-    running(): boolean;
-    close(): void;
-}
-
 /** The disc to read, or why there is none, for the screens. `whenEmulatorRuns` marks a plain
  * "no disc" notice, said only while an emulator runs (DISC-20); any other notice is about a disc
  * that was found, or named, and is said at once (DISC-21). */
 export type DiscAnswer = { path: string } | { notice: string; whenEmulatorRuns?: true };
-
-/** The running emulators, and opening one (windows-memory.ts; a fake in tests). */
-export interface EmulatorAccess {
-    list(): ProcessEntry[];
-    open(entry: ProcessEntry): OpenEmulator | OpenRefused;
-    /** what the player is told about a refusal that isn't `gone`, in the OS's own words */
-    refusalText(entry: ProcessEntry, refusal: OpenRefused): string;
-}
-
-/** The emulators the OS's process view lists (known ones only, never this process), opened by
- * id for reading (OSPROC-06). Binds the OS now, so a Windows zip without koffi.node stops GameSlate
- * as it starts the reader, naming the file (WINMEM-09, OSPROC-07), not at a first look that may
- * never come. */
-export function osEmulators(os: Os): EmulatorAccess {
-    /* bound now, so a zip without koffi.node stops GameSlate as it starts the reader, naming the
-     * file (WINMEM-09, OSPROC-07), not at the first look that may never come */
-    os.bind();
-    const processes = processesOf(os);
-    return {
-        list: () => processes.emulators(),
-        refusalText: (entry, refusal) => os.refusalText(entry.exeName, refusal),
-        open: entry => {
-            const reader = processes.openMemory(entry.pid);
-            if ('refused' in reader) return reader;
-            return {
-                pid: reader.pid,
-                ...processMemoryOf(reader),
-                running: () => reader.running(),
-                close: () => reader.close(),
-            };
-        },
-    };
-}
 
 type Daemon = Pick<
     GameSlateDaemon,
@@ -90,14 +51,21 @@ type Daemon = Pick<
     | 'hasUnintroducedWrapper'
     | 'reportUnsupported'
     | 'ingestGameState'
-    | 'readerMayRead'
     | 'ingestGameStopped'
 > & { readingNow: Pick<ReadingNow, 'begin' | 'end'> };
+
+/* the disc's game a look is about */
+interface DiscGame {
+    image: ConsoleImage;
+    plugin: PinnedSource;
+    disc: string;
+}
 
 interface Streaming {
     plugin: PinnedSource;
     session: PluginSession;
     emulator: OpenEmulator;
+    run: RunIdentity;
     exeName: string;
     failures: number;
 }
@@ -111,15 +79,23 @@ export class ProcessAttach {
     private notice: string | null = null;
     private noticeFound = false;
     private lastLogged: string | null = null;
+    private readonly question: EmulatorQuestion;
+    /* the blocked games' sources: their disc is known, and their emulator never opened */
+    private blocked: readonly PinnedSource[] = [];
+    /* the game the open emulators are searched for */
+    private searched: { plugin: PinnedSource; buildId: string } | null = null;
 
     constructor(
         private readonly daemon: Daemon,
+        private readonly desk: EmulatorDesk,
         private plugins: readonly PinnedSource[],
         private readonly host: {
             /** the disc to read: the player's (GAMESLATE_DISC), or the one found by itself; else
              * why there's none, for the screens (DISC-02, 03) */
             disc: () => DiscAnswer;
             hashes: ImageHashes;
+            /** why a file every reader depends on can't be used, or null (SETTINGS-367) */
+            problem: () => string | null;
             emulators: EmulatorAccess;
             log: (line: string) => void;
             now?: () => number;
@@ -127,7 +103,9 @@ export class ProcessAttach {
             /** a game that couldn't be read, as a problem record (REPORTS-19) */
             onProblem?: (record: ProblemRecord) => void;
         },
-    ) {}
+    ) {
+        this.question = new EmulatorQuestion(desk, host.problem);
+    }
 
     /** Whether it streams a game now. */
     get streaming(): boolean {
@@ -135,21 +113,39 @@ export class ProcessAttach {
     }
 
     /** The sources it may read with (the cog's switches); stops one switched off. */
-    setPlugins(plugins: readonly PinnedSource[]): void {
+    setPlugins(plugins: readonly PinnedSource[], blocked: readonly PinnedSource[] = []): void {
         this.plugins = plugins;
+        this.blocked = blocked;
         const s = this.streamingNow;
         if (s && !plugins.includes(s.plugin)) this.stop('stopped');
+        this.answersChanged();
     }
 
-    /** Stops reading when a launch wrapper connects: its game is its own. */
+    /** The desk took the answer away for `gameId` (Forget, Never, Block, a pause): its session
+     * closes now, not at the next sample (SETTINGS-121). */
+    unread(gameId: string): void {
+        if (this.streamingNow?.plugin.gameId === gameId) this.stop('unread');
+    }
+
+    /** An answer, a block or the plugins changed: the emulators being searched for a game that may
+     * not be read any more close now, not at the next look (SETTINGS-120). */
+    answersChanged(): void {
+        if (this.searched === null || this.opened.size === 0) return;
+        const { plugin, buildId } = this.searched;
+        if (!this.mayLook(plugin, buildId)) this.closeOpened(new Set());
+    }
+
+    /** Stops reading, and searching, when a launch wrapper connects: its game is its own. */
     wrapperConnected(): void {
         this.stop('handed-over');
+        this.closeOpened(new Set());
+        this.question.handedOver();
     }
 
     /** One step: a sample while a game streams, else a look for one. */
     tick(): void {
         if (this.daemon.hasIpcBridge() || this.daemon.hasUnintroducedWrapper()) {
-            return this.stop('handed-over');
+            return this.wrapperConnected();
         }
         if (this.streamingNow) return this.sample(this.streamingNow);
         if (this.now() - this.lookedAt < PROCESS_LOOK_MS) return;
@@ -159,7 +155,7 @@ export class ProcessAttach {
 
     close(): void {
         this.stop('stopped');
-        this.closeOpened(new Set());
+        this.nothingToAsk();
         this.say(null);
     }
 
@@ -167,37 +163,133 @@ export class ProcessAttach {
         return (this.host.now ?? monotonicMs)();
     }
 
+    private mayLook(plugin: PinnedSource, buildId: string): boolean {
+        return this.plugins.includes(plugin) && this.question.mayLook(plugin.gameId, buildId);
+    }
+
     /* Identifies the disc, then looks for its game in each running emulator. */
     private look(): void {
         const disc = this.host.disc();
         if ('notice' in disc) {
-            this.closeOpened(new Set());
+            this.nothingToAsk();
             const wanted = !disc.whenEmulatorRuns || this.runningEmulators().length > 0;
             return this.say(wanted ? disc.notice : null);
         }
         const match = matchConsole(
             { args: [disc.path] },
-            this.plugins,
+            [...this.plugins, ...this.blocked],
             this.host.platforms ?? PLATFORMS,
             this.host.hashes,
         );
         const image = match?.console;
         const plugin = match?.plugin;
         if (!plugin || !image) {
-            this.closeOpened(new Set());
+            this.nothingToAsk();
             this.recordUnread(match);
             return this.sayUnmatched(match);
         }
         const running = this.runningEmulators();
-        this.closeOpened(new Set(running.map(e => e.pid)));
+        const pids = new Set(running.map(e => e.pid));
+        /* not allowed (any more): nothing is held open while the player is asked */
+        const mayLook = this.mayLook(plugin, image.buildId);
+        this.searched = mayLook ? { plugin, buildId: image.buildId } : null;
+        this.closeOpened(mayLook ? pids : new Set());
+        this.endStaleQuestion(plugin.gameId, image.buildId, pids);
         if (waitsToRestart(plugin)) return;
+        const emulators = this.askedFirst(running);
+        const game = { image, plugin, disc: disc.path };
+        if (mayLook) this.lookInEach(emulators, game);
+        else this.say(this.askAbout(emulators, game));
+    }
+
+    /* the emulator asked about left, or the disc is another's: the question goes */
+    private endStaleQuestion(gameId: string, buildId: string, running: ReadonlySet<number>): void {
+        const about = this.question.about;
+        if (about?.pid == null) return;
+        const still = about.gameId === gameId && about.buildId === buildId;
+        if (!still || !running.has(about.pid)) this.question.ended();
+    }
+
+    /* the game isn't allowed: one question for it, about the first emulator Windows tells apart,
+     * however many run. Returns what the screens say */
+    private askAbout(
+        running: readonly ProcessEntry[],
+        { image: { buildId }, plugin: { gameId } }: DiscGame,
+    ): string | null {
+        let refused: string | null = null;
+        for (const entry of running) {
+            const run = this.runOf(entry, gameId, buildId);
+            if (run === null) continue;
+            if (!('notice' in run)) {
+                this.question.ask(run, entry.exeName);
+                return this.question.notReadAsked(gameId, buildId);
+            }
+            refused ??= run.notice;
+        }
+        /* a blocked game is said to be blocked before anything about its emulator */
+        return refused === null ? null : (this.question.notReadUnasked(gameId, buildId) ?? refused);
+    }
+
+    /* the game is allowed: looks for it in each emulator, until it streams */
+    private lookInEach(running: readonly ProcessEntry[], game: DiscGame): void {
+        const { gameId } = game.plugin;
+        const { buildId } = game.image;
         let detail: string | null = null;
         for (const entry of running) {
-            const found = this.lookIn(entry, image, plugin, disc.path);
+            const run = this.runOf(entry, gameId, buildId);
+            if (run === null) continue;
+            if ('notice' in run) {
+                detail ??= run.notice;
+                continue;
+            }
+            const found = this.lookIn(entry, run, game);
             if (found === 'streaming') return;
             if (found) detail ??= found.notice;
         }
         this.say(detail);
+    }
+
+    /* no disc to read: no emulator stays open, and no question is left about one */
+    private nothingToAsk(): void {
+        this.closeOpened(new Set());
+        this.question.ended();
+    }
+
+    /* the emulator the player is being asked about keeps the question while it runs */
+    private askedFirst(running: readonly ProcessEntry[]): ProcessEntry[] {
+        const asked = this.question.about?.pid;
+        return [...running.filter(e => e.pid === asked), ...running.filter(e => e.pid !== asked)];
+    }
+
+    /* which run of the emulator this is, or what the player is told when Windows won't say; null
+     * for one that has gone */
+    private runOf(
+        entry: ProcessEntry,
+        gameId: string,
+        buildId: string,
+    ): RunIdentity | { notice: string } | null {
+        const known = this.host.emulators.identify(entry);
+        if ('refused' in known) {
+            const notice = this.refusedNotice(entry, known, gameId);
+            return notice === null ? null : { notice };
+        }
+        const { startTime } = known;
+        /* a file on a share, which no screen can name and no folder rule can judge, is one the
+         * question says GameSlate can't see (SETTINGS-368) */
+        const file = isPlainWindowsPath(known.path) ? known.path : null;
+        return { gameId, pid: entry.pid, buildId, startTime, path: file, via: 'emulator-memory' };
+    }
+
+    /* what the player is told when Windows refuses an emulator, recorded unless they can put it
+     * right (it runs as administrator); null for one that has gone */
+    private refusedNotice(
+        entry: ProcessEntry,
+        refusal: OpenRefused,
+        gameId: string,
+    ): string | null {
+        if (refusal.refused === 'gone') return null;
+        if (refusal.refused !== 'access-denied') this.record('attach-failed', undefined);
+        return `${gameId}: ${this.host.emulators.refusalText(entry, refusal)}`;
     }
 
     /* never read (SETTINGS-104): not opened, not recorded; the rest are looked in */
@@ -213,11 +305,11 @@ export class ProcessAttach {
      * about it (null for nothing: still searching, or not this emulator's game). */
     private lookIn(
         entry: ProcessEntry,
-        image: ConsoleImage,
-        plugin: PinnedSource,
-        disc: string,
+        run: RunIdentity,
+        game: DiscGame,
     ): 'streaming' | { notice: string } | null {
-        const emulator = this.openOrRefuse(entry, plugin.gameId);
+        const { image, plugin, disc } = game;
+        const emulator = this.openOrRefuse(entry, run);
         if (emulator === null) return null;
         if (typeof emulator === 'string') return { notice: emulator };
         let memory: ConsoleMemory | null;
@@ -229,17 +321,22 @@ export class ProcessAttach {
         } catch (e) {
             /* Recovered: an emulator running something else: the named disc is the player's choice, not
              * what this emulator was started with, so its absence is quiet (WINMEM-05) */
-            if (e instanceof RamNotFoundError) return null;
+            if (e instanceof RamNotFoundError) {
+                /* and nothing waits for this game's data any more (FIRSTRUN-22) */
+                if (this.question.about?.pid === entry.pid) this.question.ended();
+                return null;
+            }
             this.record('attach-failed', image.platform.id);
             return { notice: `${plugin.gameId} in ${entry.exeName}: ${messageOf(e)}` };
         }
         /* still searching, or the game hasn't booted */
         if (!memory) return null;
-        /* no answer is asked of these readers yet: they read nothing (SETTINGS-120) */
-        if (!this.daemon.readerMayRead(plugin.gameId)) return null;
+        /* the game is there: the run is the desk's from here, and it answers for exactly it */
+        if (!this.question.mayRead(run, entry.exeName)) return null;
         const session = sessionOn(plugin, memory);
         if (!session) return null;
-        this.streamingNow = { plugin, session, emulator, exeName: entry.exeName, failures: 0 };
+        const { exeName } = entry;
+        this.streamingNow = { plugin, session, emulator, run, exeName, failures: 0 };
         this.closeOpened(new Set([entry.pid]));
         this.say(null);
         this.daemon.readingNow.begin(plugin.gameId, {
@@ -253,16 +350,16 @@ export class ProcessAttach {
     }
 
     /* The emulator's process open for reading, or what the player is told when Windows refused. */
-    private openOrRefuse(entry: ProcessEntry, gameId: string): OpenEmulator | string | null {
+    private openOrRefuse(entry: ProcessEntry, run: RunIdentity): OpenEmulator | string | null {
         const known = this.opened.get(entry.pid);
         if (known) return known;
         const opened = this.host.emulators.open(entry);
-        if ('refused' in opened) {
-            /* gone between the list and the open: nothing to say */
-            if (opened.refused === 'gone') return null;
-            const said = `${gameId}: ${this.host.emulators.refusalText(entry, opened)}`;
-            if (opened.refused !== 'access-denied') this.record('attach-failed', undefined);
-            return said;
+        if ('refused' in opened) return this.refusedNotice(entry, opened, run.gameId);
+        /* held open, the id can't be used again: the run opened is the run that was asked about */
+        const now = this.host.emulators.identify(entry);
+        if ('refused' in now || now.startTime !== run.startTime) {
+            opened.close();
+            return 'refused' in now ? this.refusedNotice(entry, now, run.gameId) : null;
         }
         this.opened.set(entry.pid, opened);
         return opened;
@@ -298,6 +395,8 @@ export class ProcessAttach {
     }
 
     private sample(s: Streaming): void {
+        /* the answer, before every sample: a no is never read past (SETTINGS-120) */
+        if (!this.desk.mayReadRun(s.run)) return this.stop('unread');
         if (!s.emulator.running()) {
             this.host.log(`${s.plugin.gameId}: ${s.exeName} exited`);
             return this.stop('stopped');
@@ -323,7 +422,8 @@ export class ProcessAttach {
         }
     }
 
-    private stop(why: 'stopped' | 'handed-over'): void {
+    /* `unread`: the desk took the yes away, and has told the screens itself (SETTINGS-121) */
+    private stop(why: 'stopped' | 'handed-over' | 'unread'): void {
         const s = this.streamingNow;
         if (!s) return;
         this.streamingNow = null;
@@ -352,9 +452,11 @@ export class ProcessAttach {
     /* Its own notice only: clearing never takes down another reader's. */
     private say(detail: string | null, found?: FoundVersion): void {
         if (detail === this.notice && (found !== undefined) === this.noticeFound) return;
+        const before = this.notice;
         this.notice = detail;
         this.noticeFound = found !== undefined;
-        if (found) this.daemon.reportUnsupported(detail, undefined, found);
+        if (detail === null) this.daemon.reportUnsupported(null, before ?? undefined);
+        else if (found) this.daemon.reportUnsupported(detail, undefined, found);
         else this.daemon.reportUnsupported(detail);
     }
 

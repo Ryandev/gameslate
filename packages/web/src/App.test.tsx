@@ -672,6 +672,14 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
     const settle = async () => {
         for (let i = 0; i < 4; i++) await act(async () => new Promise(r => setTimeout(r, 0)));
     };
+    /** the PC's answer on /api/pairing: its own page; or, for a first device (`firstDevice`), "no
+     * main device" until the claim, then a main device */
+    const pairingAnswer = (url: string, firstDevice: boolean) =>
+        !firstDevice
+            ? { asker: 'pc', devices: [], pending: [], main: 'pc' }
+            : url === '/api/pairing/claim'
+              ? { asker: 'primary', name: 'Phone', devices: [], pending: [] }
+              : { asker: 'unpaired', hasMain: false };
     /** the PC; its plugins list is held until `release()` when `held` */
     function stubPc(
         over: {
@@ -680,10 +688,17 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
             pairingHeld?: boolean;
             refuse?: boolean;
             fails?: boolean;
+            /** the first device: the PC says "no main device" until its claim, which is held */
+            claimHeld?: boolean;
         } = {},
     ) {
         let release = () => {};
         const gate = new Promise<void>(resolve => (release = resolve));
+        /* the whole pairing route, or only the claim for a first device */
+        const held = (url: string) =>
+            over.claimHeld
+                ? url === '/api/pairing/claim'
+                : over.pairingHeld === true && url.startsWith('/api/pairing');
         vi.stubGlobal(
             'fetch',
             vi.fn(async (url: string, init?: RequestInit) => {
@@ -692,9 +707,9 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
                 if (url === '/api/plugins' && over.fails)
                     return new Response('{}', { status: 500 });
                 if (url === '/api/plugins' && over.held) await gate;
-                if (url.startsWith('/api/pairing') && over.pairingHeld) await gate;
+                if (held(url)) await gate;
                 const body = url.startsWith('/api/pairing')
-                    ? { asker: 'pc', devices: [], pending: [], main: 'pc' }
+                    ? pairingAnswer(url, over.claimHeld === true)
                     : url === '/api/plugins'
                       ? questionData(
                             questionPlugin({
@@ -868,6 +883,19 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
         release();
         await settle();
         expect(spoilerUp(s.r)).toBe(true);
+    });
+
+    it('FIRSTRUN-102: the first device is not drawn the spoiler question between the PC’s first answer and its own claim’s: the build question comes first', async () => {
+        const release = stubPc({ claimHeld: true });
+        const s = shell(STREAMING, consentState());
+        await settle();
+        /* the PC has said "no main device", and the claim is on its way */
+        expect(spoilerUp(s.r)).toBe(false);
+        expect(spoiler.mounts).toBe(0);
+        release();
+        await settle();
+        expect(dialogs()).toEqual(['Build the maps for Ocarina of Time?']);
+        expect(spoiler.mounts).toBe(0);
     });
 
     it('FIRSTRUN-21: while the PC has not said who this page is, the spoiler question waits, and gives up waiting only after a stated time', async () => {

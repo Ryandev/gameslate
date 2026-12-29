@@ -67,6 +67,29 @@ beforeEach(() => {
     h.load.mockReset();
 });
 
+/* MAP-580, MAP-581: Mapville's door, scribbled shut and open, at Everything */
+describe('MAP-581: a layer with drawnWhen is drawn by the cells it names, at Everything too', () => {
+    const marked = { ...firstLayer, drawnWhen: { door_open: { flag: 'doorOpen' } } };
+    it('hides cells and withholds the open door while its flag is off', async () => {
+        h.load.mockResolvedValue(cellMesh());
+        const out: { kind?: string; view?: string } = {};
+        function Marks() {
+            const base = useBaseMap(mapPanelProps(), view, marked, marked);
+            out.kind = base.kind;
+            out.view = base.cellView('door_open');
+            return null;
+        }
+        render(
+            <SpoilersProvider value={{ scope: EVERYTHING_SCOPE, reveal: () => {} }}>
+                <Marks />
+            </SpoilersProvider>,
+        );
+        await settle();
+        expect(out.view).toBe('withheld');
+        expect(out.kind).toBe('mesh');
+    });
+});
+
 describe('MAP-97: a layer that hides cells is drawn by its mesh only once it is read as naming cells', () => {
     it('a mesh that names cells draws the mesh, and logs nothing', async () => {
         h.load.mockResolvedValue(cellMesh());

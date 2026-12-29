@@ -119,6 +119,25 @@ describe('launch-wrapper IPC', () => {
             true,
         );
     });
+
+    it.each([['Linux'], ['Windows'], [undefined]])(
+        'SHELL-72: an unsupported report may say its program is %s',
+        system => {
+            const version = { gameId: 'g', buildId: null, ...(system ? { system } : {}) };
+            expect(
+                IpcMessageSchema.safeParse({ type: 'bridge:unsupported', detail: 'x', version })
+                    .success,
+            ).toBe(true);
+        },
+    );
+
+    it('SHELL-72: a system that is not Linux or Windows is refused', () => {
+        const version = { gameId: 'g', buildId: null, system: 'Plan 9' };
+        expect(
+            IpcMessageSchema.safeParse({ type: 'bridge:unsupported', detail: 'x', version })
+                .success,
+        ).toBe(false);
+    });
 });
 
 describe('config.json', () => {

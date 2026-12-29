@@ -97,8 +97,68 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.53.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.54.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.54.0** (BRAND-09, #1042): a plugin's WebAssembly may import its reads from `mabel` too, beside the name
+  released plugins use: the same functions behind both. A module that asks for any other name, or for both,
+  is refused, and the refusal lists what may be imported. A plugin whose module imports from `mabel` sets
+  `minSdk` to 0.54.0 or later (`MABEL_IMPORT_SDK`), and `gameslate-plugin validate` fails without it. For
+  hosts, `WASM_HOST_MODULE` is now `WASM_HOST_MODULES`, the list of both.
+- **0.54.0** (MAP-579 to MAP-581, #1064): a map layer's `drawnWhen` (a condition per cell id, the ids
+  `exploredWhen` takes) draws a cell only while its condition is met, at every spoiler level,
+  Everything too: for the game's own marks on a map (a door scribbled shut, the same door open).
+  A condition not read draws nothing. `cellViewFor` reads it first; `layerHidesCells` is true for a
+  layer that has it at every level. New `layerHoldsCellsBack(layer, level)` is the old meaning of
+  `layerHidesCells`: what spoilers hold back (`exploredWhen`, `secretWhen`, below Everything). A
+  plugin using `drawnWhen` requires the sdk that carries it: an older core strips the field and
+  draws both forms of a mark.
+- **0.54.0** (SETTINGS-827 to SETTINGS-831, #1059): an image build may list several sha1s, `sha1s` (1 to
+  20, no repeats, 40 lower-case hex each) in place of `sha1` and never beside it, for two dumps of
+  one disc that differ in bytes the game never reads; any one of them is the image, and a dump not
+  listed is refused as before. A manifest using it needs `minSdk` 0.54.0 (`SHA1S_SDK`): an older core's
+  strict schema refuses the key. `BuildPin`'s image form is now `{ kind: 'image', sha1s }` (a build
+  with `sha1` gives a list of one). The permission names up to three of
+  the sha1s, cut short, then how many more; its key lists them sorted, so an update that adds or drops one asks the player again and a one-sha1 build's
+  key is as it was. The template's `pin-provenance.test.ts` traces every sha1 of a `sha1s` build.
+- **0.54.0** (PAIRING-111): `MakeMainAnswerSchema` and `MakeMainAnswer`, the answer of `POST /api/pairing/main` between the daemon and the web app: `{ view, before }`, `view` the PC's `PairingView` and `before` the old main device's `{ id, name }` or `null`. Plugins never see it; it is core-internal, so no plugin's `minSdk` changes.
+- **0.54.0** (SETTINGS-716): `MapsBuilt` of state `none` has two optional fields, `someBuilt` (a stopped
+  build left maps on the PC, so a page offers Delete) and `cancelled` (the last run was cancelled, by the
+  player's no or a delete, so the PC builds nothing by itself). Both are `true` or left out, and an older
+  daemon leaves them out, so a page that reads neither behaves as before.
+- **0.54.0** (PLUGINS-09): `InstalledInfo` (a plugin's `installed` in `GET /api/plugins`) no longer has
+  `previous`, the version kept for a rollback: there is no rollback. A version that fails its checks
+  or doesn't load is dropped and the working one kept, and `checkError` then reads "<version>
+  couldn't be installed: <the reason>, <the working version> is still in use". Nothing else changes
+  in the shape.
+- **0.54.0** (OVERLAP-13 to 17, #815): `gameslate-plugin overlap <sourcesDir> <file>... --order` lists each
+  passage of ours (a paragraph, or a string of a code file) that tells a source passage's points in
+  the source's order: the longest common subsequence of stemmed content words is 0.6 or more of the
+  shorter passage's (5+ words), against a source passage of like length. Each line gives file:line,
+  the share, and both passages cut to eight words, ranked; it is a list to read and exits 0 (a fight
+  often has one natural order). It says it misses a retelling in synonyms alone, and warns on a
+  source with very few whole sentences (`findOrderRetellings`, `formatOrderRetelling`,
+  `sourcesWithFewSentences`).
+- **0.54.0** (PADREF-99): the PlayStation, Xbox, GameCube and Dreamcast controllers' straight edges
+  are lines, not flat curves, which an older iPad may not draw. Their shape is the same.
+- **0.54.0** (REPORTS-53 to REPORTS-55): a plugin switched off for breaking a sandbox limit reads its
+  game again by itself: the core opens it a new session, in a fresh runtime, without the game being
+  relaunched. A poll that ran over its time gets that at once, then after 30 seconds, doubling to 15
+  minutes for each further one within the hour; memory, stack and read limits, and a call over 2
+  seconds, get 3 an hour. `createSession` may therefore be called again while the same game runs.
+  `GamePlugin` and `PluginSession` have an optional `switchedOff()`, which the core's sandbox sets
+  and a plugin leaves out. A poll that returns after twice its time now gives no state (it gave the
+  late one before, then nothing more).
+- **0.54.0** (PAIRING-120 to 124): the bodies a device posts to pair take one word of its own, whether
+  it has a touch screen, so an iPad whose Safari reads as a Mac is named "iPad" in the Devices list.
+  `PairingSpendBodySchema` (`POST /api/pairing/pair`) gains an optional `touch` boolean, and the new
+  `PairingClaimBodySchema` (`POST /api/pairing/claim`) is `{ touch?: boolean }`; both stay strict,
+  so any other key is still refused. The PC only picks between its own fixed names with it and it
+  decides no level. No plugin is affected: a plugin never posts to these routes.
+- **0.54.0** (PLUGINS-60): `gameslate-plugin validate` refuses a plugin with a pack whose game has a map
+  (it doesn't say `panels: { map: false }`) but neither `registry/games/<id>/manifest.json` nor asset
+  code that builds that game's maps: the problem starts `map:` and names the missing file. A plugin
+  that passed before without one now fails validate; add the manifest, or `panels: { map: false }` if
+  the game has no space to map.
 - **0.53.0** (#741, #879): what the daemon answers may carry more, all of it optional: whether a plugin reads
   games on Windows, the files an agreement to a found folder would add, and that none of a plugin's files
   were found on this PC. The uninstall answers are read leniently. A plugin needs none of it. The template's
@@ -1087,7 +1147,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
 - **0.3.22**: plugins may bundle WebAssembly. `gameslate-plugin build`
   copies `wasm/*.wasm` into the build and pins each in the manifest's `wasm`; code calls them with
   `wasmModule('<file>.wasm')` (`call`, `read`, `write`, `memoryBytes`). A module may import only
-  `env.memory` and, in asset code, `gameslate.input_read`; the core caps its memory and stops a
+  `env.memory` and, in asset code, the sandbox's `input_read`; the core caps its memory and stops a
   call at the time budget. `InputFile.handle` names an input to `input_read`. The build skill's
   "WebAssembly for hot loops" has the toolchain flags.
 - **0.3.19**: no plugin code runs outside the sandbox.

@@ -8,12 +8,8 @@ import {
     osFor,
     type Platform,
 } from '@gameslate/sources';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import type { GameSlateDaemon } from '../server.js';
-import { readerDaemon } from '../testing/consent.js';
+import { allowingDesk } from '../testing/consent.js';
 import { switchedOffSource } from '../testing/switched-off-source.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import { directAttachOn } from '../cli/commands.js';
@@ -92,7 +88,6 @@ function fakeDaemon() {
         hasUnintroducedWrapper: vi.fn(() => false),
         reportUnsupported: vi.fn(),
         ingestGameState: vi.fn(),
-        readerMayRead: () => true,
         ingestGameStopped: vi.fn(),
         readingNow: { begin: vi.fn(), end: vi.fn() },
     };
@@ -103,19 +98,18 @@ function attachWith(
     opts: {
         exposure?: 'network' | 'loopback' | 'unbound';
         clock?: 'default';
-        real?: GameSlateDaemon;
         /** whether RetroArch answers VERSION; unset: the platform is faked and nothing is asked */
         answers?: () => boolean;
         source?: PinnedSource;
     } = {},
 ) {
-    const fake = fakeDaemon();
-    const daemon = opts.real ?? fake;
+    const daemon = fakeDaemon();
     let clock = 0;
     const log = vi.fn();
-    const attach = new NetcmdAttach(daemon, [opts.source ?? plugin], {
+    const attach = new NetcmdAttach(daemon, allowingDesk(), [opts.source ?? plugin], {
         settings: { disc: DISC, port: 55355 },
         hashes: new ImageHashes({ file: null, log: () => {} }),
+        problem: () => null,
         log,
         ...(opts.clock === 'default' ? {} : { now: () => clock }),
         open: () =>
@@ -132,7 +126,7 @@ function attachWith(
         clock += 2000;
         await attach.tick();
     };
-    return { daemon: fake, attach, tick, log };
+    return { daemon, attach, tick, log };
 }
 
 describe('settings', () => {
@@ -228,13 +222,14 @@ describe('the attach loop', () => {
     it('NETCMD-12: a disc whose sha1 is not the pinned one is refused', async () => {
         const pinned: PinnedSource = {
             ...plugin,
-            pins: new Map([[BUILD, { kind: 'image', sha1: 'f'.repeat(40) }]]),
+            pins: new Map([[BUILD, { kind: 'image', sha1s: ['f'.repeat(40)] }]]),
         };
         const daemon = fakeDaemon();
         const attachOverNetcmd = vi.fn(() => Promise.resolve(memoryGiving([])));
-        const attach = new NetcmdAttach(daemon, [pinned], {
+        const attach = new NetcmdAttach(daemon, allowingDesk(), [pinned], {
             settings: { disc: DISC, port: 55355 },
             hashes: new ImageHashes({ file: null, log: () => {} }),
+            problem: () => null,
             log: () => {},
             platforms: [platformFor(attachOverNetcmd)],
             exposure: () => Promise.resolve('loopback'),
@@ -412,29 +407,3 @@ describe('the attach loop', () => {
         expect(quiet.log.mock.calls.flat().join('\n')).not.toContain('[WARN]');
     });
 });
-
-describe.each(['none', 'never', 'not-now', 'allow'] as const)(
-    'the RetroArch reader, with %s answered',
-    answered => {
-        it('SETTINGS-107: its states reach no screen: the RetroArch reader refuses every game until it asks too', async () => {
-            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-reader-'));
-            try {
-                const daemon = readerDaemon(dir, answered);
-                const memory = memoryGiving([state('a'), state('b')]);
-                const { tick } = attachWith(
-                    platformFor(() => Promise.resolve(memory)),
-                    {
-                        real: daemon,
-                    },
-                );
-                await tick();
-                await tick();
-                await tick();
-                expect(daemon.activeGame()).toBeNull();
-                expect(daemon.readingNow.list()).toEqual([]);
-            } finally {
-                fs.rmSync(dir, { recursive: true, force: true });
-            }
-        });
-    },
-);

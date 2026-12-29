@@ -223,6 +223,17 @@ see if the code were wrong.
   off the sandbox its session read through, and nothing said so (2026-12-28).
 - **A judge that sorts by a value fails on one it doesn't know,** and settles before it reads on every
   branch: the no-game page's check passed an unknown system, and on Windows read too soon (#994, 2026-12-29).
+- **A check on a ring, a colour or a size measures what the player needs, not only the width.** The
+  Settings focus ring was 3 px wide on every control and white on a pale card (1.1:1, a ring needs 3:1):
+  the check that held the width let it through, and it took the lead's look at one picture to find it.
+  Measure the contrast against what is behind each control (`tools/ui-check-ring-judge.mjs`), and a
+  check of a page the demo can't show says so (#1029, 2026-12-29).
+- **A flag that answers a later question carries what it was said for, and when it ends.** A "Not now"
+  kept when a launch wrapper took a game over was cleared only when that game stopped, so a game
+  that never started, another build, or a forget left it answering the next question with no ask
+  (#1039, 2026-12-29). Key it by the run's identity (build, start) and clear it on every exit.
+- **A test that mounts a page with `createRoot` unmounts it in `afterEach`.** A mounted hook that polls
+  (the pad's) went on pressing Escape into later tests (#1029, 2026-12-29).
 - **A changed criterion is looked for by id in `tools/` and `tests/`** (`git grep MAP-578 tools tests`): the
   demo check that holds the old wording is changed with it, not found by the demo.
 - **Words built from another part's string are tested with that part's real string,** never one made up for

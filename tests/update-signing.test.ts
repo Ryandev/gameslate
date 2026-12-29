@@ -98,6 +98,23 @@ async function maintainerKeys(o: { serial?: string; days?: string; release?: str
 
 const read = (rel: string) => fs.readFileSync(path.join(repo, rel));
 
+/* Why: nothing but a release's own run read the committed pair, so a changed label would have passed
+ * every check and stopped the next release */
+it('UPDATES-02: the committed release-key statement is signed under today’s label, by the committed root key', () => {
+    const committed = (file: string) =>
+        fs.readFileSync(path.join(REPO, 'deploy/update-keys', file));
+    const root = readRootKey(committed('root.json').toString());
+    if (root === null) throw new Error('no root key is committed');
+    expect(() =>
+        verifyFile(
+            'statement',
+            committed('release-key.json'),
+            committed('release-key.json.sig').toString(),
+            root,
+        ),
+    ).not.toThrow();
+});
+
 describe('signing-keys.mjs', () => {
     it('UPDATES-01: makes the keys outside the repo, the root one encrypted, and prints only public keys', async () => {
         const printed = [

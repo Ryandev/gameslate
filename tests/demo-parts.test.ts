@@ -131,6 +131,55 @@ describe('parts beside each other', () => {
         }
     });
 
+    it('DEMO-69: a demo that does not start says the last its session wrote (#1035)', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'demo-session-'));
+        const file = path.join(dir, 'ends.mjs');
+        /* the daemon's reason and stack come first, then the session's own error. The lines before are
+         * one write: some 300 small ones fill the socket, and a crash loses what still waits */
+        const text = [
+            "console.error(Array.from({ length: 500 }, (_, i) => 'line ' + i).join('\\n'));",
+            "console.error('Fatal GameSlate error: the port is taken');",
+            "for (let i = 0; i < 10; i++) console.error('    at frame ' + i);",
+            "throw new Error('the demo daemon ended with 1');",
+        ];
+        fs.writeFileSync(file, text.join('\n'));
+        try {
+            const failed = await startDemo('doom', 1, file).catch((err: unknown) => String(err));
+            expect(failed).toContain('demo for doom did not start: it ended with 1');
+            expect(failed).toContain('Fatal GameSlate error: the port is taken');
+            expect(failed).toContain('Error: the demo daemon ended with 1');
+            expect(failed).not.toContain('line 400');
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('DEMO-69: a running session that goes on writing errors is never held up by them', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'demo-session-'));
+        const file = path.join(dir, 'talks.mjs');
+        /* past what a pipe holds unread; it ends only once all of it was taken */
+        const talk = "process.stderr.write('x'.repeat(1_000_000), () => process.exit(7));";
+        fs.writeFileSync(file, `process.send('up', () => { ${talk} });`);
+        try {
+            const child = await startDemo('doom', 1, file);
+            const code = child.exitCode ?? (await new Promise(r => child.once('exit', r)));
+            expect(code).toBe(7);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it("DEMO-69: a start's limits keep off the wall clock, and the session's own ends first", () => {
+        const limit = (file: string, name: string) => {
+            const [, ms = ''] = new RegExp(`const ${name} = ([\\d_]+);`).exec(read(file)) ?? [];
+            return Number(ms.replaceAll('_', ''));
+        };
+        const session = limit('demo-session.mjs', 'DAEMON_START_LIMIT_MS');
+        expect(session).toBeGreaterThanOrEqual(120_000);
+        expect(limit('demo-daemon.mjs', 'START_LIMIT_MS')).toBeGreaterThan(session);
+        expect(read('demo-session.mjs')).not.toContain('Date.now() - startedAt');
+    });
+
     it('DEMO-69: the demo gives every game a part, beside the one for the shell', () => {
         const source = read('ui-check-demo.mjs');
         expect(source).toMatch(/part\(SHELL_PART, games\[0\], checkShellPart\)/);
