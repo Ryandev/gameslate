@@ -953,7 +953,11 @@ globalThis.__gsAssets = {
         const dir = tmp();
         const { out } = await run({ dir });
         /* a failed first run records no time, but does say the last build failed (SETTINGS-140) */
-        expect(readMapsBuilt(out, ASSET_CODE)).toEqual({ state: 'none', lastBuildFailed: true });
+        expect(readMapsBuilt(out, ASSET_CODE)).toEqual({
+            state: 'none',
+            lastBuildFailed: true,
+            someBuilt: true,
+        });
         await run({ dir, code: WHOLE_GUEST });
         const built = readMapsBuilt(out, ASSET_CODE);
         expect(built).toMatchObject({ state: 'built' });

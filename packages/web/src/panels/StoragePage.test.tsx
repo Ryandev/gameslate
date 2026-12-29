@@ -33,6 +33,13 @@ describe('StorageBody', () => {
         );
     });
 
+    it('SETTINGS-698: a read after a delete that failed is said beside the old sizes, which stay', () => {
+        const r = render(<StorageBody data={data()} error={STORAGE_UNREAD} plugins={plugins} />);
+        expect(r.text()).toContain(STORAGE_UNREAD);
+        expect(r.text()).toContain('The sizes below are from before.');
+        expect(r.text()).toContain('300 MB');
+    });
+
     it('SETTINGS-412: every game’s built maps, largest first, by title; no plugin says so, never an id', () => {
         const r = render(<StorageBody data={data()} error={null} plugins={plugins} />);
         expect(names(r)).toEqual(['Majora’s Mask40 MB', `${NO_PLUGIN}2.0 MB`]);
