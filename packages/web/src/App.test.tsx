@@ -1136,3 +1136,52 @@ describe('PAIRING-72: the door in front of the app (the real wiring)', () => {
         expect(calls.filter(c => c.startsWith('POST /api/pairing'))).toEqual([]);
     });
 });
+
+describe('SHELL-70: no offer to move to the .local name inside the app', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+    });
+
+    it('SHELL-70: a device paired at an IP address is never offered the move, and the app asks for no names', async () => {
+        localStorage.clear();
+        const real = window.location;
+        Object.defineProperty(window, 'location', {
+            configurable: true,
+            value: { ...real, protocol: 'https:', hostname: '192.168.1.20', port: '4310' },
+        });
+        const calls: string[] = [];
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string) => {
+                calls.push(url);
+                return Promise.resolve(
+                    new Response(
+                        JSON.stringify(
+                            url === '/api/hostnames'
+                                ? { names: ['n64mini.local'] }
+                                : { asker: 'paired', name: 'iPad', hasMain: true },
+                        ),
+                    ),
+                );
+            }),
+        );
+        try {
+            model.current = modelFor(STREAMING);
+            const r = render(<GatedApp />);
+            await act(async () => {});
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(5000);
+            });
+            expect(r.container.querySelector('.fm-panel-tabs')).not.toBeNull();
+            expect(r.container.querySelector('.host-switch-toast')).toBeNull();
+            expect(r.text()).not.toContain('.local');
+            expect(calls).not.toContain('/api/hostnames');
+            r.unmount();
+        } finally {
+            Object.defineProperty(window, 'location', { configurable: true, value: real });
+            localStorage.clear();
+        }
+    });
+});
