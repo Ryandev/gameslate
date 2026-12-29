@@ -62,8 +62,9 @@ tarball installs that tarball.
 
 `update-manifest.json` is the Windows zip's manifest (`updates.md`, UPDATES-05): it lists every
 file of the zip with its sha256, signed by the release key, which the root key's statement names.
-The Linux tarball carries the same bytes of the daemon bundle, its WebAssembly, the web app and the
-plugins (one build makes both), so the signed manifest vouches for each of them in the tarball.
+The Linux tarball carries the same bytes of the daemon bundle, its WebAssembly and the web app
+(one build makes both; neither holds a plugin, PLUGINS-69), so the signed manifest vouches for each
+of them in the tarball.
 It does not vouch for the files only Linux has: the installer, the QR printer, the command and the
 unit. Those must equal the tag's copies, which is what the tag's protection is for. **The tarball
 itself is not named in the Windows manifest**: its own signed entry, `linux-manifest.json`, names it
@@ -112,7 +113,7 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   other bytes, and a manifest for another version than the tag's are each refused, and nothing is
   written under the home folder.
 - **LINUXINSTALL-07** Every file of the unpacked tarball is checked: those the manifest vouches for
-  (the daemon bundle, its WebAssembly, `web/`, `plugins/`) match its sizes and sha256s and none is
+  (the daemon bundle, its WebAssembly, `web/`) match its sizes and sha256s and none is
   missing; the installer, the QR printer, the command, the unit, the entry in
   Steam (`gs-steam-entry`, `gs-steam-entry.mjs`), `LICENSE` and `THIRD_PARTY_NOTICES.md` (all of which are installed or run) equal the tag's copies; any other
   file the installer never reads is `README.md`, `PLUGIN-EXCEPTION.md` or a `bin/<name>-gameslate` (the other consoles'
@@ -122,7 +123,8 @@ installs (`updates.md`). The Node override variables below exist for the tests a
 - **LINUXINSTALL-09** The installer needs no administrator rights and writes only under the home
   folder: the app in `~/.local/share/gameslate`, the command in `~/.local/bin`, the unit in
   `~/.config/systemd/user`. It makes the three folders the unit's sandbox needs (`installed`,
-  `local-assets`, `downloads`), replaces the app as a whole, and never touches those three, so
+  `local-assets`, `downloads`), replaces the app as a whole, and never touches those three, nor
+  `plugins/` (an older install's folder: the tarball holds none, PLUGINS-72), so
   an update keeps the player's plugins and built maps. The command and the unit are written beside
   their place and renamed over it, so a link there is replaced, never written through.
 - **LINUXINSTALL-10** GameSlate's own Node sits at `~/.local/share/gameslate/node`, the one the
@@ -177,8 +179,8 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   (the service isn't stopped); a failure in the swap puts the old install back and starts it
   again. The stub's temporary folder is removed even when the tarball's folders were read-only.
 - **LINUXINSTALL-28** Running the line again says what is true. Before touching a file it checks
-  that the user manager answers. It compares every file of the app (and `web/`, `plugins/` as
-  trees, so a missing, changed or extra file counts) and Node's record and program with the
+  that the user manager answers. It compares every file of the app (and `web/` as a
+  tree, so a missing, changed or extra file counts) and Node's record and program with the
   checked release, and a file that differs is put right, said in its line. A change to any of
   them or to the unit leaves `.restart-needed` until a restart works, so a failed `daemon-reload`
   or restart is redone by the next run, even when every file then matches; "Nothing to change"

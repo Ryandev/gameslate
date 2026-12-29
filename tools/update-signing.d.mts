@@ -37,21 +37,11 @@ export function parseStatement(text: string): {
     notAfter: string;
 };
 export function releaseNotes(text: string): string;
-export interface LockPlugin {
-    id: string;
-    version: string;
-    sha256: string;
-}
-export function checkPluginsMatchLock(
-    files: Map<string, Buffer>,
-    root: string,
-    lockPlugins: readonly LockPlugin[],
-): void;
+export function checkNoPlugins(files: Map<string, Buffer>, root: string): void;
 export function manifestText(input: {
     version: string;
     zipName: string;
     zip: Buffer;
-    lock: { plugins: readonly LockPlugin[] };
     nodePin: NodePin;
     notes: string;
 }): string;

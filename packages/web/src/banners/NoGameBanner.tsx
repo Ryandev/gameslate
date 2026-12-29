@@ -89,6 +89,35 @@ function WaitingLine(props: { reading: string | null; live: boolean }) {
     return <p>Waiting for {props.reading}…</p>;
 }
 
+/** The line when no game streams: no plugin is installed (PLUGINS-94), or the next steps (SHELL-25). */
+function NoGameLine(props: {
+    found: boolean;
+    noPlugins: boolean;
+    onOpenPlugins: (() => void) | undefined;
+}) {
+    if (props.noPlugins)
+        return (
+            <p>
+                No game plugins are installed. Add them in{' '}
+                <button type="button" className="text-link-btn" onClick={props.onOpenPlugins}>
+                    Settings → Plugins
+                </button>
+                .
+            </p>
+        );
+    return (
+        <p>
+            No game streaming.{' '}
+            {props.found
+                ? 'Start a game GameSlate supports. The first time, it asks to read it.'
+                : 'Launch a game through GameSlate to start.'}{' '}
+            <a href={SETUP_URL} target="_blank" rel="noreferrer">
+                How to set up GameSlate
+            </a>
+        </p>
+    );
+}
+
 /**
  * What the screen says when no game streams to it (SHELL-25): that none does (the daemon may still
  * miss a game launched outside GameSlate, so it doesn't claim none runs), or that the PC can't be
@@ -102,6 +131,8 @@ export function NoGameBanner({
     lastPlayed,
     asked = false,
     reading = null,
+    noPlugins = false,
+    onOpenPlugins,
 }: {
     stream: StreamStatus;
     connStatus: ConnStatus;
@@ -115,6 +146,10 @@ export function NoGameBanner({
     asked?: boolean;
     /** the game the PC allowed and is reading, whose first data has not come (FIRSTRUN-22) */
     reading?: string | null;
+    /** the PC holds no plugin, so no game can be read (PLUGINS-94) */
+    noPlugins?: boolean;
+    /** opens Settings at Plugins */
+    onOpenPlugins?: () => void;
 }) {
     const noGameNow = stream === 'not-streaming' && connStatus === 'live' && !gameUnread;
     const held = useNoGameHeld(connStatus, noGameNow);
@@ -127,15 +162,7 @@ export function NoGameBanner({
         <div className="no-game" role="status">
             <WaitingLine reading={reading} live={connStatus === 'live'} />
             {noGame && (
-                <p>
-                    No game streaming.{' '}
-                    {found
-                        ? 'Start a game GameSlate supports. The first time, it asks to read it.'
-                        : 'Launch a game through GameSlate to start.'}{' '}
-                    <a href={SETUP_URL} target="_blank" rel="noreferrer">
-                        How to set up GameSlate
-                    </a>
-                </p>
+                <NoGameLine found={found} noPlugins={noPlugins} onOpenPlugins={onOpenPlugins} />
             )}
             {unreachable && <p>Can't reach GameSlate on your PC. Trying again…</p>}
             {lastPlayed && <p>Last played: {lastPlayed}</p>}

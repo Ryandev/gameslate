@@ -887,9 +887,9 @@ change what is read.
 - **SETTINGS-651** The same update does not make the Plugins list say "Update wants a new
   permission" on that PC.
 - **SETTINGS-652** Nor does Settings list a "Review" item for it ("It wants to read something new").
-- **SETTINGS-653** Nor does a GameSlate update list the plugin as asking for more (UPDATES-14), and
+- **SETTINGS-653** A GameSlate update names no plugin (PLUGINS-71), so it lists none as asking for more; and
   an index pin that only adds one is not a newer ask.
-- **SETTINGS-654** On Windows, where that program is what would be read, all four still ask for
+- **SETTINGS-654** On Windows, where that program is what would be read, an update of a plugin added by URL still asks for
   it; so does a PC that is not Windows for an update that adds a Windows program and anything
   else, which lists what is read there (the Linux build, or a game in an emulator even when its file
   is named `*.exe`), not the Windows program.
@@ -1123,8 +1123,8 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-711 | before the permissions answer, or while they keep failing, an Allow row says it isn't known whether it is blocked and never "Allowed to read"; a Never row is unchanged |
 | SETTINGS-651 | the Plugins list's answer for such an update carries no wants, so no "Update wants a new permission" (and the index pin's) |
 | SETTINGS-652 | Settings lists no "Review" item for it |
-| SETTINGS-653 | the GameSlate update's ask for a plugin leaves it out; an index pin adding only the `.exe` adds nothing |
-| SETTINGS-654 | on Windows the same updates still ask; on Linux an update adding a Windows program and a Linux build asks for the Linux build only |
+| SETTINGS-653 | an index pin adding only the `.exe` adds nothing (a GameSlate update names no plugin, PLUGINS-71) |
+| SETTINGS-654 | on Windows the same update still asks; on Linux an update adding a Windows program and a Linux build asks for the Linux build only |
 | SETTINGS-614 | Never stays refused after an update that adds the `.exe`, with no pause or question; the `.exe` itself asks at its own first start and nothing is read before the answer |
 | SETTINGS-113 | while unanswered a wrapper sends no state, a reader attaches nothing, a map build for the game is refused; another game of the plugin still reads; Allow resumes |
 | SETTINGS-114 | the toast text and link on a pause, once per pause, on a screen connecting later |
@@ -1247,11 +1247,10 @@ core: an older core carries older pins, and moving a PC to an older core is the 
   install (FILES-22). _(the maintainer, 2026-12-15, #36)_
 - **SETTINGS-98** Known plugins and a plugin's update are offered only to a screen that may
   change plugins (PAIRING-17); any other screen sees the list without Install. _(PAIRING-16)_
-- _SETTINGS-99 (not built) The release contains no plugin code, and its preset folders leave the
-  loader's list. (the maintainer, 2026-12-15, #36)_
-- _SETTINGS-100 (not built) A bundled preset moves to installed-from-the-index only when its id
-  and version equal an index pin; hidden presets become uninstalled. (the maintainer, 2026-12-15,
-  #36, review finding 5)_
+- _SETTINGS-99 (replaced by PLUGINS-69 and PLUGINS-70: the release holds no plugin code and the
+  bundle's folder leaves the loader's list; the maintainer, 2026-12-25 and 2026-12-28, #547)_
+- _SETTINGS-100 (withdrawn: no build holds a bundled preset to move, and a PC that has copies in its
+  data folder keeps them, PLUGINS-72; the maintainer, 2026-12-28, #547)_
 - _SETTINGS-101 (not built) A running game that an uninstalled known plugin serves shows one
   offer, Install or Not now; Not now silences it for that game until Settings; no request is made
   before Install. (the maintainer, 2026-12-15, #36)_

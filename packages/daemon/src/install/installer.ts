@@ -31,7 +31,7 @@ import * as known from './known-plugins.js';
 import { previewOf } from './preview.js';
 import { checkedEntry } from './update-check.js';
 import { recordYes } from './record-yes.js';
-import { withHidden, withoutWanted } from './wanted-choice.js';
+import { withHidden, withoutWanted, withRemoved } from './wanted-choice.js';
 import { wantedHostFor } from './wanted-host.js';
 import { adoptChoice, tryWanted, type WantedHost, type WantedOutcome } from './wanted-install.js';
 
@@ -106,7 +106,8 @@ export class PluginInstaller {
     /** What the cog shows for a loaded plugin: null for a preset (loaded from another folder). */
     info(id: string, dir: string): InstalledInfo | null {
         const entry = this.find(id);
-        if (!entry || !this.isInstalledDir(dir)) return null;
+        if (!this.isInstalledDir(dir)) return null;
+        if (!entry) return this.keptInfo(id, dir);
         const pending = entry.pending;
         const automatic = this.installsItself(entry);
         return {
@@ -126,6 +127,37 @@ export class PluginInstaller {
             index: known.pinAhead(
                 entry.kind === 'index' ? known.knownEntry(id, this.index) : undefined,
                 entry,
+                m => fileGrantPermissions(this.opts.fileGrants.getUnaccepted(m)),
+            ),
+        };
+    }
+
+    /** The loaded copy under `<root>/plugins` that has no install record: what a Linux update keeps
+     * from a tarball that held plugins (PLUGINS-72, 87). */
+    private kept(id: string): PluginManifest | undefined {
+        if (this.find(id)) return undefined;
+        return this.opts.loaded().find(p => p.manifest.id === id && this.isInstalledDir(p.dir))
+            ?.manifest;
+    }
+
+    /* a kept copy: nothing to update from, the core's newer pin over it (PLUGINS-92) */
+    private keptInfo(id: string, dir: string): InstalledInfo | null {
+        const manifest = this.opts
+            .loaded()
+            .find(p => p.dir === dir && p.manifest.id === id)?.manifest;
+        if (!manifest) return null;
+        return {
+            url: '',
+            updates: false,
+            autoUpdate: false,
+            update: null,
+            checkError: null,
+            index: known.pinAhead(
+                known.knownEntry(id, this.index),
+                {
+                    version: manifest.version,
+                    permissions: pluginPermissions(manifest, PERMISSION_CONTEXT),
+                },
                 m => fileGrantPermissions(this.opts.fileGrants.getUnaccepted(m)),
             ),
         };
@@ -185,7 +217,8 @@ export class PluginInstaller {
      * player was shown (SETTINGS-89 to 93, 95). */
     installKnown(id: string, sha256: string): Promise<void> {
         return this.serial(async () => {
-            const held = this.find(id);
+            const kept = this.kept(id);
+            const held = this.find(id) ?? (kept && { kind: 'index', version: kept.version });
             const pin = known.knownToInstall(this.index, { id, sha256 }, held, this.opts.loaded());
             const zip = await downloadKnownZip(this.opts.fetch, pin);
             await this.activate(
@@ -248,14 +281,17 @@ export class PluginInstaller {
         return this.serial(async () => {
             if (this.find(id) === undefined && Object.hasOwn(this.state.wanted, id)) {
                 /* chosen but never installed: nothing to delete, it only stops being wanted */
-                this.write(withoutWanted(this.state, id));
+                this.write(withRemoved(withoutWanted(this.state, id), id, true));
                 return;
             }
-            this.entry(id);
+            if (!this.kept(id)) guard(this.find(id), `${id} wasn't added by URL`);
             this.opts.fileGrants.forget(id);
             removeFolders(this.opts.root, id);
             const { [id]: _removed, ...rest } = this.state.plugins;
-            this.write({ ...withoutWanted(this.state, id), plugins: rest });
+            this.write({
+                ...withRemoved(withoutWanted(this.state, id), id, true),
+                plugins: rest,
+            });
             await this.opts.reload();
         });
     }
@@ -435,6 +471,7 @@ export class PluginInstaller {
                         loading: null,
                         plugins: { ...this.state.plugins, [id]: installed },
                         wanted: withoutWanted(this.state, id).wanted,
+                        removed: withRemoved(this.state, id, false).removed,
                     }),
             });
         } finally {

@@ -109,7 +109,8 @@ receiver is GitHub, not a plugin author: no plugin text or state goes into any r
 - **Anything a plugin controls is hostile.** A plugin can't reach the updater:
   - the updater's folder lies under `GAMESLATE_APP_DIR`, which no plugin may read (WINDOWS-07);
   - no plugin may run code outside its sandbox;
-  - a pinned plugin's new permissions wait for the tester (UPDATES-14).
+  - a build holds no plugin, so an update can't change what one may do (PLUGINS-71); a plugin's
+    new permissions wait for the tester at its own update (SETTINGS-95).
 - **GitHub and the network are hostile too.** The updater trusts nothing it downloads until the
   checks of UPDATES-11 pass. "Newer" comes only from the signed manifest, never from a tag
   (UPDATES-12).
@@ -211,15 +212,14 @@ From then on, only builds that the root key's chain signs are installed.
     while the laptops can still check);
   - the downloaded manifest is over 4 MiB;
   - the manifest isn't this checkout's release of the tag: its product, its version (the tag
-    must be `v` + `package.json`'s), its plugin lock (`plugins.lock.json`) or its Node
-    (`deploy/windows/node.json`) differ.
+    must be `v` + `package.json`'s) or its Node (`deploy/windows/node.json`) differ, or it
+    names any plugin (PLUGINS-71).
 - **UPDATES-05** `update-manifest.json` holds the following, and the builder refuses a zip
-  whose plugin folders aren't exactly the lock's ids at the lock's versions:
+  that holds a plugin folder (PLUGINS-71; it held the lock's plugins until #547, (the maintainer, 2026-12-25 and 2026-12-28, #547)):
   - the product (`gameslate-windows-tester`);
   - the version: the root `package.json`'s, which the tag must match;
   - the zip's name, size and sha256;
   - every file in the zip, by path, with its size and sha256;
-  - `plugins.lock.json`'s plugins (id, version, sha256);
   - the Node pin (version and sha256);
   - the release notes as plain text of at most 4,000 characters, taken from the tag's
     annotation (its subject and body, not a signature block). A lightweight tag, or an empty
@@ -324,9 +324,7 @@ From then on, only builds that the root key's chain signs are installed.
      path is refused when it is absolute or holds `..`, a backslash, a colon, a name ending in
      a dot or a space, or a device's name (`NUL`, `COM1.txt`), and when two paths differ only
      in letter case.
-  6. The plugins' manifests (in the zip) must match the lock in the manifest. Their permissions
-     are compared (UPDATES-14).
-  7. `GameSlate-<version>/app/` is written into a new folder under `update/`. That folder is
+  6. `GameSlate-<version>/app/` is written into a new folder under `update/`. That folder is
      renamed to `update/next` once it is whole, replacing a staged build only after the new one
      is whole.
 
@@ -363,7 +361,10 @@ From then on, only builds that the root key's chain signs are installed.
   published by uploading the new statement onto the latest release by hand (docs/signing.md),
   because the signer refuses to sign a release under a statement that names no key.
   _(#37 decision, 2026-12-17; spec review 2026-12-17, correctness 1, security 3, 6)_
-- **UPDATES-14** The new build isn't staged when one of its plugins asks for a permission the
+- **UPDATES-14** _(Withdrawn by PLUGINS-71, (the maintainer, 2026-12-25 and 2026-12-28, #547): a build holds no plugin, so nothing is
+  compared and no release waits for a yes. A plugin's new permissions wait for the player at its own
+  update, SETTINGS-95. The text below is what was built until then.)_ The new build isn't staged when
+  one of its plugins asks for a permission the
   installed build's copy of that plugin didn't have, or when the build adds a plugin. Instead:
   - Settings lists each such plugin by name, with each permission in the cog's words, under
     "Allow and install".

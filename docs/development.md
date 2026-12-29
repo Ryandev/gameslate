@@ -14,7 +14,7 @@ yourself with `yarn build && yarn build:demo && yarn site:shots`.
 ## Plugins
 
 Games come in plugins. Each is its own repository, released separately and installed by the core
-(`plugins.lock.json` pins the ones a build bundles).
+(`plugins.lock.json` pins the ones `yarn build` fetches into `dist/plugins` for `yarn ui:demo` and deploys; a release bundles none, PLUGINS-69).
 
 Nothing from a game is committed to any of these repositories. Maps, icons and anything else
 taken from a game are built on your PC from your own files: use the build button in the app's
@@ -36,7 +36,7 @@ Yarn 4 workspaces, TypeScript throughout.
 | `packages/drive` | `gameslate drive`: runs an emulator of its own to check a plugin or a screen, and can press keys into a window, send RetroArch any command, pause and resume a program, put a save into an emulator's profile, and change RAM in an emulator it starts (a developer tool) |
 | `packages/daemon` | The PC service: plugin sandbox, WebSocket and HTTP, asset extraction |
 | `packages/web` | The phone app (Vite and React) |
-| `plugins.lock.json` | The plugins a build bundles, pinned to their releases by sha256 |
+| `plugins.lock.json` | The plugins `yarn build` fetches into `dist/plugins` (none are in a release), pinned by sha256 |
 
 ```sh
 yarn install

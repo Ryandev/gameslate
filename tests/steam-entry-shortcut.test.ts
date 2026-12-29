@@ -200,9 +200,7 @@ describe("ChimeraOS's entry", () => {
             "path.join(repoRoot, 'packages/web/dist')",
             'gs-steam-entry shortcut add',
         );
-        expect(readRepo('deploy/linux/install-release.sh')).toContain(
-            'PROGRAM_FOLDERS="web plugins"',
-        );
+        expect(readRepo('deploy/linux/install-release.sh')).toContain('PROGRAM_FOLDERS="web"');
         expect(readRepo('tools/package-release.mjs')).toContain("['packages/web/dist', 'web']");
     });
 

@@ -1,7 +1,6 @@
 import { createHash, createPublicKey, verify } from 'node:crypto';
 import { z } from 'zod';
 import {
-    PluginIdSchema,
     PluginVersionSchema,
     ReleaseNotesSchema,
     Sha256Schema,
@@ -98,13 +97,6 @@ export const UpdateManifestSchema = z
             )
             .min(1)
             .max(MAX_FILES),
-        plugins: z
-            .array(
-                z
-                    .object({ id: PluginIdSchema, version: VersionSchema, sha256: Sha256Schema })
-                    .strict(),
-            )
-            .max(200),
         node: z
             .object({ version: z.string().regex(/^v\d+\.\d+\.\d+$/), sha256: Sha256Schema })
             .strict(),

@@ -80,7 +80,6 @@ export function buildManifest(repoRoot, notes) {
         version,
         zipName,
         zip: read(repoRoot, `release/${zipName}`),
-        lock: JSON.parse(read(repoRoot, 'plugins.lock.json').toString('utf8')),
         nodePin: readNodePin(read(repoRoot, 'deploy/windows/node.json').toString('utf8')),
         notes,
     });
@@ -151,8 +150,8 @@ function isOurTarball(tarball, version, tag) {
     );
 }
 
-/** Refuses a manifest that isn't this checkout's release of `tag`: its product, version, plugin
- * lock and Node must be the committed ones. The build job ran every dependency, so what it wrote
+/** Refuses a manifest that isn't this checkout's release of `tag`: its product, version and Node
+ * must be the committed ones, and it names no plugin (PLUGINS-71). The build job ran every dependency, so what it wrote
  * is checked against the tree before the key vouches for it (UPDATES-04). */
 export function checkManifestIsOurs(repoRoot, manifestBytes, tag) {
     let m;
@@ -165,13 +164,13 @@ export function checkManifestIsOurs(repoRoot, manifestBytes, tag) {
     if (tag !== `v${version}`) throw new Error(`the tag ${tag} isn't package.json's v${version}`);
     if (typeof m?.notes === 'string' && m.notes.trim() === REHEARSAL_NOTES)
         throw new Error(`${MANIFEST} is a rehearsal's (its notes): not signing it`);
-    const lock = JSON.parse(read(repoRoot, 'plugins.lock.json').toString('utf8'));
     const nodePin = readNodePin(read(repoRoot, 'deploy/windows/node.json').toString('utf8'));
     const expected = {
         format: 1,
         product: PRODUCT,
         version,
-        plugins: lock.plugins.map(p => ({ id: p.id, version: p.version, sha256: p.sha256 })),
+        /* a manifest names no plugin (PLUGINS-71): one that does is another's */
+        plugins: undefined,
         node: { version: nodePin.version, sha256: nodePin.sha256 },
     };
     for (const [field, want] of Object.entries(expected))

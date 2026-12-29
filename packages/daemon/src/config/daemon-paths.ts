@@ -40,9 +40,10 @@ export function daemonPaths({ env, home, uid, dirs, here }: DaemonPathsFrom) {
         firstExisting(path.resolve(here, '../packages/web/dist'), path.join(installRoot, 'web'));
     /* plugins the player added by URL (install/installer.ts) */
     const installedRoot = env.GAMESLATE_INSTALLED_DIR ?? path.join(installRoot, 'installed');
-    /* presets built with the core, then the player's own installs (later folders win) */
+    /* the data folder's plugins (a developer's deploy, or an older install's), then the player's
+     * own installs (later folders win). The bundle holds none (PLUGINS-70): a developer running
+     * `dist/` sets GAMESLATE_PLUGINS_DIR. */
     const pluginDirs = [
-        path.resolve(here, 'plugins'),
         path.join(installRoot, 'plugins'),
         path.join(installedRoot, PLUGINS_SUBDIR),
         ...(env.GAMESLATE_PLUGINS_DIR ? [env.GAMESLATE_PLUGINS_DIR] : []),

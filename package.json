@@ -18,7 +18,7 @@
     "deploy:chimeraos": "node tools/deploy-chimeraos.mjs",
     "package:windows": "node tools/package-windows-tester.mjs",
     "package:windows-installer": "node tools/package-windows-installer.mjs",
-    "extract-assets": "node dist/gameslate.mjs extract-assets",
+    "extract-assets": "GAMESLATE_PLUGINS_DIR=${GAMESLATE_PLUGINS_DIR:-dist/plugins} node dist/gameslate.mjs extract-assets",
     "pc": "node tools/pc.mjs",
     "test": "vitest run",
     "typecheck": "tsc -b packages/sdk packages/sources packages/drive packages/daemon packages/web && tsc -p tests",

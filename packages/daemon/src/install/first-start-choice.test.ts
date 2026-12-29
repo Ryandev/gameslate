@@ -34,6 +34,25 @@ describe('PLUGINS-61: reading plugins-wanted.json', () => {
         expect(installer.knownList().map(k => k.id)).toEqual(['demo', 'other']);
     });
 
+    it('PLUGINS-72: an install that has plugins and no choice file (made before the file existed) keeps them: nothing fetched, removed or hidden, the record untouched', async () => {
+        const pin = demo();
+        const { s, requests, make } = firstStartRig([pin, pinFor('other')]);
+        /* the player's earlier install of demo, and their own hiding of another plugin */
+        await make().installKnown('demo', pin.entry.sha256);
+        const before = fs.readFileSync(path.join(root, STATE_FILE), 'utf8');
+        const seen = requests.length;
+        expect(fs.existsSync(wantedFile())).toBe(false);
+        const installer = make();
+        await new FirstStartInstall(installer, wantedFile()).start();
+        expect(requests.length).toBe(seen);
+        expect(installer.wanted()).toEqual({});
+        expect(installer.choiceProblem).toBeNull();
+        expect(s.installed()).toHaveLength(1);
+        expect(versionOn('demo')).toBe(pin.entry.version);
+        expect(fs.readFileSync(path.join(root, STATE_FILE), 'utf8')).toBe(before);
+        expect(savedState().chosen).toBeNull();
+    });
+
     const BAD: Array<[string, string]> = [
         ['not JSON', '{"installId": "one", "ids": ["demo"'],
         ['a wrong shape', JSON.stringify({ ids: ['demo'] })],

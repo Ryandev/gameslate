@@ -50,8 +50,10 @@ export function testerEntries(
     repoRoot: string,
     root: string,
     node: { zip: Buffer; pin: NodePin; exe: Buffer },
-    koffi: KoffiFiles,
+    built: { koffi: KoffiFiles; pluginIds: readonly string[] },
 ): ZipEntry[];
+export function indexIds(repoRoot: string): string[];
+export function zipChoiceFile(ids: readonly string[]): Buffer;
 export function pinnedDownload(
     pin: { file: string; sha256: string },
     url: string,

@@ -20,7 +20,7 @@ function builtTree(skip: string[] = []): string {
 }
 
 describe('package-release', () => {
-    it('puts each built file where an install expects it', () => {
+    it('PLUGINS-69: puts each built file where an install expects it, and no plugin folder', () => {
         const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-stage-'));
         stageRelease(builtTree(), stage);
         expect(fs.readFileSync(path.join(stage, 'gameslate.mjs'), 'utf8')).toBe(
@@ -38,7 +38,9 @@ describe('package-release', () => {
             );
         }
         expect(fs.existsSync(path.join(stage, 'THIRD_PARTY_LICENSES.txt'))).toBe(true);
-        expect(fs.existsSync(path.join(stage, 'plugins', 'index.txt'))).toBe(true);
+        /* PLUGINS-69: no plugin folder (the maintainer, 2026-12-25 and 2026-12-28, #547) */
+        expect(fs.existsSync(path.join(stage, 'plugins'))).toBe(false);
+        expect(RELEASE_FILES.map(([from]) => from)).not.toContain('dist/plugins');
     });
 
     it('refuses a tree that is not built, naming what is missing', () => {

@@ -774,8 +774,8 @@ The boundary is made real inside this repo first, then repos are split:
 1. **Plugin manifest and loader.** *Done (2026-11-28).* The daemon loads plugins at runtime from
    plugin folders (`packages/daemon/src/plugins/loader.ts`): `PluginManifestSchema` in the sdk,
    `games/plugins/<id>/` as the future repos' entry points, bundled by `scripts/bundle-plugins.mjs`
-   into `dist/plugins/<id>/` and synced by the deploy. Folders searched: next to the bundle, the
-   install's `plugins/`, then `GAMESLATE_PLUGINS_DIR` (later wins).
+   into `dist/plugins/<id>/` and synced by the deploy. Folders searched: the
+   install's `plugins/`, then `GAMESLATE_PLUGINS_DIR` (later wins); never the folder beside the bundle (PLUGINS-70).
 2. **Web app stops importing `games/`.** *Done (2026-11-28).* Plugins export their packs; the
    daemon serves each pack's data at `/api/packs/<gameId>` (`PackDataSchema`) and runs the pack's
    code over the live state, streaming `pack:views` (AI facts, status strip, timelines) when they

@@ -11,6 +11,6 @@ DEMO-07 test fails), make it again in the pin's commit, with that plugin in `dis
 in `.cache/freedoom/` copied as `freedoom1.wad`, since the extractor reads its name:
 
 ```
-node dist/gameslate.mjs extract-assets doom --input <folder>/freedoom1.wad --out-dir <out>
+GAMESLATE_PLUGINS_DIR=dist/plugins node dist/gameslate.mjs extract-assets doom --input <folder>/freedoom1.wad --out-dir <out>
 node -e 'const fs=require("fs"),id="freedoom1.e1m1",m=JSON.parse(fs.readFileSync(process.argv[1]));fs.writeFileSync("tools/fixtures/doom-freedoom/manifest.json",JSON.stringify({schemaVersion:m.schemaVersion,locations:{[id]:m.locations[id]}},null,2)+"\n")' <out>/manifest.json
 ```
