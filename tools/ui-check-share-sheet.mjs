@@ -51,7 +51,8 @@ function measureSheet() {
     const qr = sheet?.querySelector('.share-qr');
     if (!sheet || !qr) return { qr: null, sheet: { scrolls: false, reachable: false } };
     const box = qr.getBoundingClientRect();
-    qr.scrollIntoView({ block: 'nearest' });
+    /* WebKit leaves the sheet where it is for a 2 px overhang that scrollIntoView should fix, so scroll the sheet by hand: reachable means the content's end brings the code wholly in. */
+    sheet.scrollTop = sheet.scrollHeight;
     const after = qr.getBoundingClientRect();
     const sh = sheet.getBoundingClientRect();
     const inWindow = after.top >= -0.5 && after.bottom <= window.innerHeight + 0.5;
@@ -96,7 +97,9 @@ async function measureSize(browser, { port, game }, size) {
             const show = share.getByRole('button', { name: 'Show QR code' });
             await reach('Show QR code', () => show.waitFor());
             await show.click();
-            await reach('the pop-up', () => page.waitForSelector('.share-sheet .share-qr'));
+            await reach('the pop-up', () =>
+                page.waitForSelector('.share-sheet .share-qr', { state: 'attached' }),
+            );
             await page.waitForTimeout(400);
             return await page.evaluate(measureSheet);
         } finally {
