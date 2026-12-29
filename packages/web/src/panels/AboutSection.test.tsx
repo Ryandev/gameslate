@@ -23,7 +23,7 @@ const plugin = (id: string, notices: boolean, over: Partial<PluginView> = {}): P
 
 describe('Settings → About', () => {
     it('SETTINGS-20: says in one block of text what GameSlate is, its version, that it is free, where its source is, and who owns the games', () => {
-        const r = render(<AboutSection plugins={[]} onThePc={false} />);
+        const r = render(<AboutSection plugins={[]} />);
         expect(r.container.querySelectorAll('.settings-plate')).toHaveLength(1);
         const lines = [...r.container.querySelectorAll('.about-text > p')].map(c => c.textContent);
         expect(lines).toEqual([
@@ -38,7 +38,7 @@ describe('Settings → About', () => {
         ).not.toBeNull();
     });
 
-    it("SETTINGS-20, SETTINGS-53: credits the fonts' licence, the app's packages, and each plugin's credits under its name", () => {
+    it("SETTINGS-20, SETTINGS-824: credits GameSlate's own licences, and lists each plugin as a link to its page with none of its credits", () => {
         const credited = plugin('n64', true, {
             author: 'Someone',
             credits: [
@@ -47,14 +47,10 @@ describe('Settings → About', () => {
                     for: 'symbol addresses',
                     url: 'https://github.com/zeldaret/oot',
                 },
-                { name: 'A TAS movie', for: 'routes' },
             ],
         });
         const r = render(
-            <AboutSection
-                plugins={[credited, plugin('doom', false), plugin('ps1', false, { author: 'Me' })]}
-                onThePc={false}
-            />,
+            <AboutSection plugins={[credited, plugin('doom', false), plugin('ps1', false)]} />,
         );
         const links = [...r.container.querySelectorAll('.about-credits a')].map(a => [
             a.textContent,
@@ -66,23 +62,23 @@ describe('Settings → About', () => {
             ['Plugins may carry any licence', '/PLUGIN-EXCEPTION.txt'],
             ['Fonts: SIL Open Font License', '/fonts/OFL.txt'],
             ['Packages in the app: their licences', '/THIRD_PARTY_LICENSES.txt'],
-            ['zeldaret/oot', 'https://github.com/zeldaret/oot'],
-            ['Third-party notices', '/api/plugin-notices/n64'],
         ]);
-        /* a plugin with nothing to credit gets no heading; the notices-only line is gone */
-        const plugins = [...r.container.querySelectorAll('.about-plugin')].map(el => [
-            el.querySelector('.about-plugin-name')?.textContent,
-            el.querySelector('.credit-author')?.textContent,
-            [...el.querySelectorAll('.credit')].map(c => c.textContent),
+        const plugins = [...r.container.querySelectorAll('.about-plugins a')].map(a => [
+            a.textContent,
+            a.getAttribute('href'),
         ]);
         expect(plugins).toEqual([
-            [
-                'Plugin n64',
-                'By Someone',
-                ['zeldaret/oot github.comsymbol addresses', 'A TAS movieroutes'],
-            ],
-            ['Plugin ps1', 'By Me', []],
+            ['Plugin n64', '#settings/plugins/n64'],
+            ['Plugin doom', '#settings/plugins/doom'],
+            ['Plugin ps1', '#settings/plugins/ps1'],
         ]);
-        expect(r.text()).not.toContain('third-party notices');
+        expect(r.text()).not.toContain('Someone');
+        expect(r.text()).not.toContain('zeldaret/oot');
+        expect(r.container.querySelector('.plugin-credits-list')).toBeNull();
+    });
+
+    it('SETTINGS-824: with no plugin installed there is no plugins heading', () => {
+        const r = render(<AboutSection plugins={[]} />);
+        expect(r.container.querySelector('.about-plugins')).toBeNull();
     });
 });

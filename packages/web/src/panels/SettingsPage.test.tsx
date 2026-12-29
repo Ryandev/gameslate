@@ -431,6 +431,7 @@ describe('SettingsPage', () => {
             'Updates',
             'How to read GameSlate',
             'Storage',
+            'Report a problem',
             'About',
         ]);
         leave(tester);
@@ -459,9 +460,56 @@ describe('SettingsPage', () => {
             ['Share with another device', '1'],
             ['How to read GameSlate', null],
             ['Storage', null],
+            ['Report a problem', null],
             ['About', CORE_VERSION],
         ]);
         expect(shown(settings())).toBeNull();
+    });
+
+    it('SETTINGS-820: Report a problem is under Help with its own address and breadcrumbs, and holds the button', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('{}', { status: 404 }))),
+        );
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const r = settings();
+        open(r, 'Report a problem');
+        await act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        expect(window.location.hash).toBe('#settings/report');
+        const crumbs = r.container.querySelector('nav[aria-label="Breadcrumbs"]');
+        expect([...(crumbs?.querySelectorAll('li') ?? [])].map(li => li.textContent)).toEqual([
+            'Settings',
+            'Report a problem',
+        ]);
+        expect(
+            [...r.container.querySelectorAll('button')].some(
+                b => b.textContent === 'Report a problem',
+            ),
+        ).toBe(true);
+    });
+
+    it('SETTINGS-823: About holds no Report a problem button and asks the PC for no problems', async () => {
+        const fetched = vi.fn((_url: string) =>
+            Promise.resolve(new Response('{}', { status: 404 })),
+        );
+        vi.stubGlobal('fetch', fetched);
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const r = settings();
+        open(r, 'About');
+        await act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        expect(shown(r)).toBe('About');
+        expect(
+            [...r.container.querySelectorAll('button')].some(
+                b => b.textContent === 'Report a problem',
+            ),
+        ).toBe(false);
+        expect(
+            fetched.mock.calls.map(c => c[0]).filter(u => u.startsWith('/api/problems')),
+        ).toEqual([]);
     });
 
     it('SETTINGS-410: Storage is under Help, has its own address and breadcrumbs, and asks the PC for its sizes', async () => {
@@ -480,7 +528,7 @@ describe('SettingsPage', () => {
         );
         expect(
             [...(help?.querySelectorAll('.settings-row-title') ?? [])].map(t => t.textContent),
-        ).toEqual(['How to read GameSlate', 'Storage', 'About']);
+        ).toEqual(['How to read GameSlate', 'Storage', 'Report a problem', 'About']);
         open(r, 'Storage');
         await act(async () => {
             await new Promise(resolve => setTimeout(resolve, 0));
@@ -938,7 +986,7 @@ describe('SettingsPage', () => {
             const r = settings();
             expect(shown(r)).toBeNull();
             expect(r.container.querySelector('img')).toBeNull();
-            expect(heads(r)).toHaveLength(10);
+            expect(heads(r)).toHaveLength(11);
         },
     );
 
@@ -1136,18 +1184,18 @@ describe('SettingsPage', () => {
         expect(limited.container.textContent).not.toContain('Limit needed');
     });
 
-    it("REPORTS-25: a stopped line's Details opens About, again on a second tap, and isn't kept as the player's choice", () => {
+    it("REPORTS-25, SETTINGS-822: a stopped line's Details opens Report a problem, again on a second tap, and isn't kept as the player's choice", () => {
         vi.stubGlobal(
             'fetch',
             vi.fn(() => Promise.resolve(new Response('{}', { status: 404 }))),
         );
         expect(shown(settings())).toBeNull();
         const r = settings({ problemFocus: { problemId: 3, seq: 1 } });
-        expect(shown(r)).toBe('About');
+        expect(shown(r)).toBe('Report a problem');
         r.click(r.container.querySelector<HTMLAnchorElement>('.settings-crumbs a') ?? undefined);
         expect(shown(r)).toBeNull();
         r.rerender(<SettingsPage {...props()} problemFocus={{ problemId: 3, seq: 2 }} />);
-        expect(shown(r)).toBe('About');
+        expect(shown(r)).toBe('Report a problem');
     });
 
     it("SETTINGS-115: a pause's link opens Plugins, each tap, and isn't kept as the player's choice", () => {
@@ -1463,7 +1511,7 @@ describe('SettingsPage', () => {
         ['an unpaired device', pairingApi({ view: { asker: 'unpaired', hasMain: true } }), false],
         ["a page the PC hasn't answered yet", pairingApi({ view: undefined }), false],
     ])(
-        "REPORTS-26: About on %s asks for a plugin's own words only if it is the PC",
+        "REPORTS-26, SETTINGS-821: Report a problem on %s asks for a plugin's own words only if it is the PC",
         async (_who, asker, asks) => {
             const fetched = vi.fn((_url: string) =>
                 Promise.resolve(new Response('{}', { status: 404 })),
@@ -1471,7 +1519,7 @@ describe('SettingsPage', () => {
             vi.stubGlobal('fetch', fetched);
             vi.spyOn(console, 'warn').mockImplementation(() => {});
             const r = settings({ pairing: asker });
-            open(r, 'About');
+            open(r, 'Report a problem');
             await act(async () => {
                 await new Promise(resolve => setTimeout(resolve, 0));
             });
