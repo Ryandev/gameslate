@@ -426,8 +426,9 @@ Read when you write a walkthrough, a Ref manual or hint text.
   button as the starting spoiler level draws it, not `pins` alone (The Wind Waker's Hero's Charm, 2026-12-27).
 - **What a side quest needs next is what the giver's own code counts** (three goods in the shop, pendants handed
   over in all), not a guide's order of trades: the save often holds just that (2026-12-27).
-- **Enemies' tips in a built file reach a player only after Build in the cog:** the release note says so. Every
-  `seenWhen` in it is met or unmet at the title too, since the app draws one it can't read as met (2026-12-27).
+- **Enemies' tips in a built file reach a player only after Build in the cog:** the release note says so. An
+  enemy whose `seenWhen` can't be read (the title, a load) is not named below Everything and is counted Not
+  tracked (QUEST-10, 2026-12-29).
 - **Write guide text from the game's code or from what the player sees, never down a guide's page.** Reworded line
   by line it shares no run of words and still copies the source's order of facts, which `overlap` can't see. Then
   set the finished passage beside each source and compare the order of its facts. Five games had it, two of them

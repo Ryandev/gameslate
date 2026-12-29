@@ -52,6 +52,13 @@ describe('ITEMS-93: the "Dropped by" line, at every spoiler level', () => {
     });
 
     it.each(LEVELS.filter(l => l !== 'all'))(
+        'QUEST-10: at level %s an actor whose record is not read (its flag absent from the state) is not named',
+        level => {
+            expect(namesOf(line(level, { zombie: true }))).toEqual(['Zombie']);
+        },
+    );
+
+    it.each(LEVELS.filter(l => l !== 'all'))(
         'ITEMS-93: at level %s only an actor the game says was met is named, the unmet neither named nor counted',
         level => {
             expect(namesOf(line(level, { zombie: true, bat: false, claw: true }))).toEqual([

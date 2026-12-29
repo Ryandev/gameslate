@@ -34,14 +34,18 @@
   name is on pin cards only. Its heading counts those met over those whose record is read.
   _(the maintainer, 2026-12-17, in a live review of Symphony of the Night: "can we add an enemies
   section under Ref?")_
-- **QUEST-10** Below spoiler level 3, Ref's list of enemies names one once the game records the
-  player has met it (`seenWhen`, a game's own bestiary or enemy-list bit) or once its record
-  isn't read (unknown is never "not met"); one the game keeps no record of, and every one before
-  the game's state arrives, waits for level 3. At level 2 the unmet are one count under "Not met
+- **QUEST-10** Below spoiler level 3, Ref's list of enemies names one only once the game records
+  the player has met it (`seenWhen`, a game's own bestiary or enemy-list bit) is **met**. One whose
+  record isn't read (a title screen, a load, a flag the state doesn't carry), one the game keeps no
+  record of, and every one before the game's state arrives, waits for level 3 (unknown is never
+  "not met", and never a name). The names of a list open while the game loads go until the load
+  ends: the last read state is not kept. A pack that sets `namesSafe` (QUEST-14) names them all.
+  At level 2 the unmet are one count under "Not met
   yet" and the rest one under "Not tracked", never counted as not met; at level 1 the unmet are
   "More not met yet" with no number, and the heading counts only the met (level 2 counts the met
   over those whose record is read, as QUEST-09). _(the lead, 2026-12-17, for QUEST-09:
-  design rule 11, and ITEMS-44's one count for a list of hundreds)_
+  design rule 11, and ITEMS-44's one count for a list of hundreds; the unread no longer named,
+  the lead, 2026-12-29, #1065)_
 - **QUEST-11** An actor note may name its picture (`picture`, an image of the game's own art its
   asset code builds on the player's PC). Ref's list of actors shows it small before each name it
   shows (a grid tile when the list is a grid, QUEST-80), and the actor's card, opened from that row or from a pin or live dot on the map, shows it

@@ -92,13 +92,14 @@ describe('ActorSection (QUEST-09, QUEST-10)', () => {
         },
     );
 
-    it('QUEST-10: at level 2, names the met and the unread, and counts the unmet apart from the untracked', () => {
+    it('QUEST-10: at level 2, names only the met, and counts the unmet apart from the untracked (the unread with the unrecorded)', () => {
         const r = section('left', met);
-        expect(names(r)).toEqual(['Zombie', 'Ghost']);
+        expect(names(r)).toEqual(['Zombie']);
         const kept = [...r.container.querySelectorAll('.actor-kept')].map(e => e.textContent);
-        /* the bat is unmet; the claw has no record, so it's never counted as not met */
-        expect(kept).toEqual(['Not met yet: 1', 'Not tracked: 1']);
+        /* the bat is unmet; the ghost's record isn't read and the claw has none: never "not met" */
+        expect(kept).toEqual(['Not met yet: 1', 'Not tracked: 2']);
         expect(r.text()).not.toContain('Bat');
+        expect(r.text()).not.toContain('Ghost');
         expect(r.text()).not.toContain('Claw');
         expect(r.container.querySelector('.ref-acc-badge')?.textContent).toBe('1/2');
     });
@@ -113,10 +114,23 @@ describe('ActorSection (QUEST-09, QUEST-10)', () => {
 
     it('QUEST-10: at level 1, names the met and says there are more, with no number', () => {
         const r = section('found', met);
-        expect(names(r)).toEqual(['Zombie', 'Ghost']);
+        expect(names(r)).toEqual(['Zombie']);
         expect(r.text()).toContain('More not met yet');
         expect(r.container.querySelectorAll('.actor-kept')).toHaveLength(0);
         expect(r.container.querySelector('.ref-acc-badge')?.textContent).toBe('1');
+    });
+
+    it('QUEST-10: a record that is not read waits for level 3 like one with no record, named there and counted Not tracked below it', () => {
+        /* the ghost's flag is absent from the state: its record is not read */
+        expect(names(section('all', met))).toContain('Ghost');
+        for (const level of ['left', 'found'] as const) {
+            const r = section(level, met);
+            expect(names(r)).not.toContain('Ghost');
+        }
+        const kept = [...section('left', met).container.querySelectorAll('.actor-kept')].map(
+            e => e.textContent,
+        );
+        expect(kept).not.toContain('Not met yet: 2');
     });
 
     it('QUEST-10: the unmet and the untracked wait for level 3', () => {

@@ -78,7 +78,8 @@ Read when the game has checklists, pins, collectibles, item grids or mission ste
   list is the `actorNotes` file with each actor's `name` and the game's own record of meeting it
   (`seenWhen`), drawn as a Ref section by `actorNotes.reference` (QUEST-09, QUEST-10).
   A game that keeps no record of meeting an enemy (Doom) leaves `seenWhen` out, so the list
-  waits for the Everything level: never make one up from a session's sightings. Where the game's
+  waits for the Everything level, as does one whose `seenWhen` can't be read at the moment (a title
+  screen, a load): never make one up from a session's sightings. Where the game's
   own manual lists every enemy, set `namesSafe` on `actorNotes.reference` (sdk 0.22.0, QUEST-14):
   the list names them at every level and only `where` (places, lines up to 400 characters, drawn
   first) waits behind a Reveal; a `tip` (a sentence, drawn last) is no spoiler. Put neither in

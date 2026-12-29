@@ -220,8 +220,9 @@ Read before you write the plugin's tests.
   times (2026-12-26). In Ref, use one entry whose rows have a `revealWhen` each.
 - **Run the pack's own source on every screen with no save** (boot, title, loading, a movie, game over) and
   hold each `revealWhen` and enemy `seenWhen` against a new game's: none may be open there that a new game
-  keeps shut. An unknown `seenWhen` is drawn by name, so Chrono Trigger and Castlevania named every boss on
-  the title screen, with every test on real saves passing (2026-12-29). gameslate-ps1's
+  keeps shut. An unknown `seenWhen` was once drawn by name, so Chrono Trigger and Castlevania named every boss on
+  the title screen, with every test on real saves passing (2026-12-29); the app now names an enemy below
+  Everything only once its `seenWhen` is met (QUEST-10), but the source still must not call one met there. gameslate-ps1's
   `plugin/nothing-read.test.ts` is one to copy; it fails on a game added without its screens. "Not at the
   menus" isn't enough where such a screen reports a real place: there the source sends the record empty.
 - **A second playable character gets a pass over every tab.** Castlevania hands Richter every relic in
