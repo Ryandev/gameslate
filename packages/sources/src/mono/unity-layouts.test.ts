@@ -7,10 +7,11 @@ import { FakeMono } from './testing/fake-mono.js';
 import { UNITY_LAYOUTS } from './unity-layouts.js';
 
 const [first] = MONO_LAYOUTS;
-const [engine] = UNITY_LAYOUTS;
+const [engine, windowsEngine] = UNITY_LAYOUTS;
 guardNotNull(first, 'no Mono layout to test with');
 const layout: MonoLayout = first;
 guardNotNull(engine, 'no Unity layout to test with');
+guardNotNull(windowsEngine, 'no Windows Unity layout to test with');
 
 const QUERY: MonoQuery = { hero: { assembly: 'Game', name: 'Hero' } };
 
@@ -68,6 +69,43 @@ describe("MONO-18: which engine's memory is known", () => {
             kind: 'waiting',
             for: ['UnityPlayer.dll to be readable'],
         });
+    });
+
+    /* its tables of classes move with the file: the plugin gets them where this run has them */
+    it("MONO-31: Unity 2017.4's UnityPlayer.dll is known, wherever it is loaded", () => {
+        const nativeAt = (base: bigint) => {
+            const mono = new FakeMono(layout);
+            mono.cls(mono.assembly('Game'), { name: 'Hero' });
+            mono.modules.set('UnityPlayer.dll', { base, build: id(windowsEngine.buildId) });
+            const answer = new MonoReader(mono, { now: () => 0 }).find(QUERY);
+            guard(answer.kind === 'found' && answer.native?.kind === 'known', 'it is known');
+            return answer.native.offsets;
+        };
+        const { seen, ...places } = windowsEngine.offsets;
+        for (const base of [0x180000000n, 0x6ffffa3d0000n]) {
+            const { seen: here, ...rest } = nativeAt(base);
+            expect(rest).toEqual(places);
+            guard(here !== undefined, 'what can be seen is known too');
+            expect(here.renderers).toEqual(seen.renderers.map(at => at + Number(base)));
+            expect(here.sprite.kind).toBe(seen.sprite.kind + Number(base));
+            expect(here.renderers).toContain(here.sprite.kind);
+            expect([here.active, here.enabled, here.sprite.alpha]).toEqual([
+                seen.active,
+                seen.enabled,
+                seen.sprite.alpha,
+            ]);
+        }
+    });
+
+    it("MONO-31: has Linux's places, and as many kinds of renderer, each in the file", () => {
+        const { seen, ...places } = windowsEngine.offsets;
+        const { seen: linux, ...linuxPlaces } = engine.offsets;
+        expect(places).toEqual(linuxPlaces);
+        expect(seen).toMatchObject({ active: linux.active, enabled: linux.enabled });
+        expect(seen.sprite.alpha).toBe(linux.sprite.alpha);
+        expect(new Set(seen.renderers).size).toBe(linux.renderers.length);
+        /* how far into the file, never where one run had it */
+        expect(Math.max(...seen.renderers)).toBeLessThan(0x1610000);
     });
 
     it('is waited for while UnityPlayer.so has not been mapped whole', () => {

@@ -97,22 +97,24 @@ const plugin = (gameId: string, pin: BuildPin): PinnedSource => ({
 describe.each([
     [
         'a native program',
-        (plugins: PinnedSource[], code: GameCode) =>
-            matchElfProgram('/games/x/Game.x86_64', () => 'stock-player', plugins, {
+        'Linux',
+        (plugins: PinnedSource[], code: GameCode, replaced = '') =>
+            matchElfProgram(`/games/x/Game.x86_64${replaced}`, () => 'stock-player', plugins, {
                 platforms: [],
                 gameCode: () => code,
             }),
     ],
     [
         'a program under Proton',
-        (plugins: PinnedSource[], code: GameCode) =>
+        'Windows',
+        (plugins: PinnedSource[], code: GameCode, replaced = '') =>
             matchPeImages(
-                [{ exePath: '/games/x/Game.exe', pe: { buildId: 'stock-player' } }],
+                [{ exePath: `/games/x/Game.exe${replaced}`, pe: { buildId: 'stock-player' } }],
                 plugins,
                 { platforms: [], gameCode: () => code },
             ),
     ],
-])('%s that is a Unity player', (_, match) => {
+])('%s that is a Unity player', (_, system, match) => {
     const ours = plugin('ours', { kind: 'program', gameCodeSha1: [sha1Of('older'), OURS] });
     const theirs = plugin('theirs', { kind: 'program', gameCodeSha1: [THEIRS] });
 
@@ -127,6 +129,52 @@ describe.each([
         expect(found?.plugin).toBeUndefined();
         expect(found?.unsupportedReason).toBe('image-refused');
         expect(found?.unsupportedDetail).toContain("isn't one its plugin reads");
+    });
+
+    it('MONO-32: another version of a game a plugin knows by its file name is named to the player', () => {
+        const hinted = { ...theirs, executableHints: ['Game.x86_64', 'Game.exe'] };
+        const patched: GameCode = { kind: 'sha1', sha1: sha1Of('a patch') };
+        const said = { gameId: 'theirs', buildId: 'stock-player', system };
+        /* whichever is asked first, and never the one whose player it only shares */
+        expect(match([ours, hinted], patched)?.unsupportedVersion).toEqual(said);
+        expect(match([hinted, ours], patched)?.unsupportedVersion).toEqual(said);
+        expect(match([hinted, ours], patched)?.plugin).toBeUndefined();
+        expect(match([ours, theirs], patched)?.unsupportedVersion).toBeUndefined();
+        /* its file replaced by an update while it runs */
+        expect(match([ours, hinted], patched, ' (deleted)')?.unsupportedVersion).toEqual(said);
+    });
+
+    it('MONO-32: its plugin is found by the name though only another game pins this player', () => {
+        const code: GameCode = { kind: 'sha1', sha1: sha1Of('a patch on a newer Unity') };
+        const newer = {
+            ...theirs,
+            supportedBuildIds: new Map([['another-player', { region: 'any' }]]),
+            executableHints: ['Game.x86_64', 'Game.exe'],
+        };
+        for (const plugins of [
+            [ours, newer],
+            [newer, ours],
+        ]) {
+            const found = match(plugins, code);
+            expect(found?.unsupportedVersion).toEqual({
+                gameId: 'theirs',
+                buildId: 'stock-player',
+                system,
+            });
+            expect(found?.unsupportedDetail).toMatch(/^theirs: /);
+            expect(found?.unsupportedDetail).not.toContain('ours');
+            expect(found?.plugin).toBeUndefined();
+        }
+    });
+
+    it('MONO-32: no version is named while the code is checked, or when it could not be read', () => {
+        const hinted = { ...ours, executableHints: ['Game.x86_64', 'Game.exe'] };
+        for (const code of [
+            { kind: 'checking' },
+            { kind: 'none' },
+            { kind: 'unreadable', reason: 'the store is damaged' },
+        ] as const)
+            expect(match([hinted], code)?.unsupportedVersion).toBeUndefined();
     });
 
     it('MONO-01: is matched by none while its code is checked, and the player is told', () => {

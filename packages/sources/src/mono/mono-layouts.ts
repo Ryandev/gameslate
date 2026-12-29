@@ -189,4 +189,40 @@ const UNITY_6000_0_WINDOWS: MonoLayout = {
     statics: { kind: 'after-methods', methods: 0x48, methodCount: 0x5c },
 };
 
-export const MONO_LAYOUTS: readonly MonoLayout[] = [UNITY_2017_4, UNITY_6000_0_WINDOWS];
+/*
+ * Unity 2017.4.40f1's `mono.dll`, from Blasphemous for Windows, named by the GUID of its own PDB. The
+ * structs are Linux's but for a class's fields from `parent` on, 8 bytes later, as in Unity 6's. Read
+ * off the library's own code on 2026-12-29: the assembly list (`mono_assembly_foreach`), an assembly's
+ * image, in `cls` the flag (`mono_class_init`), image, parent, nestedIn, name, namespace, field count
+ * and fields (`mono_class_get_fields`, a field's size too), the runtime info and its domains
+ * (`mono_class_vtable`), the class table and the next class (`mono_image_init`, which sets them up),
+ * `field`, the attributes, the statics, a string's parts (`mono_string_to_utf8`) and an array's items.
+ * An assembly's name and an array's length are Linux's. The whole of it then agreed with that library
+ * in a program of ours (`mono-library.test.ts`).
+ */
+const UNITY_2017_4_WINDOWS: MonoLayout = {
+    ...UNITY_2017_4,
+    library: 'mono.dll',
+    identity: { file: 'mono.dll', buildId: '9c5ec3c172fdbf4eaf5ee7c932e2865d' },
+    assemblyList: 0x267310,
+    cls: {
+        bytes: 0x110,
+        finished: { at: 0x20, bit: 0x01 },
+        image: 0x48,
+        parent: 0x30,
+        nestedIn: 0x38,
+        name: 0x50,
+        namespace: 0x58,
+        fieldCount: 0x9c,
+        genericInstance: null,
+        fields: 0xb0,
+        runtimeInfo: 0x100,
+        nextInRow: 0x108,
+    },
+};
+
+export const MONO_LAYOUTS: readonly MonoLayout[] = [
+    UNITY_2017_4,
+    UNITY_6000_0_WINDOWS,
+    UNITY_2017_4_WINDOWS,
+];

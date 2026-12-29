@@ -79,6 +79,15 @@ memory without checking its shape first. Walking a chain, count steps, not names
   (all from Hollow Knight, 2026-12-28 and 29; not released, and only its first room read in the game).
 - **A copied save puts the player beside almost anything:** Hollow Knight's dream gate, written into the copy, set
   them down in the room to test. On a bench the first key only stands them up. Never the owner's save (2026-12-29).
+- **A second system's version of a game you already read:** first compare the two, before any run. Disassemble both
+  `Assembly-CSharp.dll`s (Mono.Cecil prints every type, field and instruction) and build everything from both sets of
+  files, hashing each output. Blasphemous's Windows and Linux code differed by one line of text and all 384 outputs were
+  the same, so only the core's two layouts were new: Mono's, and the engine's when the plugin uses `readUnityPlaces`.
+- **Both versions' programs go in `executableHints`,** and each build gives its `gameCodeSha1`: a Windows Unity program is
+  the stock player, the same file in many games.
+- **A test copy that starts but breaks may be your sandbox:** Blasphemous makes an empty `DLC` folder in its own data
+  folder as it starts, and in a read-only one the new game was a black screen. Read the game's own log
+  (`output_log.txt`) for the first exception, not the last (all gameslate-blasphemous, 2026-12-29).
 - **Read a count from the field the game counts in, never a list's length.** Three grubs freed in one room are one
   entry on Hollow Knight's list, so "Free the grubs" could never end. A fixture keeps its lists as the game does.
 - **The game's own map says which save field reveals each mark.** A name learned on meeting is two pins with

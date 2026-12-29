@@ -222,7 +222,7 @@ describe('the attach loop', () => {
     it('NETCMD-12: a disc whose sha1 is not the pinned one is refused', async () => {
         const pinned: PinnedSource = {
             ...plugin,
-            pins: new Map([[BUILD, { kind: 'image', sha1: 'f'.repeat(40) }]]),
+            pins: new Map([[BUILD, { kind: 'image', sha1s: ['f'.repeat(40)] }]]),
         };
         const daemon = fakeDaemon();
         const attachOverNetcmd = vi.fn(() => Promise.resolve(memoryGiving([])));

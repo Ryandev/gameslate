@@ -355,7 +355,8 @@
   whose sha1 differs, or an image that can't be hashed, is refused with the reason shown to the
   player (while it is checked, the player is told so), never read on the header alone. Hashing
   doesn't hold GameSlate up, and an unchanged file (same path, size and change times) isn't
-  hashed again when the game is relaunched.
+  hashed again when the game is relaunched. A build may list several sha1s, any of which is the
+  image (SETTINGS-827, 828).
   _(the maintainer, 2026-12-13)_
 - **SETTINGS-50** A plugin built for the previous contract (4) still loads, its programs checked
   as before; a game it reads inside an emulator, whose builds carry no sha1, is read by its header
@@ -2732,3 +2733,33 @@ are one number, `freedBytes`, made by the core; the receiver is the page that as
   (SETTINGS-715) is not a failure: the PC answers 200 with `freedBytes` and `leftover: true`, the screens
   are told, and the popup says "The maps are gone, but some files couldn't be removed yet. GameSlate
   removes them when it next starts." with Close, in place of "The PC didn't delete".
+
+## Settings: a game image build may list several sha1s (#1059, from SETTINGS-48, 49)
+
+Two dumps of one disc can differ in bytes the game never reads, so a plugin may pin each dump
+someone has checked. It is still a list of exact images: nothing is read on a header alone.
+_(Security design: the sha1s are plugin text, so only 40 hex digits are accepted at the boundary and
+only hex, from the plugin's list or from the player's own file, is ever shown.)_
+
+- **SETTINGS-827** An image build lists its sha1 either as `sha1` (one) or as `sha1s` (1 to 20), never
+  both and never neither; each is 40 lower-case hex digits and none is listed twice. A build that is
+  not an image lists neither. A manifest with `sha1s` needs `minSdk` of the sdk that reads it: an older
+  core's strict schema refuses the key, so the plugin would not load at all. A build with `sha1` is
+  unchanged.
+- **SETTINGS-828** A game image is read when its sha1 is any one of those its build lists. An image
+  whose sha1 is none of them is refused as before, never read on its header: the reason names the
+  sha1 of the player's file and the plugin's, which with several is its first and how many more
+  ("the plugin pins 34278d31… and 2 more"), on one short line however many are listed.
+- **SETTINGS-829** The permission for an image build with several sha1s names each one, cut as one
+  is now, up to three, then how many more: "Read <game> running in an emulator (<name>, <id>, sha1
+  1a2b3c4d…, 5e6f7a8b…, 9c0d1e2f… and 2 more)"; so an update that swaps one listed sha1 for another
+  does not read as it did before. A build with one reads exactly as SETTINGS-48 words it.
+- **SETTINGS-830** An update that only adds a sha1 to an image build the player has allowed asks again,
+  as one that pins another image does (SETTINGS-48): the new list is another permission, since
+  more files may be read than the player agreed to. The question is the one asked when the update is
+  installed; the game's own "now wants to read" question goes by build id and does not come back.
+  _(the lead, 2026-12-29: the alternative, that adding a sha1 to a build already allowed is not
+  asked, as #876 does for a Windows program, was not chosen)_
+- **SETTINGS-831** A sha1 the daemon keeps for an image, in its cache of hashes, is the file's own
+  and is never keyed by what a plugin lists, so a second plugin's list, or a later update's, finds
+  the same saved hash.

@@ -14,6 +14,9 @@ export interface UnityLayout {
     readonly unity: string;
     /** of the file that holds the engine: `UnityPlayer.so`, or the program where there is none */
     readonly buildId: string;
+    /** what `seen`'s kinds count from: nothing, in a program linked to one address, or where the file
+     * is loaded, which each run chooses */
+    readonly kindsFrom: 'zero' | 'the file';
     readonly offsets: UnityNativeOffsets & Required<Pick<UnityNativeOffsets, 'seen'>>;
 }
 
@@ -37,6 +40,7 @@ const SPRITE_2017_4 = 0x2460cf0;
 const UNITY_2017_4: UnityLayout = {
     unity: '2017.4.40f1',
     buildId: 'c25a070b81b5c2cfe297457cf768cd9f8ee1862e',
+    kindsFrom: 'zero',
     offsets: {
         cachedPointer: 0x10,
         gameObject: 0x30,
@@ -69,7 +73,59 @@ const UNITY_2017_4: UnityLayout = {
     },
 };
 
-export const UNITY_LAYOUTS: readonly UnityLayout[] = [UNITY_2017_4];
+/*
+ * Unity 2017.4.40f1's Windows player, `UnityPlayer.dll`, from Blasphemous, named by the GUID of its own
+ * PDB. Read off the engine's own functions on 2026-12-29, the same ones as Linux's above, and every
+ * place in an object is the same. The 11 class tables hold one function that says whether a renderer
+ * is enabled, and are named by the fields their loaders name, the same 11 kinds.
+ */
+const SPRITE_2017_4_WINDOWS = 0x1130658;
+const UNITY_2017_4_WINDOWS: UnityLayout = {
+    unity: '2017.4.40f1',
+    buildId: 'edbffdf116abea4389f39cd669cb3f9d',
+    kindsFrom: 'the file',
+    offsets: {
+        ...UNITY_2017_4.offsets,
+        seen: {
+            active: 0x5f,
+            enabled: 0x178,
+            renderers: [
+                0x10e7610, // Renderer
+                0x10e77c0, // LineRenderer
+                0x10e8038, // TrailRenderer
+                0x10eba98, // ParticleSystemRenderer
+                0x112e258, // BillboardRenderer
+                0x112ff40, // MeshRenderer
+                0x11303c8, // SkinnedMeshRenderer
+                SPRITE_2017_4_WINDOWS,
+                0x11b0798, // ParticleRenderer
+                0x11b72d8, // SpriteMask
+                0x11ba3a8, // TilemapRenderer
+            ],
+            sprite: { kind: SPRITE_2017_4_WINDOWS, alpha: 0x1c0 },
+        },
+    },
+};
+
+export const UNITY_LAYOUTS: readonly UnityLayout[] = [UNITY_2017_4, UNITY_2017_4_WINDOWS];
+
+/** A layout's offsets in this run, whose engine is loaded at `base`. */
+export function offsetsAt(
+    { kindsFrom, offsets }: UnityLayout,
+    base: bigint,
+): UnityLayout['offsets'] {
+    if (kindsFrom === 'zero') return offsets;
+    const { seen } = offsets;
+    const here = (kind: number) => kind + Number(base);
+    return {
+        ...offsets,
+        seen: {
+            ...seen,
+            renderers: seen.renderers.map(here),
+            sprite: { ...seen.sprite, kind: here(seen.sprite.kind) },
+        },
+    };
+}
 
 /** What is known of the engine the game runs on. */
 export function unityNativeOf(
@@ -84,7 +140,7 @@ export function unityNativeOf(
     if (player?.build.kind === 'unreadable') throw new NotYet(`${file} to be readable`);
     const buildId = player ? (player.build.kind === 'id' ? player.build.id : null) : game.buildId;
     const layout = layouts.find(l => l.buildId === buildId);
-    if (layout) return { kind: 'known', offsets: layout.offsets };
+    if (layout) return { kind: 'known', offsets: offsetsAt(layout, player?.base ?? 0n) };
     const said = buildId === null ? 'no build id' : `build ${buildId}`;
     return {
         kind: 'refused',

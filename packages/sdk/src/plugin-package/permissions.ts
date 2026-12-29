@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { guard } from '../guard.js';
 import {
     buildPin,
     PluginVersionSchema,
@@ -86,7 +87,8 @@ function pinKey(pin: BuildPin): string {
         case 'program':
             return pin.gameCodeSha1 ? `@program:${pin.gameCodeSha1.join(',')}` : '@program';
         case 'image':
-            return `@image:${pin.sha1}`;
+            /* sorted: the same images in another order are not more to read */
+            return `@image:${[...pin.sha1s].sort().join(',')}`;
         case 'unsaid':
             return '';
     }
@@ -104,12 +106,21 @@ function memoryLabel(
             return `Read the memory of ${b.name} (${title}, build ${shortBuildId(b.id)}${code ? `, game code ${code}` : ''})`;
         }
         case 'image':
-            return `Read ${title} running in an emulator (${b.name}, ${b.id}, sha1 ${shortBuildId(pin.sha1)})`;
+            return `Read ${title} running in an emulator (${b.name}, ${b.id}, sha1 ${imageSha1sShown(pin.sha1s)})`;
         case 'unsaid':
             return context.readByHeader(b.id)
                 ? `Read ${title} running in an emulator by its header only (any image with header ${b.id}, ${b.name})`
                 : `Read the memory of ${b.name} (${title}, build ${shortBuildId(b.id)})`;
     }
+}
+
+/* each sha1 cut as one always was, up to three, then how many more: a swap of one reads differently
+ * (SETTINGS-829) */
+const SHA1S_NAMED = 3;
+function imageSha1sShown(sha1s: readonly string[]): string {
+    guard(sha1s.length > 0, 'an image build lists no sha1');
+    const named = sha1s.slice(0, SHA1S_NAMED).map(shortBuildId).join(', ');
+    return sha1s.length > SHA1S_NAMED ? `${named} and ${sha1s.length - SHA1S_NAMED} more` : named;
 }
 
 function shortBuildId(id: string): string {

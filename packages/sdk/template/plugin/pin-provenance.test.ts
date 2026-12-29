@@ -22,7 +22,14 @@ const ManifestSchema = z.object({
         z.object({
             id: z.string(),
             builds: z
-                .array(z.object({ id: z.string(), kind: z.string(), sha1: z.string().optional() }))
+                .array(
+                    z.object({
+                        id: z.string(),
+                        kind: z.string(),
+                        sha1: z.string().optional(),
+                        sha1s: z.array(z.string()).optional(),
+                    }),
+                )
                 .default([]),
         }),
     ),
@@ -39,16 +46,17 @@ export function untracedPins(
             .filter(b => b.kind === 'image')
             .flatMap(b => {
                 const where = `${game.id} ${b.id}`;
-                if (b.sha1 === undefined || !SHA1.test(b.sha1)) return [`${where}: no full sha1`];
-                const sha1 = b.sha1.toLowerCase();
+                /* a build lists `sha1`, or `sha1s` for an image dumped more than one way */
+                const listed = b.sha1s ?? (b.sha1 === undefined ? [] : [b.sha1]);
+                if (listed.length === 0 || !listed.every(s => SHA1.test(s)))
+                    return [`${where}: no full sha1`];
                 const readme = readmes.find(r => r.gameId === game.id);
                 if (readme === undefined) return [`${where}: no README with gameId ${game.id}`];
-                const traced = readme.text
-                    .split('\n')
-                    .some(line => line.toLowerCase().includes(sha1) && SOURCE.test(line));
-                return traced
-                    ? []
-                    : [`${where}: sha1 ${sha1} has no line saying where it came from`];
+                const lines = readme.text.split('\n').map(line => line.toLowerCase());
+                return listed
+                    .map(s => s.toLowerCase())
+                    .filter(sha1 => !lines.some(line => line.includes(sha1) && SOURCE.test(line)))
+                    .map(sha1 => `${where}: sha1 ${sha1} has no line saying where it came from`);
             }),
     );
 }
@@ -113,6 +121,25 @@ describe('image pin provenance', () => {
         ['no sha1 pinned', pin(), 'anything', ['g NFXE.1: no full sha1']],
     ])('%s', (_, manifest, text, flagged) => {
         expect(untracedPins(manifest, [{ gameId: 'g', text }])).toEqual(flagged);
+    });
+
+    /* #1059: a build listing several dumps names where each came from, one line apiece */
+    it('SETTINGS-827: traces every sha1 of a build that lists several, and flags the one nothing names', () => {
+        const OTHER = '34278d31'.padEnd(40, '0');
+        const several: Manifest = {
+            games: [{ id: 'g', builds: [{ id: 'NFXE.1', kind: 'image', sha1s: [SHA, OTHER] }] }],
+        };
+        const text = `- ours (sha1 ${SHA}, from \`gameslate drive sha1\`)\n- the published one: ${OTHER}`;
+        expect(untracedPins(several, [{ gameId: 'g', text }])).toEqual([
+            `g NFXE.1: sha1 ${OTHER} has no line saying where it came from`,
+        ]);
+        expect(
+            untracedPins(several, [{ gameId: 'g', text: `${text} (run.json dataTrackSha1)` }]),
+        ).toEqual([]);
+        const bad: Manifest = {
+            games: [{ id: 'g', builds: [{ id: 'NFXE.1', kind: 'image', sha1s: ['nope'] }] }],
+        };
+        expect(untracedPins(bad, [{ gameId: 'g', text }])).toEqual(['g NFXE.1: no full sha1']);
     });
 
     it("needs the game's own README", () => {

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileSha1 } from '@gameslate/sources';
 import type { ImageHashes } from '../pack/image-hashes.js';
+import { withoutDeleted } from './never-read.js';
 
 /*
  * Which Unity game a program is (MONO-01, MONO-02). Its executable can be Unity's stock player, the
@@ -40,9 +41,7 @@ function namesIn(folder: string): readonly string[] | { reason: string } {
 /** The game code beside the program at `exePath`: `Game_Data` for `Game.x86_64`, `Game.exe`, `Game`,
  * in any case: Wine finds a Windows game's folder whichever way it is written. */
 export function gameCodeBeside(exePath: string, hashes: ImageHashes): GameCode {
-    /* what Linux adds to the path of a program replaced while it runs */
-    const file = exePath.replace(/ \(deleted\)$/, '');
-    const { dir, base, name } = path.parse(file);
+    const { dir, base, name } = path.parse(withoutDeleted(exePath));
     const names = namesIn(dir);
     if ('reason' in names) return { kind: 'unreadable', reason: names.reason };
     const wanted = [name, base].map(stem => `${stem}_Data`.toLowerCase());
