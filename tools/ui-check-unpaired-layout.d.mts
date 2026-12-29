@@ -21,8 +21,10 @@ export interface FormMeasure {
     hint: Box;
     boxes: Box[];
     shown: string;
+    marked: number[];
     field: Box;
     fieldTextPx: number;
+    fieldOpacity: number;
     go: Box;
     goInk: string;
     goGround: string;

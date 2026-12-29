@@ -50,6 +50,8 @@ function Entry(props: {
 export function PairingHelp(props: {
     /** the port the page was opened on: the PC serves http and https on the one port */
     port: string;
+    /** the page has the boxes: over plain http it has none (PAIRING-72) */
+    canType: boolean;
 }) {
     const [shown, setShown] = useState<Question | null>(null);
     const entry = (question: Question) => ({
@@ -68,7 +70,11 @@ export function PairingHelp(props: {
                     <li>
                         Press <Whole>Add a device</Whole>
                     </li>
-                    <li>Type the code here and press Pair</li>
+                    <li>
+                        {props.canType
+                            ? 'Type the code here and press Pair'
+                            : 'Open the address it shows, follow the steps, and type the code there'}
+                    </li>
                 </ul>
             </Entry>
             <Entry {...entry(WHY)}>

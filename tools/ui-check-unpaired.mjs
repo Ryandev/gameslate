@@ -1,11 +1,12 @@
 /*
  * Offline check of the page a device that isn't paired is shown (docs/specs/only-paired.md), in
- * Chromium and WebKit, on a phone, a small phone, a tablet and a phone on its side:
+ * Chromium and WebKit, on a phone (at 200% too), a small phone, a tablet and a phone on its side:
  *   - PAIRING-135: it is in the middle of the screen, or scrolls from its top when it is taller,
  *     and never runs off sideways; so are "Connecting to your PC…", the plain-http page and the
  *     page after a reset
  *   - PAIRING-131: eight boxes and Pair under them, as wide as the help; digits typed and pasted by
- *     key show in the boxes; only a whole code lights Pair, Enter sends it, and a refusal is said
+ *     key show in the boxes; one box is marked while the field has the focus, and nothing
+ *     of the field itself shows; only a whole code lights Pair, Enter sends it, and a refusal is said
  *     directly under the boxes with the digits still there
  *   - PAIRING-134: the help's answers are closed at first; each is opened by key in turn, which
  *     closes the last, and "Settings→Share", "Add a device" and the address stay whole
@@ -33,13 +34,16 @@ const SIZES = [
     { name: 'small-phone', width: 360, height: 640 },
     { name: 'tablet', width: 1024, height: 768 },
     { name: 'phone-sideways', width: 844, height: 390 },
+    /* the phone's page at 200% */
+    { name: 'phone-zoomed', width: 195, height: 390 },
 ];
 const UNPAIRED = { asker: 'unpaired', hasMain: true };
 /* any words do: the page shows the PC's own, or its line for a wrong code */
 const REFUSAL = "That code didn't work. Check the eight digits, or get a new code on the PC.";
 const RESET = { asker: 'unpaired', hasMain: false };
 /* far narrower than any phone, so a phrase that may break does, whatever the sentence round it: at
- * the real widths each happens to fit its line (seen with the rule taken out) */
+ * the real widths each happens to fit its line (seen with the rule taken out). One that no longer
+ * fits a line of its own may break. */
 const NARROWEST_CARD_PX = 120;
 
 const answersOf = port => [
@@ -108,6 +112,21 @@ async function pasteInto(page, field, text) {
     await field.press('Control+V');
 }
 
+/* Nothing the field draws shows, with its text selected or not: the boxes look the same without it. */
+async function checkUnseen(page, label, expect) {
+    const entry = page.locator('.code-entry');
+    const drawn = () => entry.screenshot({ caret: 'initial' });
+    for (const how of ['typed', 'selected']) {
+        if (how === 'selected') await page.keyboard.press('Control+A');
+        const withField = await drawn();
+        await page.addStyleTag({ content: '.code-entry input { opacity: 0 !important }' });
+        const without = await drawn();
+        await page.evaluate(() => document.head.lastElementChild.remove());
+        expect(label, withField.equals(without), `it shows through the boxes (${how})`);
+    }
+    await page.keyboard.press('End');
+}
+
 const checkForm = at =>
     onPage(at, async page => {
         const { label, shot, expect } = at;
@@ -115,8 +134,13 @@ const checkForm = at =>
         const pair = page.getByRole('button', { name: 'Pair', exact: true });
         await field.waitFor();
         /* what the boxes show, the page's shape with them so, and whether Pair is lit */
-        const look = async (what, digits) => {
+        const look = async (what, digits, marked = Math.min(digits.length, 7)) => {
             const n = await page.evaluate(measureForm);
+            expect(
+                label(what),
+                n.marked.join() === `${marked}`,
+                `marked: ${n.marked.join() || 'none'}`,
+            );
             expect(label(what), n.shown === digits, `the boxes show "${n.shown}", not "${digits}"`);
             const lit = await pair.isEnabled();
             expect(label(what), lit === (digits.length === 8), `Pair is ${lit ? 'lit' : 'dimmed'}`);
@@ -124,15 +148,21 @@ const checkForm = at =>
             await checkCard(page, label(what), expect);
             await shot(page, what);
         };
+        const before = await page.evaluate(measureForm);
+        expect(label('no focus'), before.marked.length === 0, 'a box is marked with no focus');
+        const tap = async i => {
+            const box = await page.locator('.code-box').nth(i).boundingBox();
+            await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        };
         /* a tap on a box in the middle lands in the field, at the first empty box */
-        const box = await page.locator('.code-box').nth(5).boundingBox();
-        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await tap(5);
         await look('empty', '');
         await page.keyboard.type('40x7 18');
         await look('five-digits', '40718');
         await page.keyboard.press('Enter');
         await page.keyboard.type('2639');
         await look('eight-digits', '40718263');
+        await checkUnseen(page, label('the field itself'), expect);
         await page.keyboard.press('Backspace');
         await look('backspace', '4071826');
         await page.keyboard.type('3');
@@ -147,6 +177,11 @@ const checkForm = at =>
         });
         expect(label('refused'), between, 'the refusal is not between the boxes and Pair');
         await look('refused', '40718263');
+        /* one wrong digit retyped */
+        await tap(1);
+        await look('picked', '40718263', 1);
+        await page.keyboard.type('9');
+        await look('retyped', '49718263');
         /* over the refused code, and into an empty field */
         await pasteInto(page, field, '1234 5678');
         await look('pasted', '12345678');

@@ -55,7 +55,7 @@ export function UnpairedPage(props: {
             ) : (
                 <p className="no-game-steps-title">{NEEDS_HTTPS_LINE}</p>
             )}
-            <PairingHelp port={props.port} />
+            <PairingHelp port={props.port} canType={props.secure} />
         </DoorPage>
     );
 }

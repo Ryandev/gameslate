@@ -32,7 +32,14 @@ export function measureCard() {
     };
     const middles = [...card.querySelectorAll('.code-entry, .unpaired-go, img')].map(boxOf);
     const lines = [...card.querySelectorAll('h1, .unpaired-name, label')].map(wordsOf);
+    /* each element, and each run of words, which can stick out of the element that holds it */
     const parts = [...card.querySelectorAll('*')].map(boxOf);
+    const walk = document.createTreeWalker(card, window.NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+        const words = wordsOf(walk.currentNode);
+        /* a space at a line's end is drawn nowhere, and measures 0 at 0 */
+        if (words.right > words.left) parts.push(words);
+    }
     const top = boxOf(card).top;
     main.scrollTop = main.scrollHeight;
     const bottom = boxOf(card).bottom;
@@ -62,11 +69,14 @@ export function judgeCard(label, n, expect) {
     );
     const off = b => Math.abs((b.left + b.right) / 2 - width / 2);
     const worst = Math.max(...[card, ...n.centred].map(off));
+    expect(label, card.left >= 0 && card.right <= width, `its column is off the ${width}px screen`);
     expect(label, worst <= CENTRE_SLACK_PX, `something is ${worst}px off the middle, across`);
     expect(
         label,
-        n.left >= 0 && n.right <= width && !n.scrollsSideways,
-        `it runs from ${n.left} to ${n.right}px on a ${width}px screen`,
+        n.left >= card.left - CENTRE_SLACK_PX &&
+            n.right <= card.right + CENTRE_SLACK_PX &&
+            !n.scrollsSideways,
+        `it runs from ${n.left} to ${n.right}px, its column ${card.left} to ${card.right}px`,
     );
     if (n.taller) {
         expect(label, n.topAtStart >= 0, `its top is cut off, at ${n.topAtStart}px`);
@@ -95,13 +105,20 @@ export function measureForm() {
         ctx.fillRect(0, 0, 1, 1);
         return `rgb(${[...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).join(', ')})`;
     };
+    const accent = painted(
+        window.getComputedStyle(document.documentElement).getPropertyValue('--accent'),
+    );
     const goStyle = window.getComputedStyle(go);
     return {
         hint: size(find('.unpaired-form label')),
         boxes: boxes.map(size),
         shown: boxes.map(b => b.textContent).join(''),
+        marked: boxes.flatMap((b, i) =>
+            painted(window.getComputedStyle(b).borderTopColor) === accent ? [i] : [],
+        ),
         field: size(field),
         fieldTextPx: parseFloat(window.getComputedStyle(field).fontSize),
+        fieldOpacity: parseFloat(window.getComputedStyle(field).opacity),
         go: size(go),
         goInk: painted(goStyle.color),
         goGround: painted(goStyle.backgroundColor),
@@ -138,7 +155,7 @@ function judgeBoxes(label, { boxes, field, help }, expect) {
 
 /** PAIRING-131, 134: the hint, the boxes and Pair one under the other, one width; the help set off. */
 export function judgeForm(label, n, expect) {
-    const { hint, boxes, go, help, goInk, goGround, fieldTextPx } = n;
+    const { hint, boxes, go, help, goInk, goGround, fieldTextPx, fieldOpacity } = n;
     judgeBoxes(label, n, expect);
     expect(label, hint.bottom <= boxes[0].top, `the hint ends at ${hint.bottom}px, in the boxes`);
     expect(
@@ -150,14 +167,20 @@ export function judgeForm(label, n, expect) {
     const reads = contrast(goInk, goGround);
     expect(label, reads >= WCAG_AA_TEXT, `Pair reads at ${reads.toFixed(2)}:1`);
     expect(label, fieldTextPx >= MIN_FIELD_TEXT_PX, `the field's text is ${fieldTextPx}px`);
+    expect(
+        label,
+        fieldOpacity === 1,
+        `the field's opacity is ${fieldOpacity}: iOS won't paste in it`,
+    );
     const gap = help.top - go.bottom;
     expect(label, gap >= MIN_HELP_GAP_PX, `the help is ${gap}px under Pair`);
 }
 
-/** In the page, with an answer open: the phrases in it that break over a line, at any width of the
- * help down to `narrowest`, and how many it holds. */
+/** In the page, with an answer open: the phrases in it that break over a line they would fit on, at
+ * any width of the page down to `narrowest`, and how many it holds. */
 export function measurePhrases({ phrases, narrowest }) {
     const card = document.querySelector('.door-card');
+    const start = card.offsetWidth;
     const held = [];
     const walk = document.createTreeWalker(
         document.querySelector('.unpaired-answer'),
@@ -170,17 +193,21 @@ export function measurePhrases({ phrases, narrowest }) {
             const range = document.createRange();
             range.setStart(walk.currentNode, at);
             range.setEnd(walk.currentNode, at + phrase.length);
-            held.push({ phrase, range });
+            held.push({ phrase, range, line: walk.currentNode.parentElement.closest('p, li') });
         }
+    /* each phrase's own width, where there is room for any of them */
+    card.style.cssText = 'width: 2000px; max-width: none';
+    for (const h of held) h.needs = h.range.getBoundingClientRect().width;
     const broken = new Set();
-    for (let width = card.offsetWidth; width >= narrowest; width--) {
-        card.style.maxWidth = `${width}px`;
-        for (const { phrase, range } of held) {
+    for (let width = start; width >= narrowest; width--) {
+        card.style.cssText = `max-width: ${width}px`;
+        for (const { phrase, range, line, needs } of held) {
+            if (line.getBoundingClientRect().width < needs + 1) continue;
             const tops = new Set([...range.getClientRects()].map(r => Math.round(r.top)));
             if (tops.size > 1) broken.add(phrase);
         }
     }
-    card.style.maxWidth = '';
+    card.style.cssText = '';
     return { held: held.map(h => h.phrase), broken: [...broken] };
 }
 

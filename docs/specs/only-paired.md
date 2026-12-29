@@ -175,9 +175,12 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   the help below, with a **Pair** button of that width under them. The boxes show one real field,
   which that line names to a screen reader: it brings up a phone's number pad and takes its code
   autofill, a pasted "1234 5678" or "12345678" (a whole code takes the place of what was there), and
-  backspace. Anything but a digit is dropped, and so is what follows the eighth. The next box to fill
-  has an accent edge while the field has the focus. Pair is dimmed, and does nothing, until the
-  eight digits are in, and then the accent colour; nothing is sent until it or Enter is pressed, so
+  backspace. The field's own text, caret and ground can't be seen, but the field itself isn't made
+  invisible: iOS would offer no Paste on it. Digits of any script count (an Arabic keypad's,
+  full-width ones); anything else is dropped, and so is what follows the eighth. While the field has
+  the focus one box has an accent edge: the next to fill, the last when all are full, or a filled
+  one that was tapped, whose digit the next key replaces. Pair is dimmed, and does nothing, until the
+  eight digits are in, and then the accent colour; nothing is sent until it or Enter is pressed, and nothing again until the PC has answered, so
   a code of the wrong shape can't be and has no message. What the PC refuses is said directly under
   the boxes, as an alert, and the digits stay to be corrected. The boxes and Pair are at least 44 px
   high, Pair's word reads in both states, and the field's text is at least 16 px (iOS zooms the page
@@ -186,21 +189,22 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   Proved by: web tests of the field, its name, the boxes, Pair's state, a paste and a refusal; and
   `tools/ui-check-unpaired.mjs`, which types and pastes a code and measures the boxes, Pair and its
   contrast in Chromium and WebKit, at a phone's, a small phone's, a tablet's and a phone on its
-  side's size.
+  side's size, and a phone's at 200%.
 - **PAIRING-134** Under the code's boxes and Pair, and set off from them, the unpaired page has its
   help, always there: three questions, all closed at
   first. Each is a full-width button of 44 px or more with a chevron, worked by key too; pressing
   one opens its answer and closes any other, and pressing the open one closes it. An answer doesn't
   repeat its question's words:
   - **How do I pair?** As bullet points: On your PC, open GameSlate / Go to Settings→Share / Press
-    Add a device / Type the code here and press Pair.
+    Add a device / Type the code here and press Pair. Over plain http, where there are no boxes, the
+    last is: Open the address it shows, follow the steps, and type the code there.
   - **Why am I seeing this?** Only devices you’ve paired can open GameSlate. This one is new to your
     PC, or was removed from it. A Home Screen icon you deleted and added again counts as new.
   - **How do I stop seeing it?** Pair once, and it won’t come back. Then, on a line of its own:
     Using the PC itself? Open http://localhost:<port> there instead.
 
   "Settings→Share" has no spaces round its arrow, and it, "Add a device" and the address never
-  break over a line. Turning sharing off and Make main aren't here: they are Settings' on the PC.
+  break over a line they would fit on. Turning sharing off and Make main aren't here: they are Settings' on the PC.
   (the maintainer, 2026-12-29: "a mix bag between how to pair, why am I seeing this & how do i not
   see this"; "I want bullet points for instructions here"; "drop the i icon, keep the help visible,
   on load have the accordian collapsed & drop 'Type the code from the PC.' under the text field")
@@ -209,7 +213,8 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
 - **PAIRING-135** What stands in for the app before a device is let in (the unpaired page, with or
   without its field, the page that says GameSlate was reset, and "Connecting to your PC…") is in the
   middle of the screen, across and down. When it is taller than the screen it starts at the top and
-  scrolls to its end, with nothing cut off, and it never runs off sideways. (the maintainer,
+  scrolls to its end, with nothing cut off, and it never runs off sideways, a phone's page at 200%
+  (195 px wide) included. (the maintainer,
   2026-12-29: "center it (horizontal/vertical)") Proved by: `tools/ui-check-unpaired.mjs` on each
   of the four.
 - **PAIRING-132** A code the PC will not take gets one line, the same for a code that was never
