@@ -176,8 +176,10 @@ that fails a check is used, and a failed list never lowers what the core's own i
   "the old install is put back" is true of the choice as well. Held for a failed copy, a failed move
   and a restart that fails, each with a choice given. (the lead, #1090, 2026-12-29)
 - **PLUGINS-87** A folder at `plugins-wanted.json`, or a link to one, stops the Linux install before
-  anything is written, saying so and that nothing was changed (as for the command and the unit).
-  (the lead, #1090, 2026-12-29)
+  anything is written, saying so and that nothing was changed (as for the command and the unit):
+  with a choice to write or without one (a plain run says nothing of "your plugin choice is kept"),
+  and before the data folder's own folders are made, so "nothing was changed" is true on a home
+  with no install. (the lead, #1090, 2026-12-29; #1105)
 - **PLUGINS-88** The Linux default "all" is marked `"byDefault": true` (PLUGINS-81, 83) and is written
   only on a first install, which is all of these: no version record, no `gameslate.mjs`, no
   `plugins-wanted.json` and no `installed/installed.json` (a daemon that has run has recorded what it

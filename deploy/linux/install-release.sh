@@ -203,6 +203,25 @@ if ! valid_version "$INSTALLED" && [ -e "$DATA/gameslate.mjs" ]; then
   echo "GameSlate is already installed here with no version record (an install by hand): whether this release, $VERSION, is older can't be told, so it is not checked."
 fi
 
+# --- the plugin choice's place, looked at before anything is made (PLUGINS-87, LINUXINSTALL-41) --------
+# A folder (or a link to one) can't hold the file, whether or not a choice is given: mv would put the
+# new file inside it and the install would say it worked. A link to a file is never replaced by a plain
+# file, so a run that would write a choice refuses it; a run with none leaves the link alone.
+WANTED="$DATA/plugins-wanted.json"
+WANTED_NEW="$DATA/.new-wanted-$$"
+# what the daemon keeps of the choice it has read (and of everything else it records)
+RECORD="$DATA/installed/installed.json"
+CHOICE=''
+BY_DEFAULT=''
+if [ -n "$PLUGINS_SET" ]; then
+  CHOICE="$PLUGINS"
+elif [ -n "$PLUGINS_DEFAULT" ] && [ -z "$INSTALLED" ] && [ ! -e "$DATA/gameslate.mjs" ] && [ ! -e "$WANTED" ] && [ ! -e "$DATA/installed/installed.json" ]; then
+  CHOICE="$PLUGINS_DEFAULT"
+  BY_DEFAULT=yes
+fi
+if [ -d "$WANTED" ]; then die "$WANTED is a folder: move it away and run this again. Nothing was changed."; fi
+if [ -n "$CHOICE" ] && [ -L "$WANTED" ]; then die "$WANTED is a link: this install would replace it with a file of its own. Move it away and run this again, or edit the file it points to. Nothing was changed."; fi
+
 umask 077
 echo "Installing GameSlate $VERSION into $DATA"
 
@@ -251,19 +270,7 @@ remove_stale "$DATA"/.new-* "$BIN"/.gameslate.new-* "$BIN"/gameslate.back-* "$UN
 # the release's plugins, marked byDefault) only on a first install: no version record, no program, no
 # recorded choice and no installed.json of a daemon that has run (it holds what the player removed).
 # A run with no option leaves what is recorded: it never writes "all" over a choice.
-WANTED="$DATA/plugins-wanted.json"
-WANTED_NEW="$DATA/.new-wanted-$$"
-CHOICE=''
-BY_DEFAULT=''
-if [ -n "$PLUGINS_SET" ]; then
-  CHOICE="$PLUGINS"
-elif [ -n "$PLUGINS_DEFAULT" ] && [ -z "$INSTALLED" ] && [ ! -e "$DATA/gameslate.mjs" ] && [ ! -e "$WANTED" ] && [ ! -e "$DATA/installed/installed.json" ]; then
-  CHOICE="$PLUGINS_DEFAULT"
-  BY_DEFAULT=yes
-fi
 if [ -n "$CHOICE" ]; then
-  # a folder (or a link to one) can't hold the file: mv would put it inside and say it worked
-  if [ -d "$WANTED" ]; then die "$WANTED is a folder: move it away and run this again. Nothing was changed."; fi
   INSTALL_ID="$("$NODE_DIR/bin/node" -e 'console.log(require("node:crypto").randomBytes(12).toString("hex"))' 2> /dev/null)" || INSTALL_ID=''
   [ "${#INSTALL_ID}" = 24 ] || die "couldn't make a random number for the plugin choice. Nothing was changed."
   QUOTED=''
@@ -344,7 +351,7 @@ put_back() {
   if [ -n "$UNIT_SWAPPED" ]; then restore_file "$OLD/unit" "$UNIT_DIR/$SERVICE" || put_rc=1; fi
   # the old choice back (or none, for a first install), and the restart mark this run made: the old
   # install it puts back has nothing to be restarted for
-  if [ -n "$WANTED_SWAPPED" ]; then restore_file "$OLD/wanted" "$WANTED" || put_rc=1; fi
+  if [ -n "$WANTED_SWAPPED" ]; then restore_file "$OLD/wanted" "$WANTED" || put_rc=1; restore_file "$OLD/record" "$RECORD" || put_rc=1; fi
   if [ -n "$MARK_MADE" ]; then rm -f "$RESTART_MARK"; fi
   return "$put_rc"
 }
@@ -413,6 +420,9 @@ if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$CHOICE" ]; then
   if [ -n "$NEW_CMD" ] && [ -e "$BIN/gameslate" ]; then cp "$BIN/gameslate" "$OLD/command" || die "couldn't keep the old gameslate command (is the disk full?). Nothing was changed."; fi
   if [ -n "$NEW_UNIT" ] && [ -e "$UNIT_DIR/$SERVICE" ]; then cp "$UNIT_DIR/$SERVICE" "$OLD/unit" || die "couldn't keep the old $SERVICE (is the disk full?). Nothing was changed."; fi
   if [ -n "$CHOICE" ] && [ -e "$WANTED" ]; then cp "$WANTED" "$OLD/wanted" || die "couldn't keep the old plugin choice (is the disk full?). Nothing was changed."; fi
+  # what the daemon recorded of the choice goes with it (LINUXINSTALL-40): the new daemon reads the new
+  # file into installed.json, and an old file put back beside that record would be read as another choice
+  if [ -n "$CHOICE" ] && [ -f "$RECORD" ]; then cp "$RECORD" "$OLD/record" || die "couldn't keep the old plugin record (is the disk full?). Nothing was changed."; fi
 
   # everything is in place beside the old: only now does it stop the service. Not interrupted from
   # here: not until the new install has answered, or the old one is back (the stop may be what a

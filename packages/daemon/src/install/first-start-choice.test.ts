@@ -231,3 +231,32 @@ describe('PLUGINS-67: only what the player chose, and never put back', () => {
         expect(installer.knownList().map(k => k.id)).toEqual(['demo']);
     });
 });
+
+describe('LINUXINSTALL-40: why a put-back restores what the daemon recorded as well as the file', () => {
+    /* the daemon's side of a failed run: it read the new file into installed.json and then did
+     * not answer. These pin what the old file does to that record, so the installer puts the
+     * record back with the file (tests/linux-install.test.ts holds that it does). */
+    it('LINUXINSTALL-40: the old file under another installId is read again as a new choice', async () => {
+        const { make } = firstStartRig([demo(), pinFor('other')]);
+        writeChoice([], 'new-run');
+        await make().adoptChoice(wantedFile());
+        expect(savedState().chosen).toEqual({ installId: 'new-run', ids: [] });
+        writeChoice(['demo'], 'old-run');
+        await make().adoptChoice(wantedFile());
+        expect(savedState().chosen).toEqual({ installId: 'old-run', ids: ['demo'] });
+        expect(Object.keys(savedState().wanted)).toEqual(['demo']);
+    });
+
+    it('LINUXINSTALL-40: an old default "all" is ignored once a choice is recorded, so the failed run stays', async () => {
+        const { make } = firstStartRig([demo(), pinFor('other')]);
+        writeChoice([], 'new-run');
+        await make().adoptChoice(wantedFile());
+        fs.writeFileSync(
+            wantedFile(),
+            JSON.stringify({ installId: 'old-run', ids: ['demo', 'other'], byDefault: true }),
+        );
+        await make().adoptChoice(wantedFile());
+        expect(savedState().chosen?.installId).toBe('new-run');
+        expect(savedState().wanted).toEqual({});
+    });
+});
