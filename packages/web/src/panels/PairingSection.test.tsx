@@ -59,6 +59,16 @@ describe('PairingSection on the PC', () => {
         expect(api.closeCode).toHaveBeenCalled();
     });
 
+    it('PAIRING-115: Add a device shows the short code, four and four, under the QR code, and it is in no link', () => {
+        const r = render(<PairingSection api={pairingApi({ code: CODE })} />);
+        const digits = r.container.querySelector('.pairing-short-code');
+        expect(digits?.textContent).toBe('1234 5678');
+        expect(flat(digits?.parentElement?.textContent)).toBe('Or type this code: 1234 5678');
+        const qr = r.container.querySelector(`[aria-label="QR code for ${CODE.link}"]`);
+        expect(qr?.compareDocumentPosition(digits as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(CODE.link + CODE.landingLink).not.toMatch(/1234\s?5678/);
+    });
+
     it('PAIRING-11: offers Add a device and asks the PC for a code', () => {
         const api = pairingApi();
         const r = render(<PairingSection api={api} />);

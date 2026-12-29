@@ -39,6 +39,9 @@ function NewCode(props: { code: PairingCode; onClose: () => void }) {
             </p>
             <QrCode url={code.link} />
             <p className="qr-help">
+                Or type this code: <strong className="pairing-short-code">{code.shortCode}</strong>
+            </p>
+            <p className="qr-help">
                 It works once, for {Math.round(code.expiresInS / 60)} minutes.
             </p>
             <button type="button" className="tool-btn" onClick={props.onClose}>

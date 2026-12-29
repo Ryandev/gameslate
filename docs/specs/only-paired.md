@@ -200,11 +200,19 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   point. Proved by: daemon tests that add a device, spend its short code from an address with no
   cookie and find the device paired and the link's code dead (and the other way round), and that
   a code made 14 minutes ago works and one made 16 does not (on an injected clock).
-  - _(not built: slice C, #929) The web half of PAIRING-75, built with PAIRING-72's page: Add a
-    device draws the short code beside the QR code and link, the unpaired page has the field for the
+  - _(not built: slice C, #929) The rest of the web half of PAIRING-75, built with PAIRING-72's page:
+    the unpaired page has the field for the
     eight digits as its first line (it says the PC's own words on a refusal, `CODE_REFUSED`, or a
     slow-down, PAIRING-77), and a web test types the digits into that page and finds the paired page
     after the answer. Until then a typed code can be made and spent, but no page shows or takes it._
+- **PAIRING-115** Add a device shows the short code under the QR code, in the words "Or type this
+  code: 1234 5678": the eight digits as the PC made them (`shortCode` of `POST /api/pairing/add`,
+  already "1234 5678", four and four), in one element that can be selected and copied. It is shown
+  only on that page (PAIRING-76), and the page sends nothing new for it: the code is not in a URL,
+  a request or a log. This is the "Add a device draws the short code" half of PAIRING-75 only; the
+  unpaired page's field and PAIRING-77's used-up line are not built. Proved by: a web test that
+  renders Add a device with a code and finds the digits grouped under the QR code, and finds them
+  nowhere in the QR code's link or the landing link. (the lead's decision, #988, 2026-12-29)
 - **PAIRING-76** The short code is shown only where the link's code is
   already shown (the page that pressed Add a device, and `gameslate pairing`'s terminal), never in
   the Devices list, a log, `GET /api/pairing`, `gameslate status` or a report (PAIRING-22). The PC
