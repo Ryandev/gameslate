@@ -70,8 +70,9 @@ export function daemonPaths({ env, home, uid, dirs, here }: DaemonPathsFrom) {
         downloadsDir,
         pluginDirs,
         installedRoot,
-        /* the installer's choice of plugins (PLUGINS-05, 61): in the data folder on Linux; where the
-         * Windows installer puts it is step 3 */
-        wantedFile: path.join(installRoot, WANTED_FILE),
+        /* the installer's choice of plugins (PLUGINS-05, 61): beside the install's top folder, which
+         * the Windows launcher names (outside app\, which an update replaces); in the data folder
+         * on Linux (PLUGINS-80) */
+        wantedFile: path.join(env.GAMESLATE_APP_DIR ?? installRoot, WANTED_FILE),
     };
 }
