@@ -213,13 +213,20 @@ function imagePinned(
             if (hashed.state === 'hashing') return 'hashing';
             if (hashed.state === 'failed')
                 return { refused: `${hashed.reason}, so it isn't read by its header alone` };
-            return hashed.sha1 === pin.sha1
+            return pin.sha1s.includes(hashed.sha1)
                 ? 'read'
                 : {
-                      refused: `${path.basename(image.path)} has ${image.buildId}'s header but isn't the image its plugin reads (sha1 ${hashed.sha1}, the plugin pins ${pin.sha1})`,
+                      refused: `${path.basename(image.path)} has ${image.buildId}'s header but isn't the image its plugin reads (sha1 ${hashed.sha1}, the plugin pins ${pinnedShown(pin.sha1s)})`,
                   };
         }
     }
+}
+
+/* The plugin's list as one short line: its first, and how many more (SETTINGS-828). Each is
+ * validated hex from the manifest, never longer than a sha1. */
+function pinnedShown(sha1s: readonly string[]): string {
+    const [first = '', ...rest] = sha1s;
+    return rest.length === 0 ? first : `${first} and ${rest.length} more`;
 }
 
 /**
