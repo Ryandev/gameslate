@@ -122,6 +122,7 @@ const filesOf = (dir: string) =>
 afterEach(() => {
     for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
+const ROOT = path.resolve(import.meta.dirname, '..');
 /* there only where the disk ignores case */
 const CAPITALS = path.join(import.meta.dirname, 'RENAME-TO-MABEL.TEST.TS');
 const rename = (dir: string, options: { dryRun?: boolean; finish?: boolean } = {}) =>
@@ -253,6 +254,14 @@ describe('a whole repo', () => {
         await rename(dir);
         expect(filesOf(dir)['a.md']).toBe('Mabel: "when gameslate\nis busy"\n');
         expect(filesOf(dir)[ALLOWED_FILE]).toBe(JSON.stringify(list));
+    });
+
+    it('leaves the import released plugins ask for, by the list this repo has', async () => {
+        const core = 'packages/sdk/src/host/wasm-core.ts';
+        const real = (file: string) => fs.readFileSync(path.join(ROOT, file), 'utf8');
+        const dir = repo({ [core]: real(core), [ALLOWED_FILE]: real(ALLOWED_FILE) });
+        await rename(dir);
+        expect(filesOf(dir)[core]).toContain("WASM_HOST_MODULE = 'gameslate'");
     });
 
     it('lays out what got shorter, where the repo has prettier’s settings', async () => {
