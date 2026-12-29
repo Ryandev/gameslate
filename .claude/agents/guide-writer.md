@@ -50,6 +50,13 @@ and reword every run it lists until it exits 0. Proper names that are only names
 Laboratory") may stay; reword the sentence around them. Never quote a source, and never copy a
 source file anywhere outside `private/`.
 
+Then run it again with `--order` and read its whole list: it shows passages that tell a source's
+points in the source's order under other words, which no run of six words finds. Read each beside
+the source passage it names; if it follows the same points in the same order, change the order or
+how the passage is built up, not only the words. A fight often has one natural order, so a listing
+is for you to judge, not a fault; it exits 0. A warning that a source has very few whole sentences
+means that source proves nothing (its columns are mixed).
+
 ## Facts
 
 - **When sources disagree** (a count, an order, which age, before or after a dungeon), leave
