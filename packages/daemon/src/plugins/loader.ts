@@ -149,6 +149,9 @@ export function claimProblem(
     return null;
 }
 
+/* the note `inspectPlugin` makes when `testedWith` doesn't list the core (packages/sdk host/inspect.ts) */
+const NOT_TESTED_WITH = / wasn't tested with core /;
+
 function loadOne(
     quickJs: QuickJSWASMModule,
     candidate: Candidate,
@@ -159,8 +162,11 @@ function loadOne(
     const inspected = inspectPlugin(quickJs, candidate.dir, candidate.manifest, opts);
     if (typeof inspected === 'string') return inspected;
     const headerOnly = headerOnlyWarning(headerOnlyGames(candidate.manifest, PLATFORMS));
+    /* PLUGINS-50: a plugin this release pins was shipped with this core, so "wasn't tested with
+     * core" says nothing the player or the maintainer can act on; any other warning stays */
+    const shipped = releasePinned(candidate.manifest, opts.known);
     for (const w of [
-        ...inspected.warnings,
+        ...inspected.warnings.filter(w => !(shipped && NOT_TESTED_WITH.test(w))),
         ...(headerOnly ? [`${candidate.manifest.id}: ${headerOnly}`] : []),
     ])
         opts.log(`[plugins] ${w}`);

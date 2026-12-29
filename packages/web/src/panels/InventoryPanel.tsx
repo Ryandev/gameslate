@@ -144,11 +144,15 @@ function EquipmentList(props: {
     localImageExt: ImageExt;
     /** the page already draws the pack's own inventory: an empty list is left out (ITEMS-53) */
     packDrawsInventory: boolean;
+    /** the pack is loaded and lists no items at all (ITEMS-100) */
+    packListsNoItems: boolean;
 }) {
     const { items, gameId, gameState, manifest, localIcons } = props;
     /* a read, empty list under a drawn inventory says nothing the page doesn't; an unread one
      * still says "Not tracked" (fail-loud) */
     if (items?.length === 0 && props.packDrawsInventory) return null;
+    /* a game with no items has none to report: an unread list says nothing is wrong (ITEMS-100) */
+    if (!items && props.packListsNoItems) return null;
     const iconUrl = makeIconUrl(gameId, localIcons, props.localImageExt);
     return (
         <div>
@@ -280,6 +284,11 @@ function drawsPackInventory(props: InventoryPanelProps): boolean {
     );
 }
 
+/* a loaded pack with no items; a pack still loading is unknown, not empty (ITEMS-100) */
+function listsNoItems(pack: PackData | undefined): boolean {
+    return pack !== undefined && pack.catalogue.items.length === 0;
+}
+
 /** Inventory: counters, the pack's subscreen layouts, and the equipment list. */
 export function InventoryPanel(props: InventoryPanelProps) {
     const { pack, gameId, gameState, localIcons, options } = props;
@@ -345,6 +354,7 @@ export function InventoryPanel(props: InventoryPanelProps) {
                         localIcons={localIcons}
                         localImageExt={props.localImageExt}
                         packDrawsInventory={packDrawsInventory}
+                        packListsNoItems={listsNoItems(pack)}
                     />
                 )}
             </div>

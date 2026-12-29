@@ -23,7 +23,10 @@ export const removeGoes = (d: PairedDeviceView): string =>
 /** What is on screen: nothing, the question about a device, or the offer to Remove the old main
  * device. */
 export type MakeMainFlow =
-    { kind: 'idle' } | { kind: 'asking'; id: string } | { kind: 'offer'; old: PairedDeviceView };
+    { kind: 'idle' } | { kind: 'asking'; id: string } | { kind: 'offer'; old: OldMain };
+
+/** The device the PC says was the main device at the move (PAIRING-111). */
+export type OldMain = { id: string; name: string };
 
 export const IDLE: MakeMainFlow = { kind: 'idle' };
 
@@ -63,10 +66,11 @@ function Question(props: {
         setBusy(true);
         setSaid(null);
         /* the answer is handled in the then: a refusal is said in this box, nothing is left to await */
-        void api.makeMain(device.id).then(answer => {
+        void api.makeMain(device.id).then(result => {
             setBusy(false);
-            if (answer !== null) setSaid(answer);
-            else setFlow(old !== undefined ? { kind: 'offer', old } : IDLE);
+            if (result.kind === 'refused') setSaid(result.said);
+            /* the PC's word on who it was, not this page's list from before the press */
+            else setFlow(result.before !== null ? { kind: 'offer', old: result.before } : IDLE);
         });
     };
     return (
@@ -95,16 +99,18 @@ function Question(props: {
     );
 }
 
-/* `asked` is the device as it was when Make main was pressed; the words use the list as it is now,
- * for its numbers follow the ids and its last-seen moves (SETTINGS-741), and the copy only when the
+/* `old` is the device the PC named at the move; the words use the list as it is now, for its
+ * numbers follow the ids and its last-seen moves (SETTINGS-741), and the PC's name only when the
  * list no longer holds the device */
 function Offer(props: {
-    asked: PairedDeviceView;
+    old: OldMain;
+    /* the page's list: the old main device's name and last seen are read from it when it holds it */
     devices: readonly PairedDeviceView[];
     api: Pick<PairingApi, 'remove'>;
     onDone: () => void;
 }) {
-    const old = listedDevice(props.devices, props.asked.id) ?? props.asked;
+    const { old } = props;
+    const listed = listedDevice(props.devices, old.id);
     const [armed, setArmed] = useState(false);
     useEffect(() => {
         const timer = window.setTimeout(() => setArmed(true), OFFER_ARMS_MS);
@@ -113,7 +119,11 @@ function Offer(props: {
     return (
         <SettingsPopup
             title="Remove the old main device?"
-            goes={removeGoes(old)}
+            goes={
+                listed === undefined
+                    ? `${old.name} is unpaired and must be paired again to come back.`
+                    : removeGoes(listed)
+            }
             stays="Every other paired device stays paired."
             confirm="Remove"
             kind="danger"
@@ -140,8 +150,8 @@ export function MakeMainDialog(props: {
     if (flow.kind === 'offer')
         return (
             <Offer
-                key="offer"
-                asked={flow.old}
+                key={`offer-${flow.old.id}`}
+                old={flow.old}
                 devices={devices}
                 api={api}
                 onDone={() => setFlow(IDLE)}

@@ -264,7 +264,7 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   current says "<name> tab didn't open" with the same and "tab live". _(#562, held by
   `tests/ui-check-nav.test.ts`; under a 50x slowed CPU the app was ready after the old 30 s deadline)_
 - **DEMO-65** `tools/ui-checks-for-diff.mjs` names the standalone checks (DEMO-58) a diff touches: a check is named when a changed path is its own script or a file it loads, found by following the relative imports of the script (and `./packages/...` paths in the page it builds as text) through `.mjs`, `.ts` and `.tsx` files, however deep; a change to `tools/ui-check-standalone.mjs` or to the tool itself names every check; a change to none names none (#853). A stylesheet is not an import, so a change to `styles.css` alone names a check only where the script names that file; the full demo covers it.
-- **DEMO-66** A step of the CI job `checks`, which `build-and-test` waits on (no new required check), runs, on a pull request, exactly the checks DEMO-65 names for the diff against its base, each as `node tools/<check>` after the web build, and fails the job when one exits non-zero or runs past its limit (DEMO-60); when the diff touches none it runs none (#853).
+- **DEMO-66** A step of the CI job `checks`, which `build-and-test` waits on (no new required check), runs, on a pull request, exactly the checks DEMO-65 names for the diff against its base, each as `node tools/<check>` after the web build, and fails the job when one exits non-zero or runs past its limit (DEMO-60); when the diff touches none it runs none (#853). WebKit and the system packages it needs are fetched only when a named check opens it (`--list-webkit`), since the package mirror has stalled runs (#1005).
 - **DEMO-67** `ui-checks-for-diff.mjs` runs the checks through `runStandaloneChecks` (DEMO-60), the one runner `yarn ui:demo` uses, so a check is judged in CI by the rule it is judged by in the demo (#853).
 - **DEMO-68** The list CI runs from is `STANDALONE_CHECKS` itself: a check script that runs itself and is not in that list fails `tests/ui-check-standalone.test.ts` (DEMO-58), so a new one cannot be added without being in the CI list (#853).
 - **DEMO-69** `yarn ui:demo` runs in parts beside each other (#914): one per game, and one for what
@@ -291,6 +291,12 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
 - **DEMO-74** A ui-check never goes on in silence past a click or an opened page that failed; a wait
   may, where the next line judges what it waited for. _(#914: a renamed button cost every run two
   minutes and hid that the check no longer ran)_
+- **DEMO-75** When a recording is refused for this machine's state in `/api/plugins`, the error says
+  what the field held: for `refused`, each plugin's id and the core's reason, one line each with
+  whitespace collapsed, each reason cut to 80 characters and the whole list to 300, so a failed run
+  says which plugin was refused and why; for any other field, its value cut to 300. It prints no
+  other field of an entry (a plugin's version or text), and goes only to the build's own console.
+  _(#1017: a run on #1013 failed once with only "carries this machine's refused")_
 - **DEMO-37** The demo loads in islands (the maintainer, 2026-12-20, #94: "we should be able to load gameslate just not the map or assets pretty quickly … the map page is 'building...' maybe tapping to the inventory page shows the correct status, but no icons yet"): the app is on the page as soon as the page has its data, without waiting for the engine, the map or the pictures, and reads the game live once the engine runs. While the map builds, the page answers as a PC with nothing built yet answers (the game's local assets 404, its maps "none") and its plugin list carries the build as the PC's running job, with its real count, so the Map shows "Building this level's map…" for a place not built yet (MAP-45) and the app's notification area the count (MAP-53), and Inventory shows the live values with each picture's name in its place (ITEMS-31: a slot shows its label while its picture isn't built). When the build ends its files are the page's answers and the page says `assets:updated` on the app's line, as the daemon does, so the map and the pictures load in place. Checked in a browser with the build slowed: Inventory shows live values while the Map shows "Building the map…" with a rising count (and the page's list has none), each slot whose picture is not built yet showing its name in its place (the player's own level is built first, MAP-51, so its pictures may already be there, #133), and the rest of the icons and the map show after.
 - **DEMO-44** The loading list is the page's, not the app's (the maintainer, 2026-12-20, #132: "they look like they are part of the UI, they are not"). Until the app is connected (its first live reading, or the recording when there is no engine to read, DEMO-32) the app is greyed out, dimmed and `inert` (nothing in it takes a click, a key or the screen reader's focus), and the loading list stands on top of it as a panel with its own border and shadow, inside the app's frame and not inside the app, in the first screen at 1440 by 900 and at 390 px wide. Once the app is connected the panel is gone and the app is at full strength: the map build's progress shows then only in the app, on the Map (MAP-45) and in its notification area (MAP-53), and nowhere else on the page: the list has no row, bar or sentence for the build, so one build count is on the page while the map builds. Checked in a browser on a slowed network (`tools/ui-check-demo-islands.mjs`): while the list shows, the app is inert and dimmed and the list is over it and on top; after, it is not; and the page holds exactly one build count while the map builds. A failed map step (DEMO-55, DEMO-56: a Worker that stopped or could not start, or a recording with no place) is not one of the list's steps either: it neither holds the app dimmed while the live reading is on its way nor is the list's connected step waiting on it; the Map says why (DEMO-55).
 - **DEMO-33** The game's sound starts off and only a button of its own turns it on and off (#86: "do not unmute on tap, have a dedicate button"). The button is named "Sound", says its state with `aria-pressed`, an icon (a speaker, crossed out when off) and the word on or off, and is 44 px tall. The engine's own library resumes its audio on the visitor's first press anywhere, so the frame's script plays every audio context the engine makes through a gain it holds at 0 until the page's message turns it to 1; the frame takes that message only from its own page, and a frame that loads again is told the button's state. A click or a key on the game never changes it.
@@ -340,9 +346,19 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   `tools/demo-plugin/pin.sh <work folder>`, which builds that commit and writes `PINNED` whole
   (the four files' hashes and `source_tar_sha256`, the sha256 of `git archive --format=tar` of the
   commit); its diff is the review of what the page will run. The engine job runs the same check on its
-  own build (`tools/demo-engine-check.mjs`), so a build that drifts fails there, and the engine is built on
-  every Pages run, not restored from the Actions cache, which the plugin job (third-party code and
-  install scripts) could write.
+  own build (`tools/demo-engine-check.mjs`), so a build that drifts fails there. Main builds the
+  engine, twice, on every Pages run and never restores it from the Actions cache, which the plugin
+  job (third-party code and install scripts) could write. A pull request, which deploys nothing,
+  takes it from the cache when one made from the same files (`tools/demo-engine/`) on the same
+  system is there, and runs the same two checks on it as on a build. The checks that count are the
+  `build` job's, on a machine and a checkout of its own (`verify-engine.sh` again, then `copyEngine`):
+  the cache unpacks to the paths its archive names, so a bad one could replace the engine job's own
+  check script. A restored engine that fails a pin fails the run and is not built instead, which
+  would hide it; the way out is deleting the `demo-engine-*` cache (amended 2026-12-29: the build
+  is about four of the thirteen minutes a pull request waited). The engine job saves only what passed
+  those checks, and GitHub lets no run read a cache a pull request saved but that pull request's
+  own. A pull request that changes the engine finds none, and `engine.yml`, which has no cache,
+  builds it twice as well.
 - **DEMO-46** `yarn build:demo` on a checkout whose `yarn build` has not fetched the plugin stops
   at once and says so: "dist/plugins/idtech1/assets.js is missing: run yarn build first", not a
   bare `ENOENT` from a copy half way into the build. The check (`tools/build-demo-preflight.mjs`)

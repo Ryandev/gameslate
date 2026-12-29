@@ -60,6 +60,17 @@ export const PairingViewSchema = z.discriminatedUnion('asker', [
 ]);
 export type PairingView = z.infer<typeof PairingViewSchema>;
 
+/** POST /api/pairing/main's answer (PAIRING-79, 111): the PC's view after the move, and who the
+ * main device was at the move as the PC saw it: its id and the name the list shows, or null when
+ * there was none or it was the PC's own browser. Nothing else of the old device goes out. */
+export const MakeMainAnswerSchema = z
+    .object({
+        view: PairingViewSchema,
+        before: z.object({ id: z.string(), name: z.string() }).strict().nullable(),
+    })
+    .strict();
+export type MakeMainAnswer = z.infer<typeof MakeMainAnswerSchema>;
+
 /** POST /api/pairing/add's answer: the https link with the code in its fragment, for the QR
  * code, the landing link to open first, and the short code of eight digits shown "1234 5678"
  * to type on a page that has no address bar (PAIRING-75). */

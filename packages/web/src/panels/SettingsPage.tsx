@@ -40,6 +40,7 @@ import {
     useSettingsPermissions,
 } from './settingsLater.js';
 import { AboutSection } from './AboutSection.js';
+import { ReportSection } from './ReportSection.js';
 import { StoragePage } from './StoragePage.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
 import { ShareSheet } from './ShareSheet.js';
@@ -133,7 +134,7 @@ function useOnNewSeq(seq: number | undefined, onNew: () => void) {
  * a stopped line's Details opens About (REPORTS-25). */
 function askedPlace({ problemFocus, pluginFocus }: SettingsPageProps): SettingsPlace {
     if (pluginFocus) return 'plugins';
-    if (problemFocus) return 'about';
+    if (problemFocus) return 'report';
     return null;
 }
 
@@ -212,7 +213,7 @@ export function SettingsPage(props: SettingsPageProps) {
     useOnNewSeq(props.pluginFocus?.seq, () => {
         if (place !== 'plugins') go('plugins');
     });
-    useOnNewSeq(props.problemFocus?.seq, () => go('about'));
+    useOnNewSeq(props.problemFocus?.seq, () => go('report'));
     const plugin = usePluginPlace();
     const game = useGamePlace();
     const share = useShare();
@@ -390,29 +391,32 @@ function firstRows(
 }
 
 /** Chat AI to About (Updates is its own). */
-function lastRows(props: SettingsPageProps): RowsOf<'ai' | 'reading' | 'storage' | 'about'> {
+function lastRows(p: SettingsPageProps): RowsOf<'ai' | 'reading' | 'storage' | 'report' | 'about'> {
     return {
         ai: {
             title: 'Chat AI',
-            badge: limitNeeded(props.llmSettings) ? 'Limit needed' : undefined,
+            badge: limitNeeded(p.llmSettings) ? 'Limit needed' : undefined,
             isState: true,
-            body: <AiSection {...props} />,
+            body: <AiSection {...p} />,
         },
         reading: { title: `How to read ${PRODUCT_NAME}`, body: <ReadingKeySection /> },
         storage: {
             title: 'Storage',
-            body: <StoragePage plugins={props.plugins.data?.plugins ?? null} />,
+            body: (
+                <StoragePage
+                    plugins={p.plugins.data?.plugins ?? null}
+                    mayChange={mayChangeOf(p.pairing.view) === true}
+                />
+            ),
+        },
+        report: {
+            title: 'Report a problem',
+            body: <ReportSection view={p.pairing.view} focus={p.problemFocus} />,
         },
         about: {
             title: 'About',
             badge: CORE_VERSION,
-            body: (
-                <AboutSection
-                    plugins={props.plugins.data?.plugins}
-                    onThePc={props.pairing.view?.asker === 'pc'}
-                    focus={props.problemFocus ?? null}
-                />
-            ),
+            body: <AboutSection plugins={p.plugins.data?.plugins} />,
         },
     };
 }

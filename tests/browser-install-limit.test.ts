@@ -36,7 +36,11 @@ const installs = fs
         return Object.entries(jobs).flatMap(([job, { steps }]) =>
             steps
                 .filter(step => step.run?.includes('playwright install'))
-                .map(step => ({ where: `${name}, ${job}`, limit: step['timeout-minutes'] })),
+                .map(step => ({
+                    where: `${name}, ${job}`,
+                    run: step.run ?? '',
+                    limit: step['timeout-minutes'],
+                })),
         );
     });
 
@@ -47,5 +51,12 @@ describe('a browser download in a workflow', () => {
 
     it.each(installs)('stops after a few minutes instead of hanging: $where', ({ limit }) => {
         expect(limit).toBe(LIMIT_MINUTES);
+    });
+
+    /* Ubuntu's package mirror stalled runs twice in a night (#1005). Chromium's libraries are in
+     * GitHub's image; WebKit's are not */
+    it.each(installs)('fetches system packages for WebKit alone: $where', ({ run }) => {
+        const lines = run.split('\n').filter(line => line.includes('--with-deps'));
+        for (const line of lines) expect(line).toMatch(/\bwebkit\b/);
     });
 });

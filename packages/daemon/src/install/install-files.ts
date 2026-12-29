@@ -72,12 +72,6 @@ export function swapIn(
     return keeping;
 }
 
-/** Undoes `swapIn` after the new version failed to load: the working version is in use again. */
-export function undoSwapIn(root: string, id: string, kept: boolean, io: ReplaceIo = {}): void {
-    fs.rmSync(currentDir(root, id), { recursive: true, force: true });
-    if (kept) replaceFile(workingDir(root, id), currentDir(root, id), io);
-}
-
 /** Deletes the working copy once the new version has loaded. */
 export function dropWorkingCopy(root: string, id: string): void {
     fs.rmSync(workingDir(root, id), { recursive: true, force: true });

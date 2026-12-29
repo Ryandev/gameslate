@@ -5,6 +5,7 @@
  * `./packages/...` paths in the page it builds as text (they are relative to the repo's root).
  *
  *   node tools/ui-checks-for-diff.mjs --list <base>   names them, one per line
+ *   node tools/ui-checks-for-diff.mjs --list-webkit <base>   names those that open WebKit
  *   node tools/ui-checks-for-diff.mjs <base>          runs them; exits 1 when one fails
  *
  * `<base>` is a commit: the diff is `<base>...HEAD`. Needs the web build (`yarn build:web`) first
@@ -82,6 +83,15 @@ function guardExists(files, script) {
         throw new Error(`${script} is in STANDALONE_CHECKS but is not in the repo`);
 }
 
+/** Whether a check, or a file it loads, takes `webkit` from Playwright. */
+export function opensWebkit(check, files) {
+    return [...closureOf(`tools/${check}`, files)].some(
+        file =>
+            file.endsWith('.mjs') &&
+            /import\s*\{[^}]*\bwebkit\b[^}]*\}\s*from\s*['"]playwright['"]/.test(files.read(file)),
+    );
+}
+
 const diskFiles = {
     exists: p => fs.existsSync(path.join(ROOT, p)) && fs.statSync(path.join(ROOT, p)).isFile(),
     read: p => fs.readFileSync(path.join(ROOT, p), 'utf8'),
@@ -96,15 +106,19 @@ function changedPaths(base) {
 }
 
 function main(argv) {
-    const list = argv[0] === '--list';
+    const listWebkit = argv[0] === '--list-webkit';
+    const list = listWebkit || argv[0] === '--list';
     const base = list ? argv[1] : argv[0];
     if (base === undefined) {
-        console.error('usage: node tools/ui-checks-for-diff.mjs [--list] <base commit>');
+        console.error(
+            'usage: node tools/ui-checks-for-diff.mjs [--list | --list-webkit] <base commit>',
+        );
         return 2;
     }
     const checks = checksForDiff(changedPaths(base), diskFiles);
     if (list) {
-        for (const c of checks) console.log(c);
+        const named = listWebkit ? checks.filter(c => opensWebkit(c, diskFiles)) : checks;
+        for (const c of named) console.log(c);
         return 0;
     }
     if (checks.length === 0) {

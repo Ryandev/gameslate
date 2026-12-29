@@ -389,7 +389,7 @@
   kept 4 GiB for the rest)_
 - **SETTINGS-53** A plugin says who made what it's built on. Its card in Settings → Plugins has a
   Credits dropdown (closed until tapped) listing its author, each credit's name and what it's
-  credited for, and its third-party notices link; About lists the same under the plugin's name.
+  credited for, and its third-party notices link; About links to the plugin's page instead (SETTINGS-824).
   A credit's name may be a link: it opens in a new tab sending no referrer, with the site's real
   host beside it (as the address spells it, punycode never decoded, whole and wrapping, never
   cut short, left to right whatever the text around it). The manifest's credits are optional
@@ -1262,11 +1262,11 @@ no sub-pages" (`docs/game-skins.md`).
   tabs (SHELL-01 to 06, unchanged).
 - **SETTINGS-157** Settings opens at a list of its pages, one row each, in four groups: This
   device (Spoilers, Chat AI, then the Keep the screen awake switch, SETTINGS-553), Your PC (Connection, Plugins, Share with another
-  device, Updates in the tester's build only, UPDATES-08), Help (How to read GameSlate, About)
+  device, Updates in the tester's build only, UPDATES-08), Help (How to read GameSlate, Storage, Report a problem, About: SETTINGS-410, 820)
   and Danger zone (Uninstall GameSlate). A row says a state or a count in a word beside the
   title (Connected, Offline, Awake, Limit needed, a number of plugins). A page is shown alone,
   under breadcrumbs: Settings, then the page's title. The step Settings returns to the list.
-  There is no back button. The page the shell asks for (a stopped line's Details: About, REPORTS-25;
+  There is no back button. The page the shell asks for (a stopped line's Details: Report a problem, REPORTS-25;
   a pause's link: Plugins, SETTINGS-115) opens at once, again on a second ask. Every control the
   sections held is on its page.
 - **SETTINGS-158** Each page has its own address, `#settings/<page>`, and the list is
@@ -2231,8 +2231,24 @@ no longer a page. _(Restart GameSlate is in the ticket's table but is **not buil
 - **SETTINGS-424** Anywhere else the row opens a **notice** with nothing to tap but Close: another
   device, or the PC's own browser on its network name, is told to do it on the PC itself
   (Settings → Danger zone → Uninstall GameSlate); an unpacked folder is told how to remove it; a
-  computer where uninstalling isn't built (Linux: LINUXINSTALL-22) is told so; a page loaded after
+  computer where uninstalling isn't built (Linux: LINUXINSTALL-22) is told so, and on a PC that says it is not Windows is shown the commands (SETTINGS-770); a page loaded after
   an uninstall was started says so; an answer that couldn't be read says so.
+- **SETTINGS-770** On the PC's own browser, on a PC that says its system is not Windows
+  (`pcOs` `other`, `/api/network`: unknown or Windows shows none), the notice of SETTINGS-424 for
+  a GameSlate the page can't uninstall also shows the four commands that undo the one-line Linux
+  install, in a block with a Copy button: `systemctl --user disable --now gameslate.service`,
+  `rm -f ~/.config/systemd/user/gameslate.service ~/.local/bin/gameslate`,
+  `systemctl --user daemon-reload` and `rm -rf ~/.local/share/gameslate`, and says what stays: the
+  notes, pins and settings in `~/.config/gameslate` and the cache in `~/.cache/gameslate`, and that
+  the last command also removes the added plugins, the map builds and the downloads, which sit in
+  `~/.local/share/gameslate`. The page runs nothing, writes the clipboard only on the tap and
+  sends nothing. A Windows PC's popups are unchanged. (the lead's order, #988, 2026-12-29) Proved
+  by: a web test that the commands and Copy are there for `other` and the clipboard gets them on
+  the tap, and are not for Windows or an unanswered PC.
+- **SETTINGS-771** The commands are the ones that undo the install: `docs/install-linux-manual.md`
+  step 7 holds the same four lines, and each path in them is one `deploy/linux/install-release.sh`
+  makes (its service name, unit folder, command folder and data folder). Proved by:
+  `tests/linux-uninstall-commands.test.ts`.
 - **SETTINGS-425** A start the PC refused or lost reopens the Uninstall popup with the reason in
   it (UNINSTALL-05) and the choice kept, so the player can try again or cancel; nothing is left
   covering the page.
@@ -2570,3 +2586,117 @@ what the pairing request carries; it is not built here and waits for a decision.
   Safari?"), with Cancel on the left and Remove on the right. Nothing is removed until Remove is
   pressed: Cancel, Escape and a tap outside remove nothing (#983 item 6). The main device has no
   Remove, as before (PAIRING-60).
+
+### Report a problem is its own page, and About is short (#895 items 9 and 10)
+
+- **SETTINGS-820** Help lists **Report a problem** after Storage and before About, as a row like
+  the others (no state word, 44 px tall). Its address is `#settings/report` and its breadcrumbs
+  are Settings, then Report a problem.
+- **SETTINGS-821** The page holds what About held for reporting, unchanged: the "Report a
+  problem" button and its sheet (REPORTS-01 to 05) and the list of recorded problems
+  (REPORTS-06, 26). The words, the fields and where a report goes are not altered by the move.
+  The PC's problem list is asked for when the page opens, and a plugin's own words only on the
+  PC's own page (REPORTS-26).
+- **SETTINGS-822** A stopped line's Details (REPORTS-25) opens Report a problem, not About, again
+  on a second tap, and the row it names is marked there as before.
+- **SETTINGS-823** About holds neither the Report a problem button nor the list of problems, and
+  asks the PC for neither.
+- **SETTINGS-824** About keeps GameSlate's own text, its version and its own credits (the
+  licence, the plugin exception, the fonts, the app's packages). It lists no plugin's author,
+  credits or notices: it lists each plugin by name, a row a finger can hit, that opens the
+  plugin's page (`#settings/plugins/<id>`), where its Credits row holds them (SETTINGS-315).
+  A plugin with nothing to credit is listed too. About says so when no plugin is installed
+  rather than showing an empty heading.
+
+## Settings: delete a game's built maps (#894, from #546)
+
+A player can see what each game's maps take (Settings → Storage, SETTINGS-410 to 414) and can now
+delete them, from the game's page and, for maps a removed plugin left, from Storage. _(For the lead
+session's review, line by line: a route that removes files. Security design: the fields that go out
+are one number, `freedBytes`, made by the core; the receiver is the page that asked.)_
+
+- **SETTINGS-690** `POST /api/maps/delete` takes `{ "gameId": "<id>" }` and answers `{ "freedBytes": n }`.
+  Its level is `paired` (a paired device or the PC, as for starting a build: PAIRING-70, listed in
+  `tests/route-levels`), and a request from another site's page is refused (`fromOwnPage`) before any
+  folder is read. Its refusals are fixed words with no path in them.
+- **SETTINGS-691** It takes a game's id and never a path. The id must be a plain game id
+  (`STORAGE_GAME_ID`) and is matched, as a whole name, against the folders under the maps folder;
+  the text it was sent is never joined into a path. An id like `../x` or `a/b` is refused (400), and
+  an id with no folder of maps is answered 404 "no maps are built for that game": nothing is removed.
+  A loaded game's folder and the folder a removed plugin left are both known this way.
+- **SETTINGS-692** It removes only what is under that game's own maps folder, and follows no link out
+  of it: each entry is read without following links, a link inside the folder is removed as a link
+  and what it points at is left whole, and a maps folder that is itself a link (or a file) is
+  refused (409) and left as it is.
+- **SETTINGS-693** It refuses (409, "the maps for that game are being built") while that game's
+  build is running here, or while another program's build of it is (`extract-assets` in a terminal:
+  MAP-106), and removes nothing. Another game's build doesn't stop it.
+- **SETTINGS-694** `freedBytes` is measured as Storage measures (`folderBytes`, each hard-linked file
+  once, links never followed): the game's folder before, minus after. Storage's kept answer
+  (SETTINGS-413) is forgotten by the delete, so the next `GET /api/storage` has its total lower by
+  exactly `freedBytes`, and the game is gone from "Built maps by game" (or left with only the small
+  record of SETTINGS-695).
+- **SETTINGS-695** After a delete the game doesn't go straight back to building as it is played: the
+  PC keeps the player's no, the way a cancelled build is kept (MAP-81): a cancelled run of the
+  installed asset code in the game's `.last-build.json`, so the build on launch (MAP-80) leaves it,
+  until the plugin's asset code changes. The maps are then "not built", and Build still builds them.
+  A game whose plugin isn't installed keeps nothing: the folder goes whole. The page agrees: a
+  game whose last run was cancelled reads "Maps are not built", never "Maps are built as you play"
+  (SETTINGS-716). _(Not the per-game hold of the open #954: that hold means the game's files are
+  switched off, so the page would say the maps are paused and offer no Build. The cancelled record
+  stays this delete's own, and a game held by it still offers Delete and keeps its hold.)_
+- **SETTINGS-696** A game's page shows **Delete** in its Maps block, beside Build or Rebuild, when
+  any of its maps are on the PC: built, or left by a build that was stopped (`someBuilt`,
+  SETTINGS-716), or the PC can't tell (`unknown`, whose maps may be there), also when the game's
+  files are off and there is no Build. It is a red outline and a red word (`SettingsButton` `danger`),
+  only for a device that may change settings, and not while that game's build runs (Stop is there).
+- **SETTINGS-697** Delete opens a popup, the only confirmation (SETTINGS-160 to 162): "Delete the maps
+  for <game>?" Goes: its built maps and "freeing <size>", the size being the game's row in Storage;
+  Stays: the game's files and saves, and the notes and pins. Under it, either that Build makes the
+  maps again and they aren't built by themselves as the game is played until its plugin is updated
+  (SETTINGS-695), or, where
+  they can't be built again (the game's files are off, no game files were found, or the plugin isn't
+  installed), that and why in the page's own words. Its buttons are **Delete** (red) and **Cancel**,
+  which has the focus. When the PC can't say the size, the popup says "the space they take" and no number.
+- **SETTINGS-698** **Storage** offers the same Delete on each row whose game no installed plugin lists
+  ("Its plugin isn't installed or is hidden"), with the same popup (it says the maps can't be built
+  again because the plugin isn't installed), only for a device that may change settings. A row for a
+  game a plugin lists has none: its page is where Delete is. After a delete Storage reads the PC
+  again, and shows the lower total; a read that fails is said beside the old sizes, which are marked
+  as from before.
+- **SETTINGS-699** A delete the PC refused or couldn't do leaves the popup open with its reason in it
+  ("The PC didn't delete: …"), so the player never believes the space is free when it isn't; Cancel
+  closes it and the reason is gone when it is opened again. A delete that worked closes the popup and
+  the page reads the PC again. While the PC is answering ("Deleting…"), Cancel, Escape and a tap
+  outside do nothing, so the answer, a failure included, is never lost.
+- **SETTINGS-714** A build never starts in a game while its maps are being deleted. The PC marks the
+  game "deleting" in the same tick as it asks whether its build runs, before anything is read, and
+  clears it when the delete ends, however it ends. While it is marked, the cog's Build and the build
+  on launch (MAP-80) are refused ("the maps for that game are being deleted"), and a second delete of
+  it is refused (409, "already being deleted"). Another game's build or delete is not held.
+- **SETTINGS-715** A delete that stops half way never leaves maps under a record that says they are
+  built. The game's folder is renamed whole, in one step, to a name no game id can match
+  (`.deleting-<id>`; a locked rename is retried briefly as `config/replace-file.ts` does). If the
+  rename is refused nothing has changed, the answer is 500 "couldn't delete" and nothing is said gone.
+  Then the player's no (SETTINGS-695) is written in the fresh folder, and last the renamed folder is
+  removed. A removal that stops leaves the maps gone from the game's page, the no kept, and a leftover
+  that the game's next delete clears first; the screens are told, and Storage forgets its answer,
+  whenever anything went. _(Storage's total counts a leftover while it is there; it is not named as a game.)_
+- **SETTINGS-716** The PC says whether a stopped build left maps (`someBuilt` on `none`: a manifest is
+  there while no run was whole) and whether the last run was cancelled (`cancelled`). A page offers
+  Delete for the first (SETTINGS-696) and, for the second, says "Maps are not built" in place of "Maps
+  are built as you play" (SETTINGS-695), so the page and the popup agree.
+- **SETTINGS-720** A game whose last run was cancelled (the player's no, or a delete) says nothing on its
+  page about maps being built as you play: its headline is "Maps are not built" and the line
+  "Your PC builds them slowly while you play, starting with where you are." is not there (it says
+  "Your PC won't build them by itself."), since nothing is built by itself until Build is pressed (SETTINGS-695). A game that isn't cancelled keeps it.
+- **SETTINGS-721** GameSlate clears what an interrupted delete left (SETTINGS-715) when it starts: in its
+  own maps folder, every entry that is a real folder (as the folder itself lists it, so a link is never
+  followed) named exactly `.deleting-` and a game id is removed with all under it. A link, a file, or a
+  folder of any other name there is left as it is, and nothing outside the maps folder is read or
+  removed. A removal that fails (a file held open) is logged and the folder is kept for the next start:
+  GameSlate starts all the same.
+- **SETTINGS-722** A delete whose maps went but whose renamed folder couldn't be removed all the way
+  (SETTINGS-715) is not a failure: the PC answers 200 with `freedBytes` and `leftover: true`, the screens
+  are told, and the popup says "The maps are gone, but some files couldn't be removed yet. GameSlate
+  removes them when it next starts." with Close, in place of "The PC didn't delete".

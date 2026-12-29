@@ -134,6 +134,10 @@ export class PairingStore {
     private devicesById = new Map<string, DeviceRecord & { hash: Buffer; written: number }>();
     private pending: Pending[] = [];
     private primary: PrimaryRecord | null = null;
+    /* the main device a move just demoted: the 400-day clean-up spares it, so the answer that says
+     * it stays paired is true and holds no second write (PAIRING-110); the next start drops it
+     * if it was never seen again */
+    private demoted: string | null = null;
     /* a fresh folder, or one that has had a main device or a reset, needs no migration */
     private migrated = true;
     private throttles = new Map<string, Throttle>();
@@ -200,6 +204,7 @@ export class PairingStore {
         if (this.isMain(id)) return { kind: 'already' };
         const before = this.main();
         this.commitClaim(null, { kind: 'device', id, claimedAt: this.opts.now() }, []);
+        this.demoted = before.kind === 'device' ? before.id : null;
         return { kind: 'made', before };
     }
 
@@ -431,7 +436,7 @@ export class PairingStore {
         const at = this.opts.now();
         let dropped = false;
         for (const d of this.devicesById.values()) {
-            if (at - d.lastSeen > DEVICE_LIFETIME_MS && !this.isMain(d.id))
+            if (at - d.lastSeen > DEVICE_LIFETIME_MS && !this.isMain(d.id) && d.id !== this.demoted)
                 dropped = this.devicesById.delete(d.id);
         }
         if (dropped) this.save();

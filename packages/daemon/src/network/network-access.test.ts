@@ -16,7 +16,7 @@ import { SocketCounts } from '../http/ws-limits.js';
 import type * as Mdns from './mdns.js';
 import { hostIdentity } from './host-names.js';
 import { getPrimaryLanIp } from './mdns.js';
-import { isLoopbackAddress, isNoIpv6, listenAddresses } from './listeners.js';
+import { isLoopbackAddress, isNoIpv6, listenAddresses, PortTakenError } from './listeners.js';
 import { newLiveSession } from '../live-session.js';
 import { NO_MISSION_LABELS } from '../pack/mission-labels.js';
 import {
@@ -935,6 +935,17 @@ describe('when a listener or the save fails', () => {
         expect(s.access.isOn).toBe(false);
         /* https's minute checks stop with it */
         expect(s.https).toEqual({ starts: 1, stops: 1 });
+    });
+
+    it('LINUXINSTALL-38: a taken port reads as one sentence in Settings, with a single full stop', async () => {
+        const s = await switchWith({
+            listenOn: () => Promise.reject(new PortTakenError(4310)),
+        });
+        await turn('127.0.0.1', s.port, true);
+        s.server.close();
+        expect(s.access.view(fromPc).problem).toBe(
+            "GameSlate couldn't listen on this computer: Another program is using port 4310. Restart GameSlate.",
+        );
     });
 
     it("PAIRING-01: turning on where https can't start refuses, listens on the network not at all, and saves nothing", async () => {

@@ -24,6 +24,7 @@ import type { BuildQuestion } from '../plugins/build-question.js';
 import type { UpdateRoutes } from '../updates/update-routes.js';
 import os from 'node:os';
 import type { UninstallRoutes } from '../cli/uninstall.js';
+import { mapsDeleteDepsOf, mapsDeleteRoutes } from './maps-delete-routes.js';
 import { storageRoutes } from './storage-routes.js';
 import {
     certificateRoutes,
@@ -181,6 +182,7 @@ export function routesFor(ctx: HttpContext): Route[] {
     return [
         ...packRoutes(ctx.packs),
         ...(ctx.pluginControl?.routes(req => ctx.pairing.askerOf(req).kind !== 'unpaired') ?? []),
+        ...(ctx.pluginControl ? mapsDeleteRoutes(mapsDeleteDepsOf(ctx.pluginControl)) : []),
         ...(ctx.problems?.routes() ?? []),
         ...ctx.guides.routes(),
         ...ctx.updates.routes(),

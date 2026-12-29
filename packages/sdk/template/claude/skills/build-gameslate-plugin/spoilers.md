@@ -31,6 +31,13 @@ Read before you name anything the player may not have met: missions, checklist r
     A boss the game keeps no "met" flag for waits on its own clear flag, not on its country's or
     chapter's opening, which names it before the player meets it: the "?" and its Reveal serve
     the player stuck in the fight (gameslate-xbox360 SU-22, 2026-12-21).
+    A counter at 0 gives its name away too: Hollow Knight's first screen said "Essence 0", "Lifeblood 0"
+    and "Grubs freed 0" before the player had met any of them. Leave it out of the state until it applies,
+    and have a test list everything a new save shows, whole (2026-12-29).
+    Headings and place names do the same, and so does a state that looks like a later one: Majora's Mask showed the
+    Deku Mask from the curse on, and Castlevania's opening, played as Richter, opened the ending of his own game.
+    A side quest not met yet carries `when` as well as `availableWhen`, or its tab is offered with nothing in it
+    (MISSIONS-41).
   - A pin's `area` (the location id it is in or leads to): its label is held back until the
     player has been there. `contextRevealWhen` holds back what a chest holds apart from the pin.
     `storyLayer` on a pin, matched by a pin rule's `match.storyLayer` with `hiddenWhen` on the

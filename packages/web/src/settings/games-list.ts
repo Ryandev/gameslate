@@ -92,8 +92,12 @@ export const buildsMaps = (game: PluginGame): boolean =>
     game.found != null;
 
 /* the PC starts no build by itself after a Not now or a cancelled or failed run (FIRSTRUN-12, MAP-81) */
-function notBuiltHeadline(game: PluginGame, folder: string | null): MapsHeadline {
-    const byItself = game.build?.declined !== true && game.build?.ended == null;
+function notBuiltHeadline(
+    game: PluginGame,
+    folder: string | null,
+    cancelled: boolean,
+): MapsHeadline {
+    const byItself = !cancelled && game.build?.declined !== true && game.build?.ended == null;
     return {
         headline: byItself ? 'Maps are built as you play' : 'Maps are not built',
         button: 'Build',
@@ -185,7 +189,8 @@ function mapsHeadlineOf(game: PluginGame, job: JobStatus | null): MapsHeadline {
                 buttonWords: REBUILD_WORDS,
             };
         case 'none':
-            return notBuiltHeadline(game, folder);
+            /* after a cancel or a delete the PC builds nothing by itself (MAP-81, SETTINGS-695) */
+            return notBuiltHeadline(game, folder, game.maps.cancelled === true);
         case 'unknown':
             return {
                 headline: `Can’t tell whether maps are built: ${game.maps.reason}`,

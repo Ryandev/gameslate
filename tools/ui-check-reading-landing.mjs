@@ -27,7 +27,7 @@ export function measureLanding({ id, waitMs }) {
             clientHeight: s ? s.clientHeight : null,
         };
     };
-    const aboutIsOpen = () => document.querySelector('.settings-card')?.id === 'settings-about';
+    const reportIsOpen = () => document.querySelector('.settings-card')?.id === 'settings-report';
     const read = () => {
         const el = document.getElementById(`problem-${id}`);
         const r = rect(el);
@@ -37,7 +37,7 @@ export function measureLanding({ id, waitMs }) {
             rowBottom: r.bottom,
             viewportHeight: window.innerHeight,
             ...scrollerOf(el),
-            aboutOpen: aboutIsOpen(),
+            reportOpen: reportIsOpen(),
             marked: !!el?.classList.contains('is-focused'),
             focused: !!el && document.activeElement === el,
             onScreen: r.onScreen,
@@ -55,16 +55,16 @@ export function measureLanding({ id, waitMs }) {
     });
 }
 
-/** Whether Details landed: the About page shown, the row marked, focused and on screen. */
+/** Whether Details landed: the Report a problem page shown, the row marked, focused and on screen. */
 export function landed(m) {
-    return m.aboutOpen && m.marked && m.focused && m.onScreen;
+    return m.reportOpen && m.marked && m.focused && m.onScreen;
 }
 
 const num = v => (v === null ? 'none' : String(Math.round(v * 10) / 10));
 
 /** The failure's words, with every number the measurement took. */
 export function describeLanding(m, limitMs = SETTLE_LIMIT_MS) {
-    const flags = `aboutOpen ${m.aboutOpen}, marked ${m.marked}, focused ${m.focused}, onScreen ${m.onScreen}`;
+    const flags = `reportOpen ${m.reportOpen}, marked ${m.marked}, focused ${m.focused}, onScreen ${m.onScreen}`;
     const row = m.rowFound
         ? `row top ${num(m.rowTop)} bottom ${num(m.rowBottom)} of a ${num(m.viewportHeight)} px window`
         : `no row, in a ${num(m.viewportHeight)} px window`;

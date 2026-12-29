@@ -1408,6 +1408,53 @@ select {
     max-width: 34rem;
 }
 
+/* PAIRING-130, 131: the unpaired page's head, and its label, field and button a row each */
+.unpaired-head {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 10px;
+    max-width: 34rem;
+    margin-bottom: 16px;
+}
+.unpaired-name {
+    font-size: 17px;
+    font-weight: 700;
+}
+.unpaired-title {
+    grid-column: 1 / -1;
+    margin: 12px 0 0;
+    font-size: 22px;
+}
+.unpaired-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 34rem;
+}
+.unpaired-form .no-game-steps-title {
+    margin: 0;
+}
+.unpaired-field {
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 17px;
+}
+.unpaired-go {
+    min-height: 44px;
+    justify-content: center;
+    font-size: 15px;
+}
+
+/* the steps under the form get the gap the head has, not the form's edge */
+.unpaired-steps {
+    margin-top: 16px;
+}
+
 /* FIRSTRUN-01: Connect a phone or tablet, a dark plate like Settings' items on the PC's empty page,
  * and over a game's page when the tray or `gameslate connect` asked for it. Its words are the
  * plate's ink, every long word broken so nothing runs off a 360 px screen. */
@@ -7148,6 +7195,23 @@ button.guide-need {
 .spot-actions:empty,
 .nudge-suggestions-stack:empty {
     display: none;
+}
+
+/* SETTINGS-770: the uninstall commands, wrapping inside the screen, and a 44 px Copy */
+.uninstall-commands {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.uninstall-commands-copy {
+    min-height: 44px;
+}
+
+/* SHELL-71: the launch line's Copy is a phone tap target (44 px), and a long line wraps inside the screen */
+.no-game-steps-launch .no-game-steps-copy {
+    min-height: 44px;
+}
+.no-game-steps-launch-line {
+    overflow-wrap: anywhere;
 }
 
 /* The same offer on the unpaired page (SHELL-21): in the page's flow, there is no bar to lie over. */

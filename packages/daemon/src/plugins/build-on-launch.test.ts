@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readMapsBuilt, recordRun, recordStarted } from '../assets/build-record.js';
 import { guardNotNull } from '@gameslate/sdk';
 import { ASSET_CODE } from '../testing/plugin-control.js';
+import { mapsDeleteDepsOf } from '../http/maps-delete-routes.js';
+import { deleteMaps } from './delete-maps.js';
 import { DONE, launchRig, type RigOptions } from '../testing/launch-rig.js';
 import { buildOnLaunch } from './launch-build.js';
 
@@ -525,5 +527,62 @@ describe('the game a gentle build is for quitting', () => {
         /* every builder thread, and the cog reads an ordinary build */
         expect(builderCount(specs[0]?.gentle === true)).toBe(builderCount(false));
         expect(control.currentJob()?.gentle).toBe(false);
+    });
+});
+
+describe('deleting a game’s maps, through the real control (SETTINGS-693, 695, 711)', () => {
+    const built = () => {
+        const out = path.join(home, 'local-assets', 'g');
+        fs.mkdirSync(out, { recursive: true });
+        fs.writeFileSync(path.join(out, 'manifest.json'), '{}');
+        recordRun(out, { outcome: 'done', built: 1, replacedAll: true }, ASSET_CODE, new Date(0));
+        return out;
+    };
+
+    it('SETTINGS-693: a game whose build is running is refused, another game’s build is not', () => {
+        const { control } = rig({ hold: true, second: true });
+        expect(control.startJob('g', '~/Games/g')).toBeNull();
+        expect(control.deleting.claim('g', control.currentJob())).toBe('building');
+        expect(typeof control.deleting.claim('h', control.currentJob())).toBe('function');
+    });
+
+    it('SETTINGS-714: while a delete runs no build starts, from the player or on launch, and a second delete is refused', async () => {
+        const { control } = rig();
+        const release = control.deleting.claim('g', control.currentJob());
+        expect(typeof release).toBe('function');
+        expect(control.deleting.claim('g', control.currentJob())).toBe('deleting');
+        expect(control.startJob('g', '~/Games/g')).toBe('the maps for that game are being deleted');
+        await buildOnLaunch(control, 'g');
+        expect(control.currentJob()).toBeNull();
+        if (typeof release === 'function') release();
+        expect(control.startJob('g', '~/Games/g')).toBeNull();
+    });
+
+    it('SETTINGS-714: the claim is made at once, before any read, and ends when the delete does, even a failed one', async () => {
+        const { control } = rig();
+        const out = built();
+        const deps = mapsDeleteDepsOf(control);
+        const first = deleteMaps(deps, 'g');
+        expect(control.deleting.claim('g', control.currentJob())).toBe('deleting');
+        await first;
+        const again = control.deleting.claim('g', control.currentJob());
+        expect(typeof again).toBe('function');
+        if (typeof again === 'function') again();
+        fs.rmSync(out, { recursive: true });
+        fs.writeFileSync(out, 'a file in the folder’s place');
+        await deleteMaps(deps, 'g');
+        expect(typeof control.deleting.claim('g', control.currentJob())).toBe('function');
+    });
+
+    it('SETTINGS-695: after a delete the build on launch starts nothing, and screens are told which game', async () => {
+        const { control } = rig();
+        built();
+        const told: string[] = [];
+        control.opts.onAssetsUpdated = id => told.push(id);
+        const done = await deleteMaps(mapsDeleteDepsOf(control), 'g');
+        expect(done.kind).toBe('deleted');
+        expect(told).toEqual(['g']);
+        await buildOnLaunch(control, 'g');
+        expect(control.currentJob()).toBeNull();
     });
 });

@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { spendPairingCode, takePairingCode } from './pairing-link.js';
+import {
+    CODE_REFUSED_WORDS,
+    LINK_REFUSED_WORDS,
+    spendPairingCode,
+    takePairingCode,
+} from './pairing-link.js';
 
-const REFUSED = 'This pairing code has expired or was used. Ask for a new one on the PC.';
+const REFUSED = CODE_REFUSED_WORDS;
 
 const at = (hash: string) => ({ hash, pathname: '/', search: '?r=1' });
 
@@ -55,6 +60,25 @@ describe('spendPairingCode', () => {
     it("PAIRING-11: a spent or expired code says the PC's words", async () => {
         const send = answer(403, { error: REFUSED });
         expect(await spendPairingCode('AAAA', send)).toEqual({ kind: 'refused', reason: REFUSED });
+    });
+
+    it('PAIRING-133: a link’s refused code says to get a new one, a typed one says to check the digits, any other reason is relayed', async () => {
+        const send = answer(403, { error: CODE_REFUSED_WORDS });
+        expect(await spendPairingCode('AAAA', send, true)).toEqual({
+            kind: 'refused',
+            reason: LINK_REFUSED_WORDS,
+        });
+        expect(await spendPairingCode('12345678', send, false)).toEqual({
+            kind: 'refused',
+            reason: CODE_REFUSED_WORDS,
+        });
+        const slow = answer(429, {
+            error: 'Too many wrong pairing codes from this device: try again in 4 minutes.',
+        });
+        expect(await spendPairingCode('AAAA', slow, true)).toEqual({
+            kind: 'refused',
+            reason: 'Too many wrong pairing codes from this device: try again in 4 minutes.',
+        });
     });
 
     it('says what went wrong when the PC can’t be reached, or answers without words', async () => {

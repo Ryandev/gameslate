@@ -262,7 +262,7 @@
   readout once zoomed) sit on one row inside the map on a phone 340 px wide (the demo page's phone
   frame) and 390 px wide, tilted or flat, showing Render, Outline or Hybrid. Found on the demo page, where they wrapped onto a second
   row with + and − (the maintainer, 2026-12-20).
-- **MAP-45** While the PC builds the current game's maps and the Map has no map of the place the player is in to show, the Map says "Building this level's map…" where the map will be, with no count and no bar (the count is the notification area's, MAP-53: one count on the page), from the job the cog shows (`/api/plugins`, polled while the game's pack builds maps, every second while the job runs). Before the build has listed its parts it says only "Getting the game's files ready…". A failed build says "The map could not be built:" and why. A build of another game, or one that has finished, is not said; when a build ends the PC says `assets:updated` and the map loads in place. _(the maintainer, 2026-12-20, #94: "the map page is 'building...'"; until then the Map said none were built and to press "Build maps" while a build ran; amended 2026-12-20, #133: it was "Building the map…" with "N of M parts built" and a bar, for the whole build, and is now only for a place whose part is not stored yet)_
+- **MAP-45** While the PC builds the current game's maps and the Map has no map of the place the player is in to show, the Map says "Building this level's map…" where the map will be, with no count and no bar (the count is the notification area's, MAP-53: one count on the page), from the job the cog shows (`/api/plugins`, polled while the game's pack builds maps, every second while the job runs). Before the build has listed its parts it says only "Getting the game's files ready…". A failed build says "The map could not be built:" and why. A build of another game, or one that has finished, is not said in the placeholder (a game with none built has MAP-578's line for another game's build); when a build ends the PC says `assets:updated` and the map loads in place. _(the maintainer, 2026-12-20, #94: "the map page is 'building...'"; until then the Map said none were built and to press "Build maps" while a build ran; amended 2026-12-20, #133: it was "Building the map…" with "N of M parts built" and a bar, for the whole build, and is now only for a place whose part is not stored yet)_
 - **MAP-46** The pin's card for a pin that stands for a stage goal says both: the goal's line
   ("Linked to stage goal: ... (2/5 done)") and the pin's own text (its pack context, or its needs,
   or the line its kind gets), the goal's line first, never the goal in place of the pin's text.
@@ -1767,3 +1767,11 @@ map, MAP-518), never from a game's name.
   four times that at 2x), or the whole map where twice would pass a budget of 25 million device
   pixels (about 100 MB drawn, `STAND_IN_MAX_LAYER_PIXELS`), and there is none where even the whole
   map passes it. It changes with the map's size or the screen's, never in a pinch. _(#841)_
+- **MAP-578** While the PC builds another game's maps, the empty Map of a game with none built says so
+  in a line under its own words, naming the game being built and that this game's can be built
+  once that ends ("Maps for Ocarina of Time are being built on your PC, one game at a time: this
+  game's can be built when that finishes."), so a second game is never left with "none are built
+  yet" and no reason. The PC builds one game at a time (`startJob` refuses a second, and one game
+  launched meanwhile waits, MAP-86); the line promises nothing automatic. Said only for a game that
+  builds maps and has none, never for a game whose own build runs (MAP-45), and not once the other
+  build has ended. (#1000, Majora's Mask beside Ocarina of Time's build, 29 Dec.)

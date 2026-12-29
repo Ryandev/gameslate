@@ -5,3 +5,4 @@ export interface DiffFiles {
 export function importsOf(source: string): string[];
 export function closureOf(script: string, files: DiffFiles): Set<string>;
 export function checksForDiff(changed: string[], files: DiffFiles, checks?: string[]): string[];
+export function opensWebkit(check: string, files: DiffFiles): boolean;
