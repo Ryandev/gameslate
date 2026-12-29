@@ -131,6 +131,50 @@ describe('parts beside each other', () => {
         }
     });
 
+    it('DEMO-69: a demo that does not start says the last its session wrote (#1035)', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'demo-session-'));
+        const file = path.join(dir, 'ends.mjs');
+        const long = "for (let i = 0; i < 9999; i++) console.error('line ' + i);";
+        fs.writeFileSync(
+            file,
+            `${long} console.error('no room on the disk'); process.exitCode = 1;`,
+        );
+        try {
+            const failed = await startDemo('doom', 1, file).catch((err: unknown) => String(err));
+            expect(failed).toContain('demo for doom did not start: it ended with 1');
+            expect(failed).toContain('line 9998\n    no room on the disk');
+            expect(failed).not.toContain('line 9000');
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('DEMO-69: a running session that goes on writing errors is never held up by them', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'demo-session-'));
+        const file = path.join(dir, 'talks.mjs');
+        /* past what a pipe holds unread; it ends only once all of it was taken */
+        const talk = "process.stderr.write('x'.repeat(1_000_000), () => process.exit(7));";
+        fs.writeFileSync(file, `process.send('up', () => { ${talk} });`);
+        try {
+            const child = await startDemo('doom', 1, file);
+            const code = child.exitCode ?? (await new Promise(r => child.once('exit', r)));
+            expect(code).toBe(7);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it("DEMO-69: a start's limits keep off the wall clock, and the session's own ends first", () => {
+        const limit = (file: string, name: string) => {
+            const [, ms = ''] = new RegExp(`const ${name} = ([\\d_]+);`).exec(read(file)) ?? [];
+            return Number(ms.replaceAll('_', ''));
+        };
+        const session = limit('demo-session.mjs', 'DAEMON_START_LIMIT_MS');
+        expect(session).toBeGreaterThanOrEqual(120_000);
+        expect(limit('demo-daemon.mjs', 'START_LIMIT_MS')).toBeGreaterThan(session);
+        expect(read('demo-session.mjs')).not.toContain('Date.now() - startedAt');
+    });
+
     it('DEMO-69: the demo gives every game a part, beside the one for the shell', () => {
         const source = read('ui-check-demo.mjs');
         expect(source).toMatch(/part\(SHELL_PART, games\[0\], checkShellPart\)/);

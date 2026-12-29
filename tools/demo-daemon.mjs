@@ -46,15 +46,41 @@ export const demoPort = () => portPicker()();
 
 const SESSION = path.join(ROOT, 'tools/demo-session.mjs');
 /* past the session's own limit for its daemon (DAEMON_START_LIMIT_MS), so it says why first */
-const START_LIMIT_MS = 60_000;
+const START_LIMIT_MS = 150_000;
+/* what a failed start quotes of the session's error output, and how long it waits for the end of it */
+const LAST_LINES = 8;
+const LAST_WORDS_MS = 2000;
+
+/** Reads a session's error output as long as it runs, so its pipe never fills, and keeps the end of it. */
+function lastWords(stream) {
+    let kept = '';
+    stream.setEncoding('utf8');
+    stream.on('data', text => {
+        kept = (kept + text).slice(-4000);
+    });
+    const ended = new Promise(resolve => stream.once('close', resolve));
+    return async () => {
+        /* its daemon shares the pipe and may outlive it for a moment */
+        let limit;
+        await Promise.race([ended, new Promise(r => (limit = setTimeout(r, LAST_WORDS_MS)))]);
+        clearTimeout(limit);
+        const lines = kept.split('\n').filter(line => line.trim() !== '');
+        return lines
+            .slice(-LAST_LINES)
+            .map(line => `\n    ${line}`)
+            .join('');
+    };
+}
 
 /** The demo of `game` on `port`, once the session says its own daemon is up: whoever else answers
- * on that port is never taken for it, and a session that ends first is a failure at once. */
+ * on that port is never taken for it, and a session that ends first is a failure at once, with the
+ * last it wrote to its error output. */
 export async function startDemo(game, port, session = SESSION) {
     const child = spawn(process.execPath, [session, game], {
         env: { ...process.env, GAMESLATE_PORT: String(port) },
-        stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+        stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
     });
+    const said = lastWords(child.stderr);
     let limit;
     try {
         await new Promise((resolve, reject) => {
@@ -66,7 +92,7 @@ export async function startDemo(game, port, session = SESSION) {
         });
     } catch (err) {
         child.kill('SIGTERM');
-        throw err;
+        throw new Error(`${err.message}${await said()}`, { cause: err });
     } finally {
         clearTimeout(limit);
         if (child.connected) child.disconnect();
