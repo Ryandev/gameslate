@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Condition, LocationMapConfig, Position3D } from '@gameslate/sdk';
 import { useMapLayer } from './useMapLayer.js';
 import { oneLayerMap, packData, state } from '../testing/fixtures.js';
@@ -54,6 +54,66 @@ function mount(
     };
     return get;
 }
+
+/* MAP-594, MAP-595: a floor change the hold put off is made when the hold ends, standing still. */
+function heightMap(hysteresisMs: number): LocationMapConfig {
+    const map = floorsOf(undefined, undefined);
+    const [low, high] = map.layers;
+    if (!low || !high) throw new Error('no layers');
+    return {
+        ...map,
+        hysteresisMs,
+        layers: [
+            { ...low, priority: 0, yRange: [-10, 0] },
+            { ...high, priority: 1, yRange: [1, 10] },
+        ],
+    };
+}
+
+function mountMoving(mapConfig: LocationMapConfig) {
+    const position = { current: { x: 0, y: -5, z: 0, headingDeg: 0 } as Position3D | null };
+    const out: { current?: Layer } = {};
+    const gameState = state({});
+    function Probe(p: { y: number }) {
+        out.current = useMapLayer({ mapConfig, positionRef: position, yCoord: p.y, gameState });
+        return null;
+    }
+    const under = (y: number) => underSpoilers(<Probe y={y} />, scopeAt('left'));
+    const view = render(under(-5));
+    return {
+        shown: () => out.current?.playerLayer.id,
+        moveUp: () => {
+            position.current = { x: 0, y: 5, z: 0, headingDeg: 0 };
+            view.rerender(under(5));
+        },
+    };
+}
+
+describe('useMapLayer hold', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('MAP-595: with the clock stepped, the held floor changes when the hold ends', () => {
+        vi.useFakeTimers();
+        const view = mountMoving(heightMap(500));
+        expect(view.shown()).toBe('f0');
+        view.moveUp();
+        expect(view.shown()).toBe('f0');
+        act(() => void vi.advanceTimersByTime(499));
+        expect(view.shown()).toBe('f0');
+        act(() => void vi.advanceTimersByTime(2));
+        expect(view.shown()).toBe('f1');
+    });
+
+    it('MAP-595: on the real clock too', async () => {
+        const view = mountMoving(heightMap(60));
+        view.moveUp();
+        expect(view.shown()).toBe('f0');
+        await act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 150));
+        });
+        expect(view.shown()).toBe('f1');
+    });
+});
 
 describe('useMapLayer', () => {
     it('SPOILERS-42: lists no floor when every one is left out and no position is known', () => {

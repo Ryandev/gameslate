@@ -34,6 +34,7 @@ export function useMapLayer(p: {
     const selectionRef = useRef<LayerSelectionState | null>(null);
     const [manualLayerId, setManualLayerId] = useState<string | null>(null);
     const [, forceLayerTick] = useState(0);
+    const [rechoose, setRechoose] = useState(0);
 
     /* the Map opens on and follows the place's own floors: a shared floor is only ever picked
      * (MAP-509) */
@@ -42,17 +43,24 @@ export function useMapLayer(p: {
         [mapConfig],
     );
     useEffect(() => {
-        const next = selectMapLayer(
-            ownConfig,
-            positionRef.current,
-            selectionRef.current,
-            Date.now(),
-        );
+        const now = Date.now();
+        const position = positionRef.current;
+        const next = selectMapLayer(ownConfig, position, selectionRef.current, now);
         if (!selectionRef.current || selectionRef.current.layerId !== next.layerId) {
             selectionRef.current = next;
             forceLayerTick(n => n + 1);
         }
-    }, [ownConfig, roomId, yCoord, positionRef]);
+        /* a change the hold put off is made when the hold ends, though nothing else changed
+         * (MAP-595); with no position nothing is chosen, so nothing waits */
+        if (!position) return undefined;
+        const wanted = selectMapLayer(ownConfig, position, null, now).layerId;
+        if (wanted === next.layerId) return undefined;
+        const timer = setTimeout(
+            () => setRechoose(n => n + 1),
+            ownConfig.hysteresisMs - (now - next.switchedAtMs),
+        );
+        return () => clearTimeout(timer);
+    }, [ownConfig, roomId, yCoord, positionRef, rechoose]);
 
     /* the floor the player is on, whichever one is shown */
     const firstLayer = ownConfig.layers[0];
