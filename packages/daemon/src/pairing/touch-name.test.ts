@@ -8,7 +8,7 @@ import { GameSlateDaemon } from '../server.js';
 
 /*
  * `touch`, the one boolean a device adds to the claim and to the code it spends (PAIRING-120 to
- * 113), against a running daemon. A connection to this machine's own network address comes from
+ * 124), against a running daemon. A connection to this machine's own network address comes from
  * that address, not loopback: the test's stand-in for a phone. The claim can't be undone, so it
  * is the last test.
  */
