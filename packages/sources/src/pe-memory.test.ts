@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fakePeImage } from '../../testing/fake-pe.js';
-import { buildIdInMemory, type ReadImage } from './windows-pe-memory.js';
+import { fakePeImage } from './testing/fake-pe.js';
+import { buildIdInMemory, type ReadImage } from './pe-memory.js';
 
 const ID = '8a9aa6d976cb69489e87c4330cf86369';
 const over =

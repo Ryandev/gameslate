@@ -1,4 +1,5 @@
-import { parseRsds } from '../../pe.js';
+import type { LoadedBuild } from './elf.js';
+import { parseRsds } from './pe.js';
 
 /*
  * The build id of a PE image as it sits in a process's memory (WINGAME-07), read through
@@ -28,6 +29,19 @@ export function buildIdInMemory(read: ReadImage): string | null {
     if (rva === 0 || size < DEBUG_ENTRY_BYTES || size > MAX_DEBUG_BYTES) return null;
     const debug = read(rva, size);
     return debug && debug.length >= size ? codeViewId(read, debug) : null;
+}
+
+/** The build id of a Windows library loaded in a game under Proton, as `mappedElfBuildId` is for a
+ * Linux one: a read that fails is `unreadable`, never `none`. */
+export function mappedPeBuildId(read: ReadImage): LoadedBuild {
+    let isUnread = false;
+    const id = buildIdInMemory((offset, length) => {
+        const bytes = read(offset, length);
+        isUnread ||= bytes === null;
+        return bytes;
+    });
+    if (id !== null) return { kind: 'id', id };
+    return { kind: isUnread ? 'unreadable' : 'none' };
 }
 
 /* the size of the optional header of the x64 NT header at `ntAt`, or null */
