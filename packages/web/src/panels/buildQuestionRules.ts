@@ -37,6 +37,11 @@ export type BuildQuestionFacts =
 export const FILES_NOT_FOUND =
     "GameSlate couldn't find this game's files on this PC, so there is nothing to build maps from yet. The game's page in Settings says where it looks.";
 
+/** The core's words for a game whose folder the PC found and won't read, with the PC's own
+ * reason ("that's your own files"), the line the game's page in Settings shows (FIRSTRUN-100). */
+export const foldersRefused = (reason: string): string =>
+    `GameSlate found a folder for this game but won't read it: ${reason}. The game's page in Settings says more.`;
+
 /** What the question says of the wait (FIRSTRUN-26): no number of minutes. */
 export const BUILD_MEANWHILE = "You can play meanwhile: each map shows as soon as it's built.";
 
