@@ -346,3 +346,13 @@ export function placesOfGame(game: Game, pc: PcGameFolders, owner: Owner): ReadP
     });
     return mergedPlaces([...declared, ...theirs]);
 }
+
+/** The manifest's folders for a game that are on this PC. Only until the look main moved to a thread of
+ * its own carries `placesOfGame` (SETTINGS-851). */
+export const existingOfGame = (game: Game, pc: PcGameFolders): string[] => [
+    ...new Set(
+        placesOfGame(game, pc, { pluginId: '', paired: true })
+            .filter(p => p.here === true)
+            .map(p => p.folder),
+    ),
+];
