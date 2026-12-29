@@ -105,7 +105,6 @@ describe('InstallRoutes', () => {
             status: 409,
             body: { error: expect.stringMatching(/only https/) },
         });
-        expect((await post('/api/plugins/rollback', { pluginId: 'demo' })).status).toBe(409);
         from.origin = 'http://evil.example';
         expect(await post('/api/plugins/preview', { url: `${BASE}/manifest.json` })).toEqual({
             status: 403,
@@ -119,7 +118,7 @@ describe('InstallRoutes', () => {
         'refuses the plugin id %j before the installer sees it',
         async pluginId => {
             const { post } = await start();
-            for (const route of ['rollback', 'remove', 'hide', 'auto-update', 'update']) {
+            for (const route of ['remove', 'hide', 'auto-update', 'update']) {
                 const body = { pluginId, hidden: true, on: true, sha256: '0'.repeat(64) };
                 expect((await post(`/api/plugins/${route}`, body)).status).toBe(400);
             }

@@ -1201,8 +1201,8 @@ core: an older core carries older pins, and moving a PC to an older core is the 
   the ones shown. _(the maintainer, 2026-12-15, #36)_
 - **SETTINGS-93** An index install is recorded as `kind: 'index'` with the zip's URL and sha256
   and no manifest URL. It is never checked for updates, never installs by itself, has no
-  auto-update switch and keeps no version to roll back to. _(the maintainer, 2026-12-15, #36;
-  review finding 1)_
+  auto-update switch. No plugin keeps a version to go back to (PLUGINS-09). _(the maintainer,
+  2026-12-15, #36; review finding 1; last sentence 2026-12-25, #547)_
 - **SETTINGS-94** A plugin added by URL under a known plugin's id isn't shown as the known one:
   its preview says "uses the id of the known plugin <the index's name>; it is not that plugin",
   and installing it replaces the known plugin's record by the URL's. _(the maintainer,
@@ -1769,7 +1769,7 @@ still reachable (the table in the commit that built this).
   with their hosts, and its third-party notices.
 - **SETTINGS-316** The page keeps what the old card did that is the plugin's own, unchanged: the update
   and its review ("Allow and update" with what it wants), the core's newer pin, "Update automatically",
-  "Go back to <version>", and Hide for a built-in plugin. The switches (read the live game, build
+  and Hide for a built-in plugin ("Go back to <version>" went with the rollback: PLUGINS-09). The switches (read the live game, build
   maps), the games' folders, builds and notes are no longer on it: a permission is changed on the
   game's permissions page and a build on the game's page (SETTINGS-590 to 594). _(changed in #895)_
 - **SETTINGS-317** Remove plugin is the red-outline button, and opens a popup saying what goes (the
@@ -1809,8 +1809,8 @@ still reachable (the table in the commit that built this).
   "Scan a QR code" with no icon and no `title` (SETTINGS-320). It appears nowhere else: that
   field is its only caller, and it is on the Plugins list.
 - **SETTINGS-328** One change at a time on a plugin's page (the old card's rule): while an update,
-  the core's newer pin, Update automatically, Go back or Remove is being sent, those buttons and Remove
-  plugin are all off, so a double tap can't send two and a Remove can't overtake a Go back.
+  the core's newer pin, Update automatically or Remove is being sent, those buttons and Remove
+  plugin are all off, so a double tap can't send two and a Remove can't overtake an update.
 - **SETTINGS-360** The address a plugin was added by link from can carry a private token, so the
   PC sends it, and any text made from it (a failed update check's reason), only to the PC's own
   browser and to paired devices. To any other device `GET /api/plugins` says the plugin was added

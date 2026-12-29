@@ -13,7 +13,7 @@ import { FileLineSchema, PluginFilesSchema } from './file-grants.js';
 /*
  * The daemon's plugin API for the cog (GET /api/plugins and the switch and job endpoints): what's
  * installed, each plugin's feature switches, and the extraction job, if any; and plugins added by
- * URL (preview, install, updates, rollback, remove).
+ * URL (preview, install, updates, remove).
  */
 
 const Feature = z.object({ available: z.boolean(), on: z.boolean() });
@@ -25,8 +25,6 @@ export const InstalledInfoSchema = z.object({
     /** false for a plain zip: there is no manifest to check for updates */
     updates: z.boolean(),
     autoUpdate: z.boolean(),
-    /** the version kept for a rollback */
-    previous: z.string().nullable(),
     /** a newer version found at the URL, not installed yet */
     update: z
         .object({
@@ -35,14 +33,15 @@ export const InstalledInfoSchema = z.object({
             sha256: Sha256Schema,
             /** permissions it asks for that this version doesn't have: it waits for consent */
             wants: z.array(PluginPermissionSchema),
-            /** it installs itself (auto-update on, nothing new asked, not rolled back from, not
-             * failed before) */
+            /** it installs itself (auto-update on, nothing new asked, not failed before) */
             automatic: z.boolean(),
             /** it will install itself once no game from this plugin is running */
             waitingForGame: z.boolean(),
         })
         .nullable(),
-    /** why the last update check or automatic update failed */
+    /** why the last update check failed, or "<version> couldn't be installed: <the reason>,
+     * <the working version> is still in use" for a version that failed its checks or didn't load
+     * (PLUGINS-09): the core's words, never the plugin's */
     checkError: z.string().nullable(),
     /** an index install (SETTINGS-93): the core's newer pin, not installed until the player
      * confirms it (SETTINGS-95); null for any other, or when the pin isn't newer */
