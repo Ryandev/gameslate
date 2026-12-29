@@ -19,7 +19,8 @@ the live demo (`demo-page.md`) moved to its own folder, `demo/`.
   tilted, following), Inventory, Missions and Chat pages. Freedoom is the only game in them
   (`data-licensing.md`). A build without the pictures fails the page check.
 - **Every claim is something that ships.** Each card names its sources in `page.mjs`. What is
-  newer or narrower is said so: Windows reads PlayStation games so far, and the self-update is the
+  newer or narrower is said so: Windows reads PlayStation games, and two PC ports in releases after
+  2.4.2, and the self-update is the
   Windows build's. macOS is ruled out (2026-12-18) and is not named.
 - **A section per tab (2026-12-20, #95).** The maintainer: "sell the tiltable maps and the map
   outline on the front page, and sell each tab". The Map's section shows Tilt, Render, Outline or Hybrid,
@@ -66,8 +67,10 @@ page answers them in this order: does it work with my game (the table), does it 
 - **The Windows column is a short record kept by hand.** The plugins' support data has no field
   for the operating system, so it cannot say what was seen on Windows. `WINDOWS_SEEN` in
   `tools/site/support.mjs` names each game whose memory was read on Windows, with where that is
-  recorded; today only Castlevania: Symphony of the Night (#21, `windows-memory.md`). A test fails
-  for a game in it that is not in the table. Every other row says "Not seen yet". A platform
+  recorded; today Castlevania: Symphony of the Night (#21, `windows-memory.md`), and
+  Ship of Harkinian and 2 Ship 2 Harkinian with the versions read (`windows-games.md`, "Seen on
+  Windows"). A test fails for a game in it that is not in the table, and for a PC game that is not on
+  the core's list once the list has an entry. Every other row says "Not seen yet". A platform
   field in the support schema would replace the record (not done: the sdk is published).
 - **Install is what the release holds, no more.** The one-step Linux installer (#23,
   `linux-install.md`) is in `main` and not in any release (`v2.4.2` has no `deploy/linux`), so the
@@ -90,8 +93,8 @@ page answers them in this order: does it work with my game (the table), does it 
   beside "only reads" (as PRINCIPLES.md, #343, and the code say; the README's "never touches your
   running game" is wider than the code, raised on #342).
 - **Ship of Harkinian has a page of its own**, `shipofharkinian/`, because it is the game the
-  first ten minutes are being made for (#308) and its version matters (the plugin reads 9.1.2; the
-  current release is 9.3.3, gameslate-shipofharkinian#6). It speaks of the released plugin (0.8.10
+  first ten minutes are being made for (#308) and its version matters (the plugin in 2.4.2 reads 9.1.2; the
+  current release, 9.3.3, is read in releases after it, gameslate-shipofharkinian#6). It speaks of the released plugin (0.8.10
   in `v2.4.2`), not of later ones.
 - **The AI statement** is in the footer's section "How AI is used here" on the front page, in the
   README's words, paragraph for paragraph and bullet for bullet, links shown as their labels (#313,
@@ -154,10 +157,11 @@ None. The page has no script and no form, and loads only its own origin's files.
   appears once; the page counts, and does not name, the games left out. A test reads the page's
   table and fails when any row differs from the data.
 - **SITE-11** The Windows column says "Not seen yet" for every game but those in `WINDOWS_SEEN`,
-  each of which is in the table, a PlayStation game, and says what the evidence is (RAM-anchor
-  measurements and a title-screen read, not a plugin run). The section also
+  each of which is in the table and says what the evidence is: a PlayStation game's is RAM-anchor
+  measurements and a title-screen read, not a plugin run; a PC game's names the versions read and
+  the first release that reads them, and the game is on the core's list of Windows programs. The section also
   says which PC it needs (Windows and Linux on x86-64, and a phone or tablet on the same network)
-  and that Windows reads PlayStation games only so far.
+  and that Windows reads PlayStation games and, after 2.4.2, those two PC ports only.
 - **SITE-12** `tools/site/support.json` is the support data of the release it names: its
   `release` is `v` and `package.json`'s version, and where that tag is in the checkout its plugin
   ids and versions are those of the tag's `plugins.lock.json`. `tools/site/support-refresh.mjs`
@@ -186,9 +190,11 @@ None. The page has no script and no form, and loads only its own origin's files.
   and that the few downloads tell the other end the PC's internet address.
 - **SITE-16** `shipofharkinian/` is a page of the site, under SITE-04's rules, saying: the
   versions of Ship of Harkinian and 2 Ship 2 Harkinian seen working (from the data, with Linux as
-  the system; the lede covers Majora's Mask too), that other versions, 9.3.3 among them, and Windows builds are not supported yet;
-  what it shows; what it does not track yet; and how to report a problem. It names no version it
-  does not read, and every version it names as read is in the data.
+  the system; the lede covers Majora's Mask too), which versions releases after it read on Windows
+  (`WINDOWS_SEEN`'s), that other versions, 9.3.3 among them, are not supported in that release, and
+  which of them releases after it read on Linux (`LINUX_LATER`); what it shows; what it does not track yet; and how to report a problem. It names no version it
+  does not read, and every version it names as read is in the data, `WINDOWS_SEEN` or `LINUX_LATER`. The front
+  page never says a version that a later release reads isn't supported.
 - **SITE-17** "How AI is used here" says that most of GameSlate is written with AI (Claude Code,
   Anthropic's coding assistant); that commits carry a `Co-Authored-By: Claude` line; that the
   maintainer directs the work and approves each release; what stands between AI-written code and

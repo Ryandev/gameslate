@@ -45,9 +45,24 @@ Both Linux and Windows are supported. The phone or tablet must be on the same ne
 you alone, with no administrator prompt, puts GameSlate in the tray and opens it in your browser.
 The installer is not code-signed, so Windows shows "Windows protected your PC"; check the
 `.sha256` file beside the download, then choose "More info" and "Run anyway". On Windows,
-GameSlate reads PlayStation games in RetroArch or DuckStation so far, and only Castlevania:
-Symphony of the Night has been tried there. Ship of Harkinian (and 2 Ship 2 Harkinian) and the
-other PC ports don't work on Windows yet: they are read on Linux only.
+GameSlate reads PlayStation games in RetroArch or DuckStation, and only Castlevania: Symphony of the
+Night has been tried there. Releases after 2.4.2 also read Ship of Harkinian 9.3.3 and
+2 Ship 2 Harkinian 4.0.2 and 5.0.1, as their official Windows downloads; any other version is
+refused, and the other PC ports are read on Linux only.
+
+Those two on Windows, beside Linux:
+
+- Start the game as you always do, and press Allow the first time GameSlate asks to read it. There is
+  no launch option to set.
+- Enemies have health bars there too, but one going down hasn't been watched on Windows yet.
+- GameSlate checks that the program is the official one. It doesn't check mods, and a modded game may
+  show wrong things.
+- If the game isn't in `Games\ShipOfHarkinian` or `Games\2Ship2Harkinian` in your user folder,
+  GameSlate asks before it builds maps from the folder it is in.
+- Building every map took 11 to 18 minutes on a Windows 11 laptop with the game closed. With the game
+  running, Ocarina of Time's took about 50, since a build gives way to its game.
+- They have been checked place by place, not played through: later dungeons' items, other forms and
+  randomizer files haven't been watched on Windows.
 
 **Linux.** Download `gameslate-<version>.tar.gz` from the
 [latest release](https://github.com/Ryandev/gameslate/releases/latest) and follow the
