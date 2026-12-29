@@ -18,7 +18,8 @@ const WINDOW_TIMERS: BusyTimers = {
 };
 
 /** What a screen reader is told: once as a job starts, once as it ends, never the count (NOTICE-10). */
-export type BusySaid = '' | 'GameSlate is busy' | 'GameSlate is done' | 'GameSlate stopped';
+export type BusySaid =
+    '' | 'GameSlate is busy' | 'GameSlate is done' | 'Map building stopped' | 'Map building failed';
 
 /** What GameSlate is busy with now, from what the PC says it runs (`connected` false: the PC is out
  * of reach, and there is none). `timers` is the clock, given by tests. */
@@ -52,7 +53,10 @@ export function useBusy(
         was.current = now;
         if (job?.state === 'running' && !before.endsWith(':running')) setSaid('GameSlate is busy');
         else if (before.endsWith(':running') && job?.state === 'done') setSaid('GameSlate is done');
-        else if (before.endsWith(':running')) setSaid('GameSlate stopped');
+        else if (before.endsWith(':running') && job?.state === 'failed')
+            setSaid('Map building failed');
+        /* the job went (cancelled, or gone from the PC's list): the only job the bar covers is a map build */
+        else if (before.endsWith(':running')) setSaid('Map building stopped');
     }, [job, connected]);
     const over = job?.state === 'done' && (job.id === gone || job.id !== watched);
     const shown = over ? null : job;

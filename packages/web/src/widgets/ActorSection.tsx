@@ -14,6 +14,7 @@ import { ActorFilterChips } from './ActorFilterChips.js';
 import {
     activeFilterWords,
     drawnFilters,
+    heldBackWords,
     heldChoices,
     passesFilters,
     pickChoice,
@@ -291,7 +292,11 @@ export function ActorSection(props: ActorSectionProps) {
                 />
             )}
             {nothingLeft && (
-                <p className="empty-note actor-none">No enemies match {activeWords.join(', ')}.</p>
+                <p className="empty-note actor-none">
+                    {inFilters.length > 0
+                        ? heldBackWords(filters, held)
+                        : `No enemies match ${activeWords.join(', ')}.`}
+                </p>
             )}
             <ActorRows
                 rows={drawn}

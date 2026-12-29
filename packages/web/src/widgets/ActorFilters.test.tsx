@@ -33,6 +33,19 @@ const FILTERS: ActorFilter[] = [
     },
 ];
 
+/* the kinds with one no enemy has */
+const RARE_FILTERS: ActorFilter[] = [
+    {
+        id: 'kind',
+        label: 'Kind',
+        choices: [
+            { id: 'boss', label: 'Bosses' },
+            { id: 'common', label: 'Common' },
+            { id: 'rare', label: 'Rare' },
+        ],
+    },
+];
+
 const NOTES: ActorNotes = {
     drac: { name: 'Dracula', filters: { kind: ['boss'], area: ['vault'] } },
     bat: { name: 'Bat', filters: { kind: ['common'], area: ['keep', 'vault'] } },
@@ -44,7 +57,10 @@ function list(
     level: SpoilerLevel = 'all',
     flags: Record<string, boolean> = {},
     locationId = 'cave',
-    unmet: Readonly<Record<string, string>> = {},
+    {
+        unmet = {},
+        filters = FILTERS,
+    }: { unmet?: Readonly<Record<string, string>>; filters?: ActorFilter[] } = {},
 ) {
     const s = state({ flags: { ...flags, never: false }, locationId });
     const notes = Object.fromEntries(
@@ -59,7 +75,7 @@ function list(
                 section={{
                     id: 'enemies',
                     title: 'Enemies',
-                    filters: FILTERS,
+                    filters,
                     namesSafe: Object.keys(unmet).length === 0,
                 }}
                 notes={notes}
@@ -146,11 +162,27 @@ describe('the chips above the list (QUEST-23)', () => {
     });
 
     it('QUEST-23: an empty result says what is on', () => {
-        /* nobody met yet, so the Keep's two are held back */
-        const r = list('found', {}, 'keep', { bat: 'never', zombie: 'never' });
+        /* a kind that no enemy has: nothing is held back, so nothing matches */
+        const r = list('all', {}, 'elsewhere', { filters: RARE_FILTERS });
+        r.click(r.button('Rare'));
         expect(names(r)).toEqual([]);
         expect(r.container.querySelector('.actor-none')?.textContent).toBe(
-            'No enemies match Area: Keep.',
+            'No enemies match Kind: Rare.',
+        );
+    });
+
+    it('QUEST-23: a chip whose enemies are all held back says none are met yet, not that none match', () => {
+        /* nobody met yet, so the Keep's two are held back */
+        const r = list('found', {}, 'keep', { unmet: { bat: 'never', zombie: 'never' } });
+        expect(names(r)).toEqual([]);
+        expect(r.container.querySelector('.actor-none')?.textContent).toBe(
+            'No enemies in Keep met yet.',
+        );
+        /* a kind says its own word, in the lower case of a sentence */
+        const bosses = list('found', {}, 'elsewhere', { unmet: { drac: 'never' } });
+        bosses.click(bosses.button('Bosses'));
+        expect(bosses.container.querySelector('.actor-none')?.textContent).toBe(
+            'No bosses met yet.',
         );
     });
 
