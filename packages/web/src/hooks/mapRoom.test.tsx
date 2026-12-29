@@ -8,12 +8,13 @@ import {
     measureBars,
     middleAt,
     settleOut,
+    type MeasuredStage,
     type StageGeometry,
 } from './mapRoom.js';
 
 /* a phone's stage: the buttons and the place name 100 px deep, the tools 50 px up */
-const phone = { stW: 390, stH: 600, headH: 100, barH: 100, toolsH: 50, footH: 50 };
-const geom = (over: Partial<StageGeometry> = {}, aspect = 1): StageGeometry => {
+const phone = { stW: 390, stH: 600, headH: 100, barH: 100, toolsH: 50, footH: 50, clearW: 0 };
+const geom = (over: Partial<MeasuredStage> = {}, aspect = 1): StageGeometry => {
     const stage = { ...phone, ...over };
     return { ...stage, ...fitMap(stage, aspect) };
 };
@@ -47,6 +48,44 @@ describe('MAP-583: the whole map opens between the buttons', () => {
         const more = geom({ barH: 160, footH: 120 });
         expect(more.vpW).toBe(geom().vpW);
         expect(middleAt(more, 1)).toEqual(middleAt(geom(), 1));
+    });
+});
+
+describe('MAP-583: buttons in the corners of a short screen', () => {
+    /* a phone on its side: a 160 px place name on the left, 236 px of buttons on the right */
+    const sideways = { stW: 844, stH: 334, headH: 48, barH: 48, toolsH: 48, footH: 48 };
+    const clearW = 844 - 2 * (236 + 14);
+
+    it('MAP-583: a tall map takes the whole height between them', () => {
+        const g = geom({ ...sideways, clearW }, 0.4);
+        expect(g.vpH).toBe(334 - 2 * EDGE_PX);
+        expect(middleAt(g, 1)).toEqual({ panX: (844 - g.vpW) / 2, panY: EDGE_PX });
+    });
+
+    it('MAP-583: one a little wide for that is as large as stays clear of the buttons sideways', () => {
+        const g = geom({ ...sideways, clearW }, 1.15);
+        const { panX, panY } = middleAt(g, 1);
+        expect(panX).toBeCloseTo((844 - clearW) / 2 + EDGE_PX);
+        expect(panY).toBeCloseTo((334 - g.vpH) / 2);
+        expect(g.vpH).toBeGreaterThan(geom({ ...sideways, clearW: 0 }, 1.15).vpH);
+    });
+
+    it.each([
+        { what: 'a wide map', clearW, aspect: 2.6 },
+        { what: 'a button across the middle', clearW: 0, aspect: 0.4 },
+    ])('MAP-583: $what stays between the bars', ({ clearW, aspect }) => {
+        const g = geom({ ...sideways, clearW }, aspect);
+        expect(g.vpH).toBeCloseTo(334 - 2 * (48 + EDGE_PX));
+        expect(middleAt(g, 1).panY).toBeCloseTo(48 + EDGE_PX);
+    });
+
+    it('MAP-583: it is never smaller than between the bars, whatever the shape', () => {
+        for (let aspect = 0.2; aspect < 4; aspect += 0.05)
+            for (const strip of [0, 100, 300, clearW, 844]) {
+                const g = geom({ ...sideways, clearW: strip }, aspect);
+                const barsOnly = geom({ ...sideways, clearW: 0 }, aspect);
+                expect(g.vpW).toBeGreaterThanOrEqual(barsOnly.vpW);
+            }
     });
 });
 
@@ -143,16 +182,48 @@ describe('measureBars', () => {
             part('panel-tools', { top: 72, h: 34 }),
         ]);
         const stage = part('map-stage', { top: 0, h: 600 }, [top, foot]);
-        expect(measureBars(stage, 600)).toEqual({
+        expect(measureBars(stage, { stW: 400, stH: 600 })).toEqual({
             headH: 14 + 76,
             barH: 144,
             toolsH: 48,
             footH: 120,
+            clearW: 400,
         });
     });
 
     it('a stage with no bars, or none laid out, gives the map all of it', () => {
-        const none = { headH: 0, barH: 0, toolsH: 0, footH: 0 };
-        expect(measureBars(document.createElement('div'), 600)).toEqual(none);
+        const none = { headH: 0, barH: 0, toolsH: 0, footH: 0, clearW: 400 };
+        const size = { stW: 400, stH: 600 };
+        expect(measureBars(document.createElement('div'), size)).toEqual(none);
+    });
+
+    it('MAP-583: the clear strip is told from each button, not from what comes and goes', () => {
+        const wide = (cls: string, box: { left: number; w: number }, tag = 'button') => {
+            const el = document.createElement(tag);
+            el.className = cls;
+            Object.defineProperty(el, 'offsetLeft', { value: box.left });
+            Object.defineProperty(el, 'offsetWidth', { value: box.w });
+            return el;
+        };
+        const measured = part('floor-measure', { top: 0, h: 0 }, [wide('', { left: 0, w: 390 })]);
+        const corner = part('map-floors-and-place', { top: 0, h: 40 }, [
+            measured,
+            wide('map-place-caption', { left: 14, w: 100 }, 'span'),
+        ]);
+        const unvisited = part('map-floor-unvisited-row', { top: 50, h: 30 }, [
+            wide('', { left: 14, w: 300 }),
+        ]);
+        const top = part('map-bar-top', { top: 14, h: 90 }, [corner, unvisited]);
+        const tools = part('panel-tools', { top: 0, h: 34 }, [
+            wide('', { left: 320, w: 66 }),
+            wide('map-tool-passing', { left: 210, w: 60 }),
+        ]);
+        const foot = part('map-bar-bottom', { top: 550, h: 34 }, [tools]);
+        const stage = part('map-stage', { top: 0, h: 600 }, [top, foot]);
+        const strip = () => measureBars(stage, { stW: 400, stH: 600 }).clearW;
+        /* the place name ends 86 px left of the middle, the nearest button is 120 px right of it */
+        expect(strip()).toBe(2 * 86);
+        tools.append(wide('', { left: 180, w: 60 }));
+        expect(strip()).toBe(0);
     });
 });

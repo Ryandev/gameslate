@@ -1,8 +1,9 @@
 import { MIN_ZOOM } from './mapZoomGestures.js';
 
 /*
- * The room the map has on its stage: between the top bar's buttons and the bottom ones, where the
- * whole map opens, and how far past that it may be dragged (MAP-542, MAP-583).
+ * The room the map has on its stage, where the whole map opens, and how far past it the map may be
+ * dragged (MAP-542, MAP-583). The room is between the top bar's buttons and the bottom ones, or, on a
+ * short screen whose buttons stand in the corners, the whole height between them.
  */
 
 /** Stage size, how much of it the bars over the map take, and the map's size at zoom 1. */
@@ -19,7 +20,15 @@ export interface StageGeometry {
     toolsH: number;
     /** how far up the whole bottom bar reaches, a route's banner or a warning too */
     footH: number;
+    /** how wide the strip down the stage's middle is that no button stands in */
+    clearW: number;
+    /** the room kept above and below the whole map where it opens */
+    roomTop: number;
+    roomFoot: number;
 }
+
+/** What is measured, before the map is fitted to it. */
+export type MeasuredStage = Omit<StageGeometry, 'vpW' | 'vpH' | 'roomTop' | 'roomFoot'>;
 
 /* The space left around the map, so an edge is never against a button nor the screen's own. */
 export const EDGE_PX = 12;
@@ -55,10 +64,10 @@ const across = (g: Pick<StageGeometry, 'stW'>): Axis => ({
     reachAfter: EDGE_PX,
 });
 
-const down = (g: Omit<StageGeometry, 'vpW' | 'vpH' | 'stW'>): Axis => ({
+const down = (g: Omit<StageGeometry, 'vpW' | 'vpH' | 'stW' | 'clearW'>): Axis => ({
     size: g.stH,
-    before: barRoom(g.headH, g.stH),
-    after: barRoom(g.toolsH, g.stH),
+    before: g.roomTop,
+    after: g.roomFoot,
     reachBefore: EDGE_PX + g.barH,
     reachAfter: EDGE_PX + g.footH,
 });
@@ -91,13 +100,24 @@ export interface Pan {
     panY: number;
 }
 
-/** The whole map's size: as large as its room allows, for a drawing of this shape. */
+/** The whole map's size and the room it opens in, for a drawing of this shape: the larger of the map
+ * between the bars, and the map in the buttons' clear strip with the whole height. */
 export function fitMap(
-    stage: Omit<StageGeometry, 'vpW' | 'vpH'>,
+    stage: MeasuredStage,
     aspect: number,
-): Pick<StageGeometry, 'vpW' | 'vpH'> {
-    const vpW = Math.min(roomOf(across(stage)), roomOf(down(stage)) * aspect);
-    return { vpW, vpH: vpW / aspect };
+): Pick<StageGeometry, 'vpW' | 'vpH' | 'roomTop' | 'roomFoot'> {
+    const widthIn = (widest: number, room: { roomTop: number; roomFoot: number }) =>
+        Math.min(widest, roomOf(down({ ...stage, ...room })) * aspect);
+    const bars = {
+        roomTop: barRoom(stage.headH, stage.stH),
+        roomFoot: barRoom(stage.toolsH, stage.stH),
+    };
+    const edges = { roomTop: EDGE_PX, roomFoot: EDGE_PX };
+    const betweenBars = widthIn(roomOf(across(stage)), bars);
+    const betweenButtons = widthIn(stage.clearW - 2 * EDGE_PX, edges);
+    return betweenButtons > betweenBars
+        ? { vpW: betweenButtons, vpH: betweenButtons / aspect, ...edges }
+        : { vpW: betweenBars, vpH: betweenBars / aspect, ...bars };
 }
 
 /** The map in the middle of its room. */
@@ -126,11 +146,42 @@ export function settleOut(geom: StageGeometry, zooms: { from: number; to: number
     };
 }
 
+/* the buttons and the place name; not those of the rows that come and go under them */
+const HEAD_CONTROLS =
+    '.map-floors-and-place button, .map-floors-and-place select, .panel-tools button, .map-place-caption';
+const FOOT_CONTROLS = '.panel-tools button';
+/* measuring copies nobody sees, and the tools a zoomed or turned map brings: a map that changed size
+ * as one of those came would jump under the finger */
+const NOT_COUNTED = '.floor-measure, .is-ghost, .map-tool-passing';
+
+/** An element's left and right edges on the stage (as laid out: a stage being animated is whole). */
+function sidesOn(stage: HTMLElement, el: HTMLElement): [number, number] {
+    let left = 0;
+    let at: Element | null = el;
+    while (at instanceof HTMLElement && at !== stage) {
+        left += at.offsetLeft;
+        at = at.offsetParent;
+    }
+    return [left, left + el.offsetWidth];
+}
+
+/** How wide the strip down the stage's middle is that no button stands in. */
+function clearWidth(stage: HTMLElement, stW: number, controls: readonly HTMLElement[]): number {
+    const middle = stW / 2;
+    const gaps = controls
+        .filter(el => el.offsetWidth > 0 && !el.closest(NOT_COUNTED))
+        .map(el => {
+            const [left, right] = sidesOn(stage, el);
+            return Math.max(0, left - middle, middle - right);
+        });
+    return 2 * Math.min(middle, ...gaps);
+}
+
 /** What the bars over the map take of the stage, measured (nothing where none is laid out). */
 export function measureBars(
     stage: HTMLElement,
-    stH: number,
-): Pick<StageGeometry, 'headH' | 'barH' | 'toolsH' | 'footH'> {
+    { stW, stH }: Pick<StageGeometry, 'stW' | 'stH'>,
+): Pick<StageGeometry, 'headH' | 'barH' | 'toolsH' | 'footH' | 'clearW'> {
     const top = stage.querySelector<HTMLElement>('.map-bar-top');
     const fixed = top?.querySelectorAll<HTMLElement>(
         '.map-floors-and-place, .panel-tools, .map-place-row',
@@ -144,5 +195,34 @@ export function measureBars(
         barH: top ? top.offsetTop + top.offsetHeight : 0,
         toolsH: footH > 0 && tools ? footH - tools.offsetTop : footH,
         footH,
+        clearW: clearWidth(stage, stW, [
+            ...(top?.querySelectorAll<HTMLElement>(HEAD_CONTROLS) ?? []),
+            ...(foot?.querySelectorAll<HTMLElement>(FOOT_CONTROLS) ?? []),
+        ]),
+    };
+}
+
+const BARS = '.map-bar-top, .map-bar-bottom';
+
+/** Runs `changed` whenever a bar or a button in it changes size, comes or goes; answers with the stop.
+ * A longer place name in a bar of the same size is a change of what stands there too. */
+export function watchBars(stage: HTMLElement, changed: () => void): () => void {
+    if (typeof ResizeObserver === 'undefined') return () => undefined;
+    const sizes = new ResizeObserver(changed);
+    const watchAll = () => {
+        sizes.disconnect();
+        sizes.observe(stage);
+        const parts = `${BARS}, .map-bar-bottom > *, .panel-tools, .map-place-caption`;
+        for (const part of stage.querySelectorAll(parts)) sizes.observe(part);
+    };
+    watchAll();
+    /* a part new here is watched too; its first report re-measures */
+    const parts = new MutationObserver(watchAll);
+    for (const bar of stage.querySelectorAll(BARS))
+        /* deep in the bottom bar only a route's distance changes, several times a second */
+        parts.observe(bar, { childList: true, subtree: bar.matches('.map-bar-top') });
+    return () => {
+        sizes.disconnect();
+        parts.disconnect();
     };
 }

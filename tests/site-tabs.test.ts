@@ -34,6 +34,7 @@ function Toolbar() {
         follow,
         onToggleFollow: () => setFollow(f => !f),
         zoomPct: 100,
+        offMiddle: false,
         onResetView: () => undefined,
     });
 }

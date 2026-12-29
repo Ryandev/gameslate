@@ -1,6 +1,6 @@
 /*
  * The Map opens whole, clear of the buttons, and moves under a drag at that zoom (docs/specs/map.md,
- * MAP-583, MAP-584), in Chromium and WebKit at iPad landscape and on a phone, for each demo game
+ * MAP-583, MAP-584), in Chromium and WebKit on an iPad and on a phone both ways up, for each demo game
  * with a map. What counts as the map is its drawing's box; what counts as a bar is each button and
  * the place name, but for the part of a bar deeper than a quarter of the Map (MAX_BAR_SHARE in
  * packages/web/src/hooks/mapRoom.ts), which the map may lie under until it is dragged clear.
@@ -12,6 +12,7 @@ import { openPanel } from './ui-check-nav.mjs';
 const SIZES = [
     ['iPad', { width: 1180, height: 820 }],
     ['phone', { width: 390, height: 844 }],
+    ['phone on its side', { width: 844, height: 390 }],
 ];
 const MAX_BAR_SHARE = 0.25;
 /* a box is rounded to a tenth of a pixel by the app */

@@ -13,7 +13,10 @@ function camera(
         offsetTop,
         offsetHeight,
         querySelector: () => null,
-        querySelectorAll: () => [{ offsetTop: 0, offsetHeight }],
+        /* a button the whole width: the map opens between the bars */
+        querySelectorAll: () => [
+            { offsetTop: 0, offsetHeight, offsetWidth: offsetHeight && 424, closest: () => null },
+        ],
     });
     const stage = {
         clientWidth: 424,

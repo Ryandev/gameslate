@@ -13,6 +13,7 @@ import { onMouseDown, onMouseMove, onMouseUp } from './mapMouseGestures.js';
 import {
     MAX_ZOOM,
     MIN_ZOOM,
+    isWholeMap,
     onDoubleClick,
     onWheel,
     onZoomKey,
@@ -215,12 +216,15 @@ function pinchZoom(ctx: GestureCtx, { midX, midY, scaleFactor }: PinchSample): v
     const fy = midY - rect.top;
     const mapX = (fx - c.panX) / c.zoom;
     const mapY = (fy - c.panY) / c.zoom;
-    const panDx = env.gesturesEnabledRef.current && env.hasMeshRef.current ? 0 : midX - g.lastMidX;
-    const panDy = env.gesturesEnabledRef.current && env.hasMeshRef.current ? 0 : midY - g.lastMidY;
+    /* pinched out to the whole map, the fingers no longer carry it: it stays in the middle */
+    const held = isWholeMap(nextZoom) || (env.gesturesEnabledRef.current && env.hasMeshRef.current);
+    const panDx = held ? 0 : midX - g.lastMidX;
+    const panDy = held ? 0 : midY - g.lastMidY;
     const rawPanX = fx - mapX * nextZoom + panDx;
     const rawPanY = fy - mapY * nextZoom + panDy;
     const clamped = env.clampPan(nextZoom, rawPanX, rawPanY);
     c.zoom = nextZoom;
+    if (isWholeMap(nextZoom)) c.follow = false;
     c.panX = clamped.panX;
     c.panY = clamped.panY;
     env.applyCameraDom();
@@ -343,6 +347,18 @@ function onTouchEnd(ctx: GestureCtx, e: TouchEvent): void {
     }
 }
 
+/** The system took the touch (a call, an edge swipe): nothing of it is left for the next one. */
+function onTouchCancel(ctx: GestureCtx): void {
+    const { g } = ctx;
+    clearLongPress(ctx);
+    g.dragActive = false;
+    g.touchOnMarker = false;
+    g.touchOnOverlay = false;
+    g.movedDuringTouch = false;
+    g.pinchDist = 0;
+    ctx.env().syncHudState();
+}
+
 export function useMapGestures(env: GestureEnv): void {
     const envRef = useLatest(env);
     useEffect(() => {
@@ -378,7 +394,7 @@ export function useMapGestures(env: GestureEnv): void {
             touchstart: (e: TouchEvent) => onTouchStart(ctx, e),
             touchmove: (e: TouchEvent) => onTouchMove(ctx, e),
             touchend: (e: TouchEvent) => onTouchEnd(ctx, e),
-            touchcancel: () => clearLongPress(ctx),
+            touchcancel: () => onTouchCancel(ctx),
             mousedown: (e: MouseEvent) => onMouseDown(ctx, e),
             mousemove: (e: MouseEvent) => onMouseMove(ctx, e),
             mouseup: () => onMouseUp(ctx),

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
-import { MAX_ZOOM, MIN_ZOOM } from './mapZoomGestures.js';
+import { MAX_ZOOM, MIN_ZOOM, isWholeMap } from './mapZoomGestures.js';
 import type { Camera } from './useMapGestures.js';
 import { GroundStandIn, groundDrawn } from './groundStandIn.js';
 import {
@@ -9,6 +9,7 @@ import {
     measureBars,
     middleAt,
     settleOut,
+    watchBars,
     type Pan,
     type StageGeometry,
 } from './mapRoom.js';
@@ -22,7 +23,12 @@ import {
 export interface HudState {
     zoomPct: number;
     follow: boolean;
+    /** moved from the middle of its room: Reset view is offered at the opening zoom too */
+    offMiddle: boolean;
 }
+
+/* a map dragged back to the middle by hand lands within a few px of it */
+const OFF_MIDDLE_PX = 4;
 
 /* Follow zooms in to at least this, so the player isn't a dot on the whole map. */
 const FOLLOW_ZOOM = 2.15;
@@ -30,7 +36,7 @@ const FOLLOW_MIN_ZOOM = 1.8;
 const RESIZE_SETTLE_MS = 120;
 
 /* until the stage is measured */
-const UNMEASURED = { stW: 360, stH: 342, headH: 0, barH: 0, toolsH: 0, footH: 0 };
+const UNMEASURED = { stW: 360, stH: 342, headH: 0, barH: 0, toolsH: 0, footH: 0, clearW: 360 };
 
 /**
  * One per map panel, created once: its methods keep their identity for the panel's lifetime, so
@@ -72,10 +78,12 @@ export class MapCamera {
     syncHudState = (): void => {
         const c = this.camRef.current;
         const zoomPct = Math.round(c.zoom * 100);
+        const middle = middleAt(this.geomRef.current, c.zoom);
+        const offMiddle = Math.hypot(c.panX - middle.panX, c.panY - middle.panY) > OFF_MIDDLE_PX;
         this.setHud(prev =>
-            prev.zoomPct === zoomPct && prev.follow === c.follow
+            prev.zoomPct === zoomPct && prev.follow === c.follow && prev.offMiddle === offMiddle
                 ? prev
-                : { zoomPct, follow: c.follow },
+                : { zoomPct, follow: c.follow, offMiddle },
         );
     };
 
@@ -120,7 +128,7 @@ export class MapCamera {
         const stW = stage.clientWidth || 360;
         const stH = stage.clientHeight || Math.round((stW * vbH) / vbW);
         const before = this.geomRef.current;
-        const room = { stW, stH, ...measureBars(stage, stH) };
+        const room = { stW, stH, ...measureBars(stage, { stW, stH }) };
         const now = { ...room, ...fitMap(room, vbW / vbH) };
         this.geomRef.current = now;
         /* what was in the middle stays there when the stage or a bar changes size */
@@ -150,7 +158,7 @@ export class MapCamera {
             const mapX = (focalX - c.panX) / c.zoom;
             const mapY = (focalY - c.panY) / c.zoom;
             this.setPan(nextZoom, focalX - mapX * nextZoom, focalY - mapY * nextZoom);
-            if (nextZoom <= 1.001) c.follow = false;
+            if (isWholeMap(nextZoom)) c.follow = false;
         }
         this.applyCameraDom();
         this.syncHudState();
@@ -175,14 +183,18 @@ export class MapCamera {
         this.centerAt(u, v, Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom)));
     };
 
+    /* the whole map has every point on the screen: it is shown in the middle, not pushed aside */
     private centerAt(u: number, v: number, zoom: number): void {
         this.recomputeStageGeometry();
         const { stW, stH, vpW, vpH } = this.geomRef.current;
-        const c = this.camRef.current;
-        c.follow = false;
-        const pxX = (u / this.vbW) * vpW;
-        const pxY = (v / this.vbH) * vpH;
-        this.setPan(zoom, stW * 0.5 - pxX * zoom, stH * 0.5 - pxY * zoom);
+        this.camRef.current.follow = false;
+        if (isWholeMap(zoom)) {
+            this.showWhole();
+        } else {
+            const pxX = (u / this.vbW) * vpW;
+            const pxY = (v / this.vbH) * vpH;
+            this.setPan(zoom, stW * 0.5 - pxX * zoom, stH * 0.5 - pxY * zoom);
+        }
         this.applyCameraDom();
         this.syncHudState();
     }
@@ -234,7 +246,11 @@ export function useMapCamera(opts: {
     onResetAngles: () => void;
 }): { camera: MapCamera; hudState: HudState } {
     const { stageElRef, viewportElRef, vbW, vbH } = opts;
-    const [hudState, setHudState] = useState<HudState>({ zoomPct: 100, follow: false });
+    const [hudState, setHudState] = useState<HudState>({
+        zoomPct: 100,
+        follow: false,
+        offMiddle: false,
+    });
     const [camera] = useState(() => new MapCamera(stageElRef, viewportElRef, setHudState));
     camera.vbW = vbW;
     camera.vbH = vbH;
@@ -256,17 +272,11 @@ export function useMapCamera(opts: {
         };
         window.addEventListener('resize', onWinResize);
         window.addEventListener('orientationchange', onWinResize);
-        const ro =
-            stage && typeof ResizeObserver !== 'undefined'
-                ? new ResizeObserver(() => camera.recomputeStageGeometry())
-                : null;
-        if (ro && stage) ro.observe(stage);
-        const bars = stage?.querySelectorAll('.map-bar-top, .map-bar-bottom, .map-bar-bottom > *');
-        for (const bar of bars ?? []) ro?.observe(bar);
+        const unwatch = stage ? watchBars(stage, camera.recomputeStageGeometry) : null;
         return () => {
             window.removeEventListener('resize', onWinResize);
             window.removeEventListener('orientationchange', onWinResize);
-            ro?.disconnect();
+            unwatch?.();
         };
     }, [camera, stageElRef, vbW, vbH]);
 

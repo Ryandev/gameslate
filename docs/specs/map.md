@@ -1119,16 +1119,21 @@ one opened) are its state, not a spoiler: a mark is drawn when its flag is on, a
   zoom the map is as large as fits between the top bar's buttons and place name and the bottom
   buttons, 12 px from each and from the screen's sides, in the middle of that room. Each bar takes
   at most a quarter of the Map's height from it, so on a small screen the map keeps its size and
-  what is under a taller bar is dragged clear. Rows that come and go in a bar (a route's banner, the level bar,
-  "not explored") never change the map's size. A drag, by mouse or finger, moves the map at every
+  what is under a taller bar is dragged clear. Where the buttons stand in the corners of a short
+  screen (a phone on its side), the map takes the height between them instead when that makes it
+  larger: up to 12 px from the top and foot, in the middle, and at least 12 px sideways of every
+  button and the place name. Never smaller than between the bars. Rows that come and go in a bar (a route's banner, the level bar,
+  "not explored"), Reset view and North never change the map's size. A drag, by mouse or finger, moves the map at every
   zoom, until an edge is 15% of the Map's width or height past that room (or clear of a taller bar,
   MAP-542); the pointer is the open hand. Zooming about a spot keeps the spot in place, and zooming
-  all the way out brings the map back to the middle evenly, without a jump; so do Reset view and a
-  new place. A bar that changes height, or the screen turned, keeps what was in the middle there.
+  all the way out, by any gesture, ends Follow and brings the map back to the middle evenly, without
+  a jump; so do Reset view, offered whenever the map is off its middle, and a new place. At the
+  opening zoom a change of floor leaves the map whole where it is. A bar that changes height, or the screen turned, keeps what was in the middle there.
   _(The maintainer, 2026-12-29: "the map when loaded you cannot move it around, it doesnt hint at
   it being at size ... my suggestion is have some deadzone around the edges. Even on E1M1 the outer
   edges are being clipped by our controls here"; approved from a picture the same day. It replaces
-  the parked "fills the screen on load" of 2026-12-08.)_
+  the parked "fills the screen on load" of 2026-12-08. The height between the corners was added in
+  review: on a phone on its side Doom had opened 36% smaller.)_
 - **MAP-584** One finger that starts on a marker and moves more than 8 px drags the map as on the
   bare map, and the marker is not pressed; one that moves less is the marker's own tap or long
   press (MAP-518). On the bare map such a finger is a tap or a long press, and the map stays.
@@ -1551,7 +1556,8 @@ Nothing is read from a game or a plugin.
 - **MAP-334** Changing between two overlapping floors married up keeps the place at the centre of
   the stage and the size of a stretch of the world: the camera moves to the new drawing's spot for it
   and zooms by the ratio of the drawings' scales, and the old drawing is laid on the new one's frame
-  for the fade. While following the player the follow decides the view, and nothing moves.
+  for the fade. While following the player the follow decides the view, and nothing moves; nor does
+  the whole map at the opening zoom (MAP-583).
 - **MAP-335** The old floor fades out over the new one for 200 ms, drawn in Render, Outline and
   Hybrid; #596's tags and every pin are not in either layer, so they show at full strength
   throughout. A floor tapped again mid-fade holds the one just left, and none is held once the fade
@@ -1561,7 +1567,8 @@ Nothing is read from a game or a plugin.
   So does a change to a floor of another place (the Map of another place, a viewed area): the old
   place is never faded over the new one, and the floors of two places are not compared at all.
 - **MAP-337** Once the fade is over, a kept place that is well outside what the new floor draws (its
-  landmarks' extent, padded by a tenth of the drawing) moves to the middle of that extent; before the
+  landmarks' extent, padded by a tenth of the drawing) moves to the middle of that extent, but not at
+  the opening zoom, where all of it is on the screen (MAP-583); before the
   fade is over the view doesn't move to it.
 - **MAP-338** With the device set to reduce motion there is no fade and no old drawing held, but the
   place and zoom are kept as in MAP-333 and MAP-334 (the off-floor check of MAP-337 runs at once).

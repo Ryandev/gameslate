@@ -12,7 +12,7 @@ import { render } from './testing/render.js';
 function view(zoomPct: number) {
     const centerOnMapPoint = vi.fn();
     const v = {
-        hudState: { zoomPct, follow: false },
+        hudState: { zoomPct, follow: false, offMiddle: false },
         camera: {
             geomRef: { current: { stW: 400, stH: 800, vpW: 400, vpH: 800 } },
             centerOnMapPoint,

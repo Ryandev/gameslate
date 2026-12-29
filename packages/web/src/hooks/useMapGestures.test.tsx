@@ -11,14 +11,32 @@ import {
 /* jsdom has TouchEvent but no Touch: a plain event carrying the touch lists the handlers read */
 function fireTouch(
     el: HTMLElement,
-    type: 'touchstart' | 'touchmove' | 'touchend',
+    type: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel',
     at: { x: number; y: number },
 ): Event {
     const t = { identifier: 1, target: el, clientX: at.x, clientY: at.y };
     const e = new Event(type, { bubbles: true, cancelable: true });
-    Object.defineProperty(e, 'touches', { value: type === 'touchend' ? [] : [t] });
+    Object.defineProperty(e, 'touches', {
+        value: type === 'touchend' || type === 'touchcancel' ? [] : [t],
+    });
     Object.defineProperty(e, 'changedTouches', { value: [t] });
     el.dispatchEvent(e);
+    return e;
+}
+
+/** Two fingers `spread` px apart, the second on `other`, whose event it is. */
+function firePinch(
+    first: HTMLElement,
+    other: HTMLElement,
+    type: 'touchstart' | 'touchmove',
+    spread: number,
+): Event {
+    const at = (target: HTMLElement, clientX: number) => ({ target, clientX, clientY: 100 });
+    const e = new Event(type, { bubbles: true, cancelable: true });
+    const touches = [at(first, 100), at(other, 100 + spread)];
+    Object.defineProperty(e, 'touches', { value: touches });
+    Object.defineProperty(e, 'changedTouches', { value: [touches[1]] });
+    other.dispatchEvent(e);
     return e;
 }
 
@@ -307,6 +325,42 @@ describe('useMapGestures one-finger drag', () => {
         fireTouch(tool, 'touchstart', from);
         fireTouch(tool, 'touchmove', by(50, 20));
         expect(cam.panX).toBe(0);
+        hook.unmount();
+    });
+
+    it.each(['bare', 'pin'] as const)(
+        'MAP-583: a touch the system takes back (from the %s) leaves nothing for the next one',
+        where => {
+            const { hook, cam, pressed, ...at } = open();
+            fireTouch(at[where], 'touchstart', from);
+            fireTouch(at[where], 'touchmove', by(30, 0));
+            fireTouch(at[where], 'touchcancel', by(30, 0));
+            /* a move with no start of its own, and a lift: neither drags, nor eats the next click */
+            fireTouch(at.bare, 'touchmove', by(90, 0));
+            fireTouch(at.bare, 'touchend', by(90, 0));
+            expect(cam.panX).toBe(30);
+            at.pin.click();
+            expect(pressed).toHaveBeenCalledOnce();
+            hook.unmount();
+        },
+    );
+
+    it('MAP-583: a pinch the system takes back does not zoom from its old spread', () => {
+        const { hook, bare, cam } = open(2);
+        firePinch(bare, bare, 'touchstart', 100);
+        fireTouch(bare, 'touchcancel', from);
+        firePinch(bare, bare, 'touchmove', 200);
+        expect(cam.zoom).toBe(2);
+        hook.unmount();
+    });
+
+    it('MAP-584: a second finger that lands on a pin pinches, and does not press the pin', () => {
+        const { hook, bare, pin, cam } = open(2);
+        fireTouch(bare, 'touchstart', from);
+        const second = firePinch(bare, pin, 'touchstart', 100);
+        firePinch(bare, pin, 'touchmove', 150);
+        expect(second.defaultPrevented).toBe(true);
+        expect(cam.zoom).toBe(3);
         hook.unmount();
     });
 });

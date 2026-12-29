@@ -572,6 +572,7 @@ select {
 
 .panel-config-pop {
     position: absolute;
+    cursor: auto;
     top: calc(56px + env(safe-area-inset-top, 0px));
     right: max(14px, env(safe-area-inset-right, 14px));
     width: 236px;
@@ -2774,6 +2775,7 @@ select {
 /* Interactive Spot & Nudge Popover on Map — Strictly Bounded, Sticky Header/Footer, Scrollable Body */
 .spot-popover {
     position: absolute;
+    cursor: auto;
     top: calc(58px + env(safe-area-inset-top, 14px));
     left: max(14px, env(safe-area-inset-left, 14px));
     width: min(350px, calc(100vw - 28px));
