@@ -8,7 +8,7 @@ import type {
 } from '@gameslate/sdk';
 import { WINDOWS_PROGRAMS, type WindowsProgram } from '../attach/windows-programs.js';
 import { declaredFiles, fileLines, pluginPermissions } from '@gameslate/sdk';
-import { PERMISSION_CONTEXT, updateNotices } from '../config/build-pins.js';
+import { PERMISSION_CONTEXT } from '../config/build-pins.js';
 import { folderResolver, type PcGameFolders } from '../game-folders/game-folders.js';
 import { agreedLines } from '../game-folders/agreed-folders.js';
 import { lookEveryTime, type FolderChecksAt } from '../game-folders/folder-checks.js';
@@ -129,7 +129,7 @@ export function pluginViewOf(
         name: manifest.name,
         version: manifest.version,
         untested: untestedToSay(manifest.testedWith, ctx.coreVersion),
-        updateNotices: updateNotices(manifest),
+        updateNotices: [],
         installed: withoutAddress(ctx.install?.installer.info(manifest.id, dir) ?? null, paired),
         notices: hasNotices(manifest.id, dir, ctx.log),
         author: manifest.author ?? null,

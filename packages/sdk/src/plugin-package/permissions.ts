@@ -23,10 +23,8 @@ export const PluginPermissionSchema = z.object({
 });
 export type PluginPermission = z.infer<typeof PluginPermissionSchema>;
 
-/** What the core knows about build ids that the manifest doesn't say: whether a contract-4
- * build's id has a console's form, so it is read by its header only (SETTINGS-50). */
+/** What the core knows that the manifest doesn't say. */
 export interface PermissionContext {
-    readByHeader: (buildId: string) => boolean;
     /** whether this PC is Windows, where a game is found running and an emulator's is never
      * launched through GameSlate (SETTINGS-173); absent, it is not */
     windows?: () => boolean;
@@ -34,7 +32,7 @@ export interface PermissionContext {
 
 export function pluginPermissions(
     manifest: PluginManifest,
-    context: PermissionContext = { readByHeader: () => false },
+    context: PermissionContext = {},
 ): PluginPermission[] {
     const memory = manifest.games.flatMap(g => memoryPermissions(g, context));
     /* the files asset code reads are the player's own record (FILES-07, plugin-file-grants.ts),
@@ -54,8 +52,8 @@ export function pluginPermissions(
 const BUILD_ID_SHOWN = 8;
 
 /* One per build, keyed by its id, name and pin: matching another process, calling a build by
- * another name, pinning another image or changing a build's kind asks again (a contract-4 build,
- * whose kind is unsaid, keys as before). The label says what kind of build it is (SETTINGS-48).
+ * another name, pinning another image or changing a build's kind asks again. The label says what
+ * kind of build it is (SETTINGS-48).
  * Every game read lists its builds (SETTINGS-47): one that lists none is read by none of its
  * plugin's code, so it asks for nothing. */
 function memoryPermissions(
@@ -66,7 +64,7 @@ function memoryPermissions(
         const pin = buildPin(b);
         return {
             key: `memory:${game.id}:${b.id}#${b.name}${pinKey(pin)}`,
-            label: `${memoryLabel(game.title, b, pin, context)}, ${when(b, pin, context)}`,
+            label: `${memoryLabel(game.title, b, pin)}, ${when(b, pin, context)}`,
         };
     });
 }
@@ -77,8 +75,7 @@ function memoryPermissions(
 function when(b: GameBuild, pin: BuildPin, context: PermissionContext): string {
     const launched = 'when you launch it through GameSlate';
     if (context.windows?.() !== true) return launched;
-    if (pin.kind === 'image' || (pin.kind === 'unsaid' && context.readByHeader(b.id)))
-        return 'when it runs in an emulator';
+    if (pin.kind === 'image') return 'when it runs in an emulator';
     return /\.exe$/i.test(b.name) ? 'when you start it, and GameSlate asks' : launched;
 }
 
@@ -89,17 +86,10 @@ function pinKey(pin: BuildPin): string {
         case 'image':
             /* sorted: the same images in another order are not more to read */
             return `@image:${[...pin.sha1s].sort().join(',')}`;
-        case 'unsaid':
-            return '';
     }
 }
 
-function memoryLabel(
-    title: string,
-    b: GameBuild,
-    pin: BuildPin,
-    context: PermissionContext,
-): string {
+function memoryLabel(title: string, b: GameBuild, pin: BuildPin): string {
     switch (pin.kind) {
         case 'program': {
             const code = (pin.gameCodeSha1 ?? []).map(shortBuildId).join(', ');
@@ -107,10 +97,6 @@ function memoryLabel(
         }
         case 'image':
             return `Read ${title} running in an emulator (${b.name}, ${b.id}, sha1 ${imageSha1sShown(pin.sha1s)})`;
-        case 'unsaid':
-            return context.readByHeader(b.id)
-                ? `Read ${title} running in an emulator by its header only (any image with header ${b.id}, ${b.name})`
-                : `Read the memory of ${b.name} (${title}, build ${shortBuildId(b.id)})`;
     }
 }
 

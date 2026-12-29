@@ -358,11 +358,12 @@
   hashed again when the game is relaunched. A build may list several sha1s, any of which is the
   image (SETTINGS-827, 828).
   _(the maintainer, 2026-12-13)_
-- **SETTINGS-50** A plugin built for the previous contract (4) still loads, its programs checked
-  as before; a game it reads inside an emulator, whose builds carry no sha1, is read by its header
-  only, and the plugin's card in Settings → Plugins says so: "Reads <game> by its header only:
-  update the plugin to pin the exact image", naming the contract that will refuse it. _(the
-  maintainer, 2026-12-13: the transition, until the next contract version)_
+- **SETTINGS-50** A plugin built for the previous contract (4) is refused, at install and every
+  time plugins load, with the reason "built for plugin contract 4, this core speaks 5", as any
+  contract but this core's is (SETTINGS-832 says why). It loaded from 2026-12-13, its emulated
+  games read by their header only, until a security review (#1067) found its permission key could be
+  imitated. _(the maintainer, 2026-12-13: the transition, until the next contract version; ended by
+  the lead, 2026-12-29)_
 - **SETTINGS-51** What a plugin hands GameSlate, and what it reads, is bounded: its live state,
   its views (the AI's facts, the status strip, timelines) and its game-memory reads stay within
   the limits `docs/plugin-architecture.md` lists, and the game's command line reaches it without
@@ -2763,3 +2764,10 @@ only hex, from the plugin's list or from the player's own file, is ever shown.)_
 - **SETTINGS-831** A sha1 the daemon keeps for an image, in its cache of hashes, is the file's own
   and is never keyed by what a plugin lists, so a second plugin's list, or a later update's, finds
   the same saved hash.
+- **SETTINGS-832** A plugin built for contract 4, whose builds say no kind, is refused when it is
+  installed and every time plugins load, with the reason "built for plugin contract 4, this core
+  speaks 5" (SETTINGS-50). Every build a manifest lists says its kind, so no permission's key is
+  made from a name alone: a contract-5 build named `SH` with sha1 A and a contract-4 build named
+  `SH@image:A` can't share a key, and the second is no update to the first. _(the lead,
+  2026-12-29, #1067: the second would read a game by its header alone, under an allowance for one
+  exact image)_

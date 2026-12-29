@@ -12,7 +12,6 @@ const testConsole: Platform = {
     id: 'test',
     label: 'Test Console',
     identify: () => null,
-    ownsBuildId: () => false,
     ramObject: {
         name: /^\/dev\/shm\/test_ram(?: \(deleted\))?$/,
         label: '/dev/shm/test_ram',

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type { GameState } from '@gameslate/sdk';
 import type { PinnedSource } from './config/build-pins.js';
-import { ImageHashes } from './pack/image-hashes.js';
+import { IMAGE_SHA1, KnownImageHashes } from './testing/known-image-hashes.js';
 import type * as Consoles from '@gameslate/sources/consoles';
 import type * as Sources from '@gameslate/sources';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,7 +20,7 @@ const plugin: PinnedSource = {
     supportedBuildIds: new Map([['CZLE.2', { region: 'us' }]]),
     executableHints: [],
     createSession: () => null,
-    pins: new Map([['CZLE.2', { kind: 'unsaid' }]]),
+    pins: new Map([['CZLE.2', { kind: 'image', sha1s: [IMAGE_SHA1] }]]),
 };
 
 let match: {
@@ -147,7 +147,7 @@ function setup(opts: {
             titleOf: id => (id === 'oot' ? 'Ocarina of Time' : 'unknown'),
             blocksProblem: () => opts.blocksProblem ?? null,
             log: line => lines.push(line),
-            hashes: new ImageHashes({ file: null, log: () => {} }),
+            hashes: new KnownImageHashes(),
         },
         readStat,
     );
