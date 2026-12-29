@@ -28,7 +28,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { format, getFileInfo, resolveConfig } from 'prettier';
-import { ALLOWED_FILE, excusedPlaces, placesIn, readAllowed, repoFiles } from './old-name.mjs';
+import {
+    ALLOWED_FILE,
+    excusedPlaces,
+    placesIn,
+    readAllowed,
+    repoFiles,
+    spansOf,
+} from './old-name.mjs';
 import { CORE_COPIES } from './plugin-core-copies.mjs';
 
 const CORE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -254,6 +261,13 @@ export function unkeptQuotes(text, kept = new Set()) {
     return placesIn(text).filter(p => !kept.has(p) && quotes.some(q => p >= q.start && p < q.end));
 }
 
+/* the text an entry of the list keeps: its quotes, or all of it */
+function keptSpans(text, entry) {
+    if (!entry) return [];
+    if (!entry.words) return [{ start: 0, end: text.length }];
+    return entry.words.flatMap(w => spansOf(text, w));
+}
+
 /* what is in the way of a move to `to`, as it is written on disk: the file, or a file where one of
  * its folders goes. Capitals don't tell two names apart, as they don't on a Mac's disk or Windows'.
  * Ignored files count: git couldn't bring one back. */
@@ -292,6 +306,29 @@ function clashesOf(root, moves) {
     });
 }
 
+/* where the old owner of the repos is the maintainer's own account, which keeps its name */
+const OWNER_STAYS = [
+    /"author": "Ryandev"/g,
+    /\+Ryandev@users\.noreply/g,
+    /const OWNER = 'Ryandev'|said\(review\(HEAD\)\.body, 'ryandev'\)/g,
+    /not\.toContain\('Ryandev'\)/g,
+    /gh repo list Ryandev /g,
+    /Ryandev\/Game_Slate\//g,
+];
+
+/** Where the repos' old owner is still named once `taken` is rewritten, but for the account's own
+ * places and those inside `spans`: half an address, which would no longer fit its other half. */
+export function ownersLeft(text, taken, spans = []) {
+    const own = OWNER_STAYS.flatMap(o => [...text.matchAll(o)]).map(m => ({
+        start: m.index,
+        end: m.index + m[0].length,
+    }));
+    const settled = [...taken, ...spans, ...own];
+    return [...text.matchAll(/ryandev/gi)]
+        .map(m => m.index)
+        .filter(p => !settled.some(s => p >= s.start && p < s.end));
+}
+
 /** What renaming `root` would do, with nothing written: the edits, the moves, and what stops it. */
 export function planRename(root, env = process.env) {
     const { stays } = readAllowed(root);
@@ -309,6 +346,9 @@ export function planRename(root, env = process.env) {
         plan.unknown.push(
             ...name.unknown.map(() => `${file}: the file's own name`),
             ...said.unknown.map(at => placeOf(file, text, at)),
+            ...ownersLeft(text, said.taken, keptSpans(text, entry)).map(
+                at => `the old owner: ${placeOf(file, text, at)}`,
+            ),
             ...unkeptQuotes(text, kept).map(at => `a dated quote: ${placeOf(file, text, at)}`),
         );
         count(name.taken);

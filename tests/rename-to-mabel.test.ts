@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ALLOWED_FILE } from '../tools/old-name.mjs';
-import { renameRepo, sortPlaces, unkeptQuotes } from '../tools/rename-to-mabel.mjs';
+import { ownersLeft, renameRepo, sortPlaces, unkeptQuotes } from '../tools/rename-to-mabel.mjs';
 
 /* The one-off rename script, on lines like the real ones and on made-up repos. It goes with the
  * script. The proof on the whole repo is a trial in a throwaway clone. */
@@ -91,6 +91,17 @@ describe('what each place becomes', () => {
         expect(renamed('@gameslate:sdk').unknown).toBe(1);
     });
 
+    it('sees the old owner in an address no rule took, and not where it is a person', () => {
+        const owners = (text: string) => ownersLeft(text, sortPlaces(text).taken).length;
+        expect(owners("location.replace('/Ryandev/', '/NewOrg/')")).toBe(1);
+        expect(owners('https://github.com/Ryandev/other-thing')).toBe(1);
+        expect(owners('https://ryandev.github.io/')).toBe(1);
+        expect(owners("const RELEASES_OF = 'Ryandev';")).toBe(1);
+        expect(owners('https://github.com/Ryandev/gameslate/releases/')).toBe(0);
+        expect(owners('"author": "Ryandev"')).toBe(0);
+        expect(owners('<923567+Ryandev@users.noreply.github.com>')).toBe(0);
+    });
+
     it('sees the name inside the maintainer’s dated words, and not in a label beside a date', () => {
         const said = '(the maintainer, 2026-12-12): "GameSlate stays http only"';
         const at = said.indexOf('GameSlate');
@@ -162,6 +173,13 @@ describe('a whole repo', () => {
         const dir = repo(files);
         await expect(rename(dir)).rejects.toThrow('b.md:2: the gameslate thing');
         expect(filesOf(dir)).toEqual(files);
+    });
+
+    it('stops on the old owner’s name where no address rule took it', async () => {
+        const dir = repo({
+            'a.ts': "const OLD = '/Ryandev/gameslate/';\nat.replace('/Ryandev/', '/b/');\n",
+        });
+        await expect(rename(dir)).rejects.toThrow("the old owner: a.ts:2: at.replace('/Ryandev/'");
     });
 
     it('writes nothing over a file that is already there', async () => {

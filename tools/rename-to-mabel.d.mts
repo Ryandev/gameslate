@@ -16,6 +16,11 @@ export function sortPlaces(
     kept?: ReadonlySet<number>,
 ): { taken: TakenPlace[]; unknown: number[] };
 export function unkeptQuotes(text: string, kept?: ReadonlySet<number>): number[];
+export function ownersLeft(
+    text: string,
+    taken: readonly { start: number; end: number }[],
+    spans?: readonly { start: number; end: number }[],
+): number[];
 export function planRename(root: string, env?: NodeJS.ProcessEnv): RenamePlan;
 export function renameRepo(
     root: string,
