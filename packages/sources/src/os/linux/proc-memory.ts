@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { mappedElfBuildId, parseElfFile, type ElfSymbol } from '../../elf.js';
+import { parseElfFile, type ElfSymbol } from '../../elf.js';
+import { loadedBuildId } from '../../loaded-build.js';
 import type { LoadedModule, MemoryMapping, MemoryReader } from '../../memory.js';
 import { parsePeFile } from '../../pe.js';
 import type { MemoryRegion, SharedMapping } from '../../platforms/common/console-memory.js';
@@ -244,7 +245,7 @@ export class LinuxProcMemoryReader implements MemoryReader {
         const base = first.start;
         return {
             base,
-            build: mappedElfBuildId((at, length) => this.read(base + BigInt(at), length)),
+            build: loadedBuildId((at, length) => this.read(base + BigInt(at), length)),
         };
     }
 
