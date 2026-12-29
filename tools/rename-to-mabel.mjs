@@ -34,11 +34,11 @@ const REPOS = String.raw`n64|ps1|ps2|ps3|psx|idtech1|xbox360|gamecube|dreamcast|
 
 /* what follows `gameslate-` where it is the app's own: a file, a folder, a message, a key */
 const OWN_NAMES =
-    'asset-builder|asset-job|attract|cert|codes|demo|dev|device|dir|drive|engine|find|full-checks|' +
-    'harness|headless|install|keys|linux-test-evil|m64|manual|monorepo|movie|netcmd|' +
-    'no-such-command|node|notes|opener|own-licence|place|plugin|policy|remote-demo|reset|run|' +
-    'runner|runs|sdk|series|sha1|source|status|strict-reload|svg|tags|third-party-licences|token|' +
-    'tray|version|wintester|zip';
+    'app|asset-builder|asset-job|attract|backup|cert|codes|demo|dev|device|dir|drive|engine|' +
+    'find|full-checks|harness|headless|install|keys|linux-test-evil|m64|manual|monorepo|' +
+    'movie|netcmd|no-such-command|node|notes|opener|own-licence|place|plugin|policy|' +
+    'remote-demo|reset|run|runner|runs|sdk|series|sha1|source|status|strict-reload|svg|tags|' +
+    'third-party-licences|token|tray|version|wintester|zip';
 
 /* the command's own words, and those our text says beside it */
 const COMMANDS =

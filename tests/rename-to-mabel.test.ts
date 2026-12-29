@@ -65,6 +65,8 @@ describe('what each place becomes', () => {
         ["'gameslate-linux'", "'mabel-linux'", 'signature label'],
         ['`gameslate-<pc>.local`', '`mabel-<pc>.local`', 'host name'],
         ["createDebug('gameslate:map')", "createDebug('mabel:map')", 'key'],
+        ['chimera.gameslate-app.yaml', 'chimera.mabel-app.yaml', 'command'],
+        ['shortcuts.vdf.gameslate-backup', 'shortcuts.vdf.mabel-backup', 'command'],
         ['__Host-gameslate-device', '__Host-mabel-device', 'command'],
     ])('%s', (old, now, kind) => {
         expect(renamed(old)).toEqual({ out: now, kinds: [kind], unknown: 0 });
