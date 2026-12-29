@@ -111,6 +111,9 @@ export class ConsentDesk {
      * is sent nothing, so an app that doesn't know these messages is never sent one */
     private readonly screens = new Map<ConsentScreen, boolean>();
     private nextId = 1;
+    /* games whose Not now was said to a reader that a launch wrapper then took over from, with the
+     * build it was said for: the wrapper's session for that same build starts from it (SETTINGS-825) */
+    private readonly handedNotNow = new Map<string, string>();
     /* the files as read for the frame being decided: one read of each, however many games ask (a
      * hand edit still applies at the next frame, since each entry point starts a new one) */
     private frame: { consents: ConsentsNow; blocks: BlocksNow } | null = null;
@@ -135,12 +138,15 @@ export class ConsentDesk {
         }
         /* another run of the game: the first run's folder goes with it (GAMEDIR-43) */
         if (old?.attach.run !== undefined) this.deps.programGone?.(attach.gameId);
+        /* taken only by a wrapper's session for the same build, and by nothing later */
+        const handed = this.handedNotNow.get(attach.gameId);
+        this.handedNotNow.delete(attach.gameId);
         const session: Session = {
             attach,
             exe: null,
             facts: null,
             promptId: null,
-            notNowFirst: false,
+            notNowFirst: attach.started === 'through-gameslate' && handed === attach.buildId,
             answeredNoBuild: false,
             journaled: false,
             last: null,
@@ -254,7 +260,12 @@ export class ConsentDesk {
     /** A launch wrapper takes the game over from the daemon's own reader (NETCMD-15): that
      * reader's question goes, and no screen is told a game stopped. */
     handedOver(run: RunIdentity): void {
-        if (this.dropRun(run)) this.broadcast();
+        const session = this.dropRun(run);
+        if (!session) return;
+        /* the player's Not now was for the game, not for the reader that asked: the wrapper's
+         * session starts from it (SETTINGS-825), until the game stops */
+        if (session.notNowFirst) this.handedNotNow.set(run.gameId, run.buildId);
+        this.broadcast();
     }
 
     /* forgets exactly this run's question, with the "you chose Never" line it put up */
@@ -304,6 +315,12 @@ export class ConsentDesk {
         return !!this.find(gameId) && this.pauses.list().some(p => p.gameId === gameId);
     }
 
+    /** The last launch wrapper left: one that never opened the game takes no Not now with it
+     * (SETTINGS-825); a game it did open has its own session, which is not touched. */
+    wrappersGone(): void {
+        this.handedNotNow.clear();
+    }
+
     /** The game stopped: what it was asked is forgotten, and "Not now" with it (SETTINGS-108). */
     gameStopped(gameId: string): void {
         this.frame = null;
@@ -311,6 +328,7 @@ export class ConsentDesk {
         /* its "you chose Never" line goes with the game, while it is still the one shown */
         if (session?.last === 'refused') this.deps.say(null, this.neverNotice(gameId));
         this.deps.programGone?.(gameId);
+        this.handedNotNow.delete(gameId);
         if (this.sessions.delete(gameId)) this.broadcast();
     }
 
@@ -351,6 +369,7 @@ export class ConsentDesk {
         this.frame = null;
         this.deps.say(null, this.neverNotice(gameId));
         const session = this.sessions.get(gameId);
+        if (which === 'all') this.handedNotNow.delete(gameId);
         if (session && which === 'all') {
             session.notNowFirst = false;
             session.answeredNoBuild = false;

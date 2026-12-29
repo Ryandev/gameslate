@@ -40,19 +40,24 @@ async function started() {
     const sock = path.join(dir, 's');
     const messages: WrapperMessage[] = [];
     const gone: string[] = [];
+    const noWrappers = { count: 0 };
     /* a fake /proc: pid 4242 is a wrapper started at tick 777; others have exited */
     const readStat = (pid: number): ProcStat | null =>
         pid === 4242 ? { ppid: 1, startTime: '777' } : null;
     ipc = new LaunchWrapperIpc(
         sock,
-        { onMessage: m => messages.push(m), onGameGone: g => gone.push(g) },
+        {
+            onMessage: m => messages.push(m),
+            onGameGone: g => gone.push(g),
+            onNoWrappers: () => void noWrappers.count++,
+        },
         readStat,
     );
     await ipc.start();
     const conn = net.createConnection(sock);
     client = conn;
     await new Promise(r => conn.once('connect', r));
-    return { sock, conn, messages, gone };
+    return { sock, conn, messages, gone, noWrappers };
 }
 const settle = () => new Promise(r => setTimeout(r, 30));
 
@@ -120,6 +125,18 @@ describe('LaunchWrapperIpc', () => {
         await closed;
         expect(warn).toHaveBeenCalledWith(expect.stringContaining('longer than any state'));
         warn.mockRestore();
+    });
+
+    it('SETTINGS-825: the last wrapper leaving is said, one leaving with another still connected is not', async () => {
+        const { sock, conn, noWrappers } = await started();
+        const second = net.createConnection(sock);
+        await new Promise(r => second.once('connect', r));
+        conn.end();
+        await settle();
+        expect(noWrappers.count).toBe(0);
+        second.end();
+        await settle();
+        expect(noWrappers.count).toBe(1);
     });
 
     it('a wrapper that streamed a game and disconnects means the game is gone', async () => {

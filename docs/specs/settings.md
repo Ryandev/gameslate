@@ -2631,6 +2631,15 @@ what the pairing request carries; it is not built here and waits for a decision.
   plugin's page (`#settings/plugins/<id>`), where its Credits row holds them (SETTINGS-315).
   A plugin with nothing to credit is listed too. About says so when no plugin is installed
   rather than showing an empty heading.
+- **SETTINGS-825** A **Not now** the player gives stays given when a launch wrapper takes the game
+  over from the daemon's own reader (NETCMD-15): the wrapper's reading of the same game is not
+  asked about again, but only for the same build and only by that wrapper: it goes when the game stops,
+  when the game's answers are forgotten wholly (SETTINGS-272), when the last wrapper leaves without
+  having opened the game, and a new run of the game or another build asks again (SETTINGS-108). _(#1039)_
+- **SETTINGS-826** A game that is blocked but still has an earlier Allow is told by one banner, its
+  own (SETTINGS-117): the daemon's "Not read: <game> is blocked in Settings." for the same game is
+  not shown beside it, as the paused banner takes the place of the "Launch it through GameSlate"
+  line (SETTINGS-115). A blocked game with no Allow still shows the daemon's line. _(#1039)_
 
 ## Settings: delete a game's built maps (#894, from #546)
 

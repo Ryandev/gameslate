@@ -8,6 +8,8 @@
 
 import { channels, contrast } from './css-colour.mjs';
 
+/** @typedef {{ left: number, top: number, right: number, bottom: number }} Rect */
+
 export const RING_MIN_CONTRAST = 3;
 
 /* a colour's opacity, 0 to 1: `rgba(r, g, b, a)` or `color(srgb r g b / a)`; opaque when none is named */
@@ -87,6 +89,43 @@ export function ringProblems(controls) {
                     `ring contrast: ${c.name} is ${best.toFixed(2)}:1 against ${back} (want ${RING_MIN_CONTRAST}:1), ring ${c.ring.join(' + ')}`,
                 );
         }
+    }
+    return problems;
+}
+
+/** How far a ring reaches outside its control's box: an outline's offset and width, or a shadow's
+ * spread, whichever is more; a ring drawn inside reaches nothing. Lengths in px. */
+export function ringReach({ outlineOffset, outlineWidth, shadowSpread }) {
+    const outline = outlineOffset < 0 ? 0 : outlineOffset + outlineWidth;
+    return Math.max(outline, shadowSpread, 0);
+}
+
+const OVERLAP_PX = 1;
+
+/**
+ * The words a ring must stay clear of: for each focused control, the ring's box (its own box grown
+ * by its reach) and the text rects of the line it stands in; its own words (`own`: inside the control
+ * or its row) are never counted, as a ring inside its row lies over them by design.
+ * @param {readonly { name: string, box: Rect, reach: number, texts: readonly (Rect & { own?: boolean })[] }[]} controls
+ * @returns {string[]} what is wrong; a failure when nothing was measured
+ */
+export function ringOverlapProblems(controls) {
+    if (controls.length === 0) return ['ring overlap: no control was measured'];
+    const problems = [];
+    for (const c of controls) {
+        const ring = {
+            left: c.box.left - c.reach,
+            top: c.box.top - c.reach,
+            right: c.box.right + c.reach,
+            bottom: c.box.bottom + c.reach,
+        };
+        const hit = c.texts.find(
+            t =>
+                !t.own &&
+                Math.min(ring.right, t.right) - Math.max(ring.left, t.left) > OVERLAP_PX &&
+                Math.min(ring.bottom, t.bottom) - Math.max(ring.top, t.top) > OVERLAP_PX,
+        );
+        if (hit) problems.push(`ring overlap: ${c.name}'s ring covers words beside it`);
     }
     return problems;
 }

@@ -506,6 +506,14 @@ no list, or a list that fails a check, nothing changes and every install works a
   `map:` and names the missing file, so the author learns why the app would show no map. A pack with
   `panels: { map: false }`, one with a registry manifest, and one whose asset code serves its game,
   pass. _(#997 item 1)_
+- **PLUGINS-68** `gameslate-plugin validate` warns (a `warning:` line, exit 0) of a game whose
+  source names program files for one system only: every name ends `.exe` (Windows only), or none
+  does (Linux only). The warning names the game and the system it lacks, and says to name the
+  program the other version ships under too, so that version is told "this version isn't
+  supported yet" (SHELL-32) rather than nothing. A source with no program names (a game read in an
+  emulator), and one naming both systems' files, get no warning. _(#1050 item 2, the maintainer,
+  2026-12-29: Blasphemous named only its Linux file, so its Windows version under Proton was not
+  recognised)_
 
 - **PLUGINS-50** A plugin the release pins (its manifest equals the one in the release's own
   `known-plugins.json`, `releasePinned`, WINGAME-02) prints no "wasn't tested with core X" line when

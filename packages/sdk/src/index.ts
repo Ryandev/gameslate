@@ -39,6 +39,7 @@ export * from './yaz0.js';
 export * from './navigation.js';
 export * from './plugin-package/manifest.js';
 export * from './plugin-package/min-sdk.js';
+export * from './plugin-package/program-system.js';
 export * from './plugin-package/credits.js';
 export * from './host-names.js';
 export * from './game-folders.js';

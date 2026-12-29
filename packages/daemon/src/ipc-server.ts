@@ -26,6 +26,8 @@ export interface IpcHandlers {
     onMessage: (msg: WrapperMessage, opened: OpenedProgram | null) => void;
     /** A wrapper disconnected after streaming this game: the game has stopped. */
     onGameGone: (gameId: string) => void;
+    /** The last connected wrapper left. */
+    onNoWrappers?: () => void;
 }
 
 /**
@@ -200,6 +202,7 @@ export class LaunchWrapperIpc {
             this.connections.delete(conn);
             this.introduced.delete(conn);
             if (streamedGameId) this.handlers.onGameGone(streamedGameId);
+            if (this.connections.size === 0) this.handlers.onNoWrappers?.();
             if (unsupportedSaid !== null)
                 this.handlers.onMessage(
                     { type: 'bridge:unsupported-gone', detail: unsupportedSaid },

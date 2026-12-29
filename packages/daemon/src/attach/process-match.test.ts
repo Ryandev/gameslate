@@ -1001,25 +1001,33 @@ describe('a known game in a version no plugin checked', () => {
         executableHints: hints,
     });
 
-    it("SHELL-37: a native program names its plugin's game and the build id read", () => {
+    it("SHELL-37, SHELL-72: a native program names its plugin's game and the build id read", () => {
         const match = matchElfProgram(
             'soh.elf',
             () => 'abc123',
             [hinted(['soh.elf'])],
             notUnity([]),
         );
-        expect(match?.unsupportedVersion).toEqual({ gameId: 'g', buildId: 'abc123' });
+        expect(match?.unsupportedVersion).toEqual({
+            gameId: 'g',
+            buildId: 'abc123',
+            system: 'Linux',
+        });
         expect(match?.plugin).toBeUndefined();
     });
 
-    it('SHELL-37: a Windows game under Proton names its game and the PE build id', () => {
+    it('SHELL-37, SHELL-72: a Windows game under Proton names its game and the PE build id', () => {
         const exe = '/home/user/.steam/compatdata/1/pfx/drive_c/Game/soh.exe';
         const match = matchPeImages(
             [{ exePath: exe, pe: { buildId: 'PE-NEW' } }],
             [hinted(['soh.exe'])],
             notUnity([]),
         );
-        expect(match.unsupportedVersion).toEqual({ gameId: 'g', buildId: 'PE-NEW' });
+        expect(match.unsupportedVersion).toEqual({
+            gameId: 'g',
+            buildId: 'PE-NEW',
+            system: 'Windows',
+        });
     });
 
     it('SHELL-37: a PE with no build id says so with no id, never an invented one', () => {
@@ -1028,7 +1036,7 @@ describe('a known game in a version no plugin checked', () => {
             [hinted(['soh.exe'])],
             notUnity([]),
         );
-        expect(match.unsupportedVersion).toEqual({ gameId: 'g', buildId: null });
+        expect(match.unsupportedVersion).toEqual({ gameId: 'g', buildId: null, system: 'Windows' });
     });
 
     it("SHELL-37: a game in an emulator names its plugin's game and the image's build id", () => {

@@ -1,6 +1,7 @@
 import type { PackData } from '../pack/pack.js';
 import { MABEL_IMPORT_SDK, type PluginManifest } from '../plugin-package/manifest.js';
 import { compareVersions } from '../plugin-package/permissions.js';
+import { programSystems } from '../plugin-package/program-system.js';
 import type { GamePlugin } from '../plugin/contract.js';
 import { repeatedCountWarnings } from '../count-repeats.js';
 import { PROGRESS_COUNTS_REFUSED, progressCountProblems } from '../counter-opens.js';
@@ -64,6 +65,7 @@ export async function validatePlugin(
                 `  assets:  ${assets?.games.join(', ') || 'none'}`,
                 `  registry: ${registryGames.join(', ') || 'none'}`,
                 ...warnings.map(w => `  warning: ${w}`),
+                ...singleSystemProgramWarnings(live.sources).map(w => `  warning: ${w}`),
                 ...live.packs.flatMap(p =>
                     repeatedCountWarnings(p.catalogue).map(
                         w => `  warning: ${p.id}: ${w} (shown twice)`,
@@ -76,6 +78,25 @@ export async function validatePlugin(
     } finally {
         result.dispose();
     }
+}
+
+/**
+ * A PC game whose source names program files for one system only: a player's other version of
+ * it (Steam on a Deck runs a Windows build in Proton) is then not recognised, and gets no "this
+ * version isn't supported yet" (PLUGINS-68, SHELL-32). A warning, never a problem.
+ */
+export function singleSystemProgramWarnings(
+    sources: ReadonlyArray<Pick<GamePlugin, 'gameId' | 'executableHints'>>,
+): string[] {
+    return sources.flatMap(({ gameId, executableHints }) => {
+        const named = programSystems(executableHints);
+        const [only] = [...named];
+        if (named.size !== 1 || only === undefined) return [];
+        const lacks = only === 'Linux' ? 'Windows' : 'Linux';
+        return [
+            `${gameId} names only ${only} program files: name the ${lacks} program it ships under too, so the ${lacks} version is told "this version isn't supported yet"`,
+        ];
+    });
 }
 
 /* what the manifest says that the plugin's code doesn't bear out, each labelled */

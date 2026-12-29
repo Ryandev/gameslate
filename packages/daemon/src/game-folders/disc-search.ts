@@ -179,7 +179,7 @@ export class DiscSearch {
         }
         const look = this.discsOf(games, plugins, pc, lines);
         if (look.kind !== 'none' || blocked.length === 0) return look;
-        const other = this.discsOf(games, blocked, pc, lines);
+        const other = this.discsOf(games, blocked, pc, lines, true);
         const saysNothing = look.folders.length === 0 && look.notRead.length === 0;
         return other.kind !== 'none' || saysNothing ? other : look;
     }
@@ -190,12 +190,15 @@ export class DiscSearch {
         plugins: readonly PinnedSource[],
         pc: PcGameFolders,
         lines: Set<string>,
+        /* blocked games' discs: none would be read, so "keep one" is no advice (DISC-22) */
+        oneWillDo = false,
     ): DiscLook {
         const into: SearchInto = { found: new Map(), notRead: [], suggested: [], lines };
         this.searchGames(games, plugins, pc, into);
         const discs = [...into.found.values()];
         const [only] = discs;
         if (only && discs.length === 1) return { kind: 'found', disc: only };
+        if (only && oneWillDo) return { kind: 'found', disc: only };
         if (discs.length > 1)
             return { kind: 'several', files: discs.map(d => path.basename(d.file)) };
         return {

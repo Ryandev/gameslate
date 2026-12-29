@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { SpoilerLevel } from '@gameslate/sdk';
+import { useQuietAfter } from '../hooks/useQuietAfter.js';
 import {
     gameToAskAbout,
     levelFor,
@@ -76,6 +77,9 @@ export function SpoilerFirstOpen(props: {
     const backdrop = useRef<HTMLDivElement>(null);
     const dialog = useRef<HTMLElement>(null);
     const id = useId();
+    /* a second tap of the question before's "Not now" must not land on Continue (FIRSTRUN-101);
+     * the pop-up is keyed by game, so another game's question is new and quiet again */
+    const quiet = useQuietAfter(props.gameTitle);
     /* in the commit, not after the paint: a passive effect let a loaded browser draw the pop-up
      * with the focus outside it and the app behind still live (75 ms on a loaded iPad check) */
     useLayoutEffect(() => {
@@ -126,6 +130,7 @@ export function SpoilerFirstOpen(props: {
                 <button
                     type="button"
                     className="tool-btn active spoiler-continue"
+                    disabled={quiet}
                     onClick={() => props.onContinue(level)}
                 >
                     Continue

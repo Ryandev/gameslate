@@ -3,6 +3,15 @@ import type { SettingsPageId } from '../settings/settings-route.js';
 import type { ConsentState } from '../session/consent-messages.js';
 import { consentSpeaksOf } from './ConsentBanners.js';
 
+const STEAM_TOOL = '"Force the use of a specific Steam Play compatibility tool"';
+
+/** Which version to choose in Steam, in the core's fixed words (SHELL-72): the system is one of
+ * two the core derived, never a word of a plugin's. */
+export function whereItWorks(system: NonNullable<UnsupportedVersion['useVersion']>): string {
+    const how = system === 'Linux' ? `uncheck ${STEAM_TOOL}` : `tick ${STEAM_TOOL} and pick one`;
+    return `Where it works: choose the ${system} version. In Steam, Properties, Compatibility, ${how}.`;
+}
+
 /** The notice to say in plain words now, or null: none while a game streams, and none where the
  * first-time read prompt already speaks of the same line (SETTINGS-115). */
 export function versionToSay(live: {
@@ -41,6 +50,9 @@ export function UnsupportedVersionScreen({
                     <p className="unsupported-version-works">
                         Works with: {version.works.join(', ')}
                     </p>
+                )}
+                {version.useVersion !== undefined && (
+                    <p className="unsupported-version-where">{whereItWorks(version.useVersion)}</p>
                 )}
                 <p>Check Settings → Plugins for a newer plugin that supports it.</p>
                 <div className="unsupported-version-actions">
