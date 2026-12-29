@@ -134,16 +134,21 @@ describe('parts beside each other', () => {
     it('DEMO-69: a demo that does not start says the last its session wrote (#1035)', async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'demo-session-'));
         const file = path.join(dir, 'ends.mjs');
-        const long = "for (let i = 0; i < 9999; i++) console.error('line ' + i);";
-        fs.writeFileSync(
-            file,
-            `${long} console.error('no room on the disk'); process.exitCode = 1;`,
-        );
+        /* the daemon's reason and stack come first, then the session's own error. The lines before are
+         * one write: some 300 small ones fill the socket, and a crash loses what still waits */
+        const text = [
+            "console.error(Array.from({ length: 500 }, (_, i) => 'line ' + i).join('\\n'));",
+            "console.error('Fatal GameSlate error: the port is taken');",
+            "for (let i = 0; i < 10; i++) console.error('    at frame ' + i);",
+            "throw new Error('the demo daemon ended with 1');",
+        ];
+        fs.writeFileSync(file, text.join('\n'));
         try {
             const failed = await startDemo('doom', 1, file).catch((err: unknown) => String(err));
             expect(failed).toContain('demo for doom did not start: it ended with 1');
-            expect(failed).toContain('line 9998\n    no room on the disk');
-            expect(failed).not.toContain('line 9000');
+            expect(failed).toContain('Fatal GameSlate error: the port is taken');
+            expect(failed).toContain('Error: the demo daemon ended with 1');
+            expect(failed).not.toContain('line 400');
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }
