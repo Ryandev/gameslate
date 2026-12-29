@@ -186,7 +186,7 @@ describe('validatePlugin', () => {
         fs.rmSync(path.join(dir, 'registry'), { recursive: true });
         const v = await validatePlugin(dir, { log: () => {} });
         expect(v.problems).toEqual([
-            'map: g has a map but registry/games/g/manifest.json is missing',
+            'map: g has a map but registry/games/g/manifest.json is missing: add it, or say `panels: { map: false }`',
         ]);
         expect(v.report[0]).toMatch(/: loads, with the problems below$/);
     });
@@ -216,7 +216,7 @@ describe('missingMapProblems', () => {
     it('PLUGINS-60: a game whose asset code builds its maps needs no registry manifest', () => {
         const packs = [{ id: 'g' }, { id: 'h' }];
         expect(missingMapProblems(packs, [], ['g'])).toEqual([
-            'h has a map but registry/games/h/manifest.json is missing',
+            'h has a map but registry/games/h/manifest.json is missing: add it, or say `panels: { map: false }`',
         ]);
         expect(missingMapProblems(packs, ['h'], ['g'])).toEqual([]);
     });

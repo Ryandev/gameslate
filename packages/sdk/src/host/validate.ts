@@ -107,7 +107,10 @@ export function missingMapProblems(
                 !registryGames.includes(p.id) &&
                 !assetGames.includes(p.id),
         )
-        .map(p => `${p.id} has a map but registry/games/${p.id}/manifest.json is missing`);
+        .map(
+            p =>
+                `${p.id} has a map but registry/games/${p.id}/manifest.json is missing: add it, or say \`panels: { map: false }\``,
+        );
 }
 
 /**
