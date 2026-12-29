@@ -51,17 +51,22 @@ function measureSheet() {
     const qr = sheet?.querySelector('.share-qr');
     if (!sheet || !qr) return { qr: null, sheet: { scrolls: false, reachable: false } };
     const box = qr.getBoundingClientRect();
-    /* WebKit leaves the sheet where it is for a 2 px overhang that scrollIntoView should fix, so scroll the sheet by hand: reachable means the content's end brings the code wholly in. */
-    sheet.scrollTop = sheet.scrollHeight;
-    const after = qr.getBoundingClientRect();
+    /* Reachable: some scroll position of the sheet puts the code wholly in the window and in the sheet. Tried by hand, a pixel at a time, since WebKit's scrollIntoView leaves the sheet where it is for a 2 px overhang, and the end of the content is no test (the code sits at the top). */
     const sh = sheet.getBoundingClientRect();
-    const inWindow = after.top >= -0.5 && after.bottom <= window.innerHeight + 0.5;
-    const inSheet = after.top >= sh.top - 0.5 && after.bottom <= sh.bottom + 0.5;
+    let reachable = false;
+    for (let top = 0; top <= sheet.scrollHeight - sheet.clientHeight && !reachable; top += 1) {
+        sheet.scrollTop = top;
+        const after = qr.getBoundingClientRect();
+        const inWindow = after.top >= -0.5 && after.bottom <= window.innerHeight + 0.5;
+        const inSheet = after.top >= sh.top - 0.5 && after.bottom <= sh.bottom + 0.5;
+        reachable = inWindow && inSheet;
+    }
+    sheet.scrollTop = 0;
     return {
         qr: { width: box.width, height: box.height },
         sheet: {
             scrolls: sheet.scrollHeight > sheet.clientHeight + 1,
-            reachable: inWindow && inSheet,
+            reachable,
         },
     };
 }
