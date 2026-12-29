@@ -255,6 +255,9 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
 - To test a time budget, inject the clock (`now`, fake timers) and assert on what the budget
   did: stopped, at which clock reading, by which check. A real watchdog you can't fake (Node's
   `vm` timeout) is asserted by the budget it was given, not by how long it took.
+- A shell tool's wait that must run out is held by counting its sleeps (a `sleep` of the test's own first on
+  the PATH), not by sitting through it: faster, and it fails when the wait is cut short, which "gave up after
+  30 s" in the output doesn't (`tests/gs-shortcuts.test.ts`, 2026-12-29).
 - A test about something else gets a budget with room for a loaded machine (seconds, not the
   production 250 ms); the budget is proved by its own test, on an injected clock.
 - A test that runs a plugin's code in the core's sandbox and isn't about its budgets
