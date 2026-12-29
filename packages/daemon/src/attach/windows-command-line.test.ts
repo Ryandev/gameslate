@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakePe } from '../../../sources/src/testing/fake-pe.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
+import { IMAGE_SHA1, KnownImageHashes } from '../testing/known-image-hashes.js';
 
 /*
  * SHELL-73: a Windows game Steam started under Proton without GameSlate's launch option, as the
@@ -216,8 +217,9 @@ describe('a Windows game Steam started without GameSlate, under the installed se
         fs.writeFileSync(rom, head);
         const cartridge: PinnedSource = {
             ...source('knight', 'NTST.2'),
-            pins: new Map([['NTST.2', { kind: 'unsaid' }]]),
+            pins: new Map([['NTST.2', { kind: 'image', sha1s: [IMAGE_SHA1] }]]),
         };
+        hashes = new KnownImageHashes();
         table.set(7, ['/usr/bin/retroarch', '-L', '/cores/mupen64plus_next.so', rom]);
         const hint = PLATFORMS.find(p => p.id === 'n64')?.launcherHint;
         expect(hint).toBeTypeOf('string');
