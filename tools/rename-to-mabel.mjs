@@ -4,12 +4,15 @@
  * files say and what they are called. One table (RULES) holds every old shape and its new one, and
  * a place none of them knows stops the run, naming the file and line, with nothing written.
  *
- *     node tools/rename-to-mabel.mjs [--dry-run] [<repo folder>]
+ *     node tools/rename-to-mabel.mjs [--dry-run | --finish] [<repo folder>]
  *
- * Run it on a clean checkout, then `yarn install` (the lock file names our packages, and yarn is
- * the one to write it) and `git add -A` before any check: several tests list the index, which still
- * has the old file names. A second run changes nothing. What stays is `tools/old-name-allowed.json`:
- * whole files, and quoted words. Temporary: it goes with the last old name.
+ * It refuses a checkout with anything not committed, and never moves a file over another. A run that
+ * was stopped half-way leaves such a checkout: `--finish` goes on from there. After a run, do
+ * `yarn install` (the lock file names our packages, and yarn is the one to write it) and
+ * `git add -A` before any check: several tests list the index, which still has the old file names.
+ * A second run, once that is committed, changes nothing. What stays is
+ * `tools/old-name-allowed.json`: whole files, and quoted words. Temporary: it goes with the last
+ * old name.
  * It reads text only: an archive a test unpacks (gameslate-shipofharkinian's `o2r-small.zip`) keeps
  * the old name inside, and that repo's tests say so.
  *
@@ -20,6 +23,7 @@
  *   3. `git merge -s ours R`: this branch already is R plus its own change (never for another commit)
  *   4. `git merge origin/main`, as always
  */
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -246,6 +250,44 @@ export function unkeptQuotes(text, kept = new Set()) {
     return placesIn(text).filter(p => !kept.has(p) && quotes.some(q => p >= q.start && p < q.end));
 }
 
+/* what is in the way of a move to `to`, as it is written on disk: the file, or a file where one of
+ * its folders goes. Capitals don't tell two names apart, as they don't on a Mac's disk or Windows'.
+ * Ignored files count: git couldn't bring one back. */
+function inTheWay(root, to) {
+    const parts = to.split('/');
+    let folders = [''];
+    for (const [i, part] of parts.entries()) {
+        const found = folders.flatMap(dir =>
+            fs
+                .readdirSync(path.join(root, dir), { withFileTypes: true })
+                .filter(e => e.name.toLowerCase() === part.toLowerCase())
+                .map(e => ({ at: path.posix.join(dir, e.name), folder: e.isDirectory() })),
+        );
+        const stop = found.find(e => i === parts.length - 1 || !e.folder);
+        if (stop) return stop.at;
+        folders = found.map(e => e.at);
+    }
+    return undefined;
+}
+
+/** One line per move that would land on a file, on disk or moved there before it. */
+function clashesOf(root, moves) {
+    const taken = [];
+    return moves.flatMap(({ from, to }) => {
+        const there = inTheWay(root, to);
+        const at = to.toLowerCase();
+        /* the same name, or a file where the other needs a folder */
+        const other = taken.find(
+            t => `${t.at}/`.startsWith(`${at}/`) || `${at}/`.startsWith(`${t.at}/`),
+        );
+        taken.push({ from, to, at });
+        return [
+            ...(there === undefined ? [] : [`${from}: ${there} is already there`]),
+            ...(other ? [`${from}: ${other.from} is moved to ${other.to} too`] : []),
+        ];
+    });
+}
+
 /** What renaming `root` would do, with nothing written: the edits, the moves, and what stops it. */
 export function planRename(root, env = process.env) {
     const { stays } = readAllowed(root);
@@ -273,9 +315,7 @@ export function planRename(root, env = process.env) {
         if (to !== file) plan.moves.push({ from: file, to });
         if (said.taken.length) plan.edits.push({ file, to, text: rewrite(text, said.taken) });
     }
-    const there = new Set(files);
-    for (const m of plan.moves)
-        if (there.has(m.to)) plan.unknown.push(`${m.from}: ${m.to} is already there`);
+    plan.unknown.push(...clashesOf(root, plan.moves));
     return plan;
 }
 
@@ -295,12 +335,33 @@ async function laidOut(root, edit) {
     return format(edit.text, { ...(await resolveConfig(filePath)), filepath: filePath });
 }
 
-/** Renames `root`, or throws with every place that stops it and nothing written. */
-export async function renameRepo(root, { env = process.env, dryRun = false } = {}) {
+/* what isn't committed can't be brought back, so a run doesn't write over it */
+function refuseUncommitted(root, env) {
+    const changed = execFileSync(
+        'git',
+        ['-C', root, 'status', '--porcelain', '--untracked-files=normal'],
+        {
+            encoding: 'utf8',
+            env,
+            maxBuffer: 1 << 28,
+        },
+    );
+    if (changed)
+        throw new Error(
+            `nothing changed: ${root} has changes that are not committed (--finish goes on with a run that was stopped):\n${changed}`,
+        );
+}
+
+/**
+ * Renames `root`, or throws with every place that stops it and nothing written. `finish` goes on
+ * with a run that was stopped half-way, in the checkout as it left it.
+ */
+export async function renameRepo(root, { env = process.env, dryRun = false, finish = false } = {}) {
+    if (!dryRun && !finish) refuseUncommitted(root, env);
     const plan = planRename(root, env);
     if (plan.unknown.length)
         throw new Error(
-            `nothing changed: ${plan.unknown.length} places fit no rule (tools/rename-to-mabel.mjs, RULES; or ${ALLOWED_FILE}, for one that stays):\n${plan.unknown.join('\n')}`,
+            `nothing changed: ${plan.unknown.length} places fit no rule or have no room (tools/rename-to-mabel.mjs, RULES; or ${ALLOWED_FILE}, for one that stays):\n${plan.unknown.join('\n')}`,
         );
     const texts = [];
     for (const edit of plan.edits) texts.push({ ...edit, text: await laidOut(root, edit) });
@@ -320,11 +381,14 @@ export async function renameRepo(root, { env = process.env, dryRun = false } = {
 
 async function main(argv) {
     const dryRun = argv.includes('--dry-run');
-    const targets = argv.filter(a => a !== '--dry-run');
-    if (targets.length > 1 || targets.some(t => t.startsWith('-')))
-        throw new Error('usage: node tools/rename-to-mabel.mjs [--dry-run] [<repo folder>]');
+    const finish = argv.includes('--finish');
+    const targets = argv.filter(a => a !== '--dry-run' && a !== '--finish');
+    if (targets.length > 1 || targets.some(t => t.startsWith('-')) || (dryRun && finish))
+        throw new Error(
+            'usage: node tools/rename-to-mabel.mjs [--dry-run | --finish] [<repo folder>]',
+        );
     const root = path.resolve(targets[0] ?? CORE);
-    const plan = await renameRepo(root, { dryRun });
+    const plan = await renameRepo(root, { dryRun, finish });
     for (const [kind, n] of Object.entries(plan.counts).sort((a, b) => b[1] - a[1]))
         console.log(`${String(n).padStart(6)}  ${kind}`);
     console.log(

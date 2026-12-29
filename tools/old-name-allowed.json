@@ -91,7 +91,7 @@
     },
     {
       "file": "tests/rename-to-mabel.test.ts",
-      "count": 57,
+      "count": 82,
       "reason": "temporary: goes with the last old name, after the plugin repos are released under the new one"
     },
     {

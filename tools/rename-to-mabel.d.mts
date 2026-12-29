@@ -19,5 +19,5 @@ export function unkeptQuotes(text: string, kept?: ReadonlySet<number>): number[]
 export function planRename(root: string, env?: NodeJS.ProcessEnv): RenamePlan;
 export function renameRepo(
     root: string,
-    options?: { env?: NodeJS.ProcessEnv; dryRun?: boolean },
+    options?: { env?: NodeJS.ProcessEnv; dryRun?: boolean; finish?: boolean },
 ): Promise<RenamePlan>;

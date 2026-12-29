@@ -99,8 +99,17 @@ function repo(files: Record<string, string>): string {
         fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
         fs.writeFileSync(path.join(dir, file), text);
     }
-    execFileSync('git', ['-C', dir, 'add', '-A'], { env: outsideGit });
+    commit(dir);
     return dir;
+}
+/* an identity for this one call: never `git config`, which worktrees share */
+const TESTER = { NAME: 't', EMAIL: 't@example.com' };
+function commit(dir: string) {
+    const env: NodeJS.ProcessEnv = { ...outsideGit };
+    for (const who of ['AUTHOR', 'COMMITTER'])
+        for (const [k, v] of Object.entries(TESTER)) env[`GIT_${who}_${k}`] = v;
+    execFileSync('git', ['-C', dir, 'add', '-A'], { env });
+    execFileSync('git', ['-C', dir, 'commit', '-q', '--allow-empty', '-m', 'x'], { env });
 }
 const filesOf = (dir: string) =>
     Object.fromEntries(
@@ -113,7 +122,10 @@ const filesOf = (dir: string) =>
 afterEach(() => {
     for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
-const rename = (dir: string, dryRun = false) => renameRepo(dir, { env: outsideGit, dryRun });
+/* there only where the disk ignores case */
+const CAPITALS = path.join(import.meta.dirname, 'RENAME-TO-MABEL.TEST.TS');
+const rename = (dir: string, options: { dryRun?: boolean; finish?: boolean } = {}) =>
+    renameRepo(dir, { env: outsideGit, ...options });
 
 describe('a whole repo', () => {
     it('renames text and files, drops the folders it emptied, and a second run changes nothing', async () => {
@@ -121,15 +133,14 @@ describe('a whole repo', () => {
             'deploy/gameslate': 'exec node gameslate.mjs\n',
             'skills/build-gameslate-plugin/SKILL.md': '# GameSlate\n',
         });
-        fs.writeFileSync(path.join(dir, 'new.md'), 'deploy/gameslate\n');
         await rename(dir);
         const once = filesOf(dir);
         expect(once).toEqual({
             'deploy/mabel': 'exec node mabel.mjs\n',
             'skills/build-mabel-plugin/SKILL.md': '# Mabel\n',
-            'new.md': 'deploy/mabel\n',
         });
         expect(fs.readdirSync(path.join(dir, 'skills'))).toEqual(['build-mabel-plugin']);
+        commit(dir);
         const again = await rename(dir);
         expect([again.edits, again.moves]).toEqual([[], []]);
         expect(filesOf(dir)).toEqual(once);
@@ -147,6 +158,87 @@ describe('a whole repo', () => {
         const dir = repo(files);
         await expect(rename(dir)).rejects.toThrow('mabel.service is already there');
         expect(filesOf(dir)).toEqual(files);
+    });
+
+    it.each<[string, Record<string, string>, Record<string, string>, string]>([
+        [
+            'an ignored file',
+            { 'gameslate.log': 'ours\n', '.gitignore': 'mabel.log\n' },
+            { 'mabel.log': 'the player’s\n' },
+            'gameslate.log: mabel.log is already there',
+        ],
+        [
+            'a file whose name differs only in its capitals',
+            { 'gameslate.log': 'ours\n', '.gitignore': 'Mabel.LOG\n' },
+            { 'Mabel.LOG': 'the player’s\n' },
+            'gameslate.log: Mabel.LOG is already there',
+        ],
+        [
+            'a file where a folder goes',
+            { 'gameslate-plugin/a.md': 'ours\n', '.gitignore': 'mabel-plugin\n' },
+            { 'mabel-plugin': 'a file\n' },
+            'gameslate-plugin/a.md: mabel-plugin is already there',
+        ],
+        [
+            'another move',
+            { 'gameslatePath.ts': 'one\n', 'gameSlatePath.ts': 'two\n' },
+            {},
+            'gameslatePath.ts: gameSlatePath.ts is moved to mabelPath.ts too',
+        ],
+        [
+            'another move, but for its capitals',
+            { 'GameSlate.log': 'one\n', 'gameslate.log': 'two\n' },
+            {},
+            'gameslate.log: GameSlate.log is moved to Mabel.log too',
+        ],
+        [
+            'the folder of another move',
+            { 'x/GameSlate/a.md': 'one\n', 'x/gameslate': 'two\n' },
+            {},
+            'x/gameslate: x/GameSlate/a.md is moved to x/Mabel/a.md too',
+        ],
+    ])('moves nothing over %s', async (_, tracked, ignored, why) => {
+        /* a Mac's disk can't hold two names that differ only in their capitals */
+        const oneCase = new Set(
+            Object.keys(tracked).map(f => f.toLowerCase().replace('/a.md', '')),
+        );
+        if (oneCase.size < Object.keys(tracked).length && fs.existsSync(CAPITALS)) return;
+        const dir = repo(tracked);
+        for (const [file, text] of Object.entries(ignored))
+            fs.writeFileSync(path.join(dir, file), text);
+        const before = filesOf(dir);
+        await expect(rename(dir)).rejects.toThrow(why);
+        expect(filesOf(dir)).toEqual(before);
+    });
+
+    it.each([
+        ['an edit', 'a.md'],
+        ['a new file', 'new.md'],
+    ])('refuses a tree with %s not committed, but for a dry run', async (_, file) => {
+        const dir = repo({ 'a.md': 'GameSlate\n', 'b.md': 'GameSlate\n' });
+        fs.writeFileSync(path.join(dir, file), 'GameSlate, edited\n');
+        const before = filesOf(dir);
+        await expect(rename(dir)).rejects.toThrow('has changes that are not committed');
+        expect(filesOf(dir)).toEqual(before);
+        expect((await rename(dir, { dryRun: true })).edits.length).toBeGreaterThan(1);
+        expect(filesOf(dir)).toEqual(before);
+    });
+
+    it('finishes a stopped run when told to, moves and new files too', async () => {
+        const dir = repo({
+            'deploy/gameslate': 'a\n',
+            'gameslate.service': 'GameSlate\n',
+            'b.md': 'GameSlate\n',
+        });
+        /* stopped after one text and one move */
+        fs.writeFileSync(path.join(dir, 'b.md'), 'Mabel\n');
+        fs.renameSync(path.join(dir, 'deploy/gameslate'), path.join(dir, 'deploy/mabel'));
+        await rename(dir, { finish: true });
+        expect(filesOf(dir)).toEqual({
+            'deploy/mabel': 'a\n',
+            'mabel.service': 'Mabel\n',
+            'b.md': 'Mabel\n',
+        });
     });
 
     it('leaves what the list keeps, and changes the rest of the same file', async () => {
@@ -189,7 +281,7 @@ describe('a whole repo', () => {
 
     it('a dry run says what it would do and writes nothing', async () => {
         const dir = repo({ 'a.md': 'GameSlate\n' });
-        expect((await rename(dir, true)).edits.map(e => e.file)).toEqual(['a.md']);
+        expect((await rename(dir, { dryRun: true })).edits.map(e => e.file)).toEqual(['a.md']);
         expect(filesOf(dir)).toEqual({ 'a.md': 'GameSlate\n' });
     });
 });
