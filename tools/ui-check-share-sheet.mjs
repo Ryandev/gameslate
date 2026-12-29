@@ -3,7 +3,7 @@
  * MIN_PX a side at every window it opens in (a phone on its side, upright, a Steam Deck), in Chromium and
  * WebKit; where the window is short the pop-up scrolls and the code does not shrink. The judge is
  * `shareQrProblems`, tested in `tests/ui-check-share-sheet.test.ts`. A run that never reached the code
- * fails, and says so. (The page is opened without `?steam`, so it makes no sound.)
+ * fails, and says so. (The page is opened by its plain address, not as the Steam entry, so it makes no sound.)
  */
 
 import { closeRouted } from './close-routed.mjs';
