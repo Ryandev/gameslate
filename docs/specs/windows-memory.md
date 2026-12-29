@@ -152,7 +152,7 @@ stays listed as readable, and the hole is as large as the thread's guard: one pa
 
 ## Security design (`.claude/rules/security-design.md`)
 
-Decoded state reaches any device on the home network, paired or not (PAIRING-16), and the AI when
+Decoded state reaches a paired device on the home network (PAIRING-69), and the AI when
 Chat is on. The memory itself stays on the PC: the emulator's (and a listed PC game's, whose own rules are in
 `windows-games.md` and whose design and review are in #719) bytes go to the plugin's sandbox only. What crosses a boundary:
 
@@ -171,7 +171,7 @@ Chat is on. The memory itself stays on the PC: the emulator's (and a listed PC g
   outside it, so a plugin can't name an emulator address: not RetroArch's settings (its
   RetroAchievements token), not Steam's client library in the process, not another region. It
   can't choose which process is opened, nor the rights. What it reads goes where every state
-  goes: to the screens, any device on the home network (paired or not, PAIRING-16) and, with Chat
+  goes: to the screens, a paired device on the home network (PAIRING-69) and, with Chat
   on, the AI prompt.
 - **The receiver may be the plugin's author**: no report or link leaves in this slice.
 - **The reach, compared with Linux.** On Linux the wrapper reads only the game it launched (ptrace

@@ -255,7 +255,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
     wrapper sends none, and the line is left out.
   - _(#27 UI plan, 2026-12-13. #27's revised design said "on GameSlate's screens on the home
     network"; narrowed to the PC's own page on 2026-12-19 because, since pairing (2026-12-18),
-    any device on the Wi-Fi may view Settings and only the PC is surely the player's.)_
+    any paired device can open Settings and only the PC is surely the player's.)_
 
 ### The routes (`packages/daemon/src/problems/problem-routes.ts`)
 
