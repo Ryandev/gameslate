@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { guard } from '../guard.js';
 import {
     buildPin,
     PluginVersionSchema,
@@ -86,7 +87,8 @@ function pinKey(pin: BuildPin): string {
         case 'program':
             return pin.gameCodeSha1 ? `@program:${pin.gameCodeSha1.join(',')}` : '@program';
         case 'image':
-            return `@image:${pin.sha1}`;
+            /* sorted: the same images in another order are not more to read */
+            return `@image:${[...pin.sha1s].sort().join(',')}`;
         case 'unsaid':
             return '';
     }
@@ -104,12 +106,21 @@ function memoryLabel(
             return `Read the memory of ${b.name} (${title}, build ${shortBuildId(b.id)}${code ? `, game code ${code}` : ''})`;
         }
         case 'image':
-            return `Read ${title} running in an emulator (${b.name}, ${b.id}, sha1 ${shortBuildId(pin.sha1)})`;
+            return `Read ${title} running in an emulator (${b.name}, ${b.id}, sha1 ${imageSha1sShown(pin.sha1s)})`;
         case 'unsaid':
             return context.readByHeader(b.id)
                 ? `Read ${title} running in an emulator by its header only (any image with header ${b.id}, ${b.name})`
                 : `Read the memory of ${b.name} (${title}, build ${shortBuildId(b.id)})`;
     }
+}
+
+/* the first sha1 cut as one always was, then how many more may be read (SETTINGS-829) */
+function imageSha1sShown(sha1s: readonly string[]): string {
+    const [first, ...rest] = sha1s;
+    guard(first !== undefined, 'an image build lists no sha1');
+    const more =
+        rest.length === 0 ? '' : ` or ${rest.length} ${rest.length === 1 ? 'other' : 'others'}`;
+    return `${shortBuildId(first)}${more}`;
 }
 
 function shortBuildId(id: string): string {

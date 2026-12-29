@@ -9,6 +9,7 @@ import {
     BUILD_VERSION_SDK,
     FILES_SDK,
     GAME_CODE_SDK,
+    SHA1S_SDK,
     MAPS_SINCE_SDK,
     MIN_SDK_FLOOR,
     PluginManifestSchema,
@@ -360,7 +361,7 @@ describe("the manifest's build kinds", () => {
         );
         expect(parsed.games[0]?.builds?.map(buildPin)).toEqual([
             { kind: 'program' },
-            { kind: 'image', sha1 },
+            { kind: 'image', sha1s: [sha1] },
         ]);
     });
 
@@ -393,6 +394,54 @@ describe("the manifest's build kinds", () => {
         expect(refused({ kind: 'image', sha1 }).join()).toMatch(/only a program build/);
         expect(refused({ gameCodeSha1: [] })).toHaveLength(1);
         expect(refused({ gameCodeSha1: ['nope'] })).toHaveLength(1);
+    });
+
+    describe('an image build listing several sha1s', () => {
+        const other = 'c'.repeat(40);
+        const many = { id: 'CZLE.2', name: 'ZELDA', kind: 'image', sha1s: [sha1, other] };
+        const top = { sdkApi: 5, minSdk: SHA1S_SDK };
+
+        it('SETTINGS-827: takes `sha1s` for an image, and a build with `sha1` is pinned as before', () => {
+            const pins = (builds: object[]) =>
+                PluginManifestSchema.parse(manifest(top, { builds })).games[0]?.builds?.map(
+                    buildPin,
+                );
+            expect(pins([{ ...many, id: 'CZLE.3' }, image])).toEqual([
+                { kind: 'image', sha1s: [sha1, other] },
+                { kind: 'image', sha1s: [sha1] },
+            ]);
+        });
+
+        it.each([
+            ['both sha1 and sha1s', { ...many, sha1 }, /exactly one of sha1 and sha1s/],
+            ['neither', { ...many, sha1s: undefined }, /pinned by its sha1/],
+            ['none listed', { ...many, sha1s: [] }, /at least 1/],
+            [
+                '21 listed',
+                { ...many, sha1s: Array.from({ length: 21 }, (_, i) => `${i}`.padStart(40, 'a')) },
+                /at most 20/,
+            ],
+            ['a duplicate', { ...many, sha1s: [sha1, sha1] }, /listed twice/],
+            ['a non-hex entry', { ...many, sha1s: [sha1, 'g'.repeat(40)] }, /sha1 in lower-case/],
+            ['an upper-case entry', { ...many, sha1s: ['B'.repeat(40)] }, /sha1 in lower-case/],
+            [
+                'a program with sha1s',
+                { id: 'abc', name: 'a.elf', kind: 'program', sha1s: [sha1] },
+                /only an image build has a sha1/,
+            ],
+        ])('SETTINGS-827: refuses an image build with %s', (_, build, problem) => {
+            expect(issues(manifest(top, { builds: [build] })).join()).toMatch(problem);
+        });
+
+        it('SETTINGS-827: needs the minSdk that reads `sha1s`, which an older core refuses outright', () => {
+            for (const minSdk of [undefined, '0.53.0'])
+                expect(
+                    issues(manifest({ sdkApi: 5, minSdk }, { builds: [many] })).join(),
+                ).toContain(`needs minSdk ${SHA1S_SDK}`);
+            expect(issues(manifest({ sdkApi: 5, minSdk: undefined }, { builds: [image] }))).toEqual(
+                [],
+            );
+        });
     });
 
     it('SETTINGS-50: takes contract-4 builds without a kind, as unsaid, and refuses a kind there', () => {

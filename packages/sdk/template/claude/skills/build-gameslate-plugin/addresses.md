@@ -37,6 +37,11 @@ executable's file name or the ROM's title) and, since contract 5, its `kind`:
   them (don't paste `drive tas`'s `romSha1`: it is the file's own sha1, which differs for a
   `.v64` or `.n64` dump). The core hashes
   the image the emulator loaded and refuses a different one, with the reason shown to the player.
+  Two dumps of one disc can differ in bytes the game never reads: list each one **someone has
+  checked** (your README names where each sha1 came from, one line apiece) as `"sha1s": [...]`
+  (1 to 20, no repeats) in place of `sha1`, never both, with `minSdk` 0.54.0 or later: an older
+  core refuses the key and the plugin doesn't load. Any one of them is the image; a dump not listed
+  is refused as before. Adding a sha1 to an allowed build asks the player again (SETTINGS-830).
 
 Every game your live code reads must list its builds, and the code may match no build the list
 lacks: the core and `validate` refuse the plugin otherwise, at every contract version (no plugin

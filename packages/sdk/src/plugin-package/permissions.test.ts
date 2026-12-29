@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PluginManifestSchema } from './manifest.js';
+import { PluginManifestSchema, SHA1S_SDK } from './manifest.js';
 import { addedPermissions, compareVersions, pluginPermissions } from './permissions.js';
 
 const sha = 'a'.repeat(64);
@@ -184,6 +184,50 @@ describe('memory permissions', () => {
             'memory:oot:0925a5f6c1d2e3f4#pd.pal.x86_64@program',
             `memory:oot:CZLE.2#THE LEGEND OF ZELDA@image:${'1a2b3c4d'.padEnd(40, '0')}`,
         ]);
+    });
+
+    describe('an image build with several sha1s', () => {
+        const [a, b, c] = ['1a2b3c4d', '5e6f7a8b', '9c0d1e2f'].map(s => s.padEnd(40, '0'));
+        const perms = (pin: object) =>
+            pluginPermissions(
+                manifest({
+                    sdkApi: 5,
+                    minSdk: SHA1S_SDK,
+                    games: [
+                        {
+                            id: 'sh',
+                            title: 'Silent Hill',
+                            builds: [{ id: 'SLUS-00707', name: 'SH', kind: 'image', ...pin }],
+                        },
+                    ],
+                }),
+            );
+
+        it('SETTINGS-829: says in one line that there are several, and one reads as SETTINGS-48 words it', () => {
+            expect(perms({ sha1s: [a, b, c] })[0]?.label).toBe(
+                'Read Silent Hill running in an emulator (SH, SLUS-00707, sha1 1a2b3c4d… or 2 others), when you launch it through GameSlate',
+            );
+            expect(perms({ sha1s: [a, b] })[0]?.label).toContain('sha1 1a2b3c4d… or 1 other)');
+            expect(perms({ sha1s: [a] })[0]?.label).toBe(perms({ sha1: a })[0]?.label);
+            expect(perms({ sha1: a })[0]?.key).toBe(`memory:sh:SLUS-00707#SH@image:${a}`);
+        });
+
+        it('SETTINGS-830: asks again when an update only adds a sha1, or drops one', () => {
+            expect(addedPermissions(perms({ sha1: a }), perms({ sha1s: [a, b] }))).toHaveLength(1);
+            expect(
+                addedPermissions(perms({ sha1s: [a, b] }), perms({ sha1s: [a, b, c] })),
+            ).toHaveLength(1);
+            expect(addedPermissions(perms({ sha1s: [a, b] }), perms({ sha1s: [a] }))).toHaveLength(
+                1,
+            );
+        });
+
+        it('SETTINGS-830: asks nothing when the same images are listed, in another order or as the one `sha1`', () => {
+            expect(addedPermissions(perms({ sha1s: [a, b] }), perms({ sha1s: [b, a] }))).toEqual(
+                [],
+            );
+            expect(addedPermissions(perms({ sha1: a }), perms({ sha1s: [a] }))).toEqual([]);
+        });
     });
 
     it("MONO-03: names a Unity build's game code, and asks again when it changes", () => {
