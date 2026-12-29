@@ -315,3 +315,23 @@ installs it, started through `deploy/xbox360-gameslate`. One game proves it: Son
   and GameCube pattern: no decomp exists, so Unleashed Recompiled's reverse-engineered symbols
   and community cheat tables are leads, each address confirmed on the game's own screen in three
   snapshots from shared saves; attract demos count too.
+
+## Super Nintendo (Snes9x): a proposal
+
+`platforms/snes/` reads the console's 128 KB of work RAM inside Snes9x, RetroArch's core:
+
+- **Which game** (`snes-platform.ts`, `snes-rom.ts`): the `.sfc` or `.smc` on the command line,
+  known by the header at 00:FFC0 (its checksum beside the checksum's complement), with or without a
+  copier's 512 bytes in front. The build id is `SNES-<title>.<checksum>.v<version>`; the sha1 leaves
+  a copier's header out.
+- **Its memory** (`snes-memory.ts`): a cartridge runs from ROM, so RAM holds no code to search for.
+  Snes9x keeps a table of pointers for the console's address space, and that table is found
+  through the cartridge's own header: its blocks for 00:8000 to 00:FFFF must lead to the bytes the
+  header was found in. The table then names RAM three ways (7E, 7F and 00:0000 to 00:1FFF), which
+  must agree. It is the table the emulator itself reads through, so it names the live RAM, not a copy.
+- **Checked** on 2026-12-29 in RetroArch 1.22.2 with Snes9x 1.63 on Linux, paused, against
+  RetroArch's own `READ_CORE_RAM`: A Link to the Past and Super Metroid, all 128 KB equal in each.
+- **Not checked:** Windows, standalone Snes9x, a HiROM cartridge in a real emulator (a fake one only).
+  **Not handled:** other emulators (bsnes, Mesen), cartridges in a `.zip` or `.7z`, SA-1 and Super FX
+  cartridges, and attaching over network commands.
+- Its row in `memory-offsets.md` waits on the maintainer; until then no Super Nintendo plugin ships.
