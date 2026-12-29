@@ -23,6 +23,13 @@
       "sha256": "19f40714466b1269422164664f9d5e6d6654aa3f79469eddf0801ea38efb6c22"
     },
     {
+      "id": "hollow-knight",
+      "repo": "mabelguide/mabelguide-hollow-knight",
+      "version": "0.1.0",
+      "url": "https://github.com/mabelguide/mabelguide-hollow-knight/releases/download/v0.1.0/hollow-knight-0.1.0.zip",
+      "sha256": "700048ac29c8cdf3f990af91eb54b1e50e0ef814c057bf9a5847a25d98f94ae6"
+    },
+    {
       "id": "idtech1",
       "repo": "Ryandev/gameslate-idtech1",
       "version": "0.11.0",
