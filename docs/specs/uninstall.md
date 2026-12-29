@@ -232,7 +232,9 @@ No plugin text, path or URL is in any of it, and no route takes a path.
   button: "This GameSlate runs from an unpacked folder
   (`<folder>`): quit it from its tray icon and delete the folder. Your data is in `<folders>`:
   delete those too to remove it." On Linux and macOS, and for any other GameSlate (a
-  source checkout): "Uninstalling from this page isn't offered on this computer yet."
+  source checkout): "Uninstalling from this page isn't offered on this computer yet." On a PC
+  that says it is not Windows, the notice also shows the commands that undo the Linux install
+  (SETTINGS-770); nothing is run.
 - **UNINSTALL-10** The data folders the page names and the uninstaller deletes
   are one list (`~\.config\gameslate`, `~\.local\share\gameslate`, `~\.cache\gameslate`): a test
   fails when `config/daemon-paths.ts` names a folder GameSlate keeps under the home folder outside it,

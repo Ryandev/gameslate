@@ -7197,6 +7197,15 @@ button.guide-need {
     display: none;
 }
 
+/* SETTINGS-770: the uninstall commands, wrapping inside the screen, and a 44 px Copy */
+.uninstall-commands {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.uninstall-commands-copy {
+    min-height: 44px;
+}
+
 /* SHELL-71: the launch line's Copy is a phone tap target (44 px), and a long line wraps inside the screen */
 .no-game-steps-launch .no-game-steps-copy {
     min-height: 44px;

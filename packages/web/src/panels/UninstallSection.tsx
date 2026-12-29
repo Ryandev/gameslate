@@ -13,6 +13,8 @@ import {
     type UninstallResponse,
     type UninstallView,
 } from '@gameslate/sdk';
+import { usePcOs } from '../hooks/usePcOs.js';
+import { LinuxCommands } from './UninstallLinux.js';
 import { OptionToggle } from './PanelChrome.js';
 import { DangerRow } from './DangerRow.js';
 import { SettingsPopup } from './SettingsPopup.js';
@@ -144,7 +146,8 @@ type Phase =
 /** The Danger zone's Uninstall row, asking the PC when Settings opens. */
 export function UninstallSection() {
     const { data, error } = useUninstall();
-    return <UninstallBody view={data} error={error} />;
+    const pc = usePcOs(true);
+    return <UninstallBody view={data} error={error} pcOs={pc?.pcOs} />;
 }
 
 /* what a notice says where there is nothing to uninstall from here (SETTINGS-424) */
@@ -162,11 +165,18 @@ function noticeOf(view: UninstallResponse | null, error: string | null): string 
     }
 }
 
+/* SETTINGS-770: the PC's own browser, a GameSlate the page can't uninstall, on a PC that says it
+ * is not Windows */
+const showsCommands = (view: UninstallResponse | null, pcOs: string | undefined): boolean =>
+    pcOs === 'other' && view?.here === true && view.install.kind === 'unsupported';
+
 /** The row and, once tapped, its popup: a notice, or the question (SETTINGS-423 to 425). */
 export function UninstallBody(props: {
     view: UninstallResponse | null;
     error: string | null;
     api?: UninstallApi;
+    /** what the PC says it is: only 'other' shows the commands (SETTINGS-770) */
+    pcOs?: 'windows' | 'other' | undefined;
 }) {
     const { view } = props;
     const [open, setOpen] = useState(false);
@@ -187,6 +197,7 @@ export function UninstallBody(props: {
                     title={ROW_TITLE}
                     says={noticeOf(view, props.error) ?? WAITING}
                     onCancel={() => setOpen(false)}
+                    {...(showsCommands(view, props.pcOs) ? { extra: <LinuxCommands /> } : {})}
                 />
             )}
         </>

@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
 import type { PairingView } from '@gameslate/sdk';
-import { IconCopy } from '../icons.js';
+import { CopyButton } from '../panels/CopyButton.js';
 import { usePcOs, startsByItself, type PcRead } from '../hooks/usePcOs.js';
 import { ConnectCard, useCardAsk } from '../panels/ConnectCard.js';
 
@@ -17,33 +16,11 @@ export const STEAM_LAUNCH_LINE = '~/.local/bin/gameslate run -- %command%';
 /** The line to paste into Steam, with a Copy button: the clipboard is written on the tap alone, and
  * nothing is sent. */
 function LaunchLine() {
-    const [copied, setCopied] = useState(false);
-    const timer = useRef<number | undefined>(undefined);
-    /* the "Copied" timer ends with the page */
-    useEffect(() => () => window.clearTimeout(timer.current), []);
     return (
         <p className="no-game-steps-launch" data-launch-line="">
             In Steam, set the game&apos;s launch options to{' '}
             <code className="no-game-steps-launch-line">{STEAM_LAUNCH_LINE}</code>{' '}
-            <button
-                type="button"
-                className="tool-btn no-game-steps-copy"
-                onClick={() => {
-                    /* an insecure origin (a phone at http://<ip>) has no clipboard at all */
-                    const write = navigator.clipboard?.writeText(STEAM_LAUNCH_LINE);
-                    /* Recovered: a refused write leaves the button as it was; the line is on the page to select */
-                    write?.then(
-                        () => {
-                            setCopied(true);
-                            timer.current = window.setTimeout(() => setCopied(false), 1800);
-                        },
-                        () => undefined,
-                    );
-                }}
-            >
-                <IconCopy />
-                <span>{copied ? 'Copied' : 'Copy'}</span>
-            </button>
+            <CopyButton text={STEAM_LAUNCH_LINE} className="no-game-steps-copy" />
         </p>
     );
 }
