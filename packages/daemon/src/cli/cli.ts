@@ -258,7 +258,7 @@ async function pluginInstaller(
     const quickJs = await loadQuickJs();
     const log = (line: string) => console.error(line);
     const installer: PluginInstaller = new PluginInstaller({
-        root: paths.installedRoot,
+        ...paths.installerFolders,
         fetch: publicFetch(),
         now: wallClockMs,
         inspect: (dir, manifest) =>

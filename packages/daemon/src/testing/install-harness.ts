@@ -5,6 +5,7 @@ import { afterEach, beforeEach } from 'vitest';
 import { readPluginManifest } from '@gameslate/sdk/host';
 import { guard, type PluginManifest } from '@gameslate/sdk';
 import { FileGrants } from '../plugins/file-grants.js';
+import { hiddenPresets } from '../install/install-files.js';
 import { PluginInstaller } from '../install/installer.js';
 import type { KnownEntry } from '../install/known-plugins.js';
 import {
@@ -35,6 +36,17 @@ export function freshRoot(): void {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-install-'));
 }
 
+/* the plugins a folder holds, but for a version the loader refuses */
+function pluginsIn(folder: string, refuse: string | undefined) {
+    if (!fs.existsSync(folder)) return [];
+    return fs.readdirSync(folder).flatMap(name => {
+        const read = readPluginManifest(path.join(folder, name));
+        return 'manifest' in read && read.manifest.version !== refuse
+            ? [{ manifest: read.manifest, dir: path.join(folder, name) }]
+            : [];
+    });
+}
+
 /* An installer over a fake network; `latest` publishes a release at the latest-download URL.
  * Reloading reads the installed folders back, as the daemon's loader would. */
 export function setup(
@@ -49,32 +61,34 @@ export function setup(
         selfUpdates?: boolean;
         /** the core's index of known plugins (SETTINGS-86) */
         known?: KnownEntry[];
+        /** a real layout: the folders `daemonPaths` gives, the kept folder read before the
+         * installs folder (a later folder wins), and a hidden preset not loaded */
+        paths?: { installedRoot: string; keptPluginsDir: string };
     } = {},
 ) {
+    const base = opts.paths?.installedRoot ?? root;
+    let current: PluginInstaller | undefined;
     const routes = new Map<string, FakeRoute>();
     const net = fakeFetch(routes);
     let loaded: Array<{ manifest: PluginManifest; dir: string }> = [];
     const world = { running: new Array<string>(), reloads: 0 };
-    const pluginsDir = path.join(root, 'plugins');
+    const pluginsDir = path.join(base, 'plugins');
+    const foldersRead = opts.paths ? [opts.paths.keptPluginsDir, pluginsDir] : [pluginsDir];
     const reloadNow = () => {
         world.reloads++;
-        const installed = fs.existsSync(pluginsDir)
-            ? fs.readdirSync(pluginsDir).flatMap(name => {
-                  const read = readPluginManifest(path.join(pluginsDir, name));
-                  return 'manifest' in read && read.manifest.version !== opts.refuse
-                      ? [{ manifest: read.manifest, dir: path.join(pluginsDir, name) }]
-                      : [];
-              })
-            : [];
+        const hidden = hiddenPresets(base, current?.hiddenIds() ?? new Set());
+        const found = foldersRead.flatMap(folder => pluginsIn(folder, opts.refuse));
+        const byId = new Map(found.filter(p => !hidden(p)).map(p => [p.manifest.id, p]));
         loaded = [
             ...(opts.others ?? []).map(m => ({ manifest: m, dir: '/presets/x' })),
-            ...installed,
+            ...byId.values(),
         ];
     };
     reloadNow();
-    const grants = new FileGrants(path.join(root, 'config'), () => {});
+    const grants = new FileGrants(path.join(base, 'config'), () => {});
     const options = (): ConstructorParameters<typeof PluginInstaller>[0] => ({
-        root,
+        root: base,
+        ...(opts.paths ? { keptDir: opts.paths.keptPluginsDir } : {}),
         fetch: net.fetch,
         now: () => 1000,
         inspect: (dir, manifest) => opts.inspect?.(dir, manifest) ?? null,
@@ -86,7 +100,7 @@ export function setup(
         fileGrants: grants,
         ...(opts.known ? { known: opts.known } : {}),
     });
-    const make = () => new PluginInstaller(options());
+    const make = () => (current = new PluginInstaller(options()));
     const latest = (o: ReleaseOptions = {}) => {
         const release = makeRelease(o);
         const tag = `${BASE}/download/v${release.manifest.version}`;
@@ -112,7 +126,7 @@ export function setup(
         options,
         latest,
         reloadNow,
-        installed: () => loaded.filter(p => p.dir.startsWith(root)),
+        installed: () => loaded.filter(p => p.dir.startsWith(base)),
     };
 }
 

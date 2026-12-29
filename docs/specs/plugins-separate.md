@@ -352,10 +352,13 @@ once that is built. What the installer and the daemon do with the file is held h
   and **not removed by the player**: removing a chosen plugin is recorded (`removed` in
   `installed.json`) and a new `installId` clears it (PLUGINS-05). An unreadable file does this for
   nothing. (PLUGINS-26, 67; the lead, #1093, 2026-12-29)
-- _PLUGINS-92 (not built: the offer looks in `installed/plugins`, where the test harness keeps a kept copy, but a real Linux update keeps them in `<dataDir>/plugins`, so on a real install the card is not offered the pin; the lead, #1093) A plugin kept by a Linux update, a bare folder in `<dataDir>/plugins` with no
+- **PLUGINS-92** A plugin kept by a Linux update, a bare folder in `<dataDir>/plugins` with no
   install record (PLUGINS-72), is offered the core's newer pin like an index install: its card says
   "Update to <version>", Install over it works, and it can be removed. A copy as new as the pin gets
-  no offer. (SETTINGS-95; the lead, #1093, 2026-12-29)_
+  no offer. The data folder is read-only to the daemon (the unit's sandbox), so Install writes the
+  new copy under `installed/plugins`, which wins, and Remove deletes that copy and hides the kept
+  one (PLUGINS-67): neither comes back after a restart. Held with the folders `daemonPaths` gives.
+  (SETTINGS-95; the lead, #1093, 2026-12-29)
 - **PLUGINS-93** Every artifact we package either holds plugins or has a writer of
   `plugins-wanted.json`: the zip's packer, the installer script, the Linux installer. A new
   `tools/package-*.mjs` fails a test until it is listed with its writer. (PLUGINS-01, 85)
