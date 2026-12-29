@@ -397,18 +397,85 @@ describe("the entry's pictures", () => {
     );
 
     it.each(['not json', '[1]', '{"/grid":{"1p.png":"x"}}'])(
-        'STEAMENTRY-23: a damaged record (%s) leaves every picture as it is, and is named',
+        'STEAMENTRY-25: a damaged record (%s) is named once and moved aside; ours go, the player’s stay',
         text => {
             withOurs();
             add();
+            fs.writeFileSync(inGrid(`${ID}p.png`), 'mine');
+            fs.writeFileSync(inGrid(`${ID}_hero.JPG`), 'mine too');
             fs.writeFileSync(record(), text);
             const removed = remove();
             expect([removed.status, removed.stderr]).toEqual([0, '']);
             expect(removed.stdout).toContain(`${record()}, the record of them, is damaged`);
-            expect(pictures()).toEqual(four(ID));
-            expect(fs.readFileSync(record(), 'utf8')).toBe(text);
+            expect(pictures()).toEqual({ [`${ID}p.png`]: 'mine', [`${ID}_hero.JPG`]: 'mine too' });
+            expect(fs.readFileSync(`${record()}.damaged`, 'utf8')).toBe(text);
+            expect(fs.existsSync(record())).toBe(false);
+            const again = remove();
+            expect(again.stdout).not.toContain('damaged');
         },
     );
+
+    it('STEAMENTRY-25: a damaged record is replaced by the next update, which writes a good one', () => {
+        withOurs();
+        fs.writeFileSync(path.join(root, 'tty'), 'n\n');
+        add();
+        fs.writeFileSync(record(), 'not json');
+        const updated = run('offer');
+        expect(updated.stdout).toContain('is damaged');
+        expect(fs.readFileSync(`${record()}.damaged`, 'utf8')).toBe('not json');
+        const written: Record<string, Record<string, unknown>> = JSON.parse(
+            fs.readFileSync(record(), 'utf8'),
+        );
+        expect(Object.values(written).map(files => Object.keys(files).length)).toEqual([5]);
+        newArt();
+        run('offer');
+        expect(pictures()).toEqual(four(ID, 'new'));
+    });
+
+    it('STEAMENTRY-24: with the record lost, a removal takes ours out and the player’s stay', () => {
+        withOurs();
+        add();
+        fs.rmSync(record());
+        fs.writeFileSync(inGrid(`${ID}p.png`), 'mine');
+        fs.writeFileSync(inGrid('123.png'), 'our banner');
+        remove();
+        /* 123.png holds our bytes but is another game's number: still under the five names' shape,
+         * so it is ours by bytes; the player's own bytes under our name stay */
+        expect(pictures()).toEqual({ [`${ID}p.png`]: 'mine' });
+    });
+
+    it('STEAMENTRY-24: with the record lost, an update writes it again, and the next replaces ours', () => {
+        withOurs();
+        add();
+        fs.rmSync(record());
+        add();
+        expect(fs.existsSync(record())).toBe(true);
+        newArt();
+        add();
+        expect(pictures()).toEqual(four(ID, 'new'));
+        fs.writeFileSync(inGrid(`${ID}p.png`), 'mine');
+        remove();
+        expect(pictures()).toEqual({ [`${ID}p.png`]: 'mine' });
+    });
+
+    it('STEAMENTRY-26: on ChimeraOS an uninstall whose Node can’t run still takes ours out, and not the player’s', () => {
+        makeSteam();
+        run('shortcut add', { os: 'chimeraos' });
+        const id = (crc32(`"${SCRIPT}"GameSlate`) | 0x80000000) >>> 0;
+        fs.writeFileSync(inGrid(`${id}p.png`), 'mine');
+        fs.writeFileSync(inGrid('77_logo.jpg'), 'our logo');
+        fs.writeFileSync(inGrid('notes.png'), 'our logo');
+        const node = path.join(home(), '.local/share/gameslate/node/bin/node');
+        fs.rmSync(node);
+        fs.writeFileSync(node, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+        const removed = run('shortcut remove', { os: 'chimeraos' });
+        expect(removed.status).toBe(0);
+        expect(pictures()).toEqual({
+            [`${id}p.png`]: 'mine',
+            '77_logo.jpg': 'our logo',
+            'notes.png': 'our logo',
+        });
+    });
 
     it('STEAMENTRY-23: on ChimeraOS an uninstall with no program left to do it with still ends well', () => {
         run('shortcut add', { os: 'chimeraos' });

@@ -317,6 +317,19 @@ function readRecord(file) {
     return record;
 }
 
+/* A record that can't be read is named once and moved aside, then every run goes on as with a lost
+ * one (STEAMENTRY-25): left in place it would refuse every later run. */
+function setAsideDamagedRecord(file, say) {
+    try {
+        readRecord(file);
+    } catch (e) {
+        /* Reported: said on the run's own output, and the damaged file is kept beside it to look at */
+        say(e instanceof Error ? e.message : String(e));
+        fs.rmSync(`${file}.damaged`, { force: true });
+        fs.renameSync(file, `${file}.damaged`);
+    }
+}
+
 /* the record with `files` for this folder, written only when that changes it */
 function saveRecord(file, record, grid, files) {
     const { [grid]: before, ...others } = record;
@@ -325,12 +338,27 @@ function saveRecord(file, record, grid, files) {
     writeWhole(file, Buffer.from(`${JSON.stringify(after, null, 2)}\n`), 0o600);
 }
 
-/* a file whose bytes are still those we wrote, or a link an earlier version made into `art` */
-function isOurPicture(file, written, art) {
+/* the names Steam looks for by an entry's number (gridNames): a file by one of these holding the
+ * bytes of a picture we ship is ours even with no record of it (STEAMENTRY-24) */
+const OUR_NAME = /^\d+(p|_hero|_logo)?\.png$/;
+
+/* the sha256 of each picture present in `art`: what this version ships */
+function shippedHashes(art) {
+    const found = new Set();
+    for (const name of fs.existsSync(art) ? fs.readdirSync(art) : [])
+        if (name.endsWith('.png')) found.add(sha256(fs.readFileSync(path.join(art, name))));
+    return found;
+}
+
+/* a file whose bytes are those we wrote or ship now, or a link an earlier version made into `art` */
+function isOurPicture(file, written, { art, shipped }) {
     const stat = fs.lstatSync(file);
     if (stat.isSymbolicLink()) return path.dirname(fs.readlinkSync(file)) === art;
+    if (!stat.isFile()) return false;
+    const hash = sha256(fs.readFileSync(file));
     return (
-        stat.isFile() && written !== undefined && written.includes(sha256(fs.readFileSync(file)))
+        (written !== undefined && written.includes(hash)) ||
+        (OUR_NAME.test(path.basename(file)) && shipped.has(hash))
     );
 }
 
@@ -342,7 +370,10 @@ function setPictures(grid, wanted, { art, recordFile }) {
     const record = readRecord(recordFile);
     const written = record[grid] ?? {};
     const there = fs.existsSync(grid) ? fs.readdirSync(grid) : [];
-    const ours = there.filter(name => isOurPicture(path.join(grid, name), written[name], art));
+    const shipped = shippedHashes(art);
+    const ours = there.filter(name =>
+        isOurPicture(path.join(grid, name), written[name], { art, shipped }),
+    );
     const theirs = there.filter(name => !ours.includes(name) && PICTURE.test(name)).map(stem);
     const due = [...wanted].filter(([name]) => !theirs.includes(stem(name)));
     const noted = due.map(([name, bytes]) => [
@@ -400,7 +431,10 @@ export function run([verb, command, name, art, recordFile], { home, procRoot, ui
             `usage: gs-steam-entry.mjs ${VERBS.join('|')} <command> <name> <pictures' folder> <record of the pictures>`,
         );
     const files = shortcutFiles(home);
-    const picture = numbersOf => pictureAll(files, numbersOf, { name, art, recordFile, say });
+    const picture = numbersOf => {
+        setAsideDamagedRecord(recordFile, say);
+        pictureAll(files, numbersOf, { name, art, recordFile, say });
+    };
     const numbers = {
         add: file => numbersInList(file, command),
         remove: () => [],

@@ -194,7 +194,10 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   - **The player's own pictures stay.** `steam-pictures.json` in the app's data folder keeps the
     sha256 of what was written, per account. Only a file whose bytes still match is replaced or
     removed; with any other picture there under that name, of any kind, ours isn't put in. Steam's
-    `.json` beside them (where a logo was moved to) is no picture.
+    `.json` beside them (where a logo was moved to) is no picture. A file also counts as ours when
+    its bytes equal a picture present in the app's `web/steam` and its name is one of the five
+    Steam looks for (the next three criteria); a picture whose bytes differ from every one of those
+    is the player's and is never replaced or removed.
   - **The number is the one in Steam's list**, never worked out again, so the pictures still match
     after the entry or the product is renamed. ChimeraOS adds the entry only at Steam's next start,
     so there it is the number ChimeraOS will give it (its command and name).
@@ -210,6 +213,19 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
 
   Held by: `tests/steam-art.test.ts` and both script tests. Not seen yet: the pictures in a real
   Steam. _(the maintainer, 2026-12-29: "no icon for gameslate though")_
+- **STEAMENTRY-24** **A lost record doesn't leave ours behind.** With `steam-pictures.json` gone,
+  a picture in `grid` whose bytes equal one we ship, under one of the five names, is ours: an
+  update writes the record again (so a later update replaces them), and a removal takes them out.
+  A picture of any other bytes under those names stays.
+- **STEAMENTRY-25** **A damaged record is named once and replaced.** The run says the record is
+  damaged, moves it to `steam-pictures.json.damaged` (kept to look at; an older one there is
+  replaced) and goes on as with a lost record. Chosen so a damaged file doesn't stay damaged and
+  refuse every later run; the cost is that pictures of an older version, whose bytes no longer
+  match what we ship, are taken for the player's and stay.
+- **STEAMENTRY-26** **An uninstall that can't run its Node still takes ours out.** On ChimeraOS
+  the shell, with no Node, takes from every account's `grid` the files named like the entry's
+  five whose bytes equal a shipped picture, and no other.
+  Held by: `tests/steam-entry-steam.test.ts`.
 - **STEAMENTRY-08** **A PC with no browser for it.** SteamOS's game mode has no browser, and the
   Deck's desktop has no GNOME Web by default. Where neither MiniBrowser nor GNOME Web is installed,
   on SteamOS or any other Linux, the entry **is not offered** and that is said: "This PC has no
