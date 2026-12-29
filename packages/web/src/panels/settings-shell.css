@@ -445,11 +445,19 @@ html.settings-popup-open .settings-page {
 /* STEAMENTRY-15: the code just made is wholly on a 1280 x 800 screen and on a phone. Settings is one
  * column (SETTINGS-156), so the room is the height: the QR is sized by it as well as the width, and
  * the block (its words, the QR, the typed code and Done) is scrolled into view when it appears */
+.settings-own .pairing-code {
+    padding-bottom: 12px;
+    scroll-margin-bottom: 12px;
+}
 .settings-own .pairing-code .share-qr {
-    width: clamp(180px, min(60vw, 34vh), 280px);
+    width: clamp(180px, min(60vw, 30vh), 280px);
 }
 /* STEAMENTRY-16: the pairing group's links (Factory reset…, Cancel) are the card's link colour, not the
  * page's dark trim */
+.settings-own .pairing-pc > .text-link-btn {
+    display: block;
+    margin-top: 8px;
+}
 .settings-own .pairing-pc .text-link-btn {
     color: var(--accent-text);
     text-decoration: underline;

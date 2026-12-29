@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { guardNotNull, type PairingCode } from '@gameslate/sdk';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextControl, useArrowFocus } from '../gamepad/arrowFocus.js';
 import { pairingApi } from '../testing/pairing.js';
 import { render } from '../testing/render.js';
@@ -71,6 +71,61 @@ describe('STEAMENTRY-14: a page opened by a key has its first control in focus',
     });
 });
 
+describe('STEAMENTRY-14: Enter on a real row, a page whose body is still loading', () => {
+    let release: (() => void) | null = null;
+    beforeEach(() => {
+        release = null;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string) =>
+                String(url).includes('/api/storage')
+                    ? new Promise<Response>(resolve => {
+                          release = () =>
+                              resolve(
+                                  new Response(
+                                      JSON.stringify({
+                                          totalBytes: 10,
+                                          maps: [{ gameId: 'mm', bytes: 10 }],
+                                      }),
+                                      { status: 200 },
+                                  ),
+                              );
+                      })
+                    : Promise.resolve(new Response('{}', { status: 404 })),
+            ),
+        );
+    });
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('never puts the focus on the crumb "Settings": the first control of the body takes it once it is there', async () => {
+        const r = settings();
+        keys();
+        const row = r.container.querySelector<HTMLElement>('[data-page="storage"]');
+        row?.focus();
+        /* Enter on the row: the key, then the click a browser makes for it */
+        act(
+            () =>
+                void row?.dispatchEvent(
+                    new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+                ),
+        );
+        act(() => row?.click());
+        const crumb = r.container.querySelector('.settings-crumbs a');
+        expect(crumb).not.toBeNull();
+        expect(document.activeElement).not.toBe(crumb);
+        expect(document.activeElement?.closest('.settings-crumbs')).toBeNull();
+        await act(async () => {
+            release?.();
+            await new Promise(done => setTimeout(done, 0));
+        });
+        const body = r.container.querySelector('.settings-card-body');
+        expect(body?.querySelector('button, a[href], input, summary')).not.toBeNull();
+        expect(document.activeElement).toBe(body?.querySelector('button, a[href], input, summary'));
+    });
+});
+
 describe('STEAMENTRY-15: the code just made', () => {
     const code: PairingCode = {
         id: 'c1',
@@ -124,7 +179,11 @@ describe('STEAMENTRY-15: the code just made', () => {
             'utf8',
         ).replace(/\/\*[\s\S]*?\*\//g, '');
         expect(css).toMatch(
-            /\.settings-own \.pairing-code \.share-qr\s*\{\s*width: clamp\(180px, min\(60vw, 34vh\), 280px\)/,
+            /\.settings-own \.pairing-code \.share-qr\s*\{\s*width: clamp\(180px, min\(60vw, 30vh\), 280px\)/,
+        );
+        /* the block ends clear of the window's bottom edge, however it is scrolled into view */
+        expect(css).toMatch(
+            /\.settings-own \.pairing-code\s*\{[^}]*padding-bottom: 12px[^}]*scroll-margin-bottom: 12px/,
         );
     });
 });
@@ -218,6 +277,37 @@ describe('STEAMENTRY-16: Down from Copy link', () => {
         );
     });
 
+    it('Factory reset… is on a row of its own under Add a device, so Down from a row above reaches Add a device at every width', () => {
+        const css = readFileSync(
+            path.join(import.meta.dirname, 'settings-shell.css'),
+            'utf8',
+        ).replace(/\/\*[\s\S]*?\*\//g, '');
+        expect(css).toMatch(
+            /\.settings-own \.pairing-pc > \.text-link-btn\s*\{[^}]*display: block/,
+        );
+    });
+
+    it('with the phone layout, Add a device and Factory reset… on rows of their own, Down from Copy link is Add a device', () => {
+        const r = render(<Page />);
+        document.body.append(r.container);
+        const b = (name: string) => {
+            const el = [...r.container.querySelectorAll<HTMLElement>('button')].find(x =>
+                x.textContent?.includes(name),
+            );
+            guardNotNull(el, `no ${name}`);
+            return el;
+        };
+        /* 390 wide: Show QR code and Copy link on a row, Add a device alone at the left, Factory
+         * reset… alone on the row below (the whole width of its text, centred in its own row) */
+        box(b('Show QR code'), [16, 100, 150]);
+        box(b('Copy link'), [172, 100, 120]);
+        box(b('Add a device'), [16, 150, 140]);
+        box(b('Factory reset…'), [16, 200, 358]);
+        const list = [...r.container.querySelectorAll<HTMLElement>('button')];
+        expect(nextControl(list, b('Copy link'), 'down')).toBe(b('Add a device'));
+        expect(nextControl(list, b('Add a device'), 'down')).toBe(b('Factory reset…'));
+    });
+
     it('Factory reset… is in the link colour of the cards, not the page trim', () => {
         const css = readFileSync(
             path.join(import.meta.dirname, 'settings-shell.css'),
@@ -280,6 +370,24 @@ describe('STEAMENTRY-17: a held Enter presses nothing the page has just put in f
         expect(done).toBeDefined();
         expect(enter(done as Element, true).defaultPrevented).toBe(true);
         expect(api.closeCode).not.toHaveBeenCalled();
+    });
+
+    it('in a text field of Settings a held key goes through: it types', () => {
+        function Field() {
+            const page = useRef<HTMLDivElement>(null);
+            useSettingsInput(page, { place: 'ai', later: [], go: () => undefined });
+            return (
+                <div ref={page}>
+                    <input type="text" />
+                    <textarea />
+                </div>
+            );
+        }
+        const r = render(<Field />);
+        document.body.append(r.container);
+        for (const el of r.container.querySelectorAll('input, textarea')) {
+            expect(enter(el, true).defaultPrevented).toBe(false);
+        }
     });
 
     it('outside Settings a repeat is left alone', () => {

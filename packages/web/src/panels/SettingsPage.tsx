@@ -1,4 +1,4 @@
-import { pageControlsOf } from '../gamepad/arrowFocus.js';
+import { focusFirstControlWhenReady } from '../gamepad/firstControl.js';
 import { usedKeys } from '../gamepad/keyedInput.js';
 import {
     useEffect,
@@ -146,9 +146,12 @@ function askedPlace({ problemFocus, pluginFocus }: SettingsPageProps): SettingsP
 function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | null>) {
     const left = useRef<{ from: SettingsPageId; scrollTop: number } | null>(null);
     const last = useRef<SettingsPlace>(null);
+    const stopFirst = useRef<() => void>(() => undefined);
+    useEffect(() => () => stopFirst.current(), []);
     useLayoutEffect(() => {
         const el = page.current;
         if (el === null) return;
+        stopFirst.current();
         if (place === null) {
             const kept = left.current;
             left.current = null;
@@ -163,10 +166,7 @@ function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | nul
             el.scrollTop = 0;
             /* a key or a controller opened it: the first control of the page is in focus, ringed
              * (STEAMENTRY-14); a touch or a click leaves the page as it was */
-            if (usedKeys()) {
-                const body = el.querySelector<HTMLElement>('.settings-card-body');
-                (pageControlsOf(body)[0] ?? pageControlsOf(el)[0])?.focus({ preventScroll: true });
-            }
+            if (usedKeys()) stopFirst.current = focusFirstControlWhenReady(el);
         }
         last.current = place;
     }, [place, page]);

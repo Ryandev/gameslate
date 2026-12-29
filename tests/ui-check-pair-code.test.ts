@@ -20,6 +20,25 @@ describe('ui-check-pair-code: the code on the screen', () => {
     it('passes a code wholly on screen with Done ringed', () => {
         expect(pairCodeProblems('1280x800', good)).toEqual([]);
     });
+    it('fails Done flush on the bottom edge of the window, as the Thinkpad measured it (780.09 of 780, 800.00 of 800)', () => {
+        for (const [bottom, view] of [
+            [780.09, 780],
+            [800, 800],
+            [792.5, 800],
+        ] as const) {
+            const m = {
+                ...good,
+                viewHeight: view,
+                parts: [...good.parts.slice(0, 2), part('Done', bottom - 44, 44)],
+            };
+            const out = pairCodeProblems('x', m);
+            expect(out).toHaveLength(1);
+            expect(out[0]).toContain('Done');
+            expect(out[0]).toContain('clear of the bottom');
+        }
+        const ok = { ...good, parts: [...good.parts.slice(0, 2), part('Done', 748, 44)] };
+        expect(pairCodeProblems('x', { ...ok, viewHeight: 800 })).toEqual([]);
+    });
     it('fails the QR running off the bottom, saying how much and where', () => {
         const m = { ...good, parts: [part('the QR', 600, 320, 0.62), ...good.parts.slice(1)] };
         const out = pairCodeProblems('1280x800', m);

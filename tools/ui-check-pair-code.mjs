@@ -15,6 +15,8 @@ const SIZES = [
     { name: '390x780 phone', width: 390, height: 780 },
 ];
 const RING_PX = 3;
+/* the last part of the block ends at least this far above the bottom of the window: flush on the edge is a failure */
+const CLEAR_PX = 8;
 const STEP_MS = 10_000;
 const SWITCH = 'Let other devices on this network connect';
 
@@ -29,6 +31,10 @@ export function pairCodeProblems(size, m) {
             problems.push(`${size}: ${name} was not found`);
             continue;
         }
+        if (name === 'Done' && p.box.bottom > m.viewHeight - CLEAR_PX)
+            problems.push(
+                `${size}: ${name} ends at ${p.box.bottom.toFixed(1)} of ${m.viewHeight}, not ${CLEAR_PX} px clear of the bottom of the window`,
+            );
         const area = p.box.width * p.box.height;
         if (area <= 0) problems.push(`${size}: ${name} has no size`);
         else if (p.shown < area - 1)

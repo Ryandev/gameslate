@@ -42,12 +42,12 @@ export function useSettingsInput(
     }, [page]);
     /* a held Enter is not a press for the control the page has just put in focus: a browser clicks a
      * focused button for every repeat, and a controller's A comes as Enter from Steam's layouts
-     * (STEAMENTRY-17). Only the first press of a hold activates anything in Settings. */
+     * (STEAMENTRY-17); a text field types what is held. Only the first press of a hold activates anything in Settings. */
     useEffect(() => {
         const onKey = (ev: KeyboardEvent) => {
             if (!ev.repeat || (ev.key !== 'Enter' && ev.key !== ' ')) return;
             const to = ev.target;
-            if (!(to instanceof Element)) return;
+            if (!(to instanceof Element) || isTextEntry(to)) return;
             if (page.current?.contains(to) || to.closest(DIALOGS) !== null) ev.preventDefault();
         };
         window.addEventListener('keydown', onKey, true);
