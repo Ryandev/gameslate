@@ -152,6 +152,60 @@ async function openLive(cookie: string): Promise<WebSocket> {
     return ws;
 }
 
+/** A device's POST whose body is sent in two parts: `started` once the first is on its way and
+ * the daemon has had time to read the headers; `finish` sends the rest and answers. */
+function holdBody(route: string, cookie: string) {
+    const holder: { req?: http.ClientRequest } = {};
+    const answer = new Promise<Answer>(resolve => {
+        const req = https.request(
+            {
+                host: LAN,
+                servername: HTTPS_NAME,
+                port,
+                ca: authorityPem,
+                path: route,
+                method: 'POST',
+                agent: false,
+                headers: {
+                    host: `${HTTPS_NAME}:${port}`,
+                    'content-type': 'application/json',
+                    'content-length': 2,
+                    'user-agent': IPAD,
+                    cookie,
+                },
+            },
+            res => {
+                const chunks: Buffer[] = [];
+                res.on('data', (c: Buffer) => chunks.push(c));
+                res.on('end', () =>
+                    resolve({
+                        status: res.statusCode ?? 0,
+                        body: Buffer.concat(chunks).toString(),
+                        cookie: '',
+                    }),
+                );
+            },
+        );
+        /* the daemon cuts a demoted device's connections: no answer, status 0 */
+        req.on('error', () => resolve({ status: 0, body: '', cookie: '' }));
+        holder.req = req;
+    });
+    const started = new Promise<void>(resolve => {
+        const begin = () => {
+            holder.req?.write('{', () => setTimeout(resolve, HEADERS_READ_MS));
+        };
+        setImmediate(begin);
+    });
+    return {
+        started,
+        finish: () => {
+            holder.req?.end('}');
+            return answer;
+        },
+    };
+}
+const HEADERS_READ_MS = 300;
+
 const closes = (ws: WebSocket) => new Promise<void>(resolve => ws.once('close', () => resolve()));
 const makeMain = (id: string, as: 'pc' | 'device' = 'pc', cookie?: string) =>
     as === 'pc'
@@ -172,7 +226,7 @@ describe('POST /api/pairing/main (PAIRING-79)', () => {
         ] as const) {
             const refused = await makeMain(other.id, 'device', cookie);
             expect(refused.status, who).toBe(403);
-            expect(json(refused), who).not.toEqual(expect.objectContaining({ asker: 'pc' }));
+            expect(json(refused), who).toEqual({ error: ONLY_PC });
         }
         expect((await listed()).devices.find(d => d.main)?.id).toBe(main?.id);
         await fromPc('/api/pairing/reset', {});
@@ -189,6 +243,11 @@ describe('POST /api/pairing/main (PAIRING-79)', () => {
         const closed = Promise.all([closes(oldWs), closes(newWs)]);
         const done = await makeMain(next.id);
         expect(done.status).toBe(200);
+        /* PAIRING-111: the answer names who the main device was, by id and name only */
+        const answer = json(done) as { view: { asker: string }; before: unknown };
+        expect(answer.view.asker).toBe('pc');
+        expect(Object.keys(answer).sort()).toEqual(['before', 'view']);
+        expect(answer.before).toEqual({ id: oldId, name: 'iPad · Safari' });
         await closed;
         const after = await listed();
         expect(after.devices.map(d => [d.id, d.main]).sort()).toEqual(
@@ -228,6 +287,50 @@ describe('POST /api/pairing/main (PAIRING-79)', () => {
         expect((await listed()).devices.some(d => d.main)).toBe(false);
         expect((await makeMain(again.id)).status).toBe(200);
         expect((await listed()).devices.find(d => d.main)?.id).toBe(again.id);
+        await fromPc('/api/pairing/reset', {});
+    });
+
+    it('PAIRING-79: the device that already is the main device is answered 409 in the PC’s words, and nothing changes', async () => {
+        const first = await fromDevice('/api/pairing/claim', {});
+        const mainId = (await listed()).devices.find(d => d.main)?.id ?? '';
+        await pairDevice();
+        await fromPc('/api/pairing/add', {});
+        const refused = await makeMain(mainId);
+        expect(first.status).toBe(200);
+        expect(refused.status).toBe(409);
+        expect(json(refused)).toEqual({ error: 'That device is already the main device.' });
+        const after = await listed();
+        expect(after.devices.find(d => d.main)?.id).toBe(mainId);
+        expect(after.pending).toHaveLength(1);
+        await fromPc('/api/pairing/reset', {});
+    });
+
+    it('PAIRING-79: a write that fails answers 500 in a fixed sentence and changes nothing', async () => {
+        await fromDevice('/api/pairing/claim', {});
+        const mainId = (await listed()).devices.find(d => d.main)?.id ?? '';
+        const next = await pairDevice();
+        fs.chmodSync(tmp, 0o500);
+        let refused: Answer;
+        try {
+            refused = await makeMain(next.id);
+        } finally {
+            fs.chmodSync(tmp, 0o700);
+        }
+        expect(refused.status).toBe(500);
+        expect(json(refused)).toEqual({ error: "GameSlate couldn't save its paired devices." });
+        expect((await listed()).devices.find(d => d.main)?.id).toBe(mainId);
+        await fromPc('/api/pairing/reset', {});
+    });
+
+    it('PAIRING-113: a request the old main device began before the move, its body still coming, makes no code when it arrives', async () => {
+        const first = await fromDevice('/api/pairing/claim', {});
+        const next = await pairDevice();
+        const held = holdBody('/api/pairing/add', first.cookie);
+        await held.started;
+        expect((await makeMain(next.id)).status).toBe(200);
+        const late = await held.finish();
+        expect([0, 403]).toContain(late.status);
+        expect((await listed()).pending).toEqual([]);
         await fromPc('/api/pairing/reset', {});
     });
 

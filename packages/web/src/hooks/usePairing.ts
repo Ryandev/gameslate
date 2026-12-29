@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+    MakeMainAnswerSchema,
     PairingCodeSchema,
     PairingViewSchema,
+    type MakeMainAnswer,
     type PairingCode,
     type PairingView,
     guard,
@@ -21,6 +23,11 @@ import { usePlugins, type PluginsApi } from './usePlugins.js';
  * that runs out shows without a reload */
 const PC_POLL_MS = 5000;
 
+/** What a Make main came to: `before` is who the PC says the main device was at the move, not
+ * whoever this page's list held before the press (PAIRING-111). */
+export type MakeMainResult =
+    { kind: 'refused'; said: string } | { kind: 'made'; before: MakeMainAnswer['before'] };
+
 export interface PairingApi {
     /** undefined until the PC answers */
     view: PairingView | undefined;
@@ -32,9 +39,9 @@ export interface PairingApi {
     closeCode: () => void;
     cancel: (id: string) => void;
     remove: (id: string) => void;
-    /** the PC's own page makes a paired device the main device (PAIRING-79): null once the PC
-     * did, else why not */
-    makeMain: (id: string) => Promise<string | null>;
+    /** the PC's own page makes a paired device the main device (PAIRING-79): what the PC did, or
+     * why not in its words */
+    makeMain: (id: string) => Promise<MakeMainResult>;
     /** resolves null once the PC has reset, else why it didn't (also in `error`) */
     reset: () => Promise<string | null>;
     /** reads who this page is again, and claims if GameSlate has since lost its main device (a
@@ -163,17 +170,19 @@ function usePairingReads(
     }, [read, polling]);
 }
 
-/* the PC's own page moves the main device (PAIRING-79): null once the PC did, else why not in its
- * words; the box that asked says it, so the page's pairing error is left alone */
+/* the PC's own page moves the main device (PAIRING-79): what it did, else why not in its words;
+ * the box that asked says it, so the page's pairing error is left alone */
 const makeMainWith =
     (show: (json: unknown) => unknown) =>
-    (id: string): Promise<string | null> =>
+    (id: string): Promise<MakeMainResult> =>
         ask('/api/pairing/main', { id })
-            .then(show)
-            .then(
-                () => null,
-                (e: unknown) => messageOf(e),
-            );
+            .then(json => {
+                const answer = MakeMainAnswerSchema.parse(json);
+                /* show sets the view; the view it returns is not needed here */
+                void show(answer.view);
+                return { kind: 'made', before: answer.before } satisfies MakeMainResult;
+            })
+            .catch((e: unknown): MakeMainResult => ({ kind: 'refused', said: messageOf(e) }));
 
 /** The order of a page's reads and its claim: see `usePairing`. */
 interface ReadOrder {

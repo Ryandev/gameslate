@@ -18,7 +18,10 @@ export const seenWhen = (d: PairedDeviceView): string =>
 /** What is on screen: nothing, the question about a device, or the offer to Remove the old main
  * device. */
 export type MakeMainFlow =
-    { kind: 'idle' } | { kind: 'asking'; id: string } | { kind: 'offer'; old: PairedDeviceView };
+    { kind: 'idle' } | { kind: 'asking'; id: string } | { kind: 'offer'; old: OldMain };
+
+/** The device the PC says was the main device at the move (PAIRING-111). */
+export type OldMain = { id: string; name: string };
 
 export const IDLE: MakeMainFlow = { kind: 'idle' };
 
@@ -58,10 +61,11 @@ function Question(props: {
         setBusy(true);
         setSaid(null);
         /* the answer is handled in the then: a refusal is said in this box, nothing is left to await */
-        void api.makeMain(device.id).then(answer => {
+        void api.makeMain(device.id).then(result => {
             setBusy(false);
-            if (answer !== null) setSaid(answer);
-            else setFlow(old !== undefined ? { kind: 'offer', old } : IDLE);
+            if (result.kind === 'refused') setSaid(result.said);
+            /* the PC's word on who it was, not this page's list from before the press */
+            else setFlow(result.before !== null ? { kind: 'offer', old: result.before } : IDLE);
         });
     };
     return (
@@ -91,11 +95,15 @@ function Question(props: {
 }
 
 function Offer(props: {
-    old: PairedDeviceView;
+    old: OldMain;
+    /* the page's list, only for the last seen of that device when it holds it */
+    devices: readonly PairedDeviceView[];
     api: Pick<PairingApi, 'remove'>;
     onDone: () => void;
 }) {
     const { old } = props;
+    const listed = props.devices.find(d => d.id === old.id);
+    const seen = listed === undefined ? '' : ` (last seen ${seenWhen(listed)})`;
     const [armed, setArmed] = useState(false);
     useEffect(() => {
         const timer = window.setTimeout(() => setArmed(true), OFFER_ARMS_MS);
@@ -104,7 +112,7 @@ function Offer(props: {
     return (
         <SettingsPopup
             title="Remove the old main device?"
-            goes={`${old.name} (last seen ${seenWhen(old)}) is unpaired and must be paired again to come back.`}
+            goes={`${old.name}${seen} is unpaired and must be paired again to come back.`}
             stays="Every other paired device stays paired."
             confirm="Remove"
             kind="danger"
@@ -129,7 +137,15 @@ export function MakeMainDialog(props: {
     const { flow, devices, api, setFlow } = props;
     if (flow.kind === 'idle') return null;
     if (flow.kind === 'offer')
-        return <Offer key="offer" old={flow.old} api={api} onDone={() => setFlow(IDLE)} />;
+        return (
+            <Offer
+                key={`offer-${flow.old.id}`}
+                old={flow.old}
+                devices={devices}
+                api={api}
+                onDone={() => setFlow(IDLE)}
+            />
+        );
     const { id } = flow;
     const device = devices.find(d => d.id === id);
     if (device === undefined) return null;

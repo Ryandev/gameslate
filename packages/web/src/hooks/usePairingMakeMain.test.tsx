@@ -2,7 +2,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PairingView } from '@gameslate/sdk';
 import { renderHook } from '../testing/renderHook.js';
-import { usePairing } from './usePairing.js';
+import { usePairing, type MakeMainResult } from './usePairing.js';
 
 /* PAIRING-79: the real hook behind Make main. */
 
@@ -39,16 +39,19 @@ const settle = () => act(async () => {});
 afterEach(() => vi.unstubAllGlobals());
 
 describe('usePairing makeMain (PAIRING-79)', () => {
-    it('PAIRING-79: a 200 posts the id to /api/pairing/main, shows the answer and resolves null', async () => {
-        const posts = stubPc({ status: 200, body: AFTER });
+    it('PAIRING-79, 111: a 200 posts the id to /api/pairing/main, shows the answer’s view and resolves who the main device was', async () => {
+        const posts = stubPc({
+            status: 200,
+            body: { view: AFTER, before: { id: 'old', name: 'iPad · Safari' } },
+        });
         const h = renderHook(() => usePairing('live', 0));
         await settle();
-        let said: string | null = 'unset';
+        let result: MakeMainResult | null = null;
         await act(async () => {
-            said = await h.result.current.makeMain('new');
+            result = await h.result.current.makeMain('new');
         });
         expect(posts).toEqual([{ url: '/api/pairing/main', body: { id: 'new' } }]);
-        expect(said).toBeNull();
+        expect(result).toEqual({ kind: 'made', before: { id: 'old', name: 'iPad · Safari' } });
         expect(h.result.current.view).toEqual(AFTER);
         h.unmount();
     });
@@ -62,11 +65,11 @@ describe('usePairing makeMain (PAIRING-79)', () => {
             stubPc({ status, body: { error: words } });
             const h = renderHook(() => usePairing('live', 0));
             await settle();
-            let said: string | null = null;
+            let result: MakeMainResult | null = null;
             await act(async () => {
-                said = await h.result.current.makeMain('new');
+                result = await h.result.current.makeMain('new');
             });
-            expect(said).toBe(words);
+            expect(result).toEqual({ kind: 'refused', said: words });
             expect(h.result.current.view).toEqual(BEFORE);
             expect(h.result.current.error).toBeNull();
             h.unmount();

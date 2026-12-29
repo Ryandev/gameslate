@@ -344,6 +344,26 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   dialog's No sends nothing and its Yes offers Remove; and the command's list prints name, last
   seen, main and id.
 
+- **PAIRING-110** (PAIRING-79's follow-ups, #967) A move of the main device never unpairs the device
+  it demoted: the old main device that was unseen for over 400 days stays listed in the very
+  answer that says "<name> stays paired.", and the move is never turned into a 500 by a second
+  write (the 400-day clean-up) that fails after the move was saved. **Chosen:** the clean-up spares
+  the demoted device until it is next seen, removed or the PC restarts, so the answer is one write.
+  Proved by: a store test with the old main device unseen for 401 days.
+- **PAIRING-111** `POST /api/pairing/main` answers `{ view, before }`: `view` is the PC's view as
+  before, and `before` is who the main device was as the PC saw it at the move, `{ id, name }` (the
+  name as the list shows it, nothing else) or `null` when there was none or it was the PC's own
+  browser. The dialog's offer to Remove the old main device names that device, not whoever its own
+  list held before the press, so a move made in a terminal in between does not point Remove at
+  the wrong device. Proved by: a route test of the answer, a dialog test whose list is stale.
+- **PAIRING-112** `gameslate pairing main <id>` for the device that already is the main device
+  says "<name> is already the main device." at once, without asking, and exits 0 (nothing changed,
+  so nothing is wrong). Proved by: a command test that fails if it asks.
+- **PAIRING-113** A request made by the main device whose body is still on its way when the PC moves
+  the main device makes no pending code and changes nothing: the move closes the old main device's
+  connections (PAIRING-79), so the request is cut, not answered. Proved by: a route test with a
+  body held open across the move (it fails if the old main device's connections stay open).
+
 - **PAIRING-82** **Decided (the maintainer, 2026-12-28):** "if turned off,
   only visible via localhost/127.0.0.1. The UI is currently read only without a pairing token,
   which was not the goal: it should have no access without a pairing token, and this toggle
