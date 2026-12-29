@@ -6,7 +6,7 @@
  * (v2.4.2 when this was written); the labels in quotes are the app's own (APP_WORDS, held by a
  * test to packages/web/src).
  */
-import { supportRows } from './support.mjs';
+import { WINDOWS_PC_GAMES, supportRows } from './support.mjs';
 import { DEMO_PATH, INSTALL_URL, REPO_URL, RELEASES_URL, esc } from './shell.mjs';
 
 /** Every label the page quotes from the app, as the app writes it (a test finds each in its source). */
@@ -26,9 +26,10 @@ export const APP_WORDS = [
 export const SOH_PATH = 'shipofharkinian/';
 
 /* sources: windows-memory.md (PlayStation in RetroArch or DuckStation; WINMEM-02's fixed list),
- * windows.md ("Native Windows ports: not built", the audit of #21), the README's install steps */
+ * windows-games.md (the listed PC games, WINGAME-01, and "Seen on Windows"), the README's install steps */
 const WORKS_LEAD =
-    'GameSlate runs on a gaming PC with Windows, or with Linux on an x86-64 processor, and shows on any phone or tablet in the same home network, in its browser. On Windows it reads PlayStation games in RetroArch or DuckStation, and no other kind of game yet: Ship of Harkinian and the other PC ports are read on Linux only.';
+    'GameSlate runs on a gaming PC with Windows, or with Linux on an x86-64 processor, and shows on any phone or tablet in the same home network, in its browser. On Windows it reads PlayStation games in RetroArch or DuckStation. ' +
+    WINDOWS_PC_GAMES;
 
 /** The "Does it work for me?" section (SITE-10, SITE-11). */
 export function worksSection(support) {
@@ -54,8 +55,8 @@ ${body}
 <ul class="notes">
 <li>“Seen working” is the plugin’s own record: a run of that version checked against the game’s screen, or, for Wind Waker, Sonic Adventure, Demon’s Souls and Sonic Unleashed, a shared save that was loaded (the Linux column says which, build by build). Linux is where the plugins are made and checked.</li>
 <li>${unseen} more games have a plugin whose only record is a run of the game’s attract mode, or tests. They are not listed.</li>
-<li>Windows: only Castlevania: Symphony of the Night has been tried on Windows, by reading its memory in RetroArch and DuckStation and a title-screen read. The other PlayStation games use the same reader there and are not claimed until seen.</li>
-<li>Ship of Harkinian: the plugin reads version 9.1.2. Newer ones, 9.3.3 among them, are not supported yet. <a href="${SOH_PATH}">Ship of Harkinian, in detail</a>.</li>
+<li>Windows: of the console games, only Castlevania: Symphony of the Night has been tried on Windows, by reading its memory in RetroArch and DuckStation and a title-screen read. The other PlayStation games use the same reader there and are not claimed until seen. The two PC ports were checked place by place, not played through; enemies have health bars there, but one going down has not been watched on Windows. Mods are not checked, and a modded game may show wrong things.</li>
+<li>Ship of Harkinian: GameSlate 2.4.2 reads version 9.1.2 only, on Linux. Releases after it also read 9.3.3, on Linux and on Windows. <a href="${SOH_PATH}">Ship of Harkinian, in detail</a>.</li>
 </ul>
 </section>`;
 }
@@ -99,7 +100,7 @@ export const FIRST_STEPS = [
     {
         id: 'game',
         title: 'Start your game',
-        text: 'On Linux, start it through GameSlate: for a PC game in Steam, set the game’s launch options to ~/.local/bin/gameslate run -- %command%. That is your yes to GameSlate reading that game, and until then the app says “Launch a game through GameSlate to start”. A console game started from Steam uses a wrapper shortcut instead, named for the system (n64-gameslate, ps1-gameslate, ngc-gameslate, dreamcast-gameslate, and ps3-gameslate and xbox360-gameslate for PS3 and Xbox 360); the install steps list them all. On Windows, start RetroArch (PCSX-ReARMed) or DuckStation with your disc, kept in a Games\\PSX or ROMs\\psx folder in your user folder, which GameSlate looks in by itself.',
+        text: 'On Linux, start it through GameSlate: for a PC game in Steam, set the game’s launch options to ~/.local/bin/gameslate run -- %command%. That is your yes to GameSlate reading that game, and until then the app says “Launch a game through GameSlate to start”. A console game started from Steam uses a wrapper shortcut instead, named for the system (n64-gameslate, ps1-gameslate, ngc-gameslate, dreamcast-gameslate, and ps3-gameslate and xbox360-gameslate for PS3 and Xbox 360); the install steps list them all. On Windows, start RetroArch (PCSX-ReARMed) or DuckStation with your disc, kept in a Games\\PSX or ROMs\\psx folder in your user folder, which GameSlate looks in by itself. In releases after 2.4.2, start Ship of Harkinian or 2 Ship 2 Harkinian there as you always do, and press Allow the first time GameSlate asks to read it.',
     },
     {
         id: 'build',

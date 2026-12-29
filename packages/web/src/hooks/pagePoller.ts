@@ -30,6 +30,9 @@ export interface PolledRead<T> {
     /** takes part in the page's poll; the answer held, if any, is delivered at once. Returns what
      * ends it. */
     subscribe: (period: () => number, deliver: (answer: Answer<T>) => void) => () => void;
+    /** the PC was changed (a change begun or answered), whether or not anyone is reading: the
+     * answer held and any read going are from before it, and are never given to a reader */
+    changed: () => void;
 }
 
 /** What the poller keeps of a read that has subscribers: when it is next due, on its own period. */
@@ -71,18 +74,31 @@ export function polledRead<T>(read: () => Promise<T>): PolledRead<T> {
     const subscribers = new Set<Subscriber<T>>();
     let held: Answer<T> | null = null;
     let answeredAt = Date.now();
+    /* when the PC last changed (a `stamp`), and the `began` of the answer held */
+    let changedAt = 0;
+    let heldBegan = 0;
     const keep = (answer: Answer<T>): void => {
-        held = answer;
+        /* with nobody reading there is nothing to hold it for (the next page starts from nothing) */
+        held = subscribers.size > 0 ? answer : null;
+        heldBegan = answer.began;
         answeredAt = Date.now();
         for (const s of [...subscribers]) s.deliver(answer);
     };
+    /* A read that began before the last change may hold what the PC held before it, and the one
+     * going may be such a read: after a change the ask waits for it and reads once more, and a
+     * read that was going when a change was made is never the answer (SETTINGS-681). */
     const ask = async (): Promise<void> => {
-        const began = stamp();
-        try {
-            keep({ ok: true, value: await flight.join(), began });
-        } catch (error) {
-            /* Reported: the failure goes to every subscriber as the answer (their error line) */
-            keep({ ok: false, error, began });
+        for (;;) {
+            const began = stamp();
+            try {
+                const value = await (changedAt > heldBegan ? flight.fresh() : flight.join());
+                if (changedAt > began && subscribers.size > 0) continue;
+                keep({ ok: true, value, began });
+            } catch (error) {
+                /* Reported: the failure goes to every subscriber as the answer (their error line) */
+                keep({ ok: false, error, began });
+            }
+            return;
         }
     };
     const entry: Entry = {
@@ -95,7 +111,8 @@ export function polledRead<T>(read: () => Promise<T>): PolledRead<T> {
     const fresh = async (): Promise<T> => {
         const began = stamp();
         const value = await flight.fresh();
-        if (subscribers.size > 0) {
+        /* a read that began before the last change is from before it: given back to the caller, never held */
+        if (subscribers.size > 0 && changedAt < began) {
             keep({ ok: true, value, began });
             if (!entry.going) due(entry, entry.period());
         }
@@ -122,5 +139,9 @@ export function polledRead<T>(read: () => Promise<T>): PolledRead<T> {
             }
         };
     };
-    return { join: flight.join, fresh, subscribe };
+    const changed = (): void => {
+        changedAt = stamp();
+        held = null;
+    };
+    return { join: flight.join, fresh, subscribe, changed };
 }

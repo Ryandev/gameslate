@@ -73,12 +73,26 @@ own (native) memory, so a pack could place only what happens to note its positio
 
 - **MONO-04** A library the attached process has loaded is found by its file name: its base address
   and its build id, read from the library as it is loaded. One that isn't loaded is none.
+- **MONO-26** A Windows library, in a game under Proton, is found the same way. Its build id is the GUID of
+  its own PDB, read from its headers in memory; a header that can't be read yet, or a part
+  of the way there (the DOS header, the debug directory, the record) that is still all zeros, is waited
+  for, never taken for a library without an id. That is one that names no debug directory, or whose
+  directory is filled in and lists no such record.
 - **MONO-05** Mono is read only when the build id that names its exact version (its own, or, where
   Unity's library has none, that of `UnityPlayer.so` beside it) is one GameSlate has a layout for.
   Another is refused, naming the library and the build id; no nearby layout is tried.
 - **MONO-06** Each layout's offsets agree with that library's own code (its accessor functions), or,
   for the few that none shows, with objects of known values made by that library. _Held by a test run
   by hand with the library (`UNITY_MONO_LIBRARY`), since it can't be committed._
+- **MONO-27** Unity 6000.0.61f1's `mono-2.0-bdwgc.dll` has a layout of its own, and everything asked of the
+  older one holds for it. Another build of that library is refused, and nothing of it is read.
+- **MONO-28** In a game under Proton the file that holds the engine is `UnityPlayer.dll`: a refusal names it
+  and its build id, never the program's. No Windows engine has a layout, so `native` is refused there
+  while the classes are still answered.
+- **MONO-29** In a running game under Proton, a query is waited for while the game starts and then found,
+  what it leads to is what the game's screen shows, and no class the game's code has is missing. An
+  unfinished one whose last name another class shares is counted apart, as unsure.
+  _Held by a test run by hand (`UNITY_MONO_GAME`), since a game can't be committed._
 - **MONO-16** Structs worked out from Unity's source, before anyone has the library, are what the
   compiler makes of that source, by a way that gives a measured library's layout too. They are no
   layout by themselves: every game on that Mono is refused until its own library is measured. _Held by
@@ -194,16 +208,39 @@ then the proof. With a copy of the game:
    `Managed` folder) and `UNITY_MONO_ETC`: it starts that library in a program of
    ours (`testing/mono-host.c`), and compares the reader's answer for every class of two assemblies, a
    string and an array with Mono's own. It must pass whole. The entry above did on 2026-12-23.
-   As it stands it can't see two things the newer Mono does. Both are required before an entry for it
-   goes in, so extend the check first:
-   - **A class looked up before the host sets it up**, then again after. That Mono may count a class's
+   It holds two things of the newer Mono too:
+   - **A class looked at before the host sets it up**, then again after. That Mono may count a class's
      methods only as it makes the method table, so a count kept from the first look would give a
-     method's address as the statics. The host sets up every class it
-     compares before the reader starts.
-   - **A field inherited from a generic instance** (a class whose parent is a `Name<…>`). The check asks
-     each class only for its own fields, so a wrong field count there would pass.
-6. **The game.** The plugin then pins the program and the game code. Proton needs more: a PE library
-   in `findModule`.
+     method's address as the statics.
+   - **A field inherited from a generic instance** (a class with a `Name<…>` among its parents), whose
+     field count is kept elsewhere.
+6. **The game.** The plugin then pins the program and the game code. Check it on the running game
+   too (below).
+
+**A Windows library, for a game under Proton**, takes the same steps with these differences:
+
+- **Identity** is the GUID of the library's own PDB, which the core reads from its headers:
+  `UnityPlayer.dll` isn't needed to name it.
+- **The structs** are not Linux's: from `parent` on, a class's fields sit 8 bytes later.
+- **The proof** needs the host built for Windows, and Proton to run it. Build `testing/mono-host.c` with a
+  Windows C compiler (`zig cc -target x86_64-windows-gnu`), and set `UNITY_MONO_HOST` to a program that
+  takes the host's four arguments, turns the paths into Windows ones (`Z:\...`), runs the host with them in
+  a copy of a Proton prefix, passes its output and input on, and stays its parent. Proton's
+  `runinprefix` sends a program's output to its log (`PROTON_LOG`), so the program reads it from there.
+  Unity 6000.0.61f1's passed whole on 2026-12-29.
+
+### On a running game
+
+`mono-game.test.ts` (MONO-29) starts a game, waits for it with the reader, and compares what a query leads
+to with what its screen shows. `UNITY_MONO_GAME` names a JSON file, kept with the game and never committed:
+
+- `command`: what starts a **copy** of the game's prefix and save, silent and without a network, and ends
+  it when told to. The test must be its parent: Linux lets a process read only what it started.
+- `library`, and `classes`: a file of the classes in the game code's own metadata, one a line as assembly,
+  namespace and name with tabs between.
+- `query`: a `MonoQuery`. `reads`: by name, a `path` (`key.static`, then `key.field` of what each step
+  points to), `as` (`string`, `int32` or `floats`, an array's first ones) and `want`, what the screen shows.
+- `waitMs`: how long to look for it, while a boot recipe loads the save.
 
 ### Adding an engine
 
@@ -326,9 +363,11 @@ programs).
   The first run also counts the `unknown`s: where the engine's code was read, it works `active` out again
   as soon as it resets it, but not every place that resets it was read.
 - **Not built:** a GameObject's own address (ask for one of its components), rotations, and what a UI element's place means on screen.
-- **Not built:** structs by name, Windows and Proton games (a PE library), IL2CPP
-  games (no Mono), and Unity's newer Mono (`libmonobdwgc-2.0.so`), which is recognised and refused
-  until its layout is measured: Unity 6's structs are known from source only (MONO-16).
+- **Not built:** structs by name, games on Windows itself (`findModule` is refused there), IL2CPP
+  games (no Mono), and Unity's newer Mono for Linux (`libmonobdwgc-2.0.so`), which is recognised and refused
+  until its layout is measured: Unity 6's structs there are known from source only (MONO-16).
+- **Under Proton**, one library is read: Unity 6000.0.61f1's (MONO-27). Its engine has no layout, so
+  `readUnityPlaces` is refused there: a plugin takes a place from the game's own fields.
 - **Built before the playthrough probe** that #297 waits for, at the maintainer's request
   (2026-12-23). Until it passes, no plugin ships a position read this way.
 

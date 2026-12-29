@@ -174,7 +174,7 @@ A mockup or UI change passes these before it is shown (the `review-ui` lens runs
     after the list around it is drawn again (tap A, B, then A).
 12. **Nothing pinned under the bar.** Everything a page shows, its options and status included,
     renders in its scrolling column; only a warning for every page may sit under the bar
-    (SHELL-14). The one-time `.local` offer sits over the bar until dismissed: decided (SHELL-21).
+    (SHELL-14). The one-time `.local` offer is made on the unpaired page, which has no bar (SHELL-21).
 13. **One choice out of a short, fixed list shows every choice at once** (SETTINGS-354): a row per
     choice, one marked, each with its line of explanation where it has one; a tap on a row picks
     it. No dropdown (the maintainer, 2026-12-27, #833). The Map's floors and places stay tabs, a

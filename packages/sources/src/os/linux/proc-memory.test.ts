@@ -1,3 +1,4 @@
+import { fakePeImage } from '../../testing/fake-pe.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { guardNotNull } from '@gameslate/sdk';
@@ -137,6 +138,29 @@ describe.runIf(onLinux)('MONO-04: LinuxProcMemoryReader.findModule, on this proc
         /* the whole name, not part of a path */
         expect(reader.findModule(path.basename(path.dirname(file)))).toBeNull();
         reader.close();
+    });
+});
+
+describe('LinuxProcMemoryReader.findModule, in a game under Proton', () => {
+    it('MONO-26: gives a Windows library by its file name, with the id of its headers', () => {
+        const id = '8a9aa6d976cb69489e87c4330cf86369';
+        const [base, image] = [0x6ff0_0000n, fakePeImage(id)];
+        const map = (start: bigint, pathname: string) => ({
+            start,
+            end: start + 0x1000n,
+            readable: true,
+            pathname,
+        });
+        const reader: LinuxProcMemoryReader = Object.assign(
+            Object.create(LinuxProcMemoryReader.prototype),
+            {
+                mappings: [map(base, '/home/user/Game/mono.dll'), map(base + 0x1000n, '')],
+                read: (at: bigint, n: number) =>
+                    image.subarray(Number(at - base), Number(at - base) + n),
+            },
+        );
+        expect(reader.findModule('mono.dll')).toEqual({ base, build: { kind: 'id', id } });
+        expect(reader.findModule('other.dll')).toBeNull();
     });
 });
 

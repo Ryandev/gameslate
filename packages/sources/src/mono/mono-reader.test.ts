@@ -1,13 +1,16 @@
 import { guard, guardNotNull, MONO_LIMITS, type MonoAnswer, type MonoQuery } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import type { LoadedBuild } from '../elf.js';
+import { loadedBuildId } from '../loaded-build.js';
+import { fakePeImage } from '../testing/fake-pe.js';
 import { MONO_LAYOUTS, UNITY_6000_0_STRUCTS, type MonoLayout } from './mono-layouts.js';
 import { MonoReader, MS_A_CALL, READS_A_CALL } from './mono-reader.js';
 import { FakeMono } from './testing/fake-mono.js';
 
-const [first] = MONO_LAYOUTS;
+const [first, windows] = MONO_LAYOUTS;
 guardNotNull(first, 'no layout to test with');
 const old: MonoLayout = first;
+guardNotNull(windows, 'no Windows layout to test with');
 
 /* Unity 6's, with a made-up build id and place of the list: only the game's own library has those */
 const newer: MonoLayout = {
@@ -21,6 +24,7 @@ const newer: MonoLayout = {
 const BOTH: Array<[string, MonoLayout]> = [
     ['the older', old],
     ['the newer', newer],
+    ["Windows'", windows],
 ];
 
 /* one clock reading for ever, so only the reads count */
@@ -442,7 +446,7 @@ describe('MonoReader refuses', () => {
             kind: 'refused',
             reason: `GameSlate can't read this version of Unity's Mono (libmonobdwgc-2.0.so: UnityPlayer.so build ${newer.identity.buildId})`,
         });
-        expect(MONO_LAYOUTS.map(l => l.library)).toEqual(['libmono.so']);
+        expect(MONO_LAYOUTS.map(l => l.library)).toEqual(['libmono.so', 'mono-2.0-bdwgc.dll']);
     });
 
     it.each([
@@ -950,5 +954,183 @@ it('MONO-05: a Windows game under Proton is refused, not waited for', () => {
     expect(readerOf(mono).find(QUERY)).toMatchObject({
         kind: 'refused',
         reason: expect.stringContaining('mono-2.0-bdwgc.dll'),
+    });
+});
+
+describe("MONO-27: Unity 6's Windows Mono, in a game under Proton", () => {
+    /* one class of everything a layout tells apart: nested, with a parent made from a generic, and a
+     * static of its own */
+    const PATH: MonoQuery = {
+        boss: {
+            assembly: 'Game',
+            namespace: 'Play',
+            name: 'Arena/Boss',
+            fields: ['health', 'shield', 'first', 'second'],
+            statics: ['current'],
+        },
+    };
+    function arena() {
+        const mono = new FakeMono(windows ?? old);
+        mono.assembly('corlib');
+        const image = mono.assembly('Game', 3);
+        mono.assembly('Other');
+        const holder = {
+            name: 'Holder`1',
+            fields: [
+                { name: 'first', offset: 16 },
+                { name: 'second', offset: 24 },
+            ],
+        };
+        const madeFrom = mono.cls(image, holder);
+        const parent = mono.cls(image, { ...holder, madeFrom });
+        const outer = mono.cls(image, { name: 'Arena', namespace: 'Play' });
+        mono.cls(image, { name: 'Boss', namespace: 'Play', fields: [] });
+        const boss = mono.cls(image, {
+            name: 'Boss',
+            nestedIn: outer,
+            parent,
+            fields: [
+                { name: 'health', offset: 40 },
+                { name: 'current', offset: 8, static: true },
+                { name: 'shield', offset: 44 },
+            ],
+        });
+        const want: MonoAnswer = {
+            kind: 'found',
+            classes: {
+                boss: {
+                    fields: { health: 40, shield: 44, first: 16, second: 24 },
+                    statics: { current: BigInt((mono.staticsAt.get(boss) ?? 0) + 8) },
+                },
+            },
+            objects: { stringLength: 0x10, stringChars: 0x14, arrayLength: 0x18, arrayItems: 0x20 },
+            native: engineOf(mono),
+        };
+        return { mono, want };
+    }
+
+    it('is read by its own build id, with the layouts the core ships', () => {
+        const { mono, want } = arena();
+        const loaded = mono.findModule('mono-2.0-bdwgc.dll');
+        /* the GUID of that library's PDB, as its headers hold it */
+        const build = { kind: 'id', id: '0b47e2fa04d39e4baf66252c55dae054' };
+        expect(loaded?.build).toEqual(build);
+        expect(new MonoReader(mono, { now: still }).find(PATH)).toEqual(want);
+    });
+
+    it.each<[string, LoadedBuild, string]>([
+        ['another build', { kind: 'id', id: 'bb'.repeat(16) }, `build ${'bb'.repeat(16)}`],
+        ['no build id', { kind: 'none' }, 'no build id'],
+    ])('is refused with %s, and nothing of it is read', (_, build, said) => {
+        const { mono } = arena();
+        mono.modules.set('mono-2.0-bdwgc.dll', { base: 1n, build });
+        const answer = new MonoReader(mono, { now: still }).find(PATH);
+        expect(answer.kind).toBe('refused');
+        expect(answer).toHaveProperty('reason', expect.stringContaining('mono-2.0-bdwgc.dll'));
+        expect(answer).toHaveProperty('reason', expect.stringContaining(said));
+        expect(mono.reads).toEqual([]);
+    });
+
+    /* the made-up game is laid out by the layout under test, so only this holds the numbers */
+    it("has Linux's structs, but for a class's fields from `parent` on, 8 bytes later", () => {
+        const { cls, statics, ...rest } = UNITY_6000_0_STRUCTS;
+        guard(cls.genericInstance !== null, 'the newer Mono has generic instances');
+        guard(statics.kind === 'after-methods', 'its statics follow the methods');
+        expect(windows).toEqual({
+            ...rest,
+            unity: '6000.0.61f1',
+            library: 'mono-2.0-bdwgc.dll',
+            identity: { file: 'mono-2.0-bdwgc.dll', buildId: '0b47e2fa04d39e4baf66252c55dae054' },
+            assemblyList: 0x740f90,
+            cls: {
+                finished: cls.finished,
+                bytes: cls.bytes + 8,
+                parent: cls.parent + 8,
+                nestedIn: cls.nestedIn + 8,
+                image: cls.image + 8,
+                name: cls.name + 8,
+                namespace: cls.namespace + 8,
+                fields: cls.fields + 8,
+                runtimeInfo: cls.runtimeInfo + 8,
+                fieldCount: cls.fieldCount + 8,
+                nextInRow: cls.nextInRow + 8,
+                genericInstance: {
+                    ...cls.genericInstance,
+                    madeFrom: cls.genericInstance.madeFrom + 8,
+                },
+            },
+            statics: { ...statics, methodCount: statics.methodCount + 8 },
+        });
+    });
+
+    it('MONO-26: waits while its build id is not filled in yet, then is read by the same reader', () => {
+        const { mono, want } = arena();
+        const dll = 'mono-2.0-bdwgc.dll';
+        const whole = fakePeImage('0b47e2fa04d39e4baf66252c55dae054');
+        const image = Buffer.from(whole);
+        image.fill(0, 0x1000);
+        const base = mono.findModule(dll)?.base ?? 0n;
+        mono.findModule = name =>
+            name === dll
+                ? { base, build: loadedBuildId((at, length) => image.subarray(at, at + length)) }
+                : null;
+        const reader = new MonoReader(mono, { now: still });
+        expect(reader.find(PATH)).toEqual({ kind: 'waiting', for: [`${dll} to be readable`] });
+        whole.copy(image);
+        expect(reader.find(PATH)).toEqual(want);
+    });
+
+    it('waits, whichever read fails, then finds the right ones', () => {
+        const whole = arena();
+        readerOf(whole.mono).find(PATH);
+        expect(whole.mono.reads.length).toBeGreaterThan(20);
+        for (let bad = 0; bad < whole.mono.reads.length; bad++) {
+            const { mono, want } = arena();
+            const reader = readerOf(mono);
+            mono.beforeRead = n => n === bad;
+            expect(reader.find(PATH).kind, `read ${bad} failing`).toBe('waiting');
+            expect(reader.find(PATH), `after read ${bad} failed`).toEqual(want);
+        }
+    });
+
+    /* the layout with one number changed, for each number in it: a place is 8 further on, the bit is
+     * the next one */
+    function* moved(of: object, at = ''): Generator<[string, object]> {
+        const entries: Array<[string, unknown]> = Object.entries(of);
+        for (const [key, value] of entries) {
+            if (typeof value === 'number')
+                yield [at + key, { ...of, [key]: key === 'bit' ? value * 2 : value + 8 }];
+            else if (typeof value === 'object' && value !== null)
+                for (const [name, inner] of moved(value, `${at}${key}.`))
+                    yield [name, { ...of, [key]: inner }];
+        }
+    }
+
+    it('uses each place in the layout: with any one moved, the answer is not the right one', () => {
+        const whole = windows ?? old;
+        /* with room to look 8 further on in a class */
+        const cls = { ...whole.cls, bytes: whole.cls.bytes + 8 };
+        const all = [...moved({ ...whole, cls })];
+        /* how much of a class is read at once: more is still right */
+        const places = all.filter(([name]) => name !== 'cls.bytes');
+        expect(places.length).toBe(all.length - 1);
+        expect(places.length).toBeGreaterThan(25);
+        for (const [name, layout] of places) {
+            const { mono, want } = arena();
+            const reader = new MonoReader(mono, { layouts: [layout as MonoLayout], now: still });
+            const settled = () => {
+                try {
+                    let answer = reader.find(PATH);
+                    for (let i = 0; i < 5 && answer.kind === 'waiting'; i++)
+                        answer = reader.find(PATH);
+                    return answer;
+                } catch (e) {
+                    /* Recovered: a place past the end of what is read at once is no answer either. */
+                    if (e instanceof RangeError) return null;
+                    throw e;
+                }
+            };
+            expect(settled(), `${name} moved`).not.toEqual(want);
+        }
     });
 });

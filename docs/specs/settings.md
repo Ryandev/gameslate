@@ -2319,7 +2319,8 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
   folders a build could read) are kept for 2 seconds: 50 requests in that time look at the folders
   once, not 50 times. What the list says of a build's progress (`job`) is never read from them. The
   Permissions page's list and every decision whether a game may be read or built are not kept: they
-  look each time. _(#919)_
+  look each time. The list may be up to 2 seconds behind the disk (SETTINGS-679); a build's start
+  always looks again. _(#919)_
 - **SETTINGS-643** What is kept never outlives a change to it. A folder the player agreed to or
   forgot, a game's remembered folders, and plugins installed, updated, rolled back or removed show
   in the very next request, with nothing to wait for. _(#919)_
@@ -2459,6 +2460,17 @@ blocks are on the game's permissions page, the build is on the game's page under
 - **SETTINGS-664** "Reading now" names the matched build by its version when the plugin gives one,
   and by its name only when it gives none; the program's own file name is already in the line
   (#920).
+- **SETTINGS-679** What the PC kept of a game's folders is never older than 2 seconds in any part:
+  a check made from the PC's folders late in their life expires when those folders do, not 2
+  seconds after its own look, so the list may be up to 2 seconds behind the disk and never
+  nearly 4. A build's start always looks again (#927).
+- **SETTINGS-680** A refusal the PC gave to a switch (Block reading, Allow, a game's Remove) is
+  kept for the page, not for the screen showing it: leaving Permissions before the answer comes
+  and returning shows the reason, and only a success of that same control clears it, never another
+  control's (#927).
+- **SETTINGS-681** Opening Permissions again after a change never shows the list from before it:
+  a read that began before the last change is not the answer given to a page that opens, even
+  when the page that made the change was left while that read was going (#927).
 
 - **SETTINGS-676** A game whose maps are built and whose last build ended with failures (this
   game's job failed, or finished with parts failed, or the build record says the last run failed)
