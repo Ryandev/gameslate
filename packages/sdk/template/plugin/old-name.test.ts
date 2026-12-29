@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
     ALLOWED_FILE,
@@ -141,6 +142,24 @@ describe('the check for the old name', () => {
         ]);
         expect(leftoversInBuilt(path.join(app, 'ok.html'))).toEqual([]);
         expect(() => leftoversInBuilt(path.join(dir, 'nothing'))).toThrow(/build first/);
+    });
+
+    it.each([
+        ['a gzip', 'app.tar.gz', gzipSync(OLD_NAME)],
+        ['a gzip under another name', 'data.bin', gzipSync(OLD_NAME)],
+        ['a zip', 'Mabel.zip', Buffer.from('PK\u0003\u0004')],
+        ['an archive known by its name alone', 'app.js.br', Buffer.from('?')],
+        [
+            'an installer',
+            'Mabel-2.5.0-Setup.exe',
+            Buffer.concat([Buffer.from('MZ'), Buffer.from('built with Inno Setup.', 'utf16le')]),
+        ],
+        ['an installer known by its name alone', 'Setup.exe', Buffer.from('MZ')],
+    ])('BRAND-08: %s is a problem, not a clean file', (_, name, bytes) => {
+        const dir = folder({ [name]: bytes, 'ok.html': 'Mabel' });
+        expect(leftoversInBuilt(dir)).toEqual([
+            `${path.join(dir, name)}: compressed: unpack it and check the folder`,
+        ]);
     });
 });
 

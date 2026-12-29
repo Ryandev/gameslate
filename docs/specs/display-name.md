@@ -34,4 +34,5 @@ says what may stay and switches the check on. It is off until the rename is done
 - **BRAND-07** What may stay is listed with its file, its count and a reason, and may be narrowed to
   quoted words. An entry that no longer fits (a different count, no such file) fails too.
 - **BRAND-08** `node tools/old-name.mjs --built <path>` reads a built app, a setup page or an
-  installer's folder, names and bytes, where the count must be zero.
+  installer's folder, names and bytes, where the count must be zero. A file it can't see into (an
+  archive, an installer) is a problem too: "compressed: unpack it and check the folder".

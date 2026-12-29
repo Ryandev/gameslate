@@ -109,7 +109,26 @@ export function leftoversIn(root, stays, env = process.env) {
     return problems;
 }
 
-/** Every file under `target` (or `target` itself) holding the old name in its bytes or its name. */
+/* what hides its text from a byte-by-byte read: how such a file starts, or is called */
+const PACKED_STARTS = [
+    'PK\x03\x04',
+    '\x1f\x8b',
+    'BZh',
+    '\xfd7zXZ\0',
+    '7z\xbc\xaf',
+    '\x28\xb5\x2f\xfd',
+];
+const PACKED_NAMES =
+    /\.(?:zip|t?gz|t?xz|bz2|zst|br|7z|rar|cab|msi|deb|rpm|AppImage)$|setup[^/\\]*\.exe$/i;
+
+function isPacked(file, text) {
+    if (PACKED_NAMES.test(file) || PACKED_STARTS.some(s => text.startsWith(s))) return true;
+    /* an installer under another name says what made it, two bytes a letter */
+    return text.startsWith('MZ') && /Inno Setup|Nullsoft/.test(text.replaceAll('\0', ''));
+}
+
+/** Every file under `target` (or `target` itself) holding the old name in its bytes or its name, and
+ * every one it can't see into, as a compressed file would read as clean. */
 export function leftoversInBuilt(target) {
     if (!fs.existsSync(target)) throw new Error(`${target} isn't there: build first`);
     const files = fs.statSync(target).isDirectory()
@@ -128,6 +147,9 @@ export function leftoversInBuilt(target) {
         return [
             ...(inName ? [`${file}: the file's own name`] : []),
             ...(count ? [`${file}: ${count} in its text`] : []),
+            ...(isPacked(file, text)
+                ? [`${file}: compressed: unpack it and check the folder`]
+                : []),
         ];
     });
 }
