@@ -21,7 +21,6 @@ const waiting: PluginsResponse = {
                 url: 'https://example.com/manifest.json',
                 updates: true,
                 autoUpdate: false,
-                previous: null,
                 update: {
                     version: '2.0.0',
                     sha256: 'a'.repeat(64),

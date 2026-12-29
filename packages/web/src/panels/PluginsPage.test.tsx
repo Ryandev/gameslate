@@ -349,7 +349,6 @@ describe('SETTINGS-316: the old card is still all there, on the plugin page', ()
     const wanting = pluginView({
         installed: installedInfo({
             autoUpdate: true,
-            previous: '0.0.9',
             update: {
                 version: '0.2.0',
                 sha256: SHA,
@@ -379,15 +378,13 @@ describe('SETTINGS-316: the old card is still all there, on the plugin page', ()
         expect(r.text()).toContain('Read by its header only.');
     });
 
-    it('has Update automatically, and Go back to the version kept', async () => {
+    it('has Update automatically, and no way back to an older version (PLUGINS-09)', async () => {
         const r = open();
         expect(r.button(/Update automatically/)?.textContent).toContain('● On');
         r.click(r.button(/Update automatically/));
         expect(r.api.setAutoUpdate).toHaveBeenCalledWith('idtech1', false);
-        /* one request at a time: the next press waits for the first to finish */
         await act(async () => {});
-        r.click(r.button('Go back to 0.0.9'));
-        expect(r.api.rollback).toHaveBeenCalledWith('idtech1');
+        expect(r.text()).not.toMatch(/Go back|Roll back/);
     });
 
     it('hides a built-in plugin, and says what it does', () => {

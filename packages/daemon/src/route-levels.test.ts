@@ -156,7 +156,6 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/plugins/install': 'paired',
             'POST /api/plugins/install-known': 'paired',
             'POST /api/plugins/update': 'paired',
-            'POST /api/plugins/rollback': 'paired',
             'POST /api/plugins/remove': 'paired',
             'POST /api/plugins/auto-update': 'paired',
             'POST /api/plugins/hide': 'paired',
