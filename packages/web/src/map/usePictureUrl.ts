@@ -7,7 +7,7 @@ const againUrl = (url: string, tries: number): string =>
 
 /**
  * The address a floor's painted picture is drawn from, and whether it has failed to load so far
- * (MAP-590). It is asked for beside the elements that draw it (the browser fetches it once), and
+ * (MAP-594). It is asked for beside the elements that draw it (the browser fetches it once), and
  * asked for again until it comes; `url` null: no picture is shown.
  */
 export function usePictureUrl(url: string | null): { url: string | null; failed: boolean } {

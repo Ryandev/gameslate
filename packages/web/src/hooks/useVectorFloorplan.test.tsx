@@ -67,7 +67,7 @@ describe('useVectorFloorplan', () => {
     });
 });
 
-describe('MAP-590: a drawing the PC did not give is asked for again', () => {
+describe('MAP-594: a drawing the PC did not give is asked for again', () => {
     const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
     afterEach(() => vi.useRealTimers());
 

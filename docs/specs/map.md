@@ -1842,7 +1842,7 @@ map, MAP-518), never from a game's name.
 - **MAP-589** When the PC doesn't answer for a game's registry files, its built maps or the list of
   their pictures, they are asked for again at MAP-585's pace until it does, and the app says the
   maps couldn't be loaded meanwhile. A re-sync that isn't answered keeps the pictures already known.
-- **MAP-590** A floor's painted picture, and its drawing (the plan), that the PC didn't give are asked
+- **MAP-594** A floor's painted picture, and its drawing (the plan), that the PC didn't give are asked
   for again at MAP-585's pace and drawn when they come; a drawing that isn't there (404) is not. A
   painted picture that failed is said as MAP-586's is, and a floor that hides rooms and has no
   drawing to cut by says "This map couldn't be loaded from the PC." instead of standing empty.

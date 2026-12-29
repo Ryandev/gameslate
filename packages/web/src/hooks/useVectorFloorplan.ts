@@ -56,7 +56,7 @@ export function useVectorFloorplan(url: string): VectorFloorplanResult {
             const { result, again } = await fetchFloorplan(url);
             if (cancelled) return;
             setLoaded({ url, result });
-            /* safe to drop: fetchFloorplan recovers from every failure itself (MAP-590) */
+            /* safe to drop: fetchFloorplan recovers from every failure itself (MAP-594) */
             if (again) timer = setTimeout(() => void ask(failures + 1), retryDelayMs(failures + 1));
         };
         /* safe to drop: as above */

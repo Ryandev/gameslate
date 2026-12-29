@@ -26,7 +26,7 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-describe('MAP-590: a painted picture that did not load is asked for again', () => {
+describe('MAP-594: a painted picture that did not load is asked for again', () => {
     it('keeps the address while it loads, and gives a new one once it comes after failing', async () => {
         const url = '/local-assets/g/maps/f.webp?r=1';
         const hook = renderHook(() => usePictureUrl(url));
