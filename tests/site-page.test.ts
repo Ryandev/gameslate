@@ -111,6 +111,19 @@ describe("the site's front page", () => {
         expect([...doc.querySelectorAll('.panels .off')]).toEqual([]);
     });
 
+    it('SITE-29: the way to the FAQ is Quick answers’ own button, and nowhere else on the page', () => {
+        const ways = [...doc.querySelectorAll('main a[href="faq/"]')];
+        expect(ways.map(a => [words(a), a.closest('section')?.id])).toEqual([
+            ['Read the FAQ', 'help'],
+        ]);
+        expect(
+            [...doc.querySelectorAll('#safe .more a')].map(a => [words(a), a.getAttribute('href')]),
+        ).toEqual([
+            ['Read our principles', shell.PRINCIPLES_URL],
+            ['Read the code', shell.REPO_URL],
+        ]);
+    });
+
     it('SITE-29: Quick answers names the app’s own labels, and each tab has its address', () => {
         expect(
             [...doc.querySelectorAll('.htabs button')].map(b => b.getAttribute('aria-controls')),

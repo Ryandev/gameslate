@@ -170,7 +170,7 @@ export const SAFE_POINTS = [
 ];
 
 const safe = () =>
-    `<section class="screen promise" id="safe" aria-labelledby="safe-t"><div class="w"><h2 id="safe-t">Read-only by design</h2><p class="lead">Made to look, not touch. And the code is open, so anyone can check how.</p><ul>${SAFE_POINTS.map(([i, t, d]) => `<li>${icon(i)}<strong>${esc(t)}</strong>${esc(d)}</li>`).join('')}</ul><p class="more"><a ${to(PRINCIPLES_URL)}>Read our principles</a><a ${to(REPO_URL)}>Read the code</a><a href="${FAQ_PATH}">Read the FAQ</a></p></div></section>`;
+    `<section class="screen promise" id="safe" aria-labelledby="safe-t"><div class="w"><h2 id="safe-t">Read-only by design</h2><p class="lead">Made to look, not touch. And the code is open, so anyone can check how.</p><ul>${SAFE_POINTS.map(([i, t, d]) => `<li>${icon(i)}<strong>${esc(t)}</strong>${esc(d)}</li>`).join('')}</ul><p class="more"><a ${to(PRINCIPLES_URL)}>Read our principles</a><a ${to(REPO_URL)}>Read the code</a></p></div></section>`;
 
 const INSTALL_SCENE = {
     game: { src: 'assets/game.jpg', alt: 'A game on the PC’s monitor' },
@@ -340,7 +340,7 @@ const helpTabs = windows => [FIX, KNOW, worksTab(windows)];
 
 const help = windows => {
     const list = helpTabs(windows);
-    return `<section class="helps" id="help" aria-labelledby="help-t"><div class="w"><h2 id="help-t">Quick answers</h2>
+    return `<section class="helps" id="help" aria-labelledby="help-t"><div class="w"><div class="top"><h2 id="help-t">Quick answers</h2><a class="btn line" href="${FAQ_PATH}">Read the FAQ</a></div>
 <div class="htabs" aria-label="Help" hidden>${list.map(t => `<button type="button" id="tab-${t.id}" aria-controls="${t.id}">${esc(t.label)}</button>`).join('')}</div>
 <div class="panels">${list.map(t => `<div id="${t.id}"><h3 class="ptitle">${esc(t.label)}</h3><div class="works">${t.tables.join('')}</div></div>`).join('')}</div>
 <div class="talk"><p><strong>Still stuck?</strong> Ask on our Discord, or come and talk about the game you’re playing.</p><span><a class="btn" ${to(DISCORD_URL)}>Join the Discord</a><a class="btn line" ${to(REPORT_URL)}>Report a problem</a></span></div></div></section>`;

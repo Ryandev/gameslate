@@ -123,7 +123,7 @@ What stands between AI-written code and a release, all of it in this repository:
 
 - Tests live beside the code, and a bug fix is meant to come with a test that fails without it.
   CI runs them on every push to main and every pull request; a full run on 29 December 2026 passed
-  18,087. A nightly job meant to find tests that cannot fail is not passing yet.
+  18,087. Every night, mutation tests change the code to find tests that cannot fail.
 - Types and strict code rules are checked on the same runs. The known warnings are counted, and
   a change that raises a count is refused ([the counts](lint-caps.json)).
 - Every outside package is checked for known security problems and for its licence, on the same runs

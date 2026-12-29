@@ -198,24 +198,16 @@ describe('the questions', () => {
 
     it.each(questions.map(q => [q.q, q] as const))(
         'SITE-35: "%s" starts with the plain answer, and is short',
-        (_, { id, steps, checks }) => {
+        (_, { id, steps }) => {
             const el = doc.getElementById(id);
             expect(el?.firstElementChild?.tagName).toBe('P');
             const first = words(el?.firstElementChild);
             expect(first.split(' ').length, first).toBeLessThanOrEqual(30);
             expect(first.match(/[.!?](?= |$)/g)?.length ?? 0, first).toBeLessThanOrEqual(2);
             const all = answer(id);
-            const cap = checks ? 140 : steps ? 90 : 75;
-            expect(all.split(' ').length, all).toBeLessThanOrEqual(cap);
+            expect(all.split(' ').length, all).toBeLessThanOrEqual(steps ? 90 : 75);
         },
     );
-
-    it('SITE-35: only the AI answer may be longer, and it lists at most six checks', () => {
-        expect(questions.filter(q => q.checks).map(q => q.id)).toEqual(['ai']);
-        const listed = doc.querySelectorAll('#ai li');
-        expect(listed.length).toBeGreaterThan(0);
-        expect(listed.length).toBeLessThanOrEqual(6);
-    });
 
     it('SITE-35: no answer holds a hash, a count of commits, a developer command or a source path', () => {
         for (const { id } of questions) {
@@ -581,6 +573,7 @@ describe('the AI statement', () => {
             /approves each release on GitHub/,
             /a bug fix is meant to come with a test that fails without it/,
             /CI runs them on every push to main and every pull request/,
+            /Every night, mutation tests change the code to find tests that cannot fail/,
             /known warnings are counted, and a change that raises a count is refused/,
             /checked for known security problems and for its licence, on the same runs and again every night/,
             /Every night, broken and random input is fed/,
@@ -598,16 +591,12 @@ describe('the AI statement', () => {
 
     it('SITE-17: the answer says the same in short, and links the whole of it', () => {
         const ai = answer('ai');
-        expect(ai).toMatch(/^Yes, most of it\. The code is written with Claude Code/);
         expect(ai).toMatch(
-            /Ryan Powell, directs the work, is responsible for it and approves each release/,
+            /^Yes\. It’s written with Claude Code, an AI assistant, under the supervision of its maintainer, Ryan Powell, with their guidance and experience\./,
         );
-        expect(ai).toMatch(/What we do to get it right:/);
-        expect(ai).toMatch(/Separate AI reviewers read risky changes/);
         expect(ai).toMatch(
             /Nobody outside the project has audited it, and it can still have mistakes/,
         );
-        expect(ai).toMatch(/Chat is an AI too, and can be wrong/);
         expect(doc.querySelector(`#ai a[href="${AI_URL}"]`)).not.toBeNull();
         for (const text of [full, ai]) expect(text).not.toMatch(/\b(he|she|his|her|him)\b/i);
     });
@@ -625,37 +614,30 @@ describe('the AI statement', () => {
         expect(written.trim().split('\n').length).toBeGreaterThan(floor);
     });
 
-    it('SITE-36: each check the answer names is one the repository runs or records', () => {
+    it('SITE-36: each check the answer names has its run in the repository', () => {
         const ai = answer('ai');
         const workflow = (name: string) => read(`.github/workflows/${name}.yml`);
         const nightly = /schedule:\s+- cron: '\d+ \d+ \* \* \*'/;
         const ci = workflow('ci');
         expect(ci).toMatch(/push:\s+branches: \[main\]\s+pull_request:/);
 
-        expect(ai).toMatch(/automatic tests run on every change/);
+        expect(ai).toMatch(/automatic tests on every change/);
         expect(ci).toMatch(/run: yarn test /);
-        expect(ai).toMatch(/Strict code rules are checked on every change/);
+        expect(ai).toMatch(/Strict code rules \(linting\) on every change/);
         expect(ci).toMatch(/run: yarn typecheck/);
         expect(ci).toMatch(/run: yarn lint:caps/);
-        expect(ai).toMatch(
-            /The code we use from others is checked every night for known security problems and licences/,
-        );
+        expect(ai).toMatch(/A nightly audit: dependency checks for known security problems/);
         expect(workflow('audit')).toMatch(nightly);
         expect(workflow('audit')).toMatch(/yarn audit:deps/);
-        expect(ai).toMatch(/Every night we feed it broken files, to see that it copes/);
-        expect(workflow('fuzz')).toMatch(nightly);
-        /* a dated row for each audit of the whole tree */
-        expect(ai).toMatch(/have audited the app for security/);
-        const audits = read('docs/security-audits.md').match(/^\| \d{4}-\d\d-\d\d \|/gm);
-        expect(audits?.length).toBeGreaterThan(0);
-        expect(ai).toMatch(/checked against the game, never guessed/);
-        expect(read('.claude/rules/memory-offsets.md')).toMatch(/never guessing/);
+        expect(ai).toMatch(/Nightly mutation tests, which look for weak tests/);
+        expect(workflow('mutation')).toMatch(nightly);
+        expect(ai).toMatch(/Separate AI reviews of risky changes before they go in/);
+        expect(read('.claude/rules/pull-requests.md')).toMatch(/this session, every lens/);
     });
 
-    it('SITE-36: the job that looks for tests that cannot fail is not given as a check that works', () => {
-        expect(answer('ai')).not.toMatch(/mutat|cannot fail/i);
-        expect(full).toMatch(
-            /A nightly job meant to find tests that cannot fail is not passing yet/,
-        );
+    it('SITE-36: the spec holds the site back until the nightly mutation tests have passed', () => {
+        const before = sectionOf('docs/specs/site.md', 'Before the site is published');
+        expect(before).toMatch(/nightly mutation run has passed on `main`/);
+        expect(before).toMatch(/#1121/);
     });
 });

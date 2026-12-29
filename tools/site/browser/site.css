@@ -1562,6 +1562,13 @@ html:has(dialog[open]) {
     justify-content: center;
     padding: 70px 0 40px;
 }
+.helps .top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px 40px;
+}
 .htabs {
     display: flex;
     margin-top: 22px;

@@ -74,6 +74,14 @@ Each was true when written, or nearly. The page has the second column.
 | gameslate-plugin init | gameslate-plugin init gameslate-mygame --id mygame --name "My Game" | The command needs all three |
 | 39 games supported | Counted from the records (40 on 2026-12-29) | SITE-10 |
 
+## Before the site is published
+
+A merge to `main` publishes the site and shows the README, so these come before that merge:
+
+- [ ] The nightly mutation run has passed on `main` (#1121). It had failed every night by 2026-12-29,
+  and the AI answer and the README both name it (SITE-36). If it hasn't passed, take both lines out.
+- [ ] The nightly audit's last run passed.
+
 ## Fields that leave the browser
 
 None. No page has a form, stores anything or loads anything from another address.
@@ -150,8 +158,9 @@ None. No page has a form, stores anything or loads anything from another address
   Code, Anthropic's coding assistant); that commits carry a `Co-Authored-By: Claude` line; that the
   maintainer directs the work and approves each release; what stands between AI-written code and
   a release; that this does not mean the code is free of mistakes; and that the hint chat is an AI
-  too and can be wrong (#313). `faq/`, "Was it made with AI?", says the same in short, with no count of
-  commits, and links it. Neither gives the maintainer a pronoun.
+  too and can be wrong (#313). `faq/`, "Was it made with AI?", says in short that it was, under whose
+  supervision, how the work is checked, and that nobody outside has audited it, and links the rest.
+  Neither calls the maintainer he or she.
 - **SITE-18** Every page reads on a phone: at 390 px nothing runs off the side and every link outside a
   sentence is at least 44 px tall. _(offline UI check)_
 - **SITE-19** `tools/site/support-refresh.mjs` stops, naming the plugin, and writes nothing when a
@@ -197,8 +206,8 @@ None. No page has a form, stores anything or loads anything from another address
 - **SITE-28** The site is published only when its support data is the release's that `package.json` names
   and the app reads PlayStation games on Windows, as the approved words say (`tools/site/ready.mjs`, run
   on `main` before the build).
-- **SITE-29** Quick answers has three tabs, "Fix a problem", "Good to know" and "Does it work with…?",
-  all of one height, moved by a press or the arrow keys, and opened by `#fix`, `#know` and `#works`. The
+- **SITE-29** Quick answers has the page's one button to `faq/`, beside its heading, and
+  three tabs, "Fix a problem", "Good to know" and "Does it work with…?", all of one height, moved by a press or the arrow keys, and opened by `#fix`, `#know` and `#works`. The
   labels it names are the app's.
 - **SITE-30** The house style holds on every page: nobody is promised anything, no headline ends in a full
   stop, and no page says when it was last updated.
@@ -217,9 +226,8 @@ None. No page has a form, stores anything or loads anything from another address
 - **SITE-35** **An answer is short.** It starts with the plain answer, a paragraph of at most two
   sentences and 30 words, and is at most 75 words long, or 90 where it is steps to follow. It holds no commit
   hash, count of commits, developer command, source path or list of versions by release; what it leaves out, it links.
-  One answer may be longer, up to 140 words: "Was it made with AI?", which also lists what is done to
-  check the work, in at most six points, because a bare yes leaves out what people ask next. _(the
-  maintainer, 2026-12-29: "add more about about how we have tried to do our best")_
-- **SITE-36** Each check that answer lists is one the repository runs or records today: a number of
-  tests is a floor the repository's own files are above, a nightly check has a nightly run, and an audit
-  has its dated row. A check that isn't passing is not listed: the README says so instead.
+  "Was it made with AI?" has the longer limit too: its list of checks is what the maintainer asked for
+  _(2026-12-29: "a short section")_.
+- **SITE-36** Each check that answer lists has its run in this repository: the number of tests is a
+  floor the files are above, and a nightly check has a nightly run. That those runs pass is for
+  "Before the site is published" above.

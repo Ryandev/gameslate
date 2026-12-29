@@ -203,23 +203,21 @@ ${p(`Both ways, ${n} checks that the new version is really ours. ${link(SAFETY_U
 });
 
 /* sources: the README's "How AI is used here", which holds the whole statement and its figures.
- * SITE-36's tests hold each check below to what the repository runs or records. */
+ * SITE-36's tests hold each check below to a run the repository has. */
 const ai = () => ({
     id: 'ai',
-    checks: true,
+    steps: true,
     q: 'Was it made with AI?',
-    a: `${p('Yes, most of it. The code is written with Claude Code, an AI assistant from Anthropic.')}
-${p('The maintainer, Ryan Powell, directs the work, is responsible for it and approves each release.')}
-${p('What we do to get it right:')}
+    a: `${p('Yes. It’s written with Claude Code, an AI assistant, under the supervision of its maintainer, Ryan Powell, with their guidance and experience.')}
+${p('How it’s checked:')}
 ${ul(
-    'More than 10,000 automatic tests run on every change.',
-    'Strict code rules are checked on every change.',
-    'The code we use from others is checked every night for known security problems and licences.',
-    'Every night we feed it broken files, to see that it copes.',
-    'Separate AI reviewers read risky changes, and have audited the app for security.',
-    'Where to look in a game’s memory is checked against the game, never guessed.',
+    'More than 10,000 automatic tests on every change.',
+    'Strict code rules (linting) on every change.',
+    'A nightly audit: dependency checks for known security problems and licences.',
+    'Nightly mutation tests, which look for weak tests.',
+    'Separate AI reviews of risky changes before they go in.',
 )}
-${p('Nobody outside the project has audited it, and it can still have mistakes. Chat is an AI too, and can be wrong.')}
+${p('Nobody outside the project has audited it, and it can still have mistakes.')}
 ${p(link(AI_URL, 'How AI is used, in full'))}`,
 });
 

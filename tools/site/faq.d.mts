@@ -7,10 +7,8 @@ export interface Question {
     q: string;
     /** the answer, as HTML */
     a: string;
-    /** the answer is steps to follow, so it may be longer */
+    /** the answer is steps to follow, or the list of checks, so it may be longer (SITE-35) */
     steps?: boolean;
-    /** the answer lists what is done to check the work, so it may be longer (SITE-35) */
-    checks?: boolean;
 }
 export function faqGroups(
     support: SupportData,
