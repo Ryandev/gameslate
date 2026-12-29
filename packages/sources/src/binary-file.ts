@@ -15,8 +15,10 @@ export interface BinaryReader {
 export function withBinaryFile<T>(file: string, parse: (r: BinaryReader) => T | null): T | null {
     let fd: number | null = null;
     try {
-        const opened = fs.openSync(file, 'r');
+        /* a FIFO or a device named like a program is no program, and must not hold the reader */
+        const opened = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
         fd = opened;
+        if (!fs.fstatSync(opened).isFile()) return null;
         const readInto = (offset: number, size: number) => {
             const buf = Buffer.alloc(size);
             return { buf, n: fs.readSync(opened, buf, 0, size, offset) };
