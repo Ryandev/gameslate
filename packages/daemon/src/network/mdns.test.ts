@@ -1,6 +1,14 @@
+import os from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
-import { osFor } from '@gameslate/sources';
-import { decodeQName, mdnsAnswerFor, mdnsReplyTo, primaryLanIp } from './mdns.js';
+import { currentOs, osFor } from '@gameslate/sources';
+import {
+    decodeQName,
+    findPrimaryLanIp,
+    getPrimaryLanIp,
+    mdnsAnswerFor,
+    mdnsReplyTo,
+    primaryLanIp,
+} from './mdns.js';
 
 const NAME = 'gameslate-chimera.local';
 const label = (s: string) => [s.length, ...Buffer.from(s)];
@@ -89,6 +97,69 @@ describe('primaryLanIp', () => {
         expect(primaryLanIp({ 'vEthernet (x)': [v4('172.24.80.1')] }, osFor('linux').network)).toBe(
             '172.24.80.1',
         );
+    });
+});
+
+describe('the address among several adapters (OSNET-07)', () => {
+    const v4 = (address: string) => [{ address, family: 'IPv4', internal: false }];
+    const linux = osFor('linux').network;
+    const windows = osFor('win32').network;
+
+    it('OSNET-07: on Linux, the adapter the PC reaches its router through, not the first listed', () => {
+        const nets = {
+            enp5s0: v4('10.77.0.1'),
+            virbr0: v4('192.168.122.1'),
+            tun0: v4('10.8.0.2'),
+            wlan0: v4('192.168.1.9'),
+        };
+        const route = (name: string) => ({ by: 'adapter', name }) as const;
+        expect(primaryLanIp(nets, linux, [route('wlan0')])).toBe('192.168.1.9');
+        /* a VPN took the default route: the next one that a phone can reach */
+        expect(primaryLanIp(nets, linux, [route('tun0'), route('wlan0')])).toBe('192.168.1.9');
+        expect(primaryLanIp(nets, linux, [route('tun0')])).toBe('10.77.0.1');
+        expect(primaryLanIp(nets, linux, [])).toBe('10.77.0.1');
+    });
+
+    it('OSNET-07: on Windows, by the address its route table names', () => {
+        const nets = {
+            'Ethernet 5': v4('10.20.0.4'),
+            'vEthernet (Default Switch)': v4('172.24.80.1'),
+            'Wi-Fi': v4('192.168.1.23'),
+        };
+        const route = (address: string) => ({ by: 'address', address }) as const;
+        expect(primaryLanIp(nets, windows, [route('172.24.80.1'), route('192.168.1.23')])).toBe(
+            '192.168.1.23',
+        );
+        expect(primaryLanIp({ 'vEthernet (x)': v4('172.24.80.1') }, windows, [])).toBeNull();
+    });
+
+    it('OSNET-07: what mDNS answers is by the routes read last, and a read that fails keeps them', async () => {
+        const nets = vi
+            .spyOn(os, 'networkInterfaces')
+            .mockReturnValue({ enp5s0: [address('10.77.0.1')], wlan0: [address('192.168.1.9')] });
+        const routes = vi.spyOn(currentOs().network, 'defaultRoutes').mockResolvedValueOnce([
+            { by: 'adapter', name: 'wlan0' },
+            { by: 'address', address: '192.168.1.9' },
+        ]);
+        try {
+            expect(await findPrimaryLanIp()).toBe('192.168.1.9');
+            expect(getPrimaryLanIp()).toBe('192.168.1.9');
+            routes.mockRejectedValueOnce(new Error('no table'));
+            expect(await findPrimaryLanIp()).toBe('192.168.1.9');
+            routes.mockResolvedValueOnce([]);
+            expect(await findPrimaryLanIp()).toBe('10.77.0.1');
+        } finally {
+            nets.mockRestore();
+            routes.mockRestore();
+        }
+    });
+    const address = (ip: string): os.NetworkInterfaceInfo => ({
+        address: ip,
+        family: 'IPv4',
+        internal: false,
+        netmask: '255.255.255.0',
+        mac: '00:00:00:00:00:00',
+        cidr: `${ip}/24`,
     });
 });
 

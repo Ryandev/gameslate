@@ -146,7 +146,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   room to say it) is shown on the page while the network is still off and nothing has been pressed on the card since. This also covers a network that is already on. The daemon refuses to turn the network on
   while there is no primary device, inside the queued change and again just before it listens, so a
   Factory reset that lands between the press and the listening leaves it off. The refusal carries
-  a code of its own (`no-main-device`); on the PC's own page only, a press refused with that code
+  a code of its own (`no-primary-device`); on the PC's own page only, a press refused with that code
   reads pairing again and claims. Another device's page never gets the right to claim back from a
   read or a refusal (PAIRING-59, 62). Tests: no primary device, choose the tray entry, the network is still off; the page at every
   address shape (`/`, `/#connect`, `/?connect=1`, a link from another origin) finds it still off;

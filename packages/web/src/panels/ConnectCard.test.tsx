@@ -536,7 +536,7 @@ describe('the card’s other looks', () => {
         const pc: Pc = {
             network: OFF,
             refuse: 'GameSlate has no primary device yet',
-            refuseCode: 'no-main-device',
+            refuseCode: 'no-primary-device',
             calls: [],
         };
         stubPc(pc);
@@ -569,7 +569,7 @@ describe('the card’s other looks', () => {
         stubPc({ network: OFF, unreadable: true, calls: [] });
         render(<ConnectCard pairing={PHONE} away={0} recheck={recheck} />);
         await settle();
-        stubPc({ network: OFF, refuse: 'x', refuseCode: 'no-main-device', calls: [] });
+        stubPc({ network: OFF, refuse: 'x', refuseCode: 'no-primary-device', calls: [] });
         const phone = render(<ConnectCard pairing={PHONE} away={0} recheck={recheck} />);
         await settle();
         phone.unmount();

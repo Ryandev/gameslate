@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
     WINDOWS_NETSTAT_TABLES,
+    windowsDefaultRoutes,
     windowsIsLanAddress,
     windowsNetstatPath,
     windowsNetwork,
@@ -15,12 +16,57 @@ describe('Windows behind Os.network', () => {
     });
 
     it('OSNET-01: leaves out virtual, VPN and link-local adapters, keeps Wi-Fi and Ethernet', () => {
-        for (const name of ['vEthernet (WSL)', 'NordLynx', 'Loopback Pseudo-Interface 1', 'lo']) {
+        for (const name of [
+            'vEthernet (WSL)',
+            'NordLynx',
+            'Loopback Pseudo-Interface 1',
+            'lo',
+            'ProtonVPN TUN',
+            'Mullvad',
+            'CloudflareWARP',
+            'OpenVPN Wintun',
+            'TAP-Windows Adapter V9',
+            'Radmin VPN',
+            'wg0',
+            'tun0',
+        ]) {
             expect(windowsIsLanAddress(name, '10.0.0.2'), name).toBe(false);
         }
         expect(windowsIsLanAddress('Ethernet 3', '169.254.10.2')).toBe(false);
         expect(windowsIsLanAddress('Wi-Fi', '192.168.1.23')).toBe(true);
         expect(windowsIsLanAddress('Ethernet', '10.0.0.5')).toBe(true);
+    });
+
+    it('OSNET-07: reads the addresses with a default route from its own netstat, in any language, the lowest metric first', () => {
+        const table = [
+            '===========================================================================',
+            'Schnittstellenliste',
+            ' 12...00 15 5d 00 00 01 ......Hyper-V Virtual Ethernet Adapter',
+            'IPv4-Routentabelle',
+            'Aktive Routen:',
+            '     Netzwerkziel    Netzwerkmaske          Gateway    Schnittstelle Metrik',
+            '          0.0.0.0          0.0.0.0      192.168.1.1     192.168.1.23     35',
+            '          0.0.0.0          0.0.0.0   Auf Verbindung         10.5.0.2      5',
+            '          0.0.0.0        128.0.0.0         10.8.0.1         10.8.0.2      1',
+            '        127.0.0.0        255.0.0.0   Auf Verbindung         127.0.0.1    331',
+            'Ständige Routen:',
+            '          0.0.0.0          0.0.0.0      192.168.1.1  Standard',
+            '          0.0.0.0          0.0.0.0      192.168.1.1       1',
+        ].join('\r\n');
+        expect(windowsDefaultRoutes(table)).toEqual([
+            { by: 'address', address: '10.5.0.2' },
+            { by: 'address', address: '192.168.1.23' },
+        ]);
+    });
+
+    it('OSNET-07: routes it cannot look up are an error, never "none"', async () => {
+        delete process.env.SystemRoot;
+        await expect(windowsNetwork.defaultRoutes()).rejects.toThrow('SystemRoot');
+    });
+
+    it.runIf(process.platform === 'win32')('OSNET-07: reads this machine’s own table', async () => {
+        const routes = await windowsNetwork.defaultRoutes();
+        expect(routes.every(r => r.by === 'address')).toBe(true);
     });
 
     it('OSNET-02: the PC is a Windows one', () => {

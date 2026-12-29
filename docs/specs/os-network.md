@@ -19,14 +19,24 @@ What differs per OS about the network, behind the `Os` interface so the daemon n
 ## Criteria
 
 - **OSNET-01** Each OS says which adapters' addresses a phone can be given (`isLanAddress`):
-  Linux leaves out `lo`, `docker*`, `podman*` and `tailscale*`; Windows those too, and its virtual
-  and VPN adapters by name and any 169.254 address. The first remaining outside IPv4 address is
-  the PC's (`primaryLanIp`), the same as before (WINDOWS-10, WINDOWS-13).
+  Linux leaves out `lo`, the bridges of containers and virtual machines (`docker*`, `podman*`,
+  `virbr*`, `br-*`, `vboxnet*`) and tunnels by name (`tailscale*`, `wg*`, `tun*`, the VPN makers' own),
+  and keeps a plain `br0`; Windows its virtual and VPN adapters by name and any 169.254 address.
+  Which of the remaining outside IPv4 addresses is the PC's is OSNET-07 (WINDOWS-10, WINDOWS-13).
 - **OSNET-02** What the switch reports of the PC (`pcOs`) comes from the OS: `windows` on
   Windows, `other` on Linux. The daemon names no OS to decide it.
 - **OSNET-06** Whether a game is found running or launched through GameSlate (`findsRunningGames`)
   comes from the OS: found running on Windows, launched through GameSlate on Linux. The words of a
   program's permission follow it (SETTINGS-173); the daemon names no OS to decide it.
+- **OSNET-07** Among several such addresses the PC's is the one of the adapter that holds a default
+  route, the OS's preferred first: the one its router, and so the player's phone, is on. The routes
+  are read each time the https names are (at the start, then each minute), Linux's from the kernel's
+  table, Windows' from its own `netstat -r -n` by full path (Node has no call that says it). The QR code,
+  the certificate and mDNS give the same address. Routes that can't be read leave the last ones
+  standing, and with none the first address, as before. An adapter left out by name stays out, so a
+  VPN that takes the default route doesn't take the phone's address with it. _(security review,
+  2026-12-29: the QR code is by address now, and with a virtual machine or a second adapter it could
+  name one no phone reaches)_
 - **OSNET-03** Where RetroArch's command port is bound (`udpPortExposure`) is read the OS's own
   way: Linux from the kernel's UDP tables, Windows from `netstat` run by its full path for IPv4
   and IPv6; every interface is `network`, loopback only `loopback`, none `unbound`.

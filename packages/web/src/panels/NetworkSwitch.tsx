@@ -20,12 +20,12 @@ import {
 export interface NetworkRead {
     view: NetworkAccessResponse | undefined;
     error: string | null;
-    /** the PC's code for the refusal, when it gave one (`no-main-device`) */
+    /** the PC's code for the refusal, when it gave one (`no-primary-device`) */
     code?: string | null;
 }
 
 /** The PC's code for a press refused for want of a primary device (network-access.ts). */
-export const NO_MAIN_CODE = 'no-main-device';
+export const NO_PRIMARY_CODE = 'no-primary-device';
 
 /** An error that carries the PC's code for it. */
 class Refused extends Error {

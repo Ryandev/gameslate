@@ -13,7 +13,7 @@ import { LandingQr, LandingWords } from './LandingCode.js';
 import { CodeNote, ConnectThen } from './ConnectThen.js';
 import {
     NetworkNote,
-    NO_MAIN_CODE,
+    NO_PRIMARY_CODE,
     problemsOf,
     useNetwork,
     type NetworkRead,
@@ -324,7 +324,7 @@ function PcCard(props: {
     const standing = standingOf(props.pairing);
     const refused = network.error;
     /* a press the PC refused for want of a primary device, by its code and not its words */
-    const noMain = network.code === NO_MAIN_CODE;
+    const noMain = network.code === NO_PRIMARY_CODE;
     /* a press the PC refused for want of a primary device: who this page is is read again, and the
      * claim made if GameSlate has none now (once for each refusal) */
     const recheck = useRef(props.recheck);

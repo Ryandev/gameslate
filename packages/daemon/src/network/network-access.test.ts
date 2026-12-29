@@ -24,7 +24,7 @@ import {
     fixedOnByEnv,
     NETWORK_ACCESS_ENV,
     NetworkAccess,
-    NO_MAIN_CODE,
+    NO_PRIMARY_CODE,
     NO_MAIN_TO_LET_IN,
 } from './network-access.js';
 import type { CertificateReset } from '../tls/certificate-reset.js';
@@ -826,7 +826,7 @@ describe('no primary device, nothing is let in (FIRSTRUN-04)', () => {
         expect(res.status).toBe(500);
         expect(JSON.parse(res.body).error).toBe(NO_MAIN_TO_LET_IN);
         /* a code of its own, for the page to act on, not its words */
-        expect(JSON.parse(res.body).code).toBe(NO_MAIN_CODE);
+        expect(JSON.parse(res.body).code).toBe(NO_PRIMARY_CODE);
         expect(s.https.starts).toBe(0);
         expect(s.saved).toEqual([]);
         expect(s.access.isOn).toBe(false);
@@ -894,7 +894,7 @@ describe('no primary device, nothing is let in (FIRSTRUN-04)', () => {
         const turned = await post('/api/network', { lan: true });
         expect(turned.status).toBe(500);
         expect(JSON.parse(turned.body).error).toBe(NO_MAIN_TO_LET_IN);
-        expect(JSON.parse(turned.body).code).toBe(NO_MAIN_CODE);
+        expect(JSON.parse(turned.body).code).toBe(NO_PRIMARY_CODE);
         expect(daemon.lanAccess).toBe(false);
         expect(await answers(LAN, port)).toBe(false);
     });

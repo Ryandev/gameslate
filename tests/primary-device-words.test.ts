@@ -11,6 +11,7 @@ const THIS_FILE = 'tests/primary-device-words.test.ts';
 const GAP = String.raw`[\s*/#>]+`;
 const OLD_WORDS = [
     new RegExp(`\\bmain${GAP}devices?\\b`, 'i'),
+    /\bmain-devices?\b/i,
     new RegExp(`\\bmake${GAP}main\\b`, 'i'),
     new RegExp(`\\bincluding${GAP}the${GAP}main${GAP}one\\b`, 'i'),
 ];
@@ -47,6 +48,7 @@ describe('the primary device has one name (PAIRING-136)', () => {
         ['a sentence', 'The next one becomes the main device.'],
         ['a wrapped comment', '/* only the main\n * device may */'],
         ['a button', '<button>Make main</button>'],
+        ['a code the page is sent', "code: 'no-main-device'"],
         ['the reset question', 'Every device is removed, including the main one.'],
     ])('PAIRING-136: the scan finds %s in a file not yet added', (_what, text) => {
         const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-primary-words-'));

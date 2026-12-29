@@ -15,7 +15,7 @@ import { PluginInstaller } from '../install/installer.js';
 import { publicOnlyFetch } from '../install/public-host.js';
 import { runDriveCommand } from './drive-command.js';
 import { pluginLogFor } from './plugin-log.js';
-import { startOrStop, stopForSocketPath, warnIfIpChanged } from './start-notes.js';
+import { startingConfig, startOrStop, stopForSocketPath } from './start-notes.js';
 import { runLaunchWrapper, type WrapperProblems } from '../attach/launch-wrapper.js';
 import { attachProblems, problemsFor } from '../problems/daemon-problems.js';
 import { ImageHashes } from '../pack/image-hashes.js';
@@ -43,7 +43,7 @@ import {
     type LoadOptions,
 } from '../plugins/loader.js';
 import { loadQuickJs } from '@gameslate/sdk/host';
-import { loadOrCreateDaemonConfig } from '../config/daemon-config.js';
+import type { DaemonConfigFile } from '../config/boundaries.js';
 import { GameSlateDaemon } from '../server.js';
 import { runLoopbackCommand } from '../loopback-commands.js';
 import { fixedOnByEnv } from '../network/network-access.js';
@@ -298,11 +298,7 @@ async function pluginInstaller(
     return { installer, routes: new InstallRoutes(installer, undefined, paths.wantedFile) };
 }
 
-function daemonOptionsOf(
-    paths: Paths,
-    config: ReturnType<typeof loadOrCreateDaemonConfig>['config'],
-    dev?: DevWindows,
-) {
+function daemonOptionsOf(paths: Paths, config: DaemonConfigFile, dev?: DevWindows) {
     return {
         ...paths,
         extraHosts: extraAllowedHosts(process.env.GAMESLATE_ALLOWED_HOSTS),
@@ -406,12 +402,11 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
 
     if (sub === 'extract-assets') process.exit(await runExtractAssets(args, paths, plugins));
 
-    const { config, ipChangedFrom, firstRun } = loadOrCreateDaemonConfig(paths.configDir);
+    const { config, firstRun } = await startingConfig(paths.configDir);
     const daemonOptions = daemonOptionsOf(paths, config, dev);
 
     const daemon = new GameSlateDaemon(daemonOptions);
     const problemLog = attachProblems(daemon, problems, paths.webDistDir, CORE_VERSION);
-    warnIfIpChanged(ipChangedFrom, config.lastKnownIp);
 
     daemon.setPacks(packCatalogOf(plugins, paths));
     daemon.setRegistry(plugins.registry, plugins.registryManifests);
