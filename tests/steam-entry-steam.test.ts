@@ -187,6 +187,25 @@ describe("adding it to Steam's list", () => {
         expect(refused.stderr).toContain('a link to a file that is not there');
         expect(fs.lstatSync(file()).isSymbolicLink()).toBe(true);
     });
+
+    it.each([
+        ['offer', 0],
+        ['shortcut add', 1],
+    ])(
+        'STEAMENTRY-07: with a good list beside such a link, `%s` says so and no account is changed',
+        (command, status) => {
+            makeSteam();
+            makeSteam(null, '99');
+            fs.symlinkSync(path.join(root, 'unplugged/real.vdf'), file('99'));
+            fs.writeFileSync(path.join(root, 'tty'), 'y\n');
+            const refused = run(command);
+            expect(refused.status).toBe(status);
+            expect(refused.stdout + refused.stderr).toContain('a link to a file that is not there');
+            expect(refused.stdout).not.toContain('[y/N]');
+            expect(fs.readFileSync(file()).equals(TWO)).toBe(true);
+            expect(fs.existsSync(backup())).toBe(false);
+        },
+    );
 });
 
 describe('taking it out', () => {

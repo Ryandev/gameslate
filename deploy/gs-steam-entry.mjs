@@ -230,14 +230,18 @@ function writeWhole(file, bytes, mode) {
     fs.renameSync(beside, file);
 }
 
+/* the file to read and replace: a link stays a link. One that points at nothing (a drive that isn't
+ * there) hides a list that may come back, so it isn't taken for no list */
+function realFile(link) {
+    const isLink = fs.lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+    if (!isLink) return link;
+    if (!fs.existsSync(link)) throw unreadable('it is a link to a file that is not there');
+    return fs.realpathSync(link);
+}
+
 /** Changes one shortcuts.vdf with `change` (its bytes → the new bytes, or null for no change). */
 export function changeFile(link, change, { command, assertSteamClosed }) {
-    /* a link stays a link: what it points at is replaced. One that points at nothing (a drive that
-     * isn't there) hides a list that may come back, so it isn't taken for no list */
-    const isLink = fs.lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink() === true;
-    if (isLink && !fs.existsSync(link))
-        throw unreadable('it is a link to a file that is not there');
-    const file = isLink ? fs.realpathSync(link) : link;
+    const file = realFile(link);
     const before = readOrNull(file);
     const after = change(before ?? EMPTY);
     if (after === null) return false;
@@ -275,7 +279,7 @@ export function run([verb, command, name], { home, procRoot, uid, say }) {
     const change =
         verb === 'remove' ? buf => withoutEntry(buf, command) : buf => withEntry(buf, entry);
     /* every file read before any is written, so an unreadable one stops the whole run */
-    const due = files.filter(file => change(readOrNull(file) ?? EMPTY) !== null);
+    const due = files.filter(file => change(readOrNull(realFile(file)) ?? EMPTY) !== null);
     if (due.length === 0) {
         if (verb === 'check') return NOTHING_TO_OFFER;
         say(verb === 'add' ? `${name} is in Steam already.` : `${name} isn't in Steam.`);

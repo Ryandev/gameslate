@@ -32,6 +32,8 @@ interface Pc {
     listeners?: string;
     miniBrowser?: boolean;
     epiphany?: boolean;
+    /** the folders under /usr that hold a MiniBrowser of their own, in place of the one stand-in */
+    miniBrowsersIn?: string[];
     os?: string;
     /** the command that fails, as a PC without it would */
     failing?: 'systemctl' | 'ss';
@@ -68,6 +70,20 @@ echo $$ > "${root}/${name}-pid"`,
         );
     if (pc.miniBrowser !== false) browser('MiniBrowser');
     if (pc.epiphany !== false) browser('epiphany');
+    const usr = path.join(root, 'usr');
+    fs.rmSync(usr, { recursive: true, force: true });
+    for (const folder of pc.miniBrowsersIn ?? []) {
+        fs.mkdirSync(path.join(usr, folder), { recursive: true });
+        fs.writeFileSync(
+            path.join(usr, folder, 'MiniBrowser'),
+            `#!/bin/sh\necho "$0" > "${root}/ran"\n`,
+            { mode: 0o755 },
+        );
+    }
+    const browserPlace: Record<string, string> =
+        pc.miniBrowsersIn === undefined
+            ? { GS_STEAM_MINIBROWSER: path.join(bin, 'MiniBrowser') }
+            : { GS_STEAM_USR: usr };
     const release = path.join(root, 'os-release');
     fs.writeFileSync(release, `NAME=x\nID=${pc.os ?? 'chimeraos'}\n`);
     return spawnSync('bash', [SCRIPT, ...args], {
@@ -75,7 +91,7 @@ echo $$ > "${root}/${name}-pid"`,
         env: {
             PATH: `${bin}:${process.env.PATH ?? ''}`,
             HOME: homeDir,
-            GS_STEAM_MINIBROWSER: path.join(bin, 'MiniBrowser'),
+            ...browserPlace,
             GS_STEAM_EPIPHANY: path.join(bin, 'epiphany'),
             GS_STEAM_OS_RELEASE: release,
             GS_STEAM_TTY: path.join(root, 'tty'),
@@ -197,6 +213,26 @@ describe('what the entry opens', () => {
         fs.chmodSync(profile(), 0o755);
         run([]);
         expect(fs.statSync(profile()).mode & 0o777).toBe(0o700);
+    });
+
+    /* where Arch, Fedora and Ubuntu's packages put it (their file lists, 2026-12-29) */
+    it.each([
+        'lib/webkitgtk-6.0',
+        'libexec/webkitgtk-6.0',
+        'lib/x86_64-linux-gnu/webkitgtk-6.0',
+        'lib/webkit2gtk-4.1',
+        'libexec/webkit2gtk-4.1',
+        'lib/x86_64-linux-gnu/webkit2gtk-4.1',
+    ])('STEAMENTRY-02, 08: MiniBrowser is found in /usr/%s, with nothing on the PATH', folder => {
+        const pc = { miniBrowser: false, epiphany: false, miniBrowsersIn: [folder] };
+        expect(run([], pc).stderr).toBe('');
+        expect(said('ran')).toBe(`${root}/usr/${folder}/MiniBrowser\n`);
+    });
+
+    it('STEAMENTRY-02: the newer WebKitGTK goes first, wherever each is', () => {
+        const miniBrowsersIn = ['lib/webkit2gtk-4.1', 'libexec/webkitgtk-6.0'];
+        run([], { miniBrowser: false, miniBrowsersIn });
+        expect(said('ran')).toContain('/webkitgtk-6.0/');
     });
 
     it('STEAMENTRY-02: with no MiniBrowser, GNOME Web with its own kept profile, no first-run question and no old tabs', () => {

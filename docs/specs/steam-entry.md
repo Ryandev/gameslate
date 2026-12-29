@@ -30,7 +30,9 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   (`http://localhost:<the unit's port>/?steam#settings`), **full screen with no address bar, tabs or
   buttons of the browser**.
   - **The browser** is WebKitGTK's own viewer, MiniBrowser, looked for at each start where
-    distributions keep it (it is on no PATH). Where there is none, GNOME Web opens instead **with
+    distributions keep it (it is on no PATH): the `webkitgtk-6.0` folder, then `webkit2gtk-4.1`,
+    under `/usr/lib`, `/usr/libexec` and `/usr/lib/<arch>`, as Arch, Fedora and Ubuntu package it.
+    Only the 6.0 one has been seen working. Where there is none, GNOME Web opens instead **with
     its bar**, and adding the entry says so: with its own settings and profile, so its first-run
     question is not asked, the last run's tabs don't come back and the player's own browser is
     untouched.

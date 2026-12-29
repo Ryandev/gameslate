@@ -29,16 +29,19 @@ usage() { sed -n '3,6p' "$0"; exit 2; }
 
 is_chimeraos() { grep -qx 'ID=chimeraos' "${GS_STEAM_OS_RELEASE:-/etc/os-release}" 2> /dev/null; }
 
-# WebKitGTK's own viewer, which no distribution puts on the PATH: Arch, Fedora, Debian's folders.
-# GS_STEAM_MINIBROWSER and GS_STEAM_EPIPHANY are the tests' stand-ins, and the only place looked in when set
+# WebKitGTK's own viewer, which no distribution puts on the PATH: Arch, Fedora and Ubuntu's folders,
+# the GTK 4 build before the GTK 3 one (the same program, with the same options).
+# GS_STEAM_MINIBROWSER and GS_STEAM_EPIPHANY are the tests' stand-ins, and the only place looked in when set; GS_STEAM_USR is theirs for /usr
 find_minibrowser() {
-  local f
+  local usr="${GS_STEAM_USR:-/usr}" api f
   if [ -n "${GS_STEAM_MINIBROWSER+set}" ]; then
     if [ -x "$GS_STEAM_MINIBROWSER" ]; then echo "$GS_STEAM_MINIBROWSER"; fi
     return 0
   fi
-  for f in /usr/lib/webkitgtk-6.0/MiniBrowser /usr/libexec/webkitgtk-6.0/MiniBrowser /usr/lib/*/webkitgtk-6.0/MiniBrowser; do
-    if [ -x "$f" ]; then echo "$f"; return 0; fi
+  for api in webkitgtk-6.0 webkit2gtk-4.1; do
+    for f in "$usr/lib/$api/MiniBrowser" "$usr/libexec/$api/MiniBrowser" "$usr"/lib/*/"$api/MiniBrowser"; do
+      if [ -x "$f" ]; then echo "$f"; return 0; fi
+    done
   done
   command -v MiniBrowser || true
 }
