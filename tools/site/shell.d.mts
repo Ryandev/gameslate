@@ -11,7 +11,6 @@ export const LINUX_BY_HAND_URL: string;
 export const PRINCIPLES_URL: string;
 export const SAFETY_URL: Readonly<Record<'reads' | 'fetches' | 'leaves' | 'updates', string>>;
 export const WINDOWS_URL: string;
-export const AI_URL: string;
 export const PLUGIN_GUIDE_URL: string;
 export const SOH_REPO_URL: string;
 export const DISCORD_URL: string;

@@ -31,7 +31,6 @@ export const SAFETY_URL = {
     updates: `${SAFETY_DOC}#how-updates-are-checked`,
 };
 export const WINDOWS_URL = `${REPO_URL}#install`;
-export const AI_URL = `${REPO_URL}#how-ai-is-used-here`;
 export const PLUGIN_GUIDE_URL = `${REPO_URL}/tree/main/packages/sdk#readme`;
 export const SOH_REPO_URL = `${REPO_URL}-shipofharkinian`;
 export const DISCORD_URL = 'https://discord.gg/nb8NW72Skd';

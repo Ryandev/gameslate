@@ -6,7 +6,6 @@
  */
 import { inWords, siteGames, windowsPcGames } from './games.mjs';
 import {
-    AI_URL,
     DISCORD_URL,
     FAQ_PATH,
     LINUX_BY_HAND_URL,
@@ -217,8 +216,7 @@ ${ul(
     'Nightly mutation tests, which look for weak tests.',
     'Separate AI reviews of risky changes before they go in.',
 )}
-${p('Nobody outside the project has audited it, and it can still have mistakes.')}
-${p(link(AI_URL, 'How AI is used, in full'))}`,
+${p('Nobody outside the project has audited it, and it can still have mistakes.')}`,
 });
 
 /* sources: REPORTS-01, .github/ISSUE_TEMPLATE/bug_report.yml */

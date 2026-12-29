@@ -50,8 +50,8 @@ one wins). `tools/build-site.mjs` writes it all from `tools/site/`.
   replaced `details/`. An answer is the plain answer first and only what a player needs. The exact
   facts it had are in the repository, where they are kept once and held by the same tests, and the
   answer links them: what is read, fetched and sent and how updates are checked in `docs/safety.md`,
-  what Windows reads in the README's "Install", the AI statement and its figures in the README's "How
-  AI is used here". Opening one question leaves the others as they are, so answers can be compared.
+  what Windows reads in the README's "Install". The AI statement and its figures are in the README's
+  "How AI is used here", which the short answer doesn't link. Opening one question leaves the others as they are, so answers can be compared.
 - **The release is the one the page speaks of.** `main` runs ahead of what a player downloads, so what
   is published is made from a release's support data (SITE-12, SITE-28).
 - **The Ship of Harkinian page is read against its plugin** at the version `READ_AGAINST` names
@@ -159,7 +159,8 @@ None. No page has a form, stores anything or loads anything from another address
   maintainer directs the work and approves each release; what stands between AI-written code and
   a release; that this does not mean the code is free of mistakes; and that the hint chat is an AI
   too and can be wrong (#313). `faq/`, "Was it made with AI?", says in short that it was, under whose
-  supervision, how the work is checked, and that nobody outside has audited it, and links the rest.
+  supervision, how the work is checked, and that nobody outside has audited it. It has no link
+  _(the maintainer, 2026-12-29)_.
   Neither calls the maintainer he or she.
 - **SITE-18** Every page reads on a phone: at 390 px nothing runs off the side and every link outside a
   sentence is at least 44 px tall. _(offline UI check)_
@@ -225,7 +226,8 @@ None. No page has a form, stores anything or loads anything from another address
   link on the site to a question names one that exists.
 - **SITE-35** **An answer is short.** It starts with the plain answer, a paragraph of at most two
   sentences and 30 words, and is at most 75 words long, or 90 where it is steps to follow. It holds no commit
-  hash, count of commits, developer command, source path or list of versions by release; what it leaves out, it links.
+  hash, count of commits, developer command, source path or list of versions by release; what it leaves out, it links,
+  but for the AI answer (SITE-17).
   "Was it made with AI?" has the longer limit too: its list of checks is what the maintainer asked for
   _(2026-12-29: "a short section")_.
 - **SITE-36** Each check that answer lists has its run in this repository: the number of tests is a

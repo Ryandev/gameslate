@@ -8,7 +8,7 @@ import { FEATURE_IDS } from '../packages/sdk/src/game-support/support-features.j
 import { sampleFile } from '../packages/sdk/src/game-support/testing/sample-file.js';
 import { SAMPLE_YAML } from '../packages/sdk/src/game-support/testing/sample-game.js';
 import { APP_WORDS, INSTALLER_WORDS, faqGroups, renderFaqPage } from '../tools/site/faq.mjs';
-import { AI_URL, LINUX_BY_HAND_URL, SAFETY_URL, SITE_CSP } from '../tools/site/shell.mjs';
+import { LINUX_BY_HAND_URL, SAFETY_URL, SITE_CSP } from '../tools/site/shell.mjs';
 import { READ_AGAINST, renderSohPage } from '../tools/site/soh.mjs';
 import {
     collectPlugins,
@@ -250,7 +250,7 @@ describe('the exact facts an answer leaves out', () => {
         const links = [...doc.querySelectorAll('.faq a')]
             .map(a => a.getAttribute('href') ?? '')
             .filter(h => /^https:\/\/github\.com\/Ryandev\/gameslate(\/blob\/main\/|#)/.test(h));
-        expect(links).toEqual(expect.arrayContaining([...Object.values(SAFETY_URL), AI_URL]));
+        expect(links).toEqual(expect.arrayContaining(Object.values(SAFETY_URL)));
         for (const href of links) {
             const url = new URL(href);
             const file = url.pathname.split('/blob/main/')[1] ?? 'README.md';
@@ -589,7 +589,7 @@ describe('the AI statement', () => {
             expect(full).toMatch(said);
     });
 
-    it('SITE-17: the answer says the same in short, and links the whole of it', () => {
+    it('SITE-17: the answer says the same in short, with no link', () => {
         const ai = answer('ai');
         expect(ai).toMatch(
             /^Yes\. It’s written with Claude Code, an AI assistant, under the supervision of its maintainer, Ryan Powell, with their guidance and experience\./,
@@ -597,7 +597,7 @@ describe('the AI statement', () => {
         expect(ai).toMatch(
             /Nobody outside the project has audited it, and it can still have mistakes/,
         );
-        expect(doc.querySelector(`#ai a[href="${AI_URL}"]`)).not.toBeNull();
+        expect(doc.querySelectorAll('#ai a')).toHaveLength(0);
         for (const text of [full, ai]) expect(text).not.toMatch(/\b(he|she|his|her|him)\b/i);
     });
 
