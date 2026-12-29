@@ -19,6 +19,7 @@ export interface OfferedPlugin {
     name: string;
     games: string[];
     permissions: string[];
+    files?: string[];
 }
 export function readOffer(text: string): OfferedPlugin[];
 export function pluginsInclude(offer: readonly OfferedPlugin[]): string;

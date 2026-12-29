@@ -292,18 +292,26 @@ once that is built. What the installer and the daemon do with the file is held h
 - **PLUGINS-81** The file the hand-unpacked zip carries says so (`"fromZip": true`, nothing else
   than `true` is read), and **a zip's file never replaces a choice already recorded**: with a
   recorded choice it is not read; with none it is read as any file is (all, in a file). The
-  installer's own file has no mark, and a new `installId` of it replaces the recorded choice.
-  (PLUGINS-05, 26)
+  same holds for the installer's own file when it is only the default "all" (`"byDefault": true`,
+  PLUGINS-83); the installer's file of ticked boxes or `/PLUGINS=` has no mark, and a new
+  `installId` of it replaces the recorded choice. (PLUGINS-05, 26; the lead, #1087, 2026-12-29)
 - **PLUGINS-82** The installer's welcome page carries the line of PLUGINS-03, and Advanced install
   has a "Game plugins" page after the desktop-icon page (none when the offer is empty): a tickbox
   for each plugin of the offer, all ticked, with its games and its permission lines, and "Select
-  none" and "Select all". The page is made at build time and fetches nothing. (PLUGINS-03, 04)
+  none" and "Select all"; a plugin that reads files has the file lines Settings shows under "It may:"
+  (FILES-06). It is not shown when `/PLUGINS=` is given. The page is made at build time and
+  fetches nothing. **Until PLUGINS-01 lands the zip still holds every plugin, so one the player
+  unticks is still shipped; the choice is only recorded.** PLUGINS-01 must also handle an install
+  made before this (no `plugins-wanted.json`: the daemon reads that as "nothing wanted" and would
+  drop every plugin it holds). (PLUGINS-03, 04; the lead, #1087, 2026-12-29)
 - **PLUGINS-83** The installer writes `plugins-wanted.json` beside the install's top folder, with a
-  new `installId`, on a first install (every plugin of the offer), on an Advanced install (the
-  ticked ones), or with `/PLUGINS=<ids, comma separated>` or `/PLUGINS=none` (which wins over the
+  new `installId`, on a first install (every plugin of the offer, marked `"byDefault": true`: the
+  first install after an uninstall that kept the data is one too, and must not bring back what the
+  player removed, PLUGINS-81), on an Advanced install (the ticked ones), or with `/PLUGINS=<ids, comma separated>` or `/PLUGINS=none` (which wins over the
   page); a plain update or a silent install over an existing one with no choice writes nothing. An
-  id the offer does not hold, or one twice, stops the install before anything is written and
-  names the ids it holds. The uninstaller removes the file, and the zip's own file is never copied
+  id the offer does not hold, one twice, or an empty list, stops the install before anything is
+  written, with exit status 1, and names the ids it holds (a silent install shows no box and does
+  not wait). The uninstaller removes the file, and the zip's own file is never copied
   over the installer's. (PLUGINS-05, 27)
 - **PLUGINS-84** `gameslate installer-offer` prints the index's plugins as JSON (id, name, games,
   permission lines as Windows says them, the same lines SETTINGS-90 shows). The installer's build

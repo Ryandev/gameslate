@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { pluginPermissions } from '@gameslate/sdk';
+import {
+    FILE_LINES_INTRO,
+    fileLines,
+    PluginManifestSchema,
+    pluginFileGrants,
+    pluginPermissions,
+} from '@gameslate/sdk';
 import { permissionContextFor } from '../config/build-pins.js';
 import { commandOf, USAGE } from '../cli/commands.js';
 import { pinFor } from '../testing/first-start-rig.js';
@@ -29,7 +35,33 @@ describe('PLUGINS-84: the installer offer', () => {
             name: first!.manifest.name,
             games: first!.manifest.games.map(g => g.title),
             permissions: lines,
+            files: [],
         });
+    });
+
+    it('PLUGINS-84: a plugin that reads files has the lines Settings shows under "It may:", the folder and its files', () => {
+        const base = pinFor('files').entry;
+        const sha = '0'.repeat(64);
+        const manifest = PluginManifestSchema.parse({
+            ...base.manifest,
+            minSdk: '0.15.0',
+            assets: { file: 'assets.js', sha256: sha },
+            games: [
+                {
+                    id: 'a',
+                    title: 'A',
+                    inputs: [{ label: 'Port', folders: ['~/Games/soh'], files: ['a.json'] }],
+                },
+            ],
+        });
+        const [one] = installerOffer([{ ...base, manifest }]);
+        const lines = fileLines(pluginFileGrants(manifest));
+        expect(lines.length).toBeGreaterThan(0);
+        expect(one?.files).toEqual([
+            FILE_LINES_INTRO,
+            ...lines.map(l => `${l.folder}: ${l.files}`),
+        ]);
+        expect(one?.files[1]).toBe('~/Games/soh: a.json');
     });
 
     it('PLUGINS-84: the printed offer is JSON the packager reads back', () => {

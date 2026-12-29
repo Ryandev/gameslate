@@ -41,9 +41,10 @@ export interface WantedHost {
  * wants nothing and an unreadable one installs nothing: neither is ever "all" (PLUGINS-26). */
 export function adoptChoice(host: WantedHost, file: string): string | null {
     const read = readWantedFile(file, host.index.length);
-    /* a zip's file says "all" for a hand-unpacked folder: it never replaces a recorded choice
-     * (PLUGINS-81) */
-    if (read.kind === 'read' && !(read.fromZip && host.state().chosen !== null)) {
+    /* a zip's file says "all" for a hand-unpacked folder, and the installer's default is "all" too
+     * (nobody chose): neither replaces a recorded choice (PLUGINS-81) */
+    const noChoiceOfTheirs = read.kind === 'read' && (read.fromZip || read.byDefault);
+    if (read.kind === 'read' && !(noChoiceOfTheirs && host.state().chosen !== null)) {
         const next = withChoice(host.state(), read.choice, host.index, id => host.isHere(id));
         if (next !== host.state()) host.write(next);
     }

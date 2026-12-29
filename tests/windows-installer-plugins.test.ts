@@ -52,8 +52,11 @@ describe('PLUGINS-82: the welcome page and the Plugins page', () => {
         expect(wizard).toMatch(
             /AddCheckBox\(OfferedNames\[I\], '', 0, True, True, False, True, nil\)/,
         );
-        expect(wizard).toMatch(/AddText\('Games: ' \+ OfferedGames\[I\]/);
-        expect(wizard).toMatch(/AddText\(PermText\[J\]/);
+        /* TNewCheckListBox has AddGroup, not AddText (the compiler refused AddText); the real
+         * proof is the installer compiling and running in CI's Windows job (windows-installer.test.ts) */
+        expect(wizard).toMatch(/AddGroup\('Games: ' \+ OfferedGames\[I\], '', 1, nil\)/);
+        expect(wizard).toMatch(/AddGroup\(PermText\[J\], '', 1, nil\)/);
+        expect(ISS).not.toMatch(/\.AddText\(/);
         expect(ISS).toContain("Caption := 'Select none'");
         expect(ISS).toContain("Caption := 'Select all'");
     });
@@ -84,6 +87,14 @@ describe('PLUGINS-83: the installer writes plugins-wanted.json', () => {
         expect(choice).toMatch(/else if AdvancedInstall then/);
         expect(choice).toMatch(/else if FirstInstall then/);
         expect(choice).toMatch(/else\s+Result := False/);
+        /* the default "all" is marked, so the daemon never lets it replace a recorded choice */
+        expect(choice).toMatch(/ByDefault := True;\s+for I/);
+        expect(routine('procedure WritePluginsChoice')).toMatch(/"byDefault": true/);
+        /* a script that compiles calls no identifier it does not declare */
+        expect(ISS).toMatch(
+            /function GetTickCount\(\): Longint;\s+external 'GetTickCount@kernel32\.dll stdcall'/,
+        );
+        expect(choice).not.toMatch(/SplitIds\(Value\)\[/);
         expect(routine('function PrepareToInstall')).toMatch(
             /FirstInstall := not DirExists\(AddBackslash\(WizardDirValue\) \+ 'app'\)/,
         );
@@ -97,6 +108,13 @@ describe('PLUGINS-83: the installer writes plugins-wanted.json', () => {
         const setup = routine('function InitializeSetup');
         expect(setup).toMatch(/PluginsParamProblem\(\)/);
         expect(setup).toMatch(/Result := False/);
+        /* a bad list must not wait for an answer a silent install cannot give */
+        expect(setup).toMatch(/SuppressibleMsgBox\(Problem, mbError, MB_OK, IDOK\)/);
+        expect(setup).not.toMatch(/[^e]MsgBox\(Problem/);
+        /* an empty /PLUGINS= is refused, not "none" */
+        expect(param).toMatch(/Trim\(Value\) = ''/);
+        /* given, the page is not shown */
+        expect(routine('function ShouldSkipPage')).toMatch(/PluginsParam\(Given\)/);
         /* the message names the ids the offer does hold */
         expect(ISS).toMatch(/GameSlate''s installer holds: /);
     });
@@ -125,6 +143,20 @@ describe('PLUGINS-84: the offer, and the include made from it', () => {
         expect(text).toContain("AddOfferedPermission('Reads One');");
         expect(text).toContain("AddOffered('other', 'Other', '');");
         expect(text).toMatch(/procedure LoadOffer\(\);\r?\nbegin/);
+    });
+
+    it("PLUGINS-84: a plugin's file lines are in the page with its permission lines, quotes doubled", () => {
+        const text = pluginsInclude([
+            {
+                id: 'a',
+                name: 'A',
+                games: ['G'],
+                permissions: ['Read a'],
+                files: ['Read, to build maps, from these folders:', "~/Games/it's: a.json"],
+            },
+        ]);
+        expect(text).toContain("AddOfferedPermission('Read, to build maps, from these folders:');");
+        expect(text).toContain("AddOfferedPermission('~/Games/it''s: a.json');");
     });
 
     it('PLUGINS-84: an empty offer is an empty routine, never "all"', () => {

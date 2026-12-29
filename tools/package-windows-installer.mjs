@@ -83,7 +83,7 @@ export function readOffer(text) {
             throw new Error(`the plugin offer holds ${JSON.stringify(p?.id)}, not a plugin id`);
         if (seen.has(p.id)) throw new Error(`the plugin offer holds ${p.id} twice`);
         seen.add(p.id);
-        const lists = [p.games, p.permissions];
+        const lists = [p.games, p.permissions, p.files ?? []];
         if (!isText(p.name) || lists.some(l => !Array.isArray(l) || !l.every(isText)))
             throw new Error(`the plugin offer's text for ${p.id} can't go in the installer`);
     }
@@ -98,7 +98,9 @@ const quoted = text => `'${text.replaceAll("'", "''")}'`;
 export function pluginsInclude(offer) {
     const calls = offer.flatMap(p => [
         `  AddOffered(${quoted(p.id)}, ${quoted(p.name)}, ${quoted(p.games.join(', '))});`,
-        ...p.permissions.map(line => `  AddOfferedPermission(${quoted(line)});`),
+        ...[...p.permissions, ...(p.files ?? [])].map(
+            line => `  AddOfferedPermission(${quoted(line)});`,
+        ),
     ]);
     return `${BYTE_ORDER_MARK}procedure LoadOffer();\r\nbegin\r\n${calls.map(c => `${c}\r\n`).join('')}end;\r\n`;
 }

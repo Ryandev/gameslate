@@ -110,6 +110,8 @@ function FindWindowExW(Parent, ChildAfter: HWND; ClassName: String; WindowName: 
   external 'FindWindowExW@user32.dll stdcall';
 function GetWindowThreadProcessId(Wnd: HWND; var ProcessId: Cardinal): Cardinal;
   external 'GetWindowThreadProcessId@user32.dll stdcall';
+function GetTickCount(): Longint;
+  external 'GetTickCount@kernel32.dll stdcall';
 
 { ---- the plugins offered, from the index, made at build time (PLUGINS-04, 84) ---- }
 
@@ -171,7 +173,7 @@ begin
   for I := 1 to ParamCount do
     if CompareText(Copy(ParamStr(I), 1, 9), '/PLUGINS=') = 0 then
     begin
-      Value := Copy(ParamStr(I), 10, MaxInt);
+      Value := Copy(ParamStr(I), 10, Length(ParamStr(I)));
       Result := True;
     end;
 end;
@@ -189,7 +191,7 @@ begin
     P := Pos(',', Rest);
     if P = 0 then P := Length(Rest) + 1;
     Piece := Trim(Copy(Rest, 1, P - 1));
-    Rest := Copy(Rest, P + 1, MaxInt);
+    Rest := Copy(Rest, P + 1, Length(Rest));
     SetArrayLength(Result, GetArrayLength(Result) + 1);
     Result[GetArrayLength(Result) - 1] := Piece;
   end;
@@ -206,6 +208,11 @@ begin
   Result := '';
   if not PluginsParam(Value) then Exit;
   if CompareText(Value, 'none') = 0 then Exit;
+  if Trim(Value) = '' then
+  begin
+    Result := '/PLUGINS= names no plugin. Use /PLUGINS=none for none. GameSlate''s installer holds: ' + OfferedList() + '.';
+    Exit;
+  end;
   Ids := SplitIds(Value);
   Seen := ',';
   for I := 0 to GetArrayLength(Ids) - 1 do
@@ -253,9 +260,9 @@ begin
   for I := 0 to GetArrayLength(OfferedIds) - 1 do
   begin
     OfferedItems[I] := PluginList.AddCheckBox(OfferedNames[I], '', 0, True, True, False, True, nil);
-    PluginList.AddText('Games: ' + OfferedGames[I], '', 1, nil);
+    PluginList.AddGroup('Games: ' + OfferedGames[I], '', 1, nil);
     for J := 0 to GetArrayLength(PermText) - 1 do
-      if PermOwner[J] = I then PluginList.AddText(PermText[J], '', 1, nil);
+      if PermOwner[J] = I then PluginList.AddGroup(PermText[J], '', 1, nil);
   end;
   None := TNewButton.Create(PluginsPage);
   None.Parent := PluginsPage.Surface;
@@ -305,10 +312,14 @@ begin
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
+var
+  Given: String;
 begin
   Result := (not AdvancedInstall) and ((PageID = wpSelectDir) or (PageID = wpSelectTasks) or (PageID = PluginsPage.ID));
   { nothing to choose from: no page }
   if (PageID = PluginsPage.ID) and (GetArrayLength(OfferedIds) = 0) then Result := True;
+  { /PLUGINS= already says: nothing to ask }
+  if (PageID = PluginsPage.ID) and PluginsParam(Given) then Result := True;
 end;
 
 { ---- stopping the GameSlate in this folder, and only it (INSTALLER-07, 09) ---- }
@@ -439,7 +450,8 @@ begin
   if Problem <> '' then
   begin
     Log(Problem);
-    MsgBox(Problem, mbError, MB_OK);
+    { a silent install must not wait for an answer (/SUPPRESSMSGBOXES): it exits with the failure }
+    SuppressibleMsgBox(Problem, mbError, MB_OK, IDOK);
     Result := False;
   end;
 end;
@@ -456,27 +468,30 @@ end;
 { A new id for each writing, so a reinstall's choice is read again (PLUGINS-26). }
 function NewInstallId(): String;
 begin
-  Result := Copy(GetSHA256OfString(GetDateTimeString('yyyymmddhhnnss', '-', ':') + IntToStr(GetTickCount) + WizardDirValue + GetUserNameString), 1, 32);
+  Result := Copy(GetSHA256OfString(GetDateTimeString('yyyymmddhhnnss', '-', ':') + IntToStr(GetTickCount()) + WizardDirValue + GetUserNameString), 1, 32);
 end;
 
 { Whether a choice is to be written, and the ids of it (comma separated, '' for none): what
   /PLUGINS= says, else the page's ticks on an Advanced install, else every plugin on a first
   install; a plain update or a silent install with no choice writes nothing. }
-function PluginsChoiceToWrite(var Ids: String): Boolean;
+function PluginsChoiceToWrite(var Ids: String; var ByDefault: Boolean): Boolean;
 var
   Value: String;
+  Given: TArrayOfString;
   I: Integer;
 begin
   Result := True;
   Ids := '';
+  ByDefault := False;
   if PluginsParam(Value) then
   begin
     if CompareText(Value, 'none') <> 0 then
     begin
-      for I := 0 to GetArrayLength(SplitIds(Value)) - 1 do
+      Given := SplitIds(Value);
+      for I := 0 to GetArrayLength(Given) - 1 do
       begin
         if Ids <> '' then Ids := Ids + ',';
-        Ids := Ids + SplitIds(Value)[I];
+        Ids := Ids + Given[I];
       end;
     end;
   end
@@ -491,6 +506,9 @@ begin
   end
   else if FirstInstall then
   begin
+    { nobody chose: "all" is the default, which never replaces a choice already recorded
+      (an uninstall that kept the data leaves one, PLUGINS-83) }
+    ByDefault := True;
     for I := 0 to GetArrayLength(OfferedIds) - 1 do
     begin
       if Ids <> '' then Ids := Ids + ',';
@@ -503,11 +521,14 @@ end;
 
 procedure WritePluginsChoice();
 var
-  Ids, Json, Quoted, FileName: String;
+  Ids, Json, Quoted, FileName, Mark: String;
   List: TArrayOfString;
   I: Integer;
+  ByDefault: Boolean;
 begin
-  if not PluginsChoiceToWrite(Ids) then Exit;
+  if not PluginsChoiceToWrite(Ids, ByDefault) then Exit;
+  Mark := '';
+  if ByDefault then Mark := ', "byDefault": true';
   Quoted := '';
   List := SplitIds(Ids);
   for I := 0 to GetArrayLength(List) - 1 do
@@ -515,7 +536,7 @@ begin
     if I > 0 then Quoted := Quoted + ', ';
     Quoted := Quoted + '"' + List[I] + '"';
   end;
-  Json := '{"installId": "' + NewInstallId() + '", "ids": [' + Quoted + ']}';
+  Json := '{"installId": "' + NewInstallId() + '", "ids": [' + Quoted + ']' + Mark + '}';
   FileName := ExpandConstant('{app}\plugins-wanted.json');
   if not SaveStringToFile(FileName, Json, False) then
     SuppressibleMsgBox('GameSlate could not save which game plugins you chose (' + FileName + '). It will not add any by itself: add them in Settings > Plugins.', mbError, MB_OK, IDOK);
