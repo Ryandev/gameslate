@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PairingView } from '@gameslate/sdk';
 import { IconCopy } from '../icons.js';
 import { usePcOs, startsByItself, type PcRead } from '../hooks/usePcOs.js';
@@ -18,19 +18,24 @@ export const STEAM_LAUNCH_LINE = '~/.local/bin/gameslate run -- %command%';
  * nothing is sent. */
 function LaunchLine() {
     const [copied, setCopied] = useState(false);
+    const timer = useRef<number | undefined>(undefined);
+    /* the "Copied" timer ends with the page */
+    useEffect(() => () => window.clearTimeout(timer.current), []);
     return (
         <p className="no-game-steps-launch">
             In Steam, set the game&apos;s launch options to{' '}
             <code className="no-game-steps-launch-line">{STEAM_LAUNCH_LINE}</code>{' '}
             <button
                 type="button"
-                className="tool-btn"
+                className="tool-btn no-game-steps-copy"
                 onClick={() => {
-                    /* clipboard access can be refused (insecure origin); the button just stays as is */
-                    navigator.clipboard.writeText(STEAM_LAUNCH_LINE).then(
+                    /* an insecure origin (a phone at http://<ip>) has no clipboard at all */
+                    const write = navigator.clipboard?.writeText(STEAM_LAUNCH_LINE);
+                    /* Recovered: a refused write leaves the button as it was; the line is on the page to select */
+                    write?.then(
                         () => {
                             setCopied(true);
-                            window.setTimeout(() => setCopied(false), 1800);
+                            timer.current = window.setTimeout(() => setCopied(false), 1800);
                         },
                         () => undefined,
                     );

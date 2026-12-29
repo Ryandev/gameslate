@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
@@ -98,6 +100,42 @@ describe('NoGameSteps', () => {
             act(() => r.click(r.button('Copy')));
             await act(async () => {});
             expect(writeText).toHaveBeenCalledWith('~/.local/bin/gameslate run -- %command%');
+        });
+
+        it('SHELL-71: where the browser has no clipboard (a phone at http://<ip>) or refuses the write, Copy does nothing and the line stays to select', async () => {
+            for (const nav of [
+                {},
+                { clipboard: { writeText: () => Promise.reject(new Error('no')) } },
+            ]) {
+                vi.stubGlobal('navigator', nav);
+                const { r } = await withOs(answer('other', false));
+                const errors: unknown[] = [];
+                const onError = (event: ErrorEvent) => {
+                    event.preventDefault();
+                    errors.push(event.error);
+                };
+                window.addEventListener('error', onError);
+                act(() => r.click(r.button('Copy')));
+                await act(async () => {});
+                window.removeEventListener('error', onError);
+                expect(errors).toEqual([]);
+                expect(r.container.textContent).toContain(
+                    '~/.local/bin/gameslate run -- %command%',
+                );
+                expect(r.container.textContent).not.toContain('Copied');
+            }
+        });
+
+        it('SHELL-71: Copy says Copied after a write and the 44 px rule is held on its class', async () => {
+            vi.stubGlobal('navigator', { clipboard: { writeText: () => Promise.resolve() } });
+            const { r } = await withOs(answer('other', false));
+            act(() => r.click(r.button('Copy')));
+            await act(async () => {});
+            expect(r.container.textContent).toContain('Copied');
+            const css = readFileSync(join(process.cwd(), 'packages/web/src/styles.css'), 'utf8');
+            expect(css).toMatch(
+                /\.no-game-steps-launch \.no-game-steps-copy \{\s*min-height: 44px;/,
+            );
         });
 
         it('SHELL-71: a Windows PC, and a PC that has not answered, show no launch line', async () => {

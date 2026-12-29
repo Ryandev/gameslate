@@ -7149,3 +7149,11 @@ button.guide-need {
 .nudge-suggestions-stack:empty {
     display: none;
 }
+
+/* SHELL-71: the launch line's Copy is a phone tap target (44 px), and a long line wraps inside the screen */
+.no-game-steps-launch .no-game-steps-copy {
+    min-height: 44px;
+}
+.no-game-steps-launch-line {
+    overflow-wrap: anywhere;
+}
