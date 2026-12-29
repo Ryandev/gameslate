@@ -77,6 +77,10 @@
     position: relative;
     margin-inline: auto;
 }
+/* the visually hidden live region is placed against this, not the page (SHELL-10) */
+.pad-set {
+    position: relative;
+}
 .pad-set.is-narrow .pad-figure {
     margin-inline: -12px;
 }
@@ -98,13 +102,13 @@
 }
 .pad-k-outline {
     fill: var(--surface);
-    stroke: currentColor;
+    stroke: var(--ink);
     stroke-width: 2;
     stroke-linejoin: round;
 }
 .pad-k-inner {
     fill: none;
-    stroke: currentColor;
+    stroke: var(--ink);
     stroke-width: 2;
 }
 .pad-k-solid {
@@ -125,7 +129,7 @@
 /* a button under the pad is dashed, and says so (PADREF-09) */
 .pad-k-hidden {
     fill: none;
-    stroke: currentColor;
+    stroke: var(--ink);
     stroke-width: 2;
     stroke-dasharray: 5 4;
 }
@@ -133,9 +137,10 @@
     fill: none;
     stroke: currentColor;
     stroke-width: 1.5;
-    opacity: 0.4;
+    opacity: 0.65;
 }
-/* faint by colour, not by opacity: a see-through shoulder button would show the one behind it
+/* only its letter or symbol: its outlines take the ink itself, or the pad looks part drawn
+ * (PADREF-98). Faint by colour, not by opacity: a see-through shoulder button would show the one behind it
  * through itself (PADREF-59) */
 .pad-button.is-faint {
     color: color-mix(in srgb, var(--ink) 60%, var(--surface));
@@ -229,7 +234,12 @@
     font-weight: 700;
     color: var(--pad-name);
 }
+.pad-label-pictures {
+    display: flex;
+    gap: 4px;
+}
 .pad-label-text {
+    font-weight: 600;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -294,7 +304,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    min-width: 44px;
+    gap: 4px;
+    min-width: 50px;
     min-height: 36px;
     border-radius: var(--radius-xs);
     background: var(--surface);
@@ -318,6 +329,11 @@
     border-radius: var(--radius-sm);
     scroll-margin: 8px;
     color: var(--ink);
+}
+/* a manual's bar is sticky over the page: a box brought to its heading stops below it. No variable
+ * holds the bar's height, so: its entries' 44px, its 1px rule, and 8px of room (manual.css) */
+.ref-manual .pad-box {
+    scroll-margin-top: 53px;
 }
 .pad-box:focus-visible {
     outline: 3px solid var(--accent-text);

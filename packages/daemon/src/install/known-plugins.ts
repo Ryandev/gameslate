@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import {
-    addedPermissions,
     compareVersions,
     fileLines,
     guard,
@@ -17,6 +16,7 @@ import {
     type PluginPermission,
 } from '@gameslate/sdk';
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
+import { addedHere } from '../config/permissions-here.js';
 import indexFile from './known-plugins.json' with { type: 'json' };
 
 /*
@@ -77,7 +77,7 @@ export function addedByPin(
     entry: KnownEntry,
     accepted: readonly PluginPermission[],
 ): PluginPermission[] {
-    return addedPermissions(accepted, pluginPermissions(entry.manifest, PERMISSION_CONTEXT));
+    return addedHere(accepted, entry.manifest);
 }
 
 /** Whether the index pins a newer version than `held` (SETTINGS-95: never an older or equal one). */

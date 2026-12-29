@@ -10,9 +10,24 @@ on:
 permissions:
   contents: read
 
+# a newer push to a pull request stops the older push's run; a push to main has a group of its own,
+# so each commit there keeps its run
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The parts run side by side, few and of like length: GitHub runs a limited number of jobs at once,
+# so each more makes other pull requests wait. Each installs for itself: that takes seconds, so no
+# dependency cache, which a job that runs third-party code could write. The last job,
+# `build-and-test`, passes only when every part did.
 jobs:
-  build-and-test:
+  # everything but the unit tests: the static checks, then the built pages in real browsers
+  checks:
     runs-on: ubuntu-latest
+    # the identity step looks up a pushed commit's pull request (IDENT-97): read access to pulls, no more
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - name: Checkout gameslate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,11 +63,20 @@ jobs:
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
+          # a pull request from another repository (#898): its author's name and address are not
+          # failed, ours still are. A push, or our own branch's pull request, is never a fork
+          PR_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+          # a push after a stranger's pull request merged (IDENT-97): their commits are in the range
+          PUSH_EVENT: ${{ github.event_name == 'push' }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -n "$PR_BASE" ]; then range="$PR_BASE..HEAD"
           elif git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then range="$PUSH_BEFORE..HEAD"
           else range=HEAD; fi
-          node tools/identity-check.mjs range "$range"
+          fork=""
+          if [ "$PR_FORK" = "true" ]; then fork="--fork"; fi
+          if [ "$PUSH_EVENT" = "true" ]; then fork="--merged-forks"; fi
+          node tools/identity-check.mjs range "$range" $fork
 
       # every workflow file read as GitHub reads it, before the PR can land one it would reject
       # (MUTATION-06). actionlint's release, pinned by version and by the sha256 of its tarball
@@ -92,7 +116,7 @@ jobs:
 
       - name: Lint caps (warnings/errors may only go down)
         working-directory: gameslate
-        run: yarn lint:caps
+        run: yarn lint:caps --jobs 4
 
       - name: Prettier
         working-directory: gameslate
@@ -108,9 +132,35 @@ jobs:
         working-directory: gameslate
         run: yarn build:demo
 
-      - name: Install the browser the demo page check uses
+      # no --with-deps: GitHub's image has Chromium's libraries
+      - name: Install the browser the demo page check and the ui-checks use
         working-directory: gameslate
-        run: yarn playwright install --with-deps chromium
+        run: yarn playwright install chromium
+        timeout-minutes: 5
+
+      # WebKit needs system packages, whose mirror has stalled runs (#1005): fetched only for a
+      # pull request that touches a ui-check that opens it. A check that opens it unlisted fails
+      - name: Install WebKit, when a touched ui-check opens it
+        if: github.event_name == 'pull_request'
+        working-directory: gameslate
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          checks="$(node tools/ui-checks-for-diff.mjs --list-webkit "$PR_BASE")"
+          if [ -z "$checks" ]; then echo "No touched ui-check opens WebKit."; exit 0; fi
+          echo "$checks"
+          yarn playwright install --with-deps webkit
+        timeout-minutes: 5
+
+      # the standalone ui-checks the pull request touches (DEMO-65..67, #853): the check's own
+      # file, or one it loads. Each runs as `yarn ui:demo` runs it; a non-zero exit fails the job.
+      # A pull request that touches none runs none. Not a required check of its own.
+      - name: Run the standalone ui-checks this pull request touches
+        if: github.event_name == 'pull_request'
+        working-directory: gameslate
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node tools/ui-checks-for-diff.mjs "$PR_BASE"
 
       # the front page's pictures of the app, taken from the demo just built (docs/specs/site.md)
       - name: Take the front page's pictures
@@ -121,13 +171,57 @@ jobs:
         working-directory: gameslate
         run: node tools/ui-check-demo-page.mjs
 
+  # the unit tests, each file in exactly one shard (vitest deals them out by a hash of the path).
+  # Some tests skip themselves when what they read is missing, so every shard has what a whole run
+  # had: the history and its tags (SITE-12), `dist`, the demo build's Freedoom 1 and Chromium
+  vitest:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout gameslate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: gameslate
+          # the job's token stays out of .git/config, where any install script could read it
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup Node.js 24 & Corepack (Yarn 4)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Enable Corepack & install dependencies
+        working-directory: gameslate
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Build web SPA & daemon bundle
+        working-directory: gameslate
+        run: yarn build
+
+      - name: Build the demo page
+        working-directory: gameslate
+        run: yarn build:demo
+
+      # Chromium alone: no unit test opens WebKit. No --with-deps: GitHub's image has its libraries,
+      # and the system package mirror once stalled this step for four minutes
+      - name: Install the browser the unit tests use
+        working-directory: gameslate
+        run: yarn playwright install chromium
+        timeout-minutes: 5
+
       # Freedoom 1, which the demo build fetched by its sha256, is the input of the one test that
       # runs the real Doom extractor in memory and on disk and compares the two (DEMO-07)
       - name: Run Vitest suite
         working-directory: gameslate
         env:
           GAMESLATE_FREEDOOM1_WAD: ${{ github.workspace }}/gameslate/packages/web/dist-demo/demo/game/freedoom1.wad
-        run: yarn test
+        run: yarn test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   # The Windows tester's path on Windows itself (docs/specs/windows.md, WINDOWS-24): the daemon's
   # Windows folder rules and the setup script in Windows PowerShell, then the zip built and started.
@@ -177,10 +271,10 @@ jobs:
           GAMESLATE_WINDOWS_LIVE: '1'
         run: yarn vitest run packages/daemon/src/game-folders/windows-rule.test.ts packages/daemon/src/game-folders/windows-known-folders.test.ts packages/daemon/src/game-folders/steam-installs.test.ts tests/windows-setup.test.ts
 
-      # the network switch's listeners on Windows: loopback only, then every address, then back,
-      # while this computer's connections stay (docs/specs/network-access.md, NETWORK-01..07)
-      - name: The network switch, on Windows
-        run: yarn vitest run packages/daemon/src/network/network-access.test.ts
+      # a map file replaced while a slow page is still being sent it: only Windows refuses to replace
+      # an open file (docs/specs/assets.md, ASSETS-69)
+      - name: A file replaced while it is sent, on Windows
+        run: yarn vitest run packages/daemon/src/http/send-file-in-use.test.ts
 
       # koffi's native file from the source yarn.lock pins, as the koffi release builds it, and the
       # real reader through it on a child process holding known bytes (docs/specs/windows-memory.md,
@@ -256,7 +350,8 @@ jobs:
 
   # the tester's launcher on real Windows: it swaps a staged update in before it starts the
   # daemon (docs/specs/updates.md, UPDATES-16). Its builds are GameSlate.exe made from the runner's
-  # Node (WINDOWS-27), which needs resedit from the install.
+  # Node (WINDOWS-27), which needs resedit from the install. The network switch's test is here and
+  # not in `windows` to keep the two jobs of like length.
   windows-launcher:
     strategy:
       fail-fast: false
@@ -276,3 +371,27 @@ jobs:
           yarn install --immutable
       - name: The launcher swaps in a staged build
         run: node tools/check-windows-launcher.mjs
+
+      # the network switch's listeners on Windows: loopback only, then every address, then back,
+      # while this computer's connections stay (docs/specs/network-access.md, NETWORK-01..07)
+      - name: The network switch, on Windows
+        run: yarn vitest run packages/daemon/src/network/network-access.test.ts
+
+  # the one result to wait for: every other job above, each ended in success. `always()` because a
+  # job whose `needs` failed is otherwise skipped, and GitHub takes a skipped check for a passed one
+  build-and-test:
+    if: ${{ always() }}
+    needs: [checks, vitest, windows, windows-launcher]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Every other job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          node -e '
+            const jobs = Object.entries(JSON.parse(process.env.NEEDS));
+            for (const [name, { result }] of jobs) console.log(name, result);
+            const passed = jobs.length > 0 && jobs.every(([, job]) => job.result === "success");
+            process.exit(passed ? 0 : 1);
+          '

@@ -1,6 +1,6 @@
 {
   "name": "@gameslate/sdk",
-  "version": "0.42.0",
+  "version": "0.53.0",
   "description": "Build plugins for GameSlate, the second-screen companion for PC games: the plugin contract, game-state and catalogue schemas, and the plugin builder.",
   "license": "MIT",
   "type": "module",
@@ -35,7 +35,8 @@
     "bin",
     "template",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "publishConfig": {
     "access": "public",

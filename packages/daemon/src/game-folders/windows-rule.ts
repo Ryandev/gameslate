@@ -184,7 +184,7 @@ const KNOWN_FOLDERS = [
     'OneDrive',
 ];
 const ONEDRIVE_VARIABLES = ['OneDrive', 'OneDriveConsumer', 'OneDriveCommercial'];
-const OWN_FILES = 'your own files';
+export const OWN_FILES = 'your own files';
 const ROAMING_BROWSERS = ['Opera Software', 'Mozilla', 'librewolf'];
 
 type Env = Readonly<Record<string, string | undefined>>;

@@ -12,7 +12,8 @@ export const PANEL_LABEL = {
     chat: 'Chat',
 };
 
-const idOf = label => {
+/** The tab's id of the panel the app calls `label`. */
+export const idOf = label => {
     const id = Object.keys(PANEL_LABEL).find(k => PANEL_LABEL[k] === label);
     if (!id) throw new Error(`no panel is called ${label}`);
     return id;
@@ -26,11 +27,119 @@ export async function panelTabs(page) {
     return ids.filter(id => id !== 'settings').map(id => PANEL_LABEL[id]);
 }
 
-/** Opens Settings (the bar's cog) and the section named, which starts closed. */
-export async function openSettings(page, section) {
+/** Settings' pages, as the app's closed list names them (SETTINGS_PAGES in
+ * packages/web/src/settings/settings-route.ts; tests/ui-check-nav.test.ts holds the two equal).
+ * The checks speak in these ids, never in a page's title. */
+export const SETTINGS_PAGE_IDS = [
+    'needs',
+    'connection',
+    'games',
+    'plugins',
+    'permissions',
+    'share',
+    'spoilers',
+    'ai',
+    'reading',
+    'storage',
+    'updates',
+    'report',
+    'about',
+];
+
+/** Settings' list of pages, from wherever Settings is: the bar's cog, then the first breadcrumb
+ * when a page is already shown (SETTINGS-157). The one way the checks reach the list. */
+export async function openSettingsHome(page) {
     await page.locator('[data-panel-tab="settings"]').first().click();
-    const head = page.locator('.settings-card > .ref-acc-head', { hasText: section });
-    if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+    const home = page.locator('.settings-crumbs a', { hasText: 'Settings' });
+    if ((await home.count()) > 0) await home.first().click();
+}
+
+/** The page shown by Settings (`.settings-card`), after opening it by `id`, from wherever Settings
+ * is: the bar's cog, the list (through the first breadcrumb when a page is already shown), the
+ * row (SETTINGS-157). The one way the checks open a Settings page. */
+export async function openSettingsPage(page, id) {
+    if (!SETTINGS_PAGE_IDS.includes(id)) throw new Error(`Settings has no page called ${id}`);
+    await openSettingsHome(page);
+    await page.locator(`.settings-row[data-page="${id}"]`).click();
+    const card = page.locator('.settings-card');
+    await card.waitFor();
+    return card;
+}
+
+/* What Settings → Plugins shows, read in the browser (and in jsdom by tests/ui-check-nav.test.ts,
+ * against the real components' markup): a plugin's page, the list of rows, or neither yet. It is
+ * run from its source text, so it holds its selectors as literals and nothing from this module. */
+export function readPluginsView(doc) {
+    const page = doc.querySelector('.plugin-page');
+    if (page)
+        return {
+            kind: 'page',
+            title: page.querySelector('.plugin-page-title')?.textContent?.trim() ?? '',
+        };
+    const names = [...doc.querySelectorAll('a.plugin-row')].map(
+        row => row.querySelector('.settings-row-title')?.textContent?.trim() ?? '',
+    );
+    return names.length > 0 ? { kind: 'list', names } : { kind: 'none' };
+}
+
+/** What to do next to reach plugin `name`'s page (or, with null, the list): 'done', 'back' (a page is
+ * open, left from before),
+ * 'row' (tap row `index`) or 'wait' (the list isn't drawn yet). */
+export function nextPluginsStep(view, name) {
+    if (view.kind === 'page') {
+        if (name !== null && view.title === name) return { step: 'done' };
+        return { step: 'back' };
+    }
+    if (view.kind === 'none') return { step: 'wait' };
+    if (name === null) return { step: 'done' };
+    const exact = view.names.indexOf(name);
+    const index = exact >= 0 ? exact : view.names.findIndex(n => n.includes(name));
+    return index < 0 ? { step: 'wait' } : { step: 'row', index };
+}
+
+const PLUGINS_STEP_TIMEOUT_MS = 30_000;
+const PLUGINS_POLL_MS = 100;
+
+/** Walks Settings → Plugins to plugin `name`'s page, or to the list when `name` is null, whichever
+ * of the two is shown. Says what it saw if it
+ * never gets there. */
+async function walkPlugins(page, name) {
+    await openSettingsPage(page, 'plugins');
+    const source = `(${readPluginsView.toString()})(document)`;
+    let view = { kind: 'none' };
+    let tappedRow = false;
+    for (let waited = 0; waited <= PLUGINS_STEP_TIMEOUT_MS; waited += PLUGINS_POLL_MS) {
+        view = await page.evaluate(source);
+        const next = nextPluginsStep(view, name);
+        if (next.step === 'done') return;
+        if (next.step === 'back') {
+            tappedRow = false;
+            await page.locator('.settings-crumbs a', { hasText: 'Plugins' }).first().click();
+        } else if (next.step === 'row' && !tappedRow) {
+            tappedRow = true;
+            await page.locator('a.plugin-row').nth(next.index).click();
+        }
+        await page.waitForTimeout(PLUGINS_POLL_MS);
+    }
+    throw new Error(
+        `Settings → Plugins never showed ${name ?? 'its list'}; it showed ${JSON.stringify(view)}`,
+    );
+}
+
+/** Settings → Plugins at its list (SETTINGS-323: arriving shows the list; a page left open from
+ * before is one crumb back). */
+export async function openPluginsList(page) {
+    await walkPlugins(page, null);
+    await page.locator('a.plugin-row').first().waitFor();
+}
+
+/** The page of the installed plugin called `name` (`.plugin-page`), opened from its row in
+ * Settings → Plugins, where the old card used to be (SETTINGS-310, 313). */
+export async function openPluginPage(page, name) {
+    await walkPlugins(page, name);
+    const view = page.locator('.plugin-page');
+    await view.waitFor();
+    return view;
 }
 
 /* How long the whole opening has: the wait for the tab to be live, the click and the wait for it to
@@ -165,20 +274,29 @@ async function failureMessage(page, label, id, clicks) {
 const isTimeout = cause =>
     cause instanceof Error && (cause.name === 'TimeoutError' || cause.message.includes('Timeout'));
 
+/** Opens everything folded on the page shown: the sections, and the cards under a manual's pad. */
+export async function openFolds(page) {
+    const closed = page.locator(
+        '.ref-acc-head[aria-expanded="false"]:visible, .ctl-card:not([open]) > summary:visible',
+    );
+    for (let guard = 0; guard < 60 && (await closed.count()) > 0; guard++)
+        await closed.first().click();
+}
+
 /*
- * Runs `visit` on each of the open page's sub-tabs (Missions' Main and Side Quests), with the
- * tab's name, or once with null when it has none. Whichever an earlier check left picked hides
+ * Runs `visit` on each of the open page's sub-tabs (Missions' Main and Side Quests, the pages of a
+ * Ref that is a manual), with the tab's name, or once with null when it has none. Whichever an earlier check left picked hides
  * the others: Main Quests' Next box went unmeasured until 2026-12-09, and an empty objectives
  * line on the gold until 2026-12-10.
  */
 export async function forEachSubtab(page, visit) {
     const tabs = page.locator(
-        'main .inv-subtab:not(:disabled):visible, .fm-main .inv-subtab:not(:disabled):visible',
+        ':is(main, .fm-main) :is(.inv-subtab:not(:disabled), .ref-bar-entry):visible',
     );
     const names = await tabs.allTextContents();
     if (names.length === 0) return visit(null);
-    for (const name of names) {
-        await tabs.filter({ hasText: name }).first().click();
+    for (const [i, name] of names.entries()) {
+        await tabs.nth(i).click();
         await page.waitForTimeout(250);
         await visit(name.trim());
     }
@@ -186,7 +304,7 @@ export async function forEachSubtab(page, visit) {
 
 /** Sets the running game's spoiler level in Settings → Spoilers (SPOILERS-01), by its value. */
 export async function setSpoilerLevel(page, level) {
-    await openSettings(page, 'Spoilers');
-    await page.locator('.spoiler-level select').selectOption(level);
+    await openSettingsPage(page, 'spoilers');
+    await page.locator(`.choice-rows input[type="radio"][value="${level}"]`).check();
     await page.waitForTimeout(200);
 }

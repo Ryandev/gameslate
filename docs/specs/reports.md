@@ -56,7 +56,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
 
 ### The tester's report (`packages/web/src/panels/ProblemReport*.tsx`, `connection/problem-report.ts`)
 
-- **REPORTS-01** Settings → About has a "Report a problem" button. It opens a sheet showing the
+- **REPORTS-01** Settings → Report a problem (SETTINGS-820) has a "Report a problem" button. It opens a sheet showing the
   report's exact text, read-only, and a box for the tester's own note; the text shown changes with
   the note. Nothing leaves the PC or the page until the tester taps a button on the sheet.
   _(the maintainer, 2026-12-16, #37)_
@@ -88,7 +88,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
 - **REPORTS-05** No daemon route returns, opens or sends an issue link, and the daemon never sends
   a report anywhere: the link is built in the page, from the tester's tap. _(#37 review,
   finding 15)_
-- **REPORTS-06** Settings → About lists the problems the PC recorded, newest first, each with its
+- **REPORTS-06** Settings → Report a problem lists the problems the PC recorded, newest first, each with its
   kind in words, where it happened in short (the plugin and its game, or the console; the
   places in code are the report's), and whether it goes in the next report, was reported, or is
   left out ("left out: enough of these went in already", past the cap). Before the PC answers,
@@ -217,7 +217,9 @@ release was installed when it failed, a few bits more for a plugin that updates 
   `/healthz` all wait on it), the daemon's log says so once per episode (blocks less than 10 s
   apart are one; within one, again only for a block at least twice the longest said), naming
   how long (adding "or the computer slept" from 60 s, which Windows' clock counts), and the core's name for the periodic task that held it when
-  one ran that long (the process scan, direct attach, the emulator memory read). The line holds
+  one ran that long (the process scan, direct attach, the emulator memory read), or for the route whose
+  answer did ("the answer to /api/permissions": the core's own route table's path, never the
+  request's). The line holds
   only that name and numbers, never a plugin's text. Not a record. _(2026-12-19: the process scan
   held the loop for seconds at a time, a static file stalled mid-response, and nothing said so
   until the daemon was paused in the inspector, f57f2d35)_
@@ -227,7 +229,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
 
 ### The plugin's own words, on the PC's own page (`packages/web/src/panels/ProblemReport.tsx`)
 
-- **REPORTS-26** On the PC's own page, Settings → About's problem list shows under a plugin's
+- **REPORTS-26** On the PC's own page, Settings → Report a problem's problem list shows under a plugin's
   problem what the plugin's code said when it threw (its error's message), the latest the daemon
   was given for that problem, as one line above its status: "The plugin said: “<its words>”",
   the label muted like the row's other details and the words in quotes, so they can't run on as
@@ -253,7 +255,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
     wrapper sends none, and the line is left out.
   - _(#27 UI plan, 2026-12-13. #27's revised design said "on GameSlate's screens on the home
     network"; narrowed to the PC's own page on 2026-12-19 because, since pairing (2026-12-18),
-    any device on the Wi-Fi may view Settings and only the PC is surely the player's.)_
+    any paired device can open Settings and only the PC is surely the player's.)_
 
 ### The routes (`packages/daemon/src/problems/problem-routes.ts`)
 
@@ -275,10 +277,10 @@ release was installed when it failed, a few bits more for a plugin that updates 
     game's `title` from its manifest (Ship of Harkinian's runs to two or three lines on a phone). The line
     holds nothing the plugin's code said: no message, no stack, no state (`security-design.md`).
     A plugin or game the daemon's manifests don't list gets no line (the daemon logs why).
-  - **Details** opens Settings → About, scrolled to that problem's row, marked; a row the list
-    no longer holds (the log is unreadable, or the record was dropped) opens About at its
+  - **Details** opens Settings → Report a problem (SETTINGS-822), scrolled to that problem's row, marked; a row the list
+    no longer holds (the log is unreadable, or the record was dropped) opens that page at its
     Problems. It is at least 44 px tall. The row stays in view while Settings above it is still
-    laying out (its sections can grow after About opens): it is brought back each time it moves,
+    laying out (its sections can grow after the page opens): it is brought back each time it moves,
     until it has kept still, inside the viewport, for 0.4 s, for 3 s at most, and never after the player scrolls, taps
     or presses a key (#137: one scroll landed in WebKit with the row thousands of pixels below).
   - **It goes** when the game's next state is read, or when the game stops; a screen that
@@ -303,6 +305,46 @@ Beside REPORTS-25, from its security review (#137):
   no wrapper (the player's Steam launch option does), so "introduced" is the strictest check there
   is, on a socket already owner-only (0600 in a 0700 folder). The hello's pid is the wrapper's own
   word, so this stops a stray connection, not a same-user process that lies.
+- **REPORTS-53** A game whose plugin the sandbox switched off (it broke a limit: a poll that stalled
+  past its time, too much memory, stack or game memory read) is read again without being relaunched.
+  The reader closes the dead session and opens a new one on the game it still holds, at its first
+  poll once the plugin may restart, and the line goes with the next state (REPORTS-25). All five
+  readers do so the same way (`sessionOn`): the launch wrapper, the direct attach, the emulator and
+  program readers on Windows, and RetroArch's network commands. The session itself says it is
+  dead (`switchedOff`), never a message read for its words, so a read that merely failed keeps its
+  session. A poll that returned its state too late, having switched the plugin off, gives none:
+  that state would take the line down over a dead session. The pack's views ask for the same restart,
+  since under a launch wrapper the daemon opens no session of its own. _(2026-12-28: twice on the gaming PC a stalled poll under load froze the page until the
+  game was relaunched)_
+- **REPORTS-54** Until the plugin may restart, nothing of the game is read, no session is opened,
+  and nothing more is logged or recorded. The reader never says the game stopped: the line stays up,
+  and a daemon that restarts meanwhile is told of it again. A game that exits meanwhile stops as usual.
+  - **A reader that had a session keeps the game open,** and polls the dead session, which answers
+    nothing. That poll puts the line up, once, when another call than its own switched the plugin
+    off: the pack's views, or another game of the plugin.
+  - **A reader whose first session never started opens nothing** until the plugin may restart: the
+    wrapper and the direct attach leave the process closed, the emulator reader opens and searches
+    no emulator, the RetroArch reader asks it nothing, and the program reader neither opens the game
+    nor counts a decline ("the plugin did not start"). No line is up then, since no reading had
+    begun.
+  - **A new session that fails to start,** the plugin not switched off, is tried again after
+    1.2 seconds, then at gaps that double to a minute, not at every poll. What a plugin says as it fails
+    to start, or to restart, is one line of at most 500 characters in the log.
+- **REPORTS-55** When a plugin may restart depends on the first limit it broke.
+  - **A stall** (a call past its time budget, but not over 2 s) restarts at once. Each further one within
+    the hour waits 30 seconds, then twice as long each time, up to 15 minutes, counted from when the
+    plugin was switched off.
+  - **Any other limit, or a call that ran over 2 s,** gets 3 restarts an hour, and stalls don't use
+    those up.
+  - **A restart whose load fails** is judged by what broke the load.
+  - **Why:** the time budget (250 ms a call) is kept on a clock, not on the plugin's own CPU time, so a
+    busy PC alone can break it (its overruns are some 250 to 600 ms), and 3 an hour for everything could
+    cost a player up to an hour of reading. Now such a stall costs at most 15 minutes.
+  - **What it holds back:** at most 8 restarts an hour for stalls and 3 for the rest. That bounds how
+    often a runaway plugin holds the daemon up, not how long each time: a plugin that catches its own
+    out-of-memory errors held the thread for 18 to 58 seconds in a review's probe (2026-12-28), since
+    the engine hardly asks the clock then. That is older than these restarts, and is #943.
+  - _(decided by the lead's agent and the lead's review, 2026-12-28; not the maintainer's ruling)_
 - **REPORTS-42** Settling the row into view (REPORTS-25) scrolls to it again whenever it is off
   screen, whether or not its top moved since the last frame: a scroll cut short while the page
   below was not laid out leaves the row off screen and still, and the page then grows below it

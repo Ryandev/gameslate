@@ -8,11 +8,18 @@ const text = fs.readFileSync(
     'utf8',
 );
 
+/* owner/repo, or an action in a folder of one (actions/cache/restore), at a full sha */
+const PINNED_ACTION = /^[\w.-]+\/[\w.-]+(?:\/[\w.-]+)*@[0-9a-f]{40}$/;
+
 const MAIN_ONLY = "github.ref == 'refs/heads/main'";
 /* building and checking (not deploying) may also be run by hand from any branch, to try a change,
    and on a pull request (DEMO-49) */
 const MAIN_OR_MANUAL =
     "github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'";
+
+/* the text the page is not made from: a pull request that changes nothing else skips the run */
+const TEXT = ['docs/**', '.claude/**', 'AGENTS.md', 'CLAUDE.md', 'PRINCIPLES.md', 'README.md'];
+const ON_PULL_REQUEST = { branches: ['main'], 'paths-ignore': TEXT };
 
 interface Job {
     if?: string;
@@ -22,6 +29,7 @@ interface Job {
         uses?: string;
         run?: string;
         if?: string;
+        id?: string;
         env?: Record<string, string>;
         with?: Record<string, unknown>;
     }>;
@@ -42,7 +50,7 @@ function jobProblems(name: string, job: Job): string[] {
         found.push(`job ${name} has permissions ${JSON.stringify(job.permissions)}`);
     }
     for (const step of job.steps ?? []) {
-        if (step.uses && !/^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/.test(step.uses)) {
+        if (step.uses && !PINNED_ACTION.test(step.uses)) {
             found.push(`${step.uses} is not pinned by a full sha`);
         }
     }
@@ -74,8 +82,8 @@ function problems(source: string): string[] {
     for (const [name, job] of Object.entries(jobs)) found.push(...jobProblems(name, job));
     if (/\bsecrets\b/.test(source)) found.push('names a secret');
     if (/pull_request_target/.test(source)) found.push('names pull_request_target');
-    if (JSON.stringify(on?.pull_request && Object.keys(on.pull_request)) !== '["branches"]') {
-        found.push('pull_request is not main only with no paths filter');
+    if (JSON.stringify(on?.pull_request) !== JSON.stringify(ON_PULL_REQUEST)) {
+        found.push('pull_request is not main only, skipped for the text named here alone');
     }
     return found;
 }
@@ -118,6 +126,15 @@ function pagesArtifactProblems(source: string): string[] {
     return found;
 }
 
+/** The one step of a job whose action or script names `text`, and where it stands. */
+function stepNaming(job: Job | undefined, text: string) {
+    const found = (job?.steps ?? [])
+        .map((step, at) => ({ ...step, at }))
+        .filter(step => `${step.uses} ${step.run}`.includes(text));
+    expect(found, text).toHaveLength(1);
+    return found[0];
+}
+
 describe('the demo page workflow', () => {
     it('DEMO-11: the workflow has none of the faults the rules name', () => {
         expect(problems(text)).toEqual([]);
@@ -126,7 +143,7 @@ describe('the demo page workflow', () => {
     it('DEMO-11: every action is pinned by a full commit sha', () => {
         const uses = [...text.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)].map(m => m[1] ?? '');
         expect(uses.length).toBeGreaterThan(0);
-        for (const u of uses) expect(u).toMatch(/^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/);
+        for (const u of uses) expect(u).toMatch(PINNED_ACTION);
     });
 
     it.each([
@@ -194,7 +211,10 @@ describe('the demo page workflow', () => {
 
     it("DEMO-11: a run from another branch has a concurrency group of its own, and main's deploys wait, never cancel", () => {
         const wf = parse(text) as Workflow;
-        expect(wf.concurrency?.['cancel-in-progress']).toBe(false);
+        /* true on a pull request alone, whose newer push replaces the older one's run */
+        expect(wf.concurrency?.['cancel-in-progress']).toBe(
+            "${{ github.event_name == 'pull_request' }}",
+        );
         const group = String(wf.concurrency?.group);
         /* evaluated as GitHub would: main gets 'pages', any other ref its own */
         expect(group).toContain("github.ref == 'refs/heads/main' && 'pages'");
@@ -219,8 +239,74 @@ describe('the demo page workflow', () => {
         expect(text).toMatch(/GAMESLATE_DEMO_PLUGIN_DIR/);
     });
 
-    it('DEMO-45: no job restores or saves the Actions cache, and the engine job checks its other files before handing them on', () => {
-        expect(text).not.toMatch(/actions\/cache/);
+    it('DEMO-45: only the engine job uses the Actions cache, keyed on every file the engine is made from; only a pull request reads it, and builds on a miss', () => {
+        const jobs = (parse(text) as Workflow).jobs ?? {};
+        const caching = Object.entries(jobs).flatMap(([name, job]) =>
+            (job.steps ?? []).filter(s => s.uses?.startsWith('actions/cache')).map(() => name),
+        );
+        expect(caching).toEqual(['engine', 'engine']);
+        const [restore, build, verify, check, save] = [
+            'actions/cache/restore@',
+            'ci-build.sh',
+            'verify-engine.sh',
+            'demo-engine-check.mjs',
+            'actions/cache/save@',
+        ].map(text => stepNaming(jobs.engine, text));
+        /* main, a manual run: told whether it is there, given nothing, and always building */
+        expect(restore).toMatchObject({
+            id: 'cache',
+            with: {
+                'lookup-only': "${{ github.event_name != 'pull_request' }}",
+                key: "demo-engine-${{ steps.system.outputs.os }}-${{ hashFiles('tools/demo-engine/**') }}",
+            },
+        });
+        /* a near match would be another engine */
+        expect(restore?.with).not.toHaveProperty('restore-keys');
+        expect(build?.if).toBe(
+            "github.event_name != 'pull_request' || steps.cache.outputs.cache-hit != 'true'",
+        );
+        /* a cached engine is checked as a built one is, and only a checked one is saved */
+        expect([verify?.if, check?.if]).toEqual([undefined, undefined]);
+        const order = [restore, build, verify, check, save].map(step => step?.at ?? -1);
+        expect(order).toEqual([...order].sort((x, y) => x - y));
+        expect(save?.with).toEqual({
+            path: restore?.with?.path,
+            key: '${{ steps.cache.outputs.cache-primary-key }}',
+        });
+    });
+
+    it('DEMO-45: the build job checks the engine it was handed itself, whatever the engine job said, before the page is built from it', () => {
+        const { build } = (parse(text) as Workflow).jobs ?? {};
+        const taken = (build?.steps ?? []).findIndex(
+            step =>
+                step.uses?.startsWith('actions/download-artifact@') && step.with?.name === 'engine',
+        );
+        const verify = stepNaming(build, 'verify-engine.sh');
+        const page = stepNaming(build, 'yarn build:demo');
+        expect(taken).toBeGreaterThanOrEqual(0);
+        expect(verify?.at).toBeGreaterThan(taken);
+        expect(page?.at).toBeGreaterThan(verify?.at ?? Infinity);
+        /* always, and its failure is the job's */
+        for (const step of [verify, page]) {
+            expect(step).not.toHaveProperty('if');
+            expect(step).not.toHaveProperty('continue-on-error');
+        }
+        expect(verify?.run).toBe(
+            'tools/demo-engine/verify-engine.sh "$RUNNER_TEMP/engine-out/engine"',
+        );
+    });
+
+    it('DEMO-45: a changed engine is built twice by a workflow with no cache', () => {
+        const engine = fs.readFileSync(
+            path.resolve(import.meta.dirname, '../.github/workflows/engine.yml'),
+            'utf8',
+        );
+        expect(engine).toContain("- 'tools/demo-engine/**'");
+        expect(engine).toContain('tools/demo-engine/ci-build.sh');
+        expect(engine).not.toContain('actions/cache');
+    });
+
+    it('DEMO-45: the engine job checks its other files before handing them on', () => {
         const wf = parse(text) as Workflow;
         const runs = (wf.jobs?.engine?.steps ?? []).map(step => step.run ?? '');
         const verify = runs.findIndex(run => run.includes('verify-engine.sh'));
@@ -310,10 +396,7 @@ describe('the demo page workflow', () => {
     it('DEMO-49: a pull request builds and checks the page and deploys nothing, with a read-only token and no secret', () => {
         expect(problems(text)).toEqual([]);
         const wf = parse(text) as Workflow;
-        const on = wf.on as Record<string, { branches?: string[]; paths?: string[] }>;
-        expect(on.pull_request?.branches).toEqual(['main']);
-        /* no paths filter: every pull request runs it, as what the page depends on is most of the repo */
-        expect(on.pull_request?.paths).toBeUndefined();
+        expect(wf.on).toMatchObject({ pull_request: ON_PULL_REQUEST });
         expect(text).not.toMatch(/pull_request_target|workflow_run/);
         for (const name of ['engine', 'plugin', 'build', 'check']) {
             expect(wf.jobs?.[name]?.if).toContain("github.event_name == 'pull_request'");
@@ -335,6 +418,37 @@ describe('the demo page workflow', () => {
         );
         expect(deploys).not.toBe(text);
         expect(problems(deploys).length).toBeGreaterThan(0);
+    });
+
+    it('DEMO-49: the text a pull request may change without the run is gone before the page is built and checked, so a page that reads it fails', () => {
+        const wf = parse(text) as Workflow;
+        const gone = `rm -rf ${TEXT.map(name => name.replace('/**', '')).join(' ')}`;
+        for (const job of ['build', 'check']) {
+            const runs = (wf.jobs?.[job]?.steps ?? []).map(step => step.run ?? '');
+            expect(runs.indexOf(gone), job).toBe(1);
+            /* only the checkout is before it */
+            expect(wf.jobs?.[job]?.steps?.[0]?.uses).toMatch(/^actions\/checkout@/);
+        }
+    });
+
+    it('DEMO-49: only a pull request watches the reels once: main watches them on the phone too before it deploys', () => {
+        const wf = parse(text) as Workflow;
+        const check = wf.jobs?.check?.steps?.find(s => s.run?.includes('ui-check-demo-page'));
+        expect(check?.env?.GAMESLATE_CHECK_REELS_ONCE).toBe(
+            "${{ github.event_name == 'pull_request' && '1' || '' }}",
+        );
+        const tool = fs.readFileSync(
+            path.resolve(import.meta.dirname, '../tools/ui-check-demo-page.mjs'),
+            'utf8',
+        );
+        expect(tool).toContain('mapDrawn(wide, { reels: true })');
+        expect(tool).toContain('mapDrawn(phone, { reels: !reelsOnce })');
+    });
+
+    it('DEMO-49: a wider list of text is found', () => {
+        const wider = text.replace("['docs/**', ", "['docs/**', '**/*.md', ");
+        expect(wider).not.toBe(text);
+        expect(problems(wider).length).toBeGreaterThan(0);
     });
 
     it('DEMO-23: pull-request CI builds no engine, which the spec says (the page check of the live line is held in pages.yml only)', () => {

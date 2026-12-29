@@ -1,4 +1,5 @@
 import type { GroupRun } from './remote-check-group.mjs';
+import type { SentPlugin } from './remote-check-plugins.mjs';
 
 export const CHECK_BUDGET_MS: number;
 export const KEEP_RESULTS_MS: number;
@@ -13,9 +14,11 @@ export interface RunArgs {
     commit: string;
     tree: string;
     commitPaths: string;
-    job: 'check' | 'demo';
+    job: 'check' | 'demo' | 'demo-local';
     /* a demo's, read from stdin after parsing */
     wsPath?: string;
+    /* a demo-local's: the unreleased builds, read the same way */
+    plugins?: SentPlugin[];
 }
 export type RunnerArgs =
     | RunArgs
@@ -23,7 +26,6 @@ export type RunnerArgs =
     | { kind: 'prepare'; repo: string }
     | { kind: 'result' | 'shots' | 'socket' | 'cancel'; runId: string };
 export function parseRunnerArgs(argv: readonly string[]): RunnerArgs | string;
-export function parseWsPath(line: string): { wsPath: string } | string;
 export interface RunnerLayout {
     root: string;
     node: string;
@@ -59,7 +61,6 @@ export interface RunnerLayout {
     hangs(repo: string): string;
 }
 export function runnerLayout(root: string): RunnerLayout;
-export function prepareMirror(layout: RunnerLayout, repo: string): void;
 export function readResult(layout: RunnerLayout, runId: string): string | undefined;
 export function waitForNoGame(deps: {
     gameNow(): string | undefined;
@@ -97,6 +98,7 @@ export function resultRecord(
         }[];
         demo?: string;
         shots?: number;
+        builds?: { id: string; version: string }[];
         ended?: string;
     },
 ): string;

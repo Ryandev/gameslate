@@ -5,6 +5,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
+import { STANDALONE_CHECKS } from '../tools/ui-check-standalone.mjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { findAvahiName } from '../packages/daemon/src/tls/https-name.js';
 import {
@@ -22,6 +23,8 @@ import {
     firstLine,
     lockedVersion,
     parseLock,
+    parseWsPath,
+    readDemoInput,
     readDemoStamp,
     runDemo,
     stagePresets,
@@ -29,12 +32,21 @@ import {
 import {
     parseRunnerArgs,
     demoOnce,
-    parseWsPath,
     resultRecord,
     runnerLayout,
 } from '../tools/remote-check-runner.mjs';
 import { checkEnv, demoEnv, sandboxed } from '../tools/remote-check-sandbox.mjs';
-import { cacheKey, pruneRunRefs, STALE_RUN_REF_MS } from '../tools/remote-check-workdir.mjs';
+import { parsePlugins, pluginsEnv, readAll } from '../tools/remote-check-plugins.mjs';
+import { recordInstalled } from '../tools/demo-stamp.mjs';
+import { installLocalPlugins } from '../tools/local-plugins.mjs';
+import {
+    cacheKey,
+    cleanUp,
+    prepareMirror,
+    STALE_NEW_MIRROR_MS,
+    pruneRunRefs,
+    STALE_RUN_REF_MS,
+} from '../tools/remote-check-workdir.mjs';
 import type { GroupRun } from '../tools/remote-check-group.mjs';
 import { ran, runnerDir } from '../tools/remote-check.mjs';
 import { RUNNER_FILES, landedFor, unlandedRunnerFiles } from '../tools/runner-setup.mjs';
@@ -236,6 +248,157 @@ describe("the plugin releases a remote demo's build uses", () => {
     ])('REMOTE-11: refuses a lock with %s', (_, change) => {
         const pin = { ...release('n64', 'x'), ...change };
         expect(() => parseLock(JSON.stringify({ plugins: [pin] }))).toThrow(/won't be fetched/);
+    });
+});
+
+const base64 = (text: string) => Buffer.from(text).toString('base64');
+const sentPlugin = (id: string, files: Record<string, string> = {}) => ({
+    id,
+    files: Object.entries({
+        'manifest.json': JSON.stringify({ id, version: '0.2.0' }),
+        ...files,
+    }).map(([name, text]) => ({ path: name, base64: base64(text) })),
+});
+
+describe('unreleased plugin builds on the PC', () => {
+    it("REMOTE-33: are written into the run's own releases folder, where the build installs them over the pins, and go with the run", async () => {
+        const { layout, args } = demoRunner({
+            'plugins.lock.json': '{"plugins":[]}',
+            'yarn.lock': YARN_LOCK,
+        });
+        const plugins = [sentPlugin('ps3', { 'registry/games/g/a.json': '{"a":1}' })];
+        const mine = { ...args, job: 'demo-local' as const, plugins };
+        const out = tmp('dist-plugins');
+        const step: Step = () => {
+            const dirs = pluginsEnv(layout, mine).GAMESLATE_LOCAL_PLUGINS?.split(':') ?? [];
+            expect(installLocalPlugins(dirs, out, quiet)).toEqual(['ps3']);
+            return ended(0);
+        };
+        await runDemo(layout, mine, demoIo(step));
+        expect(fs.readFileSync(path.join(out, 'ps3/registry/games/g/a.json'), 'utf8')).toBe(
+            '{"a":1}',
+        );
+        cleanUp(layout, mine, gitEnv, quiet);
+        expect(fs.readdirSync(layout.runsPresets)).toEqual([]);
+    });
+
+    it("REMOTE-33: the sandbox gets no path and no network a demo on the pins doesn't, and another run's builds are outside it", () => {
+        const layout = runnerLayout('/home/user/gameslate-runner');
+        const other = 'fedcba9876543210';
+        const pins = { repo: 'gameslate', runId: RUN, wsPath: TOKEN };
+        const local = { ...pins, plugins: [sentPlugin('ps3')] };
+        const view = sandboxed(layout, local, ['true'], { demo: true });
+        expect(view).toEqual(sandboxed(layout, pins, ['true'], { demo: true }));
+        const dir = pluginsEnv(layout, local).GAMESLATE_LOCAL_PLUGINS ?? '';
+        expect(path.relative(layout.runPresets(RUN), dir)).toBe('local/ps3');
+        expect(view[view.indexOf(layout.runPresets(RUN)) - 1]).toBe('--ro-bind');
+        expect(view.filter(a => a.includes(other) || a === layout.runsPresets)).toEqual([]);
+        expect(pluginsEnv(layout, { ...local, runId: other }).GAMESLATE_LOCAL_PLUGINS).toContain(
+            other,
+        );
+    });
+
+    it('REMOTE-33: only the demo step of a run with builds is told of them', () => {
+        const layout = runnerLayout('/home/user/gameslate-runner');
+        expect(pluginsEnv(layout, { runId: RUN })).toEqual({});
+        expect(checkEnv(layout, { runId: RUN, commitPaths: '' })).not.toHaveProperty(
+            'GAMESLATE_LOCAL_PLUGINS',
+        );
+    });
+
+    it('REMOTE-33: are read after the WebKit path, whole; a cut-off send runs nothing', async () => {
+        const send = (text: string) => {
+            const stdin = new PassThrough();
+            stdin.end(text);
+            return readDemoInput('demo-local', stdin);
+        };
+        const text = JSON.stringify([sentPlugin('ps3')]);
+        expect(await send(`${TOKEN}\n${text}`)).toEqual({
+            wsPath: TOKEN,
+            plugins: [sentPlugin('ps3')],
+        });
+        expect(await send(`${TOKEN}\n${text.slice(0, -20)}`)).toMatch(/aren't whole/);
+        expect(await send(`${TOKEN}\n`)).toMatch(/aren't whole/);
+        expect(await send(text)).toMatch(/WebKit endpoint .* is malformed/);
+        const long = new PassThrough();
+        long.end('x'.repeat(20));
+        await expect(readAll(long, 10)).rejects.toThrow(/more than 10 bytes/);
+    });
+
+    it.each([
+        ['climbs', [{ id: 'p', files: [{ path: '../x', base64: '' }] }], /"\.\.\/x" is refused/],
+        ['is absolute', [{ id: 'p', files: [{ path: '/etc/x', base64: '' }] }], /is refused/],
+        ['is a dot file', [{ id: 'p', files: [{ path: '.env', base64: '' }] }], /is refused/],
+        ['is an id that climbs', [{ id: '..', files: [] }], /plugin id "\.\." is refused/],
+        ['holds a list separator', [{ id: 'a:b', files: [] }], /plugin id "a:b" is refused/],
+        ['is not base64', [{ id: 'p', files: [{ path: 'x', base64: '<>' }] }], /isn't base64/],
+        ['is nothing', [], /no plugin builds/],
+    ])('REMOTE-33: refuses again, on the PC, what %s', (_, sent, why) => {
+        expect(() => parsePlugins(JSON.stringify(sent))).toThrow(why);
+    });
+
+    it('REMOTE-33: two first runs at once make one mirror, and neither fails', () => {
+        const layout = runnerLayout(tmp('new-runner'));
+        prepareMirror(layout, 'x', dir => {
+            /* the other run gets there while this one is still making its own */
+            prepareMirror(layout, 'x');
+            must(dir, ['init', '-q', '--bare', '.']);
+        });
+        expect(fs.readdirSync(path.dirname(layout.mirror('x')))).toEqual(['x.git']);
+        must(layout.mirror('x'), ['rev-parse', '--is-bare-repository']);
+        const broken = runnerLayout(tmp('broken-runner'));
+        expect(() =>
+            prepareMirror(broken, 'x', () => {
+                throw new Error('git init exited 128');
+            }),
+        ).toThrow(/exited 128/);
+        expect(fs.readdirSync(path.dirname(broken.mirror('x')))).toEqual([]);
+    });
+
+    it('REMOTE-33: a half-made mirror is finished in its place, and old half-made ones beside it go', () => {
+        const layout = runnerLayout(tmp('half-made'));
+        const mirror = layout.mirror('x');
+        const dir = path.dirname(mirror);
+        fs.mkdirSync(path.join(mirror, 'objects'), { recursive: true });
+        fs.writeFileSync(path.join(mirror, 'description'), 'cut off');
+        for (const name of ['x.git.new-old', 'x.git.new-now', 'y.git.new-old'])
+            fs.mkdirSync(path.join(dir, name));
+        const old = new Date(Date.now() - STALE_NEW_MIRROR_MS - 60_000);
+        for (const name of ['x.git.new-old', 'y.git.new-old'])
+            fs.utimesSync(path.join(dir, name), old, old);
+        prepareMirror(layout, 'x');
+        expect(must(mirror, ['rev-parse', '--is-bare-repository'])).toBe('true');
+        expect(fs.readdirSync(dir).sort()).toEqual(['x.git', 'x.git.new-now', 'y.git.new-old']);
+    });
+
+    it("REMOTE-34: the record names the builds the run's own build installed, none when it installed none", async () => {
+        const { layout, args, run } = demoRunner({
+            'plugins.lock.json': '{"plugins":[]}',
+            'yarn.lock': YARN_LOCK,
+        });
+        const mine = { ...args, job: 'demo-local' as const, plugins: [sentPlugin('ps3')] };
+        /* a demo step never told of the builds: the pins were built, and nothing says otherwise */
+        const pinsOnly = await runDemo(
+            layout,
+            mine,
+            demoIo(() => ended(0)),
+        );
+        expect(pinsOnly.builds).toEqual([]);
+        fs.rmSync(layout.runPresets(RUN), { recursive: true });
+        const step: Step = () => {
+            recordInstalled(run, { plugins: [] }, ['ps3'], { ps3: '0.2.0' });
+            return ended(0);
+        };
+        const ran = await runDemo(layout, mine, demoIo(step));
+        const record = JSON.parse(resultRecord(mine, { ...ran, tree: 'f'.repeat(40) }));
+        expect(record.builds).toEqual([{ id: 'ps3', version: '0.2.0' }]);
+    });
+
+    it("REMOTE-34: the run's job and record are its own, never the pins' demo's", () => {
+        const base = ['run', 'x', RUN, 'a'.repeat(40), 'b'.repeat(40), 'c'.repeat(40), 'Cg=='];
+        expect(parseRunnerArgs([...base, 'demo-local'])).toMatchObject({ job: 'demo-local' });
+        const record = resultRecord({ runId: RUN, job: 'demo-local' }, { status: 0, attempts: [] });
+        expect(JSON.parse(record).job).toBe('demo-local');
     });
 });
 
@@ -463,6 +626,21 @@ describe("a remote demo's WebKit, from the PC", () => {
         expect(parseRunnerArgs(['socket'])).toMatch(/^usage/);
         expect(layout.socket(RUN)).not.toBe(layout.socket('fedcba9876543210'));
         expect(path.dirname(layout.socket(RUN))).toBe(layout.sockets);
+    });
+
+    it('REMOTE-12: a check of its own leaves WebKit to the demo in a remote run, whose one client that is', () => {
+        /* why: on 2026-12-26 a new check launched its own WebKit, which the PC hasn't got, and
+         * every remote demo failed on it while CI's and a laptop's passed */
+        const tools = path.join(import.meta.dirname, '../tools');
+        const openers = STANDALONE_CHECKS.map(name => ({
+            name,
+            text: fs.readFileSync(path.join(tools, name), 'utf8'),
+        })).filter(({ text }) => /\bwebkit\b[^}]*\} from 'playwright/.test(text));
+        expect(openers.map(o => o.name)).toContain('ui-check-place-plate.mjs');
+        for (const { name, text } of openers) {
+            expect(text, name).toContain('process.env[WEBKIT_PATH_ENV] ? []');
+            expect(text, name).not.toMatch(/\bwebkit\.launch\(/);
+        }
     });
 
     it('REMOTE-12: launches WebKit here unless both of the remote variables are set, and refuses one alone', async () => {

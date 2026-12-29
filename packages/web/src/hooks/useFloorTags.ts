@@ -3,8 +3,8 @@ import { cellViewFor, guardNotNull, layerHidesCells, type MapLayer } from '@game
 import { directionByHeights, floorExitsToMark, type ToScreen } from '../nav/floorExits.js';
 import { pairedEnd, type Way } from '../nav/floorPair.js';
 import type { RoutePoint } from '../nav/navMap.js';
-import { floorTransition } from '../map/floorTransition.js';
-import { projectWorldToMap3D } from '../map/map-projection.js';
+import { floorTransitionIn } from '../map/floorTransition.js';
+import { findProjectWorldToMap3D } from '../map/map-projection.js';
 import type { FloorTags, ShowFloor } from '../map/MapFloorTags.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import type { useMapLayer } from './useMapLayer.js';
@@ -38,7 +38,7 @@ function useLitEnd(shown: string) {
  * comes out (MAP-315).
  */
 export function useFloorTags(
-    p: Pick<MapPanelProps, 'gameState' | 'mapConfig' | 'mapOptions'>,
+    p: Pick<MapPanelProps, 'gameState' | 'mapConfig' | 'mapOptions' | 'placeViewBox' | 'viewing'>,
     {
         layer,
         routing,
@@ -60,8 +60,9 @@ export function useFloorTags(
     const [vbW, vpW] = [v.view3d.vbW, v.camera.geomRef.current.vpW];
     const pxPerUnit = ((vpW > 0 ? vpW : vbW) * zoom) / vbW;
     const toScreen: ToScreen = ([x, y, z]) => {
-        const uv = projectWorldToMap3D(v.view3d, { x, y, z, headingDeg: 0 });
-        return [uv.u * pxPerUnit, uv.v * pxPerUnit];
+        const uv = findProjectWorldToMap3D(v.view3d, { x, y, z, headingDeg: 0 });
+        /* behind the camera a way isn't drawn (MAP-549), so it is nowhere near another: far off */
+        return uv ? [uv.u * pxPerUnit, uv.v * pxPerUnit] : [Infinity, Infinity];
     };
     /* the ways off a floor the level lets the player see (the shown floor's, or the one tapped) */
     const exitsOn = (on: MapLayer, held: boolean) =>
@@ -105,7 +106,11 @@ export function useFloorTags(
         const transition =
             floor === activeLayer.id || v.isTiltedOrRotated
                 ? 'apart'
-                : floorTransition(activeLayer, target, p.mapConfig.viewBox).kind;
+                : floorTransitionIn(
+                      { viewBox: p.placeViewBox ?? p.mapConfig.viewBox },
+                      activeLayer,
+                      target,
+                  ).kind;
         if (transition === 'apart') {
             v.centerCameraOnWorld({ world: focus, layer: target }, FLOOR_TAG_FOCUS_ZOOM);
             return;
@@ -116,6 +121,7 @@ export function useFloorTags(
         changes: routing.floorChanges.map(c => directionByHeights(c, p.mapConfig.layers)),
         exits,
         onShowFloor,
+        visiting: p.viewing !== undefined,
         lit: lit && lit.floor === activeLayer.id ? { at: lit.at, to: lit.back } : null,
     };
 }

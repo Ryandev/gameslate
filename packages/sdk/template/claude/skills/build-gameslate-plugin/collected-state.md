@@ -24,7 +24,8 @@ Read before you decide from a save bit, a spawn mark or a freed object that some
   mark, read every place the object's behaviour deactivates it; keep one table of the kinds that
   count, shared by the reader and the pins, and add what else must hold (`{ all: [taken,
   keyFlag] }`, from save flags that are absent before a file is chosen, never from an inventory
-  that reads empty there). Objects placed by level-script commands keep their mark too, in another list (SM64's
+  that reads empty there). A person's or boss's "dead" can mean only "gone" too: find what else sets it before
+  a row says so (Demon's Souls, 2026-12-27). Objects placed by level-script commands keep their mark too, in another list (SM64's
   `SpawnInfo.behaviorArg`): read every list the area spawns from (gameslate-n64, 2026-12-06).
 - **Follow an opened object's actions to their end before trusting its mark.** One behaviour can
   end two ways by its parameter: SM64's `!` box deletes itself once opened for coins, a shell or

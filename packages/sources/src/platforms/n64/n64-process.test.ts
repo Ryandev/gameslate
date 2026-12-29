@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,6 +8,7 @@ import {
     n64MemoryOf,
     RAM_NOT_FOUND_MS,
     readRomBytes,
+    readRomHead,
     romFromCommandLine,
     withRamAnchor,
 } from './n64-process.js';
@@ -227,5 +229,30 @@ describe('a RAM anchor from the ROM file', () => {
         expect(() => withRamAnchor(rom, '/roms/other.z64', anchor, read)).toThrow(
             /\/roms\/other.z64 has no 64 bytes at 0x1300 for NTST's RAM anchor/,
         );
+    });
+});
+
+describe('readRomHead', () => {
+    it('SETTINGS-535: a FIFO named like a ROM is not a ROM and does not block the read', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-fifo-'));
+        try {
+            const fifo = path.join(dir, 'game.z64');
+            execFileSync('mkfifo', [fifo]);
+            expect(readRomHead(fifo)).toBeNull();
+        } finally {
+            fs.rmSync(dir, { recursive: true });
+        }
+    });
+
+    it('SETTINGS-535: a regular file gives its first bytes, and a missing one gives null', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-rom-'));
+        try {
+            const file = path.join(dir, 'game.z64');
+            fs.writeFileSync(file, fakeRom());
+            expect(readRomHead(file)?.length).toBe(fakeRom().length);
+            expect(readRomHead(path.join(dir, 'gone.z64'))).toBeNull();
+        } finally {
+            fs.rmSync(dir, { recursive: true });
+        }
     });
 });

@@ -7,15 +7,16 @@ import { FACTORY_RESET_DONE } from './factory-reset-words.js';
 const CODE = {
     id: 'c1',
     link: 'https://chimeraos.local:4310/#pair=AAAAAAAAAAAAAAAAAAAAAA',
+    shortCode: '1234 5678',
     landingLink: 'http://chimeraos.local:4310/',
-    expiresInS: 300,
+    expiresInS: 900,
 };
 const RESET = { asker: 'pc', devices: [], pending: [], main: 'none' };
 
 function io(answers: Record<string, { status: number; body: unknown }>, typed = '') {
     const lines: string[] = [];
     const asked: string[] = [];
-    const fetch = vi.fn((url: URL | string) => {
+    const fetch = vi.fn((url: URL | string, _init?: RequestInit) => {
         const route = new URL(url).pathname;
         const answer = answers[route];
         if (answer === undefined) return Promise.reject(new Error('connect ECONNREFUSED'));
@@ -37,13 +38,14 @@ function io(answers: Record<string, { status: number; body: unknown }>, typed = 
 }
 
 describe('gameslate pairing', () => {
-    it("PAIRING-10: adds a device through this computer's loopback, and prints the landing link, then the code's link", async () => {
+    it("PAIRING-10, 75: adds a device through this computer's loopback, and prints the landing link, then the code's link and its short code", async () => {
         const t = io({ '/api/pairing/add': { status: 200, body: CODE } });
         expect(await runPairing([], 4310, t.deps)).toBe(0);
         expect(String(t.fetch.mock.calls[0]?.[0])).toBe('http://localhost:4310/api/pairing/add');
         expect(t.lines.join('\n')).toContain(`open ${CODE.landingLink} and follow the steps`);
         expect(t.lines.join('\n')).toContain(`Then open this link on it: ${CODE.link}`);
-        expect(t.lines[0]).toContain('for 5 minutes');
+        expect(t.lines[0]).toContain('for 15 minutes');
+        expect(t.lines.join('\n')).toContain('type this code: 1234 5678');
     });
 
     it("says GameSlate's own refusal, or that nothing answered", async () => {
@@ -126,7 +128,119 @@ describe('gameslate pairing', () => {
 
     it('anything else prints the usage and exits 2', async () => {
         const t = io({});
-        expect(await runPairing(['list'], 4310, t.deps)).toBe(2);
+        expect(await runPairing(['bogus'], 4310, t.deps)).toBe(2);
         expect(t.lines[0]).toMatch(/^Usage: gameslate pairing/);
+    });
+
+    describe('the main device (PAIRING-79)', () => {
+        const seen = new Date(2026, 11, 28, 21, 5).getTime();
+        const view = (main: 'device' | 'pc' | 'none') => ({
+            asker: 'pc',
+            pending: [],
+            main,
+            devices: [
+                {
+                    id: 'aaaaaaaaaaaaaaaa',
+                    name: 'iPad · Safari',
+                    lastSeen: seen,
+                    connected: false,
+                    main: main === 'device',
+                },
+                {
+                    id: 'bbbbbbbbbbbbbbbb',
+                    name: 'iPad · Safari',
+                    lastSeen: seen - 3_600_000,
+                    connected: true,
+                    main: false,
+                },
+            ],
+        });
+
+        it('PAIRING-79: list prints each device with its name, last seen, whether it is the main device, and its id', async () => {
+            const t = io({ '/api/pairing': { status: 200, body: view('device') } });
+            expect(await runPairing(['list'], 4310, t.deps)).toBe(0);
+            expect(t.lines).toEqual([
+                '2 paired devices:',
+                '  aaaaaaaaaaaaaaaa  iPad · Safari  last seen 2026-12-28 21:05  main device',
+                '  bbbbbbbbbbbbbbbb  iPad · Safari  last seen 2026-12-28 20:05',
+            ]);
+        });
+
+        it('PAIRING-79: main with no id prints that list and the way to choose', async () => {
+            const t = io({ '/api/pairing': { status: 200, body: view('device') } });
+            expect(await runPairing(['main'], 4310, t.deps)).toBe(0);
+            expect(t.lines[0]).toBe('2 paired devices:');
+            expect(t.lines.at(-1)).toBe(
+                'Make one the main device with: gameslate pairing main <id>',
+            );
+            expect(t.fetch).toHaveBeenCalledTimes(1);
+        });
+
+        it('PAIRING-79: main <id> asks first, with the name and when it was last seen, and does nothing on no', async () => {
+            const t = io(
+                {
+                    '/api/pairing': { status: 200, body: view('device') },
+                    '/api/pairing/main': {
+                        status: 200,
+                        body: { view: view('device'), before: null },
+                    },
+                },
+                'n',
+            );
+            expect(await runPairing(['main', 'bbbbbbbbbbbbbbbb'], 4310, t.deps)).toBe(1);
+            expect(t.asked).toEqual([
+                'Make iPad · Safari (last seen 2026-12-28 20:05) the main device? iPad · Safari stays paired but is no longer the main device. [y/N] ',
+            ]);
+            expect(t.fetch.mock.calls.map(([u]) => new URL(String(u)).pathname)).toEqual([
+                '/api/pairing',
+            ]);
+        });
+
+        it('PAIRING-79: main <id> --yes asks nothing and posts the id to the PC', async () => {
+            const t = io({
+                '/api/pairing': { status: 200, body: view('pc') },
+                '/api/pairing/main': { status: 200, body: { view: view('device'), before: null } },
+            });
+            expect(await runPairing(['main', 'bbbbbbbbbbbbbbbb', '--yes'], 4310, t.deps)).toBe(0);
+            expect(t.asked).toEqual([]);
+            const post = t.fetch.mock.calls.find(
+                ([u]) => new URL(String(u)).pathname === '/api/pairing/main',
+            );
+            expect(post?.[1]).toMatchObject({
+                method: 'POST',
+                body: JSON.stringify({ id: 'bbbbbbbbbbbbbbbb' }),
+            });
+            expect(t.lines.join('\n')).toContain('is the main device now');
+        });
+
+        it('PAIRING-112: main <id> for the device that already is the main device says so at once, asks nothing and posts nothing', async () => {
+            const t = io({ '/api/pairing': { status: 200, body: view('device') } }, 'y');
+            expect(await runPairing(['main', 'aaaaaaaaaaaaaaaa'], 4310, t.deps)).toBe(0);
+            expect(t.asked).toEqual([]);
+            expect(t.lines).toEqual(['iPad · Safari is already the main device.']);
+            expect(t.fetch.mock.calls.map(([u]) => new URL(String(u)).pathname)).toEqual([
+                '/api/pairing',
+            ]);
+        });
+
+        it("PAIRING-79: an id that isn't paired, or the PC's refusal, is said and exits 1", async () => {
+            const none = io({ '/api/pairing': { status: 200, body: view('device') } }, 'y');
+            expect(await runPairing(['main', 'cccccccccccccccc'], 4310, none.deps)).toBe(1);
+            expect(none.lines).toEqual([
+                "No paired device has the id cccccccccccccccc: see 'gameslate pairing list'.",
+            ]);
+            const refused = io(
+                {
+                    '/api/pairing': { status: 200, body: view('device') },
+                    '/api/pairing/main': {
+                        status: 404,
+                        body: { error: "That device isn't paired any more." },
+                    },
+                },
+                'y',
+            );
+            expect(await runPairing(['main', 'bbbbbbbbbbbbbbbb'], 4310, refused.deps)).toBe(1);
+            expect(refused.lines).toEqual(["That device isn't paired any more."]);
+        });
     });
 });

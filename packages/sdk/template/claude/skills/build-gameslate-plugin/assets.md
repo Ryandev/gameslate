@@ -7,6 +7,13 @@ Read when the plugin has `assets.ts` or committed map data: extractors, pictures
   Mark a location `partial: true` when it builds only some of the game's assets: a complete
   build from any other location drops what it didn't build, so a cartridge source that makes
   only icons would wipe the maps a port's archive made (caught in review, 2026-12-10).
+  A folder a `partial` location lists is never asked about when the game runs from it, while one no
+  location lists is: so never list, as `partial`, a folder players are likely to use (Freedoom in
+  `~/Games/Freedoom`, 2026-12-29).
+  Name the exact files a build opens. `*.wad` also matched the port's own `dsda-doom.wad`, so a player was
+  asked, said yes, and got a failed build. A location without `files` never gets the running game's
+  folder offered. Run `yarn validate` after any change of folders, and test that a folder with only the
+  port's own files or a mod matches **no** location, not just the first.
   A pattern reaches one folder down, so a disc whose files sit in several folders needs a location
   and a build for each until core #401 lands. Mark the others `partial`, build the maps first (any
   other build first counts the game as built, so its start builds no maps), and say in the README
@@ -166,7 +173,8 @@ its atlases PNG, and the PC's build failed on the first picture (2026-12-18, #9)
 
 A mesh may link to an atlas another asset builds (one atlas per campaign): the core writes the
 mesh once the atlas is written, whatever order the builder threads finish in. Test a first build into an empty out-dir: `extract-assets` exits 1 if any asset
-failed, so a race or a missing atlas can't pass as a partial success.
+failed, so a race or a missing atlas can't pass as a partial success. With no `--input` it builds only the first
+folder the plugin offers: for a game in several, name each (Demon's Souls, 2026-12-27).
 
 In the sandbox:
 
@@ -397,12 +405,26 @@ bundles; a package without a licence file fails the build) and copies the repo's
   export: `{ id, extractors: new Map([[gameId, factory]]) }`); a game's `assets.ts` elsewhere is
   never bundled, and `validate` prints `assets: none`. Perfect Dark's objective-text extractor sat
   unoffered for a release, blamed on underscores in its ids, which were valid (2026-12-05).
+- **Each part of a build gets its own list of files,** so a cache keyed on that list reads everything again
+  and runs into the read limit. Key it on names and sizes (Hollow Knight, 2026-12-29).
 - **Time one stage in the sandbox early:** native timings hid a tenfold slowdown. Map keys above
   31 bits, and unpacking arrays in inner loops, are slow there (gameslate-perfectdark,
-  2026-12-23).
+  2026-12-23). A timed log piped through `sed` needs `sed -u`, or its lines come late with wrong times.
 - **Check which ROM or region the player's PC has against what the asset step accepts.** Perfect
   Dark 0.5.9 took only the US ROM, and the PC has the European one (2026-12-23).
 - **Log the byte ranges the extractor reads from a big disc once, and replay them locally** (72 MB of
   7.8 GB, 2026-12-23). `extract-assets` saying "No plugin builds assets" can be the sandbox's time
   budget on a loaded machine: `DEBUG='gameslate:*'` shows the real reason.
-- **Whether maps need a rebuild:** compare the released `assets.js` with the pinned one.
+- **Whether maps need a rebuild:** compare the released `assets.js` with the pinned one. Any text
+  that reaches it (a note's wording, an enemy's rule) changes it, so gather such fixes into one
+  release rather than ask players to rebuild for each. Say what you found with
+  `yarn release-plugins --maps <id>/<game>=changed|same`: only `changed` asks them to.
+  Settle it by proof: build the maps with the released plugin and with yours and compare every file by hash
+  (2026-12-26).
+- **A number at the top of its field (32767) is the game's own mark, not an amount.** List every value at the
+  limit and say in words what it means: an enemy's card read "HP 32767" for "can't be killed" (2026-12-27).
+- **A picture cut to "all that isn't background" is as large as its farthest stray dot.** One pixel drew an enemy
+  2.7 times too small, and 23 of Castlevania's 146 had such a dot, a thrown thing or a glow. Measure each picture's
+  parts (size, gap to the body), then look at all of them: each finds what the other misses (2026-12-27).
+- **A margin belongs to the frame that draws a picture, not to the picture:** the same file is the Map's small
+  dot, which a margin would shrink (2026-12-27).

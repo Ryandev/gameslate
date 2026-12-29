@@ -1,15 +1,20 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+    BUILD_VERSION_ENV,
     EXTRACTOR_FILTER,
-    EXTRACTOR_TEST,
+    EXTRACTOR_TESTS,
     REQUIRE_ENV,
     freedoomExtractorCheck,
     gateDemo,
 } from '../tools/freedoom-extractor-check.mjs';
 import type { ExtractorCheckResult } from '../tools/freedoom-extractor-check.mjs';
 import { checkedFreedomZip } from '../tools/freedoom-wad.mjs';
+
+/* what both of its test files open the extractor with */
+const EXTRACTION = 'packages/daemon/src/testing/freedoom-extraction.ts';
 
 /*
  * The Doom extractor's check can't be skipped where a pin is made (DEMO-57, #288): a failed fetch
@@ -36,6 +41,51 @@ describe('the real Doom extractor check of yarn ui:demo', () => {
         expect(ran).toBe(0);
     });
 
+    it("REMOTE-35: with the extractor's own unreleased build named, runs only once that build is the one here, and gives the test its version", async () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-extractor-'));
+        const write = (dir: string, version: string) => {
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(
+                path.join(dir, 'manifest.json'),
+                JSON.stringify({ id: 'idtech1', version }),
+            );
+        };
+        const named = path.join(root, 'plugin-repo/dist/idtech1');
+        write(named, '0.11.0');
+        /* the core was not rebuilt: the pin's extractor is still installed */
+        write(path.join(root, 'dist/plugins/idtech1'), '0.10.21');
+        const envs: Record<string, string | undefined>[] = [];
+        const check = (env: Record<string, string>) =>
+            freedoomExtractorCheck(root, env, {
+                fetchWad: () => Promise.resolve('/home/user/freedoom1.wad'),
+                run: (_c, _a, o) => {
+                    envs.push(o.env);
+                    return { status: 0 };
+                },
+            });
+        expect(await check({ GAMESLATE_LOCAL_PLUGINS: named })).toMatchObject({
+            passed: false,
+            reason: expect.stringMatching(/build here first/),
+        });
+        expect(envs).toEqual([]);
+        write(path.join(root, 'dist/plugins/idtech1'), '0.11.0');
+        expect(await check({ GAMESLATE_LOCAL_PLUGINS: named })).toEqual({ passed: true });
+        expect(envs[0]?.[BUILD_VERSION_ENV]).toBe('0.11.0');
+        /* on the pins, the test holds the pin's version */
+        expect(await check({})).toEqual({ passed: true });
+        expect(envs[1]).not.toHaveProperty(BUILD_VERSION_ENV);
+        fs.rmSync(root, { recursive: true });
+        const read = (file: string) =>
+            fs.readFileSync(path.join(import.meta.dirname, '..', file), 'utf8');
+        expect(read(EXTRACTION)).toContain(`process.env.${BUILD_VERSION_ENV};`);
+        /* vitest passes over a path that matches no file, so each is read here, and each holds its
+         * build to that version and can't skip itself when required */
+        for (const file of EXTRACTOR_TESTS) {
+            expect(read(file), file).toContain('expect(staleBuild()).toBeNull();');
+            expect(read(file), file).toContain('describe.skipIf(SKIP_REAL)');
+        }
+    });
+
     it('DEMO-57: the test runs with the fetched file and the requirement set; its failure fails the check', async () => {
         const calls: { args: string[]; env: Record<string, string | undefined> }[] = [];
         const result = await freedoomExtractorCheck(
@@ -54,7 +104,6 @@ describe('the real Doom extractor check of yarn ui:demo', () => {
             },
         );
         expect(calls).toHaveLength(1);
-        expect(calls[0]?.args).toContain(EXTRACTOR_TEST);
         /* the whole call, so the run stays behind the wait with vitest as its child: that a child
          * of a holder neither waits nor holds is wait-for-quiet's own tests' to prove */
         expect(calls[0]?.args).toEqual([
@@ -63,7 +112,7 @@ describe('the real Doom extractor check of yarn ui:demo', () => {
             'yarn',
             'vitest',
             'run',
-            EXTRACTOR_TEST,
+            ...EXTRACTOR_TESTS,
             '-t',
             EXTRACTOR_FILTER,
         ]);

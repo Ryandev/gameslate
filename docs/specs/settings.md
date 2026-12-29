@@ -1,21 +1,47 @@
 # Settings and plugins
 
-- **SETTINGS-01** Settings' sections are, in order: Connection, Plugins, Share with another
-  device, This screen, Spoilers, Chat AI, How to read GameSlate, About, Uninstall GameSlate.
-  _(the maintainer, 2026-12-09; About added 2026-12-12; How to read GameSlate 2026-12-15;
-  Spoilers 2026-12-16, SPOILERS-01; Uninstall GameSlate 2026-12-18, #23, UNINSTALL-01)_
-- **SETTINGS-02** Two levels at most: a section is a gold card titled on the gold, its items are
-  dark cards; nothing opens a sub-page. _(the maintainer, 2026-12-09)_
-- **SETTINGS-03** Sections start closed, except Connection when the PC or game isn't connected;
-  the sections left open are remembered on that device. _(the maintainer, 2026-12-09)_
+- _SETTINGS-01 (the order of Settings' sections) is replaced by SETTINGS-157, which lists the
+  same pages as rows; its id stays unused._ _(#546, 2026-12-25)_
+- _SETTINGS-02 (two levels, no sub-pages) and SETTINGS-03 (sections start closed, Connection
+  opens itself, open sections remembered) are withdrawn and their ids stay unused: Settings is a
+  list of pages with breadcrumbs (SETTINGS-157 to 159), and a state shows beside its row
+  (SETTINGS-165). The maintainer approved the mock-up on 2026-12-25, #546._
 - _SETTINGS-04 (an unpaired screen is warned in Connection and in Plugins) is withdrawn and its id
   stays unused: pairing came back on 2026-12-18 with its own criteria (`pairing.md`, PAIRING-17)._
 - **SETTINGS-05** Each plugin is its own dark card. The plugin of the game being played comes
   first, open, tagged "Playing"; one plugin is open at a time. _(the maintainer, 2026-12-09)_
-- **SETTINGS-06** A game's folder is shown only when the game has more than one.
-  _(the maintainer, 2026-12-09)_
-- **SETTINGS-07** "Keep the screen awake" is a switch in its own "This screen" section, whose
-  card says "Awake" while it's on. _(the maintainer, 2026-12-09)_
+- _SETTINGS-06 (not built any more: the plugin's page lists no folders, SETTINGS-590; a game's folders are in its Exact details, SETTINGS-592) A game's folder is shown only when the game has more than one. (the maintainer, 2026-12-09)_
+- **SETTINGS-07** "Keep the screen awake" is a switch, on Settings' front page (SETTINGS-553; it
+  was in its own "This screen" section, whose card said "Awake"). _(the maintainer, 2026-12-09)_
+- **SETTINGS-361** "Keep the screen awake" is remembered on the device, with the app's other
+  saved device settings. After a reload it is as the player left it, with no visit to Settings.
+  Where the browser wants a tap first, the first tap anywhere takes the lock, and a tap while
+  it is refused tries again. _(#838, the maintainer, 2026-12-27)_
+- **SETTINGS-362** Each time the page comes back into view the lock is taken again, and when
+  the browser lets it go while the page is in view. The silent video used on plain http pages is
+  played again if it stopped. _(#838)_
+- **SETTINGS-363** The switch shows the player's choice. When the choice is on and nothing is held,
+  the row says "The browser isn't letting this screen stay awake. Tap anywhere to try again." once that
+  has lasted a second: a browser takes a moment to answer, and the words flashed up at each turning on
+  (the maintainer, 2026-12-28: "draws text underneath for a split second only").
+  (the switch itself is the state otherwise; the "This screen" card's "Awake" and "Tap to retry"
+  went with that page, SETTINGS-553). _(#838)_
+- **SETTINGS-631** On an iPhone or iPad before iOS or iPadOS 18.4, from its Home Screen icon and in a Safari tab, a
+  silent video with a sound track keeps the screen on, started by the first tap and never reaching its end, and only
+  its playing counts as holding the screen. From an icon those versions grant the lock and let the screen sleep all the
+  same. It plays beside the player's own music. This replaces SETTINGS-630, which told them to update: an iPad on 16.7
+  can't. _(#838, the maintainer on an iPad with 16.7.16, 2026-12-28: "i still turns off, but its running in
+  fullscreen/pwa mode ... under the browser same result")_
+- **SETTINGS-364** Turned off, it stays off: after a reload, and on a page that shows only the
+  Map. Before the player has chosen, a Map-only page turns it on. _(#838)_
+- **SETTINGS-365** Turning it off lets the lock go and stops the retries: later views of the page
+  and taps take no lock. _(#838)_
+- **SETTINGS-366** A choice nobody can read (storage blocked, a saved value that isn't yes or
+  no) counts as not yet chosen. _(#838)_
+- **SETTINGS-369** Where the browser has a screen lock to ask for, but for SETTINGS-631's devices, only that lock counts as holding the screen: the
+  silent video is for plain http pages, where there is none. Safari refuses the lock until a tap, plays a silent video
+  without one, and lets the screen sleep all the same, so the app took itself for awake and no tap asked again.
+  _(#838, the maintainer on an iPad, 2026-12-28: "keep awake fails")_
 - **SETTINGS-08** Share offers "Show QR code", a pop-up with a large QR code and the link that
   closes with ✕, Esc or a tap outside, and "Copy link". The link opens the landing page, whose
   steps install GameSlate's certificate and then continue to the whole app on https (PAIRING-04,
@@ -40,7 +66,7 @@
   question and the reply at about four characters a token, and Settings says how many tokens
   were estimated that way. _(the maintainer, 2026-12-12: replaces the quota line of 2026-12-11;
   "optional limits" replaced the same day by SETTINGS-34; the estimate, review 2026-12-12)_
-- **SETTINGS-12** Chat AI starts with a dropdown, "Type of AI key": Anthropic API key; OpenAI API
+- **SETTINGS-12** Chat AI starts with a row per type under "Type of AI key" (SETTINGS-354), not a dropdown: Anthropic API key; OpenAI API
   key; Google Gemini; OpenRouter; LiteLLM (self-hosted); Ollama / LM Studio (local); Other
   OpenAI-compatible. _(the maintainer, 2026-12-12; Google Gemini added the same day)_
 - **SETTINGS-13** Each type shows only the fields it needs: a key (none for Ollama / LM Studio;
@@ -67,10 +93,12 @@
   _(the maintainer, 2026-12-12; a pop-up, not a sub-page, per SETTINGS-02)_
 - **SETTINGS-20** About, the last section, says in one block of text (not a card each, the maintainer
   2026-12-12): what GameSlate is; its version
-  (the core's, from the build, never typed in the UI); that it is free and open source (MIT) and
-  anyone who charged for it should refund; where its source, issues and plugins are (GitHub);
+  (the core's, from the build, never typed in the UI); that it is free and open source, with no
+  warranty, and anyone who charged for it should refund; where its source, issues and plugins are (GitHub);
   that no game's publisher made or endorses it, game names belong to their owners and pictures
-  are built on the PC from the player's own game files; and credits: the fonts' licence, the
+  are built on the PC from the player's own game files; and credits, each a
+  row a tap reaches: GameSlate's licence (the GNU GPL, version 3 or later) and the plugin exception
+  (`licence.md`), the fonts' licence, the
   licences of the packages in the app, and each installed plugin's credits under its name
   (SETTINGS-53). _(the maintainer, 2026-12-12; the plugins' credits replace their notices-only
   lines, the maintainer 2026-12-14, #32)_
@@ -248,8 +276,8 @@
   again when it starts. One folder that can't be read never stops GameSlate. _(the maintainer, 2026-12-12,
   #17; the SD card, the maintainer's call on review, 2026-12-12)_
 - **SETTINGS-45** When a game's maps were built by other asset code than its installed plugin's,
-  the game's row in the cog says so in one line in the attention colour, above its build button,
-  naming the version that built them: "Maps built with Ship of Harkinian 0.5.11, not the installed
+  the game's page says so, in its Maps block, in one line in the attention colour, under the
+  headline (which says the maps need rebuilding, never that every map is built), naming the version that built them: "Maps built with Ship of Harkinian 0.5.11, not the installed
   0.7.0: rebuild to update them." The row is shown even when no folder for the game is found, and
   then says how to build its maps on the PC. The code is told apart by its hash with those of the
   WebAssembly modules it may load, so a release that changed neither asks for no rebuild. Where
@@ -264,16 +292,42 @@
   partial source, such as icons from a cartridge, added over maps built before). Otherwise the
   earlier record stands, so a partial or failed build never hides that the rest is older.
   _(the maintainer, 2026-12-13, with SETTINGS-45)_
+- **SETTINGS-190** A build that ends with nothing failed records its asset code as what built the
+  maps when it kept parts and every part stamped in the folder, listed this run or not, carries
+  this run's key (this code, with its inputs), and every map the manifest then lists is one of
+  those parts', even from a partial source: a retry after a failed part is not called older for
+  good (SETTINGS-46 left it without a record). A stamp of another code keeps the earlier record,
+  so does a map no stamp of this code lists (built before stamps, or its stamp deleted), a part
+  that failed, and a run that kept nothing. Why: on 2026-12-27 one part ran out of time, the player pressed Build maps
+  again, it said done, and the maps were still called older (#756).
+- **SETTINGS-151** A game in the manifest may carry `mapsSince`, the first plugin version whose
+  maps and pictures for that game come out as the installed ones do. When the hash of the asset
+  code differs, maps are told apart by it: built by the same plugin, at a version from
+  `mapsSince` up to the installed version, they are current; built before `mapsSince`, by another
+  plugin, or with no version recorded, they are older, as the hash said. The same hash is current
+  whatever `mapsSince` says. Why: on 2026-12-26 a release that changed one game's Ref text
+  changed the bundled asset code's hash, and GameSlate asked to rebuild maps that were the same
+  (a Zelda build takes 40 minutes; #708).
+- **SETTINGS-152** A release that changes only a game's text asks for no rebuild: with
+  `mapsSince` left where it was, maps built by an earlier release from `mapsSince` on read
+  current. One that changes a game's maps raises that game's `mapsSince` to its own version, and
+  the maps built before it read older. Another game's change in the same plugin raises only that
+  game's `mapsSince`: the other game's maps read current. _(#708)_
+- **SETTINGS-153** Maps built before a plugin first carried `mapsSince` ask nobody again: their
+  record names the version that built them, which is judged against it. A game with no
+  `mapsSince`, and maps whose record names another plugin, are judged by the hash alone. The cog's
+  build button, and the build's own check of what it has already built, keep comparing the code.
+  _(#708)_
+- **SETTINGS-154** `mapsSince` is a plain `major.minor.patch` version, not later than the
+  plugin's own, and a manifest carrying it declares `minSdk` 0.44.0 or later (an older core's
+  strict schema refuses the key). It is a number to compare, never text shown. _(#708)_
 - **SETTINGS-140** Whether a game's last build failed is read from its build record, not from the
   running job, so it survives a daemon restart: `maps` (`MapsBuilt`, `built` and `none`) carries
   `lastBuildFailed: true` when the record's last run failed and no newer run has started or ended
   otherwise, and leaves it out otherwise (a cancelled run is not a failure). Older daemons omit
   it, and the schema allows that. _(#478, from #465's review: after a restart the cog stopped
   saying the last build failed)_
-- **SETTINGS-141** With `lastBuildFailed` and no failed job on screen for the game, the game's row
-  in the cog says "The last build failed." in the attention colour under the maps line, and the
-  row is shown even with no folder found. A failed job on screen for the game keeps its own
-  line with the reason, and the row then adds no second one. _(#478)_
+- **SETTINGS-141** With `lastBuildFailed` and no failed job on screen for the game, the game's page says "The last build failed." in the attention colour in its Maps block, even with no folder found. A failed job on screen for the game keeps its own line with the reason (MAP-119), and the page then adds no second one. _(#478)_
 - **SETTINGS-103** A build from the command line never drops maps another source built, as the
   cog's doesn't: `extract-assets --input` names only some of the game's files, so it is partial;
   a folder build (`--input-dir`, or the folder the plugin offers) is partial when the manifest
@@ -335,7 +389,7 @@
   kept 4 GiB for the rest)_
 - **SETTINGS-53** A plugin says who made what it's built on. Its card in Settings → Plugins has a
   Credits dropdown (closed until tapped) listing its author, each credit's name and what it's
-  credited for, and its third-party notices link; About lists the same under the plugin's name.
+  credited for, and its third-party notices link; About links to the plugin's page instead (SETTINGS-824).
   A credit's name may be a link: it opens in a new tab sending no referrer, with the site's real
   host beside it (as the address spells it, punycode never decoded, whole and wrapping, never
   cut short, left to right whatever the text around it). The manifest's credits are optional
@@ -429,8 +483,35 @@
   stamps it, so a plugin that uses nothing new still loads on an older core. _(#19, raised from
   the nav-floors review, 2026-12-12)_
 - **SETTINGS-66** A core refuses a plugin whose `minSdk` is newer than its own sdk, at install
-  and at every load, and the cog's reason names both versions: "needs GameSlate with sdk X or later
-  (this one has Y); update GameSlate". _(#19)_
+  and at every load, and the cog's reason names both versions: "This plugin needs a newer
+  GameSlate: update GameSlate and try again (it needs sdk X or later; this one has Y)." _(#19,
+  worded for a player, #707)_
+- **SETTINGS-147** That refusal is made **before** the manifest's schema is parsed, from the
+  manifest's own `minSdk` when it is a plain `major.minor.patch` string, at install and at load: a
+  plugin made for a newer GameSlate may carry a shape an older core's schema refuses ("games.0.inputs.0.folders.2
+  not a game folder…"), and the player is told to update GameSlate, not shown the schema's words.
+  A manifest with no such `minSdk` is judged by the schema as before. A version's parts are
+  at most 9 digits each, so the sentence is short and the compare never reads a number too big
+  to order (one longer is no version: the schema refuses it). _(#707)_
+- **SETTINGS-148** A map build whose listing finds nothing in the folder (no part built and none
+  kept up to date) ends **Failed**, never Done, and says "Nothing in that folder is a <game
+  title> file." A folder with no file for the game is not "Maps built": the record stays as it
+  was (the build's `recordEnded` 'failed'), and the maps line says no maps are built yet. _(#707)_
+- **SETTINGS-149** A build whose plugin listing throws (a file it can't read as the game's, such
+  as a zip error) fails with "This isn't a <game title> file." The plugin's own error text is
+  never shown: it goes to the log only (`gameslate:assets`), since it is the plugin's text
+  (`.claude/rules/security-design.md`). Only the plugin's own throw reads that way: what the host
+  stopped (the time or memory limit, a read budget, a switched-off sandbox, a file refused as not
+  the player's own) keeps its own words, and the worker carries the case as a code, not as words.
+  Any other failure of a job keeps its own words. _(#707)_
+- **SETTINGS-150** A plugin's card says "not tested with this version" only where the player can
+  do something about it, which is updating GameSlate: the plugin's `testedWith` lists a core
+  version **newer** than this core's and does not list this core's. A plugin that lists no
+  versions, or only older cores (not re-tested yet: the 2.4.2 tester build marked every
+  plugin), is not marked; nor is one whose entries are not plain `major.minor.patch` versions
+  (not comparable), or a core with no plain version. The plugin author's log line (the loader's
+  "wasn't tested with core X") is unchanged: `testedWith` stays exact versions (decided
+  2026-12-19, `docs/plugin-architecture.md`). _(#707)_
 - **SETTINGS-67** A plugin with no `minSdk`, or one at or below the core's sdk, installs and loads
   as before. _(#19)_
 - **SETTINGS-68** The core's sdk version (`SDK_VERSION`) is the sdk package's own version: a test
@@ -492,9 +573,9 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
 
 ### Criteria
 
-- **SETTINGS-71** Settings → Plugins starts with "Reading now": each game being read, with the
+- **SETTINGS-71** Settings → Permissions, on each game's page under "Exact details" (SETTINGS-592), has "Reading now" (SETTINGS-593 moved it from Plugins; a screen that may not change things no longer sees it, as that page isn't shown to it): each game being read, with the
   program (its process name and PID), the build it matched, how it is read ("launch wrapper",
-  "emulator's memory" or "through RetroArch's network commands"), the plugin (name and version) and since when.
+  "emulator's memory", "program's memory" (a PC game) or "through RetroArch's network commands"), the plugin (name and version) and since when.
   With none it says "GameSlate isn't reading a game." A game whose state the daemon has received
   while no reader has recorded attaching to it is listed as "reading, program unknown", never left
   out or shown as not reading; a record goes when its reader detaches or its game stops. The
@@ -509,7 +590,7 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   that needs no wrapper (the Windows emulator reader, RetroArch's commands) is named by "how it
   is read" in Reading now. A program a manifest lists that is a browser or a
   keyring is refused (SETTINGS-104). _(the maintainer, 2026-12-12, #25)_
-- **SETTINGS-73** Each game has Block reading / Allow reading, allowed by default. A blocked
+- **SETTINGS-73** Each game's "Let GameSlate read this game" switch on its permissions page (SETTINGS-590 moved it from the plugin's page) is Block reading / Allow reading, allowed by default. A blocked
   game is attached by no reader: every source with its game id is left out of what the launch
   wrapper, direct attach, the Windows emulator reader and RetroArch's commands are given, whichever
   plugin offers it, and the file is read again for each (not only when plugins reload), so a
@@ -528,7 +609,7 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   blocked. The launch wrapper and direct attach say it; the Windows emulator reader and RetroArch's
   commands refuse the game but stay silent about it for now (SETTINGS-85). A blocked game that
   isn't running shows only its row. _(the maintainer, 2026-12-12, #25)_
-- **SETTINGS-76** Each folder offered for a game's maps has Block folder / Allow folder. A blocked
+- **SETTINGS-76** Each folder offered for a game's maps has a switch on the game's permissions page (SETTINGS-590 moved it from the plugin's page): Block folder / Allow folder. A blocked
   folder is refused when a build starts (checked again at that start, not only when listed): "blocked
   in Settings", and its row says so; a build already running isn't stopped; the game's other folders
   and its live reading are unchanged. A block is stored as the folder is named to the screens
@@ -607,7 +688,7 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   the game's own text (hostile): shown as text, cleaned and cut at 64 characters (SETTINGS-84),
   in its own slot after the core's label; no path and no arguments are shown or kept. The PC's log
   carries the name and the word refused, not the command line. (#25, security lens)
-- **SETTINGS-106** Settings → Plugins shows "Never read": the list of
+- **SETTINGS-106** Each game's permissions page, under "Exact details" (SETTINGS-592, SETTINGS-593), shows "Never read": the list of
   SETTINGS-104 by kind (browsers, password managers and keyrings, Steam's client, chat apps,
   mail, GameSlate itself), closed with the plugins' "May read" lines, so the player sees both what a
   plugin may read and what none ever can. It is the same on every device that may read the plugin
@@ -689,15 +770,18 @@ change what is read.
   sentence naming the plugin and its version ("<plugin> (<version>) wants to read this program's
   memory. It reads only this program, and doesn't change it."); **Program:** the process name and
   id; **File:** the path as `~/…` (SETTINGS-43; last part only outside home), shown only on a
-  screen that may change settings, never the command line; **Build:** the build and how it matched
-  ("matched by its build id"); **Started:** "through GameSlate" or "found running". The game,
+  screen that may change settings, never the command line; **Build:** the build's version when the plugin gives one, else its name, and how it matched
+  ("matched by its build id", SETTINGS-621); **Started:** "through GameSlate" or "found running". The game,
   plugin and build names are the manifest's text, shown as text in their own slots (SETTINGS-30,
   84). The same program line, with the path under the same rule, joins "Reading now" (SETTINGS-71),
   which replaces "the record has no path" in this slice's table for those screens only.
   _(decision 7, 2026-12-22; the ticket's second comment, 2026-12-12)_
 - **SETTINGS-111** Warnings sit directly under the program line they are about, in the
   attention colour, as short plain sentences the daemon writes from what it observed. Exactly
-  these four, and never a sentence from a plugin or a game:
+  these five (a sixth, where the path can't be seen, is SETTINGS-368, and a seventh, where the folder
+  can't be checked, is SETTINGS-624), and never a sentence from a plugin or a game. Two changed
+  after this: "outside your game folders" is plain text (SETTINGS-623), and a Windows run carries no
+  "found running" (SETTINGS-622):
   "This build isn't one <plugin> lists for <game>." (the matched build or program name is not in
   the plugin's listed builds, SETTINGS-47);
   "This file is outside your game folders." or "This file is in a hidden folder in your home
@@ -709,12 +793,130 @@ change what is read.
   never-readable list gets no prompt and no warning, only the refusal (SETTINGS-104, 105). An
   Allow never widens what the plugin may read: a build the manifest doesn't list stays unread
   (SETTINGS-47). _(decision 8, 2026-12-22)_
+- **SETTINGS-368** Where the OS refuses the daemon the program's path (`EACCES`, `EPERM`: an installed
+  Linux service's sandbox refuses it for every program, #851), the question puts a fifth fixed
+  sentence where the File line would be, in the attention colour: "GameSlate can't see which file
+  this is, so it can't tell whether it is in your game folders." It stands for the File line and for
+  the two folder warnings of SETTINGS-111, which can't be decided: an unknown path is never taken
+  as safe (SETTINGS-104). It is a warning of kind `path-unseen`, so like the others it never
+  blocks and never answers the prompt; Allow stays and reads exactly what it would. It carries no OS
+  error text. A process that has gone (`ENOENT`, `ESRCH`) gets no such sentence: it has no path to
+  show (SETTINGS-540 says what a question already asked keeps). Any other failure to read the path (an OS layer that can't
+  say, such as Windows', or an I/O error) is the same sentence, never an error out of the consent
+  desk: the question is still asked and the other programs still settled. A refused read is
+  journaled once per process id, as a debug line with the id (and an errno's own code for an
+  unexpected one) and no path; debug lines are off in the installed service, so there the journal
+  says nothing and the sentence on the question is the only trace; the record is forgotten when the process is seen gone and is
+  capped. A page that doesn't know a warning's kind draws the sentence of SETTINGS-544
+  rather than dropping the question. Not built: a path the launch wrapper reads for the daemon.
+- **SETTINGS-540** A question whose program has gone by the next look (`ENOENT`, `ESRCH`) keeps the
+  File line and the warnings it was last shown, so the player isn't told less than they were. It
+  ends only as before: with the game or the run (`gameStopped`, `runEnded`). A failed look does not
+  end it: the desk has no other sign that a launch wrapper's program left, and an Allow stores what
+  an Allow stores (the plugin, game and build, SETTINGS-108) and reads nothing of a program that
+  isn't there. A question first asked of a program already gone has no File line and no such
+  warning. _(#868, the lead session, 2026-12-28)_
+- **SETTINGS-541** A question with no process id (a state with no attach before it) is a program
+  the daemon has not seen, not one that has gone: it carries the sentence of SETTINGS-368.
+- **SETTINGS-542** The daemon's own look at a program's file, wired as the daemon wires it (no
+  replacement given), is held by a test: where the OS refuses, the question carries the sentence of
+  SETTINGS-368, never none.
+- **SETTINGS-543** The warning kinds the page knows are exactly the daemon's: a kind either lacks
+  fails a test that compares the two lists.
+- **SETTINGS-544** For a warning kind the page doesn't know, the question says what is wrong and
+  what to do: "There is a warning here this page is too old to show. Reload it." It draws nothing
+  else the daemon sent.
 - **SETTINGS-112** When a plugin update adds a program, the dialog is shown again for
   the game and lists **everything** the plugin wants to read for it, with what is new in
   **bold**: each program and build, as in "May read" (SETTINGS-72), not only the new one. The
   answer replaces the earlier one for that plugin and game, and the earlier Allow covers nothing
-  new until then (SETTINGS-113). _(decision 9,
+  new until then (SETTINGS-113). A Windows program is narrowed out of this: SETTINGS-610. _(decision 9,
   2026-12-22)_
+- **SETTINGS-610** A Windows program (a program build named `*.exe`,
+  WINGAME-12) that a plugin update adds does not count as added, for the pause (SETTINGS-113) and
+  for the question (SETTINGS-112), until it is started: an update that only adds one leaves a
+  player who allowed the game's other builds read, with no question. Everything else an update
+  adds (another Linux build, a game in an emulator) pauses and asks as SETTINGS-112 says. The name decides:
+  a Linux build called `x.exe` skips the pause but still asks at its own first start. Why: the
+  Allow that question takes already leaves the Windows program out (WINGAME-12), so it asked for
+  what the answer doesn't give. Narrows decision 9 of 2026-12-22. Decided (the maintainer,
+  2026-12-28): "only flag differences in permissions that concern the player" (#876).
+- **SETTINGS-611** A Linux player who allowed a game and gets an
+  update that only adds its `.exe` build goes on being read, and no pause or toast says otherwise.
+- **SETTINGS-612** The same player starting that `.exe` (under
+  Proton too) is asked at its own first start, and nothing of it is kept or shown before the
+  answer (on Linux the launch wrapper may have opened the game's memory already; what it sends is
+  dropped, SETTINGS-120). An Allow for another build never covers it.
+- **SETTINGS-665** The Allow that answers an update's question (SETTINGS-112) turns no earlier
+  **Never** into an Allow: a build the player answered Never for stays refused, and keeps its
+  Never, beside the new Allow that covers the rest. The question lists the build as it does any
+  other; the player takes a Never back only by forgetting it in Settings (SETTINGS-119).
+  SETTINGS-108's "asks nothing again until the player forgets it" holds across an update. The
+  update's own **Never** still replaces every earlier answer for the game. _(#910)_
+- **SETTINGS-666** A launch wrapper's state is read only while it comes from the program that
+  wrapper last told the daemon it opened (`bridge:reading`: its process and build), as for a
+  Windows run (WINGAME-10). With two copies of one game running at once, each under its own
+  wrapper, the Allow given for one build never lets the other's state through, whichever opened
+  last. A wrapper that never said what it opened (one from before `bridge:reading`) is asked
+  about as a program no one named, as before, and is not read at all while the game's question
+  already names a process (a second copy whose wrapper is older never rides on an allowed copy's
+  Allow). When a copy closes and takes the game's question with it, the other copy's next state
+  is asked about as the program its own wrapper opened. Two copies of one allowed build show only
+  the last one opened in the question and in Settings. _(#910)_
+- **SETTINGS-613** An update that adds a Linux build as well as a
+  Windows program still pauses and asks, and the question lists everything, the Windows program
+  too. The Windows program is not drawn as new, since this Allow doesn't cover it (SETTINGS-112): its
+  row says it asks when it is started, unless an earlier Allow already covered it.
+- **SETTINGS-614** A player who answered Never for the game stays
+  refused after an update that adds a Windows program. A Never is for the builds it was given
+  for: the added program, when it is started, asks at its own first start (SETTINGS-612), and
+  nothing of it is read before the answer.
+- **SETTINGS-650** On a PC that is not Windows, a Windows program (a build that writes
+  `kind: "program"`, is named `*.exe` in any case, and has no `gameCodeSha1`; SETTINGS-610) an
+  update adds is not a new permission: the update of a plugin the player added installs itself,
+  as one that adds nothing. Only that build is left out, for its id is the program itself, so an
+  Allow by id is sound. Everything else it adds is still asked, as before: another Linux build, a
+  game in an emulator, a file or a download, and an `.exe` that writes no kind (an image), or
+  carries a `gameCodeSha1` (another game's code on a shared player program), or keeps an allowed
+  id but changes what it covers (a new pin; a Linux build renamed `*.exe`), in one update or in
+  two. Why: "so under your scenario linux users would not be bothered" (the maintainer, #876);
+  and a permission key holds the pin where an Allow holds only build ids, so a filter that
+  drops more than the program lets an update read what the player never allowed. Follows #909.
+- **SETTINGS-651** The same update does not make the Plugins list say "Update wants a new
+  permission" on that PC.
+- **SETTINGS-652** Nor does Settings list a "Review" item for it ("It wants to read something new").
+- **SETTINGS-653** Nor does a GameSlate update list the plugin as asking for more (UPDATES-14), and
+  an index pin that only adds one is not a newer ask.
+- **SETTINGS-654** On Windows, where that program is what would be read, all four still ask for
+  it; so does a PC that is not Windows for an update that adds a Windows program and anything
+  else, which lists what is read there (the Linux build, or a game in an emulator even when its file
+  is named `*.exe`), not the Windows program.
+- **SETTINGS-667** On a Windows PC, a Linux build (a `kind: "program"` build not named `*.exe`)
+  cannot run there, so it is not one of the builds an Allow must cover: a game whose Windows
+  program was allowed is Allowed, not Partly allowed, though the Linux build was never answered.
+  The reverse of SETTINGS-255's rule for a Windows program off Windows. A console image is not
+  one either while no reader on this PC can ask about it (the Windows emulator reader and
+  RetroArch's commands read nothing until they ask the first-time question, SETTINGS-120; a
+  launch wrapper, which can, doesn't run on Windows): it counts again the day one can. Off
+  Windows an image with no answer is still counted. An Allow that covers none of the builds
+  listed now (an update replaced the allowed `.exe` by another) is not Allowed. Why: #920, a
+  Windows run of Ship of Harkinian showed "Partly allowed" straight after a full Allow, and the
+  game's own console image, which nothing on Windows can ask about, was the build left over.
+- **SETTINGS-668** In Settings → Plugins, the list of answers (SETTINGS-119) says "Blocked, so
+  nothing is read (you allowed it before)" for a game that is blocked and whose answer is Allow
+  (or Allow for some versions), in place of "Allowed to read": a block wins over an Allow
+  (SETTINGS-253), and the page must not say the game is read. A Never row is unchanged. Why:
+  #920, with a blocked game running the Plugins page still said "Allowed to read".
+- **SETTINGS-710** The Plugins page's answers list says a game is Blocked on the same word
+  Permissions gives: the PC's status for the game (`/api/permissions`, SETTINGS-296), so a game
+  whose live reading is on but whose every folder is off, which Permissions says is Blocked, is
+  Blocked here too, not "Allowed to read" (SETTINGS-668 counted only the main switch). A game
+  Permissions does not list is not blocked. Why: #951, the lows of PR 948's review.
+- **SETTINGS-711** While the PC has not yet said what the status is (the permissions have not
+  answered, or keep failing), an Allow row says "Not known yet whether it is blocked", never
+  "Allowed to read"; a Never row reads as before. It reads Allowed or Blocked as soon as the PC
+  answers. Why: #951, the page said "Allowed to read" for a blocked game until the PC answered, and
+  for good when the read kept failing.
 - **SETTINGS-113** Until that dialog is answered the plugin reads nothing for the game:
   no reader attaches, no state is taken from a program already attached (a launch wrapper stops
   sending, as SETTINGS-74 does for a block), and no map build for the game starts. Answering
@@ -729,10 +931,11 @@ change what is read.
 - **SETTINGS-115** While a game is paused, in every page and on every screen, a
   permanent banner (no close button, until the dialog is answered) says: "Not read: <game> is
   paused until you decide what <plugin> may read." with a link "Settings → <plugin>" that opens
-  Settings with that plugin's card in view and the dialog in it. It sits where the "Not read"
+  Settings at Plugins with that plugin's dialog in view (SETTINGS-174). It sits where the "Not read"
   notice sits (SETTINGS-75, the banner under the bar) and replaces "Launch <game> through
-  GameSlate" there. On a read-only screen the link goes to the same card, which shows the
-  question without buttons (SETTINGS-107). _(decision 9b, 2026-12-22)_
+  GameSlate" there. On a read-only screen the link goes to the same place, which shows the
+  question without buttons (SETTINGS-107). A first-time question a screen may answer is drawn as a
+  pop-up instead where it can be (FIRSTRUN-16 to 18). _(decision 9b, 2026-12-22)_
 - **SETTINGS-116** Every word of SETTINGS-107 to 115 comes from the core's own fixed
   text, with the plugin's, game's and program's names in their own slots as text. **What the app
   does today:** the web app has no translation system and no UI language setting: every word of
@@ -749,7 +952,7 @@ change what is read.
   remembered answer (reading resumes if Allow is remembered, or the prompt shows if none is).
   While a game is blocked and the plugin's Allow is remembered, the banner (SETTINGS-115)
   says "Not read: <game> is blocked, although <plugin> is allowed to read it." with the link
-  "Settings → <plugin>", where the game's row says both and offers Allow reading (SETTINGS-73).
+  "Settings → <plugin>", which opens the plugin's page; the game's permissions page says both and offers Allow reading (SETTINGS-73, SETTINGS-591).
   A game blocked with no answer remembered keeps SETTINGS-75's line. _(decision 10, 2026-12-22,
   decision 1, 2026-12-21)_
 - **SETTINGS-118** Answers live in `reading-consents.json` in the config folder, beside
@@ -875,7 +1078,29 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-109 | no screen open: nothing read, one journal line with no path, names stripped of control characters, none in the problem log; a screen connecting later gets the prompt; a restart loses the pending prompt |
 | SETTINGS-110 | each field comes from the daemon's record; a manifest naming a game "Allow all" appears as text in its slot; a read-only screen's reply has no path; a command line is in no reply |
 | SETTINGS-111 | one row per warning (build not listed, outside game folders, hidden home, another plugin claims, found running), with the fixed sentence; a plugin's own text in the manifest never reaches a warning; Allow on an unlisted build still reads nothing |
+| SETTINGS-540 | a program gone at a refresh keeps its File line and warnings; one first seen gone has none; the question ends with the game or run |
+| SETTINGS-541 | a state with no process id carries the unseen-file sentence, not none |
+| SETTINGS-542 | `daemonConsent` given no `exePathOf`, on an OS that refuses, asks with the unseen-file sentence |
+| SETTINGS-543 | the page's warning kinds equal the daemon's |
+| SETTINGS-544 | an unknown kind draws the reload sentence and nothing else of what was sent |
+| SETTINGS-368 | a refused path shows the fixed sentence, no File line, no OS text, and Allow still works; a gone process shows none; a code-less or `OsUnsupportedError` failure through the real desk (attach and refresh) is the same sentence; a refused read is journaled once per pid; an unknown warning kind reads as a generic sentence |
 | SETTINGS-112 | an update adding a program re-asks and lists all of them with the new marked; Allow replaces the old answer |
+| SETTINGS-665 | an update's Allow keeps a Never beside it: the Never build stays refused and stored, the rest is allowed; the update's own Never still replaces all |
+| SETTINGS-666 | two wrappers, one game, an Allow for one build: the other's state is kept by nothing, in either order of opening; a wrapper that said nothing is asked about as before, and not read while an allowed copy's question is open; the other copy is still read when the copy opened last closes |
+| SETTINGS-610 | a Windows program (`*.exe` program build) an update adds is not counted as added; a Linux build or an image still is |
+| SETTINGS-611 | an update that only adds the `.exe` leaves an allowed game read, with no pause and no question |
+| SETTINGS-612 | the `.exe` asks at its own first start, nothing of it is kept or shown before the answer, an Allow for another build never covers it |
+| SETTINGS-613 | an update adding a Linux build as well pauses, whichever build runs, and the question lists every build with only the new one marked, the `.exe` saying it asks when started |
+| SETTINGS-650 | on Linux an update adding only a `*.exe` program build installs itself with nothing wanted; an added Linux build, image, second game, file or download, or an `.exe` with no written kind or with a `gameCodeSha1` (also one keeping an allowed id, over two updates), still holds it |
+| SETTINGS-667 | on a Windows PC a game whose `.exe` was allowed is Allowed with its Linux build and its console image unanswered (Ship of Harkinian's and 2 Ship's real build lists); on another PC the same answers are Partly allowed, and the image counts there and the day an emulator reader can ask; an Allow covering none of the builds listed now is not Allowed |
+| SETTINGS-668 | the Plugins page's answers list says Blocked, not "Allowed to read", for a blocked game with an Allow; a game not blocked, and a Never, read as before |
+| SETTINGS-710 | the Plugins answers list says Blocked for a game Permissions says is Blocked, folders all off with live reading on included; a game Permissions doesn't list, and a game not blocked, read as before |
+| SETTINGS-711 | before the permissions answer, or while they keep failing, an Allow row says it isn't known whether it is blocked and never "Allowed to read"; a Never row is unchanged |
+| SETTINGS-651 | the Plugins list's answer for such an update carries no wants, so no "Update wants a new permission" (and the index pin's) |
+| SETTINGS-652 | Settings lists no "Review" item for it |
+| SETTINGS-653 | the GameSlate update's ask for a plugin leaves it out; an index pin adding only the `.exe` adds nothing |
+| SETTINGS-654 | on Windows the same updates still ask; on Linux an update adding a Windows program and a Linux build asks for the Linux build only |
+| SETTINGS-614 | Never stays refused after an update that adds the `.exe`, with no pause or question; the `.exe` itself asks at its own first start and nothing is read before the answer |
 | SETTINGS-113 | while unanswered a wrapper sends no state, a reader attaches nothing, a map build for the game is refused; another game of the plugin still reads; Allow resumes |
 | SETTINGS-114 | the toast text and link on a pause, once per pause, on a screen connecting later |
 | SETTINGS-115 | the banner shows on every page, has no close button, its link opens the plugin's card, and it goes when the dialog is answered |
@@ -976,8 +1201,8 @@ core: an older core carries older pins, and moving a PC to an older core is the 
   the ones shown. _(the maintainer, 2026-12-15, #36)_
 - **SETTINGS-93** An index install is recorded as `kind: 'index'` with the zip's URL and sha256
   and no manifest URL. It is never checked for updates, never installs by itself, has no
-  auto-update switch and keeps no version to roll back to. _(the maintainer, 2026-12-15, #36;
-  review finding 1)_
+  auto-update switch. No plugin keeps a version to go back to (PLUGINS-09). _(the maintainer,
+  2026-12-15, #36; review finding 1; last sentence 2026-12-25, #547)_
 - **SETTINGS-94** A plugin added by URL under a known plugin's id isn't shown as the known one:
   its preview says "uses the id of the known plugin <the index's name>; it is not that plugin",
   and installing it replaces the known plugin's record by the URL's. _(the maintainer,
@@ -1021,3 +1246,1457 @@ core: an older core carries older pins, and moving a PC to an older core is the 
    the same way. Why: SETTINGS-02 allows two levels at most, and the add-by-URL form is already
    at the foot of the section.
 4. **Not now** (SETTINGS-101): per game until Settings, as proposed.
+
+## Settings as pages (#546, the maintainer approved the mock-up on 2026-12-25)
+
+The shell only: the list of pages, breadcrumbs, addresses, the pop-up and the look. What each
+page holds is the ticket's later changes. Replaces SETTINGS-01 to 03 and the rule "Two levels,
+no sub-pages" (`docs/game-skins.md`).
+
+- **SETTINGS-155** Settings always wears GameSlate's own look, whatever game is playing:
+  charcoal, white and the app icon's red. The red is named once (`--brand-red`) and is the
+  icon's. Nothing a game's theme sets (its colours, its heading font) reaches Settings or its
+  popups.
+- **SETTINGS-156** Settings is one column on every screen, the phone's layout: on a tablet the
+  page is no wider than a phone's column. The cog stays on the right, apart from the centred
+  tabs (SHELL-01 to 06, unchanged).
+- **SETTINGS-157** Settings opens at a list of its pages, one row each, in four groups: This
+  device (Spoilers, Chat AI, then the Keep the screen awake switch, SETTINGS-553), Your PC (Connection, Plugins, Share with another
+  device, Updates in the tester's build only, UPDATES-08), Help (How to read GameSlate, Storage, Report a problem, About: SETTINGS-410, 820)
+  and Danger zone (Uninstall GameSlate). A row says a state or a count in a word beside the
+  title (Connected, Offline, Awake, Limit needed, a number of plugins). A page is shown alone,
+  under breadcrumbs: Settings, then the page's title. The step Settings returns to the list.
+  There is no back button. The page the shell asks for (a stopped line's Details: Report a problem, REPORTS-25;
+  a pause's link: Plugins, SETTINGS-115) opens at once, again on a second ask. Every control the
+  sections held is on its page.
+- **SETTINGS-158** Each page has its own address, `#settings/<page>`, and the list is
+  `#settings`. Going to a page adds a history step, a reload or a link opens Settings at the page (a pairing link or an older link's hash is no Settings address and is left as it is), and
+  leaving Settings takes the address off. The address is read against the closed list of pages:
+  anything else (an unknown page, a path, markup) opens the list, and is never used to build a
+  path or HTML; the one exception is a plugin's own page under Plugins (SETTINGS-313). A page that is not there (Updates outside the tester's build) opens the list and the
+  address says so. Back and Forward follow the address: a Settings address opens Settings at
+  that page, an empty one (a Settings address going to none: Back out of Settings) closes it, and any other
+  (a pairing link's, which its own reader takes) leaves Settings, and the page it is on, as it is.
+  The shell reads what the event says changed, never the address as another listener left it. Whatever promises a page ("Settings → Chat AI")
+  opens that page, named from the closed list.
+- **SETTINGS-159** Returning to the list by a breadcrumb step, or Back, returns to the same
+  place in it: the list is scrolled as it was and the row that was opened has the focus.
+- **SETTINGS-160** A popup is for one short question or answer. Tapping outside it or pressing
+  Escape cancels the popup and nothing else: Settings stays open behind it. A popup is never opened over a popup: that is a bug, and fails loudly.
+- **SETTINGS-161** A popup puts the focus on Cancel first, keeps Tab inside it (over every link, button and field in
+  it) and gives the focus back to what opened it when it closes. The page
+  behind it doesn't scroll while it is open.
+- **SETTINGS-162** A popup says what goes and what stays before it asks, and is the only
+  confirmation: its button does the thing, with no second question.
+- **SETTINGS-163** A Settings button is words only (no icon; the exceptions are "Add a phone or
+  tablet", the page's one lead action, and × to close or dismiss). Solid red is the next step
+  (Update, Install); outlined is everything else; a red outline and a red word is Delete and
+  Remove, always and only. Buttons that belong together on a page are the same width, stacked, on
+  the right; in a popup they are side by side (SETTINGS-585).
+- **SETTINGS-164** No page of Settings has a tooltip (`title`): a phone or tablet can't hover.
+  What a tooltip said is said on the page.
+- **SETTINGS-166** Lettering on Settings' shell (the breadcrumbs, the rows, the buttons, the
+  popup) is 4.5:1 or better against what it sits on, and everything tapped is at least 44 px
+  high and wide.
+- **SETTINGS-165** A state is a mark and a word, never a colour alone: a row's state shows
+  "●" and its word; a plugin that isn't installed shows "○" and its word.
+- **SETTINGS-167** The list opens with a header card: what is playing ("Playing" and the game's
+  title, or "No game playing"), how many devices are connected, and the page's one lead action,
+  "Add a phone or tablet", solid red, which opens Share with another device.
+- **SETTINGS-168** Under the header card, "Needs you" lists only what the app knows waits on the
+  player now: a plugin update that wants a new permission ("Review the <plugin> update", "It wants
+  to read something new"), and the plugin updates that are ready to install ("Install <n>
+  updates"). An update that cannot be installed yet is never listed. Each item is one tap from its
+  fix (the Plugins page) and has a dismiss (x, at least 44 px). Dismissing removes the item, and
+  the amber dot on the row that leads there, on this device, after a reload too; it returns only
+  for something new (another version, another set). With nothing waiting nothing is drawn: no
+  heading, no empty box and no dot. Amber (`--waiting`) is used for nothing else.
+- **SETTINGS-169** Each row of the list has an icon, its title and, at the right, its value and a
+  chevron; the rows of a group share one card, and the Danger zone's card and heading are red.
+- **SETTINGS-170** A row's value is the live state of what it opens: Connection says Connected,
+  Connecting or Offline; Plugins the number installed; Share with another device the number of
+  devices connected; Spoilers the level; Chat AI
+  "Limit needed" when it needs one; Updates its state; About the version. A value that is not
+  known is left out, never made up.
+- **SETTINGS-171** The shell's cog has the icon's red border and a white gear while Settings is
+  open, not gold: with a game playing too, whatever the game's skin makes its own active buttons.
+  _(white gear: #818, 2026-12-27)_
+- _SETTINGS-172 (not built: the next stages of #546) The rest of the approved mock-up (the number
+  on the cog is SETTINGS-200 to 203): Tabs, Games, Permissions, Devices, Storage, Restart GameSlate
+  and Factory reset rows and their pages. Each waits on its own security review or ticket._
+
+- **SETTINGS-173** Each program in a plugin's "May read" says how the game gets read, by the PC's
+  own system (the daemon says it, not the program's name): on a Windows PC a program named `*.exe`
+  ends "when you start it, and GameSlate asks" (a game is found running there), and an emulator's
+  game (an image build, or a header-only one) ends "when it runs in an emulator", since GameSlate
+  can't launch it there; on any other PC everything ends "when you launch it through GameSlate", a
+  `.exe` run under Proton included. The words are not part of the permission's key, so nothing asks
+  again. _(#741 item 1; the lead's review)_
+- **SETTINGS-174** The question of SETTINGS-107 is the first thing on Settings → Plugins, above
+  every plugin's card and not inside one, so the banner's link ("Settings → <plugin>") lands with
+  the question and its Allow in view at once, on a phone (390 x 844) and an iPad (820 x 1180), with
+  no scrolling and each button at least 44 px. On each press of the link the plugin's question is
+  brought into view, also with Plugins already open and scrolled; opening a card, or the last
+  question going (an answer on another device included), never scrolls the page by itself.
+  _(#741 item 2; the lead's review)_
+- **SETTINGS-176** No answer is taken for 600 ms after a question appears, moves (another above it
+  goes) or pushes the cards down: its buttons are off for that moment, so a tap meant for something
+  that was there a moment ago can't answer. _(the lead's review of #741, an Allow under a finger)_
+- **SETTINGS-177** `plugins.json` (each plugin's Live and Maps switches) that is absent means every
+  switch is on (first run). One that can't be read, is empty or truncated, or doesn't parse reads
+  as every switch OFF: the daemon lets no plugin read a game or build a map, and no switch can be
+  changed (the change is refused with the reason, and the file is never overwritten) until the file
+  is fixed or removed. The cog's Plugins section says so in one sentence that names `plugins.json`
+  (the same for both faults); the log carries the difference and the parser's words, never the
+  file's contents. The daemon reads the file once for each pass over the
+  games (and at each other use), so a fix by hand takes effect there at once and a pass never sees
+  two versions of it. A launch wrapper already
+  running reads it once, as it starts: one that started with a damaged file reads nothing for that
+  whole session, one that started with a good file goes on if the file is damaged later, and a file
+  fixed while it runs is picked up the next time the game starts.
+  _(security review, the lead's decision, 2026-12-27; as SETTINGS-78)_
+- **SETTINGS-175** After **Not now** on the first-time question, the game keeps one line on every
+  screen: "<game> is running, but not read. Start it again to be asked.", the game's name as text (the daemon
+  sends it as `waiting`, ids and names only), with no link: the question comes again the next time
+  the game starts (SETTINGS-108). It goes when the game stops or is answered another way.
+  _(#741 item 3)_
+
+## Permissions: one status, one switch set, one write function (#546 part 4, daemon half)
+
+Decided by the lead session on 2026-12-27, against the approved mock-up (`design/settings`,
+`4-permissions.png`). These decisions bind; the numbers are the lead's answers to the field list.
+The web page is a later step: this section is the daemon's half, the status every screen will use
+and the one way a permission changes. (SETTINGS-250 to SETTINGS-290 are reserved for it; checked
+free on every remote branch on 2026-12-27.)
+
+- **1** A game's switches are per game: "Let GameSlate read this game" (the main one), "Follow the
+  game live", and one per folder offered. No separate maps switch: with every folder off, maps are
+  paused. The store becomes per game. Moving today's settings over may only keep or reduce what
+  is read, with a test per old state.
+- **2** Level `paired` for all of it, as today. Raising it is the maintainer's to decide
+  (`pairing.md` leaves it open), not this page's.
+- **3** A switch never records an Allow. On an unanswered game, or one answered Never, turning
+  the main switch on means "Asks first"; the real question comes at the next start.
+- **4** `paired`, computed by one function in the daemon that every screen uses. What `anyone`
+  sees stays exactly what it is today.
+- **5 and 6** Remove permissions: afterwards the game is "Asks first", whatever it was. Its Allow,
+  its Never, its block and its live switch all go. Folder blocks stay (a folder can serve
+  several games). Maps, notes, pins and progress stay.
+- **7** Damaged file: a banner, the games shown as Blocked, the switches not usable. No fifth word.
+- **8** A damaged `plugins.json` reading as off is its own small change (another session); this
+  work does not touch that file's reader.
+- **9** No plugin-wide loss: Remove for one game does not touch its siblings. The plugin's grant is
+  kept; this game is marked as needing its files agreed again; the next build for it asks.
+
+### The keys: every permission store, today and as it becomes
+
+The word "permission" spans five stores with three different keys. Read this before touching one.
+
+| Store (file in the config folder) | Key | Holds | Written by | Fails as | Target |
+|---|---|---|---|---|---|
+| `reading-blocks.json` `games` | game id | games blocked from reading | the daemon (`ReadingBlocks.setGame`) | damaged or unreadable: every game blocked, no change possible; absent: none | **moves to `permissions.json`** (the main switch). The old list is read by the migration only, and by nothing once `permissions.json` exists |
+| `reading-blocks.json` `folders` | the folder as the cog names it (`~/…`), shared by every game that uses it | folders map builds may not use | the daemon | as above | **stays**: it is the per-folder switch of every game offering that folder, so one switch can serve several games and the page says so |
+| `reading-consents.json` | plugin + game + build ids | Allow or Never, with the builds it covers | the first-time prompt, Forget answer, plugin removal | damaged: nothing is read at all, an answer held in memory included (SETTINGS-290); absent: nothing answered | **stays** (an answer is not a switch: SETTINGS-258). Remove permissions clears a game's entries through the form that throws on a damaged file |
+| `plugins.json` `off` | plugin id | "live" and "assets" off for a whole plugin | `PluginSettings` | absent or damaged: everything on (another session changes the damaged case) | **moves** to per game: live to the game's "Follow the game live"; assets to its folders (SETTINGS-267, 268). Read by the migration only; the old routes write the per-game store |
+| `plugin-files.json` | plugin id | the files the player let the plugin read (FILES-07) | `FileGrants` | damaged: every build stops | **stays**, plugin-wide, never reduced for one game (SETTINGS-276) |
+| `game-folders.json` | plugin + game | folders agreed or declined for a game | the found-folder routes | damaged: nothing offered | **stays**; Remove permissions forgets this game's own entries |
+| `permissions.json` (new) | game id | per game `read` (main), `live`, `filesAgain`; and `held`: plugin-wide off switches whose plugin is not loaded yet | the one write function only | damaged or unreadable: every game Blocked, switches unusable | the per-game store |
+| memory only | game id | Not now, the question's id, update pauses, Reading now | the consent desk, the readers | lost at restart; asks again | unchanged |
+| compiled in (`NEVER_READ`) | program | programs never read | nobody | n/a | unchanged |
+
+### Security design (`.claude/rules/security-design.md`)
+
+Nothing here leaves the PC: no report, link, export, AI prompt or log line carries a permission.
+A permission decides what GameSlate reads, so each field and consent is listed.
+
+| Field | Who controls it | Who receives it |
+|---|---|---|
+| A game's main, live and folder switches (`permissions.json`, `reading-blocks.json` `folders`) | the player, from a paired screen or the PC, by the id of a game a loaded plugin offers; a plugin never, and no request names a path | the daemon, each reader (given only the sources not refused), each map build |
+| The status of a game, its switches and why (computed) | the daemon, from the files above | a paired screen only (`GET /api/permissions`); ids and the plugin's own titles as text, never a path, program name, process id or build id |
+| `filesAgain` | the daemon, set by Remove permissions | the next build for that game, which asks |
+| Remove permissions | the player, a paired screen or the PC | clears the game's answers, block, live switch and agreed folders; one log line (game id and what was cleared) |
+| The reading record, the exact files, Never read | as today (SETTINGS-71, 72, 104) | as today: `GET /api/plugins` (`anyone`), unchanged and gaining no field |
+
+Assumptions applied. A plugin is hostile: its titles are shown as text; it cannot call a route, and
+it cannot make the daemon store text it chose (a switch is for a game id a loaded plugin offers, a
+folder one the cog offers, nothing else is stored, at most 500 games). A stolen paired phone can
+already answer a prompt and unblock a game; a switch on its own gives it no more (SETTINGS-258: a
+switch never records an Allow, so nothing is read until a prompt the player sees is answered). The
+level is `paired`, as decided (answer 2).
+
+### Status: one function (`permissionStatus`)
+
+A game's status is one of four words, from one pure function the daemon owns; no screen works it
+out again. Its inputs: the game's main, live and folder switches, the answers kept for it (none,
+Allow, Never, or both across builds), a pause, and whether a file it depends on is damaged.
+
+| Status | When |
+|---|---|
+| Blocked | a file is damaged; or the main switch is off; or the answer is Never; or nothing is on (live off and every folder off) |
+| Asks first | the main switch is on, no Allow is held, an update's pause waits, and something is on that could read once the player says yes |
+| Allowed | main on, an Allow covers the game, live on, and every folder offered on |
+| Partly allowed | main on and an Allow held, but live is off, or a folder is off, or the Allow covers only some builds |
+
+Rows of the field list's matrix: no block, Allow, live off (row 3) is Partly allowed, or Blocked when
+no folder is on; block, Allow, live on (row 7) is Blocked; block, anything, live off (row 9) is
+Blocked. "Allowed" is never the word while the live switch is off or a block stands.
+
+### Criteria
+
+Plain lines are not yet held by a test; each becomes bold in the commit that adds its test.
+
+- SETTINGS-250 A game has three kinds of switch, and only these: "Let GameSlate read this game"
+  (the main), "Follow the game live", and one for each folder the game's maps may be built from.
+  There is no maps switch: with every folder off, maps are paused.
+- SETTINGS-251 The main switch off is Blocked: no reader is given the game, no state is taken, no
+  map is built. Every switch off is Blocked too, however the last one was turned off.
+- **SETTINGS-252** One pure function (`permissionStatus`) computes a game's status and what each of its
+  switches shows and can do, from the stores; every screen asks it, none repeats its rules.
+- **SETTINGS-253** "Allowed" is never the status while the live switch is off, a block stands, or any
+  folder offered is off; those are Partly allowed, or Blocked when nothing is on.
+- **SETTINGS-254** The first tests of the function are rows 3, 7 and 9 of the matrix: Allow with live
+  off is not Allowed; a block with an Allow is Blocked; a block with live off is Blocked.
+- **SETTINGS-255** Partly allowed: main on and an Allow held, with live off, or a folder off, or an
+  Allow that covers only some of the game's builds. A Windows program (a program build named
+  `*.exe`, WINGAME-12) that no answer holds yet is not one of the builds counted (SETTINGS-610): an
+  update that only adds one leaves an Allowed game Allowed, since there is nothing to press until it
+  is started. One that has an answer of its own is counted like any build.
+- **SETTINGS-256** Asks first: main on and no Allow held, or an update pause; with at least one switch
+  that could read once the player says yes. A game answered Never reads nothing and is Blocked.
+- **SETTINGS-257** What `anyone` sees is unchanged: `GET /api/plugins` gains no field, a game's
+  `blocked` keeps its meaning (blocked, or a file that can't be used), and no route level moves.
+  The status is only on a `paired` route.
+- **SETTINGS-258** A switch never records an Allow. Nothing a switch does writes to the answers kept,
+  except the removals SETTINGS-259 and SETTINGS-272 name.
+- **SETTINGS-259** Turning the main switch on for a game answered Never forgets that Never and no more:
+  the game is Asks first and the first-time question comes at its next start. A game with no
+  answer is Asks first, the question comes at the next start. A game with an Allow is Allowed again.
+- **SETTINGS-260** Every change of a permission goes through one write function: it writes, reads the
+  file back, and only when the read-back is what was asked refreshes the consent desk and pushes
+  the sources to the readers (`onLiveSources`).
+- **SETTINGS-261** A write that did not hold (the disk refused, the read-back differs) returns its
+  reason, refreshes nothing and pushes nothing, so no screen is told something that isn't so.
+- **SETTINGS-262** A folder's block or allow goes through the same function, with the same refresh
+  and push after a write that held.
+- **SETTINGS-263** The write function refuses, changing nothing and saying why, when a file it must
+  read is damaged or unreadable (the form that throws, never one that changes memory only).
+- **SETTINGS-264** The per-game store is `permissions.json`, keyed by game id, at most 500 games, each
+  `read`, `live` (both default on) and `filesAgain` (default off); a game with no record has the
+  defaults. Written whole, by a temporary file and a rename, only by the write function.
+- **SETTINGS-265** While `permissions.json`, `reading-blocks.json` or `reading-consents.json` is
+  damaged or can't be read: every game's status is Blocked, every switch reads as unusable, no
+  switch and no Remove can be used, and the status says why in fixed words for the banner (the
+  path and the parser's text go to the log only). An absent file is the first run, not damage.
+- **SETTINGS-266** The migration only keeps or reduces what is read; it is idempotent (a second run
+  changes nothing), never deletes, edits or renames an old file (only the write function adds reductions
+  to them, SETTINGS-295), and runs from the old files until
+  `permissions.json` has been written; the old files stay readable.
+- **SETTINGS-267** Migration of a plugin's "Read the live game" off: each game of that plugin has its
+  live switch off; on or absent: each has it on.
+- **SETTINGS-268** Migration of a plugin's maps switch off: each of its games has every folder the cog
+  offers it blocked; on or absent: no folder is blocked by it.
+- **SETTINGS-269** Migration of a game on the old block list: its main switch is off; a game not on it:
+  on. A blocked game no plugin offers now stays blocked, so a plugin added later finds it so.
+- **SETTINGS-270** A plugin's old switch off whose plugin isn't loaded at the time is kept as held, and
+  applied to each of its games as soon as it loads; until then its games' live reading and map
+  builds stay off.
+- **SETTINGS-271** An old file that is damaged when the migration would read it is not migrated: the
+  games are Blocked (SETTINGS-265) until it is fixed; nothing is guessed from it.
+- **SETTINGS-272** Remove permissions for a game: afterwards its status is Asks first, from any state.
+  It forgets the game's Allow, Never, block, live switch (back to on), the folders agreed for it,
+  and a pending Not now or pause. It also ends the plugin's old live hold (SETTINGS-298), whatever
+  the live switch was, so the game asks first now and after a restart, with or without maps; the
+  plugin's other games stay off, as when one game is switched live on. Its read-back checks the
+  hold too.
+- **SETTINGS-273** Remove permissions keeps folder blocks, the game's maps, the player's notes, pins and
+  progress, and the plugin's file grant. The pop-up says so (the page's).
+- **SETTINGS-274** Pressing Remove permissions again, or on a game with nothing to forget, is not an
+  error.
+- **SETTINGS-275** Remove permissions on a damaged file refuses loudly, changes nothing and says why:
+  it never answers done while the file still holds the Allow.
+- **SETTINGS-276** Remove for one game touches none of its sibling games and none of the plugin's
+  grant; it marks the game as needing its files agreed again, and the next build for that game
+  asks the files question (REVIEW_FIRST) until the player answers it.
+- **SETTINGS-277** A game that Asks first has nothing built for it by itself (no launch build, no
+  build as you play); the player's own press on Build still works, with its files question.
+- **SETTINGS-278** The routes the page needs are all `paired` and in the route-levels table. Each takes
+  the id of a game a loaded plugin offers, never a path or a plugin id; an unknown game id answers
+  404 and nothing is written.
+- **SETTINGS-279** Every body is read once with zod at the boundary; a body that fails answers 400, a
+  game id past 200 characters is refused, and a folder not offered to the game is refused.
+- **SETTINGS-280** A change logs one line to the PC's journal: the game id and the switch or
+  "removed", and nothing else (no path, no program, no plugin text).
+- **SETTINGS-281** The old routes `feature`, `block-game` and `block-folder` go through the same
+  write function and keep their levels; `consent-forget` stays as it is, since an answer is not a
+  switch (SETTINGS-258). They go when no page that calls them can still be open (open question 4).
+  A build started by the PC itself needs a status that reads (SETTINGS-277); with no consent desk
+  nothing is built by itself unless a test control says so (SETTINGS-288).
+- SETTINGS-282 Reading now, the exact files and folders, and Never read are untouched by this
+  work and stay as `GET /api/plugins` gives them; the prompt's path appears in no payload of the
+  new routes.
+- **SETTINGS-283** The status payload carries ids, the game's and plugin's own titles as text, statuses
+  and switch states; no path, program name, process id, build id or answer's builds.
+
+### Review round: what the first review found, and the lead's answers (2026-12-27)
+
+- **SETTINGS-284** Remove permissions does all of its steps or none: it copies the three files it
+  touches first (the answers, the agreed folders, the store), and a step that fails puts them all
+  back. A step that fails (the answers file, the record of agreed folders, the store's write, a read-back that
+  differs) leaves every file as it was and refreshes and pushes nothing (SETTINGS-261). Tested
+  for each failing step. What the desk shows of the answers forgotten (the "you chose Never" line,
+  a Not now) is withdrawn only once the change has held, never before: a Remove that failed leaves
+  the question where it was. An exception in the middle of a change rolls back the same way before it
+  goes on, and the rollback tries every file, writes only those whose bytes differ, and names (by
+  file name, no path) any it could not put back.
+- **SETTINGS-285** Every way of changing a permission (main switch, live, one folder, a folder by name,
+  the old plugin-wide live and maps switches, Remove) first asks the same question: can every file
+  a switch depends on be used (`permissions.json`, `reading-blocks.json`, `reading-consents.json`,
+  the record of agreed folders)? If not it returns the reason and writes nothing (SETTINGS-265).
+  Tested for each entry point with a damaged answers file and with a damaged `permissions.json`.
+- **SETTINGS-286** The move of a plugin's old maps switch off only keeps or reduces what is built.
+  Its hold on the plugin's maps stands (no map is built for it) and every pass blocks each folder
+  its games offer that isn't blocked yet, so a folder offered later is blocked at the next pass
+  and no map is built that the old switch refused. The hold ends only when the player switches a
+  folder on for one of the plugin's games: that choice ends it, and every other folder its games
+  offer stays blocked. Folders shared with other plugins' games are blocked too (a reduction).
+  Switching a folder on, by the page or by the old `block-folder` route, ends the hold of every
+  plugin whose games offer that folder, not only the game's own, and blocks each such plugin's other
+  folders; the folder is then still on at the next pass. Ending the plugin's hold does not free its
+  other games: each game of the plugin that doesn't offer the chosen folder is held by its own
+  "build no maps" hold (SETTINGS-670) before the plugin's is dropped, so after an upgrade with
+  maps off, switching on one game's folder leaves the plugin's other games with no maps built.
+- **SETTINGS-287** An old plugin-wide route touches only what the same old switch could have
+  changed: maps on unblocks only folders no other plugin's game offers (and maps off also stands
+  as a hold, SETTINGS-286); live on turns the games on only when every game of the plugin is off,
+  which is the state the old off leaves, and is refused when the player set some games by
+  themselves (a mixed state), so a game the player turned off by itself stays off.
+- **SETTINGS-288** A daemon that has no consent desk is not allowed to build anything by itself: a
+  missing desk is a refusal, not a yes (fail closed). A bare test control opts out through an
+  explicit test-only option, never by leaving the desk out.
+- **SETTINGS-289** Every write path is tested for a store that reads back as not what was asked
+  (`setRead`, `setLive`, `setFolder`, `setFolderNamed`, `setPluginLive`, `setPluginMaps`, `remove`):
+  each returns "not kept" and tells nobody. The answers are read back too: a Remove whose answers
+  are still listed, or a main switch turned on with a Never still listed, is not kept. The route's 500 logs a fixed line, never the error's
+  own text (it can hold a path).
+- **SETTINGS-290** With `reading-consents.json` damaged or unreadable, no game is read at all: the
+  desk's decision is Blocked for every game, answers given only in memory included, and a launch
+  wrapper already running is refused at its next message and its next poll, within a second. When
+  the file can be used again what it says holds; an answer that was given only in memory is gone
+  and the game asks again.
+- **SETTINGS-291** A folder switch belongs to every game that offers the folder. The payload says which
+  (`sharedWith`: the ids and titles of the other games), so the page names them on the switch
+  before it is pressed.
+- **SETTINGS-292** Answering the files question for a game after Remove clears the "agree again"
+  mark of that game only: `POST /api/plugins/files` takes the game's id beside the plugin's, and a
+  game that plugin doesn't offer is refused. An answer with no game clears no game's mark. A
+  sibling marked by its own Remove asks at its own next build. The question is worded for the
+  game it is asked for ("Review the files this plugin reads for <title> again"), the title as
+  text. For the web step (#546 finding 22): the page of today (`usePlugins.ts`) sends no game id
+  with its files answer, so it clears no game's mark and a game that Remove marked asks again at
+  every build. The new page must send the id of the game the question was asked for, and its
+  test must show the mark gone for that game and kept for its sibling.
+- **SETTINGS-293** The old routes (`feature`, `block-game`, `block-folder`) go one release after the
+  Permissions page ships, and go through the one write function until then. (Held for the second
+  half: the old routes' test. The first half is the lead's decision, to be done by a ticket when
+  the page ships.)
+- **SETTINGS-294** Turning the main switch on forgets Nevers and leaves Allows (SETTINGS-259), held by
+  a test over a game with both.
+- **SETTINGS-295** A player who goes back to an older GameSlate (the updater keeps one) is not given a
+  permission back that a newer one took away: nothing blocked, removed or switched off since the
+  move is read as allowed by the older version. Held by the choice recorded under "Going back to an
+  older version" below, and its test.
+
+### Round 1 of the review of the daemon half (the lead, 2026-12-27; ids 296 to 309 and 329 to 340)
+
+What the page says is what the daemon does: a question the page answers is asked once, in one
+place, and every reader and builder is given that one answer.
+
+- **SETTINGS-296** Whether a game is Blocked is asked in one place and given to everyone who reads
+  or builds. A live reader (the daemon's ingest of any source, the launch wrapper's gate at its
+  start and at each poll, `bridge:reading`) is refused while the game's main switch is off, its
+  live switch is off, its plugin's old live switch is held off, or any file it depends on can't be
+  used, the folders record (`game-folders.json`) included, so the page and the reader say the
+  same with it damaged. A builder (the Build route, a launch build, `gameslate extract-assets`) is refused whenever
+  the game's status is Blocked, whoever pressed it; a game that Asks first is still built on the
+  player's own press (SETTINGS-277). A launch wrapper has no desk and reads the answers file
+  itself, so a damaged one stops it too (SETTINGS-290).
+
+- **SETTINGS-367** Every file the Permissions page reads to say Blocked is a file the live reader
+  reads, and the other way round: a test lists the files each one opens and fails when they
+  differ, and each one damaged in turn gives the page and the reader the same answer. The reader
+  asks at every poll, so its question is cheap (it asks the held agreed-folders record, never a
+  new look-up of the game folders, so the journal doesn't refill) and fails closed (a question that
+  throws is a refusal). A game no plugin offers and a build ask the same question as the gate.
+
+- **SETTINGS-297** A folder is one switch under every name it is reached by: a link beside the
+  folder it leads to is the same folder (SETTINGS-76). The page's switch and every write's read-back
+  compare real paths, as a build does, so the page never says on where the build is refused;
+  switching a folder on clears every name it is blocked by.
+
+- **SETTINGS-298** A plugin's old "Read the live game" switch off stands as a hold, as its maps
+  switch does (SETTINGS-286): each loaded game of the plugin has its live switch written off, and
+  a game a later version adds is off too, so no game is on while the old page says Off. The hold
+  ends when the player switches one of its games on (every other game of the plugin stays off) or the
+  old route turns the plugin on; after the first, the old page shows a mixed state and refuses to
+  turn the plugin on as a whole (SETTINGS-287). The old plugin-wide off also stands as a hold.
+- **SETTINGS-303** The store's text is checked against its own schema before it replaces the file,
+  so a write that would not read back is refused with the store as it was, never renamed in and left
+  damaged across restarts. A key of the old `plugins.json` that is no plugin id (a hand-made one) is
+  left out of the migration and of what an older GameSlate's change brings in, and the journal says
+  once how many were left out, without their text.
+- **SETTINGS-353** Agreeing a plugin's files again goes through the same commit as every other
+  change: the games it covers are all written or none (a failure puts back what was written), the
+  readers are told once, and the journal holds one line naming the games.
+- **SETTINGS-352** Only the daemon moves the old plugin-wide switches to each game and writes the
+  store at start: the launch wrapper's control and a command's (`extract-assets`) read the store
+  and write none of it, so two processes never write it at once.
+- **SETTINGS-351** A damaged record of agreed folders (`game-folders.json`) is a damaged file like
+  the others (SETTINGS-263): the page names it, every game reads Blocked, and no switch is shown
+  as usable, since every change is refused while it lasts.
+- **SETTINGS-299** The journal holds one line per change that held (SETTINGS-280), whichever route
+  made it: Remove writes one line, not one for the answers and one for the rest; a change that was
+  rolled back writes none; and a change through an old route names the game ids it moved (the
+  plugin-wide switches, each game of the plugin; a folder by name, the games whose maps may be built
+  from it), never the plugin's id or a folder's path.
+
+### Going back to an older version (SETTINGS-295)
+
+The updater keeps the build before (`update\previous`) and puts a build that didn't start back
+(`docs/specs/updates.md`, UPDATES-16, 21), so an older GameSlate can start on this config folder.
+It reads the old files, never `permissions.json`. Chosen, the smaller sound option: the write
+function mirrors the reductions the old files can say into them, and only adds, never widens:
+
+- a game's main switch turned off adds the game to `reading-blocks.json` `games`;
+- a game's live switch turned off, or the old plugin-wide live switch turned off, adds `live` to
+  its plugin's `off` in `plugins.json` (the older version has no per-game live switch, so it
+  follows no game of that plugin live: more reduced there, never less); the old plugin-wide maps
+  switch turned off adds `assets`;
+- folder blocks already live in the old file, and Remove only forgets answers in the shared
+  answers file, so an older version sees both as they are.
+
+**Coming back.** The old files are not read by anything once `permissions.json` exists, which would
+lose what the player blocked or switched off while the older version ran. So `permissions.json`
+keeps, under `legacy`, what the old files held at our last write (the first write takes them as
+they are, and every change of the write function takes them again once its mirror is written). At
+each start, before anything else is moved, a game the old block list holds that the record did not
+is turned off, and a plugin switch the old `plugins.json` holds off that the record did not is held
+as the old switches are (SETTINGS-267, 268, 270); then the old files become the record. Only
+reductions made since are applied, never a plain union: a game the player unblocked since, which the
+mirror still holds, is not blocked again. Old files that are damaged, or a store with no record,
+move nothing.
+
+A `plugins.json` that is damaged is left exactly as it is, and the change still holds: an older
+version reads it as everything off (SETTINGS-177), already as reduced as it can be, and writing one
+entry over it would turn every other plugin on there. Only a file that is absent is written, with the
+one entry.
+
+Turning something back on never removes a mirrored entry: an older version stays at least as
+reduced as it was. The mirror is written once the store file exists and has been written for this
+change, and before the read-back is judged; if it can't be written, or the read-back differs,
+every file is put back as it was and the change is refused (SETTINGS-261, 284). The migration
+itself still never edits an old file (SETTINGS-266): only the write function adds to them, and
+only after `permissions.json` exists, so the migration never reads its own mirror.
+
+### Open questions (the lead's), now answered
+
+1. **A damaged answers file.** Answered (2026-12-27): the page says Blocked, so nothing is read,
+   an answer in memory included (SETTINGS-290).
+2. **Folder switches are shared.** Answered: a switch belongs to every game that offers the folder,
+   and the page names the others before it is pressed (SETTINGS-291).
+3. **Files question after Remove.** Answered: it clears the mark of that game only (SETTINGS-292).
+4. **When the old routes go.** Answered: one release after the page ships (SETTINGS-293).
+5. **A Never with some builds Allowed.** Answered: turning the main switch on forgets only the
+   Nevers; the Allows stay (SETTINGS-294).
+
+## The number on the cog (#546, the home page's last piece)
+
+The list's header card, "Needs you", its dots, the grouped rows and their values are
+SETTINGS-167 to 170, built with the shell. The one thing the ticket asks of the home that was
+missing is the number on the cog.
+
+- **SETTINGS-200** The shell's cog carries a number: how many items "Needs you" lists now
+  (SETTINGS-168), on every page of the app and not only in Settings, from what the PC says about
+  its plugins. With nothing waiting there is no number and no badge, not a 0.
+- **SETTINGS-201** The number is a word, never a colour alone: the cog is named "Settings, <n>
+  waiting on you" to a screen reader, the badge is amber (`--waiting`, SETTINGS-168) with dark
+  lettering, and the cog stays 44 px high and wide (SETTINGS-166). The number hangs off the gear's top
+  corner, outside the cog's box, so the gear shows whole and its middle is never covered.
+- **SETTINGS-202** The number and the list are one count: dismissing an item on the list lowers
+  the cog's number at once, on the same screen.
+- **SETTINGS-203** A dismissed item stays out of the number after a reload, and comes back only
+  for something new (another version, another set), as in SETTINGS-168.
+- **SETTINGS-204** The number is shown only where the page may change things (PAIRING-16: the PC,
+  or a paired device), as "waiting on you" is untrue on a page that may not act, such as a
+  visitor's phone that is not paired: there is no number, no badge and no "waiting" in the cog's
+  name, and the plugins are not read for it (they are read for the bar, NOTICE-10).
+- **SETTINGS-300** The home page is titled once, in the mock-up's words: one heading (an h1),
+  "GameSlate settings", and no second "Settings" under it. Breadcrumbs appear only on a page
+  opened from the list (Settings, then the page's title); the home has none.
+- **SETTINGS-301** The green dot in the header card ("Playing <game>") is a circle whatever the
+  game's name does: with a name long enough for two lines it keeps its width equal to its height.
+- **SETTINGS-302** "Needs you" follows the cog's number (SETTINGS-202, 204): where the page may
+  not change things (a visitor's phone that is not paired, or a page the PC has not answered
+  yet) the list shows no items, no amber dot on a row and no "Needs you" wording.
+
+## Settings → Plugins as pages (#546, part 7a)
+
+The Plugins page is a list; each plugin has its own page. The update screens wait for #547: what
+an update shows and does today is shown unchanged. Every function the old Plugins section held is
+still reachable (the table in the commit that built this).
+
+- **SETTINGS-310** Plugins lists the installed plugins, one row each: its name, its author ("Author
+  not given" where its manifest names none, never a blank), its version and its state as a mark and
+  a word. Tapping a row opens that plugin's page. The page says how many are installed.
+- **SETTINGS-311** Under "Not installed" Plugins lists the known plugins with no copy here, one row
+  each (name, version, the games it adds). Tapping one opens its page, where Install is the one
+  solid red button. Nothing is fetched until Install is pressed and the player has seen what it may
+  read (SETTINGS-90).
+- **SETTINGS-312** A plugin's state is one of these words after a mark, the first that holds: "Update
+  wants a new permission" (waiting on you, the only amber), "Update ready", "Needs an update", "Not
+  tested with this version", "Couldn't check for updates", "Built in", "Up to date". A plain zip,
+  which gets no update checks, says "No updates: added from a zip" and never "Up to date".
+- **SETTINGS-313** Each plugin page has its own address, `#settings/plugins/<id>`, and its
+  credits `#settings/plugins/<id>/credits`. The id is matched against the plugins the PC lists and
+  is never used to build a path or HTML: an id the PC doesn't list opens the Plugins list. Breadcrumbs
+  read Settings, Plugins, the plugin's name (then Credits). Back from a plugin returns to the same
+  place in the list.
+- **SETTINGS-314** An installed plugin's page says its version, where it was added from, who made
+  it, its games (one row each, a link to that game's permissions: SETTINGS-591), what
+  it may read (the plugin's "May read" lines) and a Credits row. The address it was added from
+  (which may carry a token) is shown only on a screen that may change plugins; any other screen
+  says "Added by link".
+- **SETTINGS-315** The Credits row opens that plugin's credits directly: its author, its credits
+  with their hosts, and its third-party notices.
+- **SETTINGS-316** The page keeps what the old card did that is the plugin's own, unchanged: the update
+  and its review ("Allow and update" with what it wants), the core's newer pin, "Update automatically",
+  and Hide for a built-in plugin ("Go back to <version>" went with the rollback: PLUGINS-09). The switches (read the live game, build
+  maps), the games' folders, builds and notes are no longer on it: a permission is changed on the
+  game's permissions page and a build on the game's page (SETTINGS-590 to 594). _(changed in #895)_
+- **SETTINGS-317** Remove plugin is the red-outline button, and opens a popup saying what goes (the
+  plugin and its switches) and what stays (your games and their maps already built) before it asks;
+  its button does the removing, with no second question. A plugin that can't be removed offers none.
+- **SETTINGS-318** Install of a known plugin asks first, on its page, in the core's words (what the
+  pinned release may read and the files it reads); Install is solid red and Cancel outlined; a
+  refusal is shown at the plugin.
+- **SETTINGS-319** The first thing on the Plugins list is still the first-time question of
+  SETTINGS-107 (SETTINGS-174 holds); under the lists come what the player
+  blocked, the answers with Forget, presets hidden, plugins not loaded and Add a
+  plugin from a link, each as before.
+- **SETTINGS-320** On the Plugins pages every button is words only and solid red, outlined or red
+  outlined as SETTINGS-163 says, no element has a `title`, and what is tapped is 44 px high at least.
+- **SETTINGS-321** The Plugins list and a plugin's page, drawn in the real built CSS at 390 and 820
+  px wide, are one column with breadcrumbs, no tooltip and 44 px targets
+  (`tools/ui-check-settings-plugins.mjs`; run on the PC or the Thinkpad).
+- **SETTINGS-322** The plugin of the game being played comes first in the installed list (the rest
+  by name) and its row carries a mark and the word "Playing" beside its state (SETTINGS-05 held
+  on the list); its page says "Playing" too.
+- **SETTINGS-323** Opening Plugins from Settings' list, while a game is played or not, shows the list
+  of plugins: the plugin of the game being played comes first and is marked (SETTINGS-322), and
+  nothing opens by itself, so a tap from the front page never lands on one plugin's page (#895; it
+  did, once, as the front page's row opened the playing game's plugin). An address that names a
+  plugin, or a pause's link (SETTINGS-115, 324), opens that page as before.
+- **SETTINGS-324** A pause's link (SETTINGS-115) opens that plugin's own page,
+  `#settings/plugins/<id>`, from anywhere: from the Settings list, from another Settings page,
+  from the Plugins list, from another plugin's page or its credits, with the plugin list still
+  loading, and again on a second tap after the player has gone elsewhere. The question
+  (SETTINGS-174) stays at the top of that page and is scrolled into view.
+- **SETTINGS-325** Plugins goes back to the list when the PC stops listing a plugin whose page is
+  open (removed here or elsewhere, or a built-in one hidden), in place of that page's address; a
+  Remove the PC refuses leaves the page where it is, with the PC's reason shown at the top.
+- **SETTINGS-326** A plugin that isn't installed says so on its page as a mark and the word "Not
+  installed", like an installed plugin's state (SETTINGS-312), never as the word alone.
+- **SETTINGS-327** The camera button beside Look up in "Add a plugin from a link" is the words
+  "Scan a QR code" with no icon and no `title` (SETTINGS-320). It appears nowhere else: that
+  field is its only caller, and it is on the Plugins list.
+- **SETTINGS-328** One change at a time on a plugin's page (the old card's rule): while an update,
+  the core's newer pin, Update automatically or Remove is being sent, those buttons and Remove
+  plugin are all off, so a double tap can't send two and a Remove can't overtake an update.
+- **SETTINGS-360** The address a plugin was added by link from can carry a private token, so the
+  PC sends it, and any text made from it (a failed update check's reason), only to the PC's own
+  browser and to paired devices. To any other device `GET /api/plugins` says the plugin was added
+  by link (`installed` is there, its `url` empty) and that its last check failed (a fixed
+  sentence, not the reason), and the page reads "Added by link" (SETTINGS-314). No other route or
+  live message that anyone may read carries an installed plugin's address or check error.
+
+## Needs you, the page (#546, part 7b)
+
+- **SETTINGS-341** "Needs you" is a page of Settings with its own address, `#settings/needs`, and
+  breadcrumbs "Settings" then "Needs you". It is not a row of the home list: the home list's
+  "Needs you" box ends in a link to it, "Everything that needs you".
+- **SETTINGS-342** The page lists only what the app knows waits on the player now, from what the PC
+  and the shell already say: a plugin update that wants a new permission, the plugin updates that
+  are ready, a first-time read question the PC asks and this screen may answer, GameSlate's own
+  update that is ready, needs a yes or didn't install (the tester's build), and a game whose last
+  map build failed. Nothing is made up: with no such data there is no row.
+- **SETTINGS-343** Never listed: a game blocked on purpose (its failed build included), an update
+  that cannot be installed yet or installs itself, GameSlate's own update still being fetched, and
+  Hint chat not being set up.
+- **SETTINGS-344** Each row says what waits (title and a line of why), its state as a mark and a
+  word ("●" and "Waiting on you", the dot amber), and has ONE solid red button, the next step,
+  worded for what it does ("Review", "Install", "Answer", "Try again"), which opens the page that
+  fixes it: for a failed build, the game's own page (SETTINGS-374), where its Build is. Its words are the button's only content, and no row has a tooltip.
+- **SETTINGS-345** Each row has a "Dismiss" button: outlined, words only, at least 44 px, beside
+  the next step and the same width. Dismissing removes the row from the page, the home list, the
+  dots and the count at once, on this device, after a reload too, and changes nothing else.
+- **SETTINGS-346** A dismissal names the thing, not the kind: it returns for another version, another
+  set of updates, another question the PC asks (each has its own id) and for another failed
+  build; the same thing stays dismissed.
+- **SETTINGS-347** One hook, `useNeedsYou(inputs)`, makes the list: the rows not dismissed and their
+  count. The home list and the page read it, a second reader (the cog's number) gets the same
+  answer, and a dismissal in one reader reaches the others on the same device at once.
+- **SETTINGS-348** With nothing waiting the page says "Nothing needs you." and draws no rows, no
+  number and no dot.
+- **SETTINGS-349** A home row that leads to a row of the list (Plugins, Updates) wears the amber dot
+  and the word "Needs you" while that row is not dismissed.
+- **SETTINGS-350** On a phone (390 px) and an iPad the page is one column, every tap is at least 44 px,
+  the breadcrumbs are there and nothing has a `title`: `tools/ui-check-settings-needs-you.mjs`.
+
+## Settings: every choice shown, one tapped (#833)
+
+**Decided (the maintainer, 2026-12-27):** "the spoiler level selection, when we have an enum/radio
+form, lets use multiple choices with a single selection style, not a dropdown, we have lots of
+space, lets use it". It changes the 2026-12-16 "dropdown" decision for Settings (SPOILERS-01). The
+rule: one choice out of a short, fixed list shows every choice at once, one marked, each with its
+line of explanation where it has one. No dropdown (`docs/game-skins.md`, UI checklist). The Map's
+floors and places stay tabs, a dropdown only where they don't fit (the maintainer, 2026-12-25).
+
+- **SETTINGS-354** Settings → Spoilers "How much to show" and Settings → Chat AI "Type of AI key"
+  are rows, one per choice, drawn by ONE shared component (`ChoiceRows`) that the first-open
+  spoiler question uses too. On a Settings page the rows wear Settings' own look, not the pop-up's.
+- **SETTINGS-355** A tap anywhere on a row picks it at once, with no Save. Rows are at least 44 px
+  high, in one column, and neither clip nor scroll sideways at 360 px.
+- **SETTINGS-356** The rows are real radio buttons: the group is named (a fieldset and its legend),
+  the arrow keys move the choice, a screen reader hears the name and its line, and the choice is
+  marked by more than colour (a tick and a heavier name beside the outline).
+- **SETTINGS-357** Changing the type of AI key does what the dropdown did (`switchKind`: the new
+  type's address and model, the device's limits kept, the old type's key never carried over).
+  An arrow key picks every row it passes, so each type's own typed key is kept while Settings is
+  open: moving across rows and back finds the key still there. It is held in memory only, and
+  only the chosen type's settings are ever saved or sent.
+- **SETTINGS-358** SPOILERS-01, SETTINGS-12, CHAT-05 and the UI checklist say rows, not a dropdown;
+  the tests that expected a `<select>` expect the rows (a decided change, not a weakened test).
+- **SETTINGS-359** No Settings panel draws a `<select>`: a test reads their source and fails on one.
+  The Map's pickers are outside it.
+
+## Games and a game's page (#546, part 7c)
+
+Games is a page of Settings, and each game has its own page. Plugins stay apart. The PC sends no
+console field for a game: a game's system is the name of the plugin that provides it, which a
+console plugin gives in full ("Nintendo 64"; the build skill's rule for a manifest's `name`). Deleting
+built maps waits for a daemon route (none exists), and a game's permissions row waits for the
+Permissions page (a separate job).
+
+- **SETTINGS-370** Games, titled "Supported games" ("otherwise it hints at it being the games you
+  have installed", the maintainer, 2026-12-28), is a page of Settings with its own address, `#settings/games`, and a row
+  on the home list (under "Your PC") that says how many games the PC lists. Its breadcrumbs read
+  Settings, Supported games.
+- **SETTINGS-371** A game's row, wherever it is listed, says the title, its system (the plugin's
+  name, left out when it is the title, SETTINGS-445) and, for the game being played, a mark and the
+  word "Playing". Tapping a row opens the game's page. _(changed 2026-12-28, the approved
+  mock-up: the list is no longer grouped under each plugin, SETTINGS-440)_
+- **SETTINGS-372** The game being played is first, apart, under "Playing now"; with none playing
+  there is no such group.
+- **SETTINGS-373** "Find a game" filters the list as the player types: a game stays when its title
+  or its plugin's name holds every word typed, ignoring case. With no match the page says "No game
+  matches." and draws no group. Typing never changes the address.
+- **SETTINGS-374** A game's page has its own address, `#settings/games/<id>`; the id is matched
+  against the games the PC lists and is never used to build a path or markup, so an id it doesn't
+  list opens the list. Breadcrumbs read Settings, Games, the game's title. Back from the game
+  returns to the same place in the list.
+- **SETTINGS-375** The game's page has a
+  "Provided by" row, "<plugin name>" with its version, that opens that plugin's page
+  (`#settings/plugins/<id>`).
+- **SETTINGS-376** The page's "Maps" block says how maps are being made now, as the headline, and
+  the one button that follows: "Maps are built as you play" with Build; "Building every map…" with
+  Stop while a build of this game runs; "Every map is built" with Rebuild; "Maps are paused (the
+  game's files are off)" with no button, while the game, or every folder it builds from, is
+  blocked. A game whose maps can't be told says so and offers Build. No folder to build from says
+  so and offers no button.
+- **SETTINGS-377** Build and Rebuild start the build the Plugins page starts (`/api/jobs/start`,
+  with the game's id and its first folder that isn't blocked); Stop cancels the running job
+  (`/api/jobs/cancel`). While the plugin's files aren't all accepted, Build reads "Review files"
+  and asks first, as FILES-09 says. A device that may not change things sees no button.
+  Under the headline come "Now" and, beside Build or Rebuild, what it does, in words.
+- **SETTINGS-378** Every button on the Games pages is words only and outlined (SETTINGS-489, the approved mock-up: Build and Rebuild were solid red until 2026-12-28); nothing carries a `title`;
+  a state is a mark and
+  a word; what is tapped is 44 px high at least.
+- **SETTINGS-379** A game page open while the PC stops listing its game goes back to the list,
+  in place of that page's address.
+
+### Systems, one title, one line of breadcrumbs (the approved mock-up, 2026-12-28)
+
+- **SETTINGS-440** Under "Find a game" and "Playing now", Games has a "Systems" group: one row per
+  system (the plugin's name), with the number of games it has and a chevron, in name order. There
+  is no heading per plugin.
+- **SETTINGS-441** A system's row opens its games, at its own address
+  `#settings/games/system/<plugin id>`: the page is titled by the system's name, lists that
+  system's games (rows as SETTINGS-371), and its breadcrumbs read Settings, Games, the system. An
+  id the PC doesn't list opens the list.
+- **SETTINGS-442** The search box reads "Name or console". With something typed, the games that
+  match are listed as rows with no Systems group.
+- **SETTINGS-443** A game's page is titled once, by the game's name, as the page's heading (not
+  "Games" with the name again below it); the one line under it is its system, and is left out
+  when it is the game's name.
+- **SETTINGS-444** The breadcrumbs stay on one line with a chevron between steps; a step too long
+  for the line is cut short with an ellipsis, never wrapped. It is the shared component, so every
+  page that has them.
+- **SETTINGS-445** A game and its plugin of the same name (ignoring case) are printed once, in a
+  game's rows and under its page's title.
+
+### Review of the Games pages (#865, 2026-12-28)
+
+Where the approved mock-up and an earlier line here differ, the mock-up wins (SETTINGS-376, 378,
+443 and 371 are changed below, not weakened).
+
+- **SETTINGS-485** The breadcrumbs of every page fit a phone's 360 and 390 px: a step whose label is
+  longer than ten letters (marked `long`), the middle ones as well as the last, is cut short with an
+  ellipsis; every other step ("Settings", "Plugins", "Credits", "Games") keeps its words, with no
+  floor and no padding, the last one too, on a phone or an iPad, in Chromium and WebKit.
+  `tools/ui-check-settings-shell.mjs` measures Settings → Plugins → a plugin with a long name →
+  Credits at 360 and 390 px (written on a machine with no browser, so its first run is the
+  Thinkpad's). Measured by the lead, 2026-12-28: a width floor in `ch` padded the short steps and
+  left the last one cut, and WebKit ran off the side.
+- **SETTINGS-486** Back from a game to Games returns to the same place: what was typed in "Find a
+  game", how far the page was scrolled, and the row that was opened, which takes the focus again.
+- **SETTINGS-487** The same for a system's games: Back from one of its games returns to that
+  system's list scrolled as it was, with the game's row focused; Back from the system to Games
+  returns to the list with the system's row focused.
+- **SETTINGS-488** "Now" says what is true under the headline: "Your PC builds them slowly while
+  you play, starting with where you are." (the PC starts one build of every map when the game is first
+  seen, the player's place first: MAP-80, MAP-86; #935) only under "Maps are built as you play"; "Every map is being
+  built." while building; "Every map is already built." when built;
+  where the PC starts no build by itself (the player said Not now, FIRSTRUN-12, or the last run of
+  this asset code was cancelled or failed, MAP-81) the headline is "Maps are not built" and "Now"
+  says "Your PC won’t build them by itself." with the Build button;
+  and under "Maps are paused" and "No game files were found" no "Now" line, nor a line for a button.
+- **SETTINGS-489** On a game's page the Maps button sits beside the headline, to its right, and is
+  outlined like the rest (the approved mock-up; this replaces "solid red" in SETTINGS-378).
+- **SETTINGS-490** A game's title and the one line under it sit together (no wide gap between the
+  heading and the line).
+- **SETTINGS-491** A system's own page doesn't repeat the system under each of its games.
+- **SETTINGS-492** A search lists the game being played once, under "Playing now", not again among
+  the matches (SETTINGS-372).
+- **SETTINGS-493** A game page open while the PC stops listing its game replaces its history entry:
+  Back does not return to it (SETTINGS-379).
+- **SETTINGS-494** The game being played shows "Playing" on its own page.
+- **SETTINGS-495** A screen reader doesn't read the chevron between breadcrumb steps as part of a
+  step's name.
+
+## A game started without GameSlate's launch option, under the service's sandbox (#850)
+
+On the installed Linux service the daemon runs in its own user namespace, where `/proc/<pid>/exe`,
+`cwd`, `maps` and `environ` are refused (`EACCES`) while `cmdline`, `comm` and `stat` stay readable
+(tried on the lead's laptop, 2026-12-28). Every program counted as "not a game", so the notice
+"Launch <game> through GameSlate" never showed. **Decided (the core session's pick, the lead's
+security review, 2026-12-28):** the sandbox in `deploy/gameslate.service` stays as it is; the
+command line only ever gives the notice and is never a way to read. Native ports are out: their
+names come from plugins, so a plugin could choose when a notice appears.
+
+- **SETTINGS-530** A process whose program or mappings the system refuses (`EACCES`, `EPERM`: its
+  `exe`, `maps` or anything else the match reads, even when the `exe` itself was readable) is its
+  own result, `path-refused`, never `{}` and never "not a game". `ENOENT` and `ESRCH` mean the
+  process is gone and stay "not a game"; any other system error is `unreadable`: skipped, said once
+  per code (the code only, no path), never "not a game" and never given to the unclaimed-console
+  check, never opened, and with no notice from its command line. The SETTINGS-104 never-read check needs the program's real
+  path, so a refused path is never treated as readable.
+- **SETTINGS-531** A `path-refused` process is never opened or attached to, whatever its command
+  line says: the launch wrapper's scan goes on to the next process before its unclaimed-console
+  check (which opens memory), direct attach only ever gives it a notice, and `attachTo` returns
+  before `openMemory`. The SETTINGS-104 refusal of GameSlate itself and of the listed programs is
+  unchanged.
+- **SETTINGS-532** For a `path-refused` process the notice is chosen from its command line, and
+  only so: the base name of `argv[0]` is a known emulator's program (a platform's
+  `emulatorPrograms`) **and** one of the absolute arguments is a disc or ROM a loaded plugin
+  supports; the base name splits on `/` and `\` (Wine gives `Z:\...\xenia_canary.exe`), proved for
+  every emulator name each platform lists. Never a later argument's name, never an unpacked `sh -c`, never a relative argument, a
+  working directory or an environment, and a Flatpak is matched by its inner emulator process, not
+  `bwrap`. So Steam's `reaper` above a correctly launched game, KDE's file manager `dolphin` and an
+  editor open on `retroarch.cfg` say nothing. The matcher is the one the process path uses
+  (`matchConsole`), with no process id.
+- **SETTINGS-533** The notice for such a game is today's sentence for its game: "Launch <title>
+  through GameSlate" with its platform's launcher hint, or the blocked game's "Not read" sentence
+  when the player blocked its plugin (SETTINGS-75). The title is the plugin's manifest text, as
+  before; the command line's text is never shown, and a refused program's `unsupportedDetail`
+  (it can hold a file name) is never passed on.
+- **SETTINGS-534** The first refusal of a run of the daemon is one ordinary line in its log: the
+  error code and that the daemon can't see what some programs run, with no path and no command
+  line; later ones add none. A ROM named on a command line is hashed to be told apart: its path,
+  size, times and sha1 are kept in `image-hashes.json` (0600, on the PC only), and a ROM that can't
+  be hashed is said once to the journal, by its base name with control characters taken out, and
+  is not read again for a minute (on the monotonic clock) unless the file changes (its size or
+  times) sooner, then it is tried again; the failure is kept in memory and never written to
+  `image-hashes.json`.
+- **SETTINGS-535** An N64 ROM named on a command line is read through a non-blocking open of a
+  regular file, so a FIFO named like a ROM is not a ROM and does not hang the daemon.
+- **SETTINGS-536** A process whose read fails with no system code is `unreadable` like any other
+  failure of its own: that one process is skipped and never opened, the walk or scan goes on with
+  the next, and nothing escapes `matchPluginForPid` to end the wrapper while a game runs. The
+  journal hears of it once per run of the daemon, by the error's name only (no message, path or
+  command line).
+- **SETTINGS-537** (#888) RPCS3 on Linux is an AppImage, and its process is named `rpcs3.AppImage`
+  (a download's name carries a version and platform: `rpcs3-v<version>_linux64.AppImage`). Both,
+  case ignored, are RPCS3 to every user of a platform's `emulatorPrograms`: the notice of
+  SETTINGS-532, the plugin-pin refusal (`isUnreadableProgram`) and the Windows program list
+  (`isEmulatorName`). The wider name only refuses more, never less.
+- **SETTINGS-538** (#888) A program is an emulator by its name's own rule, never by containing the
+  emulator's word: `rpcs3-something-else`, `myrpcs3.AppImage`, a `.zsync` or `.sha256` beside the
+  AppImage and the AppImage wrappers `AppRun` and `AppRun.wrapped` (any AppImage may use them)
+  name no platform.
+- **SETTINGS-539** (#888) The table of program names recorded from real emulators (the first
+  test of SETTINGS-532) holds the AppImage names recorded on the gaming PC, and a second table
+  holds the names that must match none; no name is in both.
+
+## Settings → Permissions: every game's state and switches (#546 part 4, the page)
+
+The web half of the Permissions section above, against `4-permissions.png`, on the routes the daemon
+already has (`GET /api/permissions`, `POST /api/permissions/read|live|folder|remove`; no new route).
+The page works out nothing: the status word and each switch come from the daemon's payload
+(SETTINGS-252). SETTINGS-390 to 409 are reserved for it. **Left for later, with the reason:** the
+mock-up's "Exact details" row, its program and file-type lines and its Downloads group need fields
+the payload doesn't carry (the plugin's plain names beside file names, a plugin-side change), and
+the Games page's link from "A game" to its permissions waits for that page to land.
+
+- **SETTINGS-390** Settings has a Permissions page at `#settings/permissions`, in the "Your PC" group of
+  the home list. It lists every game `GET /api/permissions` names,
+  one row each: the game's title, its plugin's name, and its status as a mark and a word.
+- **SETTINGS-391** The word is the payload's status (Allowed, Partly allowed, Blocked, Asks first) and
+  nothing else: the page repeats none of the status rules, so a payload whose switches disagree with
+  its status still shows the status it was sent, on the list and on the game's page alike.
+- **SETTINGS-392** A game has its own page at `#settings/permissions/<game id>`, with breadcrumbs
+  Settings, Permissions, the game's title (a step returns to the list). It shows "Let GameSlate read
+  this game", then under "While you play" "Follow the game live", then under "Files, to build maps"
+  one switch per folder the payload lists, each drawn as This screen's switches are (SETTINGS-462: a
+  mark that is there only when on, and `aria-checked` for the rest), never by colour alone.
+  An address naming no game the PC lists shows the list.
+- **SETTINGS-393** A folder switch that is shared names the other games on its row, in the game's
+  titles as text, before it is pressed (SETTINGS-291).
+- **SETTINGS-394** Pressing a switch posts the opposite to the matching route with the game's id (and
+  the folder for a folder) and shows what the PC answers, never what was asked: nothing changes
+  on the screen until the PC's list says so, and a refusal's reason is written on the page.
+- **SETTINGS-395** "Remove permissions" is a red-outlined button; it opens one popup that says what
+  goes (this game's answers, block, live switch and the files it agreed) and what stays (folder
+  blocks, the game's maps, notes, pins and progress) before it asks, and its confirm posts
+  `remove` for that game. Cancel posts nothing.
+- **SETTINGS-396** While the PC says a file can't be used (`problem`), the page says so in the PC's
+  words at the top, and no switch or Remove is usable (the games show the Blocked the PC sends).
+- **SETTINGS-397** A screen that is not paired (PAIRING-17) is not sent the list: `GET /api/permissions`
+  is paired-only, so the page does not ask for it, and says in place of the switches how to add
+  the device (the words of PAIRING-17's note: Settings → Share with another device → Add a
+  device). It shows no switch and no Remove.
+- **SETTINGS-398** The page reads the PC's list when it opens, every 5 seconds while it is open (so a
+  game another device blocked or allowed shows here without a press), after each change and when
+  another part of Settings has changed the PC's plugins, so a status shown here and elsewhere
+  agree. A read that began before a change is dropped, so an older list never lands over the PC's
+  answer to it; a refusal's reason stays until the next change, whatever a poll reads; while the
+  last read failed the switches shown are unusable (they may not be the PC's now), and before the
+  first answer the page says it is reading. On a Blocked game the live switch's line says nothing
+  is followed while it is blocked.
+- **SETTINGS-415** After Remove, a game with maps must agree to its plugin's files again before a map
+  is built (SETTINGS-276, 292). Each game in the paired `GET /api/permissions` carries `filesAgain`
+  (the PC's own mark, exact: true only while it holds that game's mark, false after its own files
+  answer, never another game's; `GET /api/plugins` gains nothing, SETTINGS-257). A paired screen's
+  game page shows, while it is true, the plugin's files with "Agree to these files", and the
+  answer is sent with the game's id (`POST /api/plugins/files` with `gameId`), which clears that
+  game's mark only. _(The Map's and the cog's own build buttons still refuse with the PC's
+  "Review the files…" words and do not ask; the question is here, on the game's page.)_
+- SETTINGS-399 On a phone (390 px) and an iPad the page is one column, every tap is at least 44 px,
+  and nothing has a `title`: the Thinkpad's pictures (`tools/ui-check-nav.mjs` lists the page).
+
+Fixes to the Permissions pages toward the approved `3-game.png` and `4-permissions.png` (SETTINGS-460
+to 479 are reserved for them). **Left out, with the reason:** the line under a game's title is the
+game's system in the mock-up, but neither `GET /api/permissions` nor the plugin list carries one, so
+no system is written (the daemon is not widened); the breadcrumb's chevron is the shared
+breadcrumb's styling, changed elsewhere.
+
+- **SETTINGS-460** A game's permissions page has one title, the game's own name: the page's own
+  "Permissions" heading is not drawn above it. The one line under it is the game's status as a mark
+  and a word (SETTINGS-391), and its plugin's name only when that differs from the game's name.
+- **SETTINGS-462** "Let GameSlate read this game", "Follow the game live" and each folder switch
+  are the same row as "Keep the screen awake" on This screen (`OptionToggle`), the words on the
+  left and the mark on the right, and are announced as switches (`role="switch"`, `aria-checked`).
+- **SETTINGS-463** The list of games puts every game that is not Allowed (Blocked, Asks first,
+  Partly allowed) first, then the Allowed ones, each group in the PC's order.
+- **SETTINGS-464** A game row says its plugin's name only when it differs from the game's name:
+  "Blasphemous" by "Blasphemous" is printed once.
+
+Follow-ups from the lead's re-review of the Permissions pages (SETTINGS-500 to 519 are reserved).
+
+- **SETTINGS-500** The shared on/off row (`OptionToggle`, and the Map's option rows) draws the
+  approved mock-up's switch, not a tick box: a 52 by 30 px pill with a white 22 px knob that sits
+  on the right when on, green when on (the one token `--switch-on`, the mock-up's green). Changed once,
+  so every page that uses the row has it. The row stays a button of 44 px at least, works from the
+  keyboard and keeps its focus ring, and a row announced as a switch keeps `aria-checked`.
+  (Under Plugins' pages the row still says "On" or "Off" in words, SETTINGS-163.)
+- **SETTINGS-501** Back from a game's page returns to the Permissions list where it was left:
+  scrolled as before, with the game that was opened focused. A game opened by its address, with no
+  list before it, takes no focus.
+- **SETTINGS-502** A row's words (a long folder path) break anywhere and shrink, so the switch is
+  never pushed off the screen.
+- **SETTINGS-503** The Permissions breadcrumbs are kept on one line, a step too long cut short with
+  an ellipsis, by the shared breadcrumbs (SETTINGS-444, there is no wrapper of Permissions' own),
+  and a test of the stylesheet fails when they may wrap again.
+- **SETTINGS-504** A row's label is at least as large as the help line under it.
+
+A game's page links to its permissions (#546, the mock-up's `3-game.png`; SETTINGS-480, 481).
+
+- **SETTINGS-480** A game's page in Games has, above "Provided by", a row "Permissions" that says the
+  game's state as Settings → Permissions does (a mark and one of its four words, SETTINGS-391) and
+  opens that game's permissions page (`#settings/permissions/<id>`).
+- **SETTINGS-481** The state is the PC's own permissions list, read (and kept current, SETTINGS-398)
+  while a game's page is open, for a paired screen only: a screen that is not paired asks the PC for
+  no list and the page has no such row, and neither has a game the PC's list does not name.
+- _SETTINGS-465 (not built: it would need the list read while the home list is open, one more
+  request on every visit) The home list's "Permissions" row says a value ("All allowed", "2 need
+  you"). Until then the row carries no value._
+- **SETTINGS-482** Every on/off option row in the app is the one switch: the Map's option rows
+  (Map view, POIs, areas, categories) are drawn by the shared `OptionToggle` (the green switch of
+  SETTINGS-500), not a copy of it, so a change to the switch reaches them all.
+
+- **SETTINGS-505** Every option row (`OptionToggle`: the Map's options, "Keep the screen awake", the
+  permission switches) is announced as a switch with its state: `role="switch"` and `aria-checked`,
+  where it read as a plain button with no state. Its name for a screen reader is the row's label.
+- **SETTINGS-506** The row's green switch stays a picture (`aria-hidden`), so the state is said once, by
+  the row.
+- **SETTINGS-507** The row stays a focusable button, so Space and Enter turn it and the focus stays
+  on it.
+- **SETTINGS-508** The Map's option rows, every one, are switches as above, with `aria-checked`
+  matching what the picture shows.
+
+## Settings: Storage, and the Danger zone (#546)
+
+Storage is a page under Help. The Danger zone is a group on Settings' list whose rows are not
+pages: each opens a popup (`SettingsPopup`, SETTINGS-160 to 162). The maintainer approved the
+mock-up on 2026-12-25; the ticket wins where the two differ.
+
+- **SETTINGS-410** Help lists **Storage**, after "How to read GameSlate" and before About. Its
+  address is `#settings/storage` and its breadcrumbs are Settings, then Storage. Its row has no
+  state word.
+- **SETTINGS-411** The page says "GameSlate uses `<size>` on your PC. Your own games aren't
+  counted." The size is the PC's total for GameSlate's own folders (its settings and notes, its
+  plugins and its built maps): never the player's game folders, saves or discs.
+- **SETTINGS-412** Below it, "Built maps by game" lists every game with built maps, largest
+  first, each with its size, the game by its title where an installed plugin lists it. A game
+  whose plugin isn't installed (so the PC has no title for it) shows "Its plugin isn't installed"
+  (or whose plugin is hidden) shows "Its plugin isn't installed or is hidden" in place of a
+  title, never its folder name; until the plugin list has arrived (or if it never does) the row
+  says "Title unavailable" and claims nothing about the plugin. A game with no maps built isn't listed. With none
+  built, the page says "No maps are built."
+- **SETTINGS-413** The PC's answer comes from `GET /api/storage`, for a paired device or the PC
+  and no one else (`who: 'paired'`): a visitor is refused. It holds sizes in bytes and each
+  game's id, and no path, no file name and no text a plugin wrote. A folder under the map builds
+  whose name isn't a plain game id is counted in the total and left out of the list. Read-only:
+  it changes nothing. A request from another site's page is refused (`fromOwnPage`). The folders
+  are walked asynchronously, once for both numbers, each hard-linked file counted once; a file
+  that vanishes mid-walk counts 0; requests share one walk and its answer for 10 seconds; a walk
+  that fails answers 500 in fixed words with no path. _(For the lead's security review: a new route, read-only.)_
+- **SETTINGS-414** The page reads the PC's answer once, through its schema, and says when it
+  couldn't ("The PC's storage couldn't be read."), never a size it made up.
+
+## Settings: the Danger zone's rows and their popups (#546)
+
+The Danger zone is the last group on Settings' list. Its rows are buttons that open a popup, never
+links to a page (so no `#settings/…` address and no breadcrumbs). Uninstall is one of them and is
+no longer a page. _(Restart GameSlate is in the ticket's table but is **not built**: SETTINGS-421.)_
+
+- **SETTINGS-430** `SettingsPopup` has two more shapes. A **notice** (`kind: 'notice'`) says one
+  short thing, with no Goes and Stays and no confirm button, and one button, **Close**, which has
+  the focus first; every other rule of SETTINGS-160 to 162 holds. A popup may also carry **extra
+  content** between what it says and its buttons (a tickbox, a line of explanation); Tab stays
+  inside the popup over it, as for any control (SETTINGS-161).
+- **SETTINGS-420** The last group on Settings' list is **Danger zone**, marked red. Its rows are
+  buttons (`aria-haspopup="dialog"`), not links: tapping one opens a popup and changes neither the
+  address nor the page. Uninstall is not a page of Settings: there is no `#settings/uninstall` (an
+  old address reads as the list), and About doesn't carry it.
+- **SETTINGS-421** **Restart GameSlate is not built.** GameSlate on Linux has no way to start
+  itself again (exit 75 is the Windows launcher's convention, not a daemon feature), so the
+  Danger zone shows no Restart row and no Restart button. It is built when a restart exists on
+  every OS GameSlate runs on.
+- **SETTINGS-422** **Factory reset** is a row only where this device may reset (the main device or
+  the PC: PAIRING-60); anywhere else the page says "Factory reset is
+  only on the main device and on the PC itself." in its place (the maintainer, 2026-12-28: "Factory
+  reset option from settings has gone?", on an icon added again, which is a new device). Its popup says what goes ("Every device
+  is removed, the main one too. The next device to open GameSlate becomes the main device.", as
+  PAIRING-18 and 62 say) and what stays ("Your maps, notes, plugins and permissions. Your games and
+  saves are never touched."), then asks with **Factory reset** (a red outline) and **Cancel**,
+  which has the focus. The popup is the only confirmation: its button resets; Cancel and Escape
+  do nothing. The button on the main device's page (PAIRING-18) stays.
+- **SETTINGS-423** **Uninstall GameSlate**, on the PC's own browser with the installer's
+  GameSlate: its popup asks "Uninstall GameSlate from this computer?", says what goes (the
+  folder, the tray icon, the Start menu entry and the desktop icon, its entry in Windows' Apps
+  list, the certificates when it has them) and what stays, and carries **Keep my GameSlate
+  data**, ticked by default, saying what the choice means. It shows **no size** (Storage,
+  SETTINGS-410 to 414, says how much space there is). Its buttons are **Uninstall** and
+  **Cancel**; Uninstall sends the one POST of UNINSTALL-04 and 05 with the choice and covers the
+  page as UNINSTALL-08 says. The popup is the only confirmation.
+- **SETTINGS-424** Anywhere else the row opens a **notice** with nothing to tap but Close: another
+  device, or the PC's own browser on its network name, is told to do it on the PC itself
+  (Settings → Danger zone → Uninstall GameSlate); an unpacked folder is told how to remove it; a
+  computer where uninstalling isn't built (Linux: LINUXINSTALL-22) is told so, and on a PC that says it is not Windows is shown the commands (SETTINGS-770); a page loaded after
+  an uninstall was started says so; an answer that couldn't be read says so.
+- **SETTINGS-770** On the PC's own browser, on a PC that says its system is not Windows
+  (`pcOs` `other`, `/api/network`: unknown or Windows shows none), the notice of SETTINGS-424 for
+  a GameSlate the page can't uninstall also shows the four commands that undo the one-line Linux
+  install, in a block with a Copy button: `systemctl --user disable --now gameslate.service`,
+  `rm -f ~/.config/systemd/user/gameslate.service ~/.local/bin/gameslate`,
+  `systemctl --user daemon-reload` and `rm -rf ~/.local/share/gameslate`, and says what stays: the
+  notes, pins and settings in `~/.config/gameslate` and the cache in `~/.cache/gameslate`, and that
+  the last command also removes the added plugins, the map builds and the downloads, which sit in
+  `~/.local/share/gameslate`. The page runs nothing, writes the clipboard only on the tap and
+  sends nothing. A Windows PC's popups are unchanged. (the lead's order, #988, 2026-12-29) Proved
+  by: a web test that the commands and Copy are there for `other` and the clipboard gets them on
+  the tap, and are not for Windows or an unanswered PC.
+- **SETTINGS-771** The commands are the ones that undo the install: `docs/install-linux-manual.md`
+  step 7 holds the same four lines, and each path in them is one `deploy/linux/install-release.sh`
+  makes (its service name, unit folder, command folder and data folder). Proved by:
+  `tests/linux-uninstall-commands.test.ts`.
+- **SETTINGS-425** A start the PC refused or lost reopens the Uninstall popup with the reason in
+  it (UNINSTALL-05) and the choice kept, so the player can try again or cancel; nothing is left
+  covering the page.
+- **SETTINGS-431** The Uninstall popup's **Goes** and **Stays** follow the data choice. With
+  **Keep my GameSlate data** ticked, Goes names none of the data and Stays says it is kept, with
+  the line that another copy of GameSlate on this account uses it. Unticked, Goes adds "your notes
+  and pins, map builds, settings and logs (in `<folders>`)" and that same warning, and Stays says
+  what does stay: the player's games and saves, a data folder an environment setting keeps
+  elsewhere (by its path), and the firewall rule Windows made, never "nothing". Goes also says,
+  either way, that once GameSlate has stopped this browser's settings and AI key are cleared.
+- **SETTINGS-432** A Factory reset the PC refused or couldn't do leaves its popup open with the
+  reason in it ("The PC didn't reset: …"), so the player never believes the devices are out when
+  they are not; they may try again or Cancel, and the reason is gone when the popup is opened
+  again. A reset that worked closes the popup.
+- **SETTINGS-433** Settings asks the PC for nothing about the size of the map builds: the
+  uninstall answer (`GET /api/uninstall`) has no size and the daemon walks no folder to make it
+  (Storage, SETTINGS-410 to 414, is where sizes are read).
+
+Settings' busy row goes to the game (#842, #865).
+
+- **SETTINGS-550** The busy row at the top of Settings ("Building maps for <game>") opens the page
+  of the game being built, in Games (`#settings/games/<id>`), where its maps, Build and Stop are.
+  The job names a game, not a plugin; the plugin's page is one tap further, by "Provided by".
+- **SETTINGS-551** The row is a real link: its address is that game's, so it opens in a new tab too.
+- **SETTINGS-552** A job for a game no loaded plugin lists has no page to open: the row opens the
+  Games list.
+
+"Keep the screen awake" on the front page (the approved mock-up `1-settings.png`; #546).
+
+- **SETTINGS-553** Settings' front page shows "Keep the screen awake" itself, as the shared green
+  switch row (`OptionToggle`, SETTINGS-500, 505) with its icon, as the last row under This device,
+  after Chat AI. There is no "This screen" row: that page held only this switch, so it is gone.
+- **SETTINGS-554** The address of the old page, `#settings/screen`, opens the front page and the
+  address says so.
+- **SETTINGS-555** The row is announced as a switch with its state (SETTINGS-505), and turns the
+  screen-awake choice (SETTINGS-361).
+- **SETTINGS-556** Where the browser lets no lock be held (no wake lock, or plain http) and the
+  choice is on, the row says so in the words of SETTINGS-363, on the front page; held, or off, it says
+  nothing.
+
+- **SETTINGS-557** The row's icon is the approved mock-up's sun (a disc with eight rays), not a
+  monitor.
+- **SETTINGS-558** Where no lock can be held, the refusal (SETTINGS-363) is under the label, in the
+  row's own box, with the row's inset: 16 px from each side and 8 px above the bottom. The switch's
+  own name stays its label alone.
+- **SETTINGS-559** An address that names no page (`#settings/screen`, typed while Settings is open)
+  shows the front page and is corrected in the address bar too, as at the start (SETTINGS-158).
+
+### Part A of #895: the look of the pages at 390 px
+
+- **SETTINGS-580** On the Plugins page, the Reading now and Never read cards pad their words as the
+  other cards do: 12 px from the top and bottom and 14 px from each side, in the strong border and
+  the 16 px corner, so no word sits on a card's edge.
+- **SETTINGS-581** On Settings' dark cards, a link (Google Gemini, OpenRouter, Ollama / LM Studio,
+  How to choose, How to set this up) is the white link colour, not the 5c5c5c line colour a page
+  theme's trim is in Settings: at least 4.5:1 on the card. The key box, the model box, the address
+  box and Test are 44 px high.
+- **SETTINGS-582** When two steps of a breadcrumb line are long and one must give way, the earlier one
+  keeps its words and the last one is cut: on a game's page under Permissions at 390 px the line
+  reads "Settings > Permissions > " and the game's title with an ellipsis, never "Per...".
+- **SETTINGS-583** On the Permissions list and a game's page, "Asks first" is in the page's ordinary
+  colour: it is what most games say, and amber means only "waiting on you". It is amber only for a
+  game with a question waiting for the player (the one Remove leaves, to agree to its plugin's files
+  again, SETTINGS-415); the mark and the word are the same either way. Plainly: amber here means
+  "the next build will ask" (`filesAgain`, set by Remove), the only field the PC sends for it; it does
+  not mean a request is open on screen.
+- **SETTINGS-584** A plugin's page, its Credits and a plugin not yet installed are titled once, by the
+  plugin's name (the page's one heading); "Plugins" is in the breadcrumb, not a second title above it.
+  The list of plugins is still titled "Plugins".
+- **SETTINGS-585** In every Settings popup (Factory reset, Uninstall, Remove and the rest) the two
+  buttons sit side by side at the bottom right, Cancel on the left and the action on the right, the
+  same height. They stack, Cancel above the action and both on the right, only when the two don't
+  fit on one line: a long label, a very narrow screen or large text. The buttons on a page keep their
+  rule (SETTINGS-163): the same width, stacked, on the right.
+- **SETTINGS-586** `tools/ui-check-settings-popup.mjs` measures it, in the real built CSS, with real
+  positions at 360 and 390 px: side by side with the action to the right of Cancel on one row, the
+  same height, the right edge on the popup's, and stacked with a label too long for one row. It
+  needs a browser: written on a machine with none, its first run is the Thinkpad's.
+- **SETTINGS-587** A Factory reset under way keeps its popup's action disabled, saying "Resetting…",
+  until the PC answers, so two presses never send two resets. A reset whose answer is lost (the
+  connection dropped, "Failed to fetch") doesn't say "The PC didn't reset": it says the PC didn't
+  answer and may have reset, and to reload this page to see, as Uninstall's lost answer isn't taken
+  for a refusal.
+- **SETTINGS-588** The page reads the PC's answer about uninstalling (`GET /api/uninstall`) leniently:
+  a key it doesn't know is ignored, so a page opened before GameSlate was updated still shows
+  Uninstall; and when the answer can't be read at all, the page says so and suggests reloading it.
+  The choice the page sends (`POST /api/uninstall`) is still read strictly by the PC.
+
+## A busy PC: one question at a time, folders looked at once (#919)
+
+On a Windows PC a map build, a PC page and a phone page asked the PC for its plugins so often that
+each answer waited for the last, and a Block took 23 seconds with nothing saying it was being saved.
+
+- **SETTINGS-640** A page has at most one request for the PC's plugins (`GET /api/plugins`) going.
+  The next is asked after the last was answered or failed, one polling period later (a second while a
+  build runs, five otherwise), so a slow PC is never given more than one at a time by a page; a
+  change the page made, or another part of Settings announcing one, asks again once the answer in
+  flight has come, not beside it. _(#919)_
+- **SETTINGS-641** That holds with the page's own clock: nothing in the page passes it a
+  timer, and a slow answer that outlasts several polling periods still counts one request. _(#919)_
+- **SETTINGS-642** The PC does not look at the disk again for every request of the list. A game's
+  folder checks (which folders are offered or refused, the folder found for a running game, the
+  folders a build could read) are kept for 2 seconds: 50 requests in that time look at the folders
+  once, not 50 times. What the list says of a build's progress (`job`) is never read from them. The
+  Permissions page's list and every decision whether a game may be read or built are not kept: they
+  look each time. The list may be up to 2 seconds behind the disk (SETTINGS-679); a build's start
+  always looks again. _(#919)_
+- **SETTINGS-643** What is kept never outlives a change to it. A folder the player agreed to or
+  forgot, a game's remembered folders, and plugins installed, updated, rolled back or removed show
+  in the very next request, with nothing to wait for. _(#919)_
+- **SETTINGS-644** Blocks are never part of what is kept. A game or folder blocked or allowed shows
+  in the very next list, and a blocked folder is never the one a build would use, whatever was kept
+  before; the list makes that answer with no look at the disk of its own. _(#919, PRINCIPLES "We
+  ask first")_
+- **SETTINGS-645** A control that is saving an answer (Block reading, Allow, a switch on a game's
+  permissions) says "Saving…" and cannot be pressed again until the PC has answered; when it
+  fails, the PC's reason is shown as before and the control is pressable again. _(#919)_
+- **SETTINGS-646** An answer that was pressed is sent whatever the page does next: the request is
+  made when the control is pressed, not when the page next draws, and it is allowed to finish after the page is left
+  (leaving Settings, closing the tab or switching to another app on a phone). _(#919)_
+- **SETTINGS-647** A page has one poller for everything it reads from the PC (the plugins, the
+  permissions), not one for each part of Settings that wants them: every reader subscribes to it. It
+  asks each thing once, then again one period after that thing's last answer, the shortest period
+  any reader of that thing wants (the plugins a second while a build runs and five otherwise, the
+  permissions five), so a slow or costly read is never asked at a faster reader's pace, and a read
+  is never asked while its last ask is still going. A reader that appears later is handed the
+  answer already held, and a read made after a change is that answer too. Four readers mounted at
+  different moments with answers taking 200 ms cost the PC what one reader costs it. _(#919)_
+- **SETTINGS-648** A read of the PC that never answers does not stop the page asking or hold a
+  control: the plugins' and the permissions' reads give up after 30 seconds and the next poll asks
+  again. A change the player pressed is settled when the PC answers that change ("Saving…" ends, a
+  refusal's reason is shown), not when the list has been read again behind it. _(#919)_
+- **SETTINGS-649** Every control whose answer is being saved says "Saving…" and cannot be pressed
+  again until the PC has answered (SETTINGS-645): a game's Block reading / Allow reading, a folder's
+  Block / Allow, Remove permissions, Read the live game, and Build maps from your game files; not
+  only some of them. _(#919)_
+- **SETTINGS-701** One answer of the Permissions page's list, or one question whether a game is
+  blocked, finds the PC's own folders once, however many games and folders it covers; the next answer
+  finds them again (SETTINGS-642), so nothing a decision reads is older than the decision. _(2026-12-28:
+  with 45 games it found them 46 times, about 11,000 looks at the disk; a game's page in Settings asks
+  every 5 seconds, and on a Windows PC building maps each held every page for about half a second)_
+- **SETTINGS-655** The PC stamps a game's folder checks (SETTINGS-642) when the look is done, not
+  when it began, so a look that takes longer than the 2 seconds is still reused by the requests that
+  follow it; and one request looks at a game at most once however many times its list asks. _(#919)_
+
+### One place changes a permission: a plugin's page is links (#895 item 7)
+
+The approved design (#546): a permission is changed on one page, the game's page under Permissions
+(SETTINGS-392). A plugin's page says what the plugin is and links to each game's permissions; it
+changes none. What a plugin page used to hold moves, nothing is dropped: the switches and the folder
+blocks are on the game's permissions page, the build is on the game's page under Games
+(SETTINGS-376), and the information moves to "Exact details" below.
+
+- **SETTINGS-590** An installed plugin's page holds no switch and no button that changes a permission
+  or starts or stops a build: not "Read the live game", not "Build maps from your game files", not
+  Block reading or Allow reading, not a folder's Block, Allow or Build, not Review files, not a
+  build's Cancel. What it holds is its name and state, what a build of its games is doing (words and
+  a bar, no button), its version, where it was added from, who made it, its games, what it may read,
+  its Credits row, the update controls and Remove or Hide (SETTINGS-316, 317, 328). The update
+  controls and "Allow and update" stay as the update screens (#547) have them. The first-time read
+  question (SETTINGS-107, FIRSTRUN) is not the page's: it still shows above a plugin's page, with its
+  Allow and Not now.
+- **SETTINGS-591** Under "Game" or "N games" the plugin's page has one row for each game of the
+  plugin: the game's title, with a link to that game's permissions, `#settings/permissions/<game id>`
+  (a game the PC doesn't list there opens the Permissions list, SETTINGS-392). The row is a link, not
+  a button, 44 px high at least, and says no state of its own.
+- **SETTINGS-592** A game's permissions page ends with "Exact details", a section a screen that may
+  change things sees (the page isn't shown to any other, SETTINGS-397). It holds what the plugin's page
+  and the Plugins list held and no more: what GameSlate is reading now (SETTINGS-71), the exact files
+  the plugin reads and the folders this game's maps are built from, each blocked folder said to be
+  blocked, why a folder found on the PC isn't offered (SETTINGS-43), and Never read (SETTINGS-106).
+  It has no switch and no button: the switches above it change what it describes. The paths it names
+  are the ones `GET /api/plugins` already sends this screen; no new request is made.
+- **SETTINGS-593** The Plugins list no longer carries "Reading now" and "Never read": they are under
+  Exact details (SETTINGS-592). The rest of its lower half is as SETTINGS-319 says.
+- **SETTINGS-594** The offer of the folder the PC found a game running from (GAMEDIR-07, GAMEDIR-08:
+  the folder, the files read, "Use this folder" and "Not this one") is asked on that game's
+  permissions page, under "Folder found", for a screen that may change things, and no longer on the
+  plugin's page: it is a permission, so it is changed in the one place that changes them. It sends the
+  same answer to the same route; a refusal is said under it; a screen that may not change things is
+  asked nothing.
+- **SETTINGS-595** A game the player said "Not now" to when GameSlate asked to build its maps
+  (FIRSTRUN-12) says so on its permissions page, with "Ask again" (for a screen that may change
+  things), and no longer on the plugin's page. It sends the same answer to the same route.
+- **SETTINGS-596** A game's page in Games, with no folder offered to build its maps from, says why in
+  its Maps block, in the core's words, from what `GET /api/plugins` already sends (`lookedFor`,
+  `foldersError`, `found`): the files it looked for and where (FILES-32); nothing of that while the PC
+  can't tell where it may look (FILES-19); where a folder was found for it, that one waits for the
+  player's answer, with a link to the game's permissions page (SETTINGS-594), and "No game files were
+  found" is not said then (GAMEDIR-07); and after the yes, a link back to the game's page, where its
+  build is. A game that builds no maps says "GameSlate builds no maps for this game". The Map's own
+  words for files not found point to this page, not the plugin's.
+- **SETTINGS-597** The game's Maps block carries what the plugin's row in the cog said (SETTINGS-45,
+  SETTINGS-141, MAP-119): that other asset code built the maps, that the last build failed and why, and
+  what a finished build left (its summary, its reason, its notes), each once, from what `GET /api/plugins`
+  already sends. A record that can't be read is a problem, in the attention colour, never up to date.
+- **SETTINGS-598** On a game's permissions page, the switch of a folder the player agreed to
+  (named by an `@` code, GAMEDIR-07) is labelled with that folder as the PC shows it (`~/…`, else its
+  last part), never the code; a folder with no shown name is labelled as the listing names it.
+  Pressing it posts the folder's own name, as before. The switch is the only place to block it, so
+  two agreed folders must be told apart by their labels.
+- **SETTINGS-599** "Build no maps" is no longer a switch of its own, so it is kept by the folder
+  switches: switching off the last folder that is still on for a plugin's games (every folder their
+  games' maps are built from is then off) sets that plugin's hold (SETTINGS-286), so a folder that
+  turns up later starts off; switching any folder on ends the hold, as SETTINGS-286 says, and the
+  others stay off. While one folder is still on, no hold is set. The hold is the plugin's, as it was
+  for its old switch, so the game's last folder counts only when no other game of the plugin has a
+  folder on. _(changed by SETTINGS-670: the hold is the game's, not the plugin's)_
+- **SETTINGS-670** "Build no maps" is kept for each game, not for the plugin (#921): switching off the
+  last folder a game's maps are built from sets that game's hold, whatever the plugin's other games
+  still have on; a folder offered to that game later starts off, and is never built from, while another
+  game of the plugin builds on as before. Only switching on one of that game's own folders ends the
+  hold, and the game's other folders stay off. With a plugin of two games, switching off the first
+  game's only folder leaves the second game's folders and builds as they were.
+- **SETTINGS-671** "Use this folder" (GAMEDIR-08) is the choice of that folder: with a hold on the
+  game's maps (SETTINGS-670, or the plugin's old maps switch, SETTINGS-286), the yes ends it, the
+  agreed folder is on, and the game's other folders stay off. Without a hold nothing else changes.
+- **SETTINGS-672** The game's page and the Permissions page agree: a game whose maps are held (its
+  own hold or its plugin's) shows every folder blocked on the game's page too, so it says its maps
+  are switched off and offers no Build, as the Permissions page shows the folders off.
+- **SETTINGS-673** A game's hold is also kept for an older GameSlate (SETTINGS-295): it has no hold
+  per game, so its plugin's maps switch is put off beside it (wider than the hold, and only ever
+  a reduction). Nothing turns it on again there.
+- **SETTINGS-674** A game's Permissions page says why its folders can't be listed when the PC
+  could not look for them (`foldersError`), instead of showing none and saying nothing.
+
+
+- **SETTINGS-660** Settings → Spoilers with no game playing shows the same three choices as with one, the level a game
+  starts at on this device marked, instead of one sentence and no choices (#928, the maintainer on an iPad, 2026-12-28:
+  "settings->spoilers doesnt render anything in the form for radio buttons").
+- **SETTINGS-661** With no game playing the page says what the choice applies to: "Where a game starts, until you
+  choose for it." Pressing a choice saves it as the level a game starts at on this device (the default of SPOILERS-02),
+  the same value the front page's Spoilers row shows.
+- **SETTINGS-662** A game that already has its own level keeps it when the starting level is changed with no game
+  playing, and so do its reveals; only games not yet chosen for start at the new one.
+- **SETTINGS-700** The page an unpaired device is shown (PAIRING-72), with a main device existing, says in its steps
+  that a Home Screen icon deleted and added again is a new device that must be paired again with a code from the PC,
+  and that when the lost one was the main device, **Make main** beside the new device on the PC (PAIRING-79) moves it.
+  The line is "A Home Screen icon deleted and added again is a new device: pair it again with a code from the PC. If the
+  lost one was your main device, choose Make main beside the new one on the PC." The page never names Factory reset
+  there: the PC's own page adds a device with no main device in hand (PAIRING-10), and Make main replaces the lost
+  one (#928, the maintainer on an iPad, 2026-12-28; the lead's review of #970). Items 2 and 3 of #928 hold already: an
+  unpaired device is shown no Settings (PAIRING-72), and the Spoilers page is SETTINGS-660 to 662.
+- **SETTINGS-620** The offer of a folder the PC found for a game ("Use this folder", GAMEDIR-07) lists
+  only the files that game's maps are built from, under the found folder: no other game's folders,
+  and none of the plugin's other folders (the maintainer, 2026-12-27, #741). It is one line: the PC
+  says it from all the game's patterns under the found folder, each once, and the page shows it as
+  sent, never joining lines of its own.
+- **SETTINGS-621** The Build line of the first-time read question names the build by its version
+  when the plugin gives one ("9.3.3"), and by its name only when it gives none, so a Windows program
+  isn't named by its file ("soh.exe"). The daemon sends the version beside the name.
+- **SETTINGS-622** A Windows program found running (a build whose file is a `.exe`) carries no
+  "This program was already running; GameSlate didn't start it." warning, which is always so there;
+  the Started line still says "found running". Any other build found running keeps the warning.
+  The run decides (a Windows program the daemon found and checked, WINGAME-10), not the build's name.
+- **SETTINGS-623** "This file is outside your game folders." is plain text, not drawn as a warning:
+  most programs are, and it asks nothing of the player. The hidden-folder and unseen-path
+  sentences stay warnings.
+- **SETTINGS-624** Where the daemon can't resolve the program's folder (the folder check itself
+  throws), the question says so as a warning, in the attention colour: "GameSlate couldn't check
+  whether this file is in your game folders." It is never the plain "outside your game folders"
+  sentence of SETTINGS-623, since nothing was found to be outside, and the hidden-folder test
+  can't run (SETTINGS-104, SETTINGS-368: what can't be decided is never taken to be fine).
+
+- **SETTINGS-663** The list an update's question gives ("now wants to read:") names each build as
+  the first-time question does (SETTINGS-621): by its version when the plugin gives one, by its
+  name only when it gives none, so a Windows program isn't listed as "build soh.exe" (#920). The
+  daemon sends each listed build's version beside its name.
+- **SETTINGS-664** "Reading now" names the matched build by its version when the plugin gives one,
+  and by its name only when it gives none; the program's own file name is already in the line
+  (#920).
+- **SETTINGS-682** Back to the Games list through a game's Permissions page keeps what Back
+  from the game alone keeps (SETTINGS-486): what was typed in "Find a game", how far the page was
+  scrolled and the row that was opened, which takes the focus again. Opening Permissions unmounts
+  the Games page, so the place is held by Settings, which stays; it is let go once the player is
+  on a page that is neither Games nor Permissions, and when the Games list is reached straight
+  from a Permissions page (its crumb or a link) rather than by Back through the game's own page:
+  that is a new visit, with an empty search (#889). The Games page also re-renders on the
+  Permissions address before Settings swaps it out; that render is no return to the list, so it
+  neither applies nor spends the kept place.
+
+- **SETTINGS-679** What the PC kept of a game's folders is never older than 2 seconds in any part:
+  a check made from the PC's folders late in their life expires when those folders do, not 2
+  seconds after its own look, so the list may be up to 2 seconds behind the disk and never
+  nearly 4. A build's start always looks again (#927).
+- **SETTINGS-680** A refusal the PC gave to a switch (Block reading, Allow, a game's Remove) is
+  kept for the page, not for the screen showing it: leaving Permissions before the answer comes
+  and returning shows the reason, and only a success of that same control clears it, never another
+  control's (#927).
+- **SETTINGS-681** Opening Permissions again after a change never shows the list from before it:
+  a read that began before the last change is not the answer given to a page that opens, even
+  when the page that made the change was left while that read was going (#927).
+
+- **SETTINGS-676** A game whose maps are built and whose last build ended with failures (this
+  game's job failed, or finished with parts failed, or the build record says the last run failed)
+  does not say "Every map is built" on its page: the Maps headline says "The last build ended with
+  failures" and the button stays Rebuild (#942). A cancelled build is not a failure.
+- **SETTINGS-677** A build's failed parts are told by reason, each reason once: one line per
+  distinct reason with how many parts it stopped ("… (stopped 177 parts)"); a reason that stopped
+  one part keeps that part's name. The reason in "The last build failed: …" is not listed again
+  below it (#942). A reason with nothing in it is told as "could not be built", never an empty
+  bracket, and a build error with nothing in it gives way to the failed parts, then the count.
+  Parts the PC did not list are one separate phrase ("and 157 more parts it did not list"), tied
+  to no reason, and only the parts the PC listed are counted under a reason (#942).
+- **SETTINGS-678** "The last build failed: …" ends in exactly one full stop, whatever stops its
+  reason already ends with: a reason that ends in `?`, `!` or `…` is left as it is and gets no
+  stop, any other gets one (#942).
+
+## Settings → Share with another device: the paired devices' list (#983 items 4 to 6)
+
+The list on the PC's own page and the main device's. Item 5's other half (an iPad that calls
+itself a Mac reading "iPad") needs the device to tell the PC it has a touch screen, a change to
+what the pairing request carries; it is not built here and waits for a decision.
+
+- **SETTINGS-740** Each paired device is a settings row, like the Plugins and Games rows: its name,
+  with "Main device" as a pill beside it when it is the main device, and when it was last seen on
+  a line below the name, never run on after it. Remove and Make main are Settings buttons on the
+  row, 44 px or more to touch, and the row wraps them under the text where they don't fit
+  (#983 item 4).
+- **SETTINGS-743** On a narrow screen a device row never squeezes its text: the name and the last
+  seen line keep a width of their own (200 px) and the buttons wrap under them as soon as both
+  don't fit the row, at any width, not at one screen size: a 390 px phone showed "Mac · Safari 2"
+  over two lines and the last seen line over four (#983 item 4, a real-browser finding). Proved
+  by: a web test that reads the stylesheet's rules for the row: the row wraps, the text's basis is
+  200 px with a minimum width, and the buttons wrap; the layout itself is checked in a browser.
+- **SETTINGS-741** Two devices the PC has given the same name are told apart by number, in the
+  order of the devices' ids, which doesn't change, while the list stays drawn by last seen: a
+  device keeps its number when the list reorders, and a question or the offer after Make main that
+  is open names its device by id from the list as it is now, so it never gives the words of another
+  device ("Mac · Safari", "Mac · Safari 2"). A name nobody else has is left as it is. The
+  number is in the list, the Remove and Make main questions, and the line naming the main device
+  (#983 item 5). Proved by: a test that swaps the list's order while each popup is open and finds
+  the name still that of the same id.
+- **SETTINGS-742** Remove asks first, in the app's own popup, naming the device ("Remove iPad ·
+  Safari?"), with Cancel on the left and Remove on the right. Nothing is removed until Remove is
+  pressed: Cancel, Escape and a tap outside remove nothing (#983 item 6). The main device has no
+  Remove, as before (PAIRING-60).
+
+### Report a problem is its own page, and About is short (#895 items 9 and 10)
+
+- **SETTINGS-820** Help lists **Report a problem** after Storage and before About, as a row like
+  the others (no state word, 44 px tall). Its address is `#settings/report` and its breadcrumbs
+  are Settings, then Report a problem.
+- **SETTINGS-821** The page holds what About held for reporting, unchanged: the "Report a
+  problem" button and its sheet (REPORTS-01 to 05) and the list of recorded problems
+  (REPORTS-06, 26). The words, the fields and where a report goes are not altered by the move.
+  The PC's problem list is asked for when the page opens, and a plugin's own words only on the
+  PC's own page (REPORTS-26).
+- **SETTINGS-822** A stopped line's Details (REPORTS-25) opens Report a problem, not About, again
+  on a second tap, and the row it names is marked there as before.
+- **SETTINGS-823** About holds neither the Report a problem button nor the list of problems, and
+  asks the PC for neither.
+- **SETTINGS-824** About keeps GameSlate's own text, its version and its own credits (the
+  licence, the plugin exception, the fonts, the app's packages). It lists no plugin's author,
+  credits or notices: it lists each plugin by name, a row a finger can hit, that opens the
+  plugin's page (`#settings/plugins/<id>`), where its Credits row holds them (SETTINGS-315).
+  A plugin with nothing to credit is listed too. About says so when no plugin is installed
+  rather than showing an empty heading.
+
+## Settings: delete a game's built maps (#894, from #546)
+
+A player can see what each game's maps take (Settings → Storage, SETTINGS-410 to 414) and can now
+delete them, from the game's page and, for maps a removed plugin left, from Storage. _(For the lead
+session's review, line by line: a route that removes files. Security design: the fields that go out
+are one number, `freedBytes`, made by the core; the receiver is the page that asked.)_
+
+- **SETTINGS-690** `POST /api/maps/delete` takes `{ "gameId": "<id>" }` and answers `{ "freedBytes": n }`.
+  Its level is `paired` (a paired device or the PC, as for starting a build: PAIRING-70, listed in
+  `tests/route-levels`), and a request from another site's page is refused (`fromOwnPage`) before any
+  folder is read. Its refusals are fixed words with no path in them.
+- **SETTINGS-691** It takes a game's id and never a path. The id must be a plain game id
+  (`STORAGE_GAME_ID`) and is matched, as a whole name, against the folders under the maps folder;
+  the text it was sent is never joined into a path. An id like `../x` or `a/b` is refused (400), and
+  an id with no folder of maps is answered 404 "no maps are built for that game": nothing is removed.
+  A loaded game's folder and the folder a removed plugin left are both known this way.
+- **SETTINGS-692** It removes only what is under that game's own maps folder, and follows no link out
+  of it: each entry is read without following links, a link inside the folder is removed as a link
+  and what it points at is left whole, and a maps folder that is itself a link (or a file) is
+  refused (409) and left as it is.
+- **SETTINGS-693** It refuses (409, "the maps for that game are being built") while that game's
+  build is running here, or while another program's build of it is (`extract-assets` in a terminal:
+  MAP-106), and removes nothing. Another game's build doesn't stop it.
+- **SETTINGS-694** `freedBytes` is measured as Storage measures (`folderBytes`, each hard-linked file
+  once, links never followed): the game's folder before, minus after. Storage's kept answer
+  (SETTINGS-413) is forgotten by the delete, so the next `GET /api/storage` has its total lower by
+  exactly `freedBytes`, and the game is gone from "Built maps by game" (or left with only the small
+  record of SETTINGS-695).
+- **SETTINGS-695** After a delete the game doesn't go straight back to building as it is played: the
+  PC keeps the player's no, the way a cancelled build is kept (MAP-81): a cancelled run of the
+  installed asset code in the game's `.last-build.json`, so the build on launch (MAP-80) leaves it,
+  until the plugin's asset code changes. The maps are then "not built", and Build still builds them.
+  A game whose plugin isn't installed keeps nothing: the folder goes whole. The page agrees: a
+  game whose last run was cancelled reads "Maps are not built", never "Maps are built as you play"
+  (SETTINGS-716). _(Not the per-game hold of the open #954: that hold means the game's files are
+  switched off, so the page would say the maps are paused and offer no Build. The cancelled record
+  stays this delete's own, and a game held by it still offers Delete and keeps its hold.)_
+- **SETTINGS-696** A game's page shows **Delete** in its Maps block, beside Build or Rebuild, when
+  any of its maps are on the PC: built, or left by a build that was stopped (`someBuilt`,
+  SETTINGS-716), or the PC can't tell (`unknown`, whose maps may be there), also when the game's
+  files are off and there is no Build. It is a red outline and a red word (`SettingsButton` `danger`),
+  only for a device that may change settings, and not while that game's build runs (Stop is there).
+- **SETTINGS-697** Delete opens a popup, the only confirmation (SETTINGS-160 to 162): "Delete the maps
+  for <game>?" Goes: its built maps and "freeing <size>", the size being the game's row in Storage;
+  Stays: the game's files and saves, and the notes and pins. Under it, either that Build makes the
+  maps again and they aren't built by themselves as the game is played until its plugin is updated
+  (SETTINGS-695), or, where
+  they can't be built again (the game's files are off, no game files were found, or the plugin isn't
+  installed), that and why in the page's own words. Its buttons are **Delete** (red) and **Cancel**,
+  which has the focus. When the PC can't say the size, the popup says "the space they take" and no number.
+- **SETTINGS-698** **Storage** offers the same Delete on each row whose game no installed plugin lists
+  ("Its plugin isn't installed or is hidden"), with the same popup (it says the maps can't be built
+  again because the plugin isn't installed), only for a device that may change settings. A row for a
+  game a plugin lists has none: its page is where Delete is. After a delete Storage reads the PC
+  again, and shows the lower total; a read that fails is said beside the old sizes, which are marked
+  as from before.
+- **SETTINGS-699** A delete the PC refused or couldn't do leaves the popup open with its reason in it
+  ("The PC didn't delete: …"), so the player never believes the space is free when it isn't; Cancel
+  closes it and the reason is gone when it is opened again. A delete that worked closes the popup and
+  the page reads the PC again. While the PC is answering ("Deleting…"), Cancel, Escape and a tap
+  outside do nothing, so the answer, a failure included, is never lost.
+- **SETTINGS-714** A build never starts in a game while its maps are being deleted. The PC marks the
+  game "deleting" in the same tick as it asks whether its build runs, before anything is read, and
+  clears it when the delete ends, however it ends. While it is marked, the cog's Build and the build
+  on launch (MAP-80) are refused ("the maps for that game are being deleted"), and a second delete of
+  it is refused (409, "already being deleted"). Another game's build or delete is not held.
+- **SETTINGS-715** A delete that stops half way never leaves maps under a record that says they are
+  built. The game's folder is renamed whole, in one step, to a name no game id can match
+  (`.deleting-<id>`; a locked rename is retried briefly as `config/replace-file.ts` does). If the
+  rename is refused nothing has changed, the answer is 500 "couldn't delete" and nothing is said gone.
+  Then the player's no (SETTINGS-695) is written in the fresh folder, and last the renamed folder is
+  removed. A removal that stops leaves the maps gone from the game's page, the no kept, and a leftover
+  that the game's next delete clears first; the screens are told, and Storage forgets its answer,
+  whenever anything went. _(Storage's total counts a leftover while it is there; it is not named as a game.)_
+- **SETTINGS-716** The PC says whether a stopped build left maps (`someBuilt` on `none`: a manifest is
+  there while no run was whole) and whether the last run was cancelled (`cancelled`). A page offers
+  Delete for the first (SETTINGS-696) and, for the second, says "Maps are not built" in place of "Maps
+  are built as you play" (SETTINGS-695), so the page and the popup agree.
+- **SETTINGS-720** A game whose last run was cancelled (the player's no, or a delete) says nothing on its
+  page about maps being built as you play: its headline is "Maps are not built" and the line
+  "Your PC builds them slowly while you play, starting with where you are." is not there (it says
+  "Your PC won't build them by itself."), since nothing is built by itself until Build is pressed (SETTINGS-695). A game that isn't cancelled keeps it.
+- **SETTINGS-721** GameSlate clears what an interrupted delete left (SETTINGS-715) when it starts: in its
+  own maps folder, every entry that is a real folder (as the folder itself lists it, so a link is never
+  followed) named exactly `.deleting-` and a game id is removed with all under it. A link, a file, or a
+  folder of any other name there is left as it is, and nothing outside the maps folder is read or
+  removed. A removal that fails (a file held open) is logged and the folder is kept for the next start:
+  GameSlate starts all the same.
+- **SETTINGS-722** A delete whose maps went but whose renamed folder couldn't be removed all the way
+  (SETTINGS-715) is not a failure: the PC answers 200 with `freedBytes` and `leftover: true`, the screens
+  are told, and the popup says "The maps are gone, but some files couldn't be removed yet. GameSlate
+  removes them when it next starts." with Close, in place of "The PC didn't delete".

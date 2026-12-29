@@ -10,6 +10,7 @@ const empty = {
     known: [],
     refused: [],
     installError: null,
+    switchesProblem: null,
     foldersError: null,
     blocks: { problem: null, games: [], folders: [] },
     reading: [],
@@ -178,13 +179,66 @@ describe('usePlugins', () => {
         });
     });
 
+    it('SETTINGS-292, 415: a files answer for a game carries the game’s id, and one for the plugin alone carries none', async () => {
+        const grants = [{ folder: '~/Games/x', pattern: '*.wad' }];
+        const calls = stubFetch({ '/api/plugins': { status: 200, body: empty } });
+        const { api } = await mount(true);
+        await act(async () => {
+            await api().acceptFiles('p', grants, 'doom');
+            await api().acceptFiles('p', grants);
+        });
+        expect(calls.filter(c => c.url === '/api/plugins/files').map(c => c.body)).toEqual([
+            { pluginId: 'p', grants, gameId: 'doom' },
+            { pluginId: 'p', grants },
+        ]);
+    });
+
+    it('FIRSTRUN-12: a Not now is posted for the game and plugin, and every reader of the PC’s plugins on the page reads it at once, not at its next poll', async () => {
+        const calls = stubFetch({ '/api/plugins': { status: 200, body: empty } });
+        const seen: Array<PluginsApi | null> = [null, null];
+        function Probe(props: { at: 0 | 1 }) {
+            seen[props.at] = usePlugins(true, false);
+            return null;
+        }
+        render(
+            <>
+                <Probe at={0} />
+                <Probe at={1} />
+            </>,
+        );
+        await act(async () => {});
+        const reads = () => calls.filter(c => c.url === '/api/plugins').length;
+        const before = reads();
+        await act(async () => {
+            await seen[0]?.buildAnswer('oot', 'soh', true);
+        });
+        expect(calls.filter(c => c.url === '/api/build-question').map(c => c.body)).toEqual([
+            { gameId: 'oot', pluginId: 'soh', declined: true },
+        ]);
+        /* one read for the reader that made the change, and one for the other, at once */
+        expect(reads() - before).toBeGreaterThanOrEqual(3);
+    });
+
+    it("FIRSTRUN-12: a refused Not now is thrown with the PC's reason", async () => {
+        stubFetch({
+            '/api/plugins': { status: 200, body: empty },
+            '/api/build-question': { status: 400, body: { error: 'no plugin offers that game' } },
+        });
+        const { api } = await mount(true);
+        await act(async () => {
+            await expect(api().buildAnswer('x', 'soh', true)).rejects.toThrow(
+                'no plugin offers that game',
+            );
+        });
+    });
+
     /* a failed action's reason stays shown; the next good poll doesn't clear it */
     it('keeps an action error through the next poll', async () => {
         stubFetch({
             '/api/plugins': { status: 200, body: empty },
             '/api/plugins/remove': { status: 409, body: { error: "p wasn't added by URL" } },
         });
-        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         try {
             const { api } = await mount(true);
             await act(async () => {

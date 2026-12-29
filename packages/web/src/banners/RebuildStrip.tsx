@@ -24,12 +24,11 @@ function rememberDismissed(gameId: string, version: string, store: Storage) {
  * SHELL-53: the game shown has maps built by older asset code than its installed plugin's
  * (MAP-17, MAP-101), said in a strip in the page flow, among the shell's banners, on every tab, in the core's own words: the
  * game's title as the pack declares it, never a version or other plugin text. It never builds;
- * Rebuild opens the cog on the plugin's card, where the game's build button is (MAP-80).
+ * Rebuild opens the game's page in Settings, where its build button is (MAP-80).
  */
 export function RebuildStrip({
     gameId,
     title,
-    pluginId,
     version,
     mayChange,
     onOpen,
@@ -39,13 +38,12 @@ export function RebuildStrip({
     gameId: string;
     /** the game's title as its pack declares it, or null */
     title: string | null;
-    /** the plugin whose newer code the maps lack (`mapsOlderBy`) */
-    pluginId: string;
     /** that plugin's installed version: a dismissal holds for it alone (SHELL-55) */
     version: string;
     /** whether this page may change plugins (PAIRING-17) */
     mayChange: boolean;
-    onOpen: (pluginId: string) => void;
+    /** opens the game's own page in Settings, where its build button is (SETTINGS-374) */
+    onOpen: (gameId: string) => void;
     /** Settings is open (SHELL-56): not shown, and not dismissed either */
     hidden?: boolean;
     store?: Storage;
@@ -70,7 +68,7 @@ export function RebuildStrip({
                     <button
                         type="button"
                         className="text-link-btn rebuild-strip-btn"
-                        onClick={() => onOpen(pluginId)}
+                        onClick={() => onOpen(gameId)}
                     >
                         Rebuild
                     </button>
@@ -102,10 +100,9 @@ export function RebuildStripSlot({
         <RebuildStrip
             gameId={m.gameId}
             title={m.pack?.title ?? null}
-            pluginId={m.mapsOlderBy}
             version={m.mapsOlderVersion}
             mayChange={mayChange}
-            onOpen={m.shell.openPlugin}
+            onOpen={m.shell.openGame}
             hidden={m.shell.showGlobalSettings}
         />
     );

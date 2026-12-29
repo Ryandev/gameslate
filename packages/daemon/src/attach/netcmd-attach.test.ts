@@ -14,6 +14,7 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { GameSlateDaemon } from '../server.js';
 import { readerDaemon } from '../testing/consent.js';
+import { switchedOffSource } from '../testing/switched-off-source.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import { directAttachOn } from '../cli/commands.js';
 import { ImageHashes } from '../pack/image-hashes.js';
@@ -105,13 +106,14 @@ function attachWith(
         real?: GameSlateDaemon;
         /** whether RetroArch answers VERSION; unset: the platform is faked and nothing is asked */
         answers?: () => boolean;
+        source?: PinnedSource;
     } = {},
 ) {
     const fake = fakeDaemon();
     const daemon = opts.real ?? fake;
     let clock = 0;
     const log = vi.fn();
-    const attach = new NetcmdAttach(daemon, [plugin], {
+    const attach = new NetcmdAttach(daemon, [opts.source ?? plugin], {
         settings: { disc: DISC, port: 55355 },
         hashes: new ImageHashes({ file: null, log: () => {} }),
         log,
@@ -288,6 +290,39 @@ describe('the attach loop', () => {
         });
         for (let i = 0; i < 4; i++) await tick();
         expect(daemon.readingNow.end).toHaveBeenCalledWith('g');
+    });
+
+    it('REPORTS-54: a plugin that may not restart yet has nothing asked of RetroArch', async () => {
+        const attachTo = vi.fn(() => Promise.resolve(memoryGiving([])));
+        const waiting = { ...plugin, switchedOff: () => ({ retryInMs: 1 }) };
+        const { tick } = attachWith(platformFor(attachTo), { source: waiting });
+        for (let i = 0; i < 5; i++) await tick();
+        expect(attachTo).not.toHaveBeenCalled();
+    });
+
+    it('REPORTS-53, 54: a plugin switched off is read again once it may restart, the game never said to have stopped', async () => {
+        const off = switchedOffSource(plugin, state('a'));
+        const memory = {
+            ...memoryGiving([]),
+            sample: (poll: () => GameState | null) => Promise.resolve(poll()),
+        };
+        const { daemon, tick, log } = attachWith(
+            platformFor(() => Promise.resolve(memory)),
+            { source: off.plugin },
+        );
+        await tick();
+        await tick();
+        off.switchOff(60_000);
+        const said = log.mock.calls.length;
+        for (let i = 0; i < 5; i++) await tick();
+        expect(daemon.ingestGameState).toHaveBeenCalledTimes(1);
+        expect(off.counts).toEqual({ opened: 1, closed: 0, polled: 1 });
+        off.allow();
+        await tick();
+        expect(daemon.ingestGameState).toHaveBeenCalledTimes(2);
+        expect(off.counts).toEqual({ opened: 2, closed: 1, polled: 2 });
+        expect(daemon.ingestGameStopped).not.toHaveBeenCalled();
+        expect(log).toHaveBeenCalledTimes(said);
     });
 
     it('NETCMD-14: RAM no longer holding the game stops it at once, and the loop looks again', async () => {

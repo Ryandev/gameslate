@@ -7,7 +7,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { CROSS_ORIGIN } from './network/access.js';
 import { PluginControl } from './plugins/control.js';
-import { PluginSettings } from './plugins/settings.js';
 import { ReadingBlocks } from './attach/reading-blocks.js';
 import { GameSlateDaemon } from './server.js';
 import { PackCatalog } from './pack/pack-views.js';
@@ -15,9 +14,9 @@ import { MAX_CLIENT_FRAME_BYTES } from './http/ws-limits.js';
 import { posixHost } from './game-folders/folder-host.js';
 
 /* Who may do what (docs/architecture.md, "Honest Trust Model"): a page from another site may
- * change nothing, and the daemon answers only to its own names. Any screen may change pins and
- * notes; plugins, builds and updates need the PC or a device it paired (PAIRING-16, since
- * 2026-12-18: the refusals themselves are pairing.test.ts'). */
+ * change nothing, and the daemon answers only to its own names. Only the PC or a device it
+ * paired gets anything of the player's (PAIRING-69: the refusals themselves are
+ * route-levels.test.ts' and only-paired.test.ts'). */
 
 /** A request with a Host header of our choosing (fetch won't let a test set one). */
 function request(
@@ -155,7 +154,6 @@ function startDaemon() {
                 refused: [],
                 sandboxes: new Map(),
             },
-            settings: new PluginSettings(tmp),
             consent: daemon.consent,
             blocks: new ReadingBlocks(tmp, () => {}),
             reading: () => ({ records: [], activeGame: null }),
@@ -322,9 +320,12 @@ describe('the Host allowlist', () => {
         [`gameslate-${machine}.local`],
         ['pc.lan'],
     ])('answers to %s', async host => {
-        const res = await request(d.port, { path: '/api/plugins', host: `${host}:${d.port}` });
+        /* /api/ping is open to any device; the live socket only to the PC, whose Host is a
+         * loopback name: another name on loopback http is an unpaired device (PAIRING-10, 69) */
+        const res = await request(d.port, { path: '/api/ping', host: `${host}:${d.port}` });
         expect(res.status).toBe(200);
-        expect(await wsOpens(d.port, `${host}:${d.port}`)).toBe(true);
+        const thePc = host === 'localhost' || host === '127.0.0.1';
+        expect(await wsOpens(d.port, `${host}:${d.port}`)).toBe(thePc);
     });
 
     it("answers to this machine's LAN addresses", async () => {
@@ -332,7 +333,7 @@ describe('the Host allowlist', () => {
             .flatMap(a => a ?? [])
             .find(a => a.family === 'IPv4' && !a.internal)?.address;
         if (!lan) return;
-        const res = await request(d.port, { path: '/api/plugins', host: `${lan}:${d.port}` });
+        const res = await request(d.port, { path: '/api/ping', host: `${lan}:${d.port}` });
         expect(res.status).toBe(200);
     });
 });

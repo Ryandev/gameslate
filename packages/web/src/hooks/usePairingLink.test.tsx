@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '../testing/renderHook.js';
 import { pairedWords, usePairingLink } from './usePairingLink.js';
 
-const REFUSED = 'This pairing code has expired or was used. Ask for a new one on the PC.';
+const REFUSED = "That code didn't work. Check the eight digits, or get a new code on the PC.";
 const NAME = 'iPad · Safari';
 
 /** A PC that pairs the codes in `good` and refuses the rest in its own words. */
@@ -61,6 +61,57 @@ describe('usePairingLink', () => {
         expect(toast).not.toHaveBeenCalled();
         act(() => h.result.current.dismiss());
         expect(h.result.current.refused).toBeNull();
+        h.unmount();
+    });
+
+    it.each([
+        ['paired', { asker: 'paired', name: NAME, hasMain: true }, null],
+        ['the main one', { asker: 'primary', name: NAME, devices: [], pending: [] }, null],
+        ['not paired', { asker: 'unpaired', hasMain: true }, REFUSED],
+    ])(
+        'PAIRING-81: a used code opened again, as an icon added from the link does: a device that is %s',
+        async (who, view, said) => {
+            vi.stubGlobal(
+                'fetch',
+                vi.fn((_url: string, init?: RequestInit) =>
+                    Promise.resolve(
+                        init?.method === 'POST'
+                            ? new Response(JSON.stringify({ error: REFUSED }), { status: 403 })
+                            : new Response(JSON.stringify(view), { status: 200 }),
+                    ),
+                ),
+            );
+            history.replaceState(null, '', `/#pair=used-${who.replaceAll(' ', '-')}`);
+            const h = renderHook(() => usePairingLink(vi.fn()));
+            await settle();
+            await settle();
+            expect(h.result.current.refused).toBe(said);
+            h.unmount();
+        },
+    );
+
+    it('PAIRING-81: the same used code, opened again once the PC removed this device, is said', async () => {
+        let view: object = { asker: 'paired', name: NAME, hasMain: true };
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((_url: string, init?: RequestInit) =>
+                Promise.resolve(
+                    init?.method === 'POST'
+                        ? new Response(JSON.stringify({ error: REFUSED }), { status: 403 })
+                        : new Response(JSON.stringify(view), { status: 200 }),
+                ),
+            ),
+        );
+        history.replaceState(null, '', '/#pair=used-then-removed');
+        const h = renderHook(() => usePairingLink(vi.fn()));
+        await settle();
+        await settle();
+        expect(h.result.current.refused).toBeNull();
+        view = { asker: 'unpaired', hasMain: true };
+        openLink('used-then-removed');
+        await settle();
+        await settle();
+        expect(h.result.current.refused).toBe(REFUSED);
         h.unmount();
     });
 

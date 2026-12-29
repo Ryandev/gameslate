@@ -21,7 +21,7 @@ Consoles (`platforms/<console>/`) sit on top: they ask the OS layer for a proces
 `currentOs()` and uses what `Os` offers.
 
 ```ts
-interface Os { id: 'linux' | 'windows'; processes: OsProcesses; network: OsNetwork; desktop: OsDesktop; dirs: OsDirs; ownReader; bind() }
+interface Os { id: 'linux' | 'windows'; processes: OsProcesses; network: OsNetwork; desktop: OsDesktop; dirs: OsDirs; ownReader; games? /* Windows: PC games */; bind() }
 interface OsProcesses {
     list /* pid, parent, program name: the process table, opening none */, listPids, parentPid,
     isRunning, emulators /* programs GameSlate may open as emulators (Windows) */,
@@ -35,7 +35,8 @@ Both OSes have a process view (`docs/specs/os-processes.md`, OSPROC-). What an O
 throws `OsUnsupportedError`, naming the OS, the operation and why; it never answers with nothing.
 Windows answers `list`, `listPids`, `parentPid`, `isRunning`, `emulators` and `openMemory` (known
 emulators only, WINMEM-02) and refuses the rest: they need a process opened, which GameSlate does
-for emulators' memory only. Linux answers all but `emulators` (an emulator is found by its command
+for emulators' memory, and for a listed PC game's after the player's yes, through `Os.games` (two
+narrow openers: identify, then read one allowed run; `windows-games.md`). Linux answers all but `emulators` (an emulator is found by its command
 line). One reader shape serves both: `openMemory` gives a `MemoryReader` or a refusal
 (`gone`, `access-denied`, `failed`); a Windows emulator's reader refuses by name what it has no
 source for (its image's regions, symbols, a range check). A test makes every operation either answered or on that list.

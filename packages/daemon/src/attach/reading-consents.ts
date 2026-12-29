@@ -125,7 +125,8 @@ export class ReadingConsents {
     /**
      * Keeps `entry`, replacing what it overlaps: every answer of the plugin for the game when
      * `replaceGame` (the update dialog's answer, SETTINGS-112), else the answers covering one of
-     * its builds. Returns the reason it wasn't kept, or null.
+     * its builds. An update's Allow keeps the game's Nevers: it never turns one into an Allow
+     * (SETTINGS-665). Returns the reason it wasn't kept, or null.
      */
     record(entry: ConsentEntry, replaceGame: boolean): string | null {
         const checked = EntrySchema.safeParse(entry);
@@ -134,7 +135,8 @@ export class ReadingConsents {
         const kept = (list: readonly ConsentEntry[]) =>
             list.filter(e => {
                 if (!sameGame(e, entry.pluginId, entry.gameId)) return true;
-                return !replaceGame && !e.builds.some(b => entry.builds.includes(b));
+                if (replaceGame) return e.answer === 'never' && entry.answer === 'allow';
+                return !e.builds.some(b => entry.builds.includes(b));
             });
         if (loaded.kind === 'problem') {
             this.now();
@@ -169,6 +171,25 @@ export class ReadingConsents {
         /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
         if (loaded.kind === 'problem') throw new Error(loaded.reason);
         const kept = loaded.entries.filter(e => e.pluginId !== pluginId || e.answer !== 'allow');
+        if (kept.length === loaded.entries.length) return 'had-none';
+        const why = this.write(kept);
+        guard(why === null, () => `${why}`);
+        return 'forgot';
+    }
+
+    /**
+     * Forgets what the player answered for a game, whichever plugin it was given to: every Allow and
+     * Never (`'all'`), or only the Nevers (`'nevers'`, so a Never never turns into an Allow,
+     * SETTINGS-259, 272). Throws while the file can't be read or written, so the caller changes
+     * nothing; nothing to forget is not an error (SETTINGS-274).
+     */
+    forgetGame(gameId: string, which: 'all' | 'nevers'): 'forgot' | 'had-none' {
+        const loaded = load(this.file);
+        /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
+        if (loaded.kind === 'problem') throw new Error(loaded.reason);
+        const kept = loaded.entries.filter(
+            e => e.gameId !== gameId || (which === 'nevers' && e.answer === 'allow'),
+        );
         if (kept.length === loaded.entries.length) return 'had-none';
         const why = this.write(kept);
         guard(why === null, () => `${why}`);

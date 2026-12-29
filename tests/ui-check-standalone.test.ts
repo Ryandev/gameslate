@@ -30,6 +30,8 @@ describe('which scripts run themselves (DEMO-59)', () => {
         ['main().then(() => undefined);', true],
         ['main().finally(() => undefined);', true],
         ['main().then(a).catch(b);', true],
+        ['process.exit(failures.length === 0 ? 0 : 1);', true],
+        ['    process.exit(1);', false],
         ['main().other();', false],
         ['  await main();', false],
         ['// await main();', false],
@@ -47,6 +49,13 @@ describe('the checks that are a script of their own (DEMO-58)', () => {
             .filter(f => /^ui-check.*\.mjs$/.test(f) && runsItself(read(f)));
         expect(scripts).toContain('ui-check-map-bars.mjs');
         expect(scripts.filter(f => !STANDALONE_CHECKS.includes(f))).toEqual([]);
+    });
+
+    it('DEMO-58: the place plate check (MAP-210) is in the list, runs itself, and draws through the shared page', () => {
+        expect(STANDALONE_CHECKS).toContain('ui-check-place-plate.mjs');
+        expect(runsItself(read('ui-check-place-plate.mjs'))).toBe(true);
+        expect(read('ui-check-place-plate.mjs')).toMatch(/from '\.\/place-plate\.mjs'/);
+        expect(read('place-plate.mjs')).toMatch(/from '\.\/ui-check-map-bars-entry\.mjs'/);
     });
 
     it('DEMO-58: every file in the list exists', () => {
@@ -139,8 +148,8 @@ describe('the built stylesheet the checks measure (DEMO-62)', () => {
         expect(() => builtStylesheet(assets, src)).toThrow(/no built stylesheet/);
     });
 
-    it('DEMO-62: both scripts take it from the shared helper', () => {
-        for (const f of ['ui-check-map-bars.mjs', 'ui-check-pad-phone.mjs']) {
+    it('DEMO-62: the scripts take it from the shared helper', () => {
+        for (const f of ['ui-check-map-bars.mjs', 'ui-check-pad-phone.mjs', 'place-plate.mjs']) {
             expect(read(f)).toMatch(
                 /import \{[^}]*\bbuiltStylesheet\b[^}]*\} from '\.\/ui-check-built-css\.mjs'/,
             );

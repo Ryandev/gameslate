@@ -4,6 +4,7 @@ import {
     processesOf,
     processMemoryOf,
     RamNotFoundError,
+    sessionOn,
     type ConsoleImage,
     type ConsoleMemory,
     type Os,
@@ -21,13 +22,15 @@ import { logRefused } from './never-read.js';
 import type { FoundVersion } from '../unsupported-version.js';
 import { matchConsole, type PluginMatch } from './process-match.js';
 import type { ReadingNow } from './reading-now.js';
+import { waitsToRestart } from './restart-wait.js';
 import type { GameSlateDaemon } from '../server.js';
 
 /*
  * The daemon's own reader on Windows (docs/specs/windows-memory.md): the named disc's game read
  * straight from a running emulator's memory, as the launch wrapper reads /proc/<pid>/mem on Linux.
- * Only known emulators are opened, with read and query rights (WINMEM-02); the console's RAM is
- * found by its platform's own search (WINMEM-04). It is the only reader the daemon runs there:
+ * Only known emulators are opened here, with read and query rights (WINMEM-02; a listed PC game
+ * is read by program-attach.ts, after the player's yes); the console's RAM is
+ * found by its platform's own search (WINMEM-04). It is the only emulator reader the daemon runs there:
  * RetroArch's network commands don't start on Windows (WINMEM-12).
  */
 
@@ -42,6 +45,11 @@ export interface OpenEmulator extends ProcessMemory {
     running(): boolean;
     close(): void;
 }
+
+/** The disc to read, or why there is none, for the screens. `whenEmulatorRuns` marks a plain
+ * "no disc" notice, said only while an emulator runs (DISC-20); any other notice is about a disc
+ * that was found, or named, and is said at once (DISC-21). */
+export type DiscAnswer = { path: string } | { notice: string; whenEmulatorRuns?: true };
 
 /** The running emulators, and opening one (windows-memory.ts; a fake in tests). */
 export interface EmulatorAccess {
@@ -110,7 +118,7 @@ export class ProcessAttach {
         private readonly host: {
             /** the disc to read: the player's (GAMESLATE_DISC), or the one found by itself; else
              * why there's none, for the screens (DISC-02, 03) */
-            disc: () => { path: string } | { notice: string };
+            disc: () => DiscAnswer;
             hashes: ImageHashes;
             emulators: EmulatorAccess;
             log: (line: string) => void;
@@ -164,7 +172,8 @@ export class ProcessAttach {
         const disc = this.host.disc();
         if ('notice' in disc) {
             this.closeOpened(new Set());
-            return this.say(disc.notice);
+            const wanted = !disc.whenEmulatorRuns || this.runningEmulators().length > 0;
+            return this.say(wanted ? disc.notice : null);
         }
         const match = matchConsole(
             { args: [disc.path] },
@@ -181,6 +190,7 @@ export class ProcessAttach {
         }
         const running = this.runningEmulators();
         this.closeOpened(new Set(running.map(e => e.pid)));
+        if (waitsToRestart(plugin)) return;
         let detail: string | null = null;
         for (const entry of running) {
             const found = this.lookIn(entry, image, plugin, disc.path);
@@ -227,7 +237,7 @@ export class ProcessAttach {
         if (!memory) return null;
         /* no answer is asked of these readers yet: they read nothing (SETTINGS-120) */
         if (!this.daemon.readerMayRead(plugin.gameId)) return null;
-        const session = plugin.createSession(memory);
+        const session = sessionOn(plugin, memory);
         if (!session) return null;
         this.streamingNow = { plugin, session, emulator, exeName: entry.exeName, failures: 0 };
         this.closeOpened(new Set([entry.pid]));
@@ -360,17 +370,21 @@ export function runProcessAttach(
     attach: Pick<ProcessAttach, 'tick' | 'close'>,
     intervalMs: number,
     log: (line: string) => void = line => console.error(line),
+    what: { said: string; label: string } = {
+        said: "the emulator's memory",
+        label: 'emulator memory read',
+    },
 ): () => void {
     /* the same failure recurs at every look: said once, and again only when it changes */
     let last: string | null = null;
     const timer = setInterval(() => {
         try {
-            daemonLoop.run('emulator memory read', () => attach.tick());
+            daemonLoop.run(what.label, () => attach.tick());
             last = null;
         } catch (e) {
             /* Reported: any failure of the whole tick (a memory read, or a bug in it) is logged once
              * per distinct message; the next tick tries again */
-            const line = `Reading the emulator's memory: ${messageOf(e)}`;
+            const line = `Reading ${what.said}: ${messageOf(e)}`;
             if (line !== last) log(line);
             last = line;
         }

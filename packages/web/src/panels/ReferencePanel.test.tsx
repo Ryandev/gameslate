@@ -149,12 +149,12 @@ describe('ReferencePanel: pictures from older maps (MAP-101)', () => {
             NOTES,
             [],
             false,
-            <RebuildNotice pluginId="plugin-a" onOpen={id => opened.push(id)} />,
+            <RebuildNotice pluginId="plugin-a" gameId="zelda" onOpen={id => opened.push(id)} />,
         );
         expect(r.container.querySelectorAll('.plugin-job-note')).toHaveLength(1);
         expect(r.text()).toContain('maps and pictures were built with an older version');
         r.click(r.button(/Rebuild in the cog/));
-        expect(opened).toEqual(['plugin-a']);
+        expect(opened).toEqual(['zelda']);
     });
 
     it('MAP-100: says nothing when the build is current or none was built', () => {
@@ -162,7 +162,7 @@ describe('ReferencePanel: pictures from older maps (MAP-101)', () => {
             NOTES,
             [],
             false,
-            <RebuildNotice pluginId={null} onOpen={() => undefined} />,
+            <RebuildNotice pluginId={null} gameId="zelda" onOpen={() => undefined} />,
         );
         expect(r.text()).not.toContain('older version');
     });

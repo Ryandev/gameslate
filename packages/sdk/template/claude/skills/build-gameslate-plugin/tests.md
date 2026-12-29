@@ -46,7 +46,8 @@ Read before you write the plugin's tests.
   positions read in a real race must land on the decoded floors.
   The normal check skips them, so a change to what an extractor lists or outputs runs them with
   the ROMs set (one variable per game) before it's committed; a build from the ROM isn't a
-  substitute. On 2026-12-11 five ROM-gated tests had failed since that day's icons: four still
+  substitute. A new worktree has no `.env.local`: load the main checkout's, and read the run's "skipped" count,
+  or a disc test that never ran looks like a pass (2026-12-27). On 2026-12-11 five ROM-gated tests had failed since that day's icons: four still
   counted only the maps, and one searched a `.v64` dump's raw bytes. Search the game's bytes as
   `readRom` hands them back (big-endian), never the file as read from disk.
 - **A gated test that allows "a few missing" hides a real loss:** assert why each one is left out
@@ -59,6 +60,12 @@ Read before you write the plugin's tests.
 
 ## Pitfalls seen in real plugins: Tests
 
+- **A check that watches some of what the plugin reads is tied to the list of all of it.** Its test takes
+  the list from the manifest and compares the ids themselves, so one left out fails. Try it with a made-up
+  third: a test that mapped ids to two folders passed without it. Why: the daily check for new releases
+  named Ship of Harkinian alone, and nobody was told of 2 Ship 5.0.1 (2026-12-26).
+- **Run the plugin's whole check before calling a release ready,** not only the game's own tests: the pad
+  list and the README's table are checked elsewhere, and stopped one release three times (2026-12-26).
 - **An address tested only against its own constant is not tested.** A fake memory written at
   `A.bossesBeaten` and read at `A.bossesBeaten` passes with any number there: Kirby 64's boss
   byte moved by one and every test stayed green. Where the decomp has only asm for the function
@@ -72,6 +79,15 @@ Read before you write the plugin's tests.
   (`--remote`) has no discs or downloaded files: three had failed unrun from 0.8.20 to 0.8.25, and
   a Legend of Mana commit went in with one failing (2026-12-24). A `.githooks/pre-push` can run
   them, as gameslate-idtech1's does.
+- **A fallback in an extractor is listed by the disc test, and the list is empty.** Eleven of The Wind
+  Waker's Next pins stood in the middle of their island because the real spot was looked for under a
+  wrong name, and every hand-made test passed: the made-up disc uses the names the code does (2026-12-27).
+- **A gated test opens its disc or archive inside the test, never while the file loads,** and is run
+  once without it before the commit: one that read its archive at the top of the file failed wherever
+  there is none, CI included (Zelda 0.8.41, 2026-12-27).
+- **Run `yarn build` before taking pictures or handing back:** the typecheck and every test pass on a spread
+  in a call's arguments (`any(...x)`) that the build refuses; write `{ any: [...x] }` (three times by
+  2026-12-28).
 - **A test that takes what it expects from the table it checks holds only the mapping.** Swapping
   two rows' events passed every ungated test. Keep a second literal copy of a hand-made table.
   A table transcribed from a source is tested row by row against it, never by a total
@@ -110,7 +126,8 @@ Read before you write the plugin's tests.
   the core red where the plugin's own check never looks. Before the release,
   `git -C <core> grep -n '<old text>' -- tools tests` and fix what reads it in the same work.
   `yarn release-plugins` runs `ui:demo`, but not the Demo page workflow's checks (its attract
-  reels, DEMO-42 and the like), which run only on the core's `main`. Why: idtech1 0.10.8's
+  reels, DEMO-42 and the like), which run only on the core's `main`; `doom-engine.md` says how to try them
+  first. Why: idtech1 0.10.8's
   "Collected" (#167) passed its release, then the Demo page failed DEMO-42, whose check stripped
   only " (Opened|Done)" from a pin's title, so a taken pin's key changed and never read done.
 - **Keep exploration tests out of a shared tree.** A `*.scratch.test.ts` broke another agent's
@@ -205,12 +222,107 @@ Read before you write the plugin's tests.
   never leaves the title (2026-12-26).
 - **Count the walkthrough's steps that name a pin.** The Map can only ring Next where a step has one: 50
   of the two Zeldas' 128 did. A step without one is on the test's list, with its reason (2026-12-26).
+  That list goes stale: try each step on it against the pins the map has now. Nine of Castlevania's
+  already had one to name (2026-12-26).
+- **One picture in a wrong colour: draw every picture with the general fix and compare.** The Bombers'
+  white caps had one cause with 75 other Zelda pictures; it took seconds to see (2026-12-26).
 - **A step's pin is on the map the player stands on when the step opens.** "Leave by the south gate"
   named a statue in the swamp beyond it. A person's pin has the live person's label, or both are drawn
   (2026-12-26).
 - **A promise about "every" gets a sweep over every one.** Four chosen scenes kept their names under the
   Next ring; a script over all 46 steps found a goal that lost its own (2026-12-26).
-- **Run `yarn support` with the tests:** a suite of 2,300 passed while the README named a page that had
-  been removed (2026-12-26).
+- **A made-up spawn or flag in a test is packed as the game's file packs it.** Tests that gave a hole its
+  plain number passed while no hole of the real game was named: its archive keeps the turn above seven
+  other bits. Run new marks on the real archive before calling them done (2026-12-26), and a guard that rests
+  on a list on the player's own file before it ships: a made-up file holds only what the list has (2026-12-27).
+- **A player's position in a test stands on drawn ground,** or it proves a place no player can be in
+  (Demon's Souls, 2026-12-27).
+- **A tracked test names no guide:** a count and the game's own function are evidence enough (2026-12-27).
+- **vitest's JSON reporter writes a `.vitest/` folder in the repo:** delete it before you commit (2026-12-27).
+- **Run `yarn support` with the tests, and `yarn support --write` after moving to a new sdk or editing a
+  README:** 2,300 tests passed while the README named a page that had been removed, and a new sdk's
+  wording stopped a release at its last step (2026-12-26).
 - **Try a mark or a name at the normal spoiler level, on an early save,** not only at "everything": the
   ring round Next passed every test there and was missing on three of six real saves (2026-12-26).
+- **A test that skips places by a pattern lists what it skipped.** One left out every place ending in
+  `_lair`, and with them a throne room whose label still named its king (2026-12-26).
+- **Hold the pack's JSON under a named size in a test.** An entry per pickup took one pack from 314 to
+  1,313 KB, which a phone reads at every wake, and no check saw it (2026-12-26).
+- **A sweep over cards tests the reveals, not the words:** assert each number, each text and each "any of
+  these" with two places apart; swapping them had left every test green (2026-12-26).
+- **Check an order of steps against how each place is reached,** not only against what a source lists: three
+  masks "in any order" would have left a player stuck, for each opens the way to the next (2026-12-26).
+- **Look at every step's picture on one sheet, open one trail step per layout, and try the longest text:**
+  unreadable words, a faceless giant and a button off a phone's edge passed every test (2026-12-26).
+- **A release step is tried in a fresh clone with a plain `yarn install`.** GitHub has no `node_modules`
+  there, so a script that imports a package runs as `yarn node`, not `node` (2026-12-26).
+- **Contrast is measured on the game's own theme, a width in Safari's engine too:** text that passed on
+  the plain theme was unreadable on Castlevania's (2026-12-26).
+- **Measure again after the last edit, before a commit says "measured",** and read the diff after a `sed`:
+  one that matches nothing says nothing, and the check then passes on the old code (2026-12-27).
+- **A count in `support.json` or a README is stale the day the work lands.** Say what is so without a number, and
+  hold the row's `state` in the test that counts. "46 of 59 steps marked" was counted before the commit that
+  marked ten more, and work was briefed on gaps that weren't there (2026-12-27).
+- **A search or count that finds none is run once on something it must find.** Shared pin ids were counted per
+  file; every place is in one file, so it said none, and 191 of Ocarina's 495 were shared (2026-12-27).
+- **A new link from one page to another is tapped on a real save, from several places.** A list that starts on
+  the player's own area hid the enemy a chip pointed to, and every unit test had passed (2026-12-27).
+- **A step's mark is where its text sends the player first.** Read each step's first place against its mark:
+  Castlevania's second Clock Room was marked on the save room named three sentences later (2026-12-27).
+- **No mark a row's "Show on map" opens is one the same state ticks as done,** and the row's words say what is
+  there. A fountain's button opened a finished Owl Statue the row never mentioned (2026-12-27).
+- **A row's words name what its button shows, or describe it.** Test it: a word of the pin's name stands in the
+  row's text, with a short table for people the row only describes (2026-12-27).
+- **A step with no `done` is never ticked, and Next walks past it.** Each such step says why it has none: "Sink to
+  the temple" stayed open for the rest of the game (2026-12-27).
+- **A quest's button never goes to a step's `goal` pin:** the Map draws one only while Next is that step. Give
+  the quest a plain pin at the spot, and test that it is drawn with Next elsewhere, not only which id was
+  chosen (2026-12-27).
+- **Before rewording a README caveat or reordering the walkthrough, search the tests for its words,** the
+  core's `tools/ui-check-*.mjs` too: a caveat can be held by a test, and the core's demo names a plugin's next
+  step, which fails only at the pin (The Wind Waker, 2026-12-27).
+- **Moving a game's record into `support.json` takes the template's newest `pin-provenance.test.ts` too:** an
+  older copy reads the README. Run the tests again after a change to a README (2026-12-27).
+- **Assert a gate is there before reading it.** `evaluate(row.revealWhen ?? { any: [] }, state)` says "not met" with
+  the gate deleted too. The Wind Waker's rules, broken one at a time, got past the tests seven times in 27: five
+  had no test that saw them, and two were code nobody needed, so they went (2026-12-27).
+- **A step's `done` also takes what can only come after its moment.** Go through every setting of the
+  port's that skips a scene or opens a way early, and test the whole story played with those flags never
+  set: Zelda's Next went back for ever to steps the port had passed by (2026-12-27).
+- **Test a chapter with a skippable thing missing.** It is drawn as finished only when every step in it is
+  done, so a step resting on an item that can be skipped, eaten or traded needs what comes after it too.
+  Story tests that do every step in order never hold a save with one missing: all six medallions were won
+  and the Ice Cavern still open, for want of a tunic (2026-12-27).
+- **When a row gains a part, the older layout checks for that row need it in their page too.** A new
+  picture moved a side quest's title away from its button; the check that lined them up drew rows without
+  one, and passed (2026-12-27).
+- **Missions needs `'objectives'` in two places:** the source's `capabilities` and the registry's manifest
+  (Demon's Souls, 2026-12-27).
+- **"Reached" marks of your own go in a flag set, not in `flags`:** the tests that nothing is claimed while unread
+  compare `flags` exactly (2026-12-27).
+
+### Next and the story (six games' walkthroughs, 2026-12-28)
+
+- **Next's test loops over every value the story can hold,** not the ones the steps name, and checks both sides
+  of each boundary: the step before is done, this one is Next.
+- **A step ends on the thing done.** Not on standing near it, not on holding what can be traded or used up,
+  and one that ends when a scene has played is tested with the scene left part way.
+- **What does the step still ask for after the moment that ticks it?** Its words fold away then, so a second action or a thing to
+  fetch for a later step goes in the next step, or one of its own, and the step that uses the thing `needs` it. Read each `done`
+  beside its text; search the texts for "then", "keep", "bring", "bottle", "before you leave", and for every item's name in any
+  case that isn't in `needs`. The maintainer was stranded by water told in the mask's step (2026-12-28).
+  A line that starts "After the fight" in a step that ticks on the fight is always read too late, and holding a thing that still has
+  to be delivered is not the end of its step (Wind Waker's bell, Chrono Trigger's mended sword).
+- **A boss test compares the game's list of live enemies with the marks on the page,** not only the health read from memory: Wart's
+  was right for the whole fight while no floor of the Map drew him (2026-12-28).
+- **A flag's name doesn't say when it is set, and a count found on a disc may never be filled.** Read the script
+  that sets it, the guard round it and what triggers it; and look for the game's own progress record
+  before any event flags. Only after listing the room's script bits may a README say nothing tells X.
+- **Try more than one save, one with nothing read and one finished,** each opening every page: a made-up save
+  carries every set a real game sends, and every mapped room gives a state with the shipped groups.
+- **A made-up late save sets the scenes seen as well as the items,** or the walkthrough stops at an earlier step: Ocarina's last chapter
+  needs the "Light Arrows scene seen" flag. Check which step is Next before judging its screens (2026-12-28).
+- **Run the tests that need your own discs or archives before each release.** The remote check skips them: ten Next
+  marks named after an enemy had been failing one for days, seen by nobody (2026-12-28).
+- **Run the spoiler test before writing all the steps' text.** A person's or an item's name inside a chapter's
+  or a place's title hides that title.

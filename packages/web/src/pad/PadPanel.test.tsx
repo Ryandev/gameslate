@@ -1,9 +1,15 @@
-import { ReferenceEntrySchema, ReferenceSectionSchema, type ReferenceEntry } from '@gameslate/sdk';
+import {
+    ReferenceEntrySchema,
+    ReferenceSectionSchema,
+    type PadUse,
+    type ReferenceEntry,
+} from '@gameslate/sdk';
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { PadPanel } from './PadPanel.js';
-import { conditionOf } from './padPhrase.js';
+import { PadUseWhen } from './PadUseWhen.js';
+import { spokenOf } from './padPhrase.js';
 
 const entry = (id: string, rows: object[], extra: object = {}): ReferenceEntry =>
     ReferenceEntrySchema.parse({ id, title: `Title ${id}`, rows, ...extra });
@@ -187,10 +193,16 @@ describe('PADREF-14: the N64 C buttons open together, each with its own words', 
         expect(box(r)?.textContent).toContain('Turn in full');
     });
 
-    it('PADREF-30: two C buttons on one line share one label, "Left and right C"', () => {
-        const r = board();
-        expect(label(r, 'cleft')?.textContent).toContain('Left and right C');
-        expect(label(r, 'cright')).toBeNull();
+    it('PADREF-30, PADREF-90: two C buttons on one line share one label, with both pictures', () => {
+        for (const [width, sel] of [
+            [WIDE, '.pad-label'],
+            [PHONE, '.pad-row'],
+        ] as const) {
+            const l = board(MOVES, { width }).container.querySelector(`${sel}[data-label="cleft"]`);
+            expect(l?.querySelectorAll('.pad-glyph')).toHaveLength(2);
+            expect(l?.getAttribute('aria-label')).toBe('Left and right C: Turn');
+        }
+        expect(label(board(), 'cright')).toBeNull();
     });
 });
 
@@ -284,12 +296,59 @@ describe('PADREF-08: several sets of moves get a switch above the pad', () => {
 });
 
 describe('PADREF-09: a button underneath is dashed and says so', () => {
-    it("labels the N64's Z 'Z, underneath' and dashes its line", () => {
+    it("says 'Underneath' on the N64's Z and dashes its line", () => {
         const r = board();
-        expect(label(r, 'Z')?.textContent).toContain('Z, underneath');
+        expect(label(r, 'Z')?.textContent).toBe('UnderneathCrouch');
+        expect(label(r, 'Z')?.getAttribute('aria-label')).toBe('Z, underneath: Crouch');
         expect(r.container.querySelector('[data-line="Z"]')?.getAttribute('class')).toContain(
             'is-underneath',
         );
+    });
+});
+
+describe("PADREF-90: a button's name isn't written beside its picture or its line", () => {
+    const uses = (...ids: string[]) => [
+        entry(
+            'all',
+            ids.map((id, i) => row(`Move ${i}`, [id])),
+        ),
+    ];
+    const words = (pad: string, width: number, ...ids: string[]) =>
+        [
+            ...board(uses(...ids), { pad, width }).container.querySelectorAll(
+                width === PHONE ? '.pad-row' : '.pad-label',
+            ),
+        ].map(l => [l.getAttribute('data-label'), l.querySelector('.pad-label-name')?.textContent]);
+
+    it('neither beside the pad nor in the list, and still says it to a screen reader', () => {
+        for (const width of [WIDE, PHONE]) {
+            const r = board(uses('Cross', 'L1', 'dpad'), { pad: 'ps', width });
+            const l = r.container.querySelector(
+                '.pad-label[data-label="Cross"], .pad-row[data-label="Cross"]',
+            );
+            expect(l?.textContent).toBe('Move 0');
+            expect(l?.getAttribute('aria-label')).toBe('Cross: Move 0');
+        }
+    });
+
+    it('but keeps it in the list where two pictures look alike, or one is a plain circle', () => {
+        expect(words('ps', PHONE, 'L3', 'R3', 'start', 'select').sort()).toEqual([
+            ['L3', 'Left stick'],
+            ['R3', 'Right stick'],
+            ['select', undefined],
+            ['start', undefined],
+        ]);
+        expect(words('n64', PHONE, 'start', 'stick', 'cup')).toEqual([
+            ['start', 'Start'],
+            ['stick', undefined],
+            ['cup', undefined],
+        ]);
+        expect(words('xbox', PHONE, 'view', 'menu', 'A').map(w => w[1])).toEqual([
+            'View',
+            'Menu',
+            undefined,
+        ]);
+        expect(words('ps', WIDE, 'L3', 'R3').map(w => w[1])).toEqual([undefined, undefined]);
     });
 });
 
@@ -311,7 +370,10 @@ describe('PADREF-10: a screen reader and the keyboard reach each button', () => 
         const rows = [...r.container.querySelectorAll('.pad-row')];
         expect(rows.map(x => x.getAttribute('data-label'))).toContain('Z');
         tap(r, '[data-label="Z"]');
-        expect(box(r)?.getAttribute('aria-live')).toBe('polite');
+        /* the polite region is its own, there before the box (PADREF-94) */
+        expect(r.container.querySelector('[aria-live="polite"]')?.textContent).toContain(
+            'what it does',
+        );
     });
 });
 
@@ -418,23 +480,32 @@ describe('PADREF-28: buttons pressed together read "L1 + R1", not "L1 while hold
         also: [],
         ...extra,
     });
-    it('says "L1 + R1" for with, and "holding R1" only when the row says held', () => {
-        expect(conditionOf('ps', use({}))).toBe('L1 + R1');
-        expect(conditionOf('ps', use({ when: ['in battle'] }))).toBe('L1 + R1, in battle');
-        expect(conditionOf('ps', use({ when: ['held'] }))).toBe('Holding R1');
-        expect(conditionOf('ps', use({ with: [], buttons: ['L1', 'R1'] }))).toBe('L1 or R1');
-        expect(conditionOf('ps', use({ with: [] }))).toBe('By itself');
+    const drawn = (u: PadUse) => {
+        const r = render(<PadUseWhen pad="ps" use={u} />);
+        const q = (s: string) => r.container.querySelectorAll(s).length;
+        return { plus: q('.pad-plus'), or: q('.pad-or'), said: spokenOf('ps', u) };
+    };
+    it('PADREF-80: a held button is drawn after a "+", and said as "plus"; no held button has none', () => {
+        expect(drawn(use({}))).toMatchObject({ plus: 1, or: 0, said: 'L1 plus R1' });
+        expect(drawn(use({ when: ['in battle'] })).said).toBe('L1 plus R1, in battle');
+        expect(drawn(use({ with: [] }))).toMatchObject({ plus: 0, or: 0, said: 'L1, single tap' });
+    });
+
+    it('PADREF-97: a C button in a motion is said "C-Up", not "c and up"', () => {
+        const said = drawn(use({ with: [], sequence: ['c-up', 'down-back'] })).said;
+        expect(said).toBe('C-Up, down and back, then L1');
     });
 
     it('PADREF-51: either of two buttons with a held one is "(A or B) + held", not all three', () => {
-        const sub = use({ buttons: ['L1', 'R1'], with: ['L2'] });
-        expect(conditionOf('ps', sub)).toBe('(L1 or R1) + L2');
-        expect(conditionOf('ps', { ...sub, when: ['in battle'] })).toBe(
-            '(L1 or R1) + L2, in battle',
-        );
-        expect(conditionOf('ps', use({ buttons: ['L1'], with: ['L2', 'R2'] }))).toBe(
-            'L1 + L2 + R2',
-        );
+        expect(drawn(use({ buttons: ['L1', 'R1'], with: ['L2'] }))).toMatchObject({
+            plus: 1,
+            or: 1,
+        });
+        expect(drawn(use({ buttons: ['L1'], with: ['L2', 'R2'] }))).toMatchObject({
+            plus: 2,
+            or: 0,
+        });
+        expect(drawn(use({ with: [], buttons: ['L1', 'R1'] }))).toMatchObject({ plus: 0, or: 1 });
     });
 });
 

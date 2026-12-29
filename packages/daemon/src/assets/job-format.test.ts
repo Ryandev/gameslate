@@ -6,6 +6,7 @@ import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import type { AssetOutputWire } from '@gameslate/sdk';
 import { loadQuickJs } from '@gameslate/sdk/host';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { builtEvent } from './job-format.js';
 import { runAssetJob, type JobEvent } from './job.js';
 import { loadWebpEncoder, type WebpEncoder } from './webp.js';
 
@@ -205,5 +206,24 @@ describe('the log line of a failed build', () => {
         const some = await logOf(() => run(partly, { a: icon('a', 'png'), b: 'fails' }));
         expect(some).toContain('build of g failed: b: malformed');
         expect(some).not.toContain('earlier ones');
+    });
+});
+
+describe('the built event of a stored part', () => {
+    it('MAP-140: names the places written and how many other things it listed', () => {
+        expect(
+            builtEvent({ id: 'icons', label: 'Icons' }, 2, 5, {
+                locations: ['a'],
+                entries: [1, 2, 3],
+            }),
+        ).toEqual({
+            kind: 'built',
+            id: 'icons',
+            label: 'Icons',
+            done: 2,
+            total: 5,
+            locations: ['a'],
+            entries: 3,
+        });
     });
 });

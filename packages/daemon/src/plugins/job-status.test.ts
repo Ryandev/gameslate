@@ -17,6 +17,7 @@ describe('the status of a running job, event by event', () => {
             done: 296,
             total: 388,
             locations: [],
+            entries: 0,
         });
         expect(s.current).toBe('East Clock Town');
         applyJobEvent(s, { kind: 'resting' });

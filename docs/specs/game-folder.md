@@ -23,7 +23,8 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
 
 ### Where a candidate comes from
 
-- **GAMEDIR-01** A folder is proposed from three sources and no other: the folder holding the
+- **GAMEDIR-01** A folder is proposed from four sources and no other, the fourth being a PC game's
+  checked file on Windows (GAMEDIR-40): the folder holding the
   program file the PC's own process table gives for the running game's process; for a program run
   from an AppImage, the folder holding the AppImage file the process's own environment names
   (`APPIMAGE`), used only when the program's own file lies inside the `APPDIR` that environment
@@ -92,8 +93,8 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
 ### Shown, then agreed, then remembered
 
 - **GAMEDIR-07** Nothing in the folder is read, listed to the player or counted before the player
-  agrees; "No game files found in the usual places" isn't said above the offer. The game's row in Settings → Plugins says "<game> is running from <folder>. Build maps
-  from it?" (on a device that may change plugins, PAIRING-16) with the lines of the files the plugin reads (FILES-06) and the buttons "Use this
+  agrees; "No game files found in the usual places" isn't said above the offer. The game's permissions page says, under "Folder found" (SETTINGS-594), "Found a folder for <game>: <folder>. Build maps
+  from it?" and "GameSlate remembers this folder for <game>." (on a device that may change plugins, PAIRING-16) with the one line of the files the game's maps are built from under that folder, and no other game's or folder's (SETTINGS-620), and the buttons "Use this
   folder" and "Not this one". The folder is named as `shown` names every path (`~/…` inside the
   home folder, else only its last part, WINDOWS-08); the full path goes to the log only.
 - **GAMEDIR-08** The answer is one POST, `/api/plugins/game-folder`, from the PC's page or a paired
@@ -138,11 +139,11 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
 - **GAMEDIR-12** A program's path and environment come only from `Os.processes` (`exePath`,
   `environment`), so the daemon names no OS; a pid the daemon was told (a wrapper's) is taken as
   told (residual below). A system that won't say (Windows, which refuses both
-  to anything but a known emulator, WINMEM-02, OSPROC-05) proposes nothing, and the log says
-  "[folders] <game id>: can't tell where the program's file is: <the OS's own reason>" (or "…
-  can't tell the program's environment: …"). The Windows folder rule is built and held
-  by tests on Windows-form paths; the process side isn't, because no Windows process of a plugin's
-  game is matched at all yet (it attaches to known emulators only).
+  to anything but a known emulator, WINMEM-02, OSPROC-05) proposes nothing from that view, and
+  the log says "[folders] <game id>: can't tell where the program's file is: <the OS's own
+  reason>" (or "… can't tell the program's environment: …"). A PC game found running on Windows
+  is offered by GAMEDIR-40 instead, from the path the daemon itself checked (WINGAME-05), never by
+  making `exePath` answer. The Windows folder rule is held by tests on Windows-form paths.
 - **GAMEDIR-13** What each field of the design is, who controls it and who gets it is the table
   below, and none of it leaves the PC.
 - **GAMEDIR-14** The only text a plugin supplies, the variable name, may not be one of the
@@ -179,8 +180,97 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
   about when any location's named subfolder is bad, even a location that holds no files there
   (GAMEDIR-06), while an agreed folder's build skips only the location with the bad subfolder
   and reads the others.
+- **GAMEDIR-30** The name an agreed folder is known by outside the PC is a hash salted with a
+  secret the daemon makes at each start, so a device that sees the name can't confirm a guessed
+  path by hashing it. A name from an earlier run is "not offered"; the cog's next listing carries
+  the new one.
+- **GAMEDIR-44** A folder the player blocked stays blocked after the daemon restarts, though its
+  name in the cog changes at each start (GAMEDIR-30): a block of an agreed folder is saved under
+  its real folder, which no screen or answer says, and a block an older build saved under the
+  unsalted name still holds, and is cleared by switching the folder on.
+- **GAMEDIR-31** The cog doesn't say where a game runs from: a found folder may have come from
+  the data variable, not the program's place. It says "Found a folder for <game>: <folder>".
+
+### What a yes covers (#913)
+
+- **GAMEDIR-45** A yes to a folder covers the files that were shown with it, and no others: the
+  record keeps, for that plugin's game and that folder, the patterns the offer listed (the game's
+  declared files then). A build, the cog's listing and the file review read and say only those from
+  the folder. A file the plugin declares later, by an update, is not read from it until the player
+  says yes again (GAMEDIR-46).
+- **GAMEDIR-46** When a game's declared files grow beyond those an agreement recorded, the folder
+  is offered again while the game is found running from it, with every file the plugin now reads
+  there; the old files keep being read meanwhile. A yes records all of them; a no leaves the old
+  files as they were and is not asked again until the game declares files beyond those the no was
+  answered for (GAMEDIR-52). An agreement made before the files were recorded has none recorded: it
+  reads nothing and is offered again, as it can't say what was shown (GAMEDIR-49).
+- **GAMEDIR-47** An agreement is for one game: another game of the same plugin that declares the
+  same folder, or the same files, reads nothing from a folder it was not agreed for, and its yes
+  records its own files.
+- **GAMEDIR-48** An answer is for the files the offer listed: the offer's id holds them, so a yes
+  sent for an offer made before the plugin was updated to declare other files is not the offer
+  (`that folder is no longer the one offered`) and records nothing.
+- **GAMEDIR-49** An agreement with no files recorded (made by an older build) is not said to hold
+  none of the game's files, which it may. The cog says `<the product> needs your yes again for
+  <folder>: start the game, then answer on its permissions page`, and the game's page the same
+  while the game isn't running; it says nothing of the kind while the offer is up.
+- **GAMEDIR-50** The renewed offer (GAMEDIR-46) is easy to find: the game's page links to its
+  permissions page whenever a folder is found, the Maps headline's line says a folder waits for the
+  player's answer, and the build question asks about the found folder, in place of building from the
+  files already agreed, when the found folder is the one agreed.
+- **GAMEDIR-51** A file the plugin declares is covered by an agreement when a pattern recorded
+  matches it, whatever the case of the file's name (`*.bin` recorded covers `A.BIN`; `*` never
+  reaches into a subfolder; the folder part is compared exactly, as on Linux `Mods/` and `mods/` are
+  two folders), so an update that asks for less keeps the folder with no new yes.
+- **GAMEDIR-52** A no records the files it was answered for: the folder is offered again when the
+  game declares a file beyond them, and not before. A no recorded without files (an older build's)
+  is not asked again.
+- **SETTINGS-712** The words of GAMEDIR-49 (`needs your yes again … start the game, then answer`)
+  are said only while the answer can still be given by starting the game (#953, from the review of
+  #945). After a no to the renewed offer, the agreement with no files recorded says instead
+  `<the product> reads nothing from <folder>: you said no; Remove permissions on the game's page
+  asks again`, and it is left out, with the offer, while the offer is up. A folder the manifest
+  itself offers for the game says nothing of the kind: the manifest's copy of it is the one listed.
+- **SETTINGS-713** A game's maps are not built by themselves at its launch (MAP-80) while the folder
+  it is found running from is one already agreed to and its offer is up again (GAMEDIR-46, 49): the
+  build would start from the old files, the maps would then exist, and the question about the
+  renewed offer (GAMEDIR-50) would be gone before it was answered. The build starts as before once
+  the player has answered it (a yes or a no), and for a game found running from a folder not yet
+  agreed.
+
+### A PC game running on Windows (#720, with `windows-games.md`)
+
+- **GAMEDIR-40** A PC game the daemon identified on Windows (WINGAME-05) offers the folder
+  holding the file whose path the daemon itself checked, as a fourth source, `run`: after the
+  player's Allow to read that run (WINGAME-10), and never before. Before the Allow nothing about
+  the folder is looked at, listed or logged, and nothing is taken from the process (`exePath` and
+  `environment` stay refused, GAMEDIR-12), a plugin, a request or the program's arguments. The
+  path counts only as a plain absolute path (GAMEDIR-01).
+- **GAMEDIR-41** The Allow to read a game is not an agreement to build from its folder: the folder
+  is judged by GAMEDIR-03..06 and asked about with its own question, answered by its own yes
+  (GAMEDIR-07, 08), remembered and judged again at each listing and build (GAMEDIR-09) as any
+  other. What a yes covers is that folder for that plugin and game, and the files shown with it
+  (GAMEDIR-45); it is asked again only when the game's files grow (GAMEDIR-46).
+- **GAMEDIR-42** A folder of this source that the rule refuses for the place itself (a game
+  unzipped in Downloads, on the Desktop or in Documents, WINDOWS-07) is said in the cog with the
+  reason, then a sentence of its own: "Move the game's folder to ~/Games and start it again."
+  Nothing else gets the sentence (a link inside the folder, a folder that couldn't be checked, a
+  folder swapped for a link since the check, another source), and it is said whatever else is
+  listed, an empty `~/Games/<game>` included, but not while an offered folder (the manifest's or
+  one agreed to) already holds the game's files: that player isn't told to move. The sentence is
+  fixed text, no rule is loosened. A folder swapped for a link after the file was checked is
+  refused, not offered under its target.
+- **GAMEDIR-43** The folder of a run lasts that run (GAMEDIR-18): it is forgotten when the run
+  ends, when the game stops, and when the Allow is taken away (Forget, Never, a block). An
+  agreement already made stays, as for any folder.
 
 ## Tests
+
+- **GAMEDIR-30:** `running-folders.test.ts`: the name isn't the unsalted hash, is steady within a
+  run and differs between two runs.
+- **GAMEDIR-44:** `blocked-folder-restart.test.ts`: blocked by alias then restarted, an old
+  unsalted block, switching on and off again after a restart, and the old maps switch's hold.
+- **GAMEDIR-31:** `PluginsSection.test.tsx` (GAMEDIR-07's row): the found folder's words.
 
 - **GAMEDIR-01, 02, 12, 14, 17, 18:** `running-folders.test.ts` on a faked process view: the exe's folder; an
   AppImage's, whose own folder is the `APPIMAGE` file's only inside its `APPDIR`; the declared
@@ -194,7 +284,7 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
   file, a named subfolder that is a link out. Each row proved by removing its check.
 - **GAMEDIR-07, 08:** `running-folders.test.ts` (the store: offer, agree, decline, an answer the
   PC doesn't offer, a path in a build request, the listing holding no path, a build reading only
-  the declared files); the web (`PluginsSection.test.tsx`): the row's words, "Use this folder"
+  the declared files); the web (`PluginPage.test.tsx`): the row's words, "Use this folder"
   sends the offer's id, "Not this one" the decline, a viewer isn't asked.
 - **GAMEDIR-09, 10:** the same file: an agreed folder emptied, linked to `~/.ssh`; a subfolder
   leading out; the order against an empty manifest folder (the first offered folder, which build
@@ -207,9 +297,24 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
   named; a data-variable folder with a link-out subfolder is said in fixed words only; a
   location with a bad subfolder and no files stops the offer but not the other location's build.
   Each proved by breaking its code.
+- **GAMEDIR-40..43:** `run-folder.test.ts`: the candidate from a Windows-form and a plain path and
+  none from a relative or control-character one; nothing is seen before the Allow and the folder
+  is offered after it; a run in Downloads is refused with the move sentence and one in `~/Games`
+  is offered and agreed; the folder goes with the run's end and the Allow's removal
+  (`consent-desk-windows.test.ts`: the hook's calls and their order).
 - **GAMEDIR-13, 15, 16:** the route's `who` (`route-levels.test.ts`); agreements per plugin and
   game, forgotten with the grants, named in the review, and the listing for a device that isn't
   paired (`running-folders.test.ts`).
+
+- **GAMEDIR-45..47:** `agreed-files.test.ts`: an agreed folder read for the files recorded and not
+  for a file an update added; the offer back with every file, and a yes widening the read; a no
+  keeping the old read and not asking again; a record without files reading nothing and asked
+  again; two games of one plugin with one folder and different files.
+- **GAMEDIR-48..52:** `agreed-files.test.ts`: a yes answered with an old offer's id refused and
+  nothing recorded; the words of an older record, with the offer up and not; an update that asks
+  for less or changes case; a no kept until the files grow. `GameFilesNote.test.tsx`,
+  `games-list.test.ts`, `buildQuestionRules.test.ts`: the link, the headline's line and the question
+  for a renewed offer.
 
 ## Security design (`.claude/rules/security-design.md`)
 
@@ -218,6 +323,7 @@ Nothing leaves the PC. What moves, who controls it, and where it goes:
 | What | Controlled by | Goes to, through |
 |---|---|---|
 | The program's file path | the process table of the PC (the player's own program) | the folder rule, then the log in full; the screen as `shown` names it (home-relative, else the last part) |
+| The checked program's path (a PC game on Windows) | the daemon's own check of the running program (WINGAME-05), never the process's `exePath`, a plugin or a request | the folder rule, after the Allow only; shown as `shown` names it; the full path to the log only |
 | The `APPIMAGE` value and the declared variable's value | the program's own environment (whoever started it: the player) | only judged by the folder rule as a candidate; never shown unless it passes |
 | The declared variable's name (`dataFolderEnv`) | the plugin (hostile): `[A-Z][A-Z0-9_]{0,63}`, never `HOME`, `PATH`, `XDG_*`, `TMP*` or a name saying it is a secret (GAMEDIR-14) | the PC's own lookup in the process's environment; the name appears on no screen |
 | A candidate's verdict and reason | the core's fixed words | the player's screen (the cog, any device that can open Settings) |

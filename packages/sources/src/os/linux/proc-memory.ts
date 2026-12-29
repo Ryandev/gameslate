@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { mappedElfBuildId, parseElfFile, type ElfSymbol } from '../../elf.js';
+import { parseElfFile, type ElfSymbol } from '../../elf.js';
+import { loadedBuildId } from '../../loaded-build.js';
 import type { LoadedModule, MemoryMapping, MemoryReader } from '../../memory.js';
 import { parsePeFile } from '../../pe.js';
 import type { MemoryRegion, SharedMapping } from '../../platforms/common/console-memory.js';
@@ -38,7 +39,9 @@ function parseProcMapsLine(line: string): MemoryMapping | null {
     if (!startHex || !endHex || !perms) return null;
     const pathname = parts.length >= 6 ? parts.slice(5).join(' ') : '';
     const shared = sharedMappingOf(trimmed, parts, pathname);
+    const privateAnonymous = perms.includes('p') && pathname === '' && parts[4] === '0';
     return {
+        ...(privateAnonymous ? { privateAnonymous } : {}),
         start: BigInt('0x' + startHex),
         end: BigInt('0x' + endHex),
         readable: perms.includes('r'),
@@ -72,7 +75,12 @@ export function readableRegionsOf(
 export function sharedReadableRegionsOf(mappings: readonly MemoryMapping[]): MemoryRegion[] {
     return mappings
         .filter(m => m.readable && !GPU_DEVICE.test(m.pathname))
-        .map(m => ({ start: m.start, end: m.end, ...(m.shared ? { shared: m.shared } : {}) }));
+        .map(m => ({
+            start: m.start,
+            end: m.end,
+            ...(m.shared ? { shared: m.shared } : {}),
+            ...(m.privateAnonymous ? { privateAnonymous: true } : {}),
+        }));
 }
 
 /**
@@ -237,7 +245,7 @@ export class LinuxProcMemoryReader implements MemoryReader {
         const base = first.start;
         return {
             base,
-            build: mappedElfBuildId((at, length) => this.read(base + BigInt(at), length)),
+            build: loadedBuildId((at, length) => this.read(base + BigInt(at), length)),
         };
     }
 

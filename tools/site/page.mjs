@@ -94,7 +94,8 @@ export const SHOTS = [
         alt: 'The GameSlate app’s Missions page for Freedoom’s first level: get the Blue Passcard, reach the exit, and find each of the four secrets',
         caption: 'The keys, the exit and each secret, in one list.',
         quotes: [
-            'Find secret 1 of 4, about 8 m north-west of the Strength Symbiote',
+            'Secret',
+            'About 8 m north-west of the Strength Symbiote',
             'Reach the exit',
             'On Map',
         ],
@@ -162,7 +163,7 @@ export const TABS = [
         id: 'missions',
         tab: 'Missions',
         title: 'What is left to do here',
-        text: 'Objectives and side quests, ticked off as the game records them. In Doom each level’s list is worked out on your PC from the level itself: the keys and the doors they open, the exit, and every secret with where to look, as in “Find secret 1 of 4, about 8 m north-west of the Strength Symbiote”. On Map shows it on the Map; Ask Guide asks Chat.',
+        text: 'Objectives and side quests, ticked off as the game records them. In Doom each level’s list is worked out on your PC from the level itself: the keys and the doors they open, the exit, and every secret with where to look, as in “About 8 m north-west of the Strength Symbiote”. On Map shows it on the Map; Ask Guide asks Chat.',
         shot: 'missions',
     },
     {
@@ -264,6 +265,10 @@ export function stockThemeBlock(css) {
     return block;
 }
 
+/** The browsers it is for (BROWSER-08); the app's own check turns away only one that can't work. */
+const BROWSERS =
+    "Chrome, Edge or Safari, in a version from the last two years. Firefox may work, but we haven't tested it.";
+
 /** The page. `support` is the plugins' support data (tools/site/support.json). */
 export function renderSitePage(support = readSupport()) {
     const main = `<div class="wrap hero">
@@ -273,7 +278,7 @@ export function renderSitePage(support = readSupport()) {
 <p class="lede">GameSlate runs on your gaming PC, reads the game you are playing, and shows it on your phone or tablet: where you are, what you carry, what is left to do. Nothing about your game leaves your home unless you use Chat; the few downloads GameSlate makes tell the other end your PC’s internet address.</p>
 <p class="cta"><a class="btn" href="${DEMO_PATH}" data-testid="try-demo">Try the live demo</a><a class="btn btn-ghost" href="#works">Does it work for me?</a></p>
 <p class="note">The demo runs Freedoom in your browser with the real app beside it. Nothing to install.</p>
-</div>
+<p class="note">${esc(BROWSERS)}</p></div>
 ${shot(shotById('map'))}
 </div>
 ${worksSection(support)}
@@ -289,7 +294,7 @@ ${TABS.map(tabSection).join('\n')}
 </section>
 <section id="trust" class="wrap" aria-labelledby="trust-title">
 <h2 id="trust-title">Yours, on your own network</h2>
-<p class="intro">GameSlate is free and open source (MIT). It is a service on your PC and a web page on your devices: no account, no cloud.</p>
+<p class="intro">GameSlate is free and open source (GNU GPL). It is a service on your PC and a web page on your devices: no account, no cloud.</p>
 <ul class="cards two">${TRUST.map(card).join('')}</ul>
 </section>
 ${aiSection()}`;

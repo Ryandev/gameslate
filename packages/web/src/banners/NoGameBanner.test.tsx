@@ -350,3 +350,61 @@ describe("the map's place caption", () => {
         expect(r.container.querySelector('.map-place-caption')?.textContent).toBe('Street');
     });
 });
+
+describe('SHELL-58: the no-game line on a Windows PC', () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const line = async (pcOs: string | null, windowsGames = true, asked = false) => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(
+                    pcOs === null
+                        ? new Response('{}', { status: 500 })
+                        : new Response(
+                              JSON.stringify({
+                                  lan: false,
+                                  fixed: false,
+                                  link: null,
+                                  pcOs,
+                                  windowsGames,
+                                  here: true,
+                                  problem: null,
+                              }),
+                          ),
+                ),
+            ),
+        );
+        const r = render(
+            <NoGameBanner
+                stream="not-streaming"
+                connStatus="live"
+                gameUnread={false}
+                pageStale={false}
+                lastPlayed={null}
+                asked={asked}
+            />,
+        );
+        await act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        return r.text();
+    };
+
+    it('SHELL-58: windows with listed games says to start a game GameSlate supports, which asks the first time', async () => {
+        expect(await line('windows')).toBe(
+            'No game streaming. Start a game GameSlate supports. The first time, it asks to read it. How to set up GameSlate',
+        );
+    });
+
+    it('SHELL-58: another system, a Windows PC with no listed game, and a PC that does not say, keep the launch line', async () => {
+        const linux =
+            'No game streaming. Launch a game through GameSlate to start. How to set up GameSlate';
+        expect(await line('other')).toBe(linux);
+        expect(await line('windows', false)).toBe(linux);
+        expect(await line(null)).toBe(linux);
+    });
+
+    it('SHELL-60: with a game running that waits for an answer there is no no-game line', async () => {
+        expect(await line('windows', true, true)).toBe('');
+    });
+});

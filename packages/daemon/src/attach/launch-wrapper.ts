@@ -14,12 +14,14 @@ import {
 } from '@gameslate/sources';
 import type { IpcMessage } from '../config/boundaries.js';
 import type { PackProvider } from '../pack/pack-views.js';
-import { buildIdOf, matchPluginForPid } from './process-match.js';
+import { buildIdOf } from './process-match.js';
+import { matchedWalk } from './process-walk.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { plainBuildId, type FoundVersion } from '../unsupported-version.js';
 import { logRefused, neverReadNotice } from './never-read.js';
 import { notReadNotice } from './reading-blocks.js';
+import { waitsToRestart } from './restart-wait.js';
 import { UnclaimedConsoles } from './unclaimed-console.js';
 
 /** What the wrapper asks before it opens a game and while it reads one (SETTINGS-74): the block
@@ -49,39 +51,6 @@ export function bridgeStateMessage(
         ...(readBy ? { plugin: readBy } : {}),
         state,
     };
-}
-
-/** Every descendant of rootPid, breadth first, given each process's children. */
-export function descendantPids(rootPid: number, children: ReadonlyMap<number, number[]>): number[] {
-    const result: number[] = [];
-    const queue = [rootPid];
-    for (let cur = queue.shift(); cur !== undefined; cur = queue.shift()) {
-        for (const child of children.get(cur) ?? []) {
-            result.push(child);
-            queue.push(child);
-        }
-    }
-    return result;
-}
-
-function readChildrenMap(): Map<number, number[]> {
-    const children = new Map<number, number[]>();
-    /* the wrapper is Linux only: Windows' view refuses what it needs (stat, command lines) by name, so a
-     * wrapper there fails loud instead of finding no descendants */
-    const processes = processesOf(currentOs());
-    let pids: number[];
-    try {
-        pids = processes.listPids();
-    } catch {
-        /* Recovered: the process table can't be listed: no descendants to find. */
-        return children;
-    }
-    for (const pid of pids) {
-        const ppid = processes.parentPid(pid);
-        if (ppid === null) continue;
-        children.set(ppid, [...(children.get(ppid) ?? []), pid]);
-    }
-    return children;
 }
 
 /** A record the wrapper sends the daemon, and its plugin's own words beside it. */
@@ -115,8 +84,8 @@ export class WrapperProblems {
     private readonly seen = new Set<string>();
     private readonly pending: IpcMessage[] = [];
     private send: ((message: IpcMessage) => boolean) | null = null;
-    /* told the daemon the reads stopped, and no state was read since */
-    private stopTold = false;
+    /* the failed read the daemon was told of, while no state was read since */
+    private stopped: Extract<IpcMessage, { type: 'bridge:reading-stopped' }> | null = null;
 
     /** `said` is the plugin's error's own words, sent beside the record, plain, for the PC's page
      * alone (REPORTS-26): the first a record was made with. */
@@ -131,21 +100,22 @@ export class WrapperProblems {
 
     /** The plugin's `poll` failed: the daemon says its game's reading stopped (REPORTS-25). */
     readingFailed(record: ProblemRecord): void {
-        if (this.stopTold) return;
-        this.stopTold = true;
-        this.pending.push({ type: 'bridge:reading-stopped', record });
+        if (this.stopped) return;
+        this.stopped = { type: 'bridge:reading-stopped', record };
+        this.pending.push(this.stopped);
         this.flush();
     }
 
     /** The next failed read is told again: a state was read and sent, or the game's session ended. */
     tellAgain(): void {
-        this.stopTold = false;
+        this.stopped = null;
     }
 
-    /** A connection to the daemon: a restarted daemon has no line up, so a failed read is told
-     * again, and what queued while it was away goes now. */
+    /** A connection to the daemon: a restarted daemon has no line up, so the failed read is told
+     * again (a plugin waiting for its restart fails no more reads: REPORTS-54), and what queued
+     * while it was away goes now. */
     relinked(): void {
-        this.tellAgain();
+        if (this.stopped && !this.pending.includes(this.stopped)) this.pending.push(this.stopped);
         this.flush();
     }
 
@@ -368,13 +338,34 @@ export class WrappedGame {
         if (this.link.send(found.message)) this.unsupportedSaid = found.detail;
     }
 
+    /* Whether a game found may be opened now. */
+    private mayOpen(plugin: PinnedSource): boolean {
+        /* blocked: named to the player, never opened (SETTINGS-74, 75) */
+        if (this.gate.refused(plugin.gameId)) {
+            const detail = notReadNotice(
+                this.gate.titleOf(plugin.gameId),
+                this.gate.problem?.() ?? null,
+            );
+            if (detail !== this.lastBlockedNotice)
+                this.link.send({ type: 'bridge:unsupported', detail });
+            this.lastBlockedNotice = detail;
+            return false;
+        }
+        this.lastBlockedNotice = null;
+        /* its plugin was switched off as it started: not opened again until it may restart */
+        return !waitsToRestart(plugin);
+    }
+
     /* The walk itself: true once a game is opened; a game found but not read goes to `unsupported` */
     private scanWalk(
         rootPid: number,
         unsupported: (detail: string, version: FoundVersion | undefined) => void,
     ): boolean {
-        for (const pid of [rootPid, ...descendantPids(rootPid, readChildrenMap())]) {
-            const match = matchPluginForPid(pid, this.reading.plugins, this.reading.hashes);
+        for (const { pid, match } of matchedWalk(
+            rootPid,
+            this.reading.plugins,
+            this.reading.hashes,
+        )) {
             const { plugin, peExePath, console: emulated, unsupportedDetail } = match;
             const { unsupportedVersion } = match;
             /* never read (SETTINGS-104, 105): nothing opened or recorded, but its children are
@@ -394,18 +385,7 @@ export class WrappedGame {
             if (unsupportedDetail) unsupported(unsupportedDetail, unsupportedVersion);
             else if (!plugin) this.unclaimed.check(pid);
             if (!plugin) continue;
-            /* blocked: named to the player, never opened (SETTINGS-74, 75) */
-            if (this.gate.refused(plugin.gameId)) {
-                const detail = notReadNotice(
-                    this.gate.titleOf(plugin.gameId),
-                    this.gate.problem?.() ?? null,
-                );
-                if (detail !== this.lastBlockedNotice)
-                    this.link.send({ type: 'bridge:unsupported', detail });
-                this.lastBlockedNotice = detail;
-                continue;
-            }
-            this.lastBlockedNotice = null;
+            if (!this.mayOpen(plugin)) continue;
             const reader = processesOf(currentOs()).openMemory(pid, peExePath);
             if ('refused' in reader) continue;
             const created = this.open(plugin, reader, emulated);
@@ -424,6 +404,34 @@ export class WrappedGame {
         }
         return false;
     }
+}
+
+/** The failure to say for a child's 'error' event, or null when the child had started (it has a
+ * pid): such an error, a signal that could not be delivered say, does not end the run. */
+export function unstartedFailure(
+    pid: number | undefined,
+    command: string,
+    err: { code?: string; message: string },
+): { text: string; exit: number } | null {
+    return pid === undefined ? startFailure(command, err) : null;
+}
+
+/** What to say when the game could not be started (FIRSTRUN-24): what went wrong in a
+ * player's words, not a stack trace; the exit code the shell expects (127 not found, 126 not run). */
+export function startFailure(
+    command: string,
+    err: { code?: string; message: string },
+): { text: string; exit: number } {
+    if (err.code === 'ENOENT') {
+        const here = command.includes('/') ? '' : ` If it's in this folder, type ./${command}`;
+        return { text: `Couldn't find ${command}.${here}`, exit: 127 };
+    }
+    if (err.code === 'EACCES')
+        return {
+            text: `${command} isn't allowed to run. If it's a file you downloaded, make it runnable first: chmod +x ${command}`,
+            exit: 126,
+        };
+    return { text: `Couldn't start ${command}: ${err.message}`, exit: 126 };
 }
 
 /**
@@ -475,6 +483,17 @@ export async function runLaunchWrapper(
     }, POLL_MS);
 
     return await new Promise<number>(resolve => {
+        /* the game never started (no pid): say why, once, and end as the exit would; an error
+         * after it started (a signal that can't be delivered) is not the end of the run */
+        child.on('error', err => {
+            const failure = unstartedFailure(child.pid, command, err);
+            if (failure === null) return;
+            console.error(`gameslate run: ${failure.text}`);
+            clearInterval(timer);
+            game.stop();
+            link.end();
+            resolve(failure.exit);
+        });
         child.on('exit', code => {
             clearInterval(timer);
             game.stop();

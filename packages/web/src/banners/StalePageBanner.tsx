@@ -1,7 +1,7 @@
 /**
  * Says this page is older than the PC's GameSlate, when the daemon sent messages it can't take
- * (SHELL-20). It asks for a reload and never reloads: a page left open through a deploy keeps its
- * old app on purpose.
+ * (SHELL-20). It asks for a reload and the banner itself never reloads (the page may reload itself
+ * when it wakes: SHELL-62).
  */
 export function StalePageBanner({ stale }: { stale: boolean }) {
     if (!stale) return null;

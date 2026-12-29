@@ -12,21 +12,46 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export const STANDALONE_CHECKS = [
+    'ui-check-actor-tiles.mjs',
+    'ui-check-consent-reach.mjs',
+    'ui-check-dropped-by.mjs',
+    'ui-check-floor-tags.mjs',
     'ui-check-goal-pins.mjs',
+    'ui-check-whole-map.mjs',
+    'ui-check-exit-names.mjs',
+    'ui-check-manual.mjs',
     'ui-check-map-bars.mjs',
     'ui-check-map-crossfade.mjs',
+    'ui-check-map-group.mjs',
     'ui-check-map-lit-end.mjs',
+    'ui-check-map-tabs.mjs',
     'ui-check-next-mark.mjs',
+    'ui-check-number-squares.mjs',
     'ui-check-pad-phone.mjs',
+    'ui-check-place-plate.mjs',
+    'ui-check-row-pins.mjs',
     'ui-check-ask-hidden.mjs',
+    'ui-check-settings-list.mjs',
+    'ui-check-settings-shell.mjs',
+    'ui-check-settings-popup.mjs',
+    'ui-check-missions-pictures.mjs',
+    'ui-check-missions-taps.mjs',
+    'ui-check-tile-tick.mjs',
+    'ui-check-connect.mjs',
+    'ui-check-build-question.mjs',
+    'ui-check-read-question.mjs',
+    'ui-check-settings-plugins.mjs',
+    'ui-check-settings-needs-you.mjs',
 ];
 
 /**
  * A check script that runs itself on load (`await main();`, `void main();`, `main().catch(...)`,
- * `.then(`, `.finally(` at its top level, a trailing `// note` allowed), not a library.
+ * `.then(`, `.finally(` at its top level, a trailing `// note` allowed) or ends in a top-level
+ * `process.exit(...)`, not a library.
  */
 export const runsItself = source =>
-    /^(?:await |void )?main\(\)(?:\.(?:catch|then|finally)\(|;?\s*(?:\/\/.*)?$)/m.test(source);
+    /^(?:await |void )?main\(\)(?:\.(?:catch|then|finally)\(|;?\s*(?:\/\/.*)?$)/m.test(source) ||
+    /^process\.exit\(/m.test(source);
 
 /**
  * What the full demo adds from the standalone checks (DEMO-63): nothing with a game subset

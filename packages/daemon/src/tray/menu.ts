@@ -2,6 +2,7 @@ import {
     FACTORY_RESET_NAME,
     FACTORY_RESET_QUESTION as QUESTION_TEXT,
 } from '../pairing/factory-reset-words.js';
+import { PRODUCT_NAME } from '../brand.js';
 
 /*
  * What the Windows tray icon offers (docs/specs/windows-tray.md): the right-click menu, its status
@@ -10,7 +11,7 @@ import {
  */
 
 /** What a click on the tray icon or its menu asks GameSlate to do. */
-export const TRAY_COMMANDS = ['open', 'restart', 'factory-reset', 'quit'] as const;
+export const TRAY_COMMANDS = ['open', 'connect', 'restart', 'factory-reset', 'quit'] as const;
 export type TrayCommand = (typeof TRAY_COMMANDS)[number];
 
 /** The menu's ids, as WM_COMMAND and TrackPopupMenu carry them (0 means nothing was chosen). */
@@ -19,6 +20,7 @@ export const MENU_IDS: Readonly<Record<TrayCommand, number>> = {
     restart: 2,
     quit: 3,
     'factory-reset': 4,
+    connect: 5,
 };
 
 /** What the tray's message box asks before Factory reset acts (PAIRING-18, TRAY-13): the PC's
@@ -32,7 +34,7 @@ export const FACTORY_RESET_QUESTION = {
  * only, as the error's may carry anything; why it failed is in GameSlate.log. */
 export const FACTORY_RESET_FAILED = {
     caption: FACTORY_RESET_NAME,
-    text: "GameSlate couldn't be reset: see its log.",
+    text: `${PRODUCT_NAME} couldn't be reset: see its log.`,
 } as const;
 
 /** What a command came to: done, refused as GameSlate stops, or a Factory reset that failed,
@@ -49,6 +51,10 @@ export function statusLine(gameTitle: string | null): string {
     return gameTitle === null ? 'Waiting for a game' : `Watching ${gameTitle}`;
 }
 
+/** The one name of the way in for a phone or tablet, the tray's and the page's button alike
+ * (FIRSTRUN-03); never "Add a device", which is pairing. */
+export const CONNECT_LABEL = 'Connect a phone or tablet';
+
 /** The right-click menu, in the maintainer's order (TRAY-03), with Factory reset before Quit
  * (TRAY-13). "Open" is the left click's action, so it's the menu's default item (drawn bold), as
  * Windows' own tray icons do. */
@@ -56,10 +62,11 @@ export function trayMenu(status: string): TrayMenuItem[] {
     return [
         { kind: 'status', label: status },
         { kind: 'separator' },
-        { kind: 'command', command: 'open', label: 'Open GameSlate', isDefault: true },
-        { kind: 'command', command: 'restart', label: 'Restart GameSlate', isDefault: false },
+        { kind: 'command', command: 'open', label: `Open ${PRODUCT_NAME}`, isDefault: true },
+        { kind: 'command', command: 'connect', label: CONNECT_LABEL, isDefault: false },
+        { kind: 'command', command: 'restart', label: `Restart ${PRODUCT_NAME}`, isDefault: false },
         { kind: 'command', command: 'factory-reset', label: 'Factory reset…', isDefault: false },
-        { kind: 'command', command: 'quit', label: 'Quit GameSlate', isDefault: false },
+        { kind: 'command', command: 'quit', label: `Quit ${PRODUCT_NAME}`, isDefault: false },
     ];
 }
 
@@ -108,6 +115,8 @@ export class TrayCommands {
     constructor(
         private readonly actions: {
             openPage: () => void;
+            /** the PC's own ask for the Connect card (FIRSTRUN-03, 04) */
+            connect: () => void;
             factoryReset: () => void;
             restart: () => void;
             quit: () => void;
@@ -117,23 +126,27 @@ export class TrayCommands {
 
     run(command: TrayCommand): TrayOutcome {
         if (this.stopping) {
-            this.actions.log(`[tray] ${command}: GameSlate is already stopping`);
+            this.actions.log(`[tray] ${command}: ${PRODUCT_NAME} is already stopping`);
             return 'stopping';
         }
         switch (command) {
             case 'open':
                 this.actions.openPage();
                 return 'done';
+            case 'connect':
+                this.actions.log('[tray] Connect a phone or tablet');
+                this.actions.connect();
+                return 'done';
             case 'factory-reset':
                 return this.factoryReset();
             case 'restart':
                 this.stopping = true;
-                this.actions.log('[tray] Restart GameSlate');
+                this.actions.log(`[tray] Restart ${PRODUCT_NAME}`);
                 this.actions.restart();
                 return 'done';
             case 'quit':
                 this.stopping = true;
-                this.actions.log('[tray] Quit GameSlate');
+                this.actions.log(`[tray] Quit ${PRODUCT_NAME}`);
                 this.actions.quit();
                 return 'done';
         }

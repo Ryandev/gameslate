@@ -215,11 +215,40 @@
   read by touch; a "?" tile's card names nobody (QUEST-89).
 - **QUEST-92** On a wide screen (an iPad) a tile is about 130px, six or seven across, as Blasphemous
   draws its enemies; a phone stays about four across. The details follow the columns drawn.
-- **QUEST-93** The tick or ring sits with the name, never over the picture's corner; the open tile
-  is outlined strongly, over its whole height.
+- **QUEST-102** In Ref's grid of enemies a picture never touches its tile's frame: the frame keeps
+  a margin of 7% of its width on all four sides, and the picture is fitted within what is left,
+  whatever the game, the picture's shape (wide, tall, square) and the screen. The margin belongs to
+  the grid's frame, so the small picture beside an enemy's row and the picture on the map's card are
+  drawn as before. The frame is as wide as its tile and no wider (it used to stick out by its own
+  padding and border). The picture itself is drawn smaller, about 51 px instead of 58 on a phone,
+  with no minimum: an accepted consequence of the 7%. _(#790: Castlevania's Warg and Dracula looked
+  cropped; tools/ui-check-actor-tiles.mjs)_
+- **QUEST-93** The tick or ring, and the unknown mark, sit on the picture's top right corner at
+  every width, never beside the name: full size and about 8px in from the tile's top right corner
+  on a wide tile, small on a phone (QUEST-95). The name is centred on its own line; the open tile
+  is outlined strongly, over its whole height. _(Changed 2026-12-26, the maintainer: "on the
+  enemies under ipad, I want that tick in the top right of the card, like on the phone variant";
+  it was "sits with the name, never over the picture's corner".)_
 - **QUEST-94** Where "?" tiles show what is kept back, "Not met yet: N" is not said again; "Not
   tracked: N" stays, as the tiles do not tell the two apart. The one-column list keeps both.
   With a chip held the "?" tiles stay out (QUEST-63), so an unmet enemy is not marked as in "Bosses".
-- **QUEST-95** On a phone (under 700 px) the tick or ring is small and on the picture's corner, out
-  of the name's line, so an ordinary name stays whole ("Merman" with its tick on one line); on a
-  wider screen it stays beside the name (QUEST-93).
+- **QUEST-95** On a phone (under 700 px) the tick or ring is small (70%) and 6px in on the picture's
+  corner, out of the name's line, so an ordinary name stays whole ("Merman" with its tick on one
+  line); on a wider screen it is full size and 8px in (QUEST-93).
+
+## A choice that stands for several places (#523)
+
+- **QUEST-98** An actor filter's choice may name `locationIds`, several of the state's
+  `locationId`s, besides the one `locationId`; the catalogue is refused when a choice names both,
+  or an empty list. A filter that `startsOnHere` is valid when any choice names either. _(#523; sdk,
+  with the drawing of QUEST-99 in the same version)_
+- **QUEST-99** The list opens on the choice whose `locationId` or any of whose `locationIds` is
+  where the player is, and Ref draws the filter among the places as it does a one-place choice.
+  _(#523)_
+- **QUEST-100** An actor note's drop may name the catalogue item it is (`itemId`, sdk 0.47.0), so the
+  core can match it: the drop's `item` text stays what the enemy's card draws ("Crissaegrim,
+  rarely") and is never matched by name. Absent, the drop names no item. _(#766)_
+- **QUEST-101** An item entry of the guide (`itemGuide`) may carry `droppedBy`, a sentence (sdk 0.47.0): the
+  words of its "Dropped by" line while no enemy can be named (ITEMS-93). Both fields are strict
+  additions: an older core refuses the file and the pack, so a plugin using either needs the sdk that
+  has them. Neither goes to the chat or off the PC. _(#766)_

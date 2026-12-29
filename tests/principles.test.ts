@@ -25,9 +25,9 @@ const repoLinks = (markdown: string): string[] =>
 describe('PRINCIPLES.md', () => {
     const page = read('PRINCIPLES.md');
 
-    it('PRINCIPLES-01: has thirteen principles, each with a link to what holds it', () => {
+    it('PRINCIPLES-01: has fourteen principles, each with a link to what holds it', () => {
         const principles = principlesIn(page);
-        expect(principles.map(p => p.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+        expect(principles.map(p => p.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
         for (const p of principles)
             expect(linksIn(p.text).length, `principle ${p.n}`).toBeGreaterThan(0);
     });
@@ -80,4 +80,48 @@ describe('the rule agents work to', () => {
             expect(read(`.claude/agents/${lens}.md`)).toContain('PRINCIPLES.md');
         },
     );
+});
+
+describe('WINGAME-18: the words that enforced "only emulators" say the new rule', () => {
+    it("WINGAME-18: PRINCIPLES.md 1 says emulators it knows, and the PC games on its own list, once you've said yes to that game, and links the spec", () => {
+        const first = principlesIn(read('PRINCIPLES.md')).find(p => p.n === 1)?.text ?? '';
+        expect(first).toContain(
+            "only to emulators it knows, and to the PC games on its own list, once you've said yes to that game.",
+        );
+        expect(first).toContain('docs/specs/windows-games.md');
+    });
+
+    it("WINGAME-10: the words say the question is for the exact run and the yes is remembered for the game's exact build", () => {
+        for (const file of [
+            'PRINCIPLES.md',
+            'docs/specs/windows-games.md',
+            'docs/specs/windows-memory.md',
+        ])
+            expect(read(file).replace(/\s+/g, ' '), file).toMatch(
+                /remembered for that game's exact build/,
+            );
+        expect(read('PRINCIPLES.md')).not.toMatch(/your yes for that run/);
+    });
+
+    it.each([
+        'docs/specs/windows-memory.md',
+        'docs/specs/os-processes.md',
+        'docs/os.md',
+        'docs/plugin-architecture.md',
+        'deploy/windows/README-tester.md',
+        'tools/site/sections.mjs',
+        'packages/sources/src/os/windows/windows-memory.ts',
+        'packages/sources/src/os/windows/windows-processes.ts',
+        'packages/daemon/src/attach/process-attach.ts',
+    ])('WINGAME-18: %s names the PC games as well as the emulators', file => {
+        expect(read(file)).toMatch(/PC game/);
+    });
+
+    it('WINGAME-18: the security table says what state reaches, not "nothing leaves the PC"', () => {
+        const memory = read('docs/specs/windows-memory.md');
+        const table = memory.slice(memory.indexOf('## Security design'));
+        expect(table).toMatch(/a paired device on the home network \(PAIRING-69\)/);
+        expect(table).toMatch(/the AI when\s+Chat is on/);
+        expect(table).not.toMatch(/Nothing leaves the PC/);
+    });
 });

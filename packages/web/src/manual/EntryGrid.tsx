@@ -3,7 +3,7 @@ import type { ReferenceSection } from '@gameslate/sdk';
 import { getReferenceEntryStatus, spoilerKey } from '@gameslate/sdk';
 import { entryIconSrc } from '../prompt/guide-context.js';
 import { EntryDetails, Sequence } from '../widgets/EntryDetails.js';
-import { PinAction } from '../widgets/GuideBits.js';
+import { EntryPinAction } from '../widgets/RowPinAction.js';
 import { PictureGrid, type PictureTile } from '../widgets/PictureGrid.js';
 import { RowDetails } from '../widgets/RowDetails.js';
 import type { EntryView } from '../widgets/ReferenceSections.js';
@@ -26,9 +26,9 @@ type Props = Pick<PageProps, 'state' | 'ctx' | 'guide'> & {
 
 /** A grid is for a list that is mostly pictures; one with few is cards, not empty boxes (REFMAN-31). */
 export const mostlyPictures = (props: Pick<Props, 'views' | 'guide'>): boolean => {
-    const shown = props.views.filter(v => v.view === 'shown');
-    const pictured = shown.filter(v => entryIconSrc(props.guide, v.entry) !== null);
-    return pictured.length * 2 > shown.length;
+    /* the held-back ones count too, or a page with nothing found yet is tall "?" cards */
+    const pictured = props.views.filter(v => entryIconSrc(props.guide, v.entry) !== null);
+    return pictured.length * 2 > props.views.length;
 };
 
 export function EntryGrid(props: Props) {
@@ -77,12 +77,13 @@ export function EntryGrid(props: Props) {
                             {v.entry.sequence && <Sequence steps={v.entry.sequence} />}
                             {v.entry.summary && <p>{v.entry.summary}</p>}
                             <EntryDetails entry={v.entry} state={state} ctx={ctx} guide={guide} />
-                            {v.entry.pinId && (
+                            {(v.entry.pinId ?? v.entry.pins) && (
                                 <div className="guide-acts">
-                                    <PinAction
+                                    <EntryPinAction
                                         guide={guide}
-                                        pinId={v.entry.pinId}
-                                        locationId={v.entry.locationId}
+                                        entry={v.entry}
+                                        state={state}
+                                        ctx={ctx}
                                     />
                                 </div>
                             )}

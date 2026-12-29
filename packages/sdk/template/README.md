@@ -28,7 +28,7 @@ date; `yarn gameslate-plugin support plugin --built dist/{{id}} --write` rewrite
 
 | Game | Builds | Map & Layers | Camera | Live on Map | Pins & Wayfind | Inventory & Missions | Ref & AI |
 |---|---|---|---|---|---|---|---|
-| [{{name}}](plugin/README.md) | `00000000…` (unit) | _open_ | — | — | — | counters+game icons; no missions | — |
+| [{{name}}](plugin/README.md) | `00000000…` (unit) | _open_ | pan/zoom | — | notes | game icons; no missions | — |
 
 <!-- gameslate:support-table:end -->
 

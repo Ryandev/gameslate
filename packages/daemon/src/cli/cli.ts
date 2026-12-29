@@ -8,11 +8,14 @@ import type { ConsentDesk } from '../attach/consent-desk.js';
 import { DirectAttach, DIRECT_POLL_MS } from '../attach/direct-attach.js';
 import { daemonLoop } from '../loop-watch.js';
 import { InstallRoutes } from '../install/install-routes.js';
+import { hiddenAtStart, pcProblemHere } from '../install/install-start.js';
 import { readInstallState } from '../install/install-state.js';
 import { hiddenPresets } from '../install/install-files.js';
 import { PluginInstaller } from '../install/installer.js';
 import { publicOnlyFetch } from '../install/public-host.js';
 import { runDriveCommand } from './drive-command.js';
+import { pluginLogFor } from './plugin-log.js';
+import { startOrStop, stopForSocketPath, warnIfIpChanged } from './start-notes.js';
 import { runLaunchWrapper, type WrapperProblems } from '../attach/launch-wrapper.js';
 import { attachProblems, problemsFor } from '../problems/daemon-problems.js';
 import { ImageHashes } from '../pack/image-hashes.js';
@@ -21,14 +24,16 @@ import { localMissionLabels } from '../pack/mission-labels.js';
 import { PackCatalog } from '../pack/pack-views.js';
 import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folders.js';
 import { RunningFolders } from '../game-folders/running-folders.js';
+import { BuildQuestion } from '../plugins/build-question.js';
 import { assetJobFor, PluginControl } from '../plugins/control.js';
 import { coalescedAssetsUpdated } from '../plugins/assets-announcer.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { fileGrantsForgettingFolders } from '../plugins/found-folders.js';
-import { PluginSettings } from '../plugins/settings.js';
-import { folderCheck, readerSources, watchBlocks } from '../attach/block-watch.js';
+import { clearLeftovers, folderCheck, readerSources, watchBlocks } from '../attach/block-watch.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { wrapperGate } from '../attach/source-gate.js';
+import { ReadingConsents } from '../attach/reading-consents.js';
+import { QUIET_HOOKS } from './quiet-hooks.js';
 import {
     disposeReplaced,
     inspectForInstall,
@@ -42,15 +47,17 @@ import { loadOrCreateDaemonConfig } from '../config/daemon-config.js';
 import { GameSlateDaemon } from '../server.js';
 import { runLoopbackCommand } from '../loopback-commands.js';
 import { fixedOnByEnv } from '../network/network-access.js';
-import { commandOf, directAttachOn, pageToOpen, startupNotices, statusLines } from './commands.js';
+import { commandOf, directAttachOn } from './commands.js';
 import { ownReaderDeps, startOwnReaders } from '../attach/own-readers.js';
 import { pickOs } from './pick-os.js';
 import { extraAllowedHosts } from '../network/host-allowlist.js';
-import { daemonPaths, type DaemonPaths } from '../config/daemon-paths.js';
+import type { DaemonPaths } from '../config/daemon-paths.js';
+import { devLoad, networkOf, startPaths, type DevWindows } from './dev-windows.js';
+import { announceStart } from './announce.js';
 import { currentOs, processesOf, wallClockMs, type Os } from '@gameslate/sources';
 import { startTesterUpdates } from '../updates/tester-updater.js';
 import type { Tray } from '../tray/tray.js';
-import { openPage, startWindowsTray } from '../tray/windows-tray.js';
+import { startWindowsTray } from '../tray/windows-tray.js';
 import { schedulePluginUpdates } from '../install/update-timers.js';
 
 declare const __GAMESLATE_VERSION__: string | undefined;
@@ -155,9 +162,23 @@ async function runExtractAssets(
         console.error(`No plugin builds assets for "${args[1] ?? ''}".`);
         return 1;
     }
+    /* the same question every reader and builder asks: is this game Blocked? (SETTINGS-296) */
+    const control = pluginControl(paths, plugins, undefined, QUIET_HOOKS);
+    if (control.gameBlocked(game.id)) {
+        console.error(`Reading ${game.title} is blocked in Settings, so no maps are built.`);
+        return 1;
+    }
+    /* the folders its plugin offers are built from only when no files are named, so the game's
+     * hold on them stands for those, as in the cog (SETTINGS-670) */
+    const pluginId = plugins.plugins.find(p => p.manifest.games.some(g => g.id === game.id))
+        ?.manifest.id;
+    const held = pluginId !== undefined && control.mapsHeld({ pluginId, gameId: game.id });
     for (const line of readsText(game.inputs)) console.log(line);
     const pc = gameFolderRoots(os.homedir(), line => console.error(line));
-    const inputs = extractInputs(game, args.slice(2), pc, folderCheck(paths.configDir, pc));
+    const folderOk = folderCheck(paths.configDir, pc);
+    const inputs = extractInputs(game, args.slice(2), pc, folder =>
+        held ? "this game's folders are off in Permissions" : folderOk(folder),
+    );
     if (typeof inputs === 'string') {
         console.error(inputs);
         return 1;
@@ -205,17 +226,23 @@ function pluginControl(
     );
     return new PluginControl({
         loaded: plugins,
-        settings: new PluginSettings(paths.configDir),
+        buildQuestion: new BuildQuestion(paths.configDir, line => console.error(line)),
         blocks: new ReadingBlocks(paths.configDir, line => console.error(line)),
         fileGrants: new FileGrants(paths.configDir, line => console.error(line)),
         coreVersion: CORE_VERSION,
         entryFile: fileURLToPath(import.meta.url),
         consent,
+        /* with no desk the control reads the answers file itself (SETTINGS-290, 296) */
+        consents:
+            consent === undefined
+                ? new ReadingConsents(paths.configDir, line => console.error(line))
+                : undefined,
         localAssetsDir: paths.localAssetsDir,
         downloads: downloadCache(paths),
         log: line => console.error(line),
         gameFolders: () =>
             gameFolderRoots(os.homedir(), line => console.error(line), undefined, running),
+        runningFolders: running,
         refreshFolders: () => refreshKnownFolders(),
         ...hooks,
     });
@@ -227,7 +254,7 @@ async function pluginInstaller(
     paths: Paths,
     daemon: GameSlateDaemon,
     control: () => PluginControl,
-    onProblem: NonNullable<LoadOptions['onProblem']>,
+    loading: Pick<LoadOptions, 'onProblem' | 'known' | 'only'>,
 ): Promise<{ installer: PluginInstaller; routes: InstallRoutes }> {
     const quickJs = await loadQuickJs();
     const log = (line: string) => console.error(line);
@@ -241,6 +268,7 @@ async function pluginInstaller(
                 log,
                 gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
             }),
+        pcProblem: pcProblemHere(line => console.error(line)),
         loaded: () => control().manifests(),
         isRunning: games => {
             const active = daemon.activeGame();
@@ -254,10 +282,10 @@ async function pluginInstaller(
             const loaded = await loadPlugins(paths.pluginDirs, {
                 coreVersion: CORE_VERSION,
                 log,
-                onProblem,
                 isHidden: hiddenPresets(paths.installedRoot, installer.hiddenIds()),
                 previous,
                 gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
+                ...loading,
             });
             daemon.setPacks(packCatalogOf(loaded, paths));
             daemon.setRegistry(loaded.registry, loaded.registryManifests);
@@ -271,6 +299,19 @@ async function pluginInstaller(
     return { installer, routes: new InstallRoutes(installer) };
 }
 
+function daemonOptionsOf(
+    paths: Paths,
+    config: ReturnType<typeof loadOrCreateDaemonConfig>['config'],
+    dev?: DevWindows,
+) {
+    return {
+        ...paths,
+        extraHosts: extraAllowedHosts(process.env.GAMESLATE_ALLOWED_HOSTS),
+        network: networkOf(config.lanAccess ?? false, fixedOnByEnv(process.env), dev),
+        guideFetch: publicFetchFor(GUIDE_CHECK_TIMEOUT_MS),
+    };
+}
+
 /** `gameslate run -- <game>`: the game's exit code. */
 async function runWrapped(
     args: string[],
@@ -281,12 +322,7 @@ async function runWrapped(
     const sep = args.indexOf('--');
     const cmdArgs = sep !== -1 ? args.slice(sep + 1) : args.slice(1);
     /* no desk: the daemon asks, the wrapper answers nothing */
-    const control = pluginControl(paths, plugins, undefined, {
-        onLiveSources: () => {},
-        onAssetsUpdated: () => {},
-        /* the wrapper reads no listing */
-        reading: () => ({ records: [], activeGame: null }),
-    });
+    const control = pluginControl(paths, plugins, undefined, QUIET_HOOKS);
     const providers = packProvidersOf(plugins.plugins);
     return runLaunchWrapper(cmdArgs, paths.ipcEndpoint, {
         /* every source whose plugin reads live: the gate judges each against the blocks as the
@@ -297,32 +333,6 @@ async function runWrapped(
         hashes: imageHashes(paths),
         problems,
     });
-}
-
-/* the start lines in the console, and the page opened when the launcher asks (WINDOWS-13) */
-function announceStart(
-    port: number,
-    daemon: GameSlateDaemon,
-    plugins: LoadedPlugins,
-    firstRun: boolean,
-): void {
-    console.log(`GameSlate daemon listening on port ${port}`);
-    const { network, pairing } = daemon.standing();
-    const links = statusLines(network, pairing, port);
-    for (const line of [...links, ...startupNotices(process.env)]) console.log(line);
-    console.log(
-        `  Plugins: ${plugins.plugins.map(p => `${p.manifest.id} ${p.manifest.version}`).join(', ') || 'none'}`,
-    );
-    const page = pageToOpen(process.env, port, currentOs().desktop, firstRun);
-    if (page) openPage(page, line => console.log(line));
-}
-
-function warnIfIpChanged(from: string | null, now: string | undefined): void {
-    if (!from) return;
-    console.warn(
-        `[WARN] Host LAN IP changed from ${from} to ${now}! ` +
-            `Assign a router DHCP reservation or use the .local mDNS URL so browser storage stays on one origin.`,
-    );
 }
 
 /* GAMESLATE_DIRECT_ATTACH=0: only launch wrappers stream, and the daemon neither fills their
@@ -342,13 +352,14 @@ function startDirectAttach(
 }
 
 /* the daemon's own timers: the watch on its event loop (REPORTS-28), direct attach, and the block
- * file's watch (SETTINGS-73) */
+ * file's watch (SETTINGS-73), and what an interrupted delete of maps left (SETTINGS-721) */
 function startDaemonTimers(
     daemon: GameSlateDaemon,
     readers: { direct: DirectAttach; own: ReturnType<typeof startOwnReaders> },
     control: PluginControl,
 ): () => void {
     const { direct, own } = readers;
+    clearLeftovers(control.opts.localAssetsDir, line => console.error(line));
     const stopBlockWatch = watchBlocks(control, readerSources(direct, own));
     const stopLoopWatch = daemonLoop.start();
     const directPollTimer = startDirectAttach(daemon, direct);
@@ -367,22 +378,9 @@ async function startingFolders(sub: string) {
     return gameFolderRoots(os.homedir(), line => console.error(line));
 }
 
-/* a socket path past the OS's limit stops the start, naming it (OSDIR-06, #41) */
-function stopForSocketPath(paths: Paths): void {
-    if (paths.ipcPathProblem === null) return;
-    console.error(paths.ipcPathProblem);
-    process.exit(1);
-}
-
-export async function main(given: Os | undefined) {
+export async function main(given: Os | undefined, dev?: DevWindows) {
     pickOs(given);
-    const paths = daemonPaths({
-        env: process.env,
-        home: os.homedir(),
-        uid: process.getuid?.(),
-        dirs: currentOs().dirs,
-        here: path.dirname(fileURLToPath(import.meta.url)),
-    });
+    const paths = startPaths(dev);
     const args = process.argv.slice(2);
     const sub = commandOf(args);
     if (typeof sub !== 'string') {
@@ -397,10 +395,11 @@ export async function main(given: Os | undefined) {
     const problems = problemsFor(sub, paths, CORE_VERSION);
     const plugins = await loadPlugins(paths.pluginDirs, {
         coreVersion: CORE_VERSION,
-        log: line => console.error(line),
+        log: pluginLogFor(sub, line => console.error(line)),
         onProblem: problems.add,
-        isHidden: hiddenPresets(paths.installedRoot, savedHidden(paths)),
+        isHidden: await hiddenAtStart(sub, paths, savedHidden(paths)),
         gameFolders: await startingFolders(sub),
+        ...devLoad(dev),
     });
 
     stopForSocketPath(paths);
@@ -409,12 +408,7 @@ export async function main(given: Os | undefined) {
     if (sub === 'extract-assets') process.exit(await runExtractAssets(args, paths, plugins));
 
     const { config, ipChangedFrom, firstRun } = loadOrCreateDaemonConfig(paths.configDir);
-    const daemonOptions = {
-        ...paths,
-        extraHosts: extraAllowedHosts(process.env.GAMESLATE_ALLOWED_HOSTS),
-        network: { saved: config.lanAccess ?? false, fixed: fixedOnByEnv(process.env) },
-        guideFetch: publicFetchFor(GUIDE_CHECK_TIMEOUT_MS),
-    };
+    const daemonOptions = daemonOptionsOf(paths, config, dev);
 
     const daemon = new GameSlateDaemon(daemonOptions);
     const problemLog = attachProblems(daemon, problems, paths.webDistDir, CORE_VERSION);
@@ -422,15 +416,24 @@ export async function main(given: Os | undefined) {
 
     daemon.setPacks(packCatalogOf(plugins, paths));
     daemon.setRegistry(plugins.registry, plugins.registryManifests);
-    await daemon.start();
-    announceStart(paths.port, daemon, plugins, firstRun);
+    await startOrStop(() => daemon.start());
+    announceStart({ port: paths.port, daemon, plugins, firstRun }, line => console.log(line));
 
     const hashes = imageHashes(paths);
     const direct: DirectAttach = newDirectAttach(daemon, () => control, hashes);
     const log = console.log;
-    const deps = ownReaderDeps({ hashes, problems: problemLog, log, control: () => control });
+    const deps = ownReaderDeps({
+        hashes,
+        problems: problemLog,
+        log,
+        control: () => control,
+        programs: dev?.programs,
+    });
     const own = startOwnReaders(daemon, deps, currentOs());
-    const install = await pluginInstaller(paths, daemon, () => control, problems.add);
+    const install = await pluginInstaller(paths, daemon, () => control, {
+        onProblem: problems.add,
+        ...devLoad(dev),
+    });
     const control = pluginControl(paths, plugins, daemon.consent, {
         onLiveSources: readerSources(direct, own),
         onAssetsUpdated: coalescedAssetsUpdated(gameId => daemon.announceAssetsUpdated(gameId)),

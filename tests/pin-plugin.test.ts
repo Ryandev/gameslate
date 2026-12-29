@@ -6,6 +6,7 @@ import {
     parsePins,
     pinnedLock,
     releaseZip,
+    requireLicence,
     statedSha256,
 } from '../tools/pin-plugin.mjs';
 
@@ -85,6 +86,18 @@ describe('pin-plugin', () => {
         expect(lockEntry(repoNamed, 'perfect-dark').repo).toBe('Owner/gameslate-perfectdark');
     });
 
+    it.each([
+        ['Owner/gameslate-perfectdark', 'gameslate-perfectdark'],
+        ['mabelguide/mabelguide-perfectdark', 'mabelguide-perfectdark'],
+    ])('RELPLUG-09: the hint finds and names the repo %s', (repo, name) => {
+        const moved = {
+            plugins: [{ id: 'perfect-dark', repo, version: '0.5.2', url: 'u', sha256: 's' }],
+        };
+        expect(() => lockEntry(moved, 'perfectdark')).toThrow(
+            `did you mean "perfect-dark" (repo ${name})?`,
+        );
+    });
+
     it('finds the one zip for the version, and refuses a release without it or its .sha256', () => {
         expect(
             releaseZip(['manifest.json', 'n64-0.2.0.zip', 'n64-0.2.0.zip.sha256'], 'n64', '0.2.0'),
@@ -146,5 +159,14 @@ describe('pin-plugin', () => {
     it('refuses no pins and a plugin named twice', () => {
         expect(() => parsePins([])).toThrow(/usage/);
         expect(() => parsePins(['n64@1.0.0', 'n64@1.0.1'])).toThrow(/"n64" is named twice/);
+    });
+
+    it("LICENCE-05: refuses a zip without the plugin's own licence, naming the way out", () => {
+        const release = { id: 'n64', version: '1.2.0' };
+        const without = ['n64/manifest.json', 'n64/THIRD_PARTY_LICENSES.txt', 'other/LICENSE', ''];
+        expect(() => requireLicence(without, release)).toThrow(
+            /n64 1\.2\.0 holds no n64\/LICENSE.*0\.52\.0/,
+        );
+        expect(() => requireLicence([...without, 'n64/LICENSE'], release)).not.toThrow();
     });
 });

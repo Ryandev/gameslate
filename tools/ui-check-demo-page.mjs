@@ -175,8 +175,12 @@ async function openAt(browser, base, viewport, seen) {
 configure({ expect, dumpPage, failures, engineBuilt, liveBuilt });
 configureLayout({ expect });
 
+/* set for a pull request (pages.yml): the reels are watched at laptop width alone. The co-op one
+ * takes four minutes to come round, and main's run watches it on the phone too before it deploys */
+const reelsOnce = process.env.GAMESLATE_CHECK_REELS_ONCE === '1';
+
 /* the map drawn (the recording's level, or the live one after Start playing) */
-async function mapDrawn(page) {
+async function mapDrawn(page, { reels }) {
     /* the app is up before its map (DEMO-37): the reel's checks read the map, so wait for the
      * build first (the loading list, drawn with the app, goes once every step has settled) */
     await page
@@ -190,7 +194,7 @@ async function mapDrawn(page) {
             },
         )
         .catch(() => {});
-    if (engineBuilt && liveBuilt) await attractThenStart(page);
+    if (engineBuilt && liveBuilt) await attractThenStart(page, { reels });
     await page
         .getByText('E1M1: OUTER PRISON')
         .first()
@@ -265,7 +269,7 @@ try {
         `DEMO-28: no violence note above the game (${early.note})`,
     );
     expect(!/rated|rating/i.test(early.note), `DEMO-28: the note claims a rating (${early.note})`);
-    const drew = await mapDrawn(wide);
+    const drew = await mapDrawn(wide, { reels: true });
     expect(drew > 0, "DEMO-03, DEMO-16: the app did not draw the recorded session's map");
     if (drew === 0) await dumpPage(wide, 'map-not-drawn');
     /* DEMO-27: nothing stands over the map (the first-open spoiler question hides the whole page body) */
@@ -358,6 +362,11 @@ try {
         const r = await wide.request.get(new URL(`licences/${f}`, base).href);
         expect(r.status() === 200, `DEMO-10: licences/${f} is not served`);
     }
+    const own = await wide.request.get(new URL('LICENSE.txt', base).href);
+    expect(
+        own.status() === 200 && (await own.text()).includes('GNU GENERAL PUBLIC LICENSE'),
+        "DEMO-10: GameSlate's own licence is not served",
+    );
     for (const [width, height] of [
         [1440, 900],
         [390, 844],
@@ -397,7 +406,7 @@ try {
     await portrait.close();
     const phone = await openAt(browser, base, { width: 390, height: 844 }, seen);
     await checkPhone(phone);
-    if ((await mapDrawn(phone)) > 0) await checkPhoneMap(phone);
+    if ((await mapDrawn(phone, { reels: !reelsOnce })) > 0) await checkPhoneMap(phone);
     else expect(false, 'DEMO-13: at 390px the app did not draw the map');
     const foreign = [...new Set(seen.requests.map(u => new URL(u)))]
         .filter(u => !['data:', 'blob:'].includes(u.protocol) && u.origin !== new URL(base).origin)

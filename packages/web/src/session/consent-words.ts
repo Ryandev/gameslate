@@ -1,4 +1,4 @@
-import type { ConsentPrompt } from './consent-messages.js';
+import { KnownWarningSchema, type ConsentPrompt } from './consent-messages.js';
 
 /*
  * Every sentence of the first-time read prompt, the toast and the banners, in one place, in full
@@ -36,13 +36,18 @@ export const WORDS = {
         'through-gameslate': 'through GameSlate',
         'found-running': 'found running',
     },
-    listed: (build: string) => `build ${build}`,
+    listed: (build: string, asksAtStart = false) =>
+        asksAtStart ? `build ${build}, asks when you start it` : `build ${build}`,
     allow: 'Allow',
     notNow: 'Not now',
     never: 'Never',
     readOnly: 'Answer on the PC or a paired screen.',
     answerFailed: (why: string) => `The answer wasn't taken: ${why}`,
-    warning: (w: Warning, plugin: string, game: string): string => {
+    warning: (warning: Warning, plugin: string, game: string): string => {
+        const known = KnownWarningSchema.safeParse(warning);
+        if (!known.success)
+            return 'There is a warning here this page is too old to show. Reload it.';
+        const w = known.data;
         switch (w.kind) {
             case 'build-not-listed':
                 return `This build isn't one ${plugin} lists for ${game}.`;
@@ -50,6 +55,10 @@ export const WORDS = {
                 return 'This file is outside your game folders.';
             case 'hidden-in-home':
                 return 'This file is in a hidden folder in your home folder.';
+            case 'path-unseen':
+                return "GameSlate can't see which file this is, so it can't tell whether it is in your game folders.";
+            case 'folder-unchecked':
+                return "GameSlate couldn't check whether this file is in your game folders.";
             case 'also-wanted':
                 return `${w.plugin} also wants to read this program.`;
             case 'found-running':
@@ -63,6 +72,9 @@ export const WORDS = {
         `Not read: ${game} waits for your answer on what ${plugin} may read.`,
     bannerPaused: (game: string, plugin: string) =>
         `Not read: ${game} is paused until you decide what ${plugin} may read.`,
+    /* SETTINGS-175: after Not now */
+    bannerWaiting: (game: string) =>
+        `${game} is running, but not read. Start it again to be asked.`,
     bannerBlocked: (game: string, plugin: string) =>
         `Not read: ${game} is blocked, although ${plugin} is allowed to read it.`,
 };

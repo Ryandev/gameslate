@@ -4,10 +4,17 @@ export interface Release {
     id: string;
     note: string;
 }
+/* whether a game's maps changed in this release (RELPLUG-03) */
+export interface MapsDeclaration {
+    id: string;
+    game: string;
+    changed: boolean;
+}
 export interface ReleaseArgs {
     releases: Release[];
     summary: string;
     trailers: string[];
+    maps?: MapsDeclaration[];
     /* the demo on the pins and the pin commit's check on the gaming PC */
     remote?: boolean;
 }
@@ -18,6 +25,7 @@ export interface RunResult {
 }
 export interface ReleaseDeps {
     run(cmd: string, args: string[], opts: { cwd: string }): RunResult;
+    exists(dir: string): boolean;
     readFile(file: string): string;
     writeFile(file: string, text: string): void;
     sleep(ms: number): Promise<void>;
@@ -39,6 +47,7 @@ export function findRepo(
     lock: PluginLock,
     id: string,
     reposDir: string,
+    deps: { exists: ReleaseDeps['exists']; originOf(dir: string): string },
 ): { slug: string; dir: string };
 export const PIN_PATHS: string[];
 export function pinsInProgress(statusText: string): string | null;
@@ -49,7 +58,7 @@ export function warnIfOutOfStep(
 export function releasePlugins(
     args: ReleaseArgs,
     deps: ReleaseDeps,
-): Promise<{ id: string; version: string }[]>;
+): Promise<{ id: string; version: string; raised: { game: string; was?: string }[] }[]>;
 export function waitForRelease(
     slug: string,
     tag: string,
@@ -60,4 +69,5 @@ export function waitForRelease(
         now(): number;
     },
 ): Promise<string>;
+export { withMapsSince, mapsDeclarationProblem } from './release-maps.mjs';
 export function mainCheckout(dir: string, env?: NodeJS.ProcessEnv): string;

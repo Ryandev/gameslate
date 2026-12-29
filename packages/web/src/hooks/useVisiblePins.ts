@@ -8,11 +8,14 @@ import {
     type MapLayer,
 } from '@gameslate/sdk';
 import { getLandmarkDoneState } from '../ai/llm.js';
+import { foughtBossPins } from '../map/bossPins.js';
 import { destinationLandmark, isSpotlit, noteLayer } from '../map/map-focus.js';
 import { nudgeHighlightFor, routeWaypointsFor } from '../map/MapLayers.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import { noteLandmark } from '../map/MapPins.js';
+import type { MapView3D } from '../map/map-projection.js';
 import { nextLiveActor } from '../map/nextMark.js';
+import { placeMarksOf } from '../map/placeMarks.js';
 import {
     categoryShownFor,
     hiddenByLiveActors,
@@ -21,6 +24,7 @@ import {
 } from '../map/pinVisibility.js';
 import { useLiveActors } from './useLiveActors.js';
 import { partnersOnMap } from '../partners.js';
+import { isSharedFloor, ownFloors } from '../session/sharedLayers.js';
 import {
     pinAsNamed,
     pinAsShown,
@@ -61,10 +65,14 @@ function usePinsAsSeen(
         cellView,
         pinCategories: p.pinCategories,
     };
-    /* a spotlit pin shows whatever the level would hold of it, but a goal pin NEXT does not name stays out (MAP-441) */
+    /* a spotlit pin is drawn, a goal pin NEXT does not name stays out (MAP-441) */
     const spotlit = (lm: MapLandmark) => isSpotlighted(lm) && goalPinVisible(lm, scope.nextGoal);
-    const spotlightView = (lm: MapLandmark) =>
-        spotlit(lm) ? 'shown' : pinSpoilerView(lm, p.locationId, sc);
+    /* SPOILERS-60: a routed pin is still where the route goes, and still a "?" if the level holds
+     * its name back: the route never names it */
+    const spotlightView = (lm: MapLandmark) => {
+        const view = pinSpoilerView(lm, p.locationId, sc);
+        return view === 'withheld' && spotlit(lm) ? 'masked' : view;
+    };
     const viewed = passed.map(lm => ({ lm, view: spotlightView(lm) }));
     const ids = new Set(viewed.filter(v => v.view === 'masked').map(v => v.lm.id));
     const landmarks = viewed.flatMap(({ lm, view }) =>
@@ -76,6 +84,8 @@ function usePinsAsSeen(
         landmarks,
         /** what NEXT names for the goal pins, for the pins to be ringed (MAP-442) */
         nextGoal: scope.nextGoal,
+        /** the pins that open places: Next's, and the player's (MAP-502, MAP-504) */
+        placeMarks: placeMarksOf(scope, p.locationId),
         /** how the level views a pin that passed the filters: shown, masked ("?") or withheld */
         viewOf: spotlightView,
         unseen: { ids, open: open !== null && ids.has(open) ? open : null, setOpen },
@@ -137,14 +147,18 @@ function visibleNotes(
 /**
  * MAP-399: the goal's own pin is left out where a live actor is drawn in its room instead: the
  * mark goes to the live actor of its name nearest it (`carrier`), and with none the pin is kept.
+ * MAP-575: a boss's pin that has stepped back for its live boss gives it the mark too.
  */
 function nextStandIn(
     p: Pick<MapPanelProps, 'mapOptions' | 'nextPinId'>,
     layer: MapLayer,
     ctx: PinVisibilityContext,
-    actors: Pick<ReturnType<typeof useLiveActors>, 'npcs' | 'enemies'>,
+    actors: Pick<ReturnType<typeof useLiveActors>, 'npcs' | 'enemies'> & { view: MapView3D },
 ) {
     const goal = nextGoalPin(p, layer);
+    const [boss] = (goal && foughtBossPins([goal], actors.enemies, actors.view).get(goal.id)) ?? [];
+    if (boss !== undefined)
+        return { goal, carrier: actors.enemies.find(e => e.id === boss), kept: undefined };
     const covered = goal !== undefined && hiddenByLiveActors(goal, ctx);
     const from = goal && effectiveLandmarkKind(goal) === 'npc' ? actors.npcs : actors.enemies;
     const carrier = covered && goal ? nextLiveActor(goal, from) : undefined;
@@ -190,15 +204,14 @@ export function useVisiblePins(
     const spotTarget = p.spotlight?.target ?? null;
     const isSpotlighted = (lm: MapLandmark) => isSpotlit(lm, spotTarget, trail);
     const actors = useLiveActors(gameState, mapOptions, activeLayer, p.mapConfig.layers);
+    /* a shared floor takes no partner, and is not one of the place's own floors (MAP-509) */
+    const ownCount = ownFloors(p.mapConfig.layers).length;
     const partners = useMemo(
         () =>
-            partnersOnMap(
-                gameState?.partners,
-                p.locationId,
-                activeLayer,
-                p.mapConfig.layers.length,
-            ),
-        [gameState?.partners, p.locationId, activeLayer, p.mapConfig.layers.length],
+            isSharedFloor(activeLayer)
+                ? []
+                : partnersOnMap(gameState?.partners, p.locationId, activeLayer, ownCount),
+        [gameState?.partners, p.locationId, activeLayer, ownCount],
     );
     const { categoryShown, cellView } = usePinFilters(p, activeLayer);
     /* Opened chests and marked pins stay, greyed out, unless the player hides completed ones. */
@@ -215,7 +228,7 @@ export function useVisiblePins(
         categoryShown,
         pinCategories: p.pinCategories,
     };
-    const { goal, carrier, kept } = nextStandIn(p, activeLayer, ctx, actors);
+    const { goal, carrier, kept } = nextStandIn(p, activeLayer, ctx, { ...actors, view: v.view3d });
     const passed = activeLayer.landmarks.filter(lm => lm === kept || isPinVisible(lm, ctx));
     /* A pin in a cell the level leaves out is held back by `usePinsAsSeen` (MAP-99), the one
      * place that also keeps it from links and the chat; `isPinVisible` doesn't ask twice. */
@@ -235,6 +248,8 @@ export function useVisiblePins(
         ...seen,
         /** the live actor that carries the Next mark in the goal pin's place (MAP-399) */
         nextActorId,
+        /** the pin that carries it: none while a live actor does */
+        nextPinId: goal && nextActorId === undefined ? goal.id : undefined,
         /* the pin a nudge points at, as its card may say it (MAP-103) */
         destination: () => {
             const lm = destinationLandmark(trail, activeLayer);

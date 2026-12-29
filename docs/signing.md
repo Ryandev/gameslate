@@ -38,12 +38,21 @@ A release is then an annotated tag on `main` (`git tag -a v2.5.0 -m "<notes the 
 pushed): the workflow builds, waits for your approval of the `release` environment, signs and
 publishes. The tag's message is the release notes. Before you approve, compare the zip's sha256
 in the vouch job's summary (not the build job's: a dependency it ran could print an honest hash beside a changed zip) with your own `yarn package:windows` of the same commit: the sign job
-vouches for whatever the build job wrote.
+vouches for whatever the build job wrote. The summary also holds the Linux tarball's sha256 and
+`linux-manifest.json`'s, the Linux install's own signed entry. The tarball's can be compared the same
+way with your own `yarn install --immutable`, `yarn build` and `node tools/package-release.mjs` of
+the same commit, on the same Node (24): the script deletes `release/` first and packs what the
+build left, so it needs that build. The archive itself is reproducible (sorted names, owner 0, time
+0, fixed modes, a gzip header with no time: `tools/reproducible-tar.mjs`, tested), so two machines
+differ only if their build output differs. **That `yarn build` gives the same bytes on a second
+machine has not been shown yet**: the first release shows it. If the hashes differ, unpack both and
+`diff -r` them before suspecting anything, and take this paragraph out if the builds can't match.
 
 A pull request or push to `main` that changes the release tooling runs a rehearsal of the same
 workflow (UPDATES-28): the build, installer and vouch jobs, with no tag, no signing and no
 release. A rehearsal never asks for the `release` environment, so an approval request for a run
-that isn't a `v*` tag's is a fault: reject it.
+that isn't a `v*` tag's or a `plugin-list-<n>` tag's (the signed plugin list,
+`docs/specs/plugins-separate.md`) is a fault: reject it.
 
 ## Before the statement expires
 
@@ -52,7 +61,9 @@ and the same release key (`statement ... --serial 2`), commit it, and release as
 
 The Linux install line (`docs/specs/linux-install.md`) refuses a release whose statement has
 ended, so it stops working for everyone the day the latest release's statement ends: put the new
-statement on the latest release too (the `gh release upload` line below). It also refuses a
+statement on the latest release too (the `gh release upload` line below), and on the `plugin-list`
+release: push the next `plugin-list-<n>` tag, whose run attaches the committed statement to it (the
+signed plugin list and the updater share one record of the newest statement). It also refuses a
 statement with a lower serial than the tag's `deploy/update-keys/release-key.json`, or the same
 serial with other bytes, so commit a replacement before releasing with it.
 
@@ -62,7 +73,15 @@ serial with other bytes, so commit a replacement before releasing with it.
    all updates until you have one. Commit it.
 2. Set the new key as the secret (step 5).
 3. Put the statement on the latest release at once, so laptops see it before the next tag:
-   `gh release upload <latest tag> deploy/update-keys/release-key.json deploy/update-keys/release-key.json.sig --clobber`.
+   `gh release upload <latest tag> deploy/update-keys/release-key.json deploy/update-keys/release-key.json.sig --clobber`,
+   and the same two files on the `plugin-list` release
+   (`gh release upload plugin-list <the same two files> --clobber`), then push the next
+   `plugin-list-<n>` tag so the list is signed by the new key.
+
+A revoked or replaced release key still works for the Linux install through an older tag's own
+statement, until that statement runs out (the install line takes the tag's statement as its floor,
+LINUXINSTALL-30): to stop an older tag, take it down or let its statement end. A follow-up
+ticket is for this (#740).
 
 If the root key leaks or is lost, laptops can't be moved to a new one by an update: each tester
 unpacks a new zip by hand.

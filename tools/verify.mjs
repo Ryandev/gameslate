@@ -2,6 +2,9 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findLocalEnv } from './local-env.mjs';
+import { localPluginDirs } from './local-plugins.mjs';
+import { HERE_FLAG } from './ui-demo.mjs';
 import { treeKey, writeStamp } from './verify-stamp.mjs';
 
 /*
@@ -24,26 +27,36 @@ export const LOCAL_FILE_TESTS = [
     'tests/demo-os.test.ts',
     'packages/drive/src/n64/find-series.test.ts',
     'packages/sdk/src/host/addresses.test.ts',
-    'packages/daemon/src/assets/extract-to-store.test.ts',
+    'packages/daemon/src/assets/freedoom-first-map.test.ts',
+    'packages/daemon/src/assets/freedoom-all-maps.test.ts',
 ];
 
 /** Each step's yarn arguments: with `--remote`, the check and the demo run on the gaming PC's
- * runner (docs/remote-check.md), and the tests it would skip run here. */
-export function stepsFor(argv) {
-    if (!argv.includes('--remote')) return STEPS.map(step => [step]);
+ * runner (docs/remote-check.md), and the tests it would skip run here. Over unreleased plugin builds
+ * (`localPlugins`) the demo runs here all the same: what a deploy ships is dist/ here, and the PC's
+ * demo is over a build of its own (REMOTE-34). */
+export function stepsFor(argv, localPlugins = []) {
+    const demo = localPlugins.length > 0 ? ['ui:demo', HERE_FLAG] : ['ui:demo'];
+    if (!argv.includes('--remote')) return STEPS.map(step => (step === 'ui:demo' ? demo : [step]));
     return STEPS.flatMap(step => {
         if (step === 'check')
             return [
                 ['node', 'tools/check-remote.mjs'],
                 ['vitest', 'run', '--maxWorkers=2', ...LOCAL_FILE_TESTS],
             ];
-        return [step === 'ui:demo' ? [step, '--remote'] : [step]];
+        if (step !== 'ui:demo') return [[step]];
+        return [localPlugins.length > 0 ? demo : [step, '--remote']];
     });
 }
 
 function main(argv) {
     const before = key();
-    for (const args of stepsFor(argv)) {
+    const localPlugins = localPluginDirs(findLocalEnv('GAMESLATE_LOCAL_PLUGINS'));
+    if (localPlugins.length > 0)
+        console.log(
+            'verify: GAMESLATE_LOCAL_PLUGINS is set, so the demo runs here, over the dist/ a deploy ships, never on the PC',
+        );
+    for (const args of stepsFor(argv, localPlugins)) {
         const step = args.join(' ');
         console.log(`\n== yarn ${step}`);
         const { status } = spawnSync('yarn', args, { cwd: repoRoot, stdio: 'inherit' });

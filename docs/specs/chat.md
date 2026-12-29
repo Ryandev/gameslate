@@ -19,7 +19,7 @@
 - **CHAT-04** A model that can't produce the suggested replies or quick actions still chats: those
   are left out, not shown as an error. _(the maintainer, 2026-12-12)_
 - **CHAT-05** With no AI set up, Chat says so and points to Settings → Chat AI: a short note takes
-  the question box's place, and Settings → Chat AI shows the same note above the dropdown: "No AI
+  the question box's place, and Settings → Chat AI shows the same note above the type rows: "No AI
   set up yet. Free ways to try it:" Google Gemini (free tier with a Google account), OpenRouter
   (free models, limited per day), Ollama / LM Studio (runs on your own computer, no account),
   then "Not sponsored: GameSlate gets nothing from these links." and a "How to choose" link.

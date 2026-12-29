@@ -4,6 +4,7 @@ import type { ConsoleMemory } from './console-memory.js';
 import { NetcmdTry, NetcmdUnansweredError, type NetcmdRam } from './netcmd-link.js';
 import { NetcmdSnapshot, type RamMark } from './netcmd-snapshot.js';
 import { monotonicMs } from '../../clock.js';
+import { sessionOn } from '../../memory.js';
 
 /*
  * A console's RAM read through RetroArch's network commands, as a plugin reads it: synchronous
@@ -194,7 +195,7 @@ export interface NetcmdSession {
 
 /** `plugin`'s session on `memory`; null when the plugin declines it. */
 export function openNetcmdSession(plugin: GamePlugin, memory: NetcmdMemory): NetcmdSession | null {
-    const session = plugin.createSession(memory);
+    const session = sessionOn(plugin, memory);
     if (!session) {
         memory.close();
         return null;

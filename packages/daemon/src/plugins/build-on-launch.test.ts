@@ -1,3 +1,4 @@
+import { builderCount } from '../assets/builder-worker.js';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -5,14 +6,11 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readMapsBuilt, recordRun, recordStarted } from '../assets/build-record.js';
 import { guardNotNull } from '@gameslate/sdk';
-import type { AssetJob, JobResult } from '../assets/job.js';
-import { ReadingBlocks } from '../attach/reading-blocks.js';
-import { gameFolderRoots } from '../game-folders/game-folders.js';
-import { ASSET_CODE, grantsFor, loaded } from '../testing/plugin-control.js';
-import { PluginControl } from './control.js';
+import { ASSET_CODE } from '../testing/plugin-control.js';
+import { mapsDeleteDepsOf } from '../http/maps-delete-routes.js';
+import { deleteMaps } from './delete-maps.js';
+import { DONE, launchRig, type RigOptions } from '../testing/launch-rig.js';
 import { buildOnLaunch } from './launch-build.js';
-import { FileGrants } from './file-grants.js';
-import { PluginSettings } from './settings.js';
 
 /* A game's maps build by themselves when it launches, once the player has agreed (MAP-80..84). */
 
@@ -28,13 +26,6 @@ afterEach(() => {
     fs.rmSync(home, { recursive: true, force: true });
 });
 
-const DONE: JobResult = {
-    built: 1,
-    upToDate: 0,
-    failed: 0,
-    cancelled: false,
-    undeclaredPinCategories: [],
-};
 /* A read-only folder stays writable for root, and on Windows chmod does nothing: the MAP-105 test
  * then has no failed write to see, so it is left out there (it runs wherever chmod 0555 holds). */
 const readOnlyHolds = (() => {
@@ -52,70 +43,7 @@ const readOnlyHolds = (() => {
     }
 })();
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
-
-function rig(
-    opts: {
-        agreed?: boolean;
-        result?: JobResult;
-        hold?: boolean;
-        inputs?: unknown[];
-        second?: boolean;
-        refreshed?: () => void;
-        /* where the player is now, for a game being read */
-        live?: string;
-    } = {},
-) {
-    const configDir = path.join(home, '.config');
-    const lines: string[] = [];
-    const starts: string[] = [];
-    const specs: AssetJob[] = [];
-    const ends: Array<() => void> = [];
-    /* the places the running build was told of (MAP-332) */
-    const entered: Array<string | null> = [];
-    const world = loaded();
-    const game = world.plugins[0]?.manifest.games[0];
-    if (game && opts.inputs) game.inputs = opts.inputs as typeof game.inputs;
-    if (game && opts.second) {
-        world.plugins[0]?.manifest.games.push({ ...game, id: 'h' });
-        world.assets.set('h', world.assets.get('g') as never);
-    }
-    let refreshes = 0;
-    const control = new PluginControl({
-        loaded: world,
-        fileGrants:
-            opts.agreed === false
-                ? new FileGrants(configDir, () => {})
-                : grantsFor(configDir, world),
-        startAssetJob: (_entry, job) => {
-            starts.push(job.inputRoot ?? '');
-            specs.push(job);
-            const result = opts.result ?? DONE;
-            /* held: the worker is still running when the test looks, until `ends` lets it go */
-            const done = opts.hold
-                ? new Promise<JobResult>(resolve => ends.push(() => resolve(result)))
-                : Promise.resolve(result);
-            return { done, cancel: () => {}, enterPlace: place => entered.push(place) };
-        },
-        downloads: { fileFor: () => Promise.reject(new Error('no downloads')) },
-        settings: new PluginSettings(configDir),
-        blocks: new ReadingBlocks(configDir, () => {}),
-        reading: () => ({ records: [], activeGame: null }),
-        coreVersion: '2.0.0',
-        entryFile: '/not-run-by-these-tests',
-        localAssetsDir: path.join(home, 'local-assets'),
-        currentLocation: () => opts.live ?? null,
-        onLiveSources: () => {},
-        onAssetsUpdated: () => {},
-        log: line => lines.push(line),
-        gameFolders: () => gameFolderRoots(home, () => {}),
-        refreshFolders: () => {
-            refreshes++;
-            opts.refreshed?.();
-            return Promise.resolve();
-        },
-    });
-    return { control, lines, starts, specs, ends, entered, refreshes: () => refreshes };
-}
+const rig = (opts: RigOptions = {}) => launchRig(home, opts);
 
 describe('building a game by itself when it launches', () => {
     it('MAP-80: starts at once from the first offered folder, with the job in place before its worker', async () => {
@@ -157,7 +85,7 @@ describe('building a game by itself when it launches', () => {
         await settle();
         expect(control.currentJob()).toBeNull();
         expect(starts).toEqual([]);
-        expect(lines).toEqual([]);
+        expect(lines.filter(l => !l.startsWith('[permissions]'))).toEqual([]);
     });
 
     it('MAP-82: once the files are allowed the next sight of the game builds', async () => {
@@ -175,7 +103,9 @@ describe('building a game by itself when it launches', () => {
         control.setFeature('demo', 'assets', false);
         await buildOnLaunch(control, 'g');
         expect(control.currentJob()).toBeNull();
-        expect(lines).toEqual([]);
+        /* the old maps switch off stands as a hold (SETTINGS-286): nothing is started, and the
+         * launch says nothing, as it does for any held plugin */
+        expect(lines.filter(l => !l.startsWith('[permissions]'))).toEqual([]);
     });
 
     it('MAP-83: a blocked game or a blocked folder starts nothing', async () => {
@@ -192,7 +122,7 @@ describe('building a game by itself when it launches', () => {
         expect(holder.rig.control.currentJob()).toBeNull();
         expect(holder.rig.starts).toEqual([]);
         /* stopped by its own check, not refused by the start: nothing is logged */
-        expect(holder.rig.lines).toEqual([]);
+        expect(holder.rig.lines.filter(l => !l.startsWith('[permissions]'))).toEqual([]);
         expect(holder.rig.control.startJob('g', '~/Games/g')).toMatch(/blocked/);
     });
 
@@ -207,7 +137,57 @@ describe('building a game by itself when it launches', () => {
         all.control.setFolderBlocked('~/Games/g', true);
         await buildOnLaunch(all.control, 'g');
         expect(all.control.currentJob()).toBeNull();
-        expect(all.lines.join('\n')).toMatch(/no folder to build from/);
+        /* the last folder off also stands as the hold (SETTINGS-599): nothing is built, and said so */
+        expect(all.control.mapsHeld({ pluginId: 'demo', gameId: 'g' })).toBe(true);
+    });
+
+    describe('GAMEDIR-08: a folder the player agreed to', () => {
+        let dir = '';
+        beforeEach(() => {
+            dir = path.join(fs.realpathSync(home), 'Apps', 'game');
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(path.join(dir, 'g.bin'), 'x');
+            /* only the agreed folder has the game */
+            fs.rmSync(path.join(home, 'Games', 'g', 'g.bin'));
+        });
+        const inputs = (partial = false) => [
+            {
+                label: 'Copy',
+                folders: ['~/Games/g'],
+                files: ['*.bin'],
+                ...(partial && { partial }),
+            },
+        ];
+
+        it('is built from when the game starts', async () => {
+            const { control, running, starts, lines } = rig({
+                agreedFolder: dir,
+                inputs: inputs(),
+            });
+            await buildOnLaunch(control, 'g');
+            await settle();
+            expect(lines.filter(l => !l.startsWith('[permissions]'))).toEqual([]);
+            expect(starts).toEqual([dir]);
+            expect(control.currentJob()?.folder).toBe(running.aliasOf(dir));
+        });
+
+        it('is not built from while it is blocked, once its files are gone, or when it is for some of the maps', async () => {
+            const partial = rig({ agreedFolder: dir, inputs: inputs(true) });
+            await buildOnLaunch(partial.control, 'g');
+            /* the block is saved on this PC, and the last folder off holds the plugin's maps
+             * (SETTINGS-599): the folder is blocked last, so it doesn't answer for the others */
+            const blocked = rig({ agreedFolder: dir, inputs: inputs() });
+            blocked.control.setFolderBlocked(blocked.running.aliasOf(dir), true);
+            await buildOnLaunch(blocked.control, 'g');
+            blocked.control.setFolderBlocked(blocked.running.aliasOf(dir), false);
+            fs.rmSync(path.join(dir, 'g.bin'));
+            const gone = rig({ agreedFolder: dir, inputs: inputs() });
+            await buildOnLaunch(gone.control, 'g');
+            await settle();
+            for (const r of [blocked, partial, gone]) expect(r.starts).toEqual([]);
+            for (const r of [partial, gone])
+                expect(r.lines.join('\n')).toMatch(/no folder to build from/);
+        });
     });
 
     it('MAP-81: a build that failed is not started again when the game is seen again', async () => {
@@ -445,7 +425,7 @@ describe('building a game by itself when it launches', () => {
             await buildOnLaunch(control, 'g');
         }
         expect(refreshes()).toBe(before);
-        expect(lines).toEqual([]);
+        expect(lines.filter(l => !l.startsWith('[permissions]'))).toEqual([]);
         expect(control.currentJob()?.gameId).toBe('g');
         ends[0]?.();
         await settle();
@@ -505,5 +485,104 @@ describe('the player entering a place while a build runs', () => {
         await settle();
         control.placeEntered('g', 'after');
         expect(entered).toEqual(['temple', 'town']);
+    });
+});
+
+describe('the game a gentle build is for quitting', () => {
+    it("MAP-480: the build is told, and reads as an ordinary one; another game's quit, or one after it ended, tells nothing", async () => {
+        const { control, hurries, ends } = rig({ hold: true });
+        control.gameStopped('g');
+        await buildOnLaunch(control, 'g');
+        await settle();
+        await settle();
+        expect(control.currentJob()).toMatchObject({ gentle: true });
+        control.gameStopped('h');
+        expect(hurries).toEqual([]);
+        control.gameStopped('g');
+        expect(hurries).toEqual([true]);
+        expect(control.currentJob()).toMatchObject({ gentle: false, resting: false });
+        control.gameStopped('g');
+        expect(hurries).toEqual([true]);
+        for (const end of ends) end();
+        await settle();
+        control.gameStopped('g');
+        expect(hurries).toEqual([true]);
+    });
+
+    it("MAP-480: a build that is not gentle (the player's press before the game) is told nothing", async () => {
+        const { control, hurries } = rig({ hold: true });
+        expect(control.startJob('g', '~/Games/g')).toBeNull();
+        await settle();
+        control.gameStopped('g');
+        expect(hurries).toEqual([]);
+    });
+
+    it('MAP-481: a game that quits while the worker is not yet started gets an ordinary build', async () => {
+        const { control, specs } = rig({ hold: true, live: 'somewhere' });
+        expect(control.startJob('g', '~/Games/g')).toBeNull();
+        control.gameStopped('g');
+        await settle();
+        await settle();
+        expect(specs[0]?.gentle).toBeFalsy();
+        /* every builder thread, and the cog reads an ordinary build */
+        expect(builderCount(specs[0]?.gentle === true)).toBe(builderCount(false));
+        expect(control.currentJob()?.gentle).toBe(false);
+    });
+});
+
+describe('deleting a game’s maps, through the real control (SETTINGS-693, 695, 711)', () => {
+    const built = () => {
+        const out = path.join(home, 'local-assets', 'g');
+        fs.mkdirSync(out, { recursive: true });
+        fs.writeFileSync(path.join(out, 'manifest.json'), '{}');
+        recordRun(out, { outcome: 'done', built: 1, replacedAll: true }, ASSET_CODE, new Date(0));
+        return out;
+    };
+
+    it('SETTINGS-693: a game whose build is running is refused, another game’s build is not', () => {
+        const { control } = rig({ hold: true, second: true });
+        expect(control.startJob('g', '~/Games/g')).toBeNull();
+        expect(control.deleting.claim('g', control.currentJob())).toBe('building');
+        expect(typeof control.deleting.claim('h', control.currentJob())).toBe('function');
+    });
+
+    it('SETTINGS-714: while a delete runs no build starts, from the player or on launch, and a second delete is refused', async () => {
+        const { control } = rig();
+        const release = control.deleting.claim('g', control.currentJob());
+        expect(typeof release).toBe('function');
+        expect(control.deleting.claim('g', control.currentJob())).toBe('deleting');
+        expect(control.startJob('g', '~/Games/g')).toBe('the maps for that game are being deleted');
+        await buildOnLaunch(control, 'g');
+        expect(control.currentJob()).toBeNull();
+        if (typeof release === 'function') release();
+        expect(control.startJob('g', '~/Games/g')).toBeNull();
+    });
+
+    it('SETTINGS-714: the claim is made at once, before any read, and ends when the delete does, even a failed one', async () => {
+        const { control } = rig();
+        const out = built();
+        const deps = mapsDeleteDepsOf(control);
+        const first = deleteMaps(deps, 'g');
+        expect(control.deleting.claim('g', control.currentJob())).toBe('deleting');
+        await first;
+        const again = control.deleting.claim('g', control.currentJob());
+        expect(typeof again).toBe('function');
+        if (typeof again === 'function') again();
+        fs.rmSync(out, { recursive: true });
+        fs.writeFileSync(out, 'a file in the folder’s place');
+        await deleteMaps(deps, 'g');
+        expect(typeof control.deleting.claim('g', control.currentJob())).toBe('function');
+    });
+
+    it('SETTINGS-695: after a delete the build on launch starts nothing, and screens are told which game', async () => {
+        const { control } = rig();
+        built();
+        const told: string[] = [];
+        control.opts.onAssetsUpdated = id => told.push(id);
+        const done = await deleteMaps(mapsDeleteDepsOf(control), 'g');
+        expect(done.kind).toBe('deleted');
+        expect(told).toEqual(['g']);
+        await buildOnLaunch(control, 'g');
+        expect(control.currentJob()).toBeNull();
     });
 });

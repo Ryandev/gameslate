@@ -3,11 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PairingView } from '@gameslate/sdk';
 import { renderHook } from '../testing/renderHook.js';
 import type { ConnStatus } from '../session/liveMessages.js';
-import { mayChangeOf, usePairing } from './usePairing.js';
+import { mayChangeOf, RESET_NO_ANSWER, usePairing } from './usePairing.js';
 
 const CODE = {
     id: 'c1',
     link: 'https://chimeraos.local:4310/#pair=AAAAAAAAAAAAAAAAAAAAAA',
+    shortCode: '1234 5678',
     landingLink: 'http://chimeraos.local:4310/',
     expiresInS: 300,
 };
@@ -106,7 +107,7 @@ describe('usePairing', () => {
         });
         const h = renderHook(() => usePairing('live', 0));
         await settle();
-        act(() => h.result.current.reset());
+        act(() => void h.result.current.reset());
         await settle();
         expect(h.result.current.view).toEqual(after);
         expect(calls).not.toContain('POST /api/pairing/claim');
@@ -134,7 +135,7 @@ describe('usePairing', () => {
         let conn: ConnStatus = 'live';
         const h = renderHook(() => usePairing(conn, 0));
         await settle();
-        act(() => h.result.current.reset());
+        act(() => void h.result.current.reset());
         await settle();
         /* the daemon closed this page's connection with the answer, and it reopens */
         conn = 'connecting';
@@ -162,9 +163,78 @@ describe('usePairing', () => {
         act(() => h.result.current.add());
         await settle();
         expect(h.result.current.code).not.toBeNull();
-        act(() => h.result.current.reset());
+        act(() => void h.result.current.reset());
         await settle();
         expect(h.result.current.code).toBeNull();
+        h.unmount();
+    });
+
+    it('SETTINGS-432: reset says null once the PC has reset, and the PC’s own words when it refused', async () => {
+        stubPc(
+            () => pcWith([]),
+            { '/api/pairing/reset': () => ({ error: 'the PC could not save' }) },
+            { '/api/pairing/reset': 500 },
+        );
+        const h = renderHook(() => usePairing('live', 0));
+        await settle();
+        let said: string | null = null;
+        await act(async () => {
+            said = await h.result.current.reset();
+        });
+        expect(said).toBe('the PC could not save');
+        expect(h.result.current.error).toBe('the PC could not save');
+        stubPc(() => pcWith([]), { '/api/pairing/reset': () => pcWith([]) });
+        await act(async () => {
+            said = await h.result.current.reset();
+        });
+        expect(said).toBeNull();
+        h.unmount();
+    });
+
+    it('SETTINGS-587: reset says the PC gave no answer, in words, when the connection was lost', async () => {
+        stubPc(() => pcWith([]));
+        const h = renderHook(() => usePairing('live', 0));
+        await settle();
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
+        );
+        let said: string | null = null;
+        await act(async () => {
+            said = await h.result.current.reset();
+        });
+        expect(said).toBe(RESET_NO_ANSWER);
+        expect(said).not.toContain('Failed to fetch');
+        h.unmount();
+    });
+
+    it('SETTINGS-587: a TypeError thrown by reading the PC’s answer is not taken for a lost connection', async () => {
+        stubPc(() => pcWith([]), { '/api/pairing/reset': () => pcWith([]) });
+        const h = renderHook(() => usePairing('live', 0));
+        await settle();
+        /* an answer the page cannot read throws inside the page's own code, not at the fetch */
+        const answer = new Response(JSON.stringify(null), { status: 200 });
+        vi.spyOn(answer, 'json').mockImplementation(() => {
+            throw new TypeError('a bug of ours');
+        });
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(answer)),
+        );
+        let said: unknown = 'unset';
+        await act(async () => {
+            said = await h.result.current.reset().catch((e: unknown) => e);
+        });
+        /* said in its own words, never as a lost connection */
+        expect(said).toBe('a bug of ours');
+        /* and what the page makes of an answer it did get surfaces: it is not reported as a reset's result */
+        stubPc(() => pcWith([]), { '/api/pairing/reset': () => ({ not: 'a view' }) });
+        let thrown: unknown = null;
+        await act(async () => {
+            thrown = await h.result.current.reset().catch((e: unknown) => e);
+        });
+        expect(thrown).toBeInstanceOf(Error);
+        expect(thrown).not.toBe(RESET_NO_ANSWER);
         h.unmount();
     });
 
@@ -186,14 +256,17 @@ describe('usePairing', () => {
         conn = 'offline';
         h.rerender();
         await settle();
+        /* PAIRING-72: it asks as soon as the connection closes, not only when it comes back */
+        expect(calls).toEqual(['GET /api/pairing', 'GET /api/pairing']);
+        expect(h.result.current.view).toEqual({ asker: 'unpaired', hasMain: true });
         conn = 'connecting';
         h.rerender();
         await settle();
-        expect(calls).toEqual(['GET /api/pairing']);
+        expect(calls).toHaveLength(2);
         conn = 'live';
         h.rerender();
         await settle();
-        expect(calls).toEqual(['GET /api/pairing', 'GET /api/pairing']);
+        expect(calls).toHaveLength(3);
         expect(h.result.current.view).toEqual({ asker: 'unpaired', hasMain: true });
         expect(mayChangeOf(h.result.current.view)).toBe(false);
         h.unmount();
@@ -400,6 +473,46 @@ describe('the first load claims (PAIRING-59)', () => {
         await settle();
         expect(h.result.current.error).toBe('GameSlate already has a main device.');
         expect(h.result.current.view).toEqual({ asker: 'unpaired', hasMain: true });
+        h.unmount();
+    });
+});
+
+/* FIRSTRUN-04: a press the PC refused for want of a main device reads who the page is again, and
+ * claims if GameSlate has none: on the PC's own page only. Another device's page, whatever it sent
+ * or failed to read, never gets back the right to claim (PAIRING-59, 62). */
+describe('the page reads again after a refused press (FIRSTRUN-04)', () => {
+    const pc = (main: 'none' | 'pc'): PairingView => ({
+        asker: 'pc',
+        devices: [],
+        pending: [],
+        main,
+    });
+
+    it('FIRSTRUN-04: the PC’s own stale page, told again after a Factory reset, claims', async () => {
+        let view: PairingView = pc('pc');
+        const calls = stubPc(() => view, { '/api/pairing/claim': () => pc('pc') });
+        const h = renderHook(() => usePairing('live', 0));
+        await settle();
+        view = pc('none');
+        h.result.current.recheck();
+        await settle();
+        expect(calls).toContain('POST /api/pairing/claim');
+        h.unmount();
+    });
+
+    it('FIRSTRUN-04: a phone’s page that read a main device, fails a read, and then finds a reset, sends no claim, even if told to read again', async () => {
+        let view: unknown = { asker: 'unpaired', hasMain: true };
+        const calls = stubPc(() => view);
+        const h = renderHook(() => usePairing('live', 0));
+        await settle();
+        /* a read that fails, then the reset, then the page is told to read again */
+        view = null;
+        h.result.current.recheck();
+        await settle();
+        view = { asker: 'unpaired', hasMain: false };
+        h.result.current.recheck();
+        await settle();
+        expect(calls).not.toContain('POST /api/pairing/claim');
         h.unmount();
     });
 });

@@ -17,6 +17,7 @@ You can try the app in your browser, with nothing to install, at the
 ## Supported games and systems
 
 Each system is a plugin in its own repository, and a plugin lists the games it can read:
+[gameslate-blasphemous](https://github.com/Ryandev/gameslate-blasphemous),
 [gameslate-dreamcast](https://github.com/Ryandev/gameslate-dreamcast),
 [gameslate-gamecube](https://github.com/Ryandev/gameslate-gamecube),
 [gameslate-idtech1](https://github.com/Ryandev/gameslate-idtech1),
@@ -44,7 +45,25 @@ Both Linux and Windows are supported. The phone or tablet must be on the same ne
 you alone, with no administrator prompt, puts GameSlate in the tray and opens it in your browser.
 The installer is not code-signed, so Windows shows "Windows protected your PC"; check the
 `.sha256` file beside the download, then choose "More info" and "Run anyway". On Windows,
-GameSlate reads PlayStation games in RetroArch or DuckStation so far.
+GameSlate reads PlayStation games in RetroArch or DuckStation, and only Castlevania: Symphony of the
+Night has been tried there. Releases after 2.4.2 also read Ship of Harkinian 9.3.3 and
+2 Ship 2 Harkinian 4.0.2 and 5.0.1, as their official Windows downloads; any other version is
+refused, and the other PC ports are read on Linux only.
+
+Those two on Windows, beside Linux:
+
+- Start the game as you always do, and press Allow the first time GameSlate asks to read it. There is
+  no launch option to set.
+- Enemies have health bars there too, but one going down hasn't been watched on Windows yet.
+- GameSlate checks that the program is the official one. It doesn't check mods, and a modded game may
+  show wrong things.
+- Keep the game in a folder of its own under `Games` in your user folder, such as
+  `Games\ShipOfHarkinian`. GameSlate asks before it builds maps from it. On the Desktop, in Downloads
+  or in Documents it reads the game but builds no maps, since your own files are there.
+- Building every map took 11 to 18 minutes on a Windows 11 laptop with the game closed. With the game
+  running, Ocarina of Time's took about 50, since a build gives way to its game.
+- They have been checked place by place, not played through: later dungeons' items, other forms and
+  randomizer files haven't been watched on Windows.
 
 **Linux.** Download `gameslate-<version>.tar.gz` from the
 [latest release](https://github.com/Ryandev/gameslate/releases/latest) and follow the
@@ -52,8 +71,9 @@ GameSlate reads PlayStation games in RetroArch or DuckStation so far.
 `gameslate daemon`, and launch your games through `gameslate run`. A one-step installer is being
 built (#23) and is not finished.
 
-Then, on either system, open GameSlate in a browser on the PC, turn on "Let other devices on this
-network connect" in Settings, Share with another device, and open the link it shows on your phone.
+Then, on either system, open GameSlate in a browser on the PC, press "Connect a phone or tablet"
+(on Linux without a tray, `gameslate connect` opens the same page), or turn on "Let other devices on
+this network connect" in Settings, Share with another device, and open the link it shows on your phone.
 
 ## Is it safe?
 
@@ -63,7 +83,8 @@ network connect" in Settings, Share with another device, and open the link it sh
   resume a program, put a save into an emulator's own profile, and change memory in an emulator it
   starts itself, to test a plugin. It does nothing unless the developer types it.) On Linux it reads only games you start through its launch wrapper,
   which is your consent. As a project rule, GameSlate does not read the memory of games with
-  anti-cheat, and none of its plugins is for one.
+  anti-cheat, and none of its plugins is for one. It is for single-player games: nothing is built for
+  playing against other people ([which games we support](docs/which-games.md)).
 - Plugins run in a sandbox, read only the game they declare, and never reach the network.
 - It sends no data about you or your games, with one exception you control: if you use the hint
   chat, your progress, notes and questions go from your phone straight to the AI you chose, with
@@ -75,10 +96,10 @@ network connect" in Settings, Share with another device, and open the link it sh
   GameSlate's own signed releases. The
   complete list is in [docs/safety.md](docs/safety.md).
 - Out of the box only the PC itself can reach GameSlate. Once you turn sharing on, anyone on your
-  network can see what GameSlate shows; only a device you pair on the PC can install plugins or
-  build maps.
-- It is free and open source (MIT): the code is in this repository. What it promises, and what
-  holds each promise, is in [PRINCIPLES.md](PRINCIPLES.md).
+  network can connect, but a device sees nothing and changes nothing until you pair it on the PC.
+  Turn sharing off and only the PC reaches it again. The one exception is the very first device to open GameSlate on a new install or after a factory reset: it becomes the main device. Open GameSlate on the PC first and that is the PC.
+- It is free and open source ([GNU GPL](#licence)): the code is in this repository. What it promises,
+  and what holds each promise, is in [PRINCIPLES.md](PRINCIPLES.md).
 
 ## Something wrong? Report a problem
 
@@ -154,5 +175,12 @@ will be looked at promptly.
 
 ## Licence
 
-MIT (see `LICENSE`). Release archives include the licences of the packages they bundle
-(`THIRD_PARTY_LICENSES.txt`).
+GameSlate is free software under the GNU General Public License, version 3 or later (`LICENSE`),
+with one added permission ([PLUGIN-EXCEPTION.md](PLUGIN-EXCEPTION.md)): **a plugin may carry any
+licence, closed ones included,** and may be distributed together with GameSlate. The plugin kit,
+[`@gameslate/sdk`](packages/sdk) and the template a new plugin starts from, is MIT.
+
+Releases up to 2.4.2 stay under the MIT licence they came with. Release archives include the
+licences of the packages they bundle (`THIRD_PARTY_LICENSES.txt`).
+
+Copyright (C) 2026 Ryan Powell. GameSlate comes with no warranty, to the extent the law allows.

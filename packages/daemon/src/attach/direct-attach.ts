@@ -12,8 +12,9 @@ import type { FoundVersion } from '../unsupported-version.js';
 import { bridgeStateNeedsEnrich, enrichBridgeState } from '../pack/enrich-bridge-state.js';
 import { readProcStat, wrapperOf, type ReadProcStat } from './launch-descent.js';
 import { isGameSlateProcess, logRefused, neverReadNotice } from './never-read.js';
-import { matchPluginForPid } from './process-match.js';
+import { gameOnCommandLine, matchPluginForPid } from './process-match.js';
 import { notReadNotice } from './reading-blocks.js';
+import { waitsToRestart } from './restart-wait.js';
 import type { GameSlateDaemon } from '../server.js';
 
 export { isGameSlateProcess };
@@ -214,6 +215,14 @@ export class DirectAttach {
         let unsupportedFound: FoundVersion | undefined;
         for (const pid of this.ownProcessIds()) {
             if (wrapperOf(pid, wrappers, this.readStat) !== null) continue;
+            const matched = matchPluginForPid(pid, this.plugins, this.host.hashes);
+            /* its path is refused (SETTINGS-530): a notice from its command line, never opened;
+             * one unreadable for another reason is skipped */
+            if (matched.kind !== 'matched') {
+                const notice = this.noticeWhenUnmatched(matched.kind, pid);
+                if (notice) return notice;
+                continue;
+            }
             const {
                 plugin,
                 console: emulated,
@@ -221,7 +230,7 @@ export class DirectAttach {
                 unsupportedVersion,
                 refused,
                 refusedProgram,
-            } = matchPluginForPid(pid, this.plugins, this.host.hashes);
+            } = matched.match;
             /* never read (SETTINGS-104, 105): named, never opened; the scan goes on to the rest */
             if (refused) {
                 if (refusedProgram !== undefined) {
@@ -242,16 +251,8 @@ export class DirectAttach {
                 unsupportedFound = unsupportedVersion;
             }
             /* a blocked game is named, never opened (SETTINGS-75) */
-            const blocked = matchPluginForPid(pid, this.blocked, this.host.hashes).plugin;
-            if (blocked) {
-                return {
-                    kind: 'unsupported',
-                    notice: notReadNotice(
-                        this.host.titleOf(blocked.gameId),
-                        this.host.blocksProblem?.() ?? null,
-                    ),
-                };
-            }
+            const blocked = this.blockedGameOf(pid);
+            if (blocked) return this.blockedNotice(blocked);
         }
         if (unsupported === null) return null;
         return {
@@ -259,6 +260,48 @@ export class DirectAttach {
             notice: unsupported,
             ...(unsupportedFound ? { found: unsupportedFound } : {}),
         };
+    }
+
+    private blockedGameOf(pid: number): PinnedSource | undefined {
+        const matched = matchPluginForPid(pid, this.blocked, this.host.hashes);
+        return matched.kind === 'matched' ? matched.match.plugin : undefined;
+    }
+
+    private blockedNotice(blocked: PinnedSource): UnreadGame {
+        return {
+            kind: 'unsupported',
+            notice: notReadNotice(
+                this.host.titleOf(blocked.gameId),
+                this.host.blocksProblem?.() ?? null,
+            ),
+        };
+    }
+
+    /* A process with no match: refused, its command line may give a notice; unreadable for another
+     * reason, it says nothing. */
+    private noticeWhenUnmatched(
+        kind: 'path-refused' | 'unreadable',
+        pid: number,
+    ): UnreadGame | null {
+        return kind === 'path-refused' ? this.noticeFromCommandLine(pid) : null;
+    }
+
+    /* A process whose path the system refuses (SETTINGS-530, 532, 533): only its command line says
+     * what it runs, and only for a notice: a game a plugin reads, or a blocked one. Nothing of it
+     * is opened or kept. */
+    private noticeFromCommandLine(pid: number): UnreadGame | null {
+        const live = gameOnCommandLine(pid, this.plugins, this.host.hashes);
+        if (live) {
+            return {
+                kind: 'not-launched',
+                notice: launchThroughGameSlate(
+                    this.host.titleOf(live.plugin.gameId),
+                    live.launcherHint,
+                ),
+            };
+        }
+        const blocked = gameOnCommandLine(pid, this.blocked, this.host.hashes);
+        return blocked ? this.blockedNotice(blocked.plugin) : null;
     }
 
     /* The attached process is the one it attached to, and its wrapper is still connected. */
@@ -321,12 +364,11 @@ export class DirectAttach {
 
     /** Whether it attached to `pid`, a descendant of a connected wrapper, as `gameId`. */
     private attachTo(pid: number, gameId: string): boolean {
-        const {
-            plugin,
-            peExePath,
-            console: emulated,
-        } = matchPluginForPid(pid, this.plugins, this.host.hashes);
-        if (plugin?.gameId !== gameId) return false;
+        const matched = matchPluginForPid(pid, this.plugins, this.host.hashes);
+        /* its path is refused (SETTINGS-531): never opened */
+        if (matched.kind !== 'matched') return false;
+        const { plugin, peExePath, console: emulated } = matched.match;
+        if (plugin?.gameId !== gameId || waitsToRestart(plugin)) return false;
         const startTime = this.readStat(pid)?.startTime;
         if (startTime === undefined) return false;
         const reader = processesOf(currentOs()).openMemory(pid, peExePath);

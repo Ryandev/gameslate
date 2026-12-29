@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { PRODUCT_NAME } from '../brand.js';
 
 /*
  * The page another device gets over plain http (PAIRING-04, 31..34, 46, docs/specs/pairing.md): the
@@ -66,6 +67,32 @@ export const CARRIED_AI_KINDS = [
 /* the providers of the shape saved before 2026-12-12, which never changes again */
 const LEGACY_AI_PROVIDERS = ['gemini', 'anthropic', 'openrouter'];
 
+/*
+ * The feature test of the web app's `public/browser-check.js` (BROWSER-07), here so a browser too
+ * old for the app is told before the certificate steps. A copy, as this page is served alone:
+ * `tests/browser-check.test.ts` fails when the two texts differ.
+ */
+export const FEATURE_CHECK = `var MESSAGE =
+    'This browser is too old for ${PRODUCT_NAME}. Update it, or open this page in Chrome, Edge or Safari.';
+function missingFeatures() {
+    var missing = [];
+    function need(name, present) {
+        if (!present) missing.push(name);
+    }
+    var scripts = typeof HTMLScriptElement === 'function' ? HTMLScriptElement.prototype : {};
+    need('modules', 'noModule' in scripts);
+    need('Promise', typeof Promise === 'function');
+    need('fetch', typeof fetch === 'function');
+    need('WebSocket', typeof WebSocket === 'function');
+    need('Map', typeof Map === 'function');
+    need('Set', typeof Set === 'function');
+    need('ResizeObserver', typeof ResizeObserver === 'function');
+    need('Array.prototype.at', typeof Array.prototype.at === 'function');
+    need('Array.prototype.flatMap', typeof Array.prototype.flatMap === 'function');
+    need('Object.fromEntries', typeof Object.fromEntries === 'function');
+    return missing;
+}`;
+
 /* Runs in the head, before the body is read: it hides the steps behind "Checking this device…"
  * (PAIRING-46) before anything is painted, and first arms the timer that shows them again, so a
  * script that fails later still leaves the steps showing. Without it (scripts off, or blocked)
@@ -85,8 +112,11 @@ const LEGACY_AI_PROVIDERS = ['gemini', 'anthropic', 'openrouter'];
  * Plain ES5: it runs on any browser the steps are for. */
 const SCRIPT = `(function () {
   'use strict';
+  ${FEATURE_CHECK}
+  /* too old for GameSlate (BROWSER-07): the words replace the steps, and nothing is tried */
+  var tooOld = missingFeatures().length > 0;
   var root = document.documentElement;
-  var checking = true;
+  var checking = !tooOld;
   var armed = 0;
   function reveal(why) {
     if (!checking) return;
@@ -102,8 +132,10 @@ const SCRIPT = `(function () {
       gone = false;
     }, ${CHECK_FOR_MS});
   }
-  root.classList.add('checking');
-  arm();
+  if (!tooOld) {
+    root.classList.add('checking');
+    arm();
+  }
   var CARRIED = ${JSON.stringify(CARRIED_STORAGE_KEYS)};
   var AI_KEY = ${JSON.stringify(AI_SETTINGS_KEY)};
   var SENT = ${JSON.stringify(CARRY_SENT_KEY)};
@@ -182,7 +214,21 @@ const SCRIPT = `(function () {
     store.removeItem(AI_KEY);
     if (hash !== '') store.setItem(SENT, '1');
   }
+  function tell() {
+    var steps = document.querySelector('main');
+    var wait = document.querySelector('.check');
+    if (steps) steps.hidden = true;
+    if (wait) wait.hidden = true;
+    var note = document.createElement('p');
+    note.setAttribute('role', 'alert');
+    note.appendChild(document.createTextNode(MESSAGE));
+    document.body.appendChild(note);
+  }
   function start() {
+    if (tooOld) {
+      tell();
+      return;
+    }
     dropKey(storage());
     var gos = document.querySelectorAll('[data-go]');
     for (var g = 0; g < gos.length; g++) {
@@ -296,9 +342,10 @@ export const LANDING_CSP = [
     "frame-ancestors 'none'",
 ].join('; ');
 
-/* iPhone and iPad: GameSlate's certificate is required (PAIRING-31) */
+/* iPhone and iPad: GameSlate's certificate is required (PAIRING-31), and how many steps there are
+ * is said before the first (FIRSTRUN-09) */
 const appleSteps = (name: string, download: string, goOn: string) => `<section data-for="apple">
-<p>On iPhone and iPad, install GameSlate's certificate first: Safari won't open the secure app without it.</p>
+<p>On iPhone and iPad, install ${PRODUCT_NAME}'s certificate first: Safari won't open the secure app without it. There are 4 short steps.</p>
 <ol>
 <li>Tap ${download}. When Safari asks to allow a configuration profile download, tap Allow, then Close.</li>
 <li>Open Settings and tap Profile Downloaded, near the top. Check it is "${name}" and that Contains lists only a certificate; if it lists anything else, tap Cancel. Tap Install, enter your passcode, tap Install again, then Done.</li>
@@ -314,7 +361,7 @@ ${goOn}
 const appleByName = (namedHost: string) => {
     const landing = escapeHtml(`http://${namedHost}/`);
     return `<section data-for="apple">
-<p>On iPhone and iPad, GameSlate works only by its name: open <a class="continue" href="${landing}">${landing}</a></p>
+<p>On iPhone and iPad, ${PRODUCT_NAME} works only by its name: open <a class="continue" href="${landing}">${landing}</a></p>
 </section>`;
 };
 
@@ -345,7 +392,7 @@ export function landingPage(facts: LandingPageFacts): string {
     const name = escapeHtml(authorityName);
     const secure = escapeHtml(`https://${host}/`);
     const named = namedHost === null ? '' : ` data-named="${escapeHtml(`https://${namedHost}/`)}"`;
-    const download = `<a class="download" href="${CERTIFICATE_PATH}">Download GameSlate's certificate</a>`;
+    const download = `<a class="download" href="${CERTIFICATE_PATH}">Download ${PRODUCT_NAME}'s certificate</a>`;
     const goOn = `<a class="continue" data-go href="${secure}">Continue to the secure app</a>`;
     return `<!doctype html>
 <html lang="en">
@@ -353,7 +400,7 @@ export function landingPage(facts: LandingPageFacts): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="${LANDING_COLOURS['--app-bg']}">
-<title>Set up this device · GameSlate</title>
+<title>Set up this device · ${PRODUCT_NAME}</title>
 <style>${STYLE}</style>
 <script>${SCRIPT}</script>
 </head>
@@ -361,7 +408,7 @@ export function landingPage(facts: LandingPageFacts): string {
 <p class="check" role="status"><span class="spinner" aria-hidden="true"></span>Checking this device…</p>
 <main>
 <h1>Set up this device</h1>
-<p>GameSlate talks to your devices over a secure connection, so other devices on your Wi-Fi can't read what it sends or install plugins on your PC.</p>
+<p>${PRODUCT_NAME} talks to your devices over a secure connection, so other devices on your Wi-Fi can't read what it sends or install plugins on your PC.</p>
 
 ${namedHost === null ? appleSteps(name, download, goOn) : appleByName(namedHost)}
 

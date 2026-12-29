@@ -13,11 +13,14 @@ import {
     SAFETY,
     SOH_PATH,
 } from '../tools/site/sections.mjs';
-import { SOH_CURRENT, renderSohPage } from '../tools/site/soh.mjs';
+import { SOH_CURRENT, SOH_GAMES, renderSohPage } from '../tools/site/soh.mjs';
+import { WINDOWS_PROGRAMS } from '../packages/daemon/src/attach/windows-programs.js';
 import { supportOf } from '../tools/site/support-refresh.mjs';
 import {
+    LINUX_LATER,
     NOT_SEEN,
     SEEN_HOW,
+    WINDOWS_PC_GAMES,
     WINDOWS_SEEN,
     readSupport,
     supportRows,
@@ -143,31 +146,70 @@ describe("the front page's table, 'Does it work for me?'", () => {
             const cell = words(row.querySelectorAll('td')[2]);
             expect(cell).toBe(WINDOWS_SEEN[id]?.how ?? NOT_SEEN);
         }
-        const ps1 = support.plugins.find(p => p.id === 'ps1');
-        for (const id of ids) {
-            expect(tableRows.some(r => r.getAttribute('data-game') === id)).toBe(true);
-            expect(ps1?.games.some(g => g.gameId === id)).toBe(true);
+        const shown = tableRows.map(r => r.getAttribute('data-game'));
+        expect(ids.filter(id => !shown.includes(id))).toEqual([]);
+        /* a console game is a PlayStation one, by the evidence of the memory reader */
+        const ps1 = support.plugins.find(p => p.id === 'ps1')?.games.map(g => g.gameId) ?? [];
+        const consoleGames = ids.filter(id => !WINDOWS_SEEN[id]?.versions);
+        expect(consoleGames.filter(id => !ps1.includes(id))).toEqual([]);
+        for (const id of consoleGames)
             expect(WINDOWS_SEEN[id]?.source).toMatch(/windows-memory\.md/);
+    });
+
+    it('SITE-11: a PC game seen on Windows names its versions, the releases that read them and its record', () => {
+        const pcGames = Object.values(WINDOWS_SEEN).filter(seen => seen.versions);
+        expect(pcGames.length).toBeGreaterThan(0);
+        for (const { how, source, versions = [] } of pcGames) {
+            expect(source).toMatch(/windows-games\.md/);
+            expect(how).toMatch(/in releases after \d+\.\d+\.\d+/);
+            expect(versions.filter(v => !how.includes(v) || !WINDOWS_PC_GAMES.includes(v))).toEqual(
+                [],
+            );
         }
     });
 
-    it('SITE-11: says which PC it needs and that Windows reads PlayStation games only so far', () => {
+    /* the PC games the site says Windows reads and the core's list doesn't, or the reverse; nothing
+     * while the list is empty: the words and the first entry land together (WINGAME-22) */
+    const notTheSame = (listed: readonly string[]): string[] => {
+        const said = Object.keys(WINDOWS_SEEN).filter(id => WINDOWS_SEEN[id]?.versions);
+        if (listed.length === 0) return [];
+        return [
+            ...said.filter(id => !listed.includes(id)),
+            ...listed.filter(id => !said.includes(id)),
+        ];
+    };
+
+    it('SITE-11: the PC games it says Windows reads are those on the core’s list, once the list has one', () => {
+        expect(notTheSame(WINDOWS_PROGRAMS.map(p => p.gameId))).toEqual([]);
+        expect(notTheSame(SOH_GAMES)).toEqual([]);
+        expect(notTheSame(['ship-of-harkinian', 'made-up'])).toEqual([
+            '2ship2harkinian',
+            'made-up',
+        ]);
+    });
+
+    it('SITE-11: says which PC it needs, and that Windows reads PlayStation games and, in later releases, two PC ports', () => {
         const works = words(doc.getElementById('works'));
         expect(works).toMatch(/Windows, or with Linux on an x86-64 processor/);
         expect(works).toMatch(/phone or tablet/);
         expect(works).toMatch(/On Windows it reads PlayStation games in RetroArch or DuckStation/);
         expect(works).toMatch(
-            /only Castlevania: Symphony of the Night has been tried on Windows, by reading its memory/,
+            /of the console games, only Castlevania: Symphony of the Night has been tried on Windows, by reading its memory/,
         );
+        expect(works).toContain(WINDOWS_PC_GAMES);
         const doomReadme = read('docs/specs/windows-memory.md');
         expect(doomReadme).toMatch(/Castlevania: Symphony of the Night on the tester's laptop is/);
     });
 });
 
 describe('the support data the table is made of', () => {
-    it('SITE-12: is the release the package names, for the plugins the core pins', () => {
+    it('SITE-12: is the release the package names, for plugins the core still pins', () => {
         expect(support.release).toBe(`v${pkg.version}`);
-        expect(support.plugins.map(p => p.id)).toEqual(lock.plugins.map(p => p.id));
+        /* a plugin first pinned after that release waits for the next one: a visitor's download
+         * doesn't have it */
+        const listed = support.plugins.map(p => p.id);
+        expect(listed.length).toBeGreaterThan(0);
+        expect(lock.plugins.map(p => p.id).filter(id => listed.includes(id))).toEqual(listed);
     });
 
     it.skipIf(!tagExists)('SITE-12: holds each plugin at the version the release tag pins', () => {
@@ -350,6 +392,9 @@ describe('the safety section', () => {
     it('SITE-15: says it only reads the game, as the code does it', () => {
         expect(safe).toMatch(/It only reads the game you play/);
         expect(safe).toMatch(
+            /on Windows only RetroArch and DuckStation, and the PC games on GameSlate’s own list once you’ve said yes to that game/,
+        );
+        expect(safe).toMatch(
             /gameslate drive, which, to test a plugin, can press keys into a window, send RetroArch a command, pause a program, write to the memory of an emulator it starts itself, and put a save into an emulator’s own profile/,
         );
         expect(safe).toMatch(
@@ -447,14 +492,30 @@ describe('the Ship of Harkinian page', () => {
             expect(listed).toContain(words(game).split(':')[0]);
         }
         expect(version).toMatch(
-            new RegExp(`Not supported yet:[^.]*${SOH_CURRENT.replace(/\./g, '\\.')}`),
+            new RegExp(`Not supported in that release:[^.]*${SOH_CURRENT.replace(/\./g, '\\.')}`),
         );
+        expect(version).toContain(WINDOWS_PC_GAMES);
+        const onWindows = SOH_GAMES.flatMap(id => WINDOWS_SEEN[id]?.versions ?? []);
+        const onLinuxLater = Object.values(LINUX_LATER).flat();
+        const later = version
+            .split('. ')
+            .find(s => /^Releases after it also read .* on Linux$/.test(s));
+        expect(onLinuxLater.filter(v => !later?.includes(v))).toEqual([]);
         const seenVersions = new Set(words(soh.body).match(/\b\d+\.\d+\.\d+\b/g));
         for (const v of seenVersions) {
-            expect([SOH_CURRENT, support.release.slice(1)].includes(v) || listed.includes(v)).toBe(
-                true,
-            );
+            expect(
+                [SOH_CURRENT, support.release.slice(1), ...onWindows, ...onLinuxLater].includes(
+                    v,
+                ) || listed.includes(v),
+            ).toBe(true);
         }
+    });
+
+    it('SITE-16: the front page names the release that reads only the old version, and never says 9.3.3 is unsupported', () => {
+        const works = words(doc.getElementById('works'));
+        expect(works).toContain('GameSlate 2.4.2 reads version 9.1.2 only, on Linux');
+        expect(works).toContain('Releases after it also read 9.3.3, on Linux and on Windows');
+        expect(works).not.toMatch(/9\.3\.3[^.]*not supported/);
     });
 
     it('SITE-16: says what it shows, what it does not track, and how to report', () => {

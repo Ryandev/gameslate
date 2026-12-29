@@ -6,6 +6,7 @@
  */
 
 import { errors as playwrightErrors } from 'playwright';
+import { bodyProblem, readBody } from './ui-check-no-game-body.mjs';
 
 const STOCK_BG = '#121311'; // styles.css :root --app-bg, the theme every game starts from
 
@@ -40,7 +41,6 @@ const readScreen = () => {
         })),
         tabInk: style ? rgb(style.color) : [],
         tabOpacity: style ? Number(style.opacity) : 1,
-        mainChildren: document.querySelector('.fm-main')?.children.length ?? -1,
         banner: document.querySelector('.no-game')?.textContent ?? '',
         focus: document.activeElement?.getAttribute('data-panel-tab') ?? null,
     };
@@ -61,11 +61,8 @@ async function checkNoGameScreen(page, game, expect) {
         s.tabs.every(t => t.disabled && t.tabIndex === -1),
         `a tab is not disabled: ${JSON.stringify(s.tabs)}`,
     );
-    expect(
-        game,
-        s.mainChildren === 0,
-        `the body holds ${s.mainChildren} elements, not the message alone`,
-    );
+    const problem = bodyProblem(await readBody(page));
+    expect(game, problem === null, problem ?? '');
     expect(game, /No game streaming/.test(s.banner), `no message: "${s.banner}"`);
     expect(game, /Last played: \S/.test(s.banner), `no last played game: "${s.banner}"`);
     expect(game, !/not live/.test(s.banner), `the old "(not live)" wording: "${s.banner}"`);
@@ -93,7 +90,7 @@ async function checkNoGameScreen(page, game, expect) {
     const after = await page.evaluate(readScreen);
     expect(
         game,
-        after.mainChildren === 0 && /No game streaming/.test(after.banner),
+        bodyProblem(await readBody(page)) === null && /No game streaming/.test(after.banner),
         'a tap on a disabled tab changed the screen',
     );
 

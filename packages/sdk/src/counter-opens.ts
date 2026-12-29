@@ -49,6 +49,7 @@ export function progressCountProblems(cat: Catalogue): string[] {
                 c.max !== undefined &&
                 (c.role === undefined || c.role === 'keys') &&
                 c.format !== 'duration' &&
+                c.format !== 'playtime' &&
                 c.amount !== true &&
                 findCounterChecklist(cat, c.id) === undefined,
         )

@@ -240,6 +240,9 @@ describe('the controls page (REFMAN-29)', () => {
         const picked = /pad-switch-btn\[aria-pressed='true'\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
         expect(picked).toMatch(/background:\s*#/);
         expect(picked).not.toMatch(/--accent/);
+        /* the drawing's quiet buttons: the paper's quiet ink, which is 4.5:1 on it */
+        const faint = /\.ref-page \.pad-button\.is-faint\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+        expect(faint).toMatch(/color:\s*var\(--paper-muted\)/);
     });
 
     it('REFMAN-36: the Controls page keeps margins small enough for the labelled pad on an iPad', () => {

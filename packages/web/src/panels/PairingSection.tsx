@@ -2,9 +2,14 @@
  * 17, 18, 60, 64): on the PC's own page and the main device's, Add a device, the Devices list and
  * Factory reset; on another device, whether it's paired and whether it is the main device. The
  * main device is the first to load GameSlate (the maintainer, 2026-12-22). */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { PairedDeviceView, PairingCode, PairingView } from '@gameslate/sdk';
+import { useLatest } from '../hooks/useLatest.js';
 import { managesDevices, type PairingApi } from '../hooks/usePairing.js';
+import { numberedDevices } from './device-names.js';
+import { IDLE, MakeMainDialog, type MakeMainFlow } from './MakeMainDialog.js';
+import { RemoveDeviceDialog } from './RemoveDeviceDialog.js';
+import { SettingsButton } from './SettingsButton.js';
 import { QrCode } from './ShareSheet.js';
 
 /** What an unpaired device is told where it can't change something (PAIRING-17). */
@@ -22,9 +27,17 @@ const lastSeen = (d: PairedDeviceView) =>
         ? 'Connected now'
         : `Last seen ${new Date(d.lastSeen).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`;
 
+/** Said in place of the digits once wrong tries have used up the typed half; the link still works. */
+export const TYPED_USED_UP_NOTE = 'The typed code no longer works: make a new code to type one.';
+
 /** The code just made: its QR code, and the landing link to open first (PAIRING-11). */
-function NewCode(props: { code: PairingCode; onClose: () => void }) {
+function NewCode(props: {
+    code: PairingCode;
+    pending: Extract<PairingView, { asker: 'pc' | 'primary' }>['pending'];
+    onClose: () => void;
+}) {
     const { code } = props;
+    const typedUsedUp = props.pending.some(p => p.id === code.id && p.typedUsedUp === true);
     return (
         <div className="pairing-code">
             <p className="qr-help">
@@ -34,6 +47,14 @@ function NewCode(props: { code: PairingCode; onClose: () => void }) {
                 than asked. Then scan this code.
             </p>
             <QrCode url={code.link} />
+            {typedUsedUp ? (
+                <p className="qr-help">{TYPED_USED_UP_NOTE}</p>
+            ) : (
+                <p className="qr-help">
+                    Or type this code:{' '}
+                    <strong className="pairing-short-code">{code.shortCode}</strong>
+                </p>
+            )}
             <p className="qr-help">
                 It works once, for {Math.round(code.expiresInS / 60)} minutes.
             </p>
@@ -52,7 +73,7 @@ export const FACTORY_RESET_QUESTION =
 
 /** The button, and on a tap a confirmation dialog with Yes and No, No the default: a tap that
  * is dismissed or not confirmed changes nothing (PAIRING-62). */
-function FactoryReset(props: { onReset: () => void }) {
+function FactoryReset(props: { onReset: () => Promise<unknown> }) {
     const [asking, setAsking] = useState(false);
     if (!asking)
         return (
@@ -80,7 +101,8 @@ function FactoryReset(props: { onReset: () => void }) {
                     className="tool-btn"
                     onClick={() => {
                         close();
-                        props.onReset();
+                        /* a refused reset shows in the page's pairing error (the hook sets it) */
+                        void props.onReset();
                     }}
                 >
                     Yes
@@ -102,14 +124,55 @@ function mainLine(view: Extract<PairingView, { asker: 'pc' | 'primary' }>): stri
     return main === undefined ? null : `The main device is ${main.name}.`;
 }
 
+/** One device in the list, a settings row (SETTINGS-740): its name and, if it is the main device,
+ * a pill; when it was seen on a line below; Remove, which asks first (SETTINGS-742), and, on the
+ * PC's own page, Make main (PAIRING-79: the route is the PC's alone). */
+function DeviceRow(props: {
+    device: PairedDeviceView;
+    onRemove: () => void;
+    onMakeMain: (() => void) | null;
+}) {
+    const { device: d } = props;
+    return (
+        <li className="settings-row device-row">
+            <span className="plugin-row-text">
+                <span className="device-title">
+                    <span className="settings-row-title">{d.name}</span>
+                    {d.main && <span className="device-pill">Main device</span>}
+                </span>
+                <span className="plugin-row-line pairing-seen">{lastSeen(d)}</span>
+            </span>
+            {/* the main device is removed by a factory reset only (PAIRING-60) */}
+            {!d.main && (
+                <span className="device-buttons">
+                    <SettingsButton kind="danger" onClick={props.onRemove}>
+                        Remove
+                    </SettingsButton>
+                    {props.onMakeMain !== null && (
+                        <SettingsButton kind="plain" onClick={props.onMakeMain}>
+                            Make main
+                        </SettingsButton>
+                    )}
+                </span>
+            )}
+        </li>
+    );
+}
+
 /** The page that manages devices: Add a device, then the devices and pending codes, then
  * Factory reset. */
 function Managing(props: {
     view: Extract<PairingView, { asker: 'pc' | 'primary' }>;
     api: PairingApi;
 }) {
-    const { view, api } = props;
+    const { api } = props;
+    /* the names as the list shows them: two of one name are numbered (SETTINGS-741) */
+    const devices = numberedDevices(props.view.devices);
+    const view = { ...props.view, devices };
     const main = mainLine(view);
+    const [flow, setFlow] = useState<MakeMainFlow>(IDLE);
+    const [removing, setRemoving] = useState<string | null>(null);
+    const removed = devices.find(d => d.id === removing);
     return (
         <div className="pairing-pc">
             {main !== null && <p className="qr-help">{main}</p>}
@@ -118,29 +181,40 @@ function Managing(props: {
                     <span>Add a device</span>
                 </button>
             ) : (
-                <NewCode code={api.code} onClose={api.closeCode} />
+                <NewCode code={api.code} pending={view.pending} onClose={api.closeCode} />
             )}
-            {view.devices.length > 0 && (
-                <ul className="pairing-list" aria-label="Devices">
-                    {view.devices.map(d => (
-                        <li key={d.id}>
-                            <span className="pairing-name">{d.name}</span>
-                            {d.main && <span className="pairing-main">Main device</span>}
-                            <span className="pairing-seen">{lastSeen(d)}</span>
-                            {/* the main device is removed by a factory reset only (PAIRING-60) */}
-                            {!d.main && (
-                                <button
-                                    type="button"
-                                    className="text-link-btn"
-                                    onClick={() => api.remove(d.id)}
-                                >
-                                    Remove
-                                </button>
-                            )}
-                        </li>
-                    ))}
-                </ul>
+            {devices.length > 0 && (
+                <section className="settings-group">
+                    <ul className="settings-list" aria-label="Devices">
+                        {devices.map(d => (
+                            <DeviceRow
+                                key={d.id}
+                                device={d}
+                                onRemove={() => setRemoving(d.id)}
+                                onMakeMain={
+                                    view.asker === 'pc'
+                                        ? () => setFlow({ kind: 'asking', id: d.id })
+                                        : null
+                                }
+                            />
+                        ))}
+                    </ul>
+                </section>
             )}
+            {removed !== undefined && (
+                <RemoveDeviceDialog
+                    device={removed}
+                    onRemove={api.remove}
+                    onDone={() => setRemoving(null)}
+                />
+            )}
+            <MakeMainDialog
+                flow={flow}
+                devices={devices}
+                pcIsMain={view.asker === 'pc' && view.main === 'pc'}
+                api={api}
+                setFlow={setFlow}
+            />
             {view.pending.length > 0 && (
                 <ul className="pairing-list" aria-label="Pending codes">
                     {view.pending.map(p => (
@@ -172,6 +246,14 @@ function Managing(props: {
 /** Pairing in Share, while other devices may connect. */
 export function PairingSection(props: { api: PairingApi }) {
     const { view, error } = props.api;
+    /* closing Settings without Done drops the code, so reopening shows no old digits */
+    const latest = useLatest(props.api);
+    useEffect(
+        () => () => {
+            if (latest.current.code !== null) latest.current.closeCode();
+        },
+        [latest],
+    );
     return (
         <>
             {managesDevices(view) && <Managing view={view} api={props.api} />}

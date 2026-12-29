@@ -4,7 +4,15 @@
  * `expect(game, ok, message)` records a failure, as in ui-check-demo.mjs.
  */
 import { contrast } from './css-colour.mjs';
-import { forEachSubtab, openPanel, panelTabs } from './ui-check-nav.mjs';
+import {
+    SETTINGS_PAGE_IDS,
+    forEachSubtab,
+    openFolds,
+    openPanel,
+    openSettingsHome,
+    openSettingsPage,
+    panelTabs,
+} from './ui-check-nav.mjs';
 export async function checkTheme(page, game, expect) {
     const style = (el, prop) => el.ownerDocument.defaultView.getComputedStyle(el)[prop];
     /* the meters show with the items only */
@@ -60,19 +68,20 @@ async function checkTextOnPages(page, game, expect) {
             checkTextOnGold(page, game, name ? `${label} (${name})` : label, expect),
         );
     }
-    await page.locator('[data-panel-tab="settings"]').first().click();
+    await openSettingsHome(page);
     await checkTextOnGold(page, game, 'Settings', expect);
+    /* every page the list offers (Updates only in the tester's build) */
+    for (const id of SETTINGS_PAGE_IDS) {
+        await openSettingsHome(page);
+        if ((await page.locator(`.settings-row[data-page="${id}"]`).count()) === 0) continue;
+        await openSettingsPage(page, id);
+        await checkTextOnGold(page, game, `Settings (${id})`, expect);
+    }
     await page.keyboard.press('Escape');
 }
 
 export async function checkTextOnGold(page, game, where, expect) {
-    const closed = page.locator('.ref-acc-head[aria-expanded="false"]:visible');
-    for (
-        let left = await closed.count(), n = 0;
-        left > 0 && n < 60;
-        left = await closed.count(), n++
-    )
-        await closed.first().click();
+    await openFolds(page);
     await page.waitForTimeout(300);
     const bad = await page.evaluate(() => {
         const out = [];
@@ -118,17 +127,25 @@ export async function checkTextOnGold(page, game, where, expect) {
                     y: el.getBoundingClientRect().bottom - card.getBoundingClientRect().top,
                     top: cs.getPropertyValue('--page-top').trim(),
                     bottom: cs.getPropertyValue('--page-bottom').trim(),
+                    /* the clip pattern (.visually-hidden, or inside one) is read aloud, never seen */
+                    hidden: el.closest('.visually-hidden') !== null,
                 });
             }
         }
         return out;
     });
     for (const b of bad) {
-        const ratio = contrast(b.color, goldAt(b.top, b.bottom, b.y));
-        expect(
-            game,
-            ratio >= 4.5,
-            `${where}: text on the gold page under 4.5:1 (${ratio.toFixed(1)}): "${b.text}"`,
-        );
+        const missed = goldTextMissed(b);
+        expect(game, missed === null, `${where}: ${missed}`);
     }
+}
+
+/** Why seen text on the gold page is under 4.5:1, or null. Text only a screen reader gets (the
+ * visually-hidden clip) is not seen, so it has no ratio to hold. */
+export function goldTextMissed(b) {
+    if (b.hidden) return null;
+    const ratio = contrast(b.color, goldAt(b.top, b.bottom, b.y));
+    return ratio >= 4.5
+        ? null
+        : `text on the gold page under 4.5:1 (${ratio.toFixed(1)}): "${b.text}"`;
 }

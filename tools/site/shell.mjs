@@ -3,6 +3,7 @@
  * for these documents too: its own origin only, no script), its head, bar and footer. The front
  * page is at the root and the pages beside it in folders, so a page says how far up the root is.
  */
+import { PRODUCT_NAME } from '../brand.mjs';
 
 export const DEMO_PATH = 'demo/';
 export const REPO_URL = 'https://github.com/Ryandev/gameslate';
@@ -53,14 +54,14 @@ export function pageShell({ up, title, description, nav, main }) {
 <body>
 <a class="skip" href="#main">Skip to the page</a>
 <header class="wrap bar">
-<a class="brand" href="${up || './'}"><img src="${up}icon.svg" alt="" width="28" height="28">GameSlate</a>
+<a class="brand" href="${up || './'}"><img src="${up}icon.svg" alt="" width="28" height="28">${PRODUCT_NAME}</a>
 <nav aria-label="On this page">${nav}<a href="${REPO_URL}" rel="noopener noreferrer">Source</a></nav>
 </header>
 <main id="main">
 ${main}
 </main>
 <footer class="wrap">
-<p>GameSlate is MIT licensed. <a href="${REPO_URL}" rel="noopener noreferrer">Source on GitHub</a> · <a href="${RELEASES_URL}" rel="noopener noreferrer">Latest release</a> · <a href="${PLUGIN_DOCS_URL}" rel="noopener noreferrer">Write a plugin</a></p>
+<p>${PRODUCT_NAME} is free software under the GNU GPL, version 3 or later; a plugin may carry any licence. <a href="${REPO_URL}" rel="noopener noreferrer">Source on GitHub</a> · <a href="${RELEASES_URL}" rel="noopener noreferrer">Latest release</a> · <a href="${PLUGIN_DOCS_URL}" rel="noopener noreferrer">Write a plugin</a></p>
 <p>The pictures show the app reading Freedoom (BSD): <a href="${up}${DEMO_PATH}licences/COPYING-freedoom.txt">notice</a>, <a href="${up}${DEMO_PATH}licences/freedoom-CREDITS.txt">credits</a>. This page loads nothing from anywhere else and keeps nothing about you.</p>
 </footer>
 </body>

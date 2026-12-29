@@ -15,10 +15,17 @@ import type { PackCatalog } from '../pack/pack-views.js';
 import type { PluginControl } from '../plugins/control.js';
 import type { ProblemRoutes } from '../problems/problem-routes.js';
 import { findRoute, type Route } from './routes.js';
+import { daemonLoop } from '../loop-watch.js';
 import type { NetworkAccess } from '../network/network-access.js';
-import { refusalFor, type Pairing } from '../pairing/pairing.js';
+import { ONLY_PC, refusalFor, type Asker, type Pairing } from '../pairing/pairing.js';
+import { appBuildRoutes } from './app-build.js';
+import { connectRoutes, type ConnectPhone } from '../pairing/connect-phone.js';
+import type { BuildQuestion } from '../plugins/build-question.js';
 import type { UpdateRoutes } from '../updates/update-routes.js';
+import os from 'node:os';
 import type { UninstallRoutes } from '../cli/uninstall.js';
+import { mapsDeleteDepsOf, mapsDeleteRoutes } from './maps-delete-routes.js';
+import { storageRoutes } from './storage-routes.js';
 import {
     certificateRoutes,
     landingRoutes,
@@ -55,6 +62,10 @@ export interface HttpContext {
     https: HttpsFacts;
     /** who may change what the PC runs or reads (pairing.ts) */
     pairing: Pairing;
+    /** the PC's ask for the Connect a phone or tablet card (FIRSTRUN-04); absent where nothing asks */
+    connect?: ConnectPhone;
+    /** the memory of a "Not now" to the build question (FIRSTRUN-12) */
+    buildQuestion?: BuildQuestion;
 }
 
 const debug = createDebug('gameslate:ws');
@@ -138,9 +149,17 @@ export function serveOn(
         const { sockets } = daemon.ws;
         const context = daemon.context();
         /* a paired device's live socket is kept, to close when it's removed (PAIRING-14); each
-         * message is checked against who opened it (WS_MESSAGE_WHO). Asked before the count: the
-         * unpaired share is by who asks, so strangers can't use the places of the PC and the paired */
+         * message is checked against who opened it (WS_MESSAGE_WHO). Asked before the count, so a
+         * stranger takes no place from the PC and the paired */
         const asker = context.pairing.askerOf(req);
+        /* only a paired device or the PC gets the live socket, whose first message holds the
+         * state and the player's pins and notes (PAIRING-69): over https, and over loopback http
+         * that isn't the PC. Refused before it takes a place from those who may */
+        if (asker.kind === 'unpaired') {
+            socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+            socket.destroy();
+            return;
+        }
         const admission = sockets.check(address, asker.kind);
         if (admission !== 'ok') {
             debug('socket from %s refused: %s', address, admission);
@@ -163,18 +182,23 @@ export function routesFor(ctx: HttpContext): Route[] {
     return [
         ...packRoutes(ctx.packs),
         ...(ctx.pluginControl?.routes(req => ctx.pairing.askerOf(req).kind !== 'unpaired') ?? []),
+        ...(ctx.pluginControl ? mapsDeleteRoutes(mapsDeleteDepsOf(ctx.pluginControl)) : []),
         ...(ctx.problems?.routes() ?? []),
         ...ctx.guides.routes(),
         ...ctx.updates.routes(),
         ...ctx.uninstall.routes(),
+        ...storageRoutes({ home: os.homedir(), localAssetsDir: ctx.localAssetsDir }),
         ...ctx.network.routes(),
         ...ctx.pairing.routes(),
+        ...(ctx.connect ? connectRoutes(ctx.connect, ONLY_PC) : []),
+        ...(ctx.buildQuestion?.routes() ?? []),
         ...hostRoutes(hostNamesFor(hostname, mdnsFqdn)),
-        { path: '/healthz', who: 'anyone', handle: (_req, res) => serveHealth(ctx, res) },
+        ...appBuildRoutes(ctx.webDistDir),
+        { path: '/healthz', who: 'pc', handle: (_req, res) => serveHealth(ctx, res) },
         {
             method: 'GET',
             path: '/api/disc',
-            who: 'anyone',
+            who: 'paired',
             handle: (_req, res) => serveDisc(ctx, res),
         },
         ...certificateRoutes(ctx.https),
@@ -182,10 +206,12 @@ export function routesFor(ctx: HttpContext): Route[] {
     ];
 }
 
+/** `table` is the routes asked: `routesFor`, unless a test puts a spy on each `handle`. */
 export function handleHttp(
     ctx: HttpContext,
     req: http.IncomingMessage,
     res: http.ServerResponse,
+    table: (ctx: HttpContext) => Route[] = routesFor,
 ): void {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -212,14 +238,11 @@ export function handleHttp(
          * Remove (PAIRING-14), and the route's `who` is enforced here, before it runs
          * (PAIRING-16, 27) */
         const asker = ctx.pairing.askerOf(req);
-        const found = findRoute(routesFor(ctx), req.method, pathname);
-        if (!found) {
-            const csp = contentSecurityPolicy(ctx.guides.frameOrigins());
-            return serveWebApp(req, res, ctx.webDistDir, { pathname, csp });
-        }
+        const found = findRoute(table(ctx), req.method, pathname);
+        if (!found) return serveUnrouted(ctx, { req, res }, { pathname, asker });
         const refusal = refusalFor(found.route.who, asker);
         if (refusal !== null) return refuse(res, found.route, refusal);
-        found.route.handle(req, res, found.rest);
+        runRoute(found, req, res);
     } catch (e) {
         /* Recovered: a route that throws is logged and answered 500 (answerFailedRoute) instead of
          * crashing the server */
@@ -227,23 +250,43 @@ export function handleHttp(
     }
 }
 
+/* A path no route takes (PAIRING-70, item 1): under /api/ it is a 404 as JSON, never the page;
+ * anywhere else the web app's own file. The app's files are the build's and hold nothing of the
+ * player, so an unpaired asker gets them, but with the strict policy: the sites of the guides the
+ * player saved stay out of what it is sent (the page reloads its document once paired). */
+function serveUnrouted(
+    ctx: HttpContext,
+    served: { req: http.IncomingMessage; res: http.ServerResponse },
+    asked: { pathname: string; asker: Asker },
+): void {
+    const { req, res } = served;
+    const { pathname, asker } = asked;
+    if (pathname.startsWith('/api/')) {
+        res.writeHead(404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ error: 'Not Found' }));
+        return;
+    }
+    const frames = asker.kind === 'unpaired' ? [] : ctx.guides.frameOrigins();
+    serveWebApp(req, res, ctx.webDistDir, {
+        pathname,
+        csp: contentSecurityPolicy(frames),
+        policy: asker.kind === 'unpaired' ? 'strict' : 'guides',
+    });
+}
+
 function refuse(res: http.ServerResponse, route: Route, error: string): void {
     res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(route.refusal ? route.refusal(error) : { error }));
 }
 
-/** What plain http from the network answers (PAIRING-03): the landing page, GameSlate's
- * certificate and turning the switch off, of the switch's routes no other (the certificate
- * reset is the PC's alone, PAIRING-35). */
-export function networkHttpRoutes(ctx: Pick<HttpContext, 'network' | 'https'>): Route[] {
-    const switchOff = ctx.network
-        .routes()
-        .filter(r => r.method === 'POST' && r.path === '/api/network');
-    return landingRoutes(ctx.https, switchOff);
+/** What plain http from the network answers (PAIRING-03): the landing page and GameSlate's
+ * certificate, and not the network switch (PAIRING-82: it is for a paired device or the PC). */
+export function networkHttpRoutes(ctx: Pick<HttpContext, 'https'>): Route[] {
+    return landingRoutes(ctx.https);
 }
 
-/* Plain http from the network (PAIRING-03): the landing page, GameSlate's certificate and
- * turning the switch off; anything else goes to the landing page. */
+/* Plain http from the network (PAIRING-03): the landing page and GameSlate's certificate;
+ * anything else goes to the landing page. */
 function answerNetworkHttp(
     ctx: HttpContext,
     req: http.IncomingMessage,
@@ -255,7 +298,17 @@ function answerNetworkHttp(
     /* never a paired device here (its cookie counts over TLS only), so only `anyone` passes */
     const refusal = refusalFor(found.route.who, ctx.pairing.askerOf(req));
     if (refusal !== null) return refuse(res, found.route, refusal);
-    found.route.handle(req, res, found.rest);
+    runRoute(found, req, res);
+}
+
+/* Runs a route under its own name, so a blocked event loop's line says which answer held it
+ * (REPORTS-28): the table's path, never the request's. What it does after its first wait isn't timed. */
+function runRoute(
+    { route, rest }: NonNullable<ReturnType<typeof findRoute>>,
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+): void {
+    daemonLoop.run(`the answer to ${route.path}`, () => route.handle(req, res, rest));
 }
 
 /* A route that throws is a bug to see in the log, not a way for any LAN device to stop the
@@ -270,7 +323,7 @@ function answerFailedRoute(req: http.IncomingMessage, res: http.ServerResponse, 
     res.end('Internal Server Error');
 }
 
-/* names and `~/…` folders only (DISC-05): every screen on the network may read it */
+/* names and `~/…` folders only (DISC-05): only a paired device or the PC may read it (PAIRING-69) */
 function serveDisc(ctx: HttpContext, res: http.ServerResponse): void {
     const body: DiscResponse = { disc: ctx.disc() };
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });

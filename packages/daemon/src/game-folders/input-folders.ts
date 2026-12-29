@@ -123,10 +123,11 @@ function anySubfolders(dir: string, keep: ((subdir: string) => boolean) | undefi
     try {
         entries = fs.readdirSync(dir, { withFileTypes: true });
     } catch (e) {
-        throw new UnreadablePath(
-            dir,
-            e instanceof Error && 'code' in e ? String(e.code) : String(e),
-        );
+        const code = e instanceof Error && 'code' in e ? String(e.code) : String(e);
+        /* Recovered: a folder that isn't there (or isn't a folder) holds no subfolders; any other
+         * error is a folder that can't be read, said as such (FIRSTRUN-30) */
+        if (code === 'ENOENT' || code === 'ENOTDIR') return [];
+        throw new UnreadablePath(dir, code);
     }
     const subs = entries.filter(e => e.isDirectory() && isReachableFolderName(e.name));
     if (subs.length > MAX_ANY_SUBFOLDERS)
@@ -217,6 +218,10 @@ export function offeredFolders(location: InputLocation, pc: PcGameFolders): stri
     const holding = existing.filter(f => holdsInputs(location, f.dir, pc));
     return (holding.length > 0 ? holding : existing).map(f => f.folder);
 }
+
+/** The location's folders that exist on this PC, whatever they hold or are judged (FIRSTRUN-95). */
+export const existingFolders = (location: InputLocation, pc: PcGameFolders): string[] =>
+    judgedFolders(location, pc).map(({ folder }) => folder);
 
 /** The folders that exist but aren't offered, and why (SETTINGS-43). */
 export function unofferedFolders(

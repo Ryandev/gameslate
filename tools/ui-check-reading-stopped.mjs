@@ -1,13 +1,15 @@
 /* Offline check of the stopped line (docs/specs/reports.md, REPORTS-25) in the real app at a
  * phone's width: the PC's word that a plugin failed a read is put on the demo's live socket (the
  * demo's plugins don't fail), and the line must sit under the tabs on every page in the danger red,
- * readable, with a Details a finger can hit that opens Settings → About at the problem, and go
+ * readable, with a Details a finger can hit that opens Settings → Report a problem at the problem, and go
  * when the PC says reading works again. The unit tests hold when the daemon sets and clears it
  * (reading-stopped.test.ts) and the page's handling (ReadingStoppedLine.test.tsx); this holds its
  * wiring and its layout. The phone's screenshots (the line, and where Details lands) are `<outDir>/demo-reading-stopped-*.png`. */
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { performance } from 'node:perf_hooks';
+import { idOf } from './ui-check-nav.mjs';
 import {
     LANDING_WAIT_MS,
     describeLanding,
@@ -19,6 +21,11 @@ const MIN_TOUCH_PX = 44;
 /* WCAG AA for body text */
 const MIN_CONTRAST = 4.5;
 const PROBLEM_ID = 3;
+/* how long the bar has to offer every page: a busy laptop's WebKit is slow, not broken */
+const PAGES_LIMIT_MS = 60_000;
+const PAGES_POLL_MS = 100;
+/* and the line to go, once the PC says reading works again */
+const GONE_MS = 30_000;
 
 /* the problem the line points at, as the PC lists it: plain objects, as in ui-check-reports.mjs */
 const problemsFor = (pluginId, gameId) => ({
@@ -97,7 +104,16 @@ function lineContrast(el) {
 }
 
 /** REPORTS-25, in Chrome and WebKit at a phone's width. */
-export async function checkReadingStopped({ browser, engine, game, url, root, expect, outDir }) {
+export async function checkReadingStopped({
+    browser,
+    engine,
+    game,
+    tabs,
+    url,
+    root,
+    expect,
+    outDir,
+}) {
     const at = `${engine}, the stopped line:`;
     const { pluginId, plugin, title } = listingOf(root, game);
     const stopped = { gameId: game, plugin, game: title, problemId: PROBLEM_ID };
@@ -122,7 +138,7 @@ export async function checkReadingStopped({ browser, engine, game, url, root, ex
         await page.goto(url);
         await page.waitForSelector('[data-panel-tab]');
         const line = page.locator('.reading-stopped[role="alert"]');
-        await line.waitFor({ timeout: 5000 }).catch(() => {});
+        await line.waitFor().catch(() => {});
         const said = await line
             .locator('p')
             .textContent()
@@ -133,7 +149,7 @@ export async function checkReadingStopped({ browser, engine, game, url, root, ex
             `${at} it says ${JSON.stringify(said)}`,
         );
         if (said === null) return;
-        await checkOnEveryPage(page, { game, at, expect });
+        await checkOnEveryPage(page, { game, tabs, at, expect });
         const look = await line.evaluate(lineContrast);
         expect(game, look.isDanger, `${at} its text isn't the theme's danger colour`);
         expect(
@@ -163,7 +179,7 @@ export async function checkReadingStopped({ browser, engine, game, url, root, ex
             path: path.join(outDir, `demo-reading-stopped-${engine}-about.png`),
         });
         socket?.send(JSON.stringify({ type: 'game:reading', stopped: null }));
-        await line.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+        await line.waitFor({ state: 'detached', timeout: GONE_MS }).catch(() => {});
         expect(game, (await line.count()) === 0, `${at} still there once reading works again`);
     } finally {
         await ctx.close();
@@ -203,11 +219,32 @@ async function waitForGrowth(page) {
         .catch(() => false);
 }
 
+/* the ids of the tabs a player could tap now */
+const liveTabs = page =>
+    page
+        .locator('[data-panel-tab]:not([aria-disabled="true"]):visible')
+        .evaluateAll(els => [...new Set(els.map(e => e.getAttribute('data-panel-tab')))]);
+
+/** The pages the bar offers, once they are the `want`ed ones, or as they stand `limitMs` on: until
+ * the game streams all but Settings are disabled, and until its pack loads there's no Ref, so a
+ * list read as the line showed left Ref unchecked, in some runs only (#914). */
+export async function pagesOnceAll(page, want, limitMs = PAGES_LIMIT_MS) {
+    const same = ids => [...ids].sort().join() === [...want].sort().join();
+    const end = performance.now() + limitMs;
+    let ids = await liveTabs(page);
+    while (!same(ids) && performance.now() < end) {
+        await page.waitForTimeout(PAGES_POLL_MS);
+        ids = await liveTabs(page);
+    }
+    return { ids, all: same(ids) };
+}
+
 /* under the tabs on every page the bar offers, Settings too */
-async function checkOnEveryPage(page, { game, at, expect }) {
-    const tabs = page.locator('[data-panel-tab]:not([aria-disabled="true"]):visible');
-    const names = await tabs.evaluateAll(els => els.map(e => e.getAttribute('data-panel-tab')));
-    for (const name of new Set(names)) {
+async function checkOnEveryPage(page, { game, tabs, at, expect }) {
+    const want = [...tabs.map(idOf), 'settings'];
+    const { ids, all } = await pagesOnceAll(page, want);
+    expect(game, all, `${at} the bar offers ${ids.join(', ')}, not ${want.join(', ')}`);
+    for (const name of ids) {
         await page.locator(`[data-panel-tab="${name}"]`).first().click();
         await page.waitForTimeout(150);
         const placed = await page.evaluate(() => {
@@ -226,15 +263,19 @@ async function checkOnEveryPage(page, { game, at, expect }) {
     }
 }
 
-/* Details: Settings, About open, the problem's row marked, focused and on screen. The app keeps the
+/* Details: Settings, Report a problem open, the problem's row marked, focused and on screen. The app keeps the
  * row in view while the page settles (up to SETTLE_LIMIT_MS), so one wait in the page, longer than
  * that, reads everything in the frame it ends on; a failure prints the numbers (REPORTS-52). */
 async function checkLanded(page, { game, at, expect }) {
     await page
         .locator(`#problem-${PROBLEM_ID}`)
-        .waitFor({ timeout: 5000 })
+        .waitFor()
         .catch(() => {});
     const m = await page.evaluate(measureLanding, { id: PROBLEM_ID, waitMs: LANDING_WAIT_MS });
-    expect(game, m.aboutOpen, `${at} Details didn't open Settings → About (${describeLanding(m)})`);
+    expect(
+        game,
+        m.reportOpen,
+        `${at} Details didn't open Settings → Report a problem (${describeLanding(m)})`,
+    );
     expect(game, landed(m), `${at} Details didn't land on the problem (${describeLanding(m)})`);
 }

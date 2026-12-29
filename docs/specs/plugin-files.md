@@ -96,7 +96,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   doesn't overwrite it.
 - **FILES-08** Every accept carries the grants the page showed, and GameSlate
   records only those the installed manifest still pairs. If the plugin changed since the page
-  drew them (an update, a rollback), the accept is refused with "This plugin changed: look at
+  drew them (an update), the accept is refused with "This plugin changed: look at
   its files again" and nothing is recorded. Accepting is a POST under `/api/plugins/`, so only
   the PC or a device it paired can do it (PAIRING-16, since 2026-12-18).
 - **FILES-09** No map build reads a file the player hasn't been shown. GameSlate
@@ -121,20 +121,20 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   - a GameSlate update whose built-in plugin pairs a grant its installed copy didn't lists
     that grant the same way with its other new permissions (UPDATES-14); the yes to a
     GameSlate update records no grant, so that plugin's next build still asks (FILES-09);
-  - a version on the PC whose grants weren't all accepted (one a rollback put back, one a
-    GameSlate update installed) is held by FILES-09 at its next build.
-- **FILES-11** A plugin's card in Settings → Plugins lists its FILES-06 lines
-  under its "Map building" switch whenever it has asset code, so what it reads can be looked
-  at any time. Turning that switch on, or showing a hidden built-in plugin again, while any of
-  its grants isn't accepted shows the lines with "Allow" first; "Cancel" leaves the switch
-  off, or the plugin hidden.
+  - a version on the PC whose grants weren't all accepted (one a GameSlate update installed) is
+    held by FILES-09 at its next build.
+- **FILES-11** A game's permissions page lists its plugin's FILES-06 lines under "Exact details"
+  (SETTINGS-592) whenever the plugin has files to read, so what it reads can be looked at any time
+  (a plugin of several games says it is for all of them). Showing a hidden built-in plugin again, or
+  pressing Build, while any of its grants isn't accepted shows the lines with "Allow" first
+  ("Review files", SETTINGS-377); "Cancel" leaves the plugin hidden, or builds nothing.
 
 - **FILES-22** A yes belongs to the plugin it was given to. Removing a plugin added by URL
   forgets the files the player let it read, and adding a plugin by URL records exactly the
   lines its preview showed, dropping whatever its id was allowed before (a built-in plugin's, or
   an earlier plugin's under the same id), before it is swapped in, so a yes that then can't be
   saved leaves it covered by none (and one that fails to load leaves the earlier plugin asking
-  again). A plugin added from another URL under the id offers no rollback to the one it
+  again). A plugin added from another URL under the id keeps nothing of the one it
   replaced, which would run under the new one's URL and lines. So a later plugin under that id, and each of its
   updates, asks for every file line itself, and a built-in plugin that comes back when the one
   replacing it is removed asks again at its next build (FILES-09). Hiding a built-in plugin
@@ -323,6 +323,17 @@ first form left out. The pattern's text is unchanged; the folders it reaches are
   file"), and an update that adds it lists its grants under "wants" and waits for "Allow and
   update" (FILES-10), as any new folder does. _(#341)_
 
+### A first build that finds no game file says what it looked for (#707)
+
+- **FILES-32** A game that can build maps, with no folder offered to build from, says on its own
+  page in Settings → Games (SETTINGS-596): "We couldn't find <the files>. Looked in <the folders>; put it in one of
+  these." The files and folders are the manifest's own declarations for that game, as the lines
+  of FILES-06 give them (`~/…` names, never a path found on this PC), each folder in an element
+  of its own (not the one of the card's FILES-06 list, which is drawn once per folder); the file names and folders come from the plugin's data, never a game id in shared
+  code. It is not said while the PC can't tell where it may look (FILES-19) or while a running
+  game's folder is offered (GAMEDIR-07). The command line for building on the PC follows it.
+- **FILES-33** The game's page says, when there is no folder to build from, that the game can build maps (the daemon sends `lookedFor` for it) and where it looked, so that "Build" then "Allow" never ends on a screen with no button and no words. A game that can't build maps says "GameSlate builds no maps for this game", not that no files were found (SETTINGS-596).
+
 ## Tests
 
 - **FILES-01..03, 05, the schema:** table rows for each pattern form that passes (`*.z64`,
@@ -346,8 +357,7 @@ first form left out. The pattern's text is unchanged; the folders it reaches are
   starts after an accept; an accept carrying grants the manifest no longer pairs is refused and
   records nothing; install, update and Review all write the one store, so none asks twice; an
   update adding a pattern is held with only that line in `wants`; a removed pattern isn't;
-  `*.json` to `shipofharkinian.json` asks; a rollback to a version with an unaccepted grant is
-  held at its build; a damaged grants file stops builds with the fixed message, no path, and
+  `*.json` to `shipofharkinian.json` asks; a damaged grants file stops builds with the fixed message, no path, and
   isn't overwritten by an accept. The web (RTL): "Review files" shows the lines, Allow posts
   the shown grants and builds, Cancel posts nothing; the switch and Show ask first.
   `yarn ui:demo`: the card's lines, and the Review step on a demo plugin with an unaccepted

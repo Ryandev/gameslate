@@ -1,6 +1,7 @@
+import fs from 'node:fs';
 import type http from 'node:http';
 import path from 'node:path';
-import { SVG_TRUSTED_TYPES_POLICY } from '@gameslate/sdk';
+import { SVG_TRUSTED_TYPES_POLICY, guard } from '@gameslate/sdk';
 import type { Route } from './routes.js';
 import { isGuideOrigin } from '../guides/guide-url.js';
 import {
@@ -72,6 +73,14 @@ export const PLUGIN_FILES_CSP = [
     "style-src 'unsafe-inline'",
 ].join('; ');
 
+/** Both of those routes' security headers. `same-origin` keeps a page from another site, open in
+ * the PC's own browser, from drawing these files and telling from the load which games have maps
+ * built (PAIRING-89). The app and the guides are of this origin and still draw. */
+const PLUGIN_FILES_HEADERS = {
+    'Content-Security-Policy': PLUGIN_FILES_CSP,
+    'Cross-Origin-Resource-Policy': 'same-origin',
+};
+
 /** A registry file (`games/<gameId>/…`) from the plugin that carries that game, or null. Rooted
  * at that plugin's `registry/`, so a path can't reach another plugin's files. */
 export function registryFile(registry: ReadonlyMap<string, string>, rel: string): string | null {
@@ -110,7 +119,7 @@ export function fileRoutes(
               {
                   path: '/local-assets/',
                   prefix: true,
-                  who: 'anyone',
+                  who: 'paired',
                   handle: (req, res, rel) => serveLocalAsset(req, res, localAssetsDir, rel),
               },
           ]
@@ -121,11 +130,11 @@ export function fileRoutes(
             /* each game's map data, from the plugin that carries it (H11) */
             path: '/registry/',
             prefix: true,
-            who: 'anyone',
+            who: 'paired',
             handle: (req, res, rel) =>
                 serveFile(req, res, registryFile(registry, rel), {
                     'Cache-Control': 'no-cache',
-                    'Content-Security-Policy': PLUGIN_FILES_CSP,
+                    ...PLUGIN_FILES_HEADERS,
                 }),
         },
     ];
@@ -147,14 +156,24 @@ function serveFile(
 }
 
 /* Maps, icons and renders extracted from the player's own files (never committed). Re-extraction
- * overwrites them under the same URL, so devices always revalidate (a cheap 304 via ETag). */
+ * overwrites them under the same URL. */
 function serveLocalAsset(
     req: http.IncomingMessage,
     res: http.ServerResponse,
     root: string,
     rel: string,
 ): void {
-    const file = safeStaticFile(root, rel);
+    serveRevalidated(req, res, safeStaticFile(root, rel), PLUGIN_FILES_HEADERS);
+}
+
+/** A file whose content can change under the same URL: devices always ask again (a cheap 304 via
+ * ETag). */
+function serveRevalidated(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    file: string | null,
+    headers: Record<string, string>,
+): void {
     const st = file === null ? null : statOrNull(file);
     if (file === null || st === null) {
         serveFile(req, res, null, {});
@@ -165,39 +184,64 @@ function serveLocalAsset(
         res.writeHead(304, {
             'Content-Type': mimeTypeFor(file),
             'Cache-Control': 'no-cache',
-            'Content-Security-Policy': PLUGIN_FILES_CSP,
+            ...headers,
             ETag: etag,
             ...(variesByEncoding(file, st.size) ? { Vary: 'Accept-Encoding' } : {}),
         });
         res.end();
         return;
     }
-    serveFile(req, res, file, {
-        'Cache-Control': 'no-cache',
-        'Content-Security-Policy': PLUGIN_FILES_CSP,
-        ETag: etag,
-    });
+    serveFile(req, res, file, { 'Cache-Control': 'no-cache', ...headers, ETag: etag });
 }
 
 /** What no route takes. The hash-routed SPA serves index.html only at `/`; unknown paths 404.
- * Built assets are content-hashed, so they cache forever; the HTML never does and carries the
- * CSP. */
+ * What the build puts in /assets/ is content-hashed, so it caches forever. The files with fixed
+ * names (the licences, the fonts, the icons) are asked for again each time, as an update can change
+ * them; so is the HTML, which carries the CSP. */
 export function serveWebApp(
     req: http.IncomingMessage,
     res: http.ServerResponse,
     webDistDir: string,
-    page: { pathname: string; csp?: string },
+    page: { pathname: string; csp?: string; policy?: PagePolicy },
 ): void {
-    const { pathname, csp = STRICT_CSP } = page;
+    const { pathname, csp = STRICT_CSP, policy = 'strict' } = page;
     const isIndex = pathname === '/' || pathname === '/index.html';
     const file = safeStaticFile(webDistDir, isIndex ? 'index.html' : pathname);
     const isHtml = file !== null && path.extname(file).toLowerCase() === '.html';
-    serveFile(
-        req,
-        res,
-        file,
-        isHtml
-            ? { 'Cache-Control': 'no-cache', 'Content-Security-Policy': csp }
-            : { 'Cache-Control': 'public, max-age=31536000, immutable' },
-    );
+    if (isHtml) {
+        const headers = { 'Cache-Control': 'no-cache', 'Content-Security-Policy': csp };
+        if (isIndex) sendPage(req, res, file, { headers, policy });
+        else serveFile(req, res, file, headers);
+    } else if (file?.startsWith(path.resolve(webDistDir, 'assets') + path.sep)) {
+        serveFile(req, res, file, { 'Cache-Control': 'public, max-age=31536000, immutable' });
+    } else {
+        serveRevalidated(req, res, file, {});
+    }
+}
+
+/** Which policy a served page got: `strict` (no guide site may be framed: the asker was neither a
+ * paired device nor the PC) or `guides` (the saved guides' sites may be). */
+export type PagePolicy = 'strict' | 'guides';
+
+/* The page says which policy it got, in a meta tag the core writes (PAIRING-70): a document asked
+ * for without the cookie (a cross-site landing from http to https leaves the SameSite=Strict
+ * cookie off it) is strict, though the page's own requests then carry the cookie. The page reads
+ * the tag and loads itself again once when it finds it is paired on a strict one. */
+function sendPage(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    file: string,
+    page: { headers: Record<string, string>; policy: PagePolicy },
+): void {
+    const html = fs.readFileSync(file, 'utf8');
+    const at = html.indexOf('<head>');
+    guard(at >= 0, `${file} has no <head> to carry the policy marker`);
+    const tag = `<meta name="gameslate-policy" content="${page.policy}" />`;
+    const body = Buffer.from(html.slice(0, at + 6) + tag + html.slice(at + 6), 'utf8');
+    res.writeHead(200, {
+        'Content-Type': mimeTypeFor(file),
+        ...page.headers,
+        'Content-Length': String(body.length),
+    });
+    res.end(req.method === 'HEAD' ? undefined : body);
 }

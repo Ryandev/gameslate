@@ -6,6 +6,7 @@ import {
     trayMenu,
     type TrayCommand,
 } from './menu.js';
+import { PRODUCT_NAME } from '../brand.js';
 
 /*
  * The tray icon's hidden window (docs/specs/windows-tray.md): what it does with each message
@@ -109,7 +110,7 @@ export class TrayWindow {
         }
         if (!this.shown) {
             this.o.log(
-                `[tray] Windows didn't put GameSlate's icon in the tray (error ${this.api.lastError()}); GameSlate runs on, and tries again when the taskbar restarts`,
+                `[tray] Windows didn't put ${PRODUCT_NAME}'s icon in the tray (error ${this.api.lastError()}); ${PRODUCT_NAME} runs on, and tries again when the taskbar restarts`,
             );
         }
         return this.shown;
@@ -135,7 +136,7 @@ export class TrayWindow {
             case WM_CLOSE:
                 this.closing = true;
                 if (this.shown && !this.api.removeIcon(this.o.hwnd)) {
-                    this.failed("didn't take GameSlate's icon out of the tray");
+                    this.failed(`didn't take ${PRODUCT_NAME}'s icon out of the tray`);
                 }
                 this.shown = false;
                 if (!this.api.destroyWindow(this.o.hwnd))
@@ -166,7 +167,7 @@ export class TrayWindow {
         }
         if (shown === 0 && this.closing) {
             this.o.log(
-                '[tray] Factory reset failed: GameSlate stopped before its message was closed',
+                `[tray] Factory reset failed: ${PRODUCT_NAME} stopped before its message was closed`,
             );
         } else if (shown === 0) this.failed('showed no message that Factory reset failed');
     }
@@ -227,7 +228,7 @@ export class TrayWindow {
         }
         if (answer === 0 && this.closing) {
             this.o.log(
-                '[tray] Factory reset: GameSlate stopped before it was answered; nothing was reset',
+                `[tray] Factory reset: ${PRODUCT_NAME} stopped before it was answered; nothing was reset`,
             );
         } else if (answer === 0) {
             this.failed('showed no question for Factory reset: nothing was reset');

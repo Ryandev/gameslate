@@ -3,11 +3,26 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { PREVIOUS_SDK_API, SDK_API, SDK_VERSION, type GamePack } from '@gameslate/sdk';
+import {
+    MAPS_SINCE_SDK,
+    PluginManifestSchema,
+    type PluginManifest,
+    PREVIOUS_SDK_API,
+    SDK_API,
+    SDK_VERSION,
+    type GamePack,
+} from '@gameslate/sdk';
 import { loadQuickJs, PluginSandbox, readPluginManifest } from '@gameslate/sdk/host';
 import { assetCodeHash } from '../assets/build-record.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
-import { disposeReplaced, inspectForInstall, loadPlugins, packProvidersOf } from './loader.js';
+import {
+    assetCodeOf,
+    disposeReplaced,
+    inspectForInstall,
+    loadPlugins,
+    packProvidersOf,
+    sameFolder,
+} from './loader.js';
 import { posixHost } from '../game-folders/folder-host.js';
 
 /* A plugin folder with a tiny sandbox script (and optional extractor module); each test bends
@@ -169,6 +184,43 @@ describe('loadPlugins', () => {
         );
     });
 
+    it('WINGAME-20: with a folder named, only that plugin loads, and its pin is the given index', async () => {
+        const root = tmp();
+        writePlugin(root, { id: 'one', games: ['game-one'], sourceGames: ['game-one'] });
+        writePlugin(root, { id: 'two', games: ['game-two'], sourceGames: ['game-two'] });
+        expect((await load([root])).ids.sort()).toEqual(['one', 'two']);
+        const dirs = fs.readdirSync(root).map(d => path.join(root, d));
+        const only = dirs.find(d => path.basename(d).startsWith('one-')) ?? '';
+        const loaded = await loadPlugins([root], {
+            coreVersion: '9.9.9',
+            log: () => {},
+            gameFolders: GAME_FOLDERS,
+            only,
+        });
+        expect(loaded.plugins.map(p => p.manifest.id)).toEqual(['one']);
+        const manifest = loaded.plugins[0]?.manifest;
+        if (!manifest) throw new Error('not loaded');
+        const known = [
+            {
+                id: 'one',
+                repo: 'developer/local',
+                version: manifest.version,
+                url: `https://github.com/developer/local/releases/download/v${manifest.version}/one-${manifest.version}.zip`,
+                sha256: '0'.repeat(64),
+                manifest,
+            },
+        ];
+        const pinned = await loadPlugins([root], {
+            coreVersion: '9.9.9',
+            log: () => {},
+            gameFolders: GAME_FOLDERS,
+            only,
+            known,
+        });
+        expect(loaded.sources.map(s => s.releasePinned)).toEqual([false]);
+        expect(pinned.sources.map(s => s.releasePinned)).toEqual([true]);
+    });
+
     it('refuses code that does not match its hash', async () => {
         const root = tmp();
         writePlugin(root, { tamper: true });
@@ -199,8 +251,27 @@ describe('loadPlugins', () => {
         const { ids, loaded } = await load([root]);
         expect(ids).toEqual([]);
         expect(loaded.refused[0]?.reason).toBe(
-            `needs GameSlate with sdk 99.0.0 or later (this one has ${SDK_VERSION}); update GameSlate`,
+            `This plugin needs a newer GameSlate: update GameSlate and try again (it needs sdk 99.0.0 or later; this one has ${SDK_VERSION}).`,
         );
+    });
+
+    it('SETTINGS-147: a plugin that needs a newer GameSlate is refused with that, not with a schema error from a newer manifest', async () => {
+        const root = tmp();
+        /* a folder an older core's schema refuses, as a newer manifest's new field would be */
+        writePlugin(root, { minSdk: '99.0.0', folders: ['/not/a/game/folder'] });
+        const { ids, loaded } = await load([root]);
+        expect(ids).toEqual([]);
+        const reason = loaded.refused[0]?.reason ?? '';
+        expect(reason).toContain('This plugin needs a newer GameSlate');
+        expect(reason).not.toContain('invalid manifest');
+        expect(reason).not.toContain('games.0');
+    });
+
+    it('SETTINGS-147: a manifest that is invalid without asking for a newer GameSlate still says so', async () => {
+        const root = tmp();
+        writePlugin(root, { folders: ['/not/a/game/folder'] });
+        const { loaded } = await load([root]);
+        expect(loaded.refused[0]?.reason).toContain('invalid manifest');
     });
 
     it.each([[undefined], [SDK_VERSION], ['0.14.0']])(
@@ -218,6 +289,79 @@ describe('loadPlugins', () => {
         const { ids, lines } = await load([root]);
         expect(ids).toEqual(['demo']);
         expect(lines.join('\n')).toMatch(/wasn't tested with core 9\.9\.9/);
+    });
+
+    describe('PLUGINS-50: plugins shipped with this core say nothing of what they were tested with', () => {
+        const pinnedList = (manifests: PluginManifest[]) =>
+            manifests.map(manifest => ({
+                id: manifest.id,
+                repo: 'developer/local',
+                version: manifest.version,
+                url: `https://github.com/developer/local/releases/download/v${manifest.version}/${manifest.id}.zip`,
+                sha256: '0'.repeat(64),
+                manifest,
+            }));
+        async function loadWith(root: string, pin: (found: PluginManifest[]) => PluginManifest[]) {
+            const found = fs.readdirSync(root).flatMap(name => {
+                const read = readPluginManifest(path.join(root, name));
+                return 'manifest' in read ? [read.manifest] : [];
+            });
+            const lines: string[] = [];
+            const second = await loadPlugins([root], {
+                coreVersion: '9.9.9',
+                log: l => lines.push(l),
+                gameFolders: GAME_FOLDERS,
+                known: pinnedList(pin(found)),
+            });
+            return { lines, ids: second.plugins.map(p => p.manifest.id), second };
+        }
+        const stale = (lines: string[]) => lines.filter(l => /wasn't tested with core/.test(l));
+
+        it('PLUGINS-50: nine pinned plugins tested with an older core log no such line', async () => {
+            const root = tmp();
+            for (let i = 0; i < 9; i++)
+                writePlugin(root, {
+                    id: `ours-${i}`,
+                    games: [`game-${i}`],
+                    sourceGames: [`game-${i}`],
+                    testedWith: ['1.0.0'],
+                });
+            const { lines, ids } = await loadWith(root, all => all);
+            expect(ids).toHaveLength(9);
+            expect(stale(lines)).toEqual([]);
+        });
+
+        it('PLUGINS-50: a plugin that is not pinned keeps its line, and one pinned beside it does not', async () => {
+            const root = tmp();
+            writePlugin(root, {
+                id: 'ours',
+                games: ['g1'],
+                sourceGames: ['g1'],
+                testedWith: ['1.0.0'],
+            });
+            writePlugin(root, {
+                id: 'added',
+                games: ['g2'],
+                sourceGames: ['g2'],
+                testedWith: ['1.0.0'],
+            });
+            const { lines } = await loadWith(root, all => all.filter(m => m.id === 'ours'));
+            expect(stale(lines)).toHaveLength(1);
+            expect(stale(lines)[0]).toContain('added 1.0.0');
+        });
+
+        it('PLUGINS-50: a pinned plugin whose minSdk is above the core still fails loudly', async () => {
+            const root = tmp();
+            writePlugin(root, {
+                id: 'ours',
+                games: ['g1'],
+                testedWith: ['1.0.0'],
+                minSdk: '99.0.0',
+            });
+            const { lines, ids } = await loadWith(root, all => all);
+            expect(ids).toEqual([]);
+            expect(lines.join('\n')).toMatch(/needs a newer GameSlate/);
+        });
     });
 
     /* "Closing the sandbox" item 4: what is read is what the player agreed to */
@@ -407,6 +551,35 @@ describe('loadPlugins', () => {
         const stray = tmp();
         writePlugin(stray, { assets: assets(['demo-game', 'sneaky']) });
         expect((await load([stray])).lines.join('\n')).toMatch(/asset code covers games.*sneaky/);
+    });
+
+    /* not through a loaded plugin: `mapsSince` needs minSdk 0.44.0, which this core's SDK_VERSION
+     * doesn't reach yet, so a plugin using it would be refused as needing a newer GameSlate */
+    it("SETTINGS-152: each game's asset code carries that game's own mapsSince", () => {
+        const game = (id: string, mapsSince?: string) => ({
+            id,
+            title: id,
+            ...(mapsSince ? { mapsSince } : {}),
+        });
+        const manifest = PluginManifestSchema.parse({
+            id: 'demo',
+            name: 'Demo',
+            version: '1.2.0',
+            sdkApi: SDK_API,
+            minSdk: MAPS_SINCE_SDK,
+            code: { file: 'live.js', sha256: sha('live') },
+            assets: { file: 'assets.js', sha256: sha('assets') },
+            games: [game('one', '1.2.0'), game('two', '1.1.0'), game('three')],
+        });
+        const codeOf = (id: string) => assetCodeOf(manifest, id, sha('assets'));
+        expect(codeOf('one')).toMatchObject({
+            pluginId: 'demo',
+            version: '1.2.0',
+            mapsSince: '1.2.0',
+        });
+        expect(codeOf('two').mapsSince).toBe('1.1.0');
+        expect('mapsSince' in codeOf('three')).toBe(false);
+        expect(codeOf('two').sha256).toBe(assetCodeHash(sha('assets'), []));
     });
 
     /* "Closing the sandbox": no plugin code runs outside the sandbox, presets included */
@@ -682,5 +855,13 @@ describe('loadPlugins', () => {
         } finally {
             dispose.mockRestore();
         }
+    });
+});
+
+describe('WINGAME-20: which folder `only` names', () => {
+    it('WINGAME-20: on Windows a folder differing by letter case alone is the same one; elsewhere not', () => {
+        expect(sameFolder('C:\\Dev\\SoH', 'c:\\dev\\soh', true)).toBe(true);
+        expect(sameFolder('/dev/SoH', '/dev/soh', false)).toBe(false);
+        expect(sameFolder('/dev/soh/', '/dev/soh', false)).toBe(true);
     });
 });

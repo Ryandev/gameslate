@@ -8,6 +8,7 @@
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openSettingsPage } from './ui-check-nav.mjs';
 
 /* where ui-check-demo.mjs keeps its screenshots */
 const OUT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../.harness');
@@ -42,13 +43,12 @@ async function checkInWindow(browser, { win, url, label, engine, expect }) {
         const page = await ctx.newPage();
         await page.goto(url);
         const banner = page.locator('.pairing-refused[role="alert"]');
-        await banner.waitFor({ timeout: 5000 });
+        await banner.waitFor();
         expect(label, (await banner.locator('p').textContent()) === REFUSAL, 'not the PC’s words');
         expect(label, new URL(page.url()).hash === '', 'the code stayed in the address bar');
         await page.waitForTimeout(OUTLAST_TOAST_MS);
         expect(label, await banner.isVisible(), 'gone with the passing message');
-        await page.locator('[data-panel-tab="settings"]').first().click();
-        await page.locator('.settings-card').first().waitFor();
+        await openSettingsPage(page, 'connection');
         expect(label, await banner.isVisible(), 'gone when another page opened');
         const close = banner.getByRole('button', { name: 'Dismiss' });
         const box = await close.boundingBox();

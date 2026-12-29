@@ -10,8 +10,10 @@ export function recordInstalled(
     repoRoot: string,
     lock: { plugins: { id: string; sha256: string }[] },
     localIds: string[],
+    localVersions?: Record<string, string>,
 ): void;
 export function unbuiltPins(repoRoot: string): string[];
+export function notBuiltHere(repoRoot: string, only?: string): string | undefined;
 export function endDemo(o: {
     root: string;
     outDir: string;

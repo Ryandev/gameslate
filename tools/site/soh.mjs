@@ -3,14 +3,15 @@
  * which version works, what it shows, what is not tracked yet and how to report a problem. What it
  * says of the plugin is the plugin's README as the release carries it (gameslate-shipofharkinian
  * v0.8.10 in GameSlate v2.4.2), "Limitations" and "Map" and "Vitals, Inventory, Missions &
- * Reference"; the versions come from the support data, so they cannot say more than it does.
+ * Reference"; the versions come from the support data, so they cannot say more than it does, but for the ones
+ * read on Windows, which support.mjs keeps by hand (SITE-11).
  */
-import { SEEN_HOW } from './support.mjs';
+import { LINUX_LATER, SEEN_HOW, WINDOWS_PC_GAMES } from './support.mjs';
 import { DEMO_PATH, REPO_URL, RELEASES_URL, SOH_REPO_URL, esc, pageShell } from './shell.mjs';
 
 /** The game ids of the plugin's two games. */
 export const SOH_GAMES = ['ship-of-harkinian', '2ship2harkinian'];
-/** The version of Ship of Harkinian that is current, and unsupported (gameslate-shipofharkinian#6, 2026-12-19). */
+/** The version of Ship of Harkinian that is current, and not read by the release the page describes (2.4.2; gameslate-shipofharkinian#6). */
 export const SOH_CURRENT = '9.3.3';
 
 export const SHOWS = [
@@ -77,15 +78,15 @@ export function renderSohPage(support) {
 <div>
 <p class="kicker">Ship of Harkinian</p>
 <h1>GameSlate for Ship of Harkinian</h1>
-<p class="lede">The Legend of Zelda: Ocarina of Time on the PC port, with its map, your items and what is left to do on your phone. The plugin also covers Majora’s Mask, read from 2 Ship 2 Harkinian, and the N64 cartridges in an emulator. It is made first for Ocarina of Time, and it reads one version of each port, so check yours.</p>
+<p class="lede">The Legend of Zelda: Ocarina of Time on the PC port, with its map, your items and what is left to do on your phone. The plugin also covers Majora’s Mask, read from 2 Ship 2 Harkinian, and the N64 cartridges in an emulator. It is made first for Ocarina of Time, and each GameSlate release reads only certain versions of each port, so check yours.</p>
 <p class="cta"><a class="btn" href="#version">Which version?</a><a class="btn btn-ghost" href="../">Back to GameSlate</a></p>
 </div>
 </div>
 <section id="version" class="wrap" aria-labelledby="version-title">
 <h2 id="version-title">Which version works</h2>
-<p class="intro">These are the versions seen working, from the plugin in GameSlate ${esc(support.release.replace(/^v/, ''))}, on Linux.</p>
+<p class="intro">These are the versions seen working, from the plugin in GameSlate ${esc(support.release.replace(/^v/, ''))}, on Linux. ${esc(WINDOWS_PC_GAMES)}</p>
 <div class="cards two">${games}</div>
-<p class="note-block">Not supported yet: any other version of the two ports, Ship of Harkinian ${esc(SOH_CURRENT)}, the current release in December 2026, among them (<a href="${SOH_REPO_URL}/issues/6" rel="noopener noreferrer">gameslate-shipofharkinian#6</a>); Ship of Harkinian on Windows; the US 1.0 and 1.1 cartridge images; and randomizer files. GameSlate matches the game’s build id against the versions the plugin lists and does not guess at one it does not list; what the app then says is still rough, and is being made plain (<a href="${REPO_URL}/issues/317" rel="noopener noreferrer">#317</a>, <a href="${SOH_REPO_URL}/issues/6" rel="noopener noreferrer">gameslate-shipofharkinian#6</a>). The N64 ROM builds give the game’s cartridge icons, and the maps still need the port’s own archive (oot.o2r or mm.o2r).</p>
+<p class="note-block">Not supported in that release: any other version of the two ports, Ship of Harkinian ${esc(SOH_CURRENT)}, the current release in December 2026, among them (<a href="${SOH_REPO_URL}/issues/6" rel="noopener noreferrer">gameslate-shipofharkinian#6</a>); the US 1.0 and 1.1 cartridge images; and randomizer files. Releases after it also read Ship of Harkinian ${esc(LINUX_LATER['ship-of-harkinian'].join(', '))} and 2 Ship 2 Harkinian ${esc(LINUX_LATER['2ship2harkinian'].join(', '))} on Linux. GameSlate matches the game’s build id against the versions the plugin lists and does not guess at one it does not list; what the app then says is still rough, and is being made plain (<a href="${REPO_URL}/issues/317" rel="noopener noreferrer">#317</a>, <a href="${SOH_REPO_URL}/issues/6" rel="noopener noreferrer">gameslate-shipofharkinian#6</a>). The N64 ROM builds give the game’s cartridge icons, and the maps still need the port’s own archive (oot.o2r or mm.o2r).</p>
 </section>
 <section id="shows" class="wrap" aria-labelledby="shows-title">
 <h2 id="shows-title">What it shows</h2>

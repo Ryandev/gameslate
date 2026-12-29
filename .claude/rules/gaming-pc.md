@@ -138,11 +138,13 @@ redirect on GitHub). No plugin repo is another agent's today.
   prints the mangled address. Why: on 2026-12-23 an scp to the runner folder did both.
 - Plugin changes reach a running game only after it's relaunched through the wrapper (ptrace).
 - Phones cache aggressively. `/local-assets` is served `no-cache` + ETag and URLs carry `?r=`.
-- An open page keeps running the app it loaded: it doesn't notice a deploy. When you report a
-  deploy, ask the maintainer to reload the page, and check "has it reloaded?" first when a
-  deployed fix looks missing. **Decided (the maintainer, 2026-12-12): no "updated · reload" bar
-  and no reload by itself.** Why: twice on 2026-12-12 a fix looked broken on a page loaded
-  before the deploy.
+- An open page reloads itself when it wakes from the background, or its link returns after the
+  PC's GameSlate restarted, and the PC serves another app than the one it runs (SHELL-62 to
+  SHELL-68). **Decided (the maintainer, 2026-12-27, replacing the 2026-12-12 decision): the page
+  becomes the new one by itself; there is still no "updated · reload" bar and nothing to press.**
+  A deploy changes the built files, so an open page picks it up on its own; only a page that
+  stays hidden keeps the old app until it wakes. When a deployed fix looks missing, check that the
+  page woke and is on the served app before suspecting the fix.
 - "Homefront launched by itself" means a home-automation "launch last game" action (TS2 runs inside
   Homefront's install). It isn't GameSlate. Check `journalctl | grep "Accepted publickey"`.
 - **Dolphin GPU hangs on the PC's AMD card.** RetroArch's Dolphin core under OpenGL (`glcore`:

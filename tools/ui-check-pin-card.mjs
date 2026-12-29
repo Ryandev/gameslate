@@ -1,8 +1,7 @@
 import { openPanel } from './ui-check-nav.mjs';
 import { tapPin } from './ui-check-gestures.mjs';
 
-/* A made-up AI on the device (CHAT-13): the asking buttons wait for one. The key is made up and no
- * call is made unless a button is pressed. */
+/* A made-up AI on the device (CHAT-13): the asking buttons wait for one. */
 const SEEDED_AI = JSON.stringify({
     kind: 'openai',
     apiKey: 'sk-ui-demo-made-up',
@@ -10,6 +9,18 @@ const SEEDED_AI = JSON.stringify({
     model: 'gpt-4o',
     tokensPerDay: 100000,
 });
+
+/* Settings asks the AI for its models with the key it is given, and the key stays set for the
+ * checks after this one. Answered here, so no demo calls out: the real 401 failed a run whenever
+ * it came back before the page closed. */
+async function answerForSeededAi(page) {
+    await page.route('https://api.openai.com/**', route =>
+        route.fulfill({
+            headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+            json: { data: [{ id: 'gpt-4o' }] },
+        }),
+    );
+}
 
 /** Opens the first map pin a player can tap and returns its card, or null when none opens one. */
 async function openPinCard(page) {
@@ -45,6 +56,7 @@ export async function checkPinPopover(page, game, expect) {
         'pin card has an Ask AI with no AI set up (CHAT-13)',
     );
     await bare.locator('button[aria-label="Close hint card"]').click();
+    await answerForSeededAi(page);
     await page.evaluate(ai => localStorage.setItem('gameslate.llmSettings', ai), SEEDED_AI);
     await page.reload();
     await page.waitForSelector('[data-panel-tab]');

@@ -471,6 +471,13 @@ games launch, so the core can set up the wrapper from the UI. A signed kernel-sp
 considered and dropped (2026-11-28); so was `CAP_SYS_PTRACE` on the daemon, which would read
 games the player never launched through GameSlate.
 
+**Decided (the maintainer, 2026-12-26): on Windows, GameSlate may read the PC games on the core's
+own list, once the player has said yes to that game.** There is no launcher on Windows, so the
+wrapper rule above is Linux's: on Windows the list and the question stand in for it. The list is
+the core's alone (plugins added by URL are left out), it names one build of one program with its
+file's hash and the reviewed plugin code, and a plugin's manifest never adds to it. The first game
+is Ship of Harkinian. The design is `docs/specs/windows-games.md` (WINGAME-01 to 20).
+
 **Decided (the maintainer, 2026-12-12): GameSlate never modifies, patches or re-signs a game to
 read it.** Why: on macOS a launcher can't read a signed game it starts, and re-signing a copy with
 `get-task-allow` was proposed (#22); "I wouldn't install an app that did this". On a system that
@@ -532,12 +539,15 @@ self-built or ad-hoc-signed binaries).
   key itself (the manifest schema is strict).
 - **`testedWith`** lists the core versions the plugin was tested against. Outside that range the
   core still installs and runs it, with a warning that it may not work ("not tested with this
-  version" in Settings → Plugins). **Decided (the maintainer, 2026-12-19): exact versions**, so
+  version" in Settings → Plugins, shown only where the player can update GameSlate to a listed
+  newer core: SETTINGS-150). **Decided (the maintainer, 2026-12-19): exact versions**, so
   a 2.4.2 entry doesn't cover 2.4.3. A plugin a tester build pins lists that build's version
   before the build is released. Why it came up: in the 2.4.2 tester build every plugin listed
   only 2.3.0, so Settings marked them all.
-- Updates keep the previous version so the user can roll back, and a plugin that fails to load
-  never stops the core starting.
+- There is no going back a version (the maintainer, 2026-12-25, #547): an update keeps the
+  working version only until the new one has loaded, and a new version that fails its checks or
+  doesn't load is dropped and the working one kept (PLUGINS-09). A plugin that fails to load never
+  stops the core starting.
 
 ## Threat model
 
@@ -781,11 +791,13 @@ The boundary is made real inside this repo first, then repos are split:
    (`packages/daemon/src/sandbox.ts`): 32 MB cap (the real plugins use about 3.5 MB), 250 ms per
    call, 16 MB per read, and its only capabilities are memory reads on games the core attached
    to. States, views and the plugin's description are validated before use. A plugin that runs
-   out of memory, is interrupted or overruns its budget is switched off until restart. The real
+   out of memory, is interrupted or overruns its budget is switched off, and gets a fresh runtime
+   when it may restart (REPORTS-53 to 55). The real
    bundles decode identically to native (`tests/sandbox-plugins.test.ts`). Two gaps remain:
    - Calls run on the daemon's thread, not a worker (a poll is well under 1 ms). A crafted
-     allocation pattern can stall the daemon for about 4 s before the cap stops it, once per
-     plugin. Extraction jobs (step 5) need a worker anyway; live calls can move there too.
+     allocation pattern can stall the daemon for about 4 s before the cap stops it, and one that
+     catches its own out-of-memory errors held it for 18 to 58 s in a probe (2026-12-28), each
+     time it is restarted: 3 times an hour for calls over 2 s (REPORTS-55). Extraction jobs (step 5) need a worker anyway; live calls can move there too.
    - ~~Extractors (`extract.mjs`) still run unsandboxed with Node until step 5.~~ None do since
      sdk 0.3.19 ("Closing the sandbox", item 2).
 5. **Extractor jobs.** *Core and Doom done (2026-11-28); UI and Zelda to do.* A plugin's
@@ -823,23 +835,25 @@ The boundary is made real inside this repo first, then repos are split:
    folders its asset code reads and the files it downloads), then downloads the zip,
    refuses a hash mismatch or a zip whose own manifest isn't the published one, checks it as the
    loader would (and undoes the install if the reloaded core still refuses it), and unpacks it into `~/.local/share/gameslate/installed/plugins/<id>/` (a loader
-   folder after the presets), keeping the version it replaces in `previous/<id>/` for a rollback.
+   folder after the presets), keeping the version it replaces in `working/<id>/` only until the new
+   one has loaded, with a mark in `installed.json` that a restart finds and puts the working copy back
+   from (PLUGINS-09).
    The zip reader refuses symlinks, absolute and `..` names, encryption, zip64, and more than
    5,000 entries, 32 MiB per file or 128 MiB in all (`packages/daemon/src/install/`). Each manifest
    URL is re-read a minute after start, hourly, and when the cog opens; a newer version asking for
    the same or fewer permissions installs itself once none of its games is running (per-plugin
    switch, on by default), and one asking for more waits for consent to exactly that version (the
-   confirmation carries its zip's sha256). A version that failed to install isn't retried by
-   itself, and a rollback skips the version it left, until a newer one appears. Presets can be hidden, not removed. A reload keeps the loaded
+   confirmation carries its zip's sha256). A version whose zip passed its hash and then failed
+   its checks or didn't load isn't retried by itself until a newer one appears; one that failed
+   for any other reason (a dropped connection, a full disk) is tried again. Presets can be hidden, not removed. A reload keeps the loaded
    code of every plugin whose folder and manifest didn't change. Every fetch is https to a public
    address: each redirect is followed by the daemon and checked again, and names resolving to
    loopback, link-local or private addresses are refused (`install/public-host.ts`). The cog's
    plugin routes, the asset jobs and the WebSocket's changes (pins, custom pins, spotlight,
-   trail) are refused to another site's page (the `Origin` check). Since pairing came back on
-   2026-12-18 (`docs/specs/pairing.md`, PAIRING-16), plugin installs, updates and removals, map
-   builds and GameSlate's updates are refused to a device the PC hasn't paired too; any device
-   on the network may still change pins and notes (`docs/architecture.md`, "Honest Trust
-   Model"). The daemon answers only to its own names and addresses (`network/host-allowlist.ts`, plus
+   trail) are refused to another site's page (the `Origin` check). Since 2026-12-28 (`docs/specs/only-paired.md`, PAIRING-69), every route and the WebSocket are
+   refused to a device the PC hasn't paired, plugin installs, updates and removals, map builds
+   and GameSlate's updates with them, and pins and notes too (`docs/architecture.md`, "Honest
+   Trust Model"). The daemon answers only to its own names and addresses (`network/host-allowlist.ts`, plus
    `GAMESLATE_ALLOWED_HOSTS`), against DNS rebinding.
 7. **The rest,** grouped by engine family. *Done (2026-12-05).* gameslate-n64 holds the N64
    games; Perfect Dark, TimeSplitters 2 and the two Zelda ports moved to gameslate-perfectdark,

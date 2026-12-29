@@ -14,7 +14,7 @@ import { accessPolicy, type AccessPolicy } from './network/access.js';
 import { GameObjectiveRules, loadGameObjectives } from './pack/game-objectives.js';
 import { serveOn, type HttpContext } from './http/http-routes.js';
 import { newScreenServer, SocketCounts } from './http/ws-limits.js';
-import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
+import { LaunchWrapperIpc, type OpenedProgram, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './attach/launch-descent.js';
 import {
     clearOnEntry,
@@ -28,10 +28,13 @@ import { clearUnsupported, setUnsupported, unsupportedFrame } from './live-unsup
 import type { FoundVersion } from './unsupported-version.js';
 import { daemonNetwork, type NetworkAccess } from './network/network-access.js';
 import { daemonPairing, MIGRATED_NOTICE, type Pairing } from './pairing/pairing.js';
+import { daemonConnect, type ConnectPhone } from './pairing/connect-phone.js';
+import type { BuildQuestion } from './plugins/build-question.js';
 import { NO_MISSION_LABELS } from './pack/mission-labels.js';
 import { PackCatalog } from './pack/pack-views.js';
 import type { PluginControl } from './plugins/control.js';
 import { ReadingNow } from './attach/reading-now.js';
+import { emulatorReadersAsk } from './attach/consent-decision.js';
 import { ReadingBlocks } from './attach/reading-blocks.js';
 import type { ConsentDesk } from './attach/consent-desk.js';
 import { buildOnLaunch } from './plugins/launch-build.js';
@@ -81,9 +84,15 @@ export class GameSlateDaemon {
     private readonly network: NetworkAccess;
     /** the devices that may change what the PC runs or reads (docs/specs/pairing.md) */
     readonly pairing: Pairing;
+    /** the PC's ask for the Connect a phone or tablet card: the tray's choice, `gameslate connect` (FIRSTRUN-04) */
+    readonly connect: ConnectPhone;
+    /** whom the player said not now to "Build the maps for <game>?" (FIRSTRUN-12): the plugin
+     * control's own, so the route that writes an answer and what reads it are one */
+    private buildQuestion: BuildQuestion | undefined;
     private readonly ipc: LaunchWrapperIpc;
     private bridgeStateEnricher: ((gameId: string, state: GameState) => GameState) | null = null;
     private wrapperListener: (() => void) | null = null;
+    private unreadListener: ((gameId: string) => void) | null = null;
     private packs = new PackCatalog([], [], NO_MISSION_LABELS, new Map());
     private keptUnder: KeptUnder = { notKept: 'no game has streamed' };
     private registry: ReadonlyMap<string, string> = new Map();
@@ -146,10 +155,14 @@ export class GameSlateDaemon {
     private readonly blocks: Pick<ReadingBlocks, 'gameRefused'>;
     /** the first-time read prompt: nothing a wrapper sends is taken until it says so (SETTINGS-107) */
     readonly consent: ConsentDesk;
-    private gameBlocked = (gameId: string) => this.blocks.gameRefused(gameId);
+    /* the plugin control's question once it is wired in: main switch, live switch, held switch and
+     * every damaged file (SETTINGS-296); before it, the block file alone */
+    private gameBlocked = (gameId: string) =>
+        this.pluginControl?.liveRefused(gameId) ?? this.blocks.gameRefused(gameId);
 
     setPluginControl(control: PluginControl): void {
         this.pluginControl = answeringAt(this.consent, control);
+        this.buildQuestion = control.opts.buildQuestion;
     }
 
     /** Where /api/disc reads the game disc's status (DISC-02..05). */
@@ -191,6 +204,12 @@ export class GameSlateDaemon {
         this.wrapperListener = fn;
     }
 
+    /** Told when the consent desk takes a game's answer away, in that step (WINGAME-08): a reader
+     * that holds a handle on the program closes it then, not at its next sample. */
+    onUnread(fn: ((gameId: string) => void) | null): void {
+        this.unreadListener = fn;
+    }
+
     setBridgeStateEnricher(fn: ((gameId: string, state: GameState) => GameState) | null): void {
         this.bridgeStateEnricher = fn;
     }
@@ -202,7 +221,10 @@ export class GameSlateDaemon {
             control: () => this.pluginControl,
             say: (notice, onlyIf) => this.reportUnsupported(notice, onlyIf),
             reading: this.readingNow,
-            unread: gameId => this.endLiveSession(gameId),
+            unread: gameId => {
+                this.endLiveSession(gameId);
+                this.unreadListener?.(gameId);
+            },
         });
         this.policy = accessPolicy(os.hostname(), opts.extraHosts, () => this.network.httpsName);
         this.store = new PlayerStore(opts.configDir);
@@ -211,7 +233,7 @@ export class GameSlateDaemon {
         );
         this.uninstall = daemonUninstall(opts);
         this.ipc = new LaunchWrapperIpc(opts.ipcSocketPath, {
-            onMessage: msg => this.handleIpcMessage(msg),
+            onMessage: (msg, opened) => this.handleIpcMessage(msg, opened),
             onGameGone: gameId => this.ingestGameStopped(gameId),
         });
         this.wsHost = {
@@ -222,6 +244,7 @@ export class GameSlateDaemon {
             packs: () => this.packs,
             broadcast: msg => this.broadcast(msg),
             consent: this.consent,
+            networkOn: () => this.network.isOn,
             sockets: new SocketCounts(),
         };
         this.viewsTarget = {
@@ -230,10 +253,15 @@ export class GameSlateDaemon {
             broadcast: msg => this.broadcast(msg),
         };
         this.pairing = daemonPairing(opts.configDir, () => this.network);
+        this.connect = daemonConnect(this.pairing, () => this.network);
         const serving = { network: () => this.network, wss: this.wss, ws: this.wsHost };
         this.network = daemonNetwork(opts, {
             serve: server => serveOn(server, { ...serving, context: () => this.httpContext() }),
             mdnsFqdn: this.policy.mdnsFqdn,
+            hasMain: () => {
+                const view = this.pairing.viewFor({ kind: 'pc' });
+                return view.asker === 'pc' && view.main !== 'none';
+            },
         });
     }
 
@@ -296,13 +324,15 @@ export class GameSlateDaemon {
             network: this.network,
             https: this.network.httpsFacts(this.policy.hostname),
             pairing: this.pairing,
+            connect: this.connect,
+            buildQuestion: this.buildQuestion,
         };
     }
 
     /** Whether the Windows emulator reader or RetroArch's may read a game: never, whatever was
      * answered, until they ask the first-time question too (SETTINGS-120). */
     readerMayRead(_gameId: string): boolean {
-        return false;
+        return emulatorReadersAsk();
     }
 
     /** Ingests a state sample read with the daemon's own loaded plugins. */
@@ -449,6 +479,7 @@ export class GameSlateDaemon {
         this.reading.clear(gameId);
         this.readingNow.end(gameId);
         this.consent.gameStopped(gameId);
+        this.pluginControl?.gameStopped(gameId);
         this.endLiveSession(gameId);
     }
 
@@ -458,10 +489,13 @@ export class GameSlateDaemon {
         stopLiveGame(this.live, gameId, { keep, broadcast: m => this.broadcast(m) });
     }
 
-    private ingestWrapperState(msg: Extract<WrapperMessage, { type: 'bridge:state' }>): void {
+    private ingestWrapperState(
+        msg: Extract<WrapperMessage, { type: 'bridge:state' }>,
+        opened: OpenedProgram | null,
+    ): void {
         /* before anything of it is kept: a blocked game's state, or one no answer lets a plugin
-         * read, changes nothing (SETTINGS-74, 107, 113) */
-        if (this.gameBlocked(msg.gameId) || !this.consent.mayRead(msg.gameId)) return;
+         * read, changes nothing (SETTINGS-74, 107, 113, 666) */
+        if (this.gameBlocked(msg.gameId) || !this.consent.mayRead(msg.gameId, opened)) return;
         const state = this.bridgeStateEnricher?.(msg.gameId, msg.state) ?? msg.state;
         this.keptUnder = sessionReader(msg.gameId, msg.plugin ?? 'unknown', this.packs);
         this.ingestSample(
@@ -473,10 +507,10 @@ export class GameSlateDaemon {
     }
 
     /** One launch-wrapper message (already validated by the IPC server). */
-    private handleIpcMessage(msg: WrapperMessage): void {
+    private handleIpcMessage(msg: WrapperMessage, opened: OpenedProgram | null): void {
         this.wrapperListener?.();
         if (msg.type === 'bridge:state') {
-            this.ingestWrapperState(msg);
+            this.ingestWrapperState(msg, opened);
         } else if (msg.type === 'bridge:reading') {
             if (!this.gameBlocked(msg.gameId)) this.consent.fromWrapper(msg);
         } else if (msg.type === 'bridge:unsupported') {

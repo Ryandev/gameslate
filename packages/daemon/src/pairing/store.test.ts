@@ -55,15 +55,38 @@ describe('Add a device', () => {
         expect(s.store.pendingCodes()).toEqual([]);
     });
 
-    it('PAIRING-11: a code works for 5 minutes on the monotonic clock, and a wall-clock step moves nothing', () => {
+    it('PAIRING-11, 75: a code works for 15 minutes on the monotonic clock, and a wall-clock step moves nothing', () => {
         const s = storeIn();
         const { code } = s.store.addCode();
         s.clock.wall -= 60 * 60_000;
         s.clock.mono += CODE_LIFETIME_MS - 1;
-        expect(s.store.pendingCodes()).toEqual([{ id: expect.any(String), expiresInMs: 1 }]);
+        expect(s.store.pendingCodes()).toEqual([
+            { id: expect.any(String), expiresInMs: 1, typedUsedUp: false },
+        ]);
         s.clock.mono += 1;
         expect(s.store.spendCode(code, PHONE, IPAD)).toEqual({ kind: 'refused' });
-        expect(CODE_LIFETIME_MS).toBe(5 * 60_000);
+        expect(CODE_LIFETIME_MS).toBe(15 * 60_000);
+    });
+
+    it('PAIRING-83: a code ends when the wall clock says 15 minutes passed, though the monotonic clock slept', () => {
+        const s = storeIn();
+        const { code } = s.store.addCode();
+        s.clock.wall += CODE_LIFETIME_MS - 1;
+        expect(s.store.pendingCodes()).toEqual([
+            { id: expect.any(String), expiresInMs: 1, typedUsedUp: false },
+        ]);
+        s.clock.wall += 1;
+        expect(s.store.pendingCodes()).toEqual([]);
+        expect(s.store.spendCode(code, PHONE, IPAD)).toEqual({ kind: 'refused' });
+    });
+
+    it('PAIRING-83: a wall clock stepped back an hour does not keep a code past the monotonic 15 minutes', () => {
+        const s = storeIn();
+        const { code } = s.store.addCode();
+        s.clock.wall -= 60 * 60_000;
+        s.clock.mono += CODE_LIFETIME_MS;
+        expect(s.store.pendingCodes()).toEqual([]);
+        expect(s.store.spendCode(code, PHONE, IPAD)).toEqual({ kind: 'refused' });
     });
 
     it('PAIRING-11: a cancelled code pairs nothing', () => {
@@ -288,6 +311,25 @@ describe('the first device to load claims GameSlate (PAIRING-59, 60)', () => {
         expect(claim).toMatchObject({ kind: 'claimed', device: { name: 'Device' } });
         expect(fileOf(s)).not.toContain('onerror');
         expect(fileOf(s).length).toBeLessThan(2_000);
+    });
+
+    it('PAIRING-121: a Mac with touch is named iPad by a claim and by a spent code; without touch, Mac', () => {
+        const MAC =
+            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Safari/605.1.15';
+        const touchClaim = storeIn().store.claimForDevice(MAC, null, true);
+        expect(touchClaim).toMatchObject({ device: { name: 'iPad · Safari' } });
+        const plainClaim = storeIn().store.claimForDevice(MAC, null, false);
+        expect(plainClaim).toMatchObject({ device: { name: 'Mac · Safari' } });
+        const s = storeIn();
+        const { code } = s.store.addCode();
+        expect(s.store.spendCode(code, PHONE, MAC, true)).toMatchObject({
+            kind: 'paired',
+            device: { name: 'iPad · Safari' },
+        });
+        const { code: again } = s.store.addCode();
+        expect(s.store.spendCode(again, PHONE, MAC, undefined)).toMatchObject({
+            device: { name: 'Mac · Safari' },
+        });
     });
 
     it('PAIRING-59: a device that is already paired claims as itself, with the key it has', () => {

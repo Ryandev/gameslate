@@ -1,4 +1,10 @@
-import { evaluate, type ActorFacts, type ActorFilter, type GameState } from '@gameslate/sdk';
+import {
+    choicePlaces,
+    evaluate,
+    type ActorFacts,
+    type ActorFilter,
+    type GameState,
+} from '@gameslate/sdk';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 /* The chips above Ref's list of enemies (QUEST-23, QUEST-24): which are offered, which holds, which enemies pass. */
@@ -23,7 +29,7 @@ export function drawnFilters(
 
 /** Places come before the other kinds in the one row: All, the places, Bosses (QUEST-23). */
 const isPlaces = (f: ActorFilter): boolean =>
-    f.startsOnHere === true || f.choices.some(c => c.locationId !== undefined);
+    f.startsOnHere === true || f.choices.some(c => choicePlaces(c).length > 0);
 
 /** A filter's choices the player is offered: below "Everything", only those whose condition holds. */
 export function offeredChoices(
@@ -54,13 +60,20 @@ export function heldChoices(
     for (const f of filters) {
         const wanted = offeredChoices(f, scope, state).find(c =>
             untouched
-                ? f.startsOnHere && state !== null && c.locationId === state.locationId
+                ? f.startsOnHere && state !== null && choicePlaces(c).includes(state.locationId)
                 : c.id === picks[f.id],
         );
         if (wanted) return { [f.id]: wanted.id };
     }
     return {};
 }
+
+/**
+ * "All" held on purpose, for a list that doesn't know its filters yet (an ask landing before the
+ * enemies load, ITEMS-97): not empty, so `heldChoices` doesn't read it as never tapped, and it names
+ * no filter, so no chip is held. The next tap replaces it (`pickChoice`).
+ */
+export const ALL_PICKED: FilterPicks = { '': null };
 
 /** The picks after a tap: that choice alone, or none at all for "All" (QUEST-23, QUEST-65). */
 export function pickChoice(

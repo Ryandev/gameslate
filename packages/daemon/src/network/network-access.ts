@@ -9,6 +9,7 @@ import {
     type NetworkAccessBody,
     type NetworkAccessResponse,
 } from '@gameslate/sdk';
+import { WINDOWS_PROGRAMS, type WindowsProgram } from '../attach/windows-programs.js';
 import { CROSS_ORIGIN, fromOwnPage, isThisComputer, type AskingRequest } from './access.js';
 import { readRequestBody } from '../config/boundaries.js';
 import { saveLanAccess } from '../config/daemon-config.js';
@@ -54,6 +55,16 @@ export function fixedOnByEnv(env: Readonly<Record<string, string | undefined>>):
 }
 
 const MAX_BODY_CHARS = 100;
+
+/** The code the refusal for want of a main device carries, for the PC's own page to act on (it
+ * reads who it is again and claims): never the words, which are the player's. */
+export const NO_MAIN_CODE = 'no-main-device';
+
+/** Why the network is not turned on while GameSlate has no main device (FIRSTRUN-04): the first
+ * device to claim would become it, and that must be the PC's own page, not whoever is on the
+ * network first. The page claims, then its button does the rest. */
+export const NO_MAIN_TO_LET_IN =
+    "GameSlate has no main device yet, so it can't let other devices in: open GameSlate on this computer first.";
 
 /** The link another device opens (PAIRING-05): the landing page on the one https name, plain
  * http, which every device can open before it has GameSlate's certificate. Throws before https
@@ -113,7 +124,14 @@ export function daemonHttps(
  * connections to `https`, saved in `opts.configDir`, answering mDNS for `mdnsFqdn` while on. */
 export function daemonNetwork(
     opts: Pick<DaemonOptions, 'port' | 'configDir' | 'network' | 'startMdns' | 'pcNames'>,
-    daemon: { serve: (server: EventEmitter) => void; mdnsFqdn: string },
+    daemon: {
+        serve: (server: EventEmitter) => void;
+        mdnsFqdn: string;
+        /** whether GameSlate has a main device (PAIRING-59) */
+        hasMain?: () => boolean;
+    },
+    /** the core's list of Windows games: a test gives its own */
+    windowsPrograms: readonly WindowsProgram[] = WINDOWS_PROGRAMS,
 ): NetworkAccess {
     const https = daemonHttps(opts, daemon);
     const startMdns = opts.startMdns ?? startMdnsResponder;
@@ -123,6 +141,8 @@ export function daemonNetwork(
     const access: NetworkAccess = new NetworkAccess({
         saved: opts.network.saved,
         fixed: opts.network.fixed,
+        loopbackOnly: opts.network.loopbackOnly === true,
+        ...(daemon.hasMain ? { hasMain: daemon.hasMain } : {}),
         listeners: new Listeners(daemon.serve, opts.port, log, { secure }),
         https,
         save: lan => saveLanAccess(opts.configDir, lan),
@@ -131,6 +151,7 @@ export function daemonNetwork(
         secureLink: () => secureLink(https.httpsName, access.port),
         addressLink: () => addressLink(https.address, access.port),
         pcOs: () => currentOs().network.pcOs,
+        windowsGames: () => windowsPrograms.length > 0,
         log,
     });
     return access;
@@ -147,6 +168,11 @@ export interface NetworkAccessOptions {
     saved: boolean;
     /** kept on by the service (`fixedOnByEnv`) */
     fixed: boolean;
+    /** never on: the developer build (this computer only) */
+    loopbackOnly?: boolean;
+    /** whether GameSlate has a main device: other devices are let in only then (FIRSTRUN-04).
+     * Unset where pairing is not part of what is run. */
+    hasMain?: () => boolean;
     listeners: SwitchListeners;
     /** https for the network (PAIRING-01): started before the network is listened on, its
      * minute checks stopped when it's shut out */
@@ -172,6 +198,8 @@ export interface NetworkAccessOptions {
     secureLink: () => string;
     /** what the PC is, asked when the switch is shown (the OS is picked by then) */
     pcOs: () => OsNetwork['pcOs'];
+    /** whether the core lists any Windows game (an absent one says none) */
+    windowsGames?: () => boolean;
     log: (line: string) => void;
 }
 
@@ -191,7 +219,7 @@ export class NetworkAccess {
     private changing: Promise<void> = Promise.resolve();
 
     constructor(private readonly opts: NetworkAccessOptions) {
-        this.lan = opts.fixed || opts.saved;
+        this.lan = opts.loopbackOnly !== true && (opts.fixed || opts.saved);
     }
 
     /** The one https name (PAIRING-05), or null before https first starts. */
@@ -266,6 +294,7 @@ export class NetworkAccess {
         const shape = {
             fixed: this.opts.fixed,
             pcOs: this.opts.pcOs(),
+            windowsGames: this.opts.windowsGames?.() ?? false,
             here,
             problem: this.problem,
         };
@@ -305,7 +334,7 @@ export class NetworkAccess {
                 method: 'GET',
                 path: '/api/network',
                 /* the certificate's fingerprint only to the PC (PAIRING-20) */
-                who: 'anyone',
+                who: 'paired',
                 handle: (req, res) =>
                     fromOwnPage(req)
                         ? reply(res, 200, this.view(req))
@@ -314,8 +343,9 @@ export class NetworkAccess {
             {
                 method: 'POST',
                 path: '/api/network',
-                /* off from any device (NETWORK-04); on only from the PC, by its body (answerPost) */
-                who: 'anyone',
+                /* off from a paired device or the PC (PAIRING-82); on only from the PC, by its body
+                 * (answerPost) */
+                who: 'paired',
                 handle: (req, res) => {
                     void this.answerPost(req, res).catch((e: unknown) => {
                         const why = e instanceof Error ? e.message : String(e);
@@ -340,6 +370,8 @@ export class NetworkAccess {
             return reply(res, 403, {
                 error: 'other devices can be let in only from GameSlate on the PC itself',
             });
+        if (this.opts.loopbackOnly === true && parsed.lan)
+            return reply(res, 409, { error: 'this developer build listens on this computer only' });
         if (this.opts.fixed)
             return reply(res, 409, {
                 error: 'this PC keeps the network on: its service setting says so',
@@ -360,7 +392,41 @@ export class NetworkAccess {
     }
 
     private async turnOn(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-        /* https first: the network is never let in over http alone (PAIRING-01) */
+        const refused = await this.enable();
+        if (refused !== null)
+            return reply(res, 500, {
+                error: refused,
+                ...(refused === NO_MAIN_TO_LET_IN ? { code: NO_MAIN_CODE } : {}),
+            });
+        reply(res, 200, this.view(req));
+    }
+
+    /** The PC's own act of letting other devices in without a page's request: the tray's
+     * Connect a phone or tablet and `gameslate connect` (FIRSTRUN-04, 05). The caller has
+     * judged who is asking (a call inside the daemon, or the loopback route's PC check); this
+     * only refuses what the page's own press would be refused: a build that listens on this
+     * computer only, a PC whose service keeps it on already. Null when it is on now, else the
+     * PC's words. */
+    async turnOnForPc(): Promise<string | null> {
+        if (this.opts.loopbackOnly === true)
+            return 'this developer build listens on this computer only';
+        if (this.opts.fixed) return null;
+        const change = this.changing.then(() => (this.lan ? null : this.enable()));
+        this.changing = change.then(
+            () => undefined,
+            () => undefined,
+        );
+        return change;
+    }
+
+    private mayLetIn(): boolean {
+        return this.opts.hasMain === undefined || this.opts.hasMain();
+    }
+
+    /* Turns it on, https first: the network is never let in over http alone (PAIRING-01). Null
+     * when on, else why not, in words for the player. */
+    private async enable(): Promise<string | null> {
+        if (!this.mayLetIn()) return NO_MAIN_TO_LET_IN;
         try {
             await this.opts.https.start();
         } catch (e) {
@@ -368,9 +434,12 @@ export class NetworkAccess {
              * the network is not let in over http */
             const why = e instanceof Error ? e.message : String(e);
             this.opts.log(`[gameslate] couldn't make the https certificate: ${why}`);
-            return reply(res, 500, {
-                error: `GameSlate couldn't make its https certificate: ${why}`,
-            });
+            return `GameSlate couldn't make its https certificate: ${why}`;
+        }
+        /* again, just before listening: https took time, and a Factory reset may have come in it */
+        if (!this.mayLetIn()) {
+            this.opts.https.stop();
+            return NO_MAIN_TO_LET_IN;
         }
         this.opts.save(true);
         try {
@@ -385,12 +454,12 @@ export class NetworkAccess {
             await this.listenOrSay(false);
             this.opts.save(false);
             this.opts.log(`[gameslate] couldn't listen on the network: ${why}`);
-            return reply(res, 500, { error: `GameSlate couldn't listen on the network: ${why}` });
+            return `GameSlate couldn't listen on the network: ${why}`;
         }
         this.lan = true;
         this.stopMdns = this.opts.startMdns();
         this.opts.log('[gameslate] other devices on this network may connect now');
-        reply(res, 200, this.view(req));
+        return null;
     }
 
     /* Off first, saved after: a settings folder that can't be written never keeps the network

@@ -13,7 +13,8 @@ Before writing code, decide how it will be tested. If a function is hard to test
 
 ## Where tests live
 
-- Co-located: `foo.ts` → `foo.test.ts`, `Widget.tsx` → `Widget.test.tsx`.
+- Co-located: `foo.ts` → `foo.test.ts`, `Widget.tsx` → `Widget.test.tsx`. Never both `x.test.ts` and
+  `x.test.tsx`: the pair fails lint.
 - Plugin repos too: a game's tests sit in `plugin/<game-id>/` beside its code, not in a `test/`
   folder. Why: until 2026-12-04 gameslate-n64 kept all 37 test files in `test/`, so a pack's
   folder didn't show what it tested. The bundle takes only what `live.ts` imports, so tests in
@@ -31,7 +32,8 @@ Before writing code, decide how it will be tested. If a function is hard to test
 - **Catalogues**: the pack contract test (schema-valid, every condition references known ids).
 - **Parsers** (WAD, BSP, O2R, registry formats): golden inputs → expected outputs.
 - **Bug fixes**: a regression test that fails without the fix. Prove it: break the code, watch the
-  test fail, restore it.
+  test fail, restore it. Put no `timeout` round a script that does this: killed midway, it leaves the
+  code broken (2026-12-27).
   Read the run's "Tests N failed" line before calling a proof done: in zsh an unquoted `$var`
   holding several paths stays one word, so `yarn vitest run $files` ran "No test files found" and
   looked like a pass (2026-12-08; the same split gave `check-and-commit` one bogus path). Pass
@@ -46,14 +48,18 @@ Before writing code, decide how it will be tested. If a function is hard to test
   between pinning and committing; by hand, pin, then `yarn build && yarn ui:demo`, then commit.
   The pre-commit hook refuses a staged `plugins.lock.json` the demo hasn't passed on
   (`tools/demo-stamp.mjs`: a passing full demo records the pins it ran on, built). A merge that only
-  brings in pins `origin/main` already has needs no demo of its own (REMOTE-22). A failing
+  brings in pins `origin/main` already has needs no demo of its own (REMOTE-22), and neither does a
+  `lead-pins-<n>` branch (REMOTE-31): its PR's Release rehearsal runs the demo on GitHub, and
+  `yarn verify` runs it before the deploy. **Decided (the maintainer, 2026-12-28)**, to double what
+  gets finished: such a PR merges once CI is green, and its Release run is read after. A failing
   demo after a pin is fixed in the same change as the pin. Why: on 2026-12-17
   shipofharkinian 0.8.7 renamed Quest's "Sage Medallions" to "Medallions" (the word names the
   twist); the pin went in through `check-and-commit`, which runs no demo, and `yarn ui:demo`
   failed on main until `75918c9`.
-  **A plugin change to what a page lists is demoed before its tag too**: `GAMESLATE_LOCAL_PLUGINS=<its
-  dist/<id>> sh -c 'yarn build && yarn ui:demo'` (on the laptop: a demo over local builds never goes
-  to the PC). Why: Zelda 0.8.30 was released, then the demo on its
+  **A plugin change to what a page lists is demoed before its tag too**: build the plugin, then
+  `GAMESLATE_LOCAL_PLUGINS=<its dist/<id>> yarn ui:demo --remote` from a core checkout (up to three at
+  once on the PC; it never writes the pins' stamp). On the laptop, or for idtech1, run `yarn build`
+  with the same variable first. Why: Zelda 0.8.30 was released, then the demo on its
   pin showed every medallion twice where a state lacks a flag; all its pictures had come from real
   saves, which have it (2026-12-26).
 - **A pin commit holds only its own pins, each with its manifest copy and the index they make.**
@@ -76,7 +82,8 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
 - A report becomes a criterion (or a corrected one), then a failing test, then the fix.
 - A visual fix gets an offline check (`tools/ui-check-specs.mjs`, `ui-check-slots.mjs`) or an
   approved screenshot (`tools/ui-baselines.mjs`), proved to fail without it, as a logic fix gets
-  a unit test. Prove a CSS check by appending the breakage to the built CSS for one run.
+  a unit test. Prove a CSS check by appending the breakage to the built CSS for one run,
+  in the file that check's page really loads (2026-12-27).
 - `yarn ui:demo` also runs in WebKit (Safari's engine) at iPad size: install it once with
   `yarn playwright install webkit` (its system libraries need root:
   `sudo <node> node_modules/playwright-core/cli.js install-deps webkit`, node by its full path).
@@ -84,6 +91,8 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
   over the boss's name on the Map, found only in pictures of Castlevania (#469, 2026-12-24).
   One drawn for a single game is looked at on a second before it is shared: Castlevania's moon was on
   Zelda's pages (2026-12-26). A drawn thing with a real shape is compared with the real one's outline.
+- A before and after picture is taken on current `main`, at the spoiler level a new player has. One
+  from an older build showed text that "Show how" already hid (2026-12-28).
 - A deliberate change to an approved screen: `GAMESLATE_APPROVE_BASELINES=1 yarn ui:demo`, look at
   `tests/ui-baselines/`, and commit the images with the change.
 
@@ -150,6 +159,9 @@ and in a plugin repo: CI runs with `CI` and `FORCE_COLOR` set, which the local c
 test can pass here and fail there. Why: from 2026-12-12 08:20 to 12-13 15:35 the core's CI failed
 on 53 pushes in a row (a child vitest's colour codes broke an assertion) and nobody looked.
 
+A targeted run for a web change takes `tests/no-outbound-requests.test.ts` and
+`tests/spec-trace.test.ts` too: a new request or a criterion fails only there (#871, 2026-12-28).
+
 ## Never weaken tests
 
 - Never delete, skip or loosen a test to get green. Fix the code.
@@ -172,9 +184,43 @@ see if the code were wrong.
 - **A rule that changes what Next shows runs over every released walkthrough first,** step by step.
   Two made-up steps passed one that would have hidden 19 ordinary directions and no twist (#636,
   2026-12-25). So does a rule for which label or name is drawn, over every map: #649's tests passed
-  and one floor of 73 changed (2026-12-26).
+  and one floor of 73 changed (2026-12-26). And one that holds a picture back, over the real packs' pages: a
+  row lost its picture of Bombchus, for the item is called "Bombchu" (2026-12-27).
 - **An injected clock leaves the real default untested:** one more test steps `Date.now` and passes no
   clock (#637, 2026-12-26).
+- **Test the wiring, not only the function:** one test goes through the caller that should use it, or it
+  passes with nothing calling it (floor signs, 2026-12-27).
+- **A check that a page quotes the app leaves out words only a screen reader gets** (`.visually-hidden`): nobody
+  sees them on the screen being quoted (2026-12-27).
+- **A new kind of file in the web build has its content type and caching tested in the daemon**
+  (`http/static-files.ts`): an unlisted extension is served as `application/octet-stream` (2026-12-27).
+- **"Nothing is X unless Y" is a claim about order,** so its test watches the calls as they come, not what is
+  left at the end. An installer unpacked a download before checking its signature, and every test passed
+  because the folder was cleaned up after (#736, 2026-12-26).
+- **A check that never met its subject fails, and says so.** #843's zoom check ran in both browsers with no
+  picture to zoom in any demo game and passed; the first time it met one it crashed in WebKit, which refuses
+  `new Touch`, and stopped the night's deploy (#841, 2026-12-27). A PR that adds or touches a `ui-check-*`
+  gives its exit code from a run that reached it, in both engines.
+- **A failure simulated through a switch isn't the failure.** Also break the real `catch` and see a test fail
+  (#849, 2026-12-27).
+- **A layout test uses the real positions and the drawn sizes.** Four gates at made-up places all got names;
+  at the real ones one had none, and its label measured 14 px short (#839, 2026-12-27).
+- **A page that shows what the daemon holds is tested with it changing under an open page:** two tabs and one
+  real daemon. A card with a fixed state in its tests said the network was off while it was on (#738).
+- **A process is matched by a name recorded from the real program.** The notice for a console game
+  started without GameSlate passed its tests and never showed for RPCS3, whose process is `rpcs3.AppImage`
+  (#888, 2026-12-28).
+- **What a browser does is read in that browser's source, or seen on the device,** never taken from a fake
+  that agrees with the code. Keep the screen awake passed its tests and failed twice on the maintainer's iPad:
+  the fake let a silent video hold the screen on, and Safari doesn't (2026-12-28).
+- **A report that could mean several things gets each of them looked at** before it's closed: list every
+  outline, button or link on that screen that differs from what was asked (2026-12-28).
+- **A fault on someone's device starts with its system's version,** and the fix is read against that version's own
+  source. Keep awake was fixed three times for the newest Safari; the iPad was on 16.7, where a Home Screen page is
+  granted the lock and sleeps all the same (#838, 2026-12-28).
+- **A wait is tested with an event longer than the wait,** or one counted from the wrong moment passes (2026-12-28).
+- **Something shared is broken by another caller too,** not only by the one under test: a pack's views switched
+  off the sandbox its session read through, and nothing said so (2026-12-28).
 - **Omitted means omitted with everything on.** A test of what a decoder leaves out decodes with
   every source or group on; one that decodes the shipped set passes while that set is empty.
 - **A gated test sweeps the run.** A test on a real run's snapshots decodes every snapshot, not
@@ -209,6 +255,9 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
 - To test a time budget, inject the clock (`now`, fake timers) and assert on what the budget
   did: stopped, at which clock reading, by which check. A real watchdog you can't fake (Node's
   `vm` timeout) is asserted by the budget it was given, not by how long it took.
+- A shell tool's wait that must run out is held by counting its sleeps (a `sleep` of the test's own first on
+  the PATH), not by sitting through it: faster, and it fails when the wait is cut short, which "gave up after
+  30 s" in the output doesn't (`tests/gs-shortcuts.test.ts`, 2026-12-29).
 - A test about something else gets a budget with room for a loaded machine (seconds, not the
   production 250 ms); the budget is proved by its own test, on an injected clock.
 - A test that runs a plugin's code in the core's sandbox and isn't about its budgets
@@ -247,6 +296,10 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
   `yarn ui:demo` asks the system for a free port too (`GAMESLATE_DEMO_PORT` overrides): with a
   fixed one, two runs at once (a worktree beside the main tree) shared a demo daemon and failed
   on each other's notes and pins (2026-12-12).
+- **A `ui:demo` check shares its process with the other games' checks, which run beside it** (DEMO-69):
+  what it counts or remembers sits in the function, never compared before and after in a module's
+  variable, and WebKit's clipboard is taken in turn (DEMO-72). Why: the first run in parts failed on
+  both (#914, 2026-12-28).
 
 Why: on 2026-12-05 and 06 the endless-loop test (1963 ms against a 1000 ms bound), the builder
 deadline (2 s) and the WebAssembly reach test (300 ms, first call compiling) failed in loaded
@@ -279,6 +332,10 @@ with no code, spec or README to explain them:
 
 - What is each thing, at a glance? A boss that looks like a chest fails, though its pin exists.
 - What does each thing do when tapped? One that opens nothing, beside one that does, fails.
+- Can I do what Next says with only what it lists and what I hold? Where would I get the rest?
+- On the phone, is every way out of this place there by name, with enemies about? A pin in the data that
+  nobody can see is a missing pin (Termina Field's four gates to town, 2026-12-27).
+- Does "on" still hold after a reload, and after the phone was locked and opened again?
 - What would I ask next, and does the screen answer it ("how do I get to that floor")? Is the place
   Missions sends me to on the Map, by name, on the phone too?
 - Is any number wrong on something untouched (an enemy never hit, a count never started)?
@@ -287,9 +344,12 @@ with no code, spec or README to explain them:
 Take the pictures at about six points from the first minutes to the last fight: at two points nobody saw
 that the Map hides where Next is (#635, 2026-12-25).
 
-One agent per game, given the pictures' folder only: at most 15 findings, ranked, each with its
-picture and how sure it is. Check each in the code before acting on it, for a judge can be wrong. A save
-put together by hand sets the items as well as the totals, or its screens contradict each other, and the
+One agent per game, given the pictures' folder only: at most 5 findings, and "none" is a good answer.
+Only what stops a player or sends them wrong, never taste, polish or "could be misread"; the rest is
+dropped, with no ticket. Why: asked for 15, a judge finds 15 (the maintainer, 2026-12-27: "I'm worried
+you are searching for problems that aren't there"). Check each in the code before acting on it, for a judge can be wrong. A save
+put together by hand sets the items, the visited areas and the beaten counts as well as the totals, or its
+screens contradict each other or stand empty, and the
 judge is told which save it is. The pictures come from the branch about to be released.
 
 Its findings are fixed or ticketed first, and what the maintainer is asked to check is only what a

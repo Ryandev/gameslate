@@ -32,3 +32,41 @@ memory without checking its shape first. Walking a chain, count steps, not names
 - **Send nothing new while a room loads.** The game makes a fresh player and gives back what they had
   last, so full health and no money showed for a moment: wait for its own "changing level" to end
   (all gameslate-blasphemous, 2026-12-24 and 25).
+- **Ask first whether the build is Windows or Linux:** the same Unity version lays its Mono structures out
+  differently on each (most class fields sat 8 bytes further on in Hollow Knight's Windows build). The
+  library's own small accessor functions, read with `objdump`, give most offsets, and the number of classes
+  in the game's own code file checks the walk.
+- **Look early for the game's own map object:** Hollow Knight's says where each of its rooms goes. And for a
+  position the game keeps in a field of its own, before measuring Unity's memory.
+- **Read an "explored" list on a new save before trusting it.** Hollow Knight's holds about 80 rooms at the
+  start of a game, the endings among them.
+- **Refresh the mappings before following pointers.** The game's memory grows after a save loads: the
+  room's name read as nothing until `refreshMappings` was called, while older objects read fine.
+- **The title screen isn't a save.** Hollow Knight's masks already read full there: look at the room first.
+- **A long live test prints each change as it happens.** One that spoke only at its end was silent for
+  three minutes, and its failure told nothing.
+- **The game's own map says what to pin; the room's file says where.** The game hangs its marks beside or
+  above the thing. How far real benches sit from their marks also proves the rooms are placed right.
+- **Rooms that share an area's name share its `reachedWhen`,** or one unvisited room hides the name
+  everywhere. A place behind a breakable wall waits for that wall, and so do its pins.
+- **Check the drawing against every room's own file, not pictures of a few:** no floor, door or thing cut, every
+  pin on the paper. It found a door the cropping had cut. A way out can stand far outside its room, so clamp
+  it to the room before measuring from it.
+- **On the Whole map, say where the player is.** One shared by all rooms can't draw the arrow (core #1006):
+  put the area's name on the player's own room, which the Map then rings.
+- **Round a live position.** A player standing still trembles in the sixth decimal, so every poll looked
+  like a change.
+- **Check a field's name against what the game prints.** Hollow Knight's `hasDashSlash` is the Great Slash and
+  its `hasUpwardSlash` the Dash Slash.
+- **One Mono query takes 64 fields of a class.** Ask for a bigger class under several keys; a test's made-up
+  memory must give those keys one shared layout (both Hollow Knight, 2026-12-29).
+- **Cut a picture by the sprite's own shape.** An atlas packs sprites tightly and may turn them, so the box
+  around one holds bits of its neighbours. Trim empty margins, or a thing is drawn tiny.
+- **Where two guides differ on what a place needs, look in the scenes for the flag that opens it.** Hollow Knight's
+  Isma's Grove needs a crank turned first, which only the scene settled.
+- **Check every named mark against the real files as soon as marks are named:** two rooms that overlap gave a
+  station to the wrong one, which no made-up world showed.
+- **Send a story's flags all together or not at all:** half of them give a wrong Next (all 2026-12-29).
+- **Open the app early.** 440 passing tests missed the absent `registry/games/<id>/manifest.json` (no map at
+  all), lines too thick for a phone, and pins that gave hidden places away
+  (all from Hollow Knight, 2026-12-28 and 29; not released, and only its first room read in the game).

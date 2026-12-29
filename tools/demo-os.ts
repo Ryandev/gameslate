@@ -44,6 +44,7 @@ export const demoProcesses: OsProcesses = {
 const demoNetwork: OsNetwork = {
     isLanAddress: adapter => adapter !== 'lo' && !adapter.startsWith('lo'),
     pcOs: 'other',
+    findsRunningGames: false,
     /* the demo binds no command port */
     udpPortExposure: () => Promise.resolve('unbound'),
 };
@@ -52,6 +53,7 @@ const demoDesktop: OsDesktop = {
     platformName: process.platform,
     pageOpener: () => refuse('open a page'),
     directAttach: false,
+    waitsForFileInUse: false,
     tray: false,
     uninstallsFromPage: false,
     installFolderOf: () => refuse('find an installer'),

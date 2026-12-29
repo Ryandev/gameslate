@@ -2,7 +2,7 @@ name: Demo page
 
 # The site on GitHub Pages: the front page (docs/specs/site.md) and the live demo in demo/
 # (docs/specs/demo-page.md). Deployed from main only; a manual run from any branch, and a pull
-# request (any: the page depends on most of the repo), builds and checks the page without deploying (the
+# request (any but one that changes only text the page is not made from: DEMO-49), builds and checks the page without deploying (the
 # deploy job is main only, and the github-pages environment, set in Settings, allows only main:
 # that is the real guard). DEMO-49: the plain pull request trigger only (the one that gives a PR's
 # code a read-only token and nothing else to read).
@@ -12,6 +12,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    # text no page is made from: the build and check jobs below remove these files first, so a page
+    # that starts to read one fails here. Any other .md runs it (two are served with the page)
+    paths-ignore: ['docs/**', '.claude/**', AGENTS.md, CLAUDE.md, PRINCIPLES.md, README.md]
   workflow_dispatch:
 
 # nothing is writable by default; the deploy job adds only what Pages needs
@@ -19,18 +22,23 @@ permissions:
   contents: read
 
 # one deploy at a time; a newer push replaces one still waiting, never one running. A run from
-# another branch has its own group: it must never cancel the deploy main is waiting on.
+# another branch has its own group: it must never cancel the deploy main is waiting on. A newer push
+# to a pull request stops the older push's run, which nobody waits for any more.
 concurrency:
   group: ${{ github.ref == 'refs/heads/main' && 'pages' || format('pages-{0}', github.ref) }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # The engine is built in a job of its own, with nothing to publish and no permission but
   # reading: the toolchain it downloads (Emscripten, Node) runs here, not in the job that builds
   # the page and uploads the site. Only the engine's files cross, checked against PINNED and
-  # SOURCE-PINNED (the page job takes nothing the pins do not name). The engine is built on every
-  # run and not kept in the Actions cache: the plugin job (third-party code) can write that cache,
-  # so a build restored from it would be one that job chose (DEMO-45).
+  # SOURCE-PINNED (the page job takes nothing the pins do not name). Main builds the engine on
+  # every run and never restores it: the plugin job (third-party code) can write the Actions cache,
+  # so a build restored from it would be one that job chose (DEMO-45). A pull request, which
+  # deploys nothing, takes it from the cache when one made from the same files is there, and holds
+  # it to the same pins as a build. A restored engine that fails them fails the run, and is never
+  # built instead, which would hide it: delete the `demo-engine-*` cache to go on. GitHub lets a run read only its own branch's caches and main's,
+  # so what a pull request saves is never main's to read.
   engine:
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -45,12 +53,28 @@ jobs:
         with:
           node-version: '24'
 
+      # keyed on everything the engine is made from: the scripts, the patch, the commits they name,
+      # the pins, and the machine's system. Main only looks whether it is there, to save it once
+      - name: Name the system the engine is built on
+        id: system
+        run: echo "os=${ImageOS:?}" >> "$GITHUB_OUTPUT"
+
+      - name: Take the engine from the cache, on a pull request
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/engine-out/engine
+          key: demo-engine-${{ steps.system.outputs.os }}-${{ hashFiles('tools/demo-engine/**') }}
+          lookup-only: ${{ github.event_name != 'pull_request' }}
+
       - name: Install the engine's build tools
+        if: github.event_name != 'pull_request' || steps.cache.outputs.cache-hit != 'true'
         run: sudo apt-get update && sudo apt-get install -y autoconf automake libtool pkg-config
 
       # Chocolate Doom for WebAssembly from its pinned source, twice, the two the same bytes and the
       # pinned ones
       - name: Build the engine
+        if: github.event_name != 'pull_request' || steps.cache.outputs.cache-hit != 'true'
         run: tools/demo-engine/ci-build.sh "$RUNNER_TEMP/engine-work" "$RUNNER_TEMP/engine-out"
 
       - name: Check the engine is the pinned build
@@ -58,6 +82,14 @@ jobs:
 
       - name: Check the engine's other files are the pinned ones
         run: node tools/demo-engine-check.mjs "$RUNNER_TEMP/engine-out/engine"
+
+      # only what passed the two checks above
+      - name: Keep the engine for the next pull request
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/engine-out/engine
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
       - name: Hand the engine on
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -109,6 +141,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Remove the text a pull request may change without this run
+        run: rm -rf docs .claude AGENTS.md CLAUDE.md PRINCIPLES.md README.md
+
       - name: Setup Node.js 24 & Corepack (Yarn 4)
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -124,7 +159,10 @@ jobs:
       - name: Build the app, the daemon and the plugins
         run: yarn build
 
-      # the engine, from the job above: checked again against PINNED here, not taken on its word
+      # the engine, from the job above: checked against PINNED here, on a machine and a checkout of
+      # this job's own. This check is the one that counts, not a second copy of the engine job's: the
+      # cache unpacks to the paths its archive names, so a bad one could replace that job's own
+      # check. `yarn build:demo` holds every file it copies to its pin as well (copyEngine)
       - name: Take the engine from the engine job
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -178,6 +216,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Remove the text a pull request may change without this run
+        run: rm -rf docs .claude AGENTS.md CLAUDE.md PRINCIPLES.md README.md
+
       - name: Setup Node.js 24 & Corepack (Yarn 4)
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -195,8 +236,11 @@ jobs:
           name: demo-page
           path: .
 
+      # no --with-deps: GitHub's image has Chromium's libraries, and the system package mirror has
+      # stalled this step (#1005)
       - name: Install the browser the page check uses
-        run: yarn playwright install --with-deps chromium
+        run: yarn playwright install chromium
+        timeout-minutes: 5
 
       # the front page's pictures of the app, taken from the demo just built (docs/specs/site.md)
       - name: Take the front page's pictures
@@ -208,6 +252,8 @@ jobs:
         run: node tools/ui-check-demo-page.mjs
         env:
           GAMESLATE_CHECK_OUT: ${{ runner.temp }}/demo-check-out
+          # a pull request waits for the four-minute co-op reel once, not again on the phone
+          GAMESLATE_CHECK_REELS_ONCE: ${{ github.event_name == 'pull_request' && '1' || '' }}
 
       # what the page showed when the check failed: a picture, and its console, errors and Workers
       - name: Keep what the page showed

@@ -2,9 +2,9 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.4.56",
+    "version": "0.5.1",
     "sdkApi": 5,
-    "minSdk": "0.42.0",
+    "minSdk": "0.51.0",
     "games": [
         {
             "id": "chrono-cross",
@@ -12,6 +12,7 @@
             "aliases": [
                 "cc"
             ],
+            "mapsSince": "0.4.69",
             "inputs": [
                 {
                     "label": "Chrono Cross (US Disc 1 & Disc 2)",
@@ -50,6 +51,7 @@
             "aliases": [
                 "vs"
             ],
+            "mapsSince": "0.4.50",
             "inputs": [
                 {
                     "label": "Vagrant Story (US Disc, SLUS-01040)",
@@ -82,6 +84,7 @@
             "aliases": [
                 "lom"
             ],
+            "mapsSince": "0.4.46",
             "inputs": [
                 {
                     "label": "Legend of Mana (US Disc, SLUS-01013)",
@@ -114,6 +117,7 @@
             "aliases": [
                 "sotn"
             ],
+            "mapsSince": "0.4.67",
             "inputs": [
                 {
                     "label": "Castlevania: Symphony of the Night (US Disc, SLUS-00067)",
@@ -146,6 +150,7 @@
             "aliases": [
                 "fft"
             ],
+            "mapsSince": "0.4.69",
             "inputs": [
                 {
                     "label": "Final Fantasy Tactics (US Disc, SCUS-94221)",
@@ -178,6 +183,7 @@
             "aliases": [
                 "ct"
             ],
+            "mapsSince": "0.4.46",
             "inputs": [
                 {
                     "label": "Chrono Trigger (US Disc, SLUS-01363 / Final Fantasy Chronicles)",
@@ -210,6 +216,7 @@
             "aliases": [
                 "xg"
             ],
+            "mapsSince": "0.4.69",
             "inputs": [
                 {
                     "label": "Xenogears (US Disc 1 & Disc 2, SLUS-00664 / SLUS-00669)",
@@ -241,6 +248,51 @@
                     "sha1": "0a4c56e6c64db11f8eada43545c2af08e948665c"
                 }
             ]
+        },
+        {
+            "id": "final-fantasy-vii",
+            "title": "Final Fantasy VII",
+            "aliases": [
+                "ff7"
+            ],
+            "mapsSince": "0.4.69",
+            "inputs": [
+                {
+                    "label": "Final Fantasy VII (US Discs 1 to 3, SCUS-94163 / 94164 / 94165)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SCUS-94163.580ff3b7",
+                    "name": "SCUS-94163 (Final Fantasy VII US Disc 1)",
+                    "kind": "image",
+                    "sha1": "b826223c713e2d25b05512e16b362d29ceecab37"
+                },
+                {
+                    "id": "SCUS-94164.580ff3b7",
+                    "name": "SCUS-94164 (Final Fantasy VII US Disc 2)",
+                    "kind": "image",
+                    "sha1": "9b8456c661722b032e24f2596840b06ea5cbdd46"
+                },
+                {
+                    "id": "SCUS-94165.580ff3b7",
+                    "name": "SCUS-94165 (Final Fantasy VII US Disc 3)",
+                    "kind": "image",
+                    "sha1": "3328a03660fb306006154212234f5d1d35e32fb4"
+                }
+            ]
         }
     ],
     "credits": [
@@ -268,6 +320,16 @@
             "name": "fft_decomp (adamrt)",
             "for": "Final Fantasy Tactics decompilation: symbol addresses and struct layouts (facts only)",
             "url": "https://github.com/adamrt/fft_decomp"
+        },
+        {
+            "name": "ff7-decomp (Xeeynamo)",
+            "for": "Final Fantasy VII decompilation: addresses and struct layouts (facts only)",
+            "url": "https://github.com/Xeeynamo/ff7-decomp"
+        },
+        {
+            "name": "Final Fantasy Inside wiki",
+            "for": "Final Fantasy VII: descriptions of its file formats",
+            "url": "https://ff7-mods.github.io/ff7-flat-wiki/"
         },
         {
             "name": "RetroArch",
@@ -315,10 +377,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "6fa889ab362d095ac9fe6e70cafa52f57415b21649e48ca10d87756a01d603c6"
+        "sha256": "af07b549ce429254a1027b9f969f60c5a7575b2a465f9639c9960292f113954d"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "064e6efe7f95f61da356c1af76b40dabb4ef76ad85512bee4d9f900bf309e3e3"
+        "sha256": "d41d1eed5b5eb24c15bc0b33a21f9ec4e2b1a7ce5515a92177df3b22dda86d8f"
     }
 }

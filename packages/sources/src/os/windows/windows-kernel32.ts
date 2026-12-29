@@ -129,6 +129,12 @@ function declareCalls(koffi: KoffiModule) {
             'int __stdcall ReadProcessMemory(uintptr_t h, uintptr_t at, _Out_ uint8_t *buf, uintptr_t len, _Out_ uintptr_t *got)',
         ),
         exitCode: k32.func('int __stdcall GetExitCodeProcess(uintptr_t h, _Out_ uint32_t *code)'),
+        imagePath: k32.func(
+            'int __stdcall QueryFullProcessImageNameW(uintptr_t h, uint32_t flags, _Out_ uint16_t *name, _Inout_ uint32_t *size)',
+        ),
+        times: k32.func(
+            'int __stdcall GetProcessTimes(uintptr_t h, _Out_ uint64_t *created, _Out_ uint64_t *exited, _Out_ uint64_t *kernel, _Out_ uint64_t *user)',
+        ),
         close: k32.func('int __stdcall CloseHandle(uintptr_t h)'),
         lastError: k32.func('uint32_t __stdcall GetLastError()'),
     };
@@ -187,7 +193,23 @@ function queryRegion(fn: Calls, handle: bigint, address: bigint): RegionInfo | n
         size: asBigInt(field(mbi, 'RegionSize'), 'a region size'),
         state: asNumber(field(mbi, 'State'), 'a region state'),
         protect: asNumber(field(mbi, 'Protect'), 'a region protection'),
+        type: asNumber(field(mbi, 'Type'), 'a region type'),
+        allocationBase: asBigInt(field(mbi, 'AllocationBase'), 'an allocation base'),
     };
+}
+
+/* The program's path, in UTF-16 units: Windows' long paths are 32,767 of them, and a path that
+ * doesn't fit is refused by the call, which says so as no path. */
+const IMAGE_PATH_UNITS = 32768;
+
+function imagePathOf(fn: Calls, handle: bigint): string | null {
+    const units = new Uint16Array(IMAGE_PATH_UNITS);
+    const size: unknown[] = [IMAGE_PATH_UNITS];
+    const ok: unknown = fn.imagePath(handle, 0, units, size);
+    if (!ok) return null;
+    const length = asNumber(size[0], 'a path length');
+    guard(length <= IMAGE_PATH_UNITS, 'Windows gave a path longer than its buffer');
+    return Buffer.from(units.buffer, 0, length * 2).toString('utf16le');
 }
 
 /* koffi names a type once per loaded module: a second binding of the same module (the OS layer
@@ -218,6 +240,13 @@ function newKernel32(koffi: KoffiModule): Kernel32 {
             const code: unknown[] = [0];
             const ok: unknown = fn.exitCode(handle, code);
             return ok ? asNumber(code[0], 'an exit code') : null;
+        },
+        imagePath: handle => imagePathOf(fn, handle),
+        startTime(handle) {
+            const times: unknown[][] = [[0], [0], [0], [0]];
+            const [created, exited, kernel, user] = times;
+            const ok: unknown = fn.times(handle, created, exited, kernel, user);
+            return ok ? asBigInt(created?.[0], 'a start time') : null;
         },
         closeHandle: handle => void fn.close(handle),
         lastError: () => asNumber(fn.lastError(), 'an error code'),

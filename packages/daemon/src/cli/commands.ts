@@ -16,6 +16,7 @@ const COMMANDS = [
     'status',
     'open',
     'install-open',
+    'connect',
     'pairing',
     'certificate',
     'run',
@@ -29,7 +30,9 @@ export const USAGE = `Usage: gameslate [command]
   status            where GameSlate stands: its links, certificate and paired devices
   open              open the GameSlate running on this computer in the browser
   install-open      what an install ends with: open GameSlate's page for setting up this PC, or print its link
+  connect           open GameSlate's page on this computer with the code a phone or tablet scans
   pairing [reset]   add a device that may install plugins and build maps, or remove them all
+  pairing list|main list the paired devices, or make one the main device
   certificate reset make a new GameSlate's certificate: every device then installs it again
   run -- <game>     run a game under the launch wrapper
   extract-assets <game> [--input <file> ... | --input-dir <folder>] [--out-dir <folder>]

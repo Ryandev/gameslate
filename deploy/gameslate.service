@@ -18,6 +18,9 @@ Environment=GAMESLATE_WEB_DIR=%h/.local/share/gameslate/web
 ExecStart=%h/.local/share/gameslate/node/bin/node %h/.local/share/gameslate/gameslate.mjs daemon
 Restart=on-failure
 RestartSec=3
+# 98: the port is held by another program (start-notes.ts PORT_TAKEN_EXIT, LINUXINSTALL-38): a
+# restart can't help, so it stays stopped, with its one plain line in the journal
+RestartPreventExitStatus=98
 
 # The sandbox (security audit L9): a QuickJS or V8 escape gets only what the daemon needs.
 # Its own folders. A missing one stops the start (226/NAMESPACE): install-chimeraos.sh and

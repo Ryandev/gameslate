@@ -66,31 +66,6 @@ export function MayRead({ plugin }: { plugin: PluginView }) {
     );
 }
 
-/** SETTINGS-73, 75: Block reading / Allow reading for each game of the plugin. */
-export function GameReading({ plugin, api }: { plugin: PluginView; api: PluginsApi }) {
-    const mayChange = useContext(MayChange);
-    return (
-        <>
-            {plugin.games.map(g => (
-                <p key={g.id} className={`plugin-job-note${g.blocked ? ' is-error' : ''}`}>
-                    {g.title}
-                    {g.blocked && ': Not read: blocked in Settings'}{' '}
-                    {mayChange && (
-                        <button
-                            type="button"
-                            className="text-link-btn"
-                            aria-label={`${g.blocked ? 'Allow' : 'Block'} reading ${g.title}`}
-                            onClick={() => void api.blockGame(g.id, !g.blocked)}
-                        >
-                            {g.blocked ? 'Allow reading' : 'Block reading'}
-                        </button>
-                    )}
-                </p>
-            ))}
-        </>
-    );
-}
-
 /** SETTINGS-79: blocks that name nothing offered now, and the block file's problem (SETTINGS-78). */
 export function BlocksNotOffered({
     blocks,
@@ -129,20 +104,40 @@ export function BlocksNotOffered({
                         <p key={r.key} className="plugin-job-note">
                             {r.name}{' '}
                             {mayChange && (
-                                <button
-                                    type="button"
-                                    className="text-link-btn"
-                                    aria-label={`Allow ${r.name}`}
-                                    onClick={() => void r.allow()}
-                                >
-                                    Allow
-                                </button>
+                                <AnswerLink
+                                    label={`Allow ${r.name}`}
+                                    words="Allow"
+                                    saving={api.isSaving(r.key)}
+                                    onPress={() => void r.allow()}
+                                />
                             )}
                         </p>
                     ))}
                 </div>
             )}
         </>
+    );
+}
+
+/** A link-styled answer. While the PC is saving it, it says so and can't be pressed again
+ * (SETTINGS-645). */
+function AnswerLink(props: { label: string; words: string; saving: boolean; onPress: () => void }) {
+    if (props.saving) {
+        return (
+            <button type="button" className="text-link-btn" disabled>
+                Saving…
+            </button>
+        );
+    }
+    return (
+        <button
+            type="button"
+            className="text-link-btn"
+            aria-label={props.label}
+            onClick={props.onPress}
+        >
+            {props.words}
+        </button>
     );
 }
 

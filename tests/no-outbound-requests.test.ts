@@ -140,11 +140,15 @@ export const ALLOWED: Readonly<Record<string, Allowed>> = {
     'packages/web/src/panels/AiSection.tsx': { calls: 1, why: USER_AI },
     /* the page: the PC it came from (the relative or same-origin addresses of /api, /registry, /local-assets) */
     'packages/web/src/banners/FirstBootBanner.tsx': { calls: 1, why: `/api/... : ${SAME_PC}` },
-    'packages/web/src/connection/pairing-link.ts': { calls: 1, why: `/api/pairing: ${SAME_PC}` },
+    'packages/web/src/connection/pairing-link.ts': {
+        calls: 2,
+        why: `/api/pairing, with a time limit (fetchWithin): ${SAME_PC}`,
+    },
     'packages/web/src/guides/useGuides.ts': { calls: 1, why: `/api/guides: ${SAME_PC}` },
     'packages/web/src/hooks/useHeights.ts': { calls: 1, why: `/local-assets/...: ${SAME_PC}` },
     'packages/web/src/hooks/useNavMap.ts': { calls: 1, why: `/local-assets/...: ${SAME_PC}` },
     'packages/web/src/hooks/usePairing.ts': { calls: 1, why: `/api/pairing: ${SAME_PC}` },
+    'packages/web/src/hooks/usePermissions.ts': { calls: 1, why: `/api/permissions: ${SAME_PC}` },
     'packages/web/src/hooks/usePlugins.ts': { calls: 1, why: `/api/plugins: ${SAME_PC}` },
     'packages/web/src/hooks/useVectorFloorplan.ts': {
         calls: 1,
@@ -153,6 +157,10 @@ export const ALLOWED: Readonly<Record<string, Allowed>> = {
     'packages/web/src/session/registryData.ts': {
         calls: 4,
         why: `/registry (REGISTRY_URL in appConfig.ts, a relative address), /local-assets and /api: ${SAME_PC}`,
+    },
+    'packages/web/src/session/appUpdate.ts': {
+        calls: 1,
+        why: `/api/app-build (SHELL-66): asks which app the PC serves now: ${SAME_PC}`,
     },
     'packages/web/src/hooks/useHostSwitch.ts': {
         calls: 1,

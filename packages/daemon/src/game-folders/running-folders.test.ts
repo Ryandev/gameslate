@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -5,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { guardNotNull, PluginManifestSchema, type PluginManifest } from '@gameslate/sdk';
 import { PluginControl } from '../plugins/control.js';
 import { FileGrants } from '../plugins/file-grants.js';
-import { PluginSettings } from '../plugins/settings.js';
 import { ConsentDesk } from '../attach/consent-desk.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { ReadingConsents } from '../attach/reading-consents.js';
@@ -33,7 +33,6 @@ import {
     FOLDERS_DAMAGED,
     FOLDERS_UNWRITABLE,
     NOT_REMEMBERED_LONG_ID,
-    folderAlias,
     NOT_THE_OFFER,
     RunningFolders,
     MAX_AGREED_PER_GAME,
@@ -300,7 +299,11 @@ describe('what may be proposed (GAMEDIR-04, 05)', () => {
 
 /* ---- on a disk: a game folder holding the files its plugin declares ---- */
 
-const manifestOf = (files: string[], extra: Record<string, unknown> = {}) =>
+const manifestOf = (
+    files: string[],
+    extra: Record<string, unknown> = {},
+    more: Array<Record<string, unknown>> = [],
+) =>
     PluginManifestSchema.parse({
         id: 'demo',
         name: 'Demo plugin',
@@ -315,7 +318,7 @@ const manifestOf = (files: string[], extra: Record<string, unknown> = {}) =>
                 id: 'g',
                 title: 'Game',
                 dataFolderEnv: 'SHIP_HOME',
-                inputs: [{ label: 'The game', folders: ['~/Games/g'], files, ...extra }],
+                inputs: [{ label: 'The game', folders: ['~/Games/g'], files, ...extra }, ...more],
             },
         ],
     });
@@ -327,8 +330,12 @@ const touch = (...files: string[]) => {
     }
 };
 
-function rig(files = ['oot.o2r'], extra: Record<string, unknown> = {}) {
-    const manifest = manifestOf(files, extra);
+function rig(
+    files = ['oot.o2r'],
+    extra: Record<string, unknown> = {},
+    more: Array<Record<string, unknown>> = [],
+) {
+    const manifest = manifestOf(files, extra, more);
     const game = present(manifest.games[0], 'the manifest has no game');
     const log: string[] = [];
     let processes: ProgramView = view('/nowhere/none');
@@ -560,9 +567,15 @@ describe('shown, agreed, remembered (GAMEDIR-06..11)', () => {
             fs.mkdirSync(configDir, { recursive: true });
             fs.writeFileSync(
                 path.join(configDir, 'game-folders.json'),
-                JSON.stringify({ agreed: { 'demo/g': [dir] }, declined: {} }),
+                JSON.stringify({
+                    agreed: { 'demo/g': [dir] },
+                    files: { 'demo/g': { [dir]: ['oot.o2r', 'mods/*.o2r'] } },
+                    declined: {},
+                }),
             );
-            expect(inputLocationFor(r.game, folderAlias(dir), r.pc())).toBeUndefined();
+            expect(
+                inputLocationFor(r.game, r.pc().running?.aliasOf(dir) ?? '', r.pc(), 'demo'),
+            ).toBeUndefined();
             expect(listed.filter(p => p.startsWith(dir))).toEqual([]);
         } finally {
             spy.mockRestore();
@@ -764,6 +777,48 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
         expect(typeof jobInputsFor(r.game, alias, r.pc(), 'demo')).not.toBe('string');
     });
 
+    it('names an agreed folder by a salted hash, so a guessed path cannot be confirmed (GAMEDIR-30)', () => {
+        const r = rig();
+        const guess = '/home/user/Games/guess';
+        const plain = `@${crypto.createHash('sha256').update(guess).digest('hex').slice(0, 16)}`;
+        const a = r.running.aliasOf(guess);
+        expect(a).toMatch(/^@[0-9a-f]{16}$/);
+        expect(a).not.toBe(plain);
+        expect(r.running.aliasOf(guess)).toBe(a);
+        const again = rig();
+        expect(again.running.aliasOf(guess)).not.toBe(a);
+    });
+
+    it('an alias from an earlier run of the daemon resolves to nothing and is not offered (GAMEDIR-30)', () => {
+        const r = rig();
+        touch(path.join(dir(), 'oot.o2r'));
+        r.run(exe());
+        expect(r.answer({ id: offeredId(r), use: true })).toBeNull();
+        const alias = present(
+            gameFolderChoices(r.game, r.pc()).sources[0],
+            'no source offered',
+        ).folder;
+        expect(r.running.resolve(alias)).toBe(dir());
+        /* the daemon starts again: same record on disk, a new secret */
+        const later = new RunningFolders(
+            configDir,
+            () => {},
+            () => view('/nowhere/none'),
+        );
+        expect(later.agreed('demo', 'g')).toEqual([dir()]);
+        expect(later.aliasOf(dir())).not.toBe(alias);
+        expect(later.resolve(alias)).toBeNull();
+        const pcLater = gameFolderRoots(home, () => {}, undefined, later);
+        expect(jobInputsFor(r.game, alias, pcLater, 'demo')).toMatch(/not offered/);
+        /* its own new alias for the same folder is offered */
+        const fresh = present(
+            gameFolderChoices(r.game, pcLater).sources[0],
+            'no source offered',
+        ).folder;
+        expect(fresh).toBe(later.aliasOf(dir()));
+        expect(typeof jobInputsFor(r.game, fresh, pcLater, 'demo')).not.toBe('string');
+    });
+
     it("GAMEDIR-15: forgetting a plugin forgets what was agreed to and declined for it, no other plugin's", () => {
         const r = rig();
         touch(path.join(dir(), 'oot.o2r'), path.join(home, 'Apps', 'two', 'oot.o2r'));
@@ -799,13 +854,50 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
         );
         grants.acceptAll(r.manifest);
         const lines = (paired: boolean) =>
-            agreedLines(grants.view(r.manifest), r.manifest, r.pc(), paired).lines;
+            agreedLines(grants.view(r.manifest), r.manifest, r.pc(), { paired }).lines;
         expect(lines(true)).toContainEqual({ folder: '~/Apps/soh', files: 'oot.o2r' });
         expect(JSON.stringify(lines(false))).not.toContain('Apps');
         expect(lines(false)).toContainEqual({ folder: 'soh', files: 'oot.o2r' });
         grants.forget('demo');
         expect(r.running.agreed('demo', 'g')).toEqual([]);
         expect(lines(true).map(l => l.folder)).not.toContain('~/Apps/soh');
+    });
+
+    it('FIRSTRUN-90: the found folder carries the line of the files an agreement then adds, word for word', () => {
+        const r = rig();
+        touch(path.join(home, 'Apps', 'soh', 'oot.o2r'));
+        r.run(path.join(home, 'Apps', 'soh', 'soh'));
+        const offered = present(foundFolder(r.game, r.pc()), 'no folder found');
+        expect(offered.lines).toEqual([{ folder: '~/Apps/soh', files: 'oot.o2r' }]);
+        expect(r.answer({ id: offered.id, use: true })).toBeNull();
+        const grants = new FileGrants(
+            path.join(home, 'grants'),
+            () => {},
+            () => {},
+        );
+        const added = agreedLines(grants.view(r.manifest), r.manifest, r.pc(), {
+            paired: true,
+        }).lines.filter(l => l.folder === offered.folder);
+        expect(added).toEqual(offered.lines);
+    });
+
+    it('SETTINGS-620: a game with two locations, one with a subfolder, has one line under the found folder, each file said once', () => {
+        const r = rig(['oot.z64', 'mm.z64'], {}, [
+            {
+                label: 'Mods',
+                folders: ['~/Games/g'],
+                files: ['mods/*.o2r', 'mods/*.otr', 'oot.z64'],
+            },
+        ]);
+        touch(path.join(home, 'Apps', 'soh', 'oot.z64'));
+        r.run(path.join(home, 'Apps', 'soh', 'soh'));
+        const offered = present(foundFolder(r.game, r.pc()), 'no folder found');
+        expect(offered.lines).toEqual([
+            {
+                folder: '~/Apps/soh',
+                files: 'oot.z64, mm.z64; in its mods folder: every .o2r file, every .otr file',
+            },
+        ]);
     });
 
     it('GAMEDIR-08: a yes to a link that has been moved since it was shown records nothing', () => {
@@ -955,7 +1047,6 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
                 };
             },
             downloads: { fileFor: () => Promise.reject(new Error('none')) },
-            settings: new PluginSettings(path.join(home, 'settings')),
             blocks: new ReadingBlocks(path.join(home, 'settings'), () => {}),
             reading: () => ({ records: [], activeGame: null }),
             coreVersion: '2.0.0',
@@ -1068,6 +1159,21 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
         expect(listedGame(c.listing()).found ?? null).toBeNull();
     });
 
+    it('FIRSTRUN-92: the found folder and its line are for the PC and a paired device; a stranger gets neither, nor a path', () => {
+        const r = rig();
+        touch(path.join(home, 'Apps', 'soh', 'oot.o2r'));
+        const { c } = controlWith(r);
+        c.setFeature('demo', 'assets', true);
+        r.run(path.join(home, 'Apps', 'soh', 'soh'));
+        expect(listedGame(fetchListing(c, true)).found?.lines).toEqual([
+            { folder: '~/Apps/soh', files: 'oot.o2r' },
+        ]);
+        const stranger = fetchListing(c, false);
+        expect(listedGame(stranger).found ?? null).toBeNull();
+        expect(JSON.stringify(stranger)).not.toContain('Apps');
+        expect(JSON.stringify(stranger)).not.toContain(home);
+    });
+
     it("GAMEDIR-17, 18: a plugin loaded or installed while the game runs is asked about its program at the desk's refresh, and the game stopping forgets it", () => {
         const r = rig();
         const dir = path.join(home, 'Apps', 'soh');
@@ -1082,7 +1188,7 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
             blocks: new ReadingBlocks(path.join(home, 'consents'), () => {}),
             plugins: () => mine().manifests(),
             pc: () => mine().pcFolders(),
-            exePathOf: () => null,
+            exePathOf: () => ({ kind: 'gone' }),
             log: () => {},
             say: () => {},
             readable: () => {},

@@ -3,6 +3,7 @@
  * core loads plugins through it; plugin repos use it to test their bundles the way the core will.
  */
 export * from './quickjs-guest.js';
+export * from './guest-command-line.js';
 export * from './live-sandbox.js';
 export * from './asset-sandbox.js';
 export * from './inspect.js';
@@ -11,6 +12,7 @@ export * from './verify.js';
 export * from './addresses.js';
 export * from './udp-ports.js';
 export * from './game-support.js';
+export * from './move-support.js';
 export * from './wasm-host.js';
 export * from './validate.js';
 export * from './overlap.js';

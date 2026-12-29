@@ -6,7 +6,8 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { DiscResponseSchema, type DiscStatus } from '@gameslate/sdk';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { daemonLoop } from '../loop-watch.js';
 import type { AccessPolicy } from '../network/access.js';
 import { handleHttp, handleUpgrade, routesFor, type HttpContext } from './http-routes.js';
 import { CROSS_ORIGIN } from '../network/access.js';
@@ -28,6 +29,9 @@ interface Reply {
     headers: http.IncomingHttpHeaders;
     body: string;
 }
+
+/* what a path under /api/ that no route takes answers (PAIRING-70): a 404 as JSON, never the page */
+const NO_SUCH_API = JSON.stringify({ error: 'Not Found' });
 
 let tmp = '';
 let server: http.Server | null = null;
@@ -76,9 +80,10 @@ const policy = (): AccessPolicy => ({
 
 beforeAll(async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-routes-'));
-    write('web/index.html', '<!doctype html><p>app</p>');
+    write('web/index.html', '<!doctype html><head></head><p>app</p>');
     write('web/other.html', '<!doctype html><p>other</p>');
     write('web/assets/app.js', 'console.log(1)');
+    write('web/LICENSE.txt', 'the licence');
     write('secret.txt', 'outside every served root');
     write('local/g/icons/a.svg', '<svg/>');
     write('plugin/registry/games/g/manifest.json', '{"id":"g"}');
@@ -153,6 +158,18 @@ describe('the web app', () => {
         expect(res.headers['content-security-policy']).toBeUndefined();
     });
 
+    it('LICENCE-04: serves the licence as text a browser shows, asked for again each time', async () => {
+        const res = await request('/LICENSE.txt');
+        expect(res.status).toBe(200);
+        expect(res.body).toBe('the licence');
+        expect(res.headers['content-type']).toBe('text/plain; charset=utf-8');
+        expect(res.headers['cache-control']).toBe('no-cache');
+        const etag = String(res.headers.etag);
+        const again = await request('/LICENSE.txt', { headers: { 'if-none-match': etag } });
+        expect(again.status).toBe(304);
+        expect(again.body).toBe('');
+    });
+
     it.each([
         ['an unknown path', '/nope'],
         ['a folder', '/assets'],
@@ -196,6 +213,16 @@ describe('/local-assets', () => {
         expect(again.headers['cache-control']).toBe('no-cache');
         expect(again.headers['content-type']).toBe('image/svg+xml');
         expect(again.headers['content-security-policy']).toBe(PLUGIN_FILES_CSP);
+    });
+
+    it('PAIRING-89: sends same-origin Cross-Origin-Resource-Policy on the file and on its 304', async () => {
+        const first = await request('/local-assets/g/icons/a.svg');
+        expect(first.headers['cross-origin-resource-policy']).toBe('same-origin');
+        const again = await request('/local-assets/g/icons/a.svg', {
+            headers: { 'if-none-match': String(first.headers.etag) },
+        });
+        expect(again.status).toBe(304);
+        expect(again.headers['cross-origin-resource-policy']).toBe('same-origin');
     });
 
     it.each([
@@ -247,6 +274,12 @@ describe('/registry', () => {
         expect(res.headers['content-security-policy']).toBe(PLUGIN_FILES_CSP);
     });
 
+    it('PAIRING-89: sends same-origin Cross-Origin-Resource-Policy', async () => {
+        const res = await request('/registry/games/g/manifest.json');
+        expect(res.status).toBe(200);
+        expect(res.headers['cross-origin-resource-policy']).toBe('same-origin');
+    });
+
     it.each([
         ['a game no plugin carries', '/registry/games/z/manifest.json'],
         ['.. out of the plugin', '/registry/games/g/%2e%2e/%2e%2e/%2e%2e/secret.txt'],
@@ -286,7 +319,7 @@ describe('no AI relay on the PC', () => {
     ])('CHAT-03: %s %s is the web app, not a relay', async (method, target) => {
         const res = await request(target, { method });
         expect(res.status).toBe(404);
-        expect(res.body).toBe('Not Found');
+        expect(res.body).toBe(NO_SUCH_API);
     });
 });
 
@@ -296,7 +329,7 @@ describe('/api/packs', () => {
         expect((await request('/api/packs/g')).headers['content-type']).toBe('application/json');
         const post = await request('/api/packs/g', { method: 'POST' });
         expect(post.status).toBe(404);
-        expect(post.body).toBe('Not Found');
+        expect(post.body).toBe(NO_SUCH_API);
     });
 });
 
@@ -406,7 +439,7 @@ describe("the cog's plugin and job routes", () => {
     ])('leaves %s %s to the web app (404)', async (method, target) => {
         const res = await request(target, { method, body: '{}' });
         expect(res.status).toBe(404);
-        expect(res.body).toBe('Not Found');
+        expect(res.body).toBe(NO_SUCH_API);
     });
 
     it('are not there without a plugin control', async () => {
@@ -538,6 +571,22 @@ describe('the disc (/api/disc)', () => {
             }
         } finally {
             ctx.disc = before;
+        }
+    });
+});
+
+describe('REPORTS-28: an answer that holds the event loop is named', () => {
+    it("REPORTS-28: a route runs under the table's own path, never the request's", async () => {
+        const run = vi.spyOn(daemonLoop, 'run');
+        try {
+            expect((await request('/api/permissions?secret=1')).status).toBe(200);
+            expect((await request('/registry/games/g/manifest.json')).status).toBe(200);
+            const names = run.mock.calls.map(([name]) => name);
+            expect(names[0]).toBe('the answer to /api/permissions');
+            expect(names).toHaveLength(2);
+            expect(names[1]).not.toContain('manifest.json');
+        } finally {
+            run.mockRestore();
         }
     });
 });

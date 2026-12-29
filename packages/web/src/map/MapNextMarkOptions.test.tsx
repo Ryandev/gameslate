@@ -40,7 +40,7 @@ describe('MAP-394: Map Options’ "Mark where Next is"', () => {
 
     it('is a ticked switch where the game has a walkthrough, and turns off when tapped', () => {
         const { row, changes } = popover(true);
-        expect(row?.querySelector('.chk.on')).not.toBeNull();
+        expect(row?.querySelector('.switch.on')).not.toBeNull();
         act(() => row?.click());
         expect(changes[0]?.showNextMark).toBe(false);
     });

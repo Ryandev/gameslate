@@ -80,11 +80,44 @@ only from the extractor.
 - **One look for every game.** A game without a theme gets the default one (gold pages, the same
   bar), so there is one Settings page and one navigation to build and learn.
 - **No swipe between pages.** It can't work on the Map page, where a drag pans the map.
-- **Two levels, no sub-pages.** A section is a gold card with its title on the gold; its items
-  are dark cards on it and open in place, one at a time. Why: a plugin page with its own back
-  button was the only sub-page in the app, and plugin rows drawn like their section's header
-  read as siblings of it.
+- **Replaced (the maintainer, 2026-12-25, #546): "Two levels, no sub-pages", and Settings taking
+  the game's colours.** Settings is now a list of pages, each with breadcrumbs and its own `#`
+  address, and always wears GameSlate's own look (below). It was a gold card per section, items
+  on dark cards opening in place; a plugin page with its own back button was the only sub-page.
 - **Pop-ups only for a long list** (a checklist) **or a short task** (a QR code to scan, confirming a removal).
+  In Settings a popup is for one short question or answer, by the rules below.
+
+## Decided: Settings' shell (the maintainer approved the mock-up on 2026-12-25, #546)
+
+Covers Settings only; the Map's icon-and-word buttons (MAP-10) stay as they are. Criteria:
+`docs/specs/settings.md`, SETTINGS-155 to 166.
+
+**Look**
+- Settings always wears GameSlate's own look, whatever game is playing: charcoal, white, and the
+  icon's red (`--brand-red`, the icon's, named once). Never the game's colours or heading font.
+- One column on every screen, the phone's layout. The cog stays on the right, apart from the
+  centred tabs (SHELL-01 to 06).
+
+**Pages and popups**
+- A page is for something to read or change. A popup is for one short question or answer.
+- Every page has breadcrumbs, not a back button, and its own `#` address (`#settings/<page>`,
+  read against a closed list). Tapping a step returns to the same place in that list.
+- Never a popup on a popup. Tapping outside or pressing Escape cancels, Cancel has the focus
+  first, and the page behind doesn't scroll.
+- A popup says what goes and what stays before it asks. It is the only confirmation.
+
+**Buttons**
+- Words only, no icons. The exceptions: "Add a phone or tablet", the page's one lead action, and
+  × for close or dismiss.
+- Solid red: the next step, such as Update or Install. Outlined: everything else.
+- Red outline and red word: Delete or Remove, always and only.
+- Buttons that belong together are the same width, stacked on the right.
+
+**Words**
+- No tooltips: a phone or tablet can't hover. The explanation is on the page.
+- A state is a mark and a word, never a colour alone.
+- Amber (`--waiting`) means only "waiting on you".
+- "No switches to hide pages" (SHELL-01) stands until #316.
 - Walkthrough: the open chapter is the current one, first, so it carries no "you are here"; the
   next-step box is headed "Next", as its chapter is just below.
 - Mockups: `.harness/mockups/settings.html` and `fixes.html` (current against proposed).
@@ -113,13 +146,18 @@ Proposal, for the maintainer to agree:
 
 A mockup or UI change passes these before it is shown (the `review-ui` lens runs them):
 
+0. **Settings follows its own shell rules** (above), not items 1 and 2 (#546): pages with
+   breadcrumbs in GameSlate's own look. Items 3 and 4 hold there too.
 1. **Two levels at most.** Section, then item. No accordion in an item, no sub-pages. One scoped
    exception: a plugin card's Credits dropdown (SETTINGS-53, the maintainer, 2026-12-14, #32).
 2. **A level looks like itself.** Section titles sit on the gold; items are dark cards. Nothing at
    one level is drawn like another. One scoped exception: slots under a game's dark pictures
    (THEME-08) take a light `slotBg`, with dark lettering on them (Doom 64, 2026-12-12).
 3. **Text on solid plates, 4.5:1 or better**, including struck-through and muted text.
-4. **Touch areas at least 44 px**, a dot or chevron included.
+4. **Touch areas at least 44 px**, a dot or chevron included. What takes a tap is asked of the
+   browser (`document.elementFromPoint`), not worked out from boxes, and a control that is moved is
+   checked against everything it can land on: pins, counts, the player, not only its own kind
+   (the floor marks covered pins, 2026-12-27).
 5. **One meaning per colour.** Green: on, done. Red: missing health, destructive, a warning
    (no connection, the AI's quota reached). Gold: the theme, and what's selected. A status
    (Playing) takes the theme's trim, not green. The health and magic meters keep their own red
@@ -132,10 +170,22 @@ A mockup or UI change passes these before it is shown (the `review-ui` lens runs
    mark (design rule 4).
 9. **Same tone everywhere:** a card's gradient doesn't stretch with its height.
 10. **Show only what helps:** a folder path only when there is more than one to tell apart.
-11. **What opens comes into view** (a tapped item's details, an opened card).
+11. **What opens comes into view** (a tapped item's details, an opened card), and is still open
+    after the list around it is drawn again (tap A, B, then A).
 12. **Nothing pinned under the bar.** Everything a page shows, its options and status included,
     renders in its scrolling column; only a warning for every page may sit under the bar
-    (SHELL-14). The one-time `.local` offer sits over the bar until dismissed: decided (SHELL-21).
+    (SHELL-14). The one-time `.local` offer is made on the unpaired page, which has no bar (SHELL-21).
+13. **One choice out of a short, fixed list shows every choice at once** (SETTINGS-354): a row per
+    choice, one marked, each with its line of explanation where it has one; a tap on a row picks
+    it. No dropdown (the maintainer, 2026-12-27, #833). The Map's floors and places stay tabs, a
+    dropdown only where they don't fit (2026-12-25).
+14. **A notice goes in one of five places** (the maintainer, 2026-12-27, #818; `docs/specs/notices.md`):
+    GameSlate is busy: the bar in the cog's button and the row at the top of Settings, no box, no
+    other bar. Something waits on you and the game goes on: the number on the cog and Needs you,
+    never a line on a page. The page can't show your game: one line under the tabs, the most
+    serious only, with its way out. You just did something: one short message at the bottom. Something
+    is missing from a page: the page says why in that spot, once; a pop-up only for a question the
+    game can't start without, or one the player opened.
 
 ## Design rules (every game)
 
@@ -202,9 +252,12 @@ SETTINGS-63.
     for everywhere that fits on the same call: design rule 7), MISSIONS-23 (a mission).
 11. **The app shows only what the player has seen.** Anything ahead is a count, a "?" or a tap to
     reveal, never a name, picture or place, unless the game's spoiler level allows it. One
-    setting per game decides it for every page, the map and the chat: a dropdown in Settings →
-    Spoilers of three levels, "Only what I've found", "What's left, not what it is" (the default)
-    and "Everything", asked once the first time a game is opened. Every "?" has a Reveal under
+    setting per game decides it for every page, the map and the chat: three rows in Settings →
+    Spoilers (not a dropdown, 2026-12-27), "Only what I've found", "Where to go next" (the default)
+    and "Everything", asked once the first time a game is opened. "Where to go next" shows the next
+    step's title, place and what it needs; how to do it is one tap away, on **Show how**
+    (SPOILERS-77, #840: the first version gave the directions at once, and the maintainer
+    asked "is that not a spoiler"). Every "?" has a Reveal under
     it, which shows that one thing, accepting the spoiler, remembered per game and thing, undone
     by "Hide revealed again" in Settings; the chat may then name it. A pack says when a thing is
     safe to show with `revealWhen`, and its always-shown text names places, not bosses or

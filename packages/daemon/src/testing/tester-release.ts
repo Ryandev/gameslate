@@ -58,7 +58,7 @@ export function presetManifest(id: string, version: string, buildIds = ['aaaa'])
                 title: `Game ${id}`,
                 inputs: [],
                 downloads: [],
-                builds: buildIds.map(b => ({ id: b, name: 'game.exe', kind: 'program' as const })),
+                builds: buildIds.map(b => ({ id: b, name: 'game', kind: 'program' as const })),
             },
         ],
     };

@@ -103,7 +103,8 @@ describe('Chat with no usage limit chosen', () => {
             'Set a usage limit in Settings → Chat AI to start chatting.',
         );
         r.click(r.button('Open Settings → Chat AI'));
-        expect(onOpenSettings).toHaveBeenCalled();
+        /* the page it promises, named from the closed list (SETTINGS-158) */
+        expect(onOpenSettings).toHaveBeenCalledExactlyOnceWith('ai');
     });
 });
 
@@ -193,6 +194,22 @@ describe("a reply's buttons", () => {
         expect(r.button(shows.label)).toBeDefined();
         expect(r.button('Clear waypoint') !== undefined).toBe(shows.clear);
     });
+
+    /* SPOILERS-73: a pin the level holds back is never "Waypoint set: ?" */
+    it.each([
+        [true, 'View waypoint'],
+        [false, 'Waypoint set'],
+    ] as const)(
+        'SPOILERS-73: a held pin, map %s: "%s" with no name or "?"',
+        (mapEnabled, label) => {
+            const held = { ...waypoint, label: 'Set waypoint', targetName: '?' };
+            const heldReply = { ...reply, actions: [held] };
+            const { r } = chat({ turns: [heldReply], activeTrail: trailTo('mill'), mapEnabled });
+            expect(r.button(label)).toBeDefined();
+            expect(r.container.textContent).not.toContain('waypoint: ?');
+            expect(r.container.textContent).not.toContain('set: ?');
+        },
+    );
 
     /* CHAT-10: exactly these args, so no `asked: 'typed'`: a follow-up is GameSlate's wording */
     it('CHAT-10: a follow-up asks its own prompt at its own tier, and waits while a reply streams', () => {

@@ -3,9 +3,9 @@
 Once other devices may connect (`network-access.md`), GameSlate talks to them over https. The
 PC makes its own certificate authority, GameSlate's certificate, and a server certificate it
 signs; each device installs and trusts GameSlate's certificate from the http landing page (an
-iPhone or iPad must; elsewhere it's offered). Any device may view. Only a **paired** device may
-change what the PC runs or reads: installing, updating or removing plugins, building maps, and
-updates. The **primary** is the first device to load GameSlate, from anywhere on the network
+iPhone or iPad must; elsewhere it's offered). A device that is not paired gets the unpaired page and
+nothing else (only-paired.md). Only a **paired** device may see or change anything of the player's,
+what the PC runs or reads included: plugins, map builds and updates. The one exception is the very first device to open GameSlate on a new install or after a factory reset: it becomes the main device. Open GameSlate on the PC first and that is the PC. The **primary** is the first device to load GameSlate, from anywhere on the network
 (decided 2026-12-22, #194, PAIRING-59): it pairs the others, and always may. Issue #17.
 
 Built: the certificate maker (PAIRING-28, 29), https on GameSlate's port and the landing page
@@ -48,8 +48,8 @@ is in italics until it is built with its test (`README.md`).
   After that, claiming again needs a restart. _Replaced on 2026-12-18 (below): the primary is
   the PC's own browser, and nothing is claimed over the network._
 - **Only the primary adds devices.** "Add a device" shows a QR code with a one-time pairing code
-  in the https link. The code is valid for 5 minutes and works once. Each device gets its own
-  key. _Stands, with the primary now the PC's own browser._
+  in the https link. The code is valid for 15 minutes (it was 5 until 2026-12-28, PAIRING-75) and
+  works once. Each device gets its own key. _Stands, with the primary now the PC's own browser._
 - **The primary manages devices:** a Devices list (name, last seen) with Remove, which cuts the
   device off at once and closes its connection. Pending codes are listed too, and can be
   cancelled. _Stands, on the PC's own page._
@@ -164,7 +164,7 @@ What bounds it, and what doesn't:
   device claim: knowing the PC's name and port is enough.
 - *What a primary can do* (the part most needing review; the table in PAIRING-16): add a device
   (a pairing code the primary's page shows to whoever it pleases), see and remove every device,
-  and Factory reset; and, as a paired device, install, update, roll back and remove plugins
+  and Factory reset; and, as a paired device, install, update and remove plugins
   (a plugin's code runs in the PC's GameSlate, as the player, and reads game memory), start map
   builds, change the update channel and install an update. Plugin installation is the reach into
   the PC's account: a stranger who becomes the primary can run their own plugin there. Nothing here is new for a paired
@@ -202,7 +202,7 @@ What bounds it, and what doesn't:
   `network-access.md` ("Decided here"), which #17's 2026-12-18 comment proposes for pairing; the
   maintainer didn't decide them. While the switch is off, nothing listens on the network, so no
   device can reach GameSlate to pair. Turning it on stays an act only the PC can do. Turning it
-  off stays allowed from any device that can connect, paired or not, and it cuts every network
+  off is allowed from a paired device or the PC (PAIRING-82), and it cuts every network
   connection (NETWORK-04).
 - **How the gaming PC approves a device.** That comment left this "to settle when #17 is
   designed". Settled by the maintainer on 2026-12-18 (above): the PC's own browser is the
@@ -263,7 +263,9 @@ What bounds it, and what doesn't:
   The cookie also goes with the `wss` upgrade with no new protocol. Browsers keep a cookie at
   most 400 days, so the PC renews it each time the app asks who it is (PAIRING-15).
 - **Secrets:**
-  - pairing codes and device secrets are at least 128 bits from `crypto.randomBytes`;
+  - the link's pairing code and device secrets are at least 128 bits from `crypto.randomBytes`
+    (the typed code of PAIRING-75 is eight digits: what holds it is PAIRING-77's cap of 5 wrong
+    tries in total and the address limit, never its size);
   - they are compared in constant time;
   - wrong code spends are slowed;
   - pairing always issues a new secret and never adopts a cookie the browser already sent.
@@ -325,9 +327,9 @@ What bounds it, and what doesn't:
   everyday play on a shared screen, and the maintainer's list of what needs pairing names
   plugin installs and map builds. Everything that runs new code, fetches from the internet or
   reads new files needs a paired device:
-  - every POST under `/api/plugins/`, including preview, install, update, rollback, remove,
+  - every POST under `/api/plugins/`, including preview, install, update, remove,
     hide, auto-update, feature and check;
-  - `/api/jobs/start` and `/api/jobs/cancel` (map builds);
+  - `/api/jobs/start` and `/api/jobs/cancel` (map builds), and `/api/maps/delete` (deleting built maps);
   - every POST under `/api/updates/`;
   - the pairing routes, which only the PC may use, except spending a code.
 
@@ -402,7 +404,7 @@ call a plain-http server; PAIRING-38's message at setup built 2026-12-19),
   - SETTINGS-22 (the "unsecured" notice) is replaced by PAIRING-21's text.
   - SETTINGS-23 ("No pairing token anywhere") is retired with its tests: `server-access.test.ts`,
     `http-routes.test.ts`, `cli-commands.test.ts` (`pair`, `GAMESLATE_REQUIRE_TOKEN`),
-    `appConfig.test.ts`, `usePlugins.test.tsx`, `PluginsSection.test.tsx` and
+    `appConfig.test.ts`, `usePlugins.test.tsx`, `PluginPage.test.tsx` and
     `SettingsPage.test.tsx`. Its old-link stripping and old-`auth` tolerance stay, under new
     PAIRING ids, so an old link is still read.
   - SETTINGS-04 stays withdrawn, and its id unused.
@@ -516,7 +518,7 @@ write one. Windows has no openssl.
 
 | Option | Publisher | Last publish | Weekly downloads | Install scripts | Licence | Installed, with its dependencies |
 |---|---|---|---|---|---|---|
-| Write the DER ourselves: Node's `generateKeyPairSync('rsa')`, the key's own SPKI export, `crypto.sign('sha256')` | the core | n/a | n/a | none | ours (MIT) | none; about 150 lines |
+| Write the DER ourselves: Node's `generateKeyPairSync('rsa')`, the key's own SPKI export, `crypto.sign('sha256')` | the core | n/a | n/a | none | ours | none; about 150 lines |
 | `@peculiar/x509` 3.1.0 (with WebCrypto) | PeculiarVentures (7 maintainers, PKI.js's authors) | 2026-10-27 | 29.5 M | none | MIT | 15 packages, 845 KiB (`tsyringe`, `tslib` 1, eleven `@peculiar/asn1-*`) |
 | `node-forge` 1.4.5 | Digital Bazaar (3 maintainers) | 2026-12-14 | 59.6 M | none | BSD-3-Clause or GPL-2.0 | 1 package, 1.7 MiB of its own crypto in JavaScript |
 | `selfsigned` 5.5.0 | 2 maintainers | 2026-01-12 | 24.6 M | none | MIT | 23 packages, 5.4 MiB (`@peculiar/x509` 1.x and `pkijs` 3, `@noble/hashes`, `reflect-metadata`) |
@@ -585,7 +587,7 @@ past its warning, and nothing in this design serves one.
 | The server certificate: its names, the IP, public key and dates, and GameSlate's certificate's name and key identifier as its issuer | the core; the names hold the hostname | every device that opens https, in the TLS handshake |
 | The landing page's check of the https address (PAIRING-33): a GET for a small image every 2 seconds | the core | the PC over TLS; the device cookie goes with it, as with any request to that host, and the request changes nothing |
 | The device cookie `__Host-gameslate-device` (a random secret) | the core | that device's browser, set only over TLS. The browser sends it to any page on that host name, the http landing page included; the PC takes it only over TLS, with an `https://` Origin or none (PAIRING-25) |
-| An Add a device code, in the QR code's https link (its fragment) | the core (random, 5 minutes, once) | whoever reads the PC's screen (the camera), or the PC's own terminal (`gameslate pairing`), then the PC over TLS |
+| An Add a device code, in the QR code's https link (its fragment) | the core (random, 15 minutes, once), and beside it a typed code of eight digits for the same pending code (PAIRING-75), which no size protects: PAIRING-77's cap of 5 wrong tries in total and the address limit do | whoever reads the PC's screen (the camera), or the PC's own terminal (`gameslate pairing`), then the PC over TLS |
 | The Devices list: each device's name, last seen, pending codes' expiry (never the codes) | the core; a **name** is made by the core from the device's own `User-Agent`, which that device controls | the PC's own page, over loopback, as text; `gameslate pairing` and `gameslate status` on the PC |
 | Paired or not, for the device asking | the core | that device, over TLS |
 | GameSlate's certificate's fingerprint and end date | the core | the PC's own page (`GET /api/network`'s answer to the PC only), `gameslate status` (loopback), the start-up lines, `GameSlate.log` |
@@ -651,8 +653,8 @@ PAIRING-21):
   ignore scheme and port). What stops a rewritten landing page using it is the PC's Origin rule
   on TLS (PAIRING-25). A browser that sent no Origin on a cross-scheme request would get past
   it; every current browser sends one on a POST and a WebSocket upgrade.
-- **Unpaired devices.** Any device that can connect still sees everything, and changes pins,
-  notes and the spotlight (PAIRING-16).
+- **Unpaired devices.** Any device that can connect gets the unpaired page and no more: it sees
+  and changes nothing of the player's (PAIRING-69).
 - **Other accounts on the PC.** Anyone signed in to the PC reaches loopback, and loopback is the
   PC (PAIRING-10).
 - **The first load wins (decided 2026-12-22, #194).** Until a device loads GameSlate, any device
@@ -663,11 +665,16 @@ PAIRING-21):
   device scripted to claim (see "Not covered").
 - **Wrong codes from IPv6 privacy addresses. Accepted (2026-12-18, the pairing review).** The
   slowing of wrong codes counts by address (PAIRING-26), and a device on IPv6 can take a new
-  privacy address whenever it likes, so it can step past the count. It doesn't matter: a code
-  is 128 bits, lives 5 minutes and pairs once, so guessing one is out of reach at any rate a
-  network allows. The count is kept as it is, a brake on a stuck script rather than the
-  protection; for the same reason, its cap on addresses kept (the oldest dropped first) lets a
-  device that keeps changing address wipe other addresses' counts.
+  privacy address whenever it likes, so it can step past the count. For the link's code it doesn't
+  matter: that code is 128 bits, lives 15 minutes and pairs once, so guessing one is out of reach
+  at any rate a network allows, and the count is a brake on a stuck script rather than the
+  protection (so is its cap on addresses kept, the oldest dropped first, which lets a device that
+  keeps changing address wipe other addresses' counts). **It does matter for the typed code**
+  (PAIRING-75, eight digits, 15 minutes): there the address count protects nothing, and what holds
+  is PAIRING-77's cap of 5 wrong typed tries in total from all addresses together, so a device
+  that changes address cannot start the tries over. The accepted risk therefore rests on the cap
+  for typed codes: loosening the cap, or counting it by address, reopens it. Being stored hashed
+  adds nothing for eight digits.
 
 ## Criteria (#17: the certificate maker is built; the rest waits on wiring)
 
@@ -913,8 +920,8 @@ PAIRING-21):
   `http://<same host>:<port>`, as the http landing page sends, is refused, cookie or not.
 - **PAIRING-26** The device cookie is named `__Host-gameslate-device` and set
   with `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/` and no `Domain` (moved here from
-  PAIRING-25 on 2026-12-18, with the rest of pairing's secrets). Pairing codes and device secrets are at least 128 bits from
-  `crypto.randomBytes`, and are checked in constant time against the stored hash. Wrong code
+  PAIRING-25 on 2026-12-18, with the rest of pairing's secrets). The link's pairing code and device secrets are at least 128 bits from
+  `crypto.randomBytes` (a typed code is eight digits, held by PAIRING-77's cap, not its size), and are checked in constant time against the stored hash. Wrong code
   spends from one address are slowed after a few tries. A device on https by IP (PAIRING-36)
   keeps its cookie and settings on that address, and pairs again if the IP changes. Spending a code always sets a new
   secret, and never adopts a cookie the browser already sent.
@@ -1037,13 +1044,13 @@ PAIRING-21):
 
 - **PAIRING-11** The PC's own page shows "Add a device" in
   Settings → Share with another device. It shows a QR code of the https link with a new pairing
-  code, valid 5 minutes, and says: "Set up the new device first: open <landing link> on it and
+  code, valid 15 minutes, and says: "Set up the new device first: open <landing link> on it and
   follow the steps, installing GameSlate's certificate, even where it's offered rather than
   asked. Then scan this code." (Without the certificate, the code can reach a page in the
   middle: see Risks.) The landing link is the one Share gives (PAIRING-05),
   never carrying the code. Opening the link pairs that device with its own key, and the code is spent. A
-  spent, cancelled or expired code pairs nothing, and the page says "This pairing code has expired
-  or was used. Ask for a new one on the PC."
+  spent, cancelled or expired code pairs nothing, and the page says "That code didn't work. Check the
+  eight digits, or get a new code on the PC." (PAIRING-132)
 - **PAIRING-12** The pairing code never reaches the PC over http. It is in the https
   link's fragment, and the app sends it to the PC over https, then takes it out of the address
   bar.
@@ -1053,7 +1060,7 @@ PAIRING-21):
 
   Below them, each pending code with its minutes left and Cancel.
 - **PAIRING-14** Remove cuts the device off at once. Its open connections close,
-  and its next change is refused. Its next visit finds it unpaired, viewing only.
+  and its next change is refused. Its next visit finds it unpaired, with the unpaired page and nothing else (PAIRING-69).
 - **PAIRING-40** A removed device finds out within a second or so, with no reload. Remove
   closes its live connection (PAIRING-14), the page connects again at once, and each time the
   connection comes back Settings asks the PC again who it is, and drops every button PAIRING-17
@@ -1078,6 +1085,11 @@ PAIRING-21):
   though only its fragment changed. A code that pairs is said in a passing message, as
   before. (Decided here, 2026-12-18, from the pairing review: the refusal only flashed for
   2.2 seconds, so a player who looked up from the PC's screen a moment late saw nothing.)
+- **PAIRING-81** A code that is refused on a device the PC already knows is not said: the device is
+  paired, so there is nothing to do. When the PC doesn't say who the device is, the refusal is shown.
+  And an icon added to a home screen opens GameSlate's plain address, never the link it was added from
+  (the manifest's `start_url`). Why: an iPad's icon added from a pairing link kept the link, so each
+  opening tried the used code and said it had expired (the maintainer, 2026-12-28).
 - **PAIRING-15** A paired device's key renews each time the app asks the PC who it is: on
   opening, each time its live connection comes back, and when a link pairs it (PAIRING-40). That
   answer (`GET /api/pairing`) is never cached, and it is the only one that renews the cookie: no
@@ -1089,13 +1101,13 @@ PAIRING-21):
 
 ### What needs a paired device
 
-- **PAIRING-16** An unpaired device on https may view everything, and may change
+- **PAIRING-16** _(Decided 2026-12-28, the maintainer, #929: "yes no pairing-token no access at all"; replaced by PAIRING-69 to PAIRING-82 in [only-paired.md](only-paired.md) when built. What follows is today's rule until then.)_ An unpaired device on https may view everything, and may change
   pins, notes, the spotlight and what other screens show, report its own page's problems, and turn
   the network switch off (NETWORK-04). These are refused to it with "Only a paired device can do
   this" (no WebSocket message does any of them today, and a future one that does is refused the
   same way):
   - every POST under `/api/plugins/`;
-  - `/api/jobs/start` and `/api/jobs/cancel`;
+  - `/api/jobs/start`, `/api/jobs/cancel` and `/api/maps/delete`;
   - every POST under `/api/updates/`;
   - the pairing routes except spending a code (the rest only the PC may use: PAIRING-27).
 
@@ -1112,11 +1124,14 @@ PAIRING-21):
   | `POST /api/pairing/pair` (over TLS only, PAIRING-12) | anyone |
   | WebSocket: `resync`, `spotlight`, `trail`, `pin:done`, `pin:resetGame`, `pin:custom:upsert`, `pin:custom:delete`, and an old app's `auth` (ignored, PAIRING-23) | anyone |
   | `POST /api/guides`, `POST /api/guides/remove` (a guide saved makes the PC ask its site and changes the page's frame policy, GUIDES-10) | paired |
-  | Every POST under `/api/plugins/` (preview, install, update, rollback, remove, auto-update, hide, check, feature, files), `/api/jobs/start`, `/api/jobs/cancel` | paired |
+  | Every POST under `/api/plugins/` (preview, install, update, remove, auto-update, hide, check, feature, files), `/api/jobs/start`, `/api/jobs/cancel`, `/api/maps/delete` (a game's built maps, SETTINGS-690) | paired |
   | Every POST under `/api/updates/` (switch, check, install, accept) | paired |
   | `POST /api/pairing/add`, `/cancel`, `/remove`, `/reset` | PC; primary (PAIRING-60) |
   | `POST /api/pairing/claim` (PAIRING-59) | anyone, once: refused when GameSlate has a primary |
   | `GET /reset-pairing` (PAIRING-19) | PC |
+  | `GET /api/storage` (Settings → Storage, SETTINGS-413), `GET /api/permissions` | paired |
+  | `POST /api/build-question` (whom the player said Not now to, FIRSTRUN-12; read in `GET /api/plugins`) | paired |
+  | `POST /api/first-boot` (PAIRING-65), `POST /api/connect-card`, `POST /api/connect` (FIRSTRUN-04, 05): each a POST the PC alone may make, because answering clears what it tells | PC |
   | `POST /api/uninstall` (UNINSTALL-) | PC |
   | `GET /api/problems/messages` (a plugin's own words, REPORTS-26) | PC |
 - **PAIRING-43** Every route and every WebSocket message says who may use it (anyone, paired,
@@ -1132,6 +1147,11 @@ PAIRING-21):
   script and reaches nothing: `sandbox; default-src 'none'; img-src 'self' data:; style-src
   'unsafe-inline'`. Maps and pictures still draw in the app. (Decided here, 2026-12-19, from the
   security audit's Low 3: since pairing, a script on the PC's own origin could add a device.)
+- **PAIRING-89** The same files are sent with `Cross-Origin-Resource-Policy: same-origin`, on the
+  file and on a 304 for it, so a page from another site open in the PC's own browser can't draw
+  them and tell from whether a picture loads which games have maps built. The app and the
+  guides' pictures are of the PC's own origin and still draw. (Decided here, 2026-12-28, from the
+  lead's review of #940, low 5.)
 
   The landing page's "why it matters" (PAIRING-04) says so: "or install plugins on your PC".
 - **PAIRING-17** On an unpaired device, Settings shows plugin installs, updates,
@@ -1265,8 +1285,8 @@ PAIRING-21):
   your browser checks it's really your PC. On one that went past the warning instead, it
   can't: that keeps out other people on your Wi-Fi who are only looking, not someone set on
   getting in. Install the certificate only from your own Wi-Fi, and only on your own devices: a
-  device that trusts it would trust any site the PC signs for. Any device on your Wi-Fi can see what GameSlate shows and change pins and notes; only
-  devices you pair can install plugins or build maps. If your browser warns about the
+  device that trusts it would trust any site the PC signs for. A device sees nothing of GameSlate until you pair it on the PC; only a paired device can open
+  it, change pins and notes, or install plugins and build maps. If your browser warns about the
   certificate again when you didn't change anything, don't continue. Your AI key is never sent
   to the PC." This replaces SETTINGS-22.
 - **PAIRING-22** The device secret, pairing codes and both certificates' private

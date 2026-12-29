@@ -19,6 +19,27 @@ describe('where the identity check runs', () => {
         expect(ranges).toHaveLength(2);
     });
 
+    it('IDENT-93: CI gives --fork only on a pull request from another repository', () => {
+        const ci = read('.github/workflows/ci.yml');
+        const step = ci.slice(ci.indexOf('Commit identities are declared in .mailmap'));
+        expect(step).toContain(
+            "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository",
+        );
+        expect(step).toContain('node tools/identity-check.mjs range "$range" $fork');
+    });
+
+    it('IDENT-97: CI gives --merged-forks on a push, with the token and read access to pulls', () => {
+        const ci = read('.github/workflows/ci.yml');
+        const step = ci.slice(ci.indexOf('Commit identities are declared in .mailmap'));
+        expect(step).toContain("PUSH_EVENT: ${{ github.event_name == 'push' }}");
+        expect(step).toContain('GH_TOKEN: ${{ github.token }}');
+        expect(step).toContain('fork="--merged-forks"');
+        /* the workflow keeps contents: read alone (tests/workflow-pins.test.ts); this job asks for pulls */
+        expect(ci).toMatch(
+            /^ {2}checks:\n {4}runs-on: ubuntu-latest\n(?: {4}#.*\n)* {4}permissions:\n {6}contents: read\n {6}pull-requests: read\n/m,
+        );
+    });
+
     it('IDENT-10: the pre-commit hook runs it on the pending identity, before the pin check', () => {
         const hook = read('.githooks/pre-commit');
         const ident = hook.indexOf('node tools/identity-check.mjs ident || exit 1');

@@ -96,10 +96,24 @@ export interface GamePlugin {
      */
     readonly unsupportedExecutables?: ReadonlyArray<{ executable: string; reason: string }>;
     createSession(memory: GameMemory): PluginSession | null;
+    /** Set by the core's sandbox, never by a plugin: see `SwitchedOff`. */
+    switchedOff?(): SwitchedOff | null;
+}
+
+/**
+ * The sandbox switched the plugin off for breaking a limit (REPORTS-53): its sessions read nothing
+ * more, and only a new session can, once a fresh runtime is allowed.
+ */
+export interface SwitchedOff {
+    /** milliseconds until a new session gets a fresh runtime; 0 when it would now */
+    readonly retryInMs: number;
 }
 
 export interface PluginSession {
     poll(): GameState | null;
+    /** Set by the core's sandbox, never by a plugin: why this session is dead, or null while it
+     * lives. A read that merely failed leaves it alive. */
+    switchedOff?(): SwitchedOff | null;
     /** The plugin's own clean-up; the core closes the game's memory afterwards. */
     close(): void;
 }

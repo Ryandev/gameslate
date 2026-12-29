@@ -36,6 +36,7 @@ const disposers: Array<() => void> = [];
 function open(
     log: (...args: unknown[]) => void = vi.fn(),
     onConsent?: LiveSocketOptions['onConsent'],
+    onAppMayHaveChanged?: LiveSocketOptions['onAppMayHaveChanged'],
 ) {
     const sink = {
         setConnStatus: vi.fn(),
@@ -46,6 +47,7 @@ function open(
         setUnsupportedVersion: vi.fn(),
         setReadingStopped: vi.fn(),
         setConnectedClients: vi.fn(),
+        setPcFacts: vi.fn(),
         adoptSession: vi.fn(),
         setPackViews: vi.fn(),
         mergeEvents: vi.fn(),
@@ -66,6 +68,7 @@ function open(
         onIncompatible,
         log,
         onConsent,
+        onAppMayHaveChanged,
     });
     disposers.push(dispose);
     return { sink, onIncompatible, dispose };
@@ -103,6 +106,8 @@ describe('openLiveSocket rejected messages', () => {
             prompts: [],
             paused: [],
             blockedAllowed: [],
+            waiting: [],
+            reading: [],
         };
         for (let i = 0; i < 5; i++) FakeSocket.last.receive(state);
         expect(onConsent).toHaveBeenCalledTimes(5);
@@ -169,6 +174,7 @@ function openOn(transport: () => QuietTransport) {
         setUnsupportedVersion: vi.fn(),
         setReadingStopped: vi.fn(),
         setConnectedClients: vi.fn(),
+        setPcFacts: vi.fn(),
         adoptSession: vi.fn(),
         setPackViews: vi.fn(),
         mergeEvents: vi.fn(),
@@ -274,6 +280,52 @@ describe('openLiveSocket waking', () => {
         first.readyState = 3;
         wake();
         expect(Connecting.made).toHaveLength(2);
+    });
+
+    it('SHELL-62: a wake asks whether the PC serves another app, with the link open or not', () => {
+        const asked = vi.fn();
+        open(vi.fn(), undefined, asked);
+        const first = Connecting.made[0];
+        if (first === undefined) throw new Error('no socket');
+        first.readyState = 1;
+        document.dispatchEvent(new Event('visibilitychange'));
+        expect(asked).toHaveBeenCalledTimes(1);
+        first.readyState = 3;
+        document.dispatchEvent(new Event('visibilitychange'));
+        expect(asked).toHaveBeenCalledTimes(2);
+    });
+
+    it('SHELL-62: a page going to the background asks nothing', () => {
+        const asked = vi.fn();
+        open(vi.fn(), undefined, asked);
+        const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+        document.dispatchEvent(new Event('visibilitychange'));
+        hidden.mockRestore();
+        expect(asked).not.toHaveBeenCalled();
+    });
+
+    it('SHELL-63: the link coming back after it dropped asks; the first connection does not', () => {
+        vi.useFakeTimers();
+        try {
+            const asked = vi.fn();
+            open(vi.fn(), undefined, asked);
+            const first = Connecting.made[0];
+            if (first === undefined) throw new Error('no socket');
+            first.readyState = 1;
+            first.onopen?.();
+            expect(asked).not.toHaveBeenCalled();
+            first.readyState = 3;
+            first.onclose?.();
+            vi.advanceTimersByTime(10_000);
+            const second = Connecting.made[1];
+            if (second === undefined) throw new Error('no second socket');
+            expect(asked).not.toHaveBeenCalled();
+            second.readyState = 1;
+            second.onopen?.();
+            expect(asked).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });
 

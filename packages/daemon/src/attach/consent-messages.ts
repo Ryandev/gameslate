@@ -21,6 +21,8 @@ export const WarningSchema = z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('build-not-listed') }),
     z.object({ kind: z.literal('outside-game-folders') }),
     z.object({ kind: z.literal('hidden-in-home') }),
+    z.object({ kind: z.literal('path-unseen') }),
+    z.object({ kind: z.literal('folder-unchecked') }),
     z.object({ kind: z.literal('also-wanted'), pluginId: z.string(), plugin: z.string() }),
     z.object({ kind: z.literal('found-running') }),
 ]);
@@ -36,12 +38,22 @@ const PromptSchema = z.object({
     /** the path as `~/…`: only for a screen that may change settings */
     file: z.string().nullable(),
     build: Named.extend({
+        /** the game's version this build is, when the plugin gives one (SETTINGS-621) */
+        version: z.string().optional(),
         matchedBy: z.enum(['build-id', 'image', 'header']).nullable(),
     }).nullable(),
     started: z.enum(['through-gameslate', 'found-running']),
     warnings: z.array(WarningSchema),
     /** for `update`: everything the plugin lists for the game, the new ones marked */
-    builds: z.array(Named.extend({ isNew: z.boolean() })),
+    builds: z.array(
+        Named.extend({
+            isNew: z.boolean(),
+            /** the game's version this build is, when the plugin gives one (SETTINGS-663) */
+            version: z.string().optional(),
+            /** a Windows program this question doesn't cover: it asks when it is started (SETTINGS-613) */
+            asksAtStart: z.boolean().optional(),
+        }),
+    ),
     canAnswer: z.boolean(),
 });
 
@@ -56,6 +68,10 @@ export const ConsentStateSchema = z.object({
     paused: z.array(GamePluginSchema.extend({ pauseId: z.string(), notNow: z.boolean() })),
     /** blocked, though the plugin's Allow is remembered (SETTINGS-117) */
     blockedAllowed: z.array(GamePluginSchema),
+    /** answered Not now: the game runs and waits to be read (SETTINGS-175) */
+    waiting: z.array(GamePluginSchema),
+    /** allowed and being read: the page says it waits for the game's first data (FIRSTRUN-22) */
+    reading: z.array(GamePluginSchema),
 });
 export type ConsentState = z.infer<typeof ConsentStateSchema>;
 export type ConsentPrompt = z.infer<typeof PromptSchema>;

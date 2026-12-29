@@ -172,6 +172,22 @@ describe('InventoryPanel equipment list', () => {
         expect(renderEquipment(undefined, swordGrid).count).toBe('[Not tracked]');
     });
 
+    /* Why: #997 item 2, a plugin that lists no items said something was wrong */
+    it('ITEMS-100: leaves Gear out when the pack lists no items and no inventory is read', () => {
+        expect(renderEquipment(undefined, packData({ items: [] }))).toEqual({
+            count: undefined,
+            note: undefined,
+            items: [],
+        });
+        /* the pack lists items and gets none, or has not loaded: the line stays */
+        expect(renderEquipment(undefined, swordGrid).note).toBe(
+            "The game isn't reporting its items right now.",
+        );
+        expect(renderEquipment(undefined, undefined).note).toBe(
+            "The game isn't reporting its items right now.",
+        );
+    });
+
     /* the pack draws nothing of its own when the subscreen is off or no game state is read, so an
      * empty Gear list is the only thing on the page and keeps saying so */
     it('ITEMS-53: keeps an empty Gear list when the subscreen is off', () => {
@@ -688,7 +704,9 @@ describe('Inventory while the pack loads (SHELL-30)', () => {
 describe('InventoryPanel: pictures from older maps (MAP-101)', () => {
     it('MAP-101: says once, for the page and not for each picture, that a rebuild redraws them, and the line opens the cog on the plugin', () => {
         const opened: string[] = [];
-        const notice = <RebuildNotice pluginId="plugin-a" onOpen={id => opened.push(id)} />;
+        const notice = (
+            <RebuildNotice pluginId="plugin-a" gameId="zelda" onOpen={id => opened.push(id)} />
+        );
         const r = render(panel(['sword', 'bow'], undefined, { rebuildNotice: notice }));
         const lines = [...r.container.querySelectorAll('.plugin-job-note')];
         expect(lines).toHaveLength(1);
@@ -696,11 +714,11 @@ describe('InventoryPanel: pictures from older maps (MAP-101)', () => {
             'maps and pictures were built with an older version',
         );
         r.click(r.button(/Rebuild in the cog/));
-        expect(opened).toEqual(['plugin-a']);
+        expect(opened).toEqual(['zelda']);
     });
 
     it('MAP-100: says nothing when the build is current or none was built', () => {
-        const none = <RebuildNotice pluginId={null} onOpen={noop} />;
+        const none = <RebuildNotice pluginId={null} gameId="zelda" onOpen={noop} />;
         const r = render(panel(['sword'], undefined, { rebuildNotice: none }));
         expect(r.text()).not.toContain('older version');
     });

@@ -18,7 +18,6 @@ import {
 } from './ShareSheet.js';
 import { authorityOf, NetworkSwitch, type NetworkRead } from './NetworkSwitch.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
-import { OptionToggle } from './PanelChrome.js';
 import type { SpoilerSettings } from './SpoilerSection.js';
 
 export type ConnStatus = 'connecting' | 'live' | 'offline';
@@ -32,6 +31,8 @@ export interface SettingsPageProps {
     gameTitle: string | undefined;
     connectedClients: number;
     stayAwakeOn: boolean;
+    /** whether a lock is held right now: "on" is the player's choice, this is what the browser gave */
+    stayAwakeHeld: boolean;
     onToggleStayAwake: () => void;
     llmSettings: LlmSettings;
     onChangeLlmSettings: (next: LlmSettings) => void;
@@ -117,17 +118,8 @@ export function ShareSection(props: {
     );
 }
 
-/** This screen's own settings: what applies to this device only. */
-export function ScreenSection(props: Pick<SettingsPageProps, 'stayAwakeOn' | 'onToggleStayAwake'>) {
-    return (
-        <div className="settings-section">
-            <OptionToggle
-                label="Keep the screen awake"
-                checked={props.stayAwakeOn}
-                onToggle={props.onToggleStayAwake}
-            />
-        </div>
-    );
-}
+/** What the row says while nothing is held (SETTINGS-363). */
+export const STAY_AWAKE_REFUSED =
+    "The browser isn't letting this screen stay awake. Tap anywhere to try again.";
 
 export { AiSection } from './AiSection.js';

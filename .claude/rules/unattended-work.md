@@ -44,21 +44,28 @@ stop?".
 
 When an agent hands back and a slot is free (`Sharing the tree with agents` below), start the
 next game-support item at once, unless the maintainer has said to stop or to wait. The backlog,
-ranked: what the maintainer asked for that isn't done, then the packs' own README "Limitations"
-and open "Support" tickets, then review notes and gaps found on the way. A PR watch or waiting on
+ranked: what the maintainer asked for that isn't done, then what the plan's next game or feature
+needs, then open "Support" tickets a player would notice. A PR watch or waiting on
 an answer doesn't fill a slot. Say in a line what was started.
+
+**Look at what is idle, not only at what you wait for.** Keep a list of jobs that can start now, and before
+each status line look at the load of the laptop and the gaming PC beside it: an idle machine and a job on the
+list means start it first, then write. A job that waits for one piece is split, and the half that is ready goes
+on the list at once. Why: on 2026-12-28 the laptop stood idle for an hour while a Windows test waited for the
+second of two fixes, though it could already prove the first; every check in that hour read only the waits. The
+maintainer: "Why are you waiting until I nudge you to start work?"
 
 Why: on 2026-12-21 three agents handed back by 12:00 and nothing new started until 13:30, while
 both Sonic packs listed gaps; the backlog rule above covered only time the maintainer was away.
 The maintainer: "why did you stop then?"
 
-The backlog is never "done". When the list in hand runs short (one kind of work, such as Ref
-manuals), build the next one at once from every pack's README Limitations, Caveats and
-"untested" rows and every plugin repo's open tickets, pick what needs neither the PC nor the
-maintainer, and brief agents on it. Don't report "the end of the list" or ask what to do next.
-Why: on 2026-12-23 the lead let slots sit empty, offered the maintainer two options and called
-the PC the blocker, with ten repos of open gaps to hand. The maintainer: "you need to act as
-the team leader, chose tickets/work and delegate/review to subagents".
+**A game that is finished is closed, and an empty list is an answer.** A finished game is reopened only for
+something hit in play or plainly broken; other new work is a new thing a player can point at, with its
+"done when" written first. When nothing is worth doing, stop and say so: never fill a slot with polish,
+a guess nobody has hit, or one more review. Why: on 2026-12-27 a guess that an up arrow could read as
+"north" had become a ticket, a branch and a question; the maintainer: "If I ask you to keep improving
+it, you will keep refining it, regardless of it is better or not", and "ok" to this rule. It replaces
+the 2026-12-23 one that the backlog is never done.
 
 ## A ticket says only what was checked
 
@@ -71,6 +78,9 @@ spent its run finding the bug was CLI-only and in the core.
 - **Before a ticket says what a player sees, follow the code from the screen to the fault.** A function
   run alone isn't proof: read its callers. Why: #627 said another temple's fairies read as found; the
   Map already passes the viewed place, and the MacBook built a fix nobody needed (2026-12-25).
+- **Before saying a game isn't supported, search every plugin repo** (README and `support.json`), not one
+  repo's folder names: the N64 Zeldas live in gameslate-shipofharkinian, and the maintainer was quoted days
+  of work for games already done (2026-12-26).
 - **Look at a picture before a brief says what a screen shows.** One said the Zelda enemies' cards had
   pictures; none did (2026-12-26). When a spec gives a real place as its example, try the rule there.
 - **Never tell the maintainer a feature works while its README row says untested in play:** say it is
@@ -88,6 +98,10 @@ backlog`, core and plugin repo): each waits until someone asks. A gap in a parke
 backlog. Path finding (#315) was briefed on 2026-12-23, the day it was put there. Why: on
 2026-12-23 two N64 batches and a set of new map pins were briefed against that decision, and the
 maintainer had to stop them.
+
+Search the pack's and the core's specs too, for `the maintainer,`: many decisions are recorded only beside the
+criterion they made. Why: a brief asked for new floor names that OOT-58 had ruled out two days before; the agent
+found it (2026-12-28).
 
 ## Draw a line
 
@@ -152,6 +166,17 @@ The maintainer allows the emulator on the dev machine (2026-12-06): TAS replays 
 reach deep moments (verify skill, §2). Close its windows when the run is done. Why: on 2026-12-01
 BizHawk error dialogs left open from a test run were taken for a broken game.
 
+**Every game or emulator a test starts is silent**, on the laptop and the PC: set its own volume to 0
+in its settings before it starts, and say so in the brief of any agent that starts one. At night mute
+the machine's output too, and tell the maintainer, who has to unmute it. Why: on 2026-12-26 at 22:25 a
+Windows test's 2 Ship played its music beside the sleeping maintainer, who had to ask three times for
+silence (#737 makes headless runs silent by themselves).
+A settings file isn't proof: 2 Ship ignores `0` and wants `0.0`; Ship of Harkinian ignores `0.0`, wants
+`0`, and otherwise plays at 40%. So also start it with `SDL_AUDIODRIVER=dummy` (SDL games; for others find
+the like), and have the machine's sound meter **running before** the start, closing a game that shows any
+level. Why: on 2026-12-29 a brief's "literal 0.0" played Ship of Harkinian for some ten seconds beside the
+sleeping maintainer, and the meter was read only after the start.
+
 **Decided (the maintainer, 2026-12-07): attract demos and shared saves, never live play.** Besides
 TAS replays, a run here may be a game's attract demos (`gameslate drive attract`, no input) or a
 save someone shared online, loaded through a **boot recipe**: a timed list of presses from
@@ -181,6 +206,9 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   twelve agents ran at once, the load reached 35-47, memory ran out, and every
   `check-and-commit` failed on sandbox time budgets until the agents stopped checking and handed
   their work back to be landed one by one.
+- **An install the maintainer is waiting for takes the laptop's slot first,** and agents' demos wait for it.
+  The agents don't idle meanwhile: long map builds run under `nice` and one shared `flock`, one at a
+  time (2026-12-27).
 - **Wait on a notification, never on a loop over a phrase.** A background loop that waits for
   a phrase in an agent's transcript (`until grep -q '"stop_reason":"end_turn"' …`) or on
   `pgrep -f` can never end. Agents and background commands notify when they finish. Why: on
@@ -235,7 +263,7 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   a `stash pop` can take another agent's entry. Commit the work in progress, or make a fresh
   worktree. Why: on 2026-12-22 the Vagrant Story agent stashed in its own core worktree to
   fast-forward it; only its own entry was taken, by luck.
-- **A script that makes a throwaway repo never relies on `cd`.** Start it with `set -e`, make the
+- **A script that makes a throwaway repo never relies on `cd`.** Make it a script file run with `bash`, start it with `set -e`, make the
   folder with `mktemp -d`, name it in every git call (`git -C "$dir" …`), and stop unless
   `git -C "$dir" rev-parse --show-toplevel` is that folder. Give identities through `GIT_AUTHOR_*`
   and `GIT_COMMITTER_*`, never `git config`: every worktree shares that file. Why: on 2026-12-23 a
@@ -243,6 +271,10 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   `main`, changed `tools/` files, and the shared git identity and hook path. It put everything
   back within two minutes, and nothing was pushed; another agent's unsaved edits there would
   have been lost.
+- **`set -e` typed into an agent's shell tool does nothing**: the tool runs the command inside a list, where
+  the shell ignores it, so the lines after a failure still run. Put steps that depend on each other in a
+  script file and run it with `bash`, or join them with `&&`. Why: on 2026-12-29 an edit failed and the same
+  command went on to commit, push and open a pull request that described it.
 - **No command prints the shell's environment** (a bare `export`, `env`, `set` or `printenv`): what
   it holds is not for a log. Test one variable with `[ -n "${NAME:-}" ]`. Every agent's brief says
   so. Why: a stray `export` printed one (2026-12-25).

@@ -1,0 +1,558 @@
+# Our plugins leave the core (#547, with #36's SETTINGS-99 and SETTINGS-100)
+
+Design only but for PLUGINS-09 (built, bold: step 1 of the build order): the other criteria are
+italic (`docs/specs/README.md`). Ids are `PLUGINS-01` onward.
+
+## Decided
+
+**Decided (the maintainer, 2026-12-25, #547):**
+
+- "**One system, one system for updates.** Any one plugin can be updated in isolation, Doom for
+  example."
+- "**Our plugins aren't bundled.** The installer has GameSlate download them, separately from the
+  core, and they are treated like any other plugin." (This returns to the decision of 2026-12-15
+  in #36.)
+- "**Recommended installs them all.** Advanced can turn each one off, down to a barebones install,
+  on Windows and Linux."
+- "**No going back a version.** This replaces the kept previous version and its rollback."
+- "**A plugin can be removed and installed again**, at whatever version is then published."
+- "**A 'Check now' button** for plugins too."
+- Proposed in the ticket, and taken into this design by the review of 2026-12-28 (not yet the
+  maintainer's own words): "our updates come from a list we
+  sign, separate from the GameSlate release", "new permissions always wait for a yes", "no update
+  installs while its game runs", and "a new version that won't load is dropped and the working one
+  kept, automatically, with no button".
+
+**Decided (the maintainer, 2026-12-28):** "treat our plugins like any other, just pre-installed (can
+choose not to install at installer time)", and it comes before the first public release, so the
+ticket's "the next release can still bundle them" no longer holds.
+
+This replaces SETTINGS-99 and SETTINGS-100 (not built, `settings.md`) and changes SETTINGS-93, 95
+and UPDATES-17 (see PLUGINS-09, 14 to 24).
+
+## The smallest version that does what was decided
+
+Most of the install path exists. A known plugin is installed from the core's own index already: the
+index is `packages/daemon/src/install/known-plugins.json`, made from `plugins.lock.json`
+(SETTINGS-86 to 88); `PluginInstaller.installKnown` (`install/installer.ts:214`) fetches exactly the
+pinned zip, checks its sha256 against the index (`fetch-plugin.ts:256-269`), installs it through the
+one install path (`installer.ts` `activate`, 402-) and records it as `kind: 'index'`
+(`install-state.ts:54`). A first install through it passes `how = 'added'` (`installer.ts:223`), and `activate` then accepts every file line the plugin lists (`recordYes`, `installer.ts:456`); PLUGINS-06 changes that for a first-start install. Remove and "Update to <version>" for an index install exist (SETTINGS-95,
+96). So the first version is:
+
+1. The release stops carrying plugin folders (PLUGINS-01).
+2. The installers, on Windows and Linux, record which plugins (default all, down to none) in one
+   small file (PLUGINS-03 to 05, 27).
+3. The daemon installs what that file names through `installKnown`, retrying a few times while the
+   network comes up (PLUGINS-06, 25), and keeps one record of the choice (PLUGINS-26).
+4. A signed plugin list, outside the core, lets any one plugin update alone (PLUGINS-14 to 24). It
+   is part of this version: "any one plugin can be updated in isolation" is decided.
+5. A new version that won't load is dropped and the working one kept, by itself (PLUGINS-09); there
+   is no rollback.
+
+The maintainer's own PC, the one holder of bundled copies, is cleared by hand once (PLUGINS-01); no
+migration is built.
+
+## What the code does today (checked on `origin/main`, 2026-12-28)
+
+- The bundled plugins are fetched at build time into `dist/plugins/<id>/` by `yarn build`
+  (`package.json:13`, `scripts/fetch-presets.mjs:20-52`), each release checked against
+  `plugins.lock.json`'s sha256.
+- They go into the Windows zip as `app/plugins` (`tools/package-windows-tester.mjs:32`) and the Linux
+  tarball as `plugins` (`tools/package-release.mjs:20`), so the signed manifest vouches for them
+  file by file (UPDATES-05: "the zip's plugin folders are exactly the lock's ids at the lock's
+  versions").
+- The daemon reads plugin folders in this order, later folders winning: `<bundle>/plugins`,
+  `<dataDir>/plugins`, the install folder `<installed>/plugins`, then `GAMESLATE_PLUGINS_DIR`
+  (`config/daemon-paths.ts:41-48`). A folder from the first two is a "preset"; a preset can be
+  hidden, not removed (`installer.ts:272-282`, `plugins/loader.ts:87, 300`).
+- An update replaces `app/` whole (UPDATES-16), so presets in `app/plugins` move with the build; the
+  updater compares their permissions with the incoming build's (`updates/updater.ts:414`,
+  UPDATES-14: "or when the build adds a plugin").
+- An index install is never checked for updates and keeps no earlier version (SETTINGS-93). Its
+  `url` holds the version, so `activate` does not keep the replaced copy: it keeps one only
+  `was.url === source.url` (`installer.ts` `previous:` in `activate`).
+- The maintainer's gaming PC has presets in `<dataDir>/plugins`, put there by
+  `tools/deploy-chimeraos.mjs:44` and `tools/deploy-plugins.mjs`, including unreleased builds
+  (`GAMESLATE_LOCAL_PLUGINS`, `tools/local-plugins.mjs`).
+- The installer is `deploy/windows/GameSlate.iss`: Install, or Advanced install (location and a
+  desktop icon, INSTALLER-02, 03); its `[Files]` takes the whole zip folder (`GameSlate.iss:58-62`).
+
+## Security design (`.claude/rules/security-design.md`)
+
+Every field that goes out, who controls it, who receives it. A plugin is hostile: its code never
+runs before the player's install, and the words it writes are shown as text only. The receiver of
+a request may be the plugin's author: GitHub tells the owner of a repository how often a release
+file was downloaded, not by whom.
+
+| What goes out | Who controls it | Who receives it, through what |
+|---|---|---|
+| The installer's choice: plugin ids, in `plugins-wanted.json` beside the install (never sent) | the player, on the installer's Plugins page, the one-line command's list, and the core's list of ids | the daemon on the same PC, read from disk; an id the index does not hold is refused (PLUGINS-27); nothing leaves |
+| The installers' own requests | none new: the installers fetch no plugin and run no plugin code (PLUGINS-04); the Linux stub's own requests are `linux-install.md`'s | nobody |
+| A plugin zip request: a GET of `https://github.com/<repo>/releases/download/v<version>/<id>-<version>.zip` with no query, cookie, referrer or body, once per plugin installed or updated, repeated at most five times after a network failure (PLUGINS-25) | the core: the URL is read from its own index or from the verified list (same shape, SETTINGS-87); the player's choice decides which | github.com over https; its redirects (5 at most, each https, github.com, `objects.githubusercontent.com` or `release-assets.githubusercontent.com` only) go on to a signed CDN address (`fetch-plugin.ts:246-252, 256`; SETTINGS-91) |
+| **The plugin list request:** GETs of `https://github.com/Ryandev/gameslate/releases/download/plugin-list/plugin-list.json`, its `.sig`, and the statement `release-key.json` and its `.sig` from the same release; no query, cookie, referrer or body. At most once a day automatically (the daemon's start, Settings → Plugins opening, in the tester's build GameSlate's own check), never with no index plugin installed, once at the first start for a wanted install, and on Check now (PLUGINS-21) | the core: four fixed URLs; the player's asking and the switch decide when | github.com, redirects as above; the repository's owner sees how many times the files were downloaded, not by whom |
+| The request's headers | the core: none are set (`install/public-host.ts:114` passes only the redirect mode and a timeout), so Node's own defaults go out | the same |
+| The PC's IP address, the time, TLS client details, the DNS question for the host | the network and the PC | the same, and the resolver |
+| That a GameSlate was installed, or asked for a list (a download count rises) | the player's choice and asking | the repository's owner, as a number; for a plugin zip that is the plugin's author, who learns that a copy was fetched and when, not by whom |
+| What the list says, as it reaches the PC: ids, versions, URLs, sha256, sizes, and each plugin's manifest copy (its name, its games' names, its permission keys and labels) | the maintainer, through the signing job; the **manifest copy's words are the plugin's** (hostile text) | the daemon, which checks them (PLUGINS-15), and then the player, as plain text of at most 120 characters, never as markup |
+| The reason a plugin or the list was not used (a closed list of outcomes in the core's words, PLUGINS-22, around the network's own words) | the core | the screens that may see Settings (a paired device or the PC), at the plugin or at the list |
+| `installed.json` (`kind: 'index'`, URL, sha256, accepted permissions, the choice, PLUGINS-26) and `plugin-list-state.json` (the highest `sequence` seen, its sha256, the statement's serial, the time it was fetched) and the last verified `plugin-list.json` | the daemon | itself; never sent anywhere |
+| Nothing else: no game, path, build, image hash, save data, installed-plugin list, device name or PC name | - | - |
+
+Assumptions applied: every sha256 that leads to a zip is the core's (from the index in the signed
+build, UPDATES-11) or the signed list's (PLUGINS-14 to 16), so a changed release file, a swapped CDN
+file or a hostile redirect is refused by the hash before the zip is opened; the zip's own manifest
+must be the id and version named and its permissions exactly those shown (SETTINGS-92); a plugin
+that fails to load is put back (`installer.ts` `undoSwapIn`); the plugin's author cannot add a URL,
+a field or an update channel to an index install (no manifest URL is kept, SETTINGS-93): the
+author's only power is to publish a release the maintainer then pins and signs. Nothing from a list
+that fails a check is used, and a failed list never lowers what the core's own index allows.
+
+## Criteria
+
+### The release
+
+- _PLUGINS-01 (not built: #547) The Windows zip, the Windows installer and the Linux tarball hold
+  no plugin folder, and the loader's first folder (`<bundle>/plugins`) is no longer read for
+  presets. The signed manifest names no plugin files (UPDATES-05's plugin line goes), and
+  UPDATES-14's "or when the build adds a plugin" and UPDATES-11 step 6 go with them: a plugin the
+  build carries no longer exists. Replaces SETTINGS-99. The one PC that holds copies in
+  `<dataDir>/plugins` (the maintainer's gaming PC, put there by `tools/deploy-chimeraos.mjs:44`) is
+  cleared by hand once, as a step of the release that stops bundling: delete the folders, then
+  install from Known plugins; nothing is built for it, and SETTINGS-100 is withdrawn. (the
+  maintainer, 2026-12-25 and 2026-12-28, #547)_
+- _PLUGINS-02 (not built: #547) The core still carries the index (SETTINGS-86 to 88) as its floor,
+  and a test fails when an index entry has no sha256, a URL of another shape (SETTINGS-87) or no
+  `size`, so every plugin the installer offers can be checked before it is opened. (the
+  maintainer, 2026-12-25, #547)_
+
+### The installers
+
+- _PLUGINS-03 (not built: #547) Install (the default button, INSTALLER-02) adds every plugin the
+  index holds, with no question, and the welcome page says so in one line: "Install also adds
+  GameSlate's game plugins; Advanced install lets you leave some out, and you can see what each may
+  do in Settings → Plugins." **The click is not a yes to any plugin's files.** A plugin brought by
+  the installer asks exactly what a bundled plugin asks today and no more: "Read this game?" (the
+  first time a game of it runs) and the build question's file lines at the first build (FILES-09);
+  none of them is answered by the installer (PLUGINS-06). That is also the answer to #547's "Asks
+  first". (the maintainer, 2026-12-25 and 2026-12-28, #547)_
+- _PLUGINS-04 (not built: #547) Advanced install gains a Plugins page after the desktop-icon page:
+  one tickbox per plugin, all ticked, each with the plugin's name, its games and its permissions in
+  the core's words (the same lines SETTINGS-90 shows), and "Select none" / "Select all". Leaving
+  every box unticked is allowed: a barebones install. The page is made at build time from the
+  index: the installer fetches nothing, so it works offline and holds no plugin code. (the
+  maintainer, 2026-12-25, #547)_
+- _PLUGINS-05 (not built: #547) The choice is one file, `plugins-wanted.json`, beside the install's
+  top folder (outside `app\`, which an update replaces, UPDATES-16): `{"installId": "<random>",
+  "ids": [...]}`, the ticked ids, an empty list for none. The installer writes it when it is a first
+  install, or when the player used the Plugins page, or gave `/PLUGINS=<ids, comma separated>` or
+  `/PLUGINS=none` to a silent install (PLUGINS-27 checks the ids); each writing makes a new
+  `installId`, so a reinstall's new choice is read (PLUGINS-26). A plain Install or a silent install
+  over an existing one with no choice given writes nothing and leaves the old choice. The zip a
+  tester unpacks by hand carries its own `plugins-wanted.json` listing every id of the index it was
+  built from, so that path says "all" in a file and not by a missing one. The uninstaller removes
+  the file with the install's folder (INSTALLER-07). (the maintainer, 2026-12-25, #547)_
+- _PLUGINS-27 (not built: #547) On Linux the one-line command takes the same choice, with the default
+  still all and no question: `... | sh -s -- --plugins n64,idtech1` for a named list, `--plugins
+  none` for a barebones install (or the environment variable `GAMESLATE_PLUGINS`, `none` or a
+  comma-separated list, read by the stub). It writes `<dataDir>/plugins-wanted.json` as PLUGINS-05
+  does: on a first install, or when a list or `none` was given. **Running the line again with no
+  option never writes "all" over an earlier choice.** Every id is checked against the index's ids
+  (the same check on Windows' `/PLUGINS=`): an id the index does not hold stops the install before
+  anything is written, with the ids it does hold in the message. (the maintainer, 2026-12-25, #547)_
+
+### First start and the player's choice
+
+- _PLUGINS-06 (not built: #547) At its first start the daemon asks for the signed list once
+  (PLUGINS-21), so a new player gets each plugin's published version and not the core's older pin
+  (a list that fails any check is not used: the core's pin is), and then installs each wanted id the
+  index holds and nothing loads, through `installKnown`: one GET of the pinned zip each, one at a
+  time, the sha256 checked, the manifest's id, version and permissions checked (SETTINGS-91, 92).
+  **A first-start install is its own kind of install** (`how = 'first-start'`, where `installKnown`
+  today passes `'added'`, `installer.ts:223`, and `activate` then calls `recordYes` for every
+  folder and pattern, `installer.ts:456`): it records no file line and gives no reading Allow, so
+  "Read this game?" and the first build's question ask as they do for a bundled plugin today
+  (FILES-09). The permissions shown on the installer's page are kept with each wanted id
+  (`wanted`, PLUGINS-26), and a late install (a retry, a newer published version) that asks for more
+  than was kept waits for the player's yes, naming what is new. An id is dropped from what is wanted
+  when installed, and kept, with its reason shown at the plugin (SETTINGS-97), when it fails. A hash
+  or manifest mismatch is not retried by itself; a network failure is (PLUGINS-25). (the
+  maintainer, 2026-12-25, #547)_
+- _PLUGINS-25 (not built: #547) A PC often starts before its Wi-Fi is up, so a first start that
+  finds no network is not final: while the daemon runs, a wanted plugin that failed on the network is
+  tried again after 15 seconds, then 1, 5 and 15 minutes, then 1 hour, and no more (five retries; a
+  later GameSlate start begins again), each wait counted on the monotonic clock
+  (`@gameslate/sources`' `monotonicMs`), never the wall clock. A failed plugin shows "Try again",
+  which tries it at once and starts its waits over. These retries finish an install the player
+  chose; they are not a check for updates and add no timer to the tester's build (UPDATES-17). While
+  any wanted plugin is not installed yet, the first-run page says "GameSlate's game plugins are on
+  their way" where it would say "No game streaming", and the Plugins page says which are waiting
+  and why. (the maintainer, 2026-12-25, #547)_
+- _PLUGINS-26 (not built: #547) One record tells "the player chose none" from "the file is gone".
+  When the daemon reads `plugins-wanted.json` it writes into `installed.json`: `chosen` (the file's
+  `installId` and its ids, empty for none) and `wanted` (each id still to install, with the
+  permissions shown for it). The file is read again only when its `installId` is not the recorded
+  one (a reinstall's new choice); losing it changes nothing after that. **A missing file always
+  means nothing is wanted**, and Settings → Plugins says "No plugin choice was found: add plugins
+  from Known plugins"; it never means "all" (the hand-unpacked zip carries a file that says all,
+  PLUGINS-05). A file that can't be read (not JSON, an id that isn't a plugin id, more than the
+  index's count) is reported at Settings → Plugins ("the plugin choice can't be read: <the
+  reason>"), installs nothing, is left where it is, and is never read as "all". An unreadable
+  `installed.json` is already refused whole and said (the installer's `damaged`). (the maintainer,
+  2026-12-25, #547)_
+- _PLUGINS-07 (not built: #547) While plugins are being added, Settings → Plugins and the cog's
+  busy bar (`notices.md`) say "Adding <name>…" with a count, and a plugin that finishes appears in
+  the list at once; a game that one of them serves is found (FIRSTRUN-01 to 09) as soon as that
+  plugin loads. A plugin that failed is in Known plugins with Install (SETTINGS-89). A plugin left
+  out is under "Not installed". (the maintainer, 2026-12-25, #547)_
+- _PLUGINS-08 (not built: #547) The daemon makes no request for a plugin the player did not
+  choose, and none while no plugin is wanted: a PC where every box was unticked makes no plugin
+  request until the player presses Install on a Known plugin (a list check, PLUGINS-21, is a
+  different request and follows its own rule). An update of GameSlate keeps the choice and never
+  puts back a plugin the player left out or removed. (the maintainer, 2026-12-25, #547)_
+- _PLUGINS-10 (not built: #547) Remove deletes an index install's files, record and permissions
+  and returns it to Known plugins (SETTINGS-96), also for a plugin the installer put in. A removed
+  plugin is not wanted again at the next start, and can be installed again at whatever version is
+  then published (PLUGINS-17). The maps and pictures built for its games are kept unless the player
+  says otherwise (SETTINGS-102). (the maintainer, 2026-12-25, #547)_
+
+### A plugin that won't load, and no going back
+
+- **PLUGINS-09** There is no rollback: the kept previous version, the `rollback` route, `skipVersion`
+  and the Roll back button are gone, for every plugin (decided 2026-12-25). Instead a new version
+  that doesn't pass its checks or won't load is dropped by itself and the working one stays: the
+  player sees at the plugin "<version> couldn't be installed: <the reason>, <the working version> is
+  still in use". The reason is one of three fixed phrasings of the core's own ("the download isn't a
+  readable plugin", "it didn't pass GameSlate's checks", "it didn't load"): what a check or the
+  plugin said goes to the PC's log and never to the screen (`security-design.md`). **The working copy
+  is kept until the new one has loaded**, in `working/<id>/`, with a mark in `installed.json` (the
+  id, the working version, the new one) that a restart finds: a crash while loading ends with the
+  mark still there, and the next start, before any plugin loads, puts the working copy back (a first
+  install with nothing before it is removed). `failedSha256` is recorded **only when bytes that passed
+  the hash fail inspection or loading**; a dropped connection or a full disk records nothing, so that
+  version is tried again. Replaces SETTINGS-93's "keeps no version to roll back to" and changes the
+  sentence in `plugin-architecture.md`, "Versions". Held by `installer.test.ts` (the order of the
+  swap, the crash, the failures that record a zip and those that don't), `install-state.test.ts` (an
+  older record reads), `PluginPage.test.tsx` and `PluginsPage.test.tsx` (the words at the plugin, and
+  no way back). Going back to an older core version isn't supported: a core that finds the newer
+  `installed.json` calls it damaged, and nobody outside has a copy to go back from. (the
+  maintainer, 2026-12-25, #547; the lead, round 1 of #985)
+
+  What follows is how that holds when a step fails half-way. `install-settle.test.ts` logs each
+  rename, delete and record write as it happens and asserts the sequence.
+
+- **PLUGINS-30** One function settles an install, `settleInstall(root)`: with a mark, if
+  `working/<id>` exists it becomes `plugins/<id>`; when the mark says there was no working version,
+  `plugins/<id>` is removed; only then is the mark cleared. Nothing else clears a mark or deletes
+  `working/<id>`, but the success path after its record is saved. It is safe to run twice. Held by
+  `install-settle.test.ts` ("settling twice").
+- **PLUGINS-31** The order of an install, as it happens: the mark is written before the first folder
+  moves; the record and the end of the mark are one write; the working copy is deleted only after
+  that write, and a failed delete is logged and left for the next start (the install stays done,
+  the player's yes is kept); on a failure, the mark is cleared only after the folders are back.
+  Held by `install-settle.test.ts` ("the sequence"), each step proved by moving it.
+- **PLUGINS-32** Every step that fails half-way ends with the working version on disk, recorded, and
+  loading at the next start: the second rename of the swap, a `reload` that throws, the record
+  write, and a plugin's `live.js` that throws while being checked. Held by `install-settle.test.ts`.
+- **PLUGINS-33** An operation that finds a mark in memory (another plugin's install, a retry of the
+  same one) settles it first; if it can't, it is refused, naming the plugin. Held by
+  `install-settle.test.ts`.
+- **PLUGINS-34** At the daemon's start the mark is settled before any plugin loads, guarded: a
+  damaged record touches no folder and GameSlate still starts; a folder in use is logged and
+  GameSlate starts without loading that plugin that time; a start that finds another GameSlate on
+  the port settles nothing. Held by `install-settle.test.ts`.
+- **PLUGINS-35** Checking a zip's plugin can throw (its code is run): a throw is a `checks`
+  rejection, with the fixed words, the cause in the log only, and the zip recorded, so it isn't
+  fetched and run again every minute. Held by `install-settle.test.ts`, with a real `live.js`
+  that throws.
+- **PLUGINS-36** A rejected zip is charged to the id and version in its published manifest; with no
+  published manifest, to no other plugin's record. Held by `install-settle.test.ts`.
+- **PLUGINS-37** A failure that isn't a rejection (a hash that doesn't match, a lost connection) is
+  tried again at the next hourly check, not every minute. Held by `install-settle.test.ts`.
+- **PLUGINS-38** `failedSha256` is recorded only for faults of the bytes (unreadable, hash, manifest
+  mismatch, failed checks); never for what is this PC's (another plugin provides the game, a core
+  that can't take the contract, a missing game folder). Held by `install-settle.test.ts`.
+- **PLUGINS-39** A version that stopped the process while loading is not installed again a minute
+  after it is put back: the mark holds its zip's hash, and the start that settles it records that
+  hash and the fixed words (`it didn't load`). Held by `install-settle-recovery.test.ts`. A disk
+  that fills during an update leaves the mark too, and the next start then blames that zip: accepted
+  (the player's Update still works, and a note in the mark that the load had begun would not tell a
+  full disk from a crash), decided by the lead on #996.
+- **PLUGINS-40** The mark is written before the plugin's code is run to check it, not after: a
+  version whose check stops the process is settled by the next start like one that stopped it while
+  loading, its zip recorded and not installed again by itself. What this PC can't take
+  (`pcProblem`) runs no plugin code and is still checked before the mark. Held by
+  `install-settle-late.test.ts`, with a check that never returns.
+- **PLUGINS-41** A mark an operation finds that came from an earlier run (the start couldn't settle
+  it, a folder being in use) is settled with its zip recorded, as the start would have. A mark this
+  run wrote itself is not settled that way: the installer records its own failures. Held by
+  `install-settle-late.test.ts` and, for the retry, `install-settle-recovery.test.ts`.
+- **PLUGINS-42** An update to a plugin whose recorded version has no folder is installed as a first
+  install: the mark says there was no working version, so one that doesn't load is removed, not
+  left in `plugins/` beside a record of a version that isn't there. Held by
+  `install-settle-late.test.ts`.
+- **PLUGINS-43** A rejected zip is written to an installed plugin's record only when the record came
+  from the same URL as the zip, whether or not a manifest was published for it. Held by
+  `install-settle-late.test.ts`.
+- **PLUGINS-44** A plugin from the core's own list counts as the same source for every version of
+  it, though each version has a URL of its own: a rejected update is written at its record (the zip's
+  hash and the fixed words, saying the working version is in use), as it is for one added by link.
+  Held by `install-settle-folder.test.ts`.
+- **PLUGINS-45** A folder in `plugins/<id>` with no record is never deleted by a refused update: the
+  mark names the version its own `manifest.json` says, so it is put back whether the check refused
+  or stopped the process. A folder whose manifest can't be read is not replaced: the update is
+  refused before anything changes. Held by `install-settle-folder.test.ts`.
+- **PLUGINS-46** A version that stopped the process is recorded as failed whether or not there was
+  a working version in the mark (a folder that was gone, PLUGINS-42), so it isn't installed again
+  after every restart. Held by `install-settle-folder.test.ts`.
+
+### The signed plugin list: any one plugin updates alone
+
+"One system for updates": a plugin of ours updates like one added by link, alone, between GameSlate
+releases, from a list the maintainer signs. The core's own index (PLUGINS-02) stays the floor: with
+no list, or a list that fails a check, nothing changes and every install works as before.
+
+- _PLUGINS-14 (not built: #547) The list is `plugin-list.json` with `plugin-list.json.sig`, on a
+  GitHub release with the fixed tag `plugin-list`, whose files each signing run replaces (the run
+  itself starts from a different tag, `plugin-list-<sequence>`, PLUGINS-18), published as a
+  **prerelease**, never the latest, and a workflow test holds `--prerelease` as
+  `tests/koffi-release.test.ts` does for `koffi-release.yml` (WINMEM-10). Why: the updater's
+  `releases/latest/download/` (UPDATES-10) and the Linux install line (`deploy/linux/install.sh:99`,
+  `releases/latest`) would otherwise land on a list and every core update would stop. It is signed
+  by the **existing release key**, under its own label `gameslate-plugin-list-v1` (a new line in
+  UPDATES-02's list, so a list's signature never verifies as a statement's or a manifest's, nor the
+  other way round). The statement that names the release key (`release-key.json` and its `.sig`) is
+  attached to the same release by the same job from the tagged commit, and is checked against the
+  built-in root key (UPDATES-13). **The updater and the list share one record of the newest
+  statement seen**: either one verifying a statement with a higher serial raises it for both, a
+  statement of a lower serial is refused by both, and the build's own committed
+  `deploy/update-keys/release-key.json` is the floor. So a revoked key can't sign a list on a PC
+  that has already seen the revocation by either road. The `plugin-list` releases are named in
+  `docs/signing.md`'s leak and expiry steps. (the maintainer, 2026-12-25, #547)_
+- _PLUGINS-15 (not built: #547) The list holds: `product` (`gameslate-plugin-list`), `sequence` (a
+  whole number, PLUGINS-18), `issuedAt`, `expires`, and `plugins`: for each **id the core's index
+  already holds** the same entry the index has: `id`, `repo`, `version`, `url` (SETTINGS-87's
+  shape), `sha256`, `size` and the plugin's `manifest` copy, validated by the index's own schema. It
+  is at most 1 MiB (the index is about 110 KB for ten plugins). There is no `minCore`: an entry
+  whose manifest needs a newer sdk than this core ships (`minSdk`, SETTINGS-65) says so for that
+  plugin, "needs a newer GameSlate", pointing at that update. An id the core doesn't know, a URL of
+  another shape or a list over its size refuses the entry or the list as said in PLUGINS-20. A new
+  plugin is added by a core release, not by a list. (the maintainer, 2026-12-25, #547)_
+- _PLUGINS-16 (not built: #547) Order of checks, none used before the one before it passes: the
+  statement against the root key and the shared record (PLUGINS-14); the list's signature against
+  the release key; the product; `expires` by this PC's clock (a list past it is refused);
+  (statement serial, `sequence`) against the stored pair: **lower is refused; the same pair with the
+  same bytes is the current list, accepted again** (so an update waiting for its game still installs
+  at the next check); the same pair with other bytes is refused; a higher pair is accepted, and a
+  higher statement serial starts a new count at any `sequence`; each entry's shape. An entry is used
+  only when its version is **higher than the core's index pin and higher than the installed
+  version** (the list can never lower a pin), and the zip still has to match its sha256, its
+  manifest and its permissions as for any index install (SETTINGS-92). (the maintainer, 2026-12-25,
+  #547)_
+- _PLUGINS-17 (not built: #547) `plugin-list-state.json` in the install folder holds the highest
+  (statement serial, `sequence`) seen, that list's sha256 and the time it was last checked, written
+  to a new file and renamed (as UPDATES-20), before any entry of the list is used; the last verified
+  list is kept beside it so that its entries stay known after a restart. A list below the pair is
+  refused after a restart too: that is what stops an old list being put back. A state file that
+  can't be read refuses the list and says so, and is never reset by itself (`fail-loud.md`). A
+  fresh PC has none: the first list seen sets it. A removed plugin installed again gets the version
+  then published: the list's if it has a verified higher one, else the core's pin. (the maintainer,
+  2026-12-25, #547)_
+- _PLUGINS-18 (not built: #547) Who may start the job, and what the number is. The job starts from a
+  pushed tag `plugin-list-<sequence>` (a whole number, no leading zero) under the same tag rules as
+  `v*` (`docs/signing.md`), never from `main` by hand: the `release` environment today admits only
+  `v*` tags, and is not opened to a branch. **`sequence` never comes from a download.** It is the
+  number in the tag; the job refuses a number that isn't higher than every `plugin-list-*` tag the
+  checkout holds, so deleting the old list can't make it start again at 1, and one list signed with
+  a huge number can't block later ones. PCs compare (statement serial, `sequence`), so a new
+  statement starts a new count. UPDATES-03 applies to this workflow: the build job reads the tag and
+  the lock from the tagged commit (which must be on `main`) and builds the list; a vouch job reads
+  nothing from the repo's code and writes the summary of PLUGINS-19; the signing job runs in the
+  `release` environment, is the only job that names `GAMESLATE_RELEASE_KEY`, in one step that runs
+  only the signer on the downloaded file, installs nothing and uses only first-party pinned
+  actions; a separate job publishes. A rehearsal never asks for the environment, and an approval
+  request for a run that isn't a `v*` or `plugin-list-*` tag's is a fault: reject it (the line in
+  `docs/signing.md` names both). It builds the list from `plugins.lock.json` and the manifest copies
+  at the tagged commit, and fails when the statement expires within 30 days (UPDATES-04's rule) or
+  the lock holds a plugin the index doesn't. (design, #547)_
+- _PLUGINS-19 (not built: #547) What one plugin update costs the maintainer: `yarn release-plugins`
+  as today (release the plugin, pin it), merge the pin PR, push the tag `plugin-list-<n>`, and read
+  and approve the `release` environment run once. No GameSlate release and no new zip of the core.
+  **An approval nobody can read is no approval:** before the signing job is asked for, a job that
+  holds no key writes to the run's summary, for each plugin the list changes, its old and new
+  version, its new sha256 and the permissions that changed (new ones first), and the sequence, the
+  statement serial and `expires`; the maintainer reads that, as the zip's hashes are read before a
+  release (`docs/signing.md`). The list is re-signed with no pin change before `expires` by pushing
+  the next tag; its `expires` is 60 days after `issuedAt`, so one that was forgotten stops being
+  used by itself. (design, #547)_
+- _PLUGINS-20 (not built: #547) What a player sees, from a closed list of outcomes in the core's
+  words (never text from the download, UPDATES-19): **missing or unreachable**: "couldn't fetch the
+  plugin list (<the network's words>)", and nothing changes; **old** (the pair is lower): nothing to
+  report on a plain check, and "no newer plugin list" on Check now; **altered** (a signature,
+  statement, product or shape that fails): "the plugin list didn't verify; nothing was changed";
+  **expired**: "the plugin list has expired; plugins stay as they are and update with GameSlate".
+  In every case the installed plugins keep working, the core's own index still offers its pins
+  (SETTINGS-95), and no request but the four of the list was made. **Settings → Plugins shows when
+  the list was last checked** and how it went ("Plugin list checked 3 hours ago"), so a list that is
+  never reached is visible. (design, #547)_
+- _PLUGINS-21 (not built: #547) When the list is asked for, with no new timer and one switch on both
+  systems. Automatically it is asked for **at most once a day**: at the daemon's start and when
+  Settings → Plugins opens, each only when the last check is older than a day, and in the tester's
+  build also with GameSlate's own daily check (UPDATES-09). It is **not asked for at all while no
+  plugin of the index is installed** (a barebones install makes no list request), except once at
+  the first start for a wanted install (PLUGINS-06) and on **Check now**, which always asks once.
+  One switch, "Check for plugin updates", in Settings → Plugins, on by default, turns the
+  automatic asks off on Windows and Linux alike. The hourly check of plugins added by link
+  (`update-timers.ts`) is untouched and is not used for the list. UPDATES-17's "plugins added by URL
+  are never re-read on a timer" stays true. **`PRINCIPLES.md` 4's list of what goes online gains
+  this fetch in the same change that builds it**, linking this criterion. (the maintainer,
+  2026-12-25, #547)_
+- _PLUGINS-22 (not built: #547) What an update of one plugin does: a newer verified version with
+  **no new permission** is installed by itself at a check when its game is not running, and
+  otherwise waits and is installed at the next check after the game stops; one that adds a
+  permission (SETTINGS-95's difference, memory and downloads both) **always waits for the player's
+  yes**, naming what is new, never installs itself. **Whether the game runs is asked again right
+  before the swap, on every path** (by itself, the player's yes, a retry): a game that has started
+  since the check waits. The update can be turned off per plugin like any plugin's update switch.
+  A plugin whose `minSdk` this core can't read waits too, said as such. Settings shows the same
+  card as SETTINGS-95. **WINGAME-02 is widened, not dropped:** a plugin updated from the list is no
+  longer "the one this release pins", so a Windows game of it would silently stop being read. A
+  loaded plugin counts as the pinned one when its whole manifest (the hashes of its live code and
+  WebAssembly included) equals the manifest of the index's entry **or of a verified list's entry**,
+  read once and the bytes hashed the bytes that run; the verified entries are kept in the last
+  verified list (PLUGINS-17), never read from an install record. A manifest that equals neither,
+  a URL install under the same id or an older or newer unlisted copy is refused as before. (the
+  maintainer, 2026-12-25, #547)_
+- _PLUGINS-23 (not built: #547) The list changes nothing about a plugin added by URL: those keep
+  today's rules, the published sha256 must match, and an id the list names is not touched while a
+  URL install holds it (SETTINGS-94). (the maintainer, 2026-12-25, #547)_
+- _PLUGINS-24 (not built: #547) Tests: a throwaway root and release key made in a temp folder
+  (never the maintainer's); lists that are unsigned, altered, expired, of a lower pair (also after
+  the daemon restarts), of the same pair with other bytes, of the wrong product, over its size,
+  with an unknown id, with a lower version than the core's pin, with a new permission, and signed
+  under a statement of a lower serial than one the updater saw; the same list again is accepted and
+  finishes a waiting update; each other is refused or waits as above, and no zip is requested for
+  it. A workflow test holds the prerelease flag, the tag rule, `plugin-list-*` in the signing
+  job's trigger and `UPDATES-03`'s shape. A restart in the middle of a swap finds the mark and puts
+  the working copy back. A game that starts between the check and the swap stops the swap. (design,
+  #547)_
+- **PLUGINS-60** `gameslate-plugin validate` refuses a plugin with a pack whose game says it has a
+  map (its `panels.map` is not `false`) yet has neither `registry/games/<id>/manifest.json` nor
+  asset code that builds that game's maps from the player's own files: the problem is labelled
+  `map:` and names the missing file, so the author learns why the app would show no map. A pack with
+  `panels: { map: false }`, one with a registry manifest, and one whose asset code serves its game,
+  pass. _(#997 item 1)_
+
+- **PLUGINS-50** A plugin the release pins (its manifest equals the one in the release's own
+  `known-plugins.json`, `releasePinned`, WINGAME-02) prints no "wasn't tested with core X" line when
+  the daemon loads it: it shipped with this core, so the line says nothing anyone can act on, and
+  the player's start printed up to nine of them (#988). A plugin that is not pinned (one the player
+  added by URL, or a changed copy) keeps its line, once per load as before (SETTINGS-150: the
+  author's log line is unchanged). Nothing else is quieted: a plugin's other warnings, and a
+  refusal (a `minSdk` above the core's, a contract the core does not speak), are as loud for a
+  pinned plugin as for any. (the lead's order, #988, 2026-12-29) Proved by: `loader.test.ts`, with
+  nine pinned plugins listing only an older core, which log no line, a plugin that is not pinned,
+  which logs its line, and a pinned plugin with a `minSdk` above the core's, which is refused with
+  its reason in the log.
+
+## What the maintainer must provide
+
+Never an agent's to read or make: the keys (`docs/signing.md`, `security-design.md`).
+
+- Nothing new for the choice, the installers or the core's own index: every sha256 is already in
+  the signed core.
+- For the list (PLUGINS-14 to 24): **no new key**. The existing release key signs it in the
+  `release` environment, after the same approval. The maintainer reads the run's summary and
+  approves each run (PLUGINS-19), and keeps the root-signed statement current (it must have 30
+  days left when the job runs).
+- **Two GitHub settings, for the maintainer's sitting:** (1) in the repo's `release` environment,
+  "Deployment branches and tags": add the tag rule `plugin-list-*` beside `v*`; (2) in Settings →
+  Rules → Rulesets, a tag ruleset on `plugin-list-*` that limits creating, updating and deleting
+  those tags to the maintainer, as for `v*` (`docs/signing.md`, "Once", step 4). Until both are
+  set, the `plugin-list` job can't run, by design.
+- The list's fields (PLUGINS-15): `product`, `sequence`, `issuedAt`, `expires`, and for each plugin
+  `id`, `repo`, `version`, `url`, `sha256`, `size`, `manifest`.
+
+## Where the repo assumes the plugins are bundled
+
+What changes, with the first place to look (each is a place to grep again when building):
+
+| Place | Why it assumes bundling | Change |
+|---|---|---|
+| `package.json:13` `build:daemon`; `scripts/fetch-presets.mjs` | `yarn build` unpacks each pin into `dist/plugins` | stays, for development and tests: `dist/plugins` is no longer a release input |
+| `tools/package-windows-tester.mjs:32`; `tools/package-release.mjs:20` | the zip and tarball hold `app/plugins`, `plugins` | drop the entries (PLUGINS-01) |
+| `tools/release-manifest.mjs:83, 168`; UPDATES-04, 05, 11 step 6, 14 | the manifest names the lock's plugins and the zip's plugin folders | drop the plugin lines; the lock stays a build input of the index |
+| `packages/daemon/src/updates/updater.ts:414`; `tester-updater.ts:39` (`appPluginsDir`) | compares installed and incoming plugins' permissions | drop; the permission step moves to "Update to" (SETTINGS-95) |
+| `packages/daemon/src/config/daemon-paths.ts:41-48` | the first folder is the bundle's | keep `<dataDir>/plugins` and `GAMESLATE_PLUGINS_DIR` as the developer's folders; drop `here/plugins` |
+| `deploy/windows/GameSlate.iss`; `tools/package-windows-installer.mjs`; INSTALLER-01 to 05; `tests/windows-installer.test.ts` | the installer unpacks the zip's folder | the Plugins page, the wanted file, the welcome line |
+| `deploy/windows/Setup-GameSlate.ps1`, `README-tester.md` | the zip's setup and notes say plugins come with it | say they are added at the first start |
+| `tools/deploy-chimeraos.mjs:44`; `tools/deploy-plugins.mjs`; `tools/pc.mjs:31` | the gaming PC is fed `dist/plugins` | stays for development; the PC's own copies are cleared by hand once (PLUGINS-01) |
+| `tools/ui-demo.mjs:58, 102`; `tools/demo-session.mjs:77`; `tools/demo-stamp.mjs:5, 25`; `tools/build-demo-preflight.mjs:15`; `tools/site-shots.mjs:44`; `tools/build-demo.mjs:22` | the UI demo, the site's demo and the pre-commit stamp read built `dist/plugins` | none while `dist/plugins` stays a development folder; `ui:demo` needs no installer |
+| `packages/daemon/src/assets/built-plugin.ts:10-29` and its tests; `tools/freedoom-extractor-check.mjs:28`; `tools/ui-check-reading-stopped.mjs:51` | tests read `dist/plugins` | none (development folder) |
+| `.github/workflows/pages.yml:122, 163`; `release.yml:29-30` | the site build and the release's rehearsal include the lock and `dist/plugins` | the release keeps the lock as an index input; the site's build is unchanged |
+| `tests/package-windows-tester.test.ts`, `tests/update-signing.test.ts`, `tests/release-workflow.test.ts`, `tests/known-plugins.test.ts`, `tests/first-run-empty-home.test.ts` | pin zip contents, the manifest's plugin lines, an index equal to the lock, a first run with presets | change with PLUGINS-01, 06 |
+| `docs/specs/updates.md`, `windows.md`, `windows-installer.md`, `linux-install.md`, `settings.md` (the top of "Known plugins", SETTINGS-89, 93, 99, 100), `docs/plugin-architecture.md` ("bundled"), `docs/signing.md`, `README.md`, `tools/site/sections.mjs` | say the plugins come with it | reworded when built; this file is the order |
+| `docs/specs/windows-games.md` WINGAME-02 and its code and tests (the manifest compared with the index's entry) | "the plugin code this release pins" | the index's entry or a verified list's entry, by the whole manifest (PLUGINS-22) |
+| `docs/signing.md`, `.github/workflows/release.yml`, `tests/release-workflow.test.ts`, `tests/workflow-pins.test.ts` | one kind of tag, `v*` | `plugin-list-*` tags too, the leak and expiry steps name the `plugin-list` release (PLUGINS-14, 18) |
+| `PRINCIPLES.md` 4 | lists what goes online | gains the list fetch when it is built (PLUGINS-21) |
+| the Linux install (`docs/specs/linux-install.md`, its installer script and tarball line) | the tarball holds `plugins/` and `linux-manifest.json` vouches for them | the stub's `--plugins` choice (PLUGINS-27), all by default; the unit's first start installs them (PLUGINS-06) |
+
+## Build order (small pull requests, each one green on its own)
+
+Building may start now on what none of the review's findings touch: `size` in the index (step 2's
+test), the installers' choice pages, and the retries.
+
+1. **Won't load, keep the working one; no rollback** (PLUGINS-09): remove `rollback`, the kept
+   version, `skipVersion` and the button; keep the working copy until the new one has loaded, with
+   the mark a restart finds; `failedSha256` only for bytes that fail inspection or loading. Nothing
+   else depends on bundling; ships before anything is removed.
+2. **The choice record and the first-start install** (PLUGINS-05 reading side, 06, 07, 08, 25, 26):
+   a reader of `plugins-wanted.json` with `chosen`/`wanted` in `installed.json`, the
+   `first-start` kind of install that records no file line, a loop over `installKnown` with bounded
+   retries on an injected clock, "Try again", the first-run page's line. Nothing writes the file yet.
+3. **The installers' choice** (PLUGINS-03 to 05, 27): `GameSlate.iss`,
+   `package-windows-installer.mjs`, INSTALLER-01 to 05 and their test; the Linux stub's `--plugins`
+   and `GAMESLATE_PLUGINS` (`linux-install.md`, `tests/linux-install.test.ts`); the hand-unpacked
+   zip's file; the CI's installer job (INSTALLER-11) installs with all, with none, with a list and
+   silently.
+4. **The signed plugin list, signing side** (PLUGINS-14, 15, 18, 19): the `plugin-list-*` tag
+   workflow with its summary job, the label in `tools/signing-keys.mjs` and its tests with
+   throwaway keys, the prerelease test, `docs/signing.md` (the two settings, the leak and expiry
+   steps). The maintainer's two settings come first (no key read by an agent).
+5. **The signed plugin list, daemon side** (PLUGINS-16, 17, 20 to 24, and the shared statement
+   record): fetch, verify, state file, the card, the switch, the checks' triggers, WINGAME-02's
+   widening; its tests.
+6. **Stop bundling** (PLUGINS-01): `package-windows-tester.mjs`, `package-release.mjs`,
+   `release-manifest.mjs`, the updater's plugin steps, UPDATES-05/11/14, `daemon-paths.ts`, the tests
+   that pin them. After 4 and 5, because after it a build holds no plugin and the list is the only
+   way a plugin updates between releases. Before the first public release. The maintainer's PC is
+   cleared by hand in the same release.
+7. **Words**: README, the site, `README-tester.md`, `plugin-architecture.md`, `docs/safety.md`,
+   `PRINCIPLES.md` 4 (the list fetch, with PLUGINS-21's build), `settings.md` (SETTINGS-93, 95, 99,
+   100 replaced by PLUGINS-), with the retired-words test of `tests/only-paired-words.test.ts`'s
+   kind if wanted.
+
+## Answered
+
+By the maintainer's decisions (#547, 2026-12-25 and 2026-12-28) and the lead's review of
+2026-12-28:
+
+- **Q1** a signed list between core releases: yes, part of the first version (PLUGINS-14 to 24).
+- **Q2** which key signs it: the release key, in the same approval (PLUGINS-14, 18).
+- **Q3** Install's click covers the plugins' permissions: it covers nothing of their files; a plugin
+  the installer brings asks exactly what a bundled one asks today, no more and no less
+  (PLUGINS-03, 06). That is the answer to #547's "Asks first".
+- **Q4** retry: a few bounded retries while the daemon runs, and "Try again" (PLUGINS-25).
+- **Q5** the Linux install asks which plugins: a named list or none, default all, no question
+  (PLUGINS-27).
+- **Q6** `size` in the index entry: yes (PLUGINS-02).
+- **Q7** migrate a tester's old build or the maintainer's PC: no migration; nobody outside has a
+  copy, and the gaming PC is cleared by hand once (PLUGINS-01).
+- **Q8** the unsigned installer (UPDATES-22): no change.
+- **Q9** `plugins-wanted.json` on Linux: `<dataDir>/plugins-wanted.json`.
+- **Q10** `dist/plugins` keeps its name for development: yes.
+- **Q11** may the list add a plugin the index doesn't hold: no (PLUGINS-15).
+- **Q12** an update with no new permission installs itself by default: yes, with a per-plugin
+  switch (PLUGINS-22).
+- **Q13** `expires` of 60 days: yes (PLUGINS-19).
+- **Q14** the "new PC" test: gone; a missing file means nothing is wanted (PLUGINS-26).

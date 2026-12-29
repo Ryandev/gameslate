@@ -118,7 +118,7 @@ bar; each kind is its own small component, registered by `kind`.
   says: its summary, notes, Where and Needs lines, its rows, "Ask about this" and "Show on map".
   An entry held back (REFMAN-15) is a "?" tile with its number, never its name, picture or text; its
   details are its `area` and its Reveal; at the most hidden setting it has no tile. A list in which
-  most entries drawn have no picture built is cards instead, with the same lines (Where, Needs, notes, rows). _(#540)_
+  most entries, those held back counted too, have no picture built is cards instead, with the same lines (Where, Needs, notes, rows). _(#540)_
 - **REFMAN-32** `moves` (Spells with arrows): the same grid as `items` where an entry has a picture,
   its arrows (the one `Sequence`, so the pad's are not drawn twice) in what a tap opens; where none
   has a picture, a card each with its name, arrows, summary, notes and rows, and a "Cast" mark once its
@@ -128,6 +128,9 @@ bar; each kind is its own small component, registered by `kind`.
   drawn under the page's own heading with no fold-out head: its tiles, its filter chips, a tap that
   opens an enemy's facts, all as that list draws them at each spoiler setting (an enemy not met
   yet is a "?" tile with no name or picture, QUEST-87). The core draws no second grid. _(#540)_
+- **REFMAN-52** An Enemies page with no enemy to list, because the maps were built before the pack had
+  the list, says to build them again from the cog, never a title over nothing. _(found
+  on Zelda's new page over the maps every player has, 2026-12-26)_
 - **REFMAN-34** `obstacles` (Castle): a card each in the section's order with its name, what it is,
   what it needs (`needsText` in words, `needs` item by item, an owned one ticked) and "Open to you"
   when REFMAN-11 says so. An entry held back (REFMAN-15) is a "?" and its `area`, never its name or
@@ -157,10 +160,11 @@ bar; each kind is its own small component, registered by `kind`.
   Castle; not a held-back "?" card, and not Story, Controls or On screen. _(#540)_
 - **REFMAN-42** A bar that scrolls says what lies off its ends: a fade at the end that has more
   sections (and at the start once it has scrolled), on an iPad as on a phone, never a bar cut clean
-  at a whole word. _(#540)_
-- **REFMAN-43** A name under a tile on a phone keeps its words whole: smaller letters (10 px) and a
-  hyphen where it must break, never a cut in the middle of a word. Checked in the browser at 390 px
-  over long single-word names. _(#540)_
+  at a whole word. It is judged again when the titles' font arrives, which widens the bar. _(#540)_
+- **REFMAN-43** A name under a tile on a phone keeps its words whole: smaller letters (10 px), and
+  smaller still, down to 7.5 px, for a name whose longest word is wider than its tile, never a cut in
+  the middle of a word. Checked in the browser at 390 px over long single-word names. _(#540; the
+  7.5 px 2026-12-27: a 12-letter enemy's last letter stood alone on a second line)_
 - **REFMAN-44** The Enemies page is as the others are: its intro large and in italics, and the chosen
   filter chip in the paper's colours, as the Controls page's switch. _(#540)_
 - **REFMAN-45** A touch target on the pages is 44 px high: Reveal, "Ask about this", and the folded

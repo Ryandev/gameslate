@@ -481,6 +481,64 @@ describe('Updater: the checks, in order', () => {
     });
 });
 
+const OLD_RELEASES = 'https://github.com/Ryandev/gameslate/releases/';
+const MOVED_RELEASES = 'https://github.com/NewOrg/gameslate/releases/';
+
+/* The repository moved: every address under the old releases now answers with a redirect to the
+ * same path under the new owner's, where what was published is served. */
+function moveRepository(s: World) {
+    for (const [url, route] of [...s.routes]) {
+        if (!url.startsWith(OLD_RELEASES)) continue;
+        const moved = MOVED_RELEASES + url.slice(OLD_RELEASES.length);
+        const rewritten =
+            typeof route === 'object' &&
+            'location' in route &&
+            route.location.startsWith('/Ryandev/gameslate/releases/')
+                ? { location: route.location.replace('/Ryandev/', '/NewOrg/') }
+                : route;
+        s.routes.set(moved, rewritten);
+        s.routes.set(url, { location: moved });
+    }
+}
+
+describe('Updater: a moved repository', () => {
+    it("UPDATES-29: a release at another owner's address is staged when the signatures hold", async () => {
+        const s = setup();
+        s.publish(testerRelease('2.4.0'));
+        moveRepository(s);
+        const updater = s.make();
+        updater.setOn(true);
+        await updater.checkNow();
+        expect(s.net.requests).toContain(`${MOVED_RELEASES}latest/download/update-manifest.json`);
+        expect(updater.view().status.kind).toBe('ready');
+        expect(s.staged()).toBe(true);
+    });
+
+    it('UPDATES-31: files at the new address signed by another key are refused, and the version stays', async () => {
+        const s = setup();
+        s.publish(testerRelease('2.4.0'), { manifestKey: s.root });
+        moveRepository(s);
+        const updater = s.make();
+        updater.setOn(true);
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'manifest-signature' });
+        expect(updater.view().installed).toBe('2.3.0');
+        expect(s.net.requests.some(isZip)).toBe(false);
+        expect(s.staged()).toBe(false);
+    });
+
+    it('UPDATES-32: an older version at the new address is refused', async () => {
+        const s = setup();
+        s.publish(testerRelease('2.2.9'));
+        moveRepository(s);
+        const updater = s.make();
+        updater.setOn(true);
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'older-version' });
+        expect(s.staged()).toBe(false);
+    });
+});
+
 describe('Updater: versions and statements', () => {
     it('UPDATES-12: the installed version is up to date; an older one is refused', async () => {
         const s = setup();

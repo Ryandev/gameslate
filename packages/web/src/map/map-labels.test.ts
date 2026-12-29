@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { guardNotNull } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import {
     arrangeMapLabels,
@@ -278,6 +279,29 @@ describe('arrangeMapLabels', () => {
         });
     });
 
+    it("MAP-516: keeps labels off the number on a way out's door", () => {
+        const viewport = document.createElement('div');
+        placeAt(viewport, MAP);
+        const other = pinEl(false);
+        const exit = pinEl(false);
+        const square = document.createElement('span');
+        square.className = 'number-square is-corner';
+        const [door] = exit.children;
+        guardNotNull(door, 'no door');
+        door.append(square);
+        /* the door is clear of the other pin's label, its number is not */
+        const at = box(125, 108, 22, 22);
+        placeAt(exit, at);
+        placeAt(door, at);
+        placeAt(square, box(118, 100, 16, 16));
+        viewport.append(other, exit);
+        arrangeMapLabels(viewport);
+        expect(other.dataset.labelSide).toBe('left');
+        square.remove();
+        arrangeMapLabels(viewport);
+        expect(other.dataset.labelSide).toBe('right');
+    });
+
     it('keeps labels off a drawn player', () => {
         expect(scene('1')).toEqual({ spotlit: 'left', plain: 'above' });
     });
@@ -396,6 +420,30 @@ describe('arrangeMapLabels', () => {
         viewport.append(tag);
         arrangeMapLabels(viewport);
         expect(tag.dataset.labelSide).toBe('mark');
+    });
+
+    /* the mark's dot is 8 px, so -8 is a 24 px square in its middle */
+    it.each([
+        ['nothing', '', ['-8px', '-8px']],
+        ["a pin's middle", 'map-landmark', ['-16px', '-8px']],
+        ["a group's count", 'map-cluster', ['-16px', '-8px']],
+    ])("MAP-541: beside %s, a mark's tap square is drawn off it", (_what, className, at) => {
+        const viewport = document.createElement('div');
+        placeAt(viewport, box(0, 0, 100, 40));
+        const tag = tagEl(box(46, 16, 8, 8));
+        viewport.append(tag);
+        if (className) {
+            const beside = pinAtBox(box(54, 8, 24, 24));
+            beside.className = className;
+            viewport.append(beside);
+        }
+        arrangeMapLabels(viewport);
+        const drawn = ['--tag-tap-x', '--tag-tap-y'].map(v => tag.style.getPropertyValue(v));
+        expect([tag.dataset.labelSide, tag.style.getPropertyValue('--tag-tap')]).toEqual([
+            'mark',
+            '24px',
+        ]);
+        expect(drawn).toEqual(at);
     });
 
     it('MAP-369: with every side taken, a tag never runs off the map or under a pin', () => {

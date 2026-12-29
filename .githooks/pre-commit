@@ -2,6 +2,7 @@
 # 1. No secrets: refuse .env files and anything shaped like an npm, GitHub or AI provider token.
 # 2. Lint caps only go down: refuse a commit that raises any area's error or warning count.
 # 3. Plugin pins only once yarn ui:demo passed on them: the check runs no demo (tools/demo-stamp.mjs).
+#    A lead-pins-* branch is let through: its pull request runs the demo on GitHub.
 # 4. Lint caps, but not when `yarn check-and-commit` has just checked exactly the tree being
 #    committed, here or on the gaming PC (it hands the tree over in GAMESLATE_CHECKED_TREE): its
 #    check ran them. Any doubt and they run.

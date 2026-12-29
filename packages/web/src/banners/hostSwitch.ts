@@ -60,11 +60,36 @@ export function shouldOfferHostname(hostname: string, storage: Pick<Storage, 'ge
     return isLanIpHost(hostname) && storage.getItem(ASKED_KEY) === null;
 }
 
-/** The daemon's names for this machine, best first. */
-export async function fetchHostNames(fetchFn: typeof fetch): Promise<string[]> {
-    const res = await fetchFn('/api/hostnames');
-    guard(res.ok, `/api/hostnames answered ${res.status}`);
-    return HostNamesSchema.parse(await res.json()).names;
+/** How long the PC has to give its names before the offer is given up on (a PC slow to answer
+ * is no offer, not one that waits behind the page). */
+export const NAMES_LIMIT_MS = 5000;
+
+/** The daemon's names for this machine, best first; rejects when they take longer than `limitMs`
+ * (the timer is the browser's, which doesn't run backwards: a test stands in for it). */
+export async function fetchHostNames(
+    fetchFn: typeof fetch,
+    limitMs: number = NAMES_LIMIT_MS,
+): Promise<string[]> {
+    const stop = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+            stop.abort();
+            reject(new Error(`/api/hostnames gave no answer in ${limitMs} ms`));
+        }, limitMs);
+    });
+    const answer = (async () => {
+        const res = await fetchFn('/api/hostnames', { signal: stop.signal });
+        guard(res.ok, `/api/hostnames answered ${res.status}`);
+        return HostNamesSchema.parse(await res.json()).names;
+    })();
+    try {
+        return await Promise.race([answer, late]);
+    } finally {
+        clearTimeout(timer);
+        /* Recovered: a late answer, or the abort, after the limit passed: nothing waits for it. */
+        answer.catch(() => undefined);
+    }
 }
 
 /** The first name whose daemon answers from this device, or null when none does. */
@@ -86,6 +111,17 @@ export async function findReachableName(
         }
     }
     return null;
+}
+
+/** Takes a `#carry=…` off the address bar without storing it (PAIRING-72): the unpaired page
+ * doesn't import settings, and a carry (an AI key among them) mustn't sit in the address until
+ * pairing. */
+export function dropCarry(
+    loc: Pick<Location, 'hash' | 'pathname' | 'search'>,
+    hist: Pick<History, 'replaceState'>,
+): void {
+    if (new URLSearchParams(loc.hash.replace(/^#/, '')).has(CARRY_PARAM))
+        hist.replaceState(null, '', loc.pathname + loc.search);
 }
 
 /** `#carry=…` holding the settings this device has saved. */

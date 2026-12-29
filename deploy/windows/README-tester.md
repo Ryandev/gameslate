@@ -7,11 +7,16 @@ GameSlate turns your phone into a second screen for a game you play on this lapt
 play Castlevania: Symphony of the Night in RetroArch or DuckStation, it reads the game as it
 runs and shows a map, your items and more on your phone, over your home Wi-Fi.
 
+It also reads two PC ports, as their official Windows downloads: Ship of Harkinian 9.3.3 (Ocarina
+of Time), and 2 Ship 2 Harkinian 4.0.2 and 5.0.1 (Majora's Mask). Any other version is refused, and
+the other PC ports are read on Linux only. GameSlate reads other PlayStation games in RetroArch or
+DuckStation too, but none has been seen working on Windows.
+
 Nothing leaves your home network. GameSlate runs on this laptop; your phone opens it like a web
 page.
 
 How it reads the game: straight from the emulator's memory while it runs, as speedrun timers
-do. It only reads, and it opens only RetroArch and DuckStation, never another program. Neither
+do. It only reads. It opens RetroArch and DuckStation, and reads the memory of a PC game only if it is on GameSlate's own list and you've said yes to that game; no other program's memory is read. Neither emulator
 needs a setting changed: GameSlate no longer changes RetroArch's settings.
 
 If RetroArch runs as administrator, GameSlate can't read it: Windows doesn't let a program
@@ -26,6 +31,9 @@ What you need
   file.
 - Your own dump of Castlevania: Symphony of the Night (a .cue and .bin), made from your disc.
   GameSlate doesn't come with the game and can't get it for you.
+- Or one of the two PC ports, already set up and running from your own copy of the game. Keep it in
+  Games\ShipOfHarkinian or Games\2Ship2Harkinian in your user folder, and GameSlate finds the files
+  its maps are built from; from anywhere else it asks before it uses the game's own folder.
 - Your phone on the same Wi-Fi as the laptop.
 
 Installing
@@ -45,7 +53,9 @@ Installing
 Letting your phone connect
 --------------------------
 At first GameSlate answers only this laptop, so Windows asks nothing when it starts. To use your
-phone, on this laptop open Settings (the cog), then "Share with another device", and turn on
+phone, on this laptop press "Connect a phone or tablet" on GameSlate's page (or choose it in the
+tray's menu): it lets other devices connect and shows the code to scan. The same switch is in
+Settings, the cog: open Settings (the cog), then "Share with another device", and turn on
 "Let other devices on this network connect". Your phone then reaches GameSlate on port 4310.
 
 When you turn it on, Windows may ask whether it may use the network. It names GameSlate
@@ -86,14 +96,21 @@ Playing
    as it starts: GameSlate has no window of its own. Then your browser opens GameSlate. Starting
    GameSlate again while it runs opens it in your browser. If another program holds GameSlate's
    port, a window says so and waits for a key: close that program, then start GameSlate again.
-2. In the browser, open Settings (the cog), then "Share with another device". Turn on "Let other
+2. In the browser, press "Connect a phone or tablet" and scan the code with your phone's camera.
+   (Or open Settings (the cog), then "Share with another device". Turn on "Let other
    devices on this network connect" if it's off (see above), then choose "Show QR code" and scan
-   it with your phone's camera.
+   it.)
 3. Start RetroArch with the PCSX-ReARMed core (or DuckStation) and your Symphony of the Night
    disc, and play. Your phone follows the game.
+   For Ship of Harkinian or 2 Ship 2 Harkinian, start the game as you always do. The first time,
+   GameSlate asks whether it may read it: press Allow. Its maps are drawn from your own files: open
+   Settings (the cog), Games, the game, then "Review files" and "Allow and build". All of them took
+   11 to 18 minutes on a Windows 11 laptop with the game closed, and much longer with it running.
+   Enemies have health bars there too, but one going down hasn't been watched on Windows yet. Mods
+   aren't checked: a modded game may show wrong things.
 4. Click GameSlate's tray icon to open GameSlate in your browser again. Right-click it for its
    menu: what it's watching ("Watching Castlevania: Symphony of the Night", or "Waiting for a
-   game"), Open GameSlate, Restart GameSlate (if your phone stops following the game), Reset
+   game"), Open GameSlate, Connect a phone or tablet (opens GameSlate with a code to scan), Restart GameSlate (if your phone stops following the game), Reset
    pairing (removes every phone and tablet you added, after asking) and Quit GameSlate, which
    stops it.
 

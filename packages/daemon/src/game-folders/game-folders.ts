@@ -54,16 +54,31 @@ export interface RunningFolderSource {
     readonly ownFolder: string;
     /** the real folders agreed for a plugin's game; none while the record can't be read */
     agreed(pluginId: string, gameId: string): string[];
+    /** the files an agreed folder was agreed for, for a plugin's game (GAMEDIR-45): none for one
+     * agreed before they were kept */
+    agreedFiles(pluginId: string, gameId: string, dir: string): string[];
+    /** the real folders the player said no to for a plugin's game; none while the record can't be
+     * read (SETTINGS-712) */
+    declined(pluginId: string, gameId: string): string[];
     /** the real folders agreed for any game of a plugin (the file review names them, GAMEDIR-15) */
     agreedBy(pluginId: string): string[];
     /** the name the page and the blocks know a folder by: it carries no path (GAMEDIR-07) */
     aliasOf(dir: string): string;
     /** the real folder an alias names, from any game's agreements, or null */
     resolve(alias: string): string | null;
+    /** as `resolve`, and the unsalted name an older build saved in a block (GAMEDIR-44) */
+    resolveSaved(name: string): string | null;
+    /** forgets every folder agreed or declined for a game; throws while the record can't be used (SETTINGS-272) */
+    forgetGame(gameId: string): void;
     /** why nothing is offered from the record, or null (GAMEDIR-11) */
     problem(): string | null;
+    /** a text that differs whenever what the record holds, or what the PC found a game running
+     * from, differs: kept folder checks are good for as long as it is the same (SETTINGS-643) */
+    stamp(): string;
     /** a game's process was matched: looks where it runs from (GAMEDIR-01, 02) */
     seen(game: PluginManifest['games'][number], pid: number): void;
+    /** a PC game's run may be read: the folder of the path the daemon checked (GAMEDIR-40) */
+    seenRun(game: PluginManifest['games'][number], exePath: string): void;
     /** forgets what was agreed for a plugin, with its file grants (GAMEDIR-15); throws while the
      * record can't be read or written */
     forgetPlugin(pluginId: string): void;
@@ -253,11 +268,34 @@ export function unreadableText(e: unknown, home: string): string {
         : message(e);
 }
 
+/** Where a folder name came from: a device's request or answer (this start's alias only,
+ * GAMEDIR-30), or `reading-blocks.json` (which may hold an older build's unsalted name, GAMEDIR-44). */
+export type FolderNameSource = 'device' | 'saved';
+
+/** `resolvedFolder` as the one function the blocks take: a name they hold is read as saved. */
+export const folderResolver =
+    (pc: PcGameFolders) =>
+    (folder: string, source?: FolderNameSource): string =>
+        resolvedFolder(folder, pc, source);
+
+/** How a real folder is named to a device: this start's alias when agreed folders are kept, else
+ * its screen form. Never the path (GAMEDIR-07). */
+export const nameOnScreen = (dir: string, pc: PcGameFolders): string =>
+    pc.running ? pc.running.aliasOf(dir) : shown(dir, pc.homePath);
+
 /** A `~/…` folder's real path (links followed); the name as written when it can't be resolved
  * (it doesn't exist, or can't be read): then only the same name is the same folder. */
-export function resolvedFolder(folder: string, pc: PcGameFolders): string {
+export function resolvedFolder(
+    folder: string,
+    pc: PcGameFolders,
+    source: FolderNameSource = 'device',
+): string {
     try {
-        if (folder.startsWith('@')) return pc.running?.resolve(folder) ?? folder;
+        if (folder.startsWith('@')) {
+            const known =
+                source === 'saved' ? pc.running?.resolveSaved(folder) : pc.running?.resolve(folder);
+            return known ?? folder;
+        }
         return pc.host.realFolder(
             folder.startsWith('~') ? expandHome(folder, pc.homePath) : folder,
         );

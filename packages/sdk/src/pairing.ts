@@ -21,7 +21,14 @@ const PairedDeviceSchema = z
     .strict();
 export type PairedDeviceView = z.infer<typeof PairedDeviceSchema>;
 
-const PendingCodeSchema = z.object({ id: z.string(), expiresInS: z.number() }).strict();
+const PendingCodeSchema = z
+    .object({
+        id: z.string(),
+        expiresInS: z.number(),
+        /** the typed half was used up by wrong tries; the link still works (PAIRING-77) */
+        typedUsedUp: z.boolean().optional(),
+    })
+    .strict();
 
 /** Whether GameSlate has a main device, as the PC says it to the one that manages devices:
  * none yet, the PC's own page, or a device (PAIRING-59, 64). */
@@ -53,12 +60,25 @@ export const PairingViewSchema = z.discriminatedUnion('asker', [
 ]);
 export type PairingView = z.infer<typeof PairingViewSchema>;
 
+/** POST /api/pairing/main's answer (PAIRING-79, 111): the PC's view after the move, and who the
+ * main device was at the move as the PC saw it: its id and the name the list shows, or null when
+ * there was none or it was the PC's own browser. Nothing else of the old device goes out. */
+export const MakeMainAnswerSchema = z
+    .object({
+        view: PairingViewSchema,
+        before: z.object({ id: z.string(), name: z.string() }).strict().nullable(),
+    })
+    .strict();
+export type MakeMainAnswer = z.infer<typeof MakeMainAnswerSchema>;
+
 /** POST /api/pairing/add's answer: the https link with the code in its fragment, for the QR
- * code, and the landing link to open first. */
+ * code, the landing link to open first, and the short code of eight digits shown "1234 5678"
+ * to type on a page that has no address bar (PAIRING-75). */
 export const PairingCodeSchema = z
     .object({
         id: z.string(),
         link: z.string(),
+        shortCode: z.string().regex(/^\d{4} \d{4}$/),
         landingLink: z.string(),
         expiresInS: z.number(),
     })
@@ -68,9 +88,15 @@ export type PairingCode = z.infer<typeof PairingCodeSchema>;
 /** POST /api/pairing/cancel and /remove */
 export const PairingIdBodySchema = z.object({ id: z.string().max(64) }).strict();
 /** POST /api/pairing/pair */
-export const PairingSpendBodySchema = z.object({ code: z.string().max(64) }).strict();
+export const PairingSpendBodySchema = z
+    .object({ code: z.string().max(64), touch: z.boolean().optional() })
+    .strict();
+/** POST /api/pairing/claim: the one word the device adds of itself, whether it has a touch screen
+ * (an iPad's Safari reads as a Mac); the PC only picks between its own fixed labels with it
+ * (PAIRING-120, 121). */
+export const PairingClaimBodySchema = z.object({ touch: z.boolean().optional() }).strict();
 
 /** What the connection protects and what it doesn't, said under every link to GameSlate: in
  * Share, under its QR code, and in the PC's start-up lines and `gameslate status` (PAIRING-21). */
 export const SECURITY_NOTICE =
-    "The connection is encrypted. On a device that installed GameSlate's certificate, your browser checks it's really your PC. On one that went past the warning instead, it can't: that keeps out other people on your Wi-Fi who are only looking, not someone set on getting in. Install the certificate only from your own Wi-Fi, and only on your own devices: a device that trusts it would trust any site the PC signs for. Any device on your Wi-Fi can see what GameSlate shows and change pins and notes; only devices you pair can install plugins or build maps. If your browser warns about the certificate again when you didn't change anything, don't continue. Your AI key is never sent to the PC.";
+    "The connection is encrypted. On a device that installed GameSlate's certificate, your browser checks it's really your PC. On one that went past the warning instead, it can't: that keeps out other people on your Wi-Fi who are only looking, not someone set on getting in. Install the certificate only from your own Wi-Fi, and only on your own devices: a device that trusts it would trust any site the PC signs for. A device sees nothing of GameSlate until you pair it on the PC; only a paired device can open it, change pins and notes, or install plugins and build maps. If your browser warns about the certificate again when you didn't change anything, don't continue. Your AI key is never sent to the PC.";

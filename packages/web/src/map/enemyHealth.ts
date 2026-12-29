@@ -24,11 +24,16 @@ export function amountsText(left: number, full: number): string {
 }
 
 /**
- * The order enemies are drawn in, later over earlier: those with no bar, then those with one, then
- * bosses (MAP-302, #491). By position only: a class for a boss would show one under a "?" (MAP-301).
+ * The order enemies are drawn in, later over earlier: those with no bar or a full one, then the
+ * hurt, then bosses (MAP-302, MAP-306, #491). By position only: a class for a boss would show one
+ * under a "?" (MAP-301).
  */
 export function drawOrder<T extends EnemyActor>(enemies: readonly T[]): T[] {
-    const rank = (e: T) => (e.boss === true ? 2 : barFill(e.health) === null ? 0 : 1);
+    const rank = (e: T) => {
+        if (e.boss === true) return 2;
+        const fill = barFill(e.health);
+        return fill !== null && fill < 1 ? 1 : 0;
+    };
     return [...enemies].sort((a, b) => rank(a) - rank(b));
 }
 

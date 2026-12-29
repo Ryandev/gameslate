@@ -125,17 +125,19 @@ async function reelFollowed(page) {
 /* DEMO-30: the engine starts on the title screen and plays its reels; the app follows a reel's
  * marine on the reel's level, still on the title screen's phase; nothing starts a game until Start
  * playing is pressed, then the app reads the first level */
-export async function attractThenStart(page) {
+export async function attractThenStart(page, { reels }) {
     await page.waitForFunction(
         () => document.querySelector('[data-testid=live-status]')?.getAttribute('data-phase'),
         undefined,
         { timeout: MAP_MS },
     );
-    await reelFollowed(page);
-    /* DEMO-42: the reel's pickups and kills are read as they happen */
-    await reelPickupsShown(page, expect, dumpPage);
-    /* DEMO-39: the reels run on to the co-op one before anything is pressed */
-    await coopReelShown(page, expect, dumpPage);
+    if (reels) {
+        await reelFollowed(page);
+        /* DEMO-42: the reel's pickups and kills are read as they happen */
+        await reelPickupsShown(page, expect, dumpPage);
+        /* DEMO-39: the reels run on to the co-op one before anything is pressed */
+        await coopReelShown(page, expect, dumpPage);
+    }
     await page.getByTestId('start-playing').click();
     await page
         .waitForFunction(
@@ -288,7 +290,7 @@ export async function monstersShown(page) {
         return;
     }
     await tab.click();
-    await page.locator('.ref-acc-head', { hasText: 'Monsters' }).click();
+    await page.locator('.ref-bar-entry', { hasText: 'Monsters' }).click();
     const listed = await page
         .locator('.actor-entry .guide-entry-title, .actor-entry .actor-tile-name', {
             hasText: /^Serpentipede$/,

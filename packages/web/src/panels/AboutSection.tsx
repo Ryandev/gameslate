@@ -1,38 +1,33 @@
-/* Settings → About (SETTINGS-20): what GameSlate is, its version, licence, source and credits,
- * each plugin's under its name (SETTINGS-53). */
+/* Settings → About (SETTINGS-20): what GameSlate is, its version, licence, source and its own
+ * credits, and a link to each plugin's page, where that plugin's credits are (SETTINGS-824). */
 import type { PluginView } from '@gameslate/sdk';
-import type { ProblemFocus } from '../problem-focus.js';
+import { PRODUCT_NAME } from '../brand.js';
 import { CORE_VERSION, SOURCE_URL } from '../connection/version.js';
-import { hasCredits, PluginCreditList } from './PluginCredits.js';
-import { ProblemsBlock, useProblems } from './ProblemReport.js';
+import { hashOfPluginPlace } from '../settings/plugin-hash.js';
+import { SettingsIcon } from './SettingsIcons.js';
 
 /* the fonts' licence, shipped with them (packages/web/public/fonts/); below the page's base, which
  * is `/` on the PC and a subfolder on GitHub Pages (the demo) */
 const FONTS_LICENCE_URL = `${import.meta.env.BASE_URL}fonts/OFL.txt`;
 /* the licences of the npm packages bundled into the app, written by the build (vite.config.ts) */
 const APP_LICENCES_URL = `${import.meta.env.BASE_URL}THIRD_PARTY_LICENSES.txt`;
+/* GameSlate's own licence and the plugin exception, copied in by the build (vite.config.ts) */
+const LICENCE_URL = `${import.meta.env.BASE_URL}LICENSE.txt`;
+const PLUGIN_EXCEPTION_URL = `${import.meta.env.BASE_URL}PLUGIN-EXCEPTION.txt`;
 
-export function AboutSection(props: {
-    plugins: readonly PluginView[] | undefined;
-    /** whether this is the PC's own page, which alone sees a plugin's own words (REPORTS-26) */
-    onThePc: boolean;
-    /** the problem a stopped line's Details opened About at (REPORTS-25) */
-    focus?: ProblemFocus | null;
-}) {
-    const credited = (props.plugins ?? []).filter(hasCredits);
-    const problems = useProblems(props.onThePc, props.focus?.seq);
+export function AboutSection(props: { plugins: readonly PluginView[] | undefined }) {
     return (
         <div className="settings-section about-section">
             {/* one block of text, not a card per fact (the maintainer, 2026-12-12) */}
             <div className="settings-plate about-text">
                 <p>
-                    GameSlate is a second screen for PC games: maps, items, missions and help, live
-                    from the game you&apos;re playing.
+                    {PRODUCT_NAME} is a second screen for PC games: maps, items, missions and help,
+                    live from the game you&apos;re playing.
                 </p>
                 <p className="about-version">Version {CORE_VERSION}</p>
                 <p>
-                    Free and open source (MIT licence). If you paid for GameSlate, you were charged
-                    by someone else: ask them for a refund.
+                    Free and open source, with no warranty. If you paid for {PRODUCT_NAME}, you were
+                    charged by someone else: ask them for a refund.
                 </p>
                 <p>
                     <a href={SOURCE_URL} target="_blank" rel="noreferrer">
@@ -47,6 +42,16 @@ export function AboutSection(props: {
                     <span>Credits</span>
                     <ul>
                         <li>
+                            <a href={LICENCE_URL} target="_blank" rel="noreferrer">
+                                {PRODUCT_NAME}: GNU GPL, version 3 or later
+                            </a>
+                        </li>
+                        <li>
+                            <a href={PLUGIN_EXCEPTION_URL} target="_blank" rel="noreferrer">
+                                Plugins may carry any licence
+                            </a>
+                        </li>
+                        <li>
                             <a href={FONTS_LICENCE_URL} target="_blank" rel="noreferrer">
                                 Fonts: SIL Open Font License
                             </a>
@@ -57,16 +62,38 @@ export function AboutSection(props: {
                             </a>
                         </li>
                     </ul>
-                    {/* SETTINGS-53: each plugin's credits under its name */}
-                    {credited.map(p => (
-                        <div key={p.id} className="about-plugin">
-                            <p className="about-plugin-name">{p.name}</p>
-                            <PluginCreditList plugin={p} />
-                        </div>
-                    ))}
                 </div>
-                <ProblemsBlock {...problems} focus={props.focus ?? null} />
+                <AboutPlugins plugins={props.plugins} />
             </div>
+        </div>
+    );
+}
+
+/** SETTINGS-824: each plugin a row that opens its page (its credits are there, SETTINGS-315), or a
+ * line saying none is installed; nothing until the list is known. */
+function AboutPlugins(props: { plugins: readonly PluginView[] | undefined }) {
+    const { plugins } = props;
+    if (plugins === undefined) return null;
+    if (plugins.length === 0)
+        return <div className="about-plugins about-plugins-none">No plugins are installed.</div>;
+    return (
+        <div className="about-plugins">
+            <span>Plugins</span>
+            <ul className="settings-list">
+                {plugins.map(p => (
+                    <li key={p.id}>
+                        <a
+                            className="settings-row"
+                            href={hashOfPluginPlace({ id: p.id, credits: false })}
+                        >
+                            <span className="settings-row-title">{p.name}</span>
+                            <span className="settings-chevron">
+                                <SettingsIcon name="chevron" size={16} />
+                            </span>
+                        </a>
+                    </li>
+                ))}
+            </ul>
         </div>
     );
 }

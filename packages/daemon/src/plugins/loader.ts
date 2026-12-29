@@ -20,7 +20,7 @@ import {
     type InspectOptions,
 } from '@gameslate/sdk/host';
 import { PLATFORMS } from '@gameslate/sources';
-import { assetCodeHash, type AssetCode } from '../assets/build-record.js';
+import { assetCodeHash, type InstalledAssetCode } from '../assets/build-record.js';
 import {
     headerOnlyGames,
     headerOnlyWarning,
@@ -29,6 +29,8 @@ import {
 } from '../config/build-pins.js';
 import { pluginFolderProblem, type PcGameFolders } from '../game-folders/game-folders.js';
 import type { PackProvider } from '../pack/pack-views.js';
+import type { KnownEntry } from '../install/known-plugins.js';
+import { releasePinned } from './release-pin.js';
 
 /*
  * Loads plugins from plugin folders (docs/plugin-architecture.md): each `<dir>/<plugin>/` holds a
@@ -49,7 +51,7 @@ export interface GameAssets {
     pluginId: string;
     code: string;
     /** the code's plugin and pinned hash: what a build records it was built with (SETTINGS-46) */
-    assetCode: AssetCode;
+    assetCode: InstalledAssetCode;
     wasm: WasmFile[];
     /** the pin categories its pack declares, which extracted pins are checked against */
     pinCategories: DeclaredPinCategories;
@@ -89,15 +91,26 @@ export interface LoadOptions {
     /** the game folders on this PC: a plugin asking for a folder that leads somewhere no plugin
      * may read is refused (SETTINGS-41..43), checked on every load since a link may have changed */
     gameFolders: PcGameFolders;
+    /** the release's own index of known plugins (a test gives its own), WINGAME-02 */
+    known?: readonly KnownEntry[];
+    /** only the plugin in this folder is loaded (the developer build's one plugin folder) */
+    only?: string;
 }
 
 type Candidate = { manifest: PluginManifest; dir: string };
+
+/** Whether two folder paths name one folder: Windows' paths differ by letter case alone. */
+export function sameFolder(a: string, b: string, windows = path.sep === '\\'): boolean {
+    const [x, y] = [path.resolve(a), path.resolve(b)];
+    return windows ? x.toLowerCase() === y.toLowerCase() : x === y;
+}
 
 /** Every plugin folder's manifest (for one id, the last folder wins), and the folders whose
  * manifest can't be read. */
 function discover(
     dirs: readonly string[],
     log: LoadOptions['log'],
+    only?: string,
 ): { found: Candidate[]; refused: RefusedPlugin[] } {
     const byId = new Map<string, Candidate>();
     const refused: RefusedPlugin[] = [];
@@ -106,6 +119,7 @@ function discover(
         for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
             if (!entry.isDirectory()) continue;
             const dir = path.join(root, entry.name);
+            if (only !== undefined && !sameFolder(dir, only)) continue;
             const read = readPluginManifest(dir);
             if ('problem' in read) {
                 log(`[plugins] ${dir}: ${read.problem}`);
@@ -135,6 +149,9 @@ export function claimProblem(
     return null;
 }
 
+/* the note `inspectPlugin` makes when `testedWith` doesn't list the core (packages/sdk host/inspect.ts) */
+const NOT_TESTED_WITH = / wasn't tested with core /;
+
 function loadOne(
     quickJs: QuickJSWASMModule,
     candidate: Candidate,
@@ -145,8 +162,11 @@ function loadOne(
     const inspected = inspectPlugin(quickJs, candidate.dir, candidate.manifest, opts);
     if (typeof inspected === 'string') return inspected;
     const headerOnly = headerOnlyWarning(headerOnlyGames(candidate.manifest, PLATFORMS));
+    /* PLUGINS-50: a plugin this release pins was shipped with this core, so "wasn't tested with
+     * core" says nothing the player or the maintainer can act on; any other warning stays */
+    const shipped = releasePinned(candidate.manifest, opts.known);
     for (const w of [
-        ...inspected.warnings,
+        ...inspected.warnings.filter(w => !(shipped && NOT_TESTED_WITH.test(w))),
         ...(headerOnly ? [`${candidate.manifest.id}: ${headerOnly}`] : []),
     ])
         opts.log(`[plugins] ${w}`);
@@ -200,12 +220,38 @@ function addLoaded(out: LoadedPlugins, part: LoadedPlugins): void {
     for (const [id, sandbox] of part.sandboxes) out.sandboxes.set(id, sandbox);
 }
 
+/** One game's asset code as installed: the plugin's hash and version, with the game's own
+ * `mapsSince` (SETTINGS-152), which the manifest leaves out for a game whose maps it never says. */
+export function assetCodeOf(
+    manifest: PluginManifest,
+    gameId: string,
+    assetsSha256: string,
+): InstalledAssetCode {
+    const mapsSince = manifest.games.find(g => g.id === gameId)?.mapsSince;
+    return {
+        pluginId: manifest.id,
+        name: manifest.name,
+        version: manifest.version,
+        sha256: assetCodeHash(assetsSha256, manifest.wasm ?? []),
+        ...(mapsSince === undefined ? {} : { mapsSince }),
+    };
+}
+
 /** The loaded parts of one plugin that passed `loadOne`. */
-function partOf(candidate: Candidate, inspected: InspectedPlugin): LoadedPlugins {
+function partOf(
+    candidate: Candidate,
+    inspected: InspectedPlugin,
+    known?: readonly KnownEntry[],
+): LoadedPlugins {
+    const pinned = releasePinned(candidate.manifest, known);
     const part: LoadedPlugins = {
         plugins: [candidate],
         packs: [...inspected.live.packs],
-        sources: pinnedSources(candidate.manifest, inspected.live.sources),
+        sources: pinnedSources(candidate.manifest, inspected.live.sources).map(source => ({
+            ...source,
+            pluginId: candidate.manifest.id,
+            releasePinned: pinned,
+        })),
         assets: new Map(),
         registry: new Map(),
         registryManifests: new Map(),
@@ -218,12 +264,7 @@ function partOf(candidate: Candidate, inspected: InspectedPlugin): LoadedPlugins
             part.assets.set(game, {
                 pluginId: candidate.manifest.id,
                 code: inspected.assets.code,
-                assetCode: {
-                    pluginId: candidate.manifest.id,
-                    name: candidate.manifest.name,
-                    version: candidate.manifest.version,
-                    sha256: assetCodeHash(inspected.assets.sha256, candidate.manifest.wasm ?? []),
-                },
+                assetCode: assetCodeOf(candidate.manifest, game, inspected.assets.sha256),
                 wasm: inspected.assets.wasm,
                 pinCategories: declaredPinCategories(inspected.live.packs, game),
             });
@@ -260,7 +301,7 @@ export async function loadPlugins(
         refused: [],
         sandboxes: new Map(),
     };
-    const { found, refused } = discover(dirs, opts.log);
+    const { found, refused } = discover(dirs, opts.log, opts.only);
     out.refused = refused;
     out.hidden = found.filter(c => opts.isHidden?.(c) ?? false);
     const candidates = found.filter(c => !out.hidden.includes(c));
@@ -281,7 +322,7 @@ export async function loadPlugins(
             out.refused.push({ name: manifest.id, version: manifest.version, reason: loaded });
             continue;
         }
-        addLoaded(out, partOf(candidate, loaded));
+        addLoaded(out, partOf(candidate, loaded, opts.known));
     }
     return out;
 }

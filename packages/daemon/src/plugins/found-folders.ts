@@ -3,6 +3,7 @@ import type { PluginManifest } from '@gameslate/sdk';
 import { askableFolder } from '../game-folders/agreed-folders.js';
 import type { PluginControl } from './control.js';
 import { FileGrants } from './file-grants.js';
+import { foldersOf } from './permission-host.js';
 
 /*
  * The folder a running game was found in, and the player's answer (docs/specs/game-folder.md,
@@ -45,6 +46,23 @@ export function seenProgram(
     }
 }
 
+/** A PC game's run may be read: the folder of the path the daemon checked is looked at for the
+ * game (GAMEDIR-40). Never throws. */
+export function seenRun(
+    control: PluginControl,
+    program: { gameId: string; exePath: string },
+    log: (line: string) => void,
+): void {
+    const found = gameOf(control, program.gameId);
+    if (!found || !control.loadedPlugins().assets.has(found.game.id)) return;
+    try {
+        control.pcFolders().running?.seenRun(found.game, program.exePath);
+    } catch (e) {
+        /* Recovered: no folder is offered; the game's own reading goes on */
+        log(`[folders] ${found.game.id}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+}
+
 /** The game stopped: the folder its run found is no longer offered (GAMEDIR-02). */
 export function programGone(control: PluginControl, gameId: string): void {
     control.pcFolders().running?.gone(gameId);
@@ -62,7 +80,17 @@ export function foundFolderPosts(
             const pc = control.pcFolders();
             if (!found || !pc.running) return 'nothing offers a folder for that game';
             const { pluginId, game } = found;
-            return pc.running.answer({ pluginId, game }, { id, use }, pc, askableFolder(game, pc));
+            const before = foldersOf(control, gameId);
+            const problem = pc.running.answer(
+                { pluginId, game },
+                { id, use },
+                pc,
+                askableFolder(game, pc),
+            );
+            if (problem !== null || !use) return problem;
+            /* a yes is the choice of a folder: a hold on this game's maps ends for it (SETTINGS-671) */
+            const added = foldersOf(control, gameId).filter(f => !before.includes(f));
+            return control.permissions.folderAgreed(gameId, added);
         },
     };
 }

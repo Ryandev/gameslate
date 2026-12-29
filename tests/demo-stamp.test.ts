@@ -7,6 +7,7 @@ import {
     checkStaged,
     clearInstalled,
     endDemo,
+    notBuiltHere,
     recordInstalled,
     unbuiltPins,
     writeDemoStamp,
@@ -217,6 +218,32 @@ describe('the demo stamp: pins are committed only once yarn ui:demo passed on th
         ).toBe(0);
     });
 
+    it('REMOTE-31: takes an undemoed pin on a pins branch, but not one without its manifest copy', () => {
+        const { git, pin, writeLock, staged } = repo('0.8.6');
+        pin('0.8.7');
+        git('checkout', '-q', '-b', 'lead-pins-b86');
+        expect(staged()).toBeNull();
+        writeLock('0.8.8');
+        git('add', 'plugins.lock.json');
+        expect(staged()).toMatch(/whose manifest copies aren't: soh 0\.8\.8/);
+        pin('0.8.8');
+        git('checkout', '-q', '-b', 'fix-lead-pins-b86');
+        expect(staged()).toMatch(/yarn ui:demo has not passed/);
+    });
+
+    it('REMOTE-31: a changed lock starts the Release rehearsal, and that runs the demo', () => {
+        const root = path.resolve(__dirname, '..');
+        const workflow = fs.readFileSync(path.join(root, '.github/workflows/release.yml'), 'utf8');
+        expect(workflow).toMatch(
+            /paths: &release-tooling\n(?: +(?:-|#) .*\n)* +- plugins\.lock\.json\n/,
+        );
+        expect(workflow).toMatch(
+            /pull_request:\n +branches: \[main\]\n +paths: \*release-tooling\n/,
+        );
+        expect(workflow).toMatch(/run: yarn verify\n/);
+        expect(fs.readFileSync(path.join(root, 'tools/verify.mjs'), 'utf8')).toMatch(/'ui:demo'/);
+    });
+
     it("is the pre-commit hook's and release-plugins': each command exits 1 on an undemoed pin", () => {
         const { dir, pin } = repo('0.8.6');
         pin('0.8.7');
@@ -332,5 +359,50 @@ describe('REMOTE-22: a merge of main brings in pins main already has checked', (
         const m = merging(null);
         m.run('checkout', '-q', 'HEAD', '--', INDEX);
         expect(m.staged()).toMatch(/staged without the index its pins make/);
+    });
+});
+
+describe('a demo on a checkout that is not built (DEMO-73)', () => {
+    const built = () => {
+        const r = repo('1.0.0');
+        const files = [
+            'dist/gameslate-demo.mjs',
+            'packages/web/dist/index.html',
+            'dist/plugins/soh/manifest.json',
+        ].map(file => path.join(r.dir, file));
+        for (const file of files) {
+            fs.mkdirSync(path.dirname(file), { recursive: true });
+            fs.writeFileSync(file, '{}');
+        }
+        r.build('1.0.0');
+        return r;
+    };
+
+    it('DEMO-73: goes on when all is built, over a local build too', () => {
+        const r = built();
+        expect(notBuiltHere(r.dir)).toBeUndefined();
+        r.build('1.0.0', ['soh']);
+        expect(notBuiltHere(r.dir)).toBeUndefined();
+    });
+
+    it.each(['dist/gameslate-demo.mjs', 'packages/web/dist/index.html', 'dist/plugins/soh'])(
+        'DEMO-73: says %s is missing, and to run yarn build',
+        gone => {
+            const r = built();
+            fs.rmSync(path.join(r.dir, gone), { recursive: true });
+            const why = notBuiltHere(r.dir);
+            expect(why).toContain(gone);
+            expect(why).toMatch(/run yarn build$/);
+            /* the one plugin alone, for a demo on the PC */
+            expect(notBuiltHere(r.dir, 'soh') === undefined).toBe(gone !== 'dist/plugins/soh');
+        },
+    );
+
+    it('DEMO-73: says so of a pin taken since the last build', () => {
+        const r = built();
+        r.pin('1.1.0');
+        expect(notBuiltHere(r.dir)).toBe(
+            'not built here: dist/plugins/soh (1.1.0): run yarn build',
+        );
     });
 });

@@ -14,7 +14,8 @@ import {
 } from './app-props.js';
 import { ChatPanel } from './panels/ChatPanel.js';
 import { CollectibleSheetSlot } from './panels/CollectibleSheetSlot.js';
-import { mayChangeOf, usePairing, type PairingApi } from './hooks/usePairing.js';
+import { mayChangeOf, usePairing, type PairingApi, type PairingDoor } from './hooks/usePairing.js';
+import { useReloadOnStrictPage } from './hooks/useReloadOnStrictPage.js';
 import { MayChange } from './panels/PluginFiles.js';
 import { SettingsSlot } from './panels/SettingsSlot.js';
 import { InventoryPanel } from './panels/InventoryPanel.js';
@@ -31,14 +32,21 @@ import { loadedChecklistSets } from './widgets/useCollectibleEntries.js';
 import { vitalsFor } from './vitals.js';
 import { makeActorPictureSrc } from './notes/actorNotes.js';
 import { useApplyTheme, useBarColour } from './theme.js';
-import { HostSwitchToast } from './banners/HostSwitchToast.js';
 import { aiAsk } from './chat/canAsk.js';
+import { BuildAskedProvider } from './panels/BuildQuestionSlot.js';
+import { CardAskProvider } from './panels/ConnectCard.js';
+import { AddDeviceContext, addDeviceIn } from './panels/ConnectThen.js';
+import { NetworkProvider } from './panels/NetworkSwitch.js';
 import { ShellBanners } from './banners/ShellBanners.js';
 import { UnsupportedVersionScreen, versionToSay } from './banners/UnsupportedVersionScreen.js';
+import { consentHoldsGame, consentReadingGame } from './banners/ConsentBanners.js';
+import { NoGameSteps, gameRunsUnread } from './banners/NoGameSteps.js';
 // prettier-ignore
 import { SpoilerQuestionSlot, spoilerQuestionFor } from './spoilers/SpoilerSlots.js';
-import { useHostSwitch } from './hooks/useHostSwitch.js';
+import { usePopUps } from './shellPopUps.js';
+import { useCogNeeds } from './hooks/useCogNeeds.js';
 import { PageContexts } from './PageContexts.js';
+import { PairingGate } from './panels/PairingGate.js';
 
 /** What the map needs to know about the player's extracted assets. */
 function InventorySlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps }) {
@@ -92,7 +100,6 @@ function MissionsSlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps }) 
             gameState={gameState}
             manifest={manifest}
             locationTitle={loc.locationTitle}
-            contextLabel={loc.contextLabel}
             options={prefs.missionsOptions}
             onChangeOptions={prefs.setMissionsOptions}
             subTab={shell.missionsSubTab}
@@ -123,6 +130,8 @@ function ReferenceSlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps })
             onToggleSection={prefs.toggleRefSection}
             guide={guideFor(m)}
             actorNotes={m.actorNotes}
+            enemyFocus={m.enemyFocus}
+            onEnemyApplied={m.enemyApplied}
             actorPictureSrc={makeActorPictureSrc(
                 m.gameId,
                 m.localAssets.actors,
@@ -234,12 +243,27 @@ function PageBody(props: {
                             onOpenSettings={m.openSettings}
                         />
                     ) : (
-                        <main className="fm-main" />
+                        <NoGameSteps
+                            lastPlayed={lastPlayedOf(m, m.live.stream)}
+                            pairing={pairing.view}
+                            away={m.live.screensAway}
+                            recheck={pairing.recheck}
+                            live={m.live.connStatus === 'live'}
+                            asked={consentHoldsGame(m.live.consent)}
+                            reading={consentReadingGame(m.live.consent) !== null}
+                            running={gameRunsUnread(m.live)}
+                        />
                     )
                 ) : page === 'settings' ? (
                     <SettingsSlot m={m} titleStrip={chrome.titleStrip} pairing={pairing} />
                 ) : isGuidePage(page) ? (
                     <GuideInFront guides={guides} />
+                ) : askSpoilersFor && page === 'chat' ? (
+                    /* the spoiler question waits while Chat is in front (FIRSTRUN-20), and Chat is
+                     * drawn as Settings is, never a blank page under the tab bar */
+                    <main className="fm-main">
+                        <ChatSlot m={m} chrome={chrome} />
+                    </main>
                 ) : askSpoilersFor ? (
                     <main className="fm-main" />
                 ) : (
@@ -282,20 +306,43 @@ function TitleStrip({ m, page, live }: { m: AppModel; page: Page | null; live: b
     );
 }
 
-export function App() {
+/** The app for a device the PC let in; the door swaps it for the unpaired page (PAIRING-72). */
+export function PairedApp({ door }: { door?: PairingDoor }) {
     const m = useAppModel();
+    /* one read of the network's switch for the whole page (FIRSTRUN-06) */
+    return (
+        <NetworkProvider told={m.live.networkOn}>
+            <CardAskProvider>
+                <BuildAskedProvider>
+                    <Shell m={m} door={door} />
+                </BuildAskedProvider>
+            </CardAskProvider>
+        </NetworkProvider>
+    );
+}
+
+/** PAIRING-72: only a device the PC lets in (or the first, which claims) gets the app. */
+export const App = () => <PairingGate>{door => <PairedApp door={door} />}</PairingGate>;
+
+function Shell({ m, door }: { m: AppModel; door?: PairingDoor | undefined }) {
     const { toastMsg, nav, setActivePanel, loc, openSettings, shell } = m;
-    const hostSwitch = useHostSwitch();
     /* PAIRING-59: the first load of any page claims, so this is the shell's, not Settings' */
-    const pairing = usePairing(m.live.connStatus, m.pairingLink.paired, shell.showGlobalSettings);
+    const pairing = usePairing(
+        m.live.connStatus,
+        m.pairingLink.paired,
+        shell.showGlobalSettings,
+        door,
+    );
+    useReloadOnStrictPage(pairing.view?.asker);
     const stream = m.live.stream;
     /* SHELL-23: the game's theme and tabs only while a game streams */
     const live = stream === 'streaming';
     useApplyTheme(themeShown(m, live));
     useBarColour(themeShown(m, live));
     const toast = toastMsg && <div className="floating-toast">{toastMsg}</div>;
-
     const guides = useGuideTabs(m.gameId, m.live.guidesTick);
+    const mayChange = mayChangeOf(pairing.view) === true;
+    const cog = useCogNeeds(m.live.connStatus === 'live', mayChange, m.live.consent);
     const { currentPanel, page } = pageShown({
         enabled: nav.enabledPanels,
         active: nav.activePanel,
@@ -303,11 +350,10 @@ export function App() {
         guide: guides.open,
         live,
     });
-    const titleStrip = <TitleStrip m={m} page={page} live={live} />;
     const chrome: PanelChromeProps = {
         openPanelOptions: nav.openPanelOptions,
         setOpenPanelOptions: nav.setOpenPanelOptions,
-        titleStrip,
+        titleStrip: <TitleStrip m={m} page={page} live={live} />,
     };
     const select = (next: Page) => {
         if (next === 'settings') return openSettings();
@@ -315,55 +361,60 @@ export function App() {
         guides.openGuide(isGuidePage(next) ? guideIdOf(next) : null);
         if (!isGuidePage(next)) setActivePanel(next);
     };
+    const known = pairing.view !== undefined;
+    const pops = usePopUps(m, { live, adding: guides.adding, page, mayChange, known });
     const lastPlayed = lastPlayedOf(m, stream);
-    const place: Place = { title: loc.placeTitle };
 
     return (
-        <div className="fm-shell is-tabbed-shell">
-            <TopBar
-                enabledPanels={live ? nav.enabledPanels : PANEL_ORDER}
-                current={page}
-                tabsDisabled={!live}
-                onSelect={select}
-                onOpenSettings={openSettings}
-                logo={logoOf(m, live)}
-                tabIconSrc={tabIconOf(m, live)}
-                titles={tabTitlesOf(m, live)}
-                guides={guides.guides}
-                onAddGuide={() => guides.setAdding(true)}
-            />
-
-            <HostSwitchToast
-                state={hostSwitch.state}
-                popUpOpen={(live && spoilerQuestionFor(m) !== null) || (live && guides.adding)}
-                onCheck={() => void hostSwitch.check()}
-                onDismiss={hostSwitch.dismiss}
-            />
-            <ShellBanners
-                m={m}
-                stream={stream}
-                lastPlayed={lastPlayed}
-                mayChange={mayChangeOf(pairing.view) === true}
-            />
-
-            <PageBody
-                m={m}
-                pairing={pairing}
-                page={page}
-                currentPanel={currentPanel}
-                chrome={chrome}
-                place={place}
-                guides={guides}
-                live={live}
-            />
-            {live && (
-                <GuideAddSlot
-                    guides={guides}
-                    gameTitle={m.manifest?.title ?? m.pack?.title ?? 'this game'}
+        <AddDeviceContext.Provider value={addDeviceIn(openSettings, pairing.add)}>
+            <div className="fm-shell is-tabbed-shell">
+                <TopBar
+                    enabledPanels={live ? nav.enabledPanels : PANEL_ORDER}
+                    current={page}
+                    tabsDisabled={!live}
+                    onSelect={select}
+                    onOpenSettings={openSettings}
+                    needsCount={cog.count}
+                    busy={cog.busy}
+                    said={cog.said}
+                    logo={logoOf(m, live)}
+                    tabIconSrc={tabIconOf(m, live)}
+                    titles={tabTitlesOf(m, live)}
+                    guides={guides.guides}
+                    onAddGuide={() => guides.setAdding(true)}
                 />
-            )}
-            {toast}
-            {live && <SpoilerQuestionSlot m={m} />}
-        </div>
+
+                <ShellBanners
+                    m={m}
+                    stream={stream}
+                    lastPlayed={lastPlayed}
+                    mayChange={mayChange}
+                    pairing={pairing.view}
+                    recheck={pairing.recheck}
+                    hold={pops.hold}
+                    readAway={pops.readAway}
+                    onReadAway={pops.onReadAway}
+                />
+
+                <PageBody
+                    m={m}
+                    pairing={pairing}
+                    page={page}
+                    currentPanel={currentPanel}
+                    chrome={chrome}
+                    place={{ title: loc.placeTitle }}
+                    guides={guides}
+                    live={live}
+                />
+                {live && (
+                    <GuideAddSlot
+                        guides={guides}
+                        gameTitle={m.manifest?.title ?? m.pack?.title ?? 'this game'}
+                    />
+                )}
+                {toast}
+                {live && pops.spoilerAsked && <SpoilerQuestionSlot m={m} />}
+            </div>
+        </AddDeviceContext.Provider>
     );
 }

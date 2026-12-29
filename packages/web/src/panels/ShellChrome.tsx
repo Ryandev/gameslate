@@ -9,6 +9,7 @@ import {
     type GuidePage,
 } from '../guides/guides.js';
 import type { GamePhase, JobStatus, ServedPackData } from '@gameslate/sdk';
+import { PRODUCT_NAME } from '../brand.js';
 import type { PanelId } from '../settings/appConfig.js';
 import {
     IconBook,
@@ -22,6 +23,9 @@ import {
 import type { NudgeCardState } from '../map/map-types.js';
 import type { RegistryStatus } from '../hooks/useRegistryData.js';
 import type { Extraction } from '../session/registryData.js';
+import type { Busy } from '../settings/busy.js';
+import { cogName } from '../settings/busy.js';
+import type { BusySaid } from '../hooks/useBusy.js';
 
 /* The shell around the panels: tab bar, the all-hidden screen and the map's no-floorplan card. */
 
@@ -42,7 +46,7 @@ export const TAB_LABEL: Record<PanelId, string> = {
 
 /** A page's name in its title strip: the theme's words for it, else the app's. */
 export function pageTitle(page: Page, titles: Partial<Record<PanelId, string>>): string {
-    if (page === 'settings') return 'Settings';
+    if (page === 'settings') return `${PRODUCT_NAME} settings`;
     return isGuidePage(page) ? 'Guide' : (titles[page] ?? TAB_LABEL[page]);
 }
 
@@ -57,6 +61,12 @@ interface TopBarProps {
     tabsDisabled: boolean;
     onSelect: (page: Page) => void;
     onOpenSettings: () => void;
+    /** how many items Settings' "Needs you" lists now: the number on the cog, none when 0 (SETTINGS-200) */
+    needsCount: number;
+    /** what GameSlate is busy with: a bar inside the cog's button (NOTICE-01) */
+    busy?: Busy | null;
+    /** what a screen reader is told of the start and the end of a job (NOTICE-10) */
+    said?: BusySaid;
     /** the game's logo (its pack's theme, extracted from the player's files) */
     logo: { src: string; alt: string } | null;
     /** the game's own icon for a tab, where its theme names one the player's assets have */
@@ -110,6 +120,36 @@ function TabIcon(props: { panel: PanelId; gameIconSrc: string | null }) {
     if (props.gameIconSrc) return <img className="fm-tab-icon" src={props.gameIconSrc} alt="" />;
     const Icon = TAB_ICON[props.panel];
     return <Icon />;
+}
+
+/** The job's bar, along the bottom of the cog's button: as full as the job is done, or a short piece
+ * sliding while the parts are not counted yet (NOTICE-01, 04). It says nothing itself: the row at
+ * the top of Settings is the progress bar a screen reader meets (NOTICE-10). */
+function CogBar({ busy }: { busy: Busy | null }) {
+    if (!busy) return null;
+    const unknown = busy.fraction === null;
+    /* no count until the parts are listed: the demo's check reads any count as the map built
+     * (DEMO-37), and the old toast showed none at 0 parts either (MAP-53) */
+    const counted = unknown
+        ? {}
+        : {
+              'data-testid': 'map-build-progress',
+              'data-done': busy.job.done,
+              'data-total': busy.job.total,
+          };
+    return (
+        <span
+            className={`fm-cog-bar${unknown ? ' is-unknown' : ''}`}
+            aria-hidden="true"
+            {...counted}
+        >
+            <span
+                style={
+                    unknown ? undefined : { width: `${Math.round((busy.fraction ?? 0) * 100)}%` }
+                }
+            />
+        </span>
+    );
 }
 
 /**
@@ -172,14 +212,23 @@ export function TopBar(props: TopBarProps) {
                 </button>
                 <button
                     type="button"
-                    className={`tool-btn icon-only fm-topbar-cog ${current === 'settings' ? 'active' : ''}`}
+                    className={`tool-btn icon-only fm-topbar-cog ${current === 'settings' ? 'active' : ''}${props.busy ? ' is-busy' : ''}`}
                     data-panel-tab="settings"
-                    aria-label="Settings"
+                    aria-label={cogName(Boolean(props.busy), props.needsCount)}
                     aria-current={current === 'settings' ? 'page' : undefined}
-                    onClick={props.onOpenSettings}
+                    onClick={() => props.onOpenSettings()}
                 >
                     <IconCog />
+                    <CogBar busy={props.busy ?? null} />
+                    {props.needsCount > 0 && (
+                        <span className="fm-cog-badge" aria-hidden="true">
+                            {props.needsCount > 9 ? '9+' : props.needsCount}
+                        </span>
+                    )}
                 </button>
+                <span className="visually-hidden" role="status">
+                    {props.said ?? ''}
+                </span>
             </div>
         </header>
     );
@@ -190,8 +239,8 @@ interface MapPlaceholderProps {
     /** the location's display name or id, when a game is running */
     locationLabel: string | undefined;
     hasGame: boolean;
-    /** the game's phase, when a game is running: on its title screen or in its menus there is no
-     * place to map yet (MAP-35) */
+    /** the game's phase, when a game is running: on its title screen, in its menus, in a scene or loading
+     * there is no place to map yet (MAP-35, MAP-576) */
     phase: GamePhase | undefined;
     /** whether this game's map data has loaded yet */
     mapStatus: RegistryStatus;
@@ -202,6 +251,9 @@ interface MapPlaceholderProps {
     mapsJob: JobStatus | null;
     nudgeCard: NudgeCardState | null;
     onNudge: (tier: 1 | 2) => void;
+    /** where the player builds the maps from this page (FIRSTRUN-25): the Map's own button just
+     * below, nothing on a screen that may not change plugins, or nothing yet */
+    buildButton?: 'below' | 'elsewhere' | 'none';
 }
 
 export type MapBuild = 'not-offered' | 'not-built' | 'built' | 'unknown';
@@ -217,22 +269,37 @@ export function mapBuildFor(
     return extraction;
 }
 
+/* FIRSTRUN-25: points only at a button that is on this page; a screen that can't build says where */
+function notBuiltText(button: 'below' | 'elsewhere' | 'none'): string {
+    if (button === 'elsewhere') return 'Answer on the PC or a paired device.';
+    const none =
+        "This game's maps are built on your PC from your own game files, and none are built yet";
+    return button === 'below' ? `${none}: press "Build maps" below.` : `${none}.`;
+}
+
 function noMapText(p: MapPlaceholderProps): string {
     const place = `"${p.locationLabel ?? ''}"`;
     switch (p.mapBuild) {
         case 'not-offered':
             return `No floorplan is registered for ${place}.`;
         case 'not-built':
-            return (
-                "This game's maps are built on your PC from your own game files, and none are " +
-                'built yet: open the cog (⚙) and press "Build maps".'
-            );
+            return notBuiltText(p.buildButton ?? 'none');
         case 'built':
             return `No map of ${place} was built from your game files.`;
         case 'unknown':
             return `No map of ${place} is loaded.`;
     }
 }
+
+const SCENE_OR_LOADING =
+    "The game is loading or playing a scene: the map shows once you're playing.";
+/* the phases with no place to map yet: a scene may play in one of its own, a load on either side (MAP-576) */
+const NOT_PLAYING_TEXT: Partial<Record<GamePhase, string>> = {
+    title: "On the game's title screen: the map shows once you're playing.",
+    menu: "In the game's menus: the map shows once you're playing.",
+    cutscene: SCENE_OR_LOADING,
+    loading: SCENE_OR_LOADING,
+};
 
 function placeholderText(p: MapPlaceholderProps): string {
     if (!p.hasGame) return 'Waiting for an active game session on your PC…';
@@ -252,10 +319,7 @@ function placeholderText(p: MapPlaceholderProps): string {
         return `The map could not be built: ${why}`;
     }
     if (p.nudgeCard) return p.nudgeCard.text;
-    if (p.phase === 'title')
-        return "On the game's title screen: the map shows once you're playing.";
-    if (p.phase === 'menu') return "In the game's menus: the map shows once you're playing.";
-    return noMapText(p);
+    return (p.phase && NOT_PLAYING_TEXT[p.phase]) ?? noMapText(p);
 }
 
 /* the building sentence goes only with the game's own state: the registry's loading or failure,

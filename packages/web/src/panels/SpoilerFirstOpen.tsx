@@ -1,13 +1,14 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { SPOILER_LEVEL_LABELS, SPOILER_LEVELS, type SpoilerLevel } from '@gameslate/sdk';
+import type { SpoilerLevel } from '@gameslate/sdk';
 import {
     gameToAskAbout,
     levelFor,
     withLevel,
     type SpoilerPrefs,
 } from '../spoilers/spoiler-prefs.js';
-import { SPOILER_LEVEL_HELP } from './SpoilerSection.js';
+import { ChoiceRows } from './ChoiceRows.js';
+import { SPOILER_LEVEL_OPTIONS } from './SpoilerSection.js';
 
 /*
  * The first time a game is opened here, a pop-up over the whole app asks how much to show
@@ -15,14 +16,28 @@ import { SPOILER_LEVEL_HELP } from './SpoilerSection.js';
  * outside it and Escape do nothing, and everything behind it is inert while it's up.
  */
 
-/** Everything in `<body>` but `keep` is inert until the returned undo runs. */
-function inertAllBut(keep: HTMLElement): () => void {
+/* how many pop-ups hold each element inert: it is freed when the last lets go, not the first */
+const holders = new Map<Element, number>();
+
+/** Everything in `<body>` but `keep` is inert until the returned undo runs. Two pop-ups at once
+ * (a late one over an earlier) each hold it, and it stays inert until both are gone. */
+export function inertAllBut(keep: HTMLElement): () => void {
     const others = [...document.body.children].filter(
-        el => el !== keep && !el.hasAttribute('inert'),
+        el => el !== keep && (holders.has(el) || !el.hasAttribute('inert')),
     );
-    for (const el of others) el.setAttribute('inert', '');
+    for (const el of others) {
+        holders.set(el, (holders.get(el) ?? 0) + 1);
+        el.setAttribute('inert', '');
+    }
     return () => {
-        for (const el of others) el.removeAttribute('inert');
+        for (const el of others) {
+            const left = (holders.get(el) ?? 1) - 1;
+            if (left > 0) holders.set(el, left);
+            else {
+                holders.delete(el);
+                el.removeAttribute('inert');
+            }
+        }
     };
 }
 
@@ -36,7 +51,7 @@ function swallowEscape(e: globalThis.KeyboardEvent) {
 
 /* Tab and Shift+Tab go round the pop-up's own stops (from the pop-up itself, as it opens, Tab
  * goes on to the level chosen) */
-function holdTab(e: KeyboardEvent<HTMLElement>) {
+export function holdTab(e: KeyboardEvent<HTMLElement>) {
     if (e.key !== 'Tab') return;
     const stops = [...e.currentTarget.querySelectorAll<HTMLElement>('input:checked, button')];
     const first = stops[0];
@@ -101,30 +116,13 @@ export function SpoilerFirstOpen(props: {
                     How much should GameSlate show of what you haven’t seen yet? You can change it
                     later in Settings.
                 </p>
-                <fieldset className="spoiler-levels" aria-labelledby={`${id}-question`}>
-                    {SPOILER_LEVELS.map(l => (
-                        <label
-                            key={l}
-                            className={
-                                l === level ? 'spoiler-level-row is-chosen' : 'spoiler-level-row'
-                            }
-                        >
-                            <input
-                                type="radio"
-                                name={`${id}-level`}
-                                value={l}
-                                checked={l === level}
-                                onChange={() => setLevel(l)}
-                            />
-                            <span className="spoiler-level-text">
-                                <span className="spoiler-level-name">
-                                    {SPOILER_LEVEL_LABELS[l]}
-                                </span>
-                                <span className="spoiler-level-desc">{SPOILER_LEVEL_HELP[l]}</span>
-                            </span>
-                        </label>
-                    ))}
-                </fieldset>
+                <ChoiceRows
+                    labelledBy={`${id}-question`}
+                    look="ask"
+                    options={SPOILER_LEVEL_OPTIONS}
+                    value={level}
+                    onChange={setLevel}
+                />
                 <button
                     type="button"
                     className="tool-btn active spoiler-continue"

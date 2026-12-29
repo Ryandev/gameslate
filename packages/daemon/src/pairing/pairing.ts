@@ -1,6 +1,7 @@
 import type http from 'node:http';
 import type { Duplex } from 'node:stream';
 import {
+    PairingClaimBodySchema,
     PairingIdBodySchema,
     PairingSpendBodySchema,
     type PairingCode,
@@ -12,6 +13,7 @@ import { abortedBody, readRequestBody } from '../config/boundaries.js';
 import { monotonicMs, wallClockMs } from '@gameslate/sources';
 import { landingLink, secureLink, type NetworkAccess } from '../network/network-access.js';
 import { DEVICE_COOKIE, DEVICE_LIFETIME_MS, PairingStore, type PairedDevice } from './store.js';
+import { makeMainRoute } from './make-main-route.js';
 import type { Route, Who } from '../http/routes.js';
 import { wayOf } from '../tls/landing-routes.js';
 import { RESET_PAGE_PATH, serveResetPage } from './reset-page.js';
@@ -28,6 +30,7 @@ export const FIRST_BOOT_PATH = '/api/first-boot';
  *   POST /api/pairing/add      {}       Add a device: a one-time code         primary, the PC
  *   POST /api/pairing/cancel   { id }   cancel a pending code                 primary, the PC
  *   POST /api/pairing/remove   { id }   remove a device, closing its sockets  primary, the PC
+ *   POST /api/pairing/main     { id }   make a paired device the main device (PAIRING-79)  the PC only
  *   POST /api/pairing/reset    {}       Factory reset: every device, the main one too, and every code goes   primary, the PC
  *   POST /api/pairing/pair     { code } spend a code: sets the device cookie  over TLS only
  *   POST /api/pairing/claim    {}       the first load makes the primary      once (PAIRING-59)
@@ -60,9 +63,10 @@ export const MIGRATED_NOTICE =
 export const ALREADY_CLAIMED = 'GameSlate already has a main device.';
 /** The refusal for what only the PC may do: uninstalling, the certificate, the PC's page. */
 export const ONLY_PC = 'Only GameSlate on the PC itself can do this: open it in the PC’s browser.';
-/** A spent, cancelled, expired or wrong code (PAIRING-11). */
+/** A spent, cancelled, expired or wrong code (PAIRING-11): one line for all of them, so a guesser
+ * learns nothing (PAIRING-132). */
 export const CODE_REFUSED =
-    'This pairing code has expired or was used. Ask for a new one on the PC.';
+    "That code didn't work. Check the eight digits, or get a new code on the PC.";
 
 /* the cookie lasts as long as the PC keeps the device, the browsers' 400-day cap (PAIRING-15) */
 const COOKIE_MAX_AGE_S = DEVICE_LIFETIME_MS / 1000;
@@ -195,8 +199,7 @@ export class Pairing {
         > = {
             '/api/pairing/add': (_body, res) => this.add(res),
             '/api/pairing/cancel': (body, res, asker) => {
-                const { id } = PairingIdBodySchema.parse(body);
-                this.opts.store.cancelCode(id);
+                this.opts.store.cancelCode(PairingIdBodySchema.parse(body).id);
                 reply(res, 200, this.viewFor(asker));
             },
             '/api/pairing/remove': (body, res, asker) => {
@@ -244,6 +247,7 @@ export class Pairing {
                 },
             })),
             this.firstBootRoute(),
+            makeMainRoute(this, this.opts.store, ONLY_PC),
             {
                 method: 'GET',
                 path: RESET_PAGE_PATH,
@@ -311,7 +315,7 @@ export class Pairing {
             who: 'anyone',
             handle: (req, res) => {
                 if (!fromOwnPage(req)) return reply(res, 403, { error: CROSS_ORIGIN });
-                void this.withBody(req, res, () => this.claim(req, res));
+                void this.withBody(req, res, body => this.claim(req, res, body));
             },
         };
     }
@@ -359,6 +363,7 @@ export class Pairing {
             pending: this.opts.store.pendingCodes().map(p => ({
                 id: p.id,
                 expiresInS: Math.ceil(p.expiresInMs / 1000),
+                typedUsedUp: p.typedUsedUp,
             })),
         };
     }
@@ -366,8 +371,10 @@ export class Pairing {
     /* The first load makes the primary (PAIRING-59). The PC's own page claims with no key; a
      * device claims over TLS only, where its cookie can be set, with a key as a pairing's. The
      * claim is in pairing.json before the answer; a failed write claims nothing. */
-    private claim(req: http.IncomingMessage, res: http.ServerResponse): void {
+    private claim(req: http.IncomingMessage, res: http.ServerResponse, body: unknown): void {
+        const { touch } = PairingClaimBodySchema.parse(body);
         const asker = this.askerOf(req);
+        const device = asker.kind === 'paired' ? asker.device : null;
         if (asker.kind !== 'pc' && wayOf(req) !== 'tls')
             return reply(res, 403, {
                 error: 'GameSlate is claimed only over the secure address.',
@@ -375,10 +382,7 @@ export class Pairing {
         const outcome =
             asker.kind === 'pc'
                 ? this.opts.store.claimForPc()
-                : this.opts.store.claimForDevice(
-                      req.headers['user-agent'],
-                      asker.kind === 'paired' ? asker.device : null,
-                  );
+                : this.opts.store.claimForDevice(req.headers['user-agent'], device, touch);
         if (outcome.kind === 'taken') return reply(res, 409, { error: ALREADY_CLAIMED });
         if (outcome.device === null) return reply(res, 200, this.viewFor(asker));
         this.reconnect(req, outcome.device.id);
@@ -401,6 +405,9 @@ export class Pairing {
             id: made.id,
             /* in the fragment: a browser never sends it in a request (PAIRING-12) */
             link: `${links.secure}#pair=${made.code}`,
+            /* shown only to the page that pressed Add a device, and to `gameslate pairing`
+             * (PAIRING-76) */
+            shortCode: made.shortCode,
             landingLink: links.landing,
             expiresInS: Math.ceil(made.expiresInMs / 1000),
         };
@@ -408,11 +415,11 @@ export class Pairing {
     }
 
     private spend(req: http.IncomingMessage, res: http.ServerResponse, body: unknown): void {
-        const { code } = PairingSpendBodySchema.parse(body);
+        const { code, touch } = PairingSpendBodySchema.parse(body);
         /* the throttle counts by address: a socket with none (already closed) spends nothing */
         const address = req.socket.remoteAddress;
         if (address === undefined) return reply(res, 400, { error: 'the connection closed' });
-        const outcome = this.opts.store.spendCode(code, address, req.headers['user-agent']);
+        const outcome = this.opts.store.spendCode(code, address, req.headers['user-agent'], touch);
         if (outcome.kind === 'slowed')
             return reply(res, 429, {
                 error: `Too many wrong pairing codes from this device: try again in ${Math.ceil(outcome.retryInMs / 60_000)} minutes.`,
@@ -425,7 +432,7 @@ export class Pairing {
     }
 
     /* a body that isn't JSON, or isn't the route's shape, is the client's: 400, never a throw */
-    private async withBody(
+    async withBody(
         req: http.IncomingMessage,
         res: http.ServerResponse,
         run: (body: unknown) => void,
@@ -502,7 +509,7 @@ export class Pairing {
 
     /* `answering` is the response being sent: its connection closes once the answer is out, not
      * before, so the page that asked is told (a device's own reset is its last request) */
-    private closeSockets(deviceId: string, answering?: http.ServerResponse): void {
+    closeSockets(deviceId: string, answering?: http.ServerResponse): void {
         const open = this.sockets.get(deviceId);
         this.sockets.delete(deviceId);
         for (const socket of open ?? []) {

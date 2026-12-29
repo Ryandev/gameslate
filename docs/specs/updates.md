@@ -68,8 +68,9 @@ The tester's folder, unpacked from the zip by hand:
 
 ```
 GameSlate-<first version>\
-  GameSlate.cmd  Setup-GameSlate.ps1  README-tester.txt  LICENSE  THIRD_PARTY_NOTICES.md
-  app\       GameSlate.exe, gameslate.mjs, web\, plugins\, …   the running build
+  GameSlate.cmd  Setup-GameSlate.ps1  README-tester.txt  LICENSE  PLUGIN-EXCEPTION.md
+  THIRD_PARTY_NOTICES.md
+  app\       GameSlate.exe, LICENSE, PLUGIN-EXCEPTION.md, gameslate.mjs, web\, plugins\, …   the running build
   update\    state.json, next\ (a verified build waiting), previous\ (the build before),
              trial (a new build's first start), put-back and failed\ (a build that didn't start)
 ```
@@ -88,6 +89,7 @@ until 2026-12-18) names a path that stays the same across updates.
 | Redirect targets | GitHub (a `Location` header) | followed only to `github.com/Ryandev/gameslate/releases/…`, `objects.githubusercontent.com` or `release-assets.githubusercontent.com`, over https, at most 5 hops |
 | `release-key.json` and its signature | the maintainer (signed with the root key on their machine) | the updater, which checks it against the built-in root key |
 | `update-manifest.json` and its signature | the release job (signed with the release key) | the updater, which checks it against the statement's release key |
+| `linux-manifest.json` and its signature (the Linux install's own entry, LINUXINSTALL-20) | the release job (signed with the release key, under its own kind) | the Linux install's check (`verify-release.mjs`), never the updater |
 | The release notes | whoever wrote the tag's message (the maintainer), carried in the signed manifest | Settings, as plain text: never Markdown, never a link |
 | The release's own body, title and tag on GitHub | anyone with write access to the repo (not signed) | never read |
 | The zip and every file in it | the release job's build, which the manifest pins by sha256 | `update\next`, after every check |
@@ -166,7 +168,8 @@ From then on, only builds that the root key's chain signs are installed.
   statement. It never prints a private key, only public keys. `root-key` refuses when
   `deploy/update-keys/root.json` already names a key. _(spec review 2026-12-17, security 2)_
 - **UPDATES-02** Every signature covers a label for its kind with the file's exact bytes:
-  `gameslate-release-key-v1` for a statement and `gameslate-update-manifest-v1` for a manifest.
+  `gameslate-release-key-v1` for a statement, `gameslate-update-manifest-v1` for a manifest and
+  `gameslate-linux-manifest-v1` for the Linux install's own entry (LINUXINSTALL-20).
   So a manifest's signature never verifies as a statement's, nor the other way round. A
   signature file names its key by id (the first 16 hex digits of the sha256 of the raw public
   key). A signature by any other key is refused. The formatter never touches
@@ -224,6 +227,7 @@ From then on, only builds that the root key's chain signs are installed.
 - **UPDATES-06** The release carries these, and the publish job fails when one is missing:
   - the zip and its `.sha256`;
   - `update-manifest.json` and `update-manifest.json.sig`;
+  - `linux-manifest.json` and `linux-manifest.json.sig` (LINUXINSTALL-20);
   - `release-key.json` and `release-key.json.sig`, the committed root-signed statement;
   - the Linux tarball, as before.
 - **UPDATES-28** The release workflow rehearses itself: a pull request to `main`, or a push to
@@ -299,8 +303,9 @@ From then on, only builds that the root key's chain signs are installed.
   - `https://github.com/Ryandev/gameslate/releases/download/v<version>/GameSlate-<version>-windows.zip`
     for the manifest's version.
 
-  It follows at most 5 redirects, each over https, and each only to `github.com` under
-  `/Ryandev/gameslate/releases/`, to `objects.githubusercontent.com` or to
+  The first request is always to one of those two addresses. It follows at most 5 redirects,
+  each over https, and each only to `github.com` under `/Ryandev/gameslate/releases/` or under
+  another owner's releases (UPDATES-29), to `objects.githubusercontent.com` or to
   `release-assets.githubusercontent.com`. Any other target is refused. It refuses:
   - a statement or signature over 4 KiB;
   - a manifest over 4 MiB;
@@ -537,6 +542,32 @@ its absence is a failure: a build too broken to clear the mark is put back.
   and checks the real launcher puts it back and the real daemon records it, then that the next
   start runs the version installed; then it stages a copy of the installed build, and checks
   the real daemon ends its trial and the copy stays.
+
+### A moved repository
+
+When the repositories move to a GitHub organisation, GitHub redirects the old release address to
+the new one. An installed copy keeps updating without knowing the new owner's name, because what
+makes an update ours is the signature (UPDATES-11, UPDATES-13), never the address. _(#897)_
+
+- **UPDATES-29** A redirect from the core's own release address (UPDATES-10) may lead to
+  `https://github.com/<owner>/<repo>/releases/...`, where `<owner>` and `<repo>` are plain GitHub
+  names (UPDATES-34). The first request is still to the core's own address only, and the asset
+  hosts stay the two UPDATES-10 names.
+- **UPDATES-30** A redirect to anything else is refused, and not requested: another page on
+  `github.com` (`/<owner>/<repo>/issues`, `/login`, a `releases` that is not a whole path
+  segment), another host (including `github.com.evil.test`), `http`, a port, a user name or
+  password in the address.
+- **UPDATES-31** Files fetched from the new address are used only when the signatures hold
+  (UPDATES-11): files signed by any key but the root key's and the release key it names are
+  refused, and the installed version stays.
+- **UPDATES-32** An older version, or one with an older statement, offered at the new address is
+  refused, as at the old one (UPDATES-12).
+- **UPDATES-33** Every hop of a redirect chain is checked on its own: a second hop from the new
+  owner's address to another owner's releases is followed only if it fits UPDATES-29 and
+  UPDATES-30. A chain over 5 redirects, or a loop, is refused as before.
+- **UPDATES-34** A plain owner name is 1 to 39 letters, digits or `-`; a plain repository name
+  is 1 to 100 letters, digits, `-`, `_` or `.`, and not `.` or `..`. A path holding `..`, an encoded slash or dot (`%2f`, `%5c`, `%2e`) or a backslash
+  is refused.
 
 ### Not built yet
 

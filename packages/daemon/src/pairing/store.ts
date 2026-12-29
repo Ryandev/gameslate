@@ -4,6 +4,8 @@ import path from 'node:path';
 import { z } from 'zod';
 import { deviceName } from './names.js';
 import { guard } from '@gameslate/sdk';
+import { codeMsLeft, type Pending } from './pending-code.js';
+import { makeShortDigits, showShortCode, typedDigits } from './short-code.js';
 
 /*
  * The devices the PC has paired (docs/specs/pairing.md, PAIRING-11..15, 18, 26). The PC's own
@@ -16,13 +18,16 @@ import { guard } from '@gameslate/sdk';
 /** The device cookie's name: browsers take a `__Host-` cookie only over https, with `Secure`,
  * `Path=/` and no `Domain`. */
 export const DEVICE_COOKIE = '__Host-gameslate-device';
-/** How long an Add a device code works (PAIRING-11). */
-export const CODE_LIFETIME_MS = 5 * 60_000;
+/** How long an Add a device code works, both halves (PAIRING-11, 75). */
+export const CODE_LIFETIME_MS = 15 * 60_000;
 /** Browsers keep a cookie at most 400 days; a device unseen that long is dropped (PAIRING-15). */
 export const DEVICE_LIFETIME_MS = 400 * 24 * 60 * 60_000;
 /** Wrong codes one address may spend in a window before it's slowed (PAIRING-26). */
 export const WRONG_CODES_ALLOWED = 5;
 export const WRONG_CODE_WINDOW_MS = 10 * 60_000;
+/** Wrong typed codes, from any addresses together, that end a pending code's typed half; its
+ * link keeps working (PAIRING-77). Apart from the per-address limit above. */
+export const TYPED_WRONG_CAP = 5;
 
 /* 128-bit codes, 256-bit device secrets, both from crypto.randomBytes (PAIRING-26) */
 const CODE_BYTES = 16;
@@ -76,6 +81,10 @@ const PairingFileSchema = z
 /** Who the main device is (PAIRING-59, 64): none yet, the PC's own page, or a paired device. */
 export type Main = { kind: 'none' } | { kind: 'pc' } | { kind: 'device'; id: string };
 
+/** What moving the main device came to (PAIRING-79): `before` is who it was. */
+export type MakeMainOutcome =
+    { kind: 'made'; before: Main } | { kind: 'not-paired' } | { kind: 'already' };
+
 /** What a claim came to: the first one wins, the rest are told it's taken (PAIRING-59). */
 export type ClaimOutcome =
     { kind: 'claimed'; device: PairedDevice | null; secret: string | null } | { kind: 'taken' };
@@ -94,6 +103,8 @@ export interface PairedDevice {
 export interface PendingCode {
     id: string;
     expiresInMs: number;
+    /** whether the typed half is used up by wrong tries; the link still works (PAIRING-77) */
+    typedUsedUp: boolean;
 }
 
 export type SpendOutcome =
@@ -111,11 +122,8 @@ export interface PairingStoreOptions {
     random?: (size: number) => Buffer;
 }
 
-interface Pending {
-    id: string;
-    hash: Buffer;
-    expiresAt: number;
-}
+/** a device's `User-Agent`, as it sent it (or none) */
+type Agent = string | undefined;
 
 interface Throttle {
     wrong: number;
@@ -126,6 +134,10 @@ export class PairingStore {
     private devicesById = new Map<string, DeviceRecord & { hash: Buffer; written: number }>();
     private pending: Pending[] = [];
     private primary: PrimaryRecord | null = null;
+    /* the main device a move just demoted: the 400-day clean-up spares it, so the answer that says
+     * it stays paired is true and holds no second write (PAIRING-110); the next start drops it
+     * if it was never seen again */
+    private demoted: string | null = null;
     /* a fresh folder, or one that has had a main device or a reset, needs no migration */
     private migrated = true;
     private throttles = new Map<string, Throttle>();
@@ -161,7 +173,7 @@ export class PairingStore {
 
     /** A device on the network claims GameSlate (PAIRING-59): it gets a key as a pairing's, and
      * its record is the primary. A device already paired keeps its own key. */
-    claimForDevice(userAgent: string | undefined, already: PairedDevice | null): ClaimOutcome {
+    claimForDevice(agent: Agent, already: PairedDevice | null, touch?: boolean): ClaimOutcome {
         if (this.primary !== null) return { kind: 'taken' };
         const at = this.opts.now();
         if (already !== null) {
@@ -172,7 +184,7 @@ export class PairingStore {
         const record: DeviceRecord = {
             id: this.random(8).toString('hex'),
             secretHash: hashOf(secret).toString('hex'),
-            name: deviceName(userAgent),
+            name: deviceName(agent, touch),
             pairedAt: at,
             lastSeen: at,
         };
@@ -180,20 +192,41 @@ export class PairingStore {
         return { kind: 'claimed', device: this.listedNow(record), secret };
     }
 
+    /**
+     * The PC moves the main device to the paired device `id` (PAIRING-79), in one write that also
+     * cancels every pending code. The old main device stays paired without the main device's
+     * rights. With no main device yet, the chosen one takes the claim. A file that can't be
+     * written throws and changes nothing.
+     */
+    makeMain(id: string): MakeMainOutcome {
+        this.dropUnseen();
+        if (!this.devicesById.has(id)) return { kind: 'not-paired' };
+        if (this.isMain(id)) return { kind: 'already' };
+        const before = this.main();
+        this.commitClaim(null, { kind: 'device', id, claimedAt: this.opts.now() }, []);
+        this.demoted = before.kind === 'device' ? before.id : null;
+        return { kind: 'made', before };
+    }
+
     /** Whether `id` is the main device, which Remove refuses (PAIRING-60). */
     isMain(id: string): boolean {
         return this.primary?.kind === 'device' && this.primary.id === id;
     }
 
-    /* the claim is in the file before anyone is told: a failed write puts everything back */
-    private commitClaim(record: DeviceRecord | null, primary: PrimaryRecord): void {
-        const before = this.primary;
-        this.primary = primary;
+    /* the claim is in the file before anyone is told: a failed write puts everything back; `pending`
+     * is the codes left waiting after it (a move of the main device cancels them all) */
+    private commitClaim(
+        record: DeviceRecord | null,
+        primary: PrimaryRecord,
+        pending = this.pending,
+    ): void {
+        const [before, waiting] = [this.primary, this.pending];
+        [this.primary, this.pending] = [primary, pending];
         if (record !== null) this.keep(record);
         try {
             this.save();
         } catch (e) {
-            this.primary = before;
+            [this.primary, this.pending] = [before, waiting];
             if (record !== null) this.devicesById.delete(record.id);
             throw e;
         }
@@ -203,24 +236,34 @@ export class PairingStore {
         return listed(record, this.isMain(record.id));
     }
 
-    /** Add a device: a new one-time code, valid CODE_LIFETIME_MS (PAIRING-11). */
-    addCode(): { id: string; code: string; expiresInMs: number } {
+    /** Add a device: a new one-time code and its typed half "1234 5678", both valid
+     * CODE_LIFETIME_MS and spent together (PAIRING-11, 75). */
+    addCode(): { id: string; code: string; shortCode: string; expiresInMs: number } {
         this.prunePending();
         const code = base64url(this.random(CODE_BYTES));
+        const digits = makeShortDigits(this.random);
         const id = this.random(8).toString('hex');
         this.pending.push({
             id,
             hash: hashOf(code),
+            shortHash: hashOf(digits),
+            typedWrong: 0,
             expiresAt: this.opts.monotonic() + CODE_LIFETIME_MS,
+            expiresAtWall: this.opts.now() + CODE_LIFETIME_MS,
         });
-        return { id, code, expiresInMs: CODE_LIFETIME_MS };
+        return { id, code, shortCode: showShortCode(digits), expiresInMs: CODE_LIFETIME_MS };
     }
 
     /** The codes not yet spent, cancelled or expired (PAIRING-13). */
     pendingCodes(): PendingCode[] {
         this.prunePending();
         const at = this.opts.monotonic();
-        return this.pending.map(p => ({ id: p.id, expiresInMs: p.expiresAt - at }));
+        const wall = this.opts.now();
+        return this.pending.map(p => ({
+            id: p.id,
+            expiresInMs: codeMsLeft(p, at, wall),
+            typedUsedUp: p.typedWrong >= TYPED_WRONG_CAP,
+        }));
     }
 
     /** Cancel: the code pairs nothing after. Whether there was one by that id. */
@@ -234,13 +277,15 @@ export class PairingStore {
      * Spends a code from `address` (PAIRING-11, 26): a code it holds pairs a new device with a
      * new secret, once; anything else is refused, and an address that has spent
      * WRONG_CODES_ALLOWED wrong codes in WRONG_CODE_WINDOW_MS is slowed until the window ends,
-     * right code or not.
+     * right code or not. `code` is a link's code or a typed one, told apart by shape
+     * (PAIRING-75); a try slowed, or a wrong code of the link's shape, leaves the typed cap's
+     * count where it was (PAIRING-77).
      */
-    spendCode(code: string, address: string, userAgent: string | undefined): SpendOutcome {
+    spendCode(code: string, address: string, agent: Agent, touch?: boolean): SpendOutcome {
         this.prunePending();
         const slowed = this.slowedFor(address);
         if (slowed !== null) return { kind: 'slowed', retryInMs: slowed };
-        const found = CODE_PATTERN.test(code) ? this.matchPending(hashOf(code)) : undefined;
+        const found = this.findPending(code);
         if (found === undefined) {
             this.countWrong(address);
             return { kind: 'refused' };
@@ -251,7 +296,7 @@ export class PairingStore {
         const record: DeviceRecord = {
             id: this.random(8).toString('hex'),
             secretHash: hashOf(secret).toString('hex'),
-            name: deviceName(userAgent),
+            name: deviceName(agent, touch),
             pairedAt: at,
             lastSeen: at,
         };
@@ -353,23 +398,45 @@ export class PairingStore {
         });
     }
 
+    /* the pending code a spent code belongs to: a typed code (eight digits) is held against the
+     * cap, a link's code is not */
+    private findPending(code: string): Pending | undefined {
+        const digits = typedDigits(code);
+        if (digits === null)
+            return CODE_PATTERN.test(code) ? this.matchPending(hashOf(code), 'hash') : undefined;
+        const found = this.matchPending(hashOf(digits), 'shortHash');
+        if (found === undefined) {
+            this.countTypedWrong();
+            return undefined;
+        }
+        /* a right code whose typed half is used up is refused, but it is a match: it spends none
+         * of the other waiting codes' tries */
+        return found.typedWrong >= TYPED_WRONG_CAP ? undefined : found;
+    }
+
+    /* every wrong typed code counts against every pending code whose typed half is still live */
+    private countTypedWrong(): void {
+        for (const p of this.pending) if (p.typedWrong < TYPED_WRONG_CAP) p.typedWrong++;
+    }
+
     /* every pending code is compared, as deviceFor's records are */
-    private matchPending(hash: Buffer): Pending | undefined {
+    private matchPending(hash: Buffer, half: 'hash' | 'shortHash'): Pending | undefined {
         let found: Pending | undefined;
-        for (const p of this.pending) if (timingSafeEqual(p.hash, hash)) found = p;
+        for (const p of this.pending) if (timingSafeEqual(p[half], hash)) found = p;
         return found;
     }
 
     private prunePending(): void {
         const at = this.opts.monotonic();
-        this.pending = this.pending.filter(p => p.expiresAt > at);
+        const wall = this.opts.now();
+        this.pending = this.pending.filter(p => codeMsLeft(p, at, wall) > 0);
     }
 
     private dropUnseen(): void {
         const at = this.opts.now();
         let dropped = false;
         for (const d of this.devicesById.values()) {
-            if (at - d.lastSeen > DEVICE_LIFETIME_MS && !this.isMain(d.id))
+            if (at - d.lastSeen > DEVICE_LIFETIME_MS && !this.isMain(d.id) && d.id !== this.demoted)
                 dropped = this.devicesById.delete(d.id);
         }
         if (dropped) this.save();

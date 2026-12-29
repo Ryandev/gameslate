@@ -18,13 +18,32 @@ export const SEEN_HOW = {
 };
 
 /** Games whose memory was read on Windows. The plugins' support data has no operating system in it, so
- * this short record is kept by hand (SITE-11); a test holds each entry to the table. */
+ * this short record is kept by hand (SITE-11); a test holds each entry to the table, and a PC game
+ * (one with `versions`, the ones read there) to the core's list of Windows programs. */
 export const WINDOWS_SEEN = {
     'castlevania-sotn': {
         how: 'RAM read on Windows 11 in RetroArch and DuckStation: anchor measurements and a title-screen read',
         source: 'docs/specs/windows-memory.md, #21',
     },
+    'ship-of-harkinian': {
+        how: 'Version 9.3.3, in releases after 2.4.2: checked against the screen on Windows 11, place by place',
+        versions: ['9.3.3'],
+        source: 'docs/specs/windows-games.md, "Seen on Windows"',
+    },
+    '2ship2harkinian': {
+        how: 'Versions 4.0.2 and 5.0.1, in releases after 2.4.2: checked against the screen on Windows 11, place by place',
+        versions: ['4.0.2', '5.0.1'],
+        source: 'docs/specs/windows-games.md, "Seen on Windows"',
+    },
 };
+
+/** What Windows reads beside the PlayStation games, and what it doesn't (WINGAME-22). */
+export const WINDOWS_PC_GAMES =
+    'Releases after 2.4.2 also read Ship of Harkinian 9.3.3 and 2 Ship 2 Harkinian 4.0.2 and 5.0.1 on Windows; the other PC ports are read on Linux only.';
+
+/** The versions Linux reads in releases after 2.4.2 that 2.4.2 doesn't: the plugin's support.json has
+ * them (0.8.50), the released data this page is made from doesn't yet. */
+export const LINUX_LATER = { 'ship-of-harkinian': ['9.3.3'], '2ship2harkinian': ['5.0.1'] };
 
 export const NOT_SEEN = 'Not seen yet';
 

@@ -22,6 +22,12 @@ export interface ReleaseOptions {
     extract?: boolean;
     /** the builds each game declares it reads ({ id, name }) */
     builds?: GameBuild[];
+    /** the oldest core sdk it needs (a build with gameCodeSha1 needs 0.29.0) */
+    minSdk?: string;
+    /** the contract it is built for (4: no build says its kind) */
+    sdkApi?: number;
+    /** the text of its live.js, when the test needs code that does something */
+    live?: string;
 }
 
 export interface Release {
@@ -37,17 +43,17 @@ export interface Release {
 export function makeRelease(opts: ReleaseOptions = {}): Release {
     const id = opts.id ?? 'demo';
     const version = opts.version ?? '1.0.0';
-    const live = `/* ${id} ${version} */\n`;
+    const live = opts.live ?? `/* ${id} ${version} */\n`;
     const assets = '/* assets */\n';
     const extract = `export default { id: ${JSON.stringify(id)} };\n`;
     const manifest: PluginManifest = {
         id,
         name: `Demo ${id}`,
         version,
-        sdkApi: SDK_API,
+        sdkApi: opts.sdkApi ?? SDK_API,
         testedWith: ['9.9.9'],
         code: { file: 'live.js', sha256: sha256(live) },
-        ...(opts.files ? { minSdk: '0.15.0' } : {}),
+        ...(opts.minSdk ? { minSdk: opts.minSdk } : opts.files ? { minSdk: '0.15.0' } : {}),
         ...(opts.folders ? { assets: { file: 'assets.js', sha256: sha256(assets) } } : {}),
         games: (opts.games ?? ['demo-game']).map(g => ({
             id: g,

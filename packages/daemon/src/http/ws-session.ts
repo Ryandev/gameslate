@@ -44,19 +44,18 @@ export type ScreenMessage = Exclude<ClientWsMessage, { type: 'auth' }>;
 
 /**
  * Who may send each message (PAIRING-16), as a route's `who`: every type is listed, so a new one
- * is never open by default. Today each is open to any device that can connect: pins, the
- * spotlight and the trail are what other screens show, which an unpaired device may change; a
- * resync only sends this screen the state. An old app's `auth` is ignored before this
- * (PAIRING-23).
+ * is never open by default. Each is for a paired device or the PC: an unpaired device is refused
+ * at the upgrade (PAIRING-69), so this is the second check. An old app's `auth` is ignored
+ * before this (PAIRING-23).
  */
 export const WS_MESSAGE_WHO: Readonly<Record<ScreenMessage['type'], Who>> = {
-    resync: 'anyone',
-    spotlight: 'anyone',
-    trail: 'anyone',
-    'pin:done': 'anyone',
-    'pin:resetGame': 'anyone',
-    'pin:custom:upsert': 'anyone',
-    'pin:custom:delete': 'anyone',
+    resync: 'paired',
+    spotlight: 'paired',
+    trail: 'paired',
+    'pin:done': 'paired',
+    'pin:resetGame': 'paired',
+    'pin:custom:upsert': 'paired',
+    'pin:custom:delete': 'paired',
 };
 
 /** What a screen's session reads and changes: the daemon's own live record and stores. */
@@ -72,6 +71,9 @@ export interface WsHost {
     consent?: ConsentDesk;
     /** the open live sockets by address (NETWORK-21) */
     sockets: SocketCounts;
+    /** whether other devices may connect now, told with every heartbeat so a page re-reads it
+     * when it changes (FIRSTRUN-06) */
+    networkOn?: () => boolean;
     /** the clock a screen's message budget runs on: a test's own (testing.md, "Time under load") */
     now?: () => number;
     /** who may send each message: the daemon's is `WS_MESSAGE_WHO`, a test's its own */
@@ -166,6 +168,20 @@ export function closeAllClients(clients: Set<WebSocket>): void {
     clients.clear();
 }
 
+/* the screens opened from the PC itself, by the socket (the asker `pc`): the rest are other
+ * devices (FIRSTRUN-08) */
+const onThePc = new WeakSet<WebSocket>();
+
+/** The open screens that are not on the PC itself: a phone or tablet. A second tab on the PC is
+ * not one (FIRSTRUN-08). */
+export function countAway(clients: ReadonlySet<WebSocket>): number {
+    let n = 0;
+    for (const ws of clients) {
+        if (ws.readyState === WebSocket.OPEN && !onThePc.has(ws)) n++;
+    }
+    return n;
+}
+
 export function countOpenClients(clients: ReadonlySet<WebSocket>): number {
     let n = 0;
     for (const ws of clients) {
@@ -177,13 +193,7 @@ export function countOpenClients(clients: ReadonlySet<WebSocket>): number {
 /** The app-level heartbeat every two seconds: it tells a screen the PC is alive (H7). */
 export function startHeartbeat(host: WsHost): NodeJS.Timeout {
     return setInterval(() => {
-        host.broadcast({
-            type: 'heartbeat',
-            sessionId: host.live.sessionId,
-            seq: host.live.seq,
-            timestamp: wallClockMs(),
-            connectedClients: countOpenClients(host.clients),
-        });
+        host.broadcast(heartbeat(host));
     }, 2000);
 }
 
@@ -193,13 +203,15 @@ function sendViews(packs: PackCatalog, ws: WebSocket, gameId: string, state: Gam
     if (views) sendTo(ws, views);
 }
 
-function heartbeat(live: LiveSession, connectedClients: number): ServerWsMessage {
+function heartbeat(host: WsHost): ServerWsMessage {
     return {
         type: 'heartbeat',
-        sessionId: live.sessionId,
-        seq: live.seq,
+        sessionId: host.live.sessionId,
+        seq: host.live.seq,
         timestamp: wallClockMs(),
-        connectedClients,
+        connectedClients: countOpenClients(host.clients),
+        screensAway: countAway(host.clients),
+        ...(host.networkOn ? { networkOn: host.networkOn() } : {}),
     };
 }
 
@@ -222,6 +234,8 @@ export function sendWelcome(host: WsHost, ws: WebSocket): void {
         unsupportedVersion: live.unsupportedVersion,
         readingStopped: live.readingStopped,
         connectedClients: openCount,
+        screensAway: countAway(host.clients),
+        ...(host.networkOn ? { networkOn: host.networkOn() } : {}),
         recentEvents: live.recentEvents,
         activeSpotlight: live.activeSpotlight,
         activeTrail: live.activeTrail,
@@ -239,10 +253,10 @@ export function sendWelcome(host: WsHost, ws: WebSocket): void {
 function sendWelcomeToClient(host: WsHost, ws: WebSocket): void {
     sendWelcome(host, ws);
     const openCount = countOpenClients(host.clients);
-    if (openCount > 1) host.broadcast(heartbeat(host.live, openCount));
+    if (openCount > 1) host.broadcast(heartbeat(host));
 }
 
-/** Messages from a screen: any screen on the network may change pins and overlays. */
+/** Messages from a screen: a paired device or the PC may change pins and overlays. */
 function handleClientMessage(
     host: WsHost,
     ws: WebSocket,
@@ -418,6 +432,7 @@ function commitCustomPins(host: WsHost, next: CustomPins | null): void {
  * since has its socket closed (PAIRING-14), so it holds for the socket's life. */
 export function handleWsConnection(host: WsHost, ws: WebSocket, asker: Asker): void {
     const { clients } = host;
+    if (asker.kind === 'pc') onThePc.add(ws);
     clients.add(ws);
     sendWelcomeToClient(host, ws);
     /* what a screen may do is fixed for its socket's life: a paired device or the PC may answer */
@@ -464,7 +479,7 @@ export function handleWsConnection(host: WsHost, ws: WebSocket, asker: Asker): v
         clients.delete(ws);
         host.consent?.close(screen);
         if (clients.size > 0) {
-            host.broadcast(heartbeat(host.live, countOpenClients(clients)));
+            host.broadcast(heartbeat(host));
         }
     });
 }

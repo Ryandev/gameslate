@@ -3,7 +3,7 @@
  * `gh`, checks they agree, and writes the pin, plus the copy of the release's manifest that
  * `tests/plugin-manifests.test.ts` holds the pinned releases to, the index of known plugins
  * (the README names no version, so a pin touches no README.md). Refuses an empty or malformed hash, a release with
- * no zip or more than one, and a .sha256 that disagrees. Why: on 2026-12-12 a hand-run check
+ * no zip or more than one, a .sha256 that disagrees, and a zip without the plugin's licence. Why: on 2026-12-12 a hand-run check
  * matched two zips in a folder, compared two empty strings, "passed", and wrote an empty sha256.
  *
  * Several pins go in one call as `<id>@<version>` words, so a shell loop over "id version"
@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeIndex } from './known-plugins-index.mjs';
+import { pluginNameOf } from './plugin-repo-names.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LOCK = path.join(ROOT, 'plugins.lock.json');
@@ -30,13 +31,13 @@ const USAGE = 'usage: node tools/pin-plugin.mjs <id> <version> | <id>@<version>.
 
 /**
  * The lock's entry for `id`; throws listing the known ids, and naming the id when `id` is a
- * repo's name without `gameslate-`. Why: on 2026-12-16 `perfectdark=…` was refused with no hint
+ * repo's name without its prefix (`plugin-repo-names.mjs`). Why: on 2026-12-16 `perfectdark=…` was refused with no hint
  * that the id is `perfect-dark` (repo gameslate-perfectdark).
  */
 export function lockEntry(lock, id) {
     const entry = lock.plugins.find(p => p.id === id);
     if (entry) return entry;
-    const byRepo = lock.plugins.find(p => p.repo.split('/')[1] === `gameslate-${id}`);
+    const byRepo = lock.plugins.find(p => pluginNameOf(p.repo.split('/')[1] ?? '') === id);
     const hint = byRepo ? `; did you mean "${byRepo.id}" (repo ${byRepo.repo.split('/')[1]})?` : '';
     const known = lock.plugins.map(p => p.id).join(', ');
     throw new Error(`plugins.lock.json has no plugin "${id}"${hint} (known ids: ${known})`);
@@ -107,6 +108,18 @@ export function manifestCopy(manifestText, { id, version }) {
     return `${JSON.stringify(manifest, null, 4)}\n`;
 }
 
+/**
+ * Throws unless the release's zip holds the plugin's own licence (LICENCE-05). Why: on 2026-12-28
+ * Blasphemous 0.3.1, four others and then Zelda 0.8.45 were released under the GPL without its
+ * text, each built with an sdk from before 0.52.0, which is the first to copy it.
+ */
+export function requireLicence(entryNames, { id, version }) {
+    if (!entryNames.includes(`${id}/LICENSE`))
+        throw new Error(
+            `the zip of ${id} ${version} holds no ${id}/LICENSE: move the plugin to @gameslate/sdk 0.52.0 or later and release it again`,
+        );
+}
+
 function pinOne({ id, version }) {
     const lock = JSON.parse(fs.readFileSync(LOCK, 'utf8'));
     const entry = lockEntry(lock, id);
@@ -157,6 +170,8 @@ function pinOne({ id, version }) {
             zipBytes: fs.readFileSync(path.join(dir, zip)),
             shaFileText: fs.readFileSync(path.join(dir, `${zip}.sha256`), 'utf8'),
         });
+        const entries = execFileSync('unzip', ['-Z1', path.join(dir, zip)], { encoding: 'utf8' });
+        requireLicence(entries.split('\n'), { id, version });
         const copy = manifestCopy(
             execFileSync('unzip', ['-p', path.join(dir, zip), `${id}/manifest.json`], {
                 encoding: 'utf8',

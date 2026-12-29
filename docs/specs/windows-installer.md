@@ -185,8 +185,9 @@ commands (`netcmd.md`) still take a named disc.
   platform recognised but couldn't read, or a game folder it couldn't list, which then isn't
   suggested; each said in the log once while it stays so, and tried again at each search). More
   than one found: "GameSlate found more than one game disc: `<file>`, `<file>`. Keep one in the
-  game folders." The notice shows from the first start, on every page, until a game streams.
-  Settings says each thing once: a problem beside the QR code, the disc read in Connection.
+  game folders." The screens' notice shows when it applies (DISC-20, DISC-21), on every page,
+  until a game streams. Settings says it all the time, each thing once: a problem beside the QR
+  code, the disc read in Connection.
 - **DISC-04** The disc setting is `GAMESLATE_DISC`. Set, it names the disc and nothing is
   searched; a name that leads to no file is said ("`GAMESLATE_DISC` names `<file>`, which isn't
   there: GameSlate reads no disc."), not read. The old name, `GAMESLATE_NETCMD_DISC`, is still read when `GAMESLATE_DISC` isn't
@@ -206,6 +207,19 @@ commands (`netcmd.md`) still take a named disc.
   download naming `\\host\share\x.bin` would otherwise make Windows send the player's sign-in
   to that host, and one naming `..\..\AppData\…` would read outside the folder rule.
 
+- **DISC-20** The screens' "GameSlate didn't find a game disc…" notice (and "GameSlate has no game
+  folder to look for a disc in…") shows only while an emulator GameSlate reads (the programs
+  `Os.processes.emulators()` lists, WINMEM-02) is running and no usable disc was found: that is
+  when the player needs it. Until then the page keeps its other lines (FIRSTRUN-31's steps and the
+  "How to set up GameSlate" link). It goes again when the emulator closes. Settings goes on saying
+  it all the time (DISC-03): this changes the screens' notice only. _(the lead, 2026-12-28, #870;
+  replaces "from the first start")_
+- **DISC-21** What DISC-03 says about a disc GameSlate did find but can't use shows at once, with no
+  emulator running: more than one disc, a version of a game its plugin doesn't read yet, and a
+  file or folder it couldn't read (that player has a disc, and is told why it isn't read). So do a
+  disc the player named that isn't there (DISC-04) and "GameSlate is loading its plugins."
+  _(the lead, 2026-12-28, #870)_
+
 ## Security design (`.claude/rules/security-design.md`)
 
 | What goes out or crosses a boundary | Controlled by | Goes to, through |
@@ -213,13 +227,13 @@ commands (`netcmd.md`) still take a named disc.
 | The installer itself | our CI's build: the zip's files, Inno Setup pinned by sha256 (its compiler installed fresh from the checked download every build) | testers: the release's, built in a job that installs no dependency, from the release's zip; the CI run's artifact (`GameSlate-Setup-<image>`) is for the maintainer's own tries only, as it is built in a job that has run every dependency, so its sha256 vouches for nothing. Not Authenticode-signed, nor covered by the update manifest's signature (updates install the zip) |
 | The folders searched for a disc | the plugin's manifest (hostile) | judged by the core's folder rule before any read (DISC-01): a plugin naming `~/.ssh` or `AppData` is refused at load as before (SETTINGS-43); nothing new is readable |
 | What is read in a folder | the files there (the player's, a download's, or anything running as the player) | a `.cue`'s text up to 64 KiB, `SYSTEM.CNF` and the boot EXE through the PS1 disc parser that already reads named discs; a found `.cue`'s track only inside its own folder (DISC-06); the whole image (its sha1) only for the one disc kept |
-| The disc found: game, file name, folder | the core, from the player's files | every screen on the network (PAIRING-16: every device may view): the file name and the folder as `~/…`, as the cog already names game folders and build inputs; the full path goes to the log only |
+| The disc found: game, file name, folder | the core, from the player's files | every screen of a paired device (PAIRING-69): the file name and the folder as `~/…`, as the cog already names game folders and build inputs; the full path goes to the log only |
 | `GAMESLATE_DISC`, `GAMESLATE_NETCMD_DISC` | the player's account environment | the daemon, as before |
 | The uninstaller's stop | the installer's own code | a WM_COMMAND Quit posted to GameSlate's tray window (what the tray menu's Quit does), only to windows owned by the install folder's own `app\GameSlate.exe` (its exact image path); then only those processes ended |
 
 - **No path from a browser.** The proposed "choose a folder or file" step isn't built: Settings
-  only says where to put the disc (DISC-03). Every device on the network may change pins
-  and notes (PAIRING-16), and every paired one plugins and builds, so a route taking a path would
+  only says where to put the disc (DISC-03). Every paired device may change pins
+  and notes (PAIRING-69), and plugins and builds, so a route taking a path would
   let any of them make GameSlate read a path on the PC; the message alone needs none. If choosing is built later (#23), it is refused
   from any device but this PC's own browser, by the connection's address, never a header, and
   the path still goes through the folder rule.

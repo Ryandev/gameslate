@@ -7,22 +7,24 @@ import {
     type ConsentPrompt,
     type ConsentState,
 } from './consent-messages.js';
-import { decide, addedPrograms, type Decision } from './consent-decision.js';
-import { factsOf, shownText, type Facts } from './consent-facts.js';
+import { coveredByUpdate, decide, isOpenedProgram, type Decision } from './consent-decision.js';
+import { factsOf, neverLine, noScreenLine, type Facts } from './consent-facts.js';
 import {
+    entryOf,
     firstPrompt,
+    issueId,
+    sameRun,
     slotsOf,
     updatePrompt,
     type Attach,
-    type Pause,
+    type Run,
+    type RunIdentity,
+    type SeenExe,
     type Session,
 } from './consent-view.js';
-import type {
-    ConsentAnswer,
-    ConsentEntry,
-    ConsentsNow,
-    ReadingConsents,
-} from './reading-consents.js';
+import { UpdatePauses } from './consent-pauses.js';
+import { readChanged, type FolderDeps } from './consent-folders.js';
+import type { ConsentEntry, ConsentsNow, ReadingConsents } from './reading-consents.js';
 import type { BlocksNow, ReadingBlocks } from './reading-blocks.js';
 
 /*
@@ -45,14 +47,18 @@ export interface ConsentScreen {
     send(text: string): void;
 }
 
-export interface ConsentDeskDeps {
-    consents: Pick<ReadingConsents, 'now' | 'record' | 'forget' | 'forgetAllows'>;
+/** What the daemon's own look at a process's file gave: the path, a refusal by the OS (a sandboxed
+ * service, SETTINGS-368) or a process that has gone. */
+export type ExeRead = SeenExe | { kind: 'gone' };
+
+export interface ConsentDeskDeps extends FolderDeps {
+    consents: Pick<ReadingConsents, 'now' | 'record' | 'forget' | 'forgetAllows' | 'forgetGame'>;
     blocks: Pick<ReadingBlocks, 'now'>;
     /** the loaded plugins, or null before they are (nothing is read then) */
     plugins: () => readonly { manifest: PluginManifest }[] | null;
     pc: () => PcGameFolders | null;
     /** the program's real path, from the daemon's own look at the process */
-    exePathOf: (pid: number) => string | null;
+    exePathOf: (pid: number) => ExeRead;
     /** the PC's journal: never the problem log */
     log: (line: string) => void;
     /** says why a running game isn't read, where the screens show that (SETTINGS-75) */
@@ -61,17 +67,30 @@ export interface ConsentDeskDeps {
     /** a program is read from now on / no longer */
     readable: (attach: Attach) => void;
     unreadable: (gameId: string) => void;
-    /** a program was matched to a game: its folder may be offered for map builds (GAMEDIR-01) */
-    programSeen?: (gameId: string, pid: number) => void;
-    /** a game stopped: the folder its run found is no longer offered (GAMEDIR-02) */
-    programGone?: (gameId: string) => void;
 }
+
+/* the game and plugin of a state line: ids and names, no version */
+const namedOf = (slots: ReturnType<typeof slotsOf>) => ({
+    game: slots.game,
+    plugin: { id: slots.plugin.id, name: slots.plugin.name },
+});
 
 const BUILD_ID = /^[A-Za-z0-9._-]{1,128}$/;
 
+/** What a wrapper last said it opened (`bridge:reading`). */
+export interface OpenedBy {
+    program: string;
+    pid: number;
+    buildId: string | null;
+}
+
 export class ConsentDesk {
     private readonly sessions = new Map<string, Session>();
-    private readonly pauses = new Map<string, Pause>();
+    private readonly pauses = new UpdatePauses({
+        plugins: () => this.deps.plugins(),
+        entriesFor: (owner, gameId) => this.entriesFor(owner, gameId),
+        nextId: () => this.nextId++,
+    });
     /* each screen, and whether what it was last sent said anything: a screen with nothing to be told
      * is sent nothing, so an app that doesn't know these messages is never sent one */
     private readonly screens = new Map<ConsentScreen, boolean>();
@@ -89,19 +108,28 @@ export class ConsentDesk {
         this.frame = null;
         const old = this.sessions.get(attach.gameId);
         /* the same program said again (a wrapper reconnecting) keeps its question and its Not now */
-        if (old && old.attach.pid === attach.pid && old.attach.buildId === attach.buildId) {
+        if (
+            old &&
+            old.attach.pid === attach.pid &&
+            old.attach.buildId === attach.buildId &&
+            sameRun(old.attach.run, attach.run)
+        ) {
             old.attach = attach;
             return this.settle(old);
         }
+        /* another run of the game: the first run's folder goes with it (GAMEDIR-43) */
+        if (old?.attach.run !== undefined) this.deps.programGone?.(attach.gameId);
         const session: Session = {
             attach,
-            facts: this.factsOf(attach),
+            exe: null,
+            facts: null,
             promptId: null,
             notNowFirst: false,
             answeredNoBuild: false,
             journaled: false,
             last: null,
         };
+        session.facts = this.factsOf(session);
         this.sessions.set(attach.gameId, session);
         /* another program under the same game: what was read of the old one is no longer */
         if (old?.last === 'read') this.deps.unreadable(attach.gameId);
@@ -109,18 +137,35 @@ export class ConsentDesk {
     }
 
     /* what the daemon saw of the program: taken again when the plugins load after it (SETTINGS-111) */
-    private factsOf(attach: Attach): Facts | null {
+    private factsOf(session: Pick<Session, 'attach' | 'exe'>): Facts | null {
+        const { attach } = session;
         /* asked at each attach and at each refresh, so a plugin loaded mid-game is asked too (GAMEDIR-17) */
-        if (attach.pid !== null) this.deps.programSeen?.(attach.gameId, attach.pid);
+        /* a PC game's folder is not looked up through its process: it is offered at the Allow, from the
+         * checked path (GAMEDIR-40) */
+        if (attach.pid !== null && attach.run === undefined)
+            this.deps.programSeen?.(attach.gameId, attach.pid);
         const found = this.find(attach.gameId);
         const pc = this.deps.pc();
         if (!found || !pc) return null;
+        /* no process id is a program not seen, never one that has gone: its file is not taken as
+         * safe (SETTINGS-541) */
+        const looked: ExeRead =
+            attach.run !== undefined
+                ? { kind: 'path', path: attach.run.path }
+                : attach.pid === null
+                  ? { kind: 'refused' }
+                  : this.deps.exePathOf(attach.pid);
+        /* a program gone since the question was asked keeps what it showed (SETTINGS-540) */
+        if (looked.kind !== 'gone') session.exe = looked;
+        const exe: ExeRead = looked.kind === 'gone' ? (session.exe ?? looked) : looked;
         return factsOf({
             owner: found.owner,
             game: found.game,
             buildId: attach.buildId,
-            exePath: attach.pid === null ? null : this.deps.exePathOf(attach.pid),
+            exePath: exe.kind === 'path' ? exe.path : null,
+            ...(exe.kind === 'refused' ? { pathRefused: true as const } : {}),
             started: attach.started,
+            ...(attach.run !== undefined ? { windowsRun: true as const } : {}),
             others: (this.deps.plugins() ?? []).map(p => p.manifest),
             pc,
         });
@@ -131,17 +176,59 @@ export class ConsentDesk {
         return this.attached({ ...msg, started: 'through-gameslate' });
     }
 
-    /** Whether the game's state may be taken now (SETTINGS-107, 113, 117). A state with no attach
-     * before it is asked about as a program no one named. */
-    mayRead(gameId: string): boolean {
+    /** A PC game was found running on Windows and identified (WINGAME-05): asked about as a
+     * program the daemon found, not one it started. */
+    fromProgram(msg: { gameId: string; program: string; pid: number; buildId: string; run: Run }) {
+        return this.attached({ ...msg, started: 'found-running' });
+    }
+
+    /** Whether one run of a PC game may be read now (WINGAME-10): only the run the player was
+     * shown (process id, start time, build, path), never a game id. Nothing is made by asking. */
+    mayReadRun(run: RunIdentity): boolean {
+        this.frame = null;
+        const session = this.sessions.get(run.gameId);
+        const { attach } = session ?? {};
+        if (!session || !attach || attach.run === undefined) return false;
+        const same =
+            attach.pid === run.pid && attach.buildId === run.buildId && sameRun(attach.run, run);
+        return same && this.settle(session).kind === 'read';
+    }
+
+    /** The run's program has left (WINGAME-12): its question is withdrawn with it, so an Allow
+     * can't be stored for a program that is gone. Only that exact run (process id and start time):
+     * a second run of the game keeps its own question. */
+    runEnded(run: RunIdentity): void {
+        const session = this.sessions.get(run.gameId);
+        if (!session || session.attach.pid !== run.pid || !sameRun(session.attach.run, run)) return;
+        this.sessions.delete(run.gameId);
+        if (session.last === 'refused') this.deps.say(null, this.neverNotice(run.gameId));
+        if (session.last === 'read') readChanged(this.deps, session.attach, false);
+        this.frame = null;
+        this.broadcast();
+    }
+
+    /** Whether the game's state may be taken now (SETTINGS-107, 113, 117). `opened` is what the
+     * sending wrapper last opened, or null when it never said (SETTINGS-666): a state is read only
+     * while the question is about that program, and a wrapper that said nothing is not read while
+     * the session names a process. With no session, a state is asked about as the program the
+     * wrapper opened, or as one no one named. A PC game's session is never a yes here (WINGAME-10). */
+    mayRead(gameId: string, opened: OpenedBy | null): boolean {
         this.frame = null;
         let session = this.sessions.get(gameId);
+        if (session?.attach.run !== undefined) return false;
+        if (
+            session &&
+            !(opened ? isOpenedProgram(session.attach, opened) : session.attach.pid === null)
+        )
+            return false;
         if (!session) {
+            /* the session of a copy that closed went with the game's: made again from what this
+             * wrapper opened, not from a program no one named */
             this.attached({
                 gameId,
-                program: null,
-                pid: null,
-                buildId: null,
+                program: opened?.program ?? null,
+                pid: opened?.pid ?? null,
+                buildId: opened?.buildId ?? null,
                 started: 'through-gameslate',
             });
             session = this.sessions.get(gameId);
@@ -153,7 +240,7 @@ export class ConsentDesk {
     mapBuildPaused(gameId: string): boolean {
         this.frame = null;
         if (!PAUSE_SCOPE.mapBuilds) return false;
-        return !!this.find(gameId) && this.paused().some(p => p.gameId === gameId);
+        return !!this.find(gameId) && this.pauses.list().some(p => p.gameId === gameId);
     }
 
     /** The game stopped: what it was asked is forgotten, and "Not now" with it (SETTINGS-108). */
@@ -184,11 +271,36 @@ export class ConsentDesk {
         if (this.deps.consents.forgetAllows(pluginId) === 'forgot') this.refresh();
     }
 
+    /**
+     * Forgets what was answered for a game, whichever plugin it was given to: all of it, or only
+     * the Nevers (SETTINGS-259, 272). A "Not now" this session goes with it, so the game asks again.
+     * Throws while the answers file can't be read or written, changing nothing (SETTINGS-275). It
+     * changes the file and nothing the screens or a session show: the caller says `forgotten` and
+     * refreshes once its whole change has held, so a change that didn't hold changes nothing
+     * (SETTINGS-261, 284).
+     */
+    forgetGame(gameId: string, which: 'all' | 'nevers'): 'forgot' | 'had-none' {
+        this.frame = null;
+        return this.deps.consents.forgetGame(gameId, which);
+    }
+
+    /** The forgetting of `forgetGame` held: the "you chose Never" line goes, and the game's Not now
+     * with it, so it asks again (SETTINGS-272). */
+    forgotten(gameId: string, which: 'all' | 'nevers'): void {
+        this.frame = null;
+        this.deps.say(null, this.neverNotice(gameId));
+        const session = this.sessions.get(gameId);
+        if (session && which === 'all') {
+            session.notNowFirst = false;
+            session.answeredNoBuild = false;
+        }
+    }
+
     /** Plugins, blocks or answers changed: asks again what every program may do. */
     refresh(): void {
         this.frame = null;
         for (const session of this.sessions.values()) {
-            session.facts = this.factsOf(session.attach);
+            session.facts = this.factsOf(session);
             this.settle(session);
         }
         this.broadcast();
@@ -213,7 +325,7 @@ export class ConsentDesk {
     /** The first answer wins: a prompt already answered (or gone) is refused with the reason. */
     answer(promptId: string, answer: PromptAnswer): string | null {
         this.frame = null;
-        const update = [...this.paused()].find(p => `update:${p.pauseId}` === promptId);
+        const update = [...this.pauses.list()].find(p => `update:${p.pauseId}` === promptId);
         if (update) return this.answerUpdate(update, answer);
         const session = [...this.sessions.values()].find(s => s.promptId === promptId);
         if (!session) return 'that question was already answered';
@@ -245,12 +357,19 @@ export class ConsentDesk {
         const { gameId, buildId } = session.attach;
         const found = this.find(gameId);
         if (!found) return { kind: 'refused', reason: 'no-plugin' };
-        const blocks = this.files().blocks;
-        const pause = this.pauses.get(this.key(found.owner.id, gameId));
+        if (session.attach.run !== undefined && session.attach.run.path === '')
+            return { kind: 'refused', reason: 'no-file' };
+        const { blocks, consents } = this.files();
+        const pause = this.pauses.get(found.owner.id, gameId);
         return decide({
-            blocked: blocks.kind === 'problem' || blocks.games.has(gameId),
+            /* a file that can't be used reads nothing: an answer held only in memory included
+             * (SETTINGS-290) */
+            blocked:
+                blocks.kind === 'problem' ||
+                consents.kind === 'problem' ||
+                blocks.games.has(gameId),
             buildId,
-            listed: (found.game.builds ?? []).map(b => b.id),
+            builds: found.game.builds ?? [],
             entries: this.entriesFor(found.owner, gameId),
             answeredNoBuild: session.answeredNoBuild,
             notNowFirst: session.notNowFirst,
@@ -260,18 +379,20 @@ export class ConsentDesk {
 
     /* Decides, then does what a change of decision needs: a prompt, a journal line, a notice. */
     private settle(session: Session): Decision {
-        this.syncPauses();
+        this.pauses.sync();
         const decision = this.decisionOf(session);
         const { gameId } = session.attach;
+        let idMoved = false;
         const wasReadable = session.last === 'read';
         if (decision.kind === 'ask') {
-            session.promptId ??= `p${this.nextId++}`;
+            idMoved = issueId(session, this.find(gameId));
             if (!session.journaled && this.screens.size === 0) {
                 session.journaled = true;
-                this.journalNoScreen(gameId);
+                this.deps.log(noScreenLine(this.find(gameId), gameId));
             }
         } else {
             session.promptId = null;
+            session.asked = null;
         }
         if (
             decision.kind === 'refused' &&
@@ -279,79 +400,15 @@ export class ConsentDesk {
             session.last !== 'refused'
         )
             this.deps.say(this.neverNotice(gameId));
-        if (decision.kind === 'read' && !wasReadable) this.deps.readable(session.attach);
-        if (decision.kind !== 'read' && wasReadable) this.deps.unreadable(gameId);
+        if ((decision.kind === 'read') !== wasReadable)
+            readChanged(this.deps, session.attach, !wasReadable);
         const changed = session.last !== decision.kind;
         session.last = decision.kind;
-        if (changed) this.broadcast();
+        if (changed || idMoved) this.broadcast();
         return decision;
     }
 
-    /* the PC's journal: both names are manifest text, written as text (SETTINGS-30, 109) */
-    private journalNoScreen(gameId: string): void {
-        const found = this.find(gameId);
-        const game = shownText(found?.game.title ?? gameId);
-        const plugin = shownText(found?.owner.name ?? '');
-        this.deps.log(
-            `[consent] no screen is open: nothing is read of ${game} for ${plugin} until you answer`,
-        );
-    }
-
-    private neverNotice(gameId: string): string {
-        const found = this.find(gameId);
-        return `Not read: you chose Never for ${shownText(found?.game.title ?? gameId)} with ${shownText(found?.owner.name ?? '')}.`;
-    }
-
-    private key = (pluginId: string, gameId: string) => `${pluginId}\u0000${gameId}`;
-
-    /** Every game an update gave programs the earlier Allow never covered (SETTINGS-112). */
-    private paused(): {
-        owner: PluginManifest;
-        gameId: string;
-        added: string[];
-        pauseId: string;
-    }[] {
-        this.syncPauses();
-        const out: { owner: PluginManifest; gameId: string; added: string[]; pauseId: string }[] =
-            [];
-        for (const { manifest } of this.deps.plugins() ?? []) {
-            for (const game of manifest.games) {
-                const added = addedPrograms(
-                    this.entriesFor(manifest, game.id),
-                    (game.builds ?? []).map(b => b.id),
-                );
-                const pause = this.pauses.get(this.key(manifest.id, game.id));
-                if (added.length > 0 && pause)
-                    out.push({ owner: manifest, gameId: game.id, added, pauseId: pause.pauseId });
-            }
-        }
-        return out;
-    }
-
-    /* A pause keeps its id until it is answered; a new set of added programs is a new pause. */
-    private syncPauses(): void {
-        const live = new Set<string>();
-        for (const { manifest } of this.deps.plugins() ?? []) {
-            for (const game of manifest.games) {
-                const added = addedPrograms(
-                    this.entriesFor(manifest, game.id),
-                    (game.builds ?? []).map(b => b.id),
-                );
-                if (added.length === 0) continue;
-                const key = this.key(manifest.id, game.id);
-                live.add(key);
-                const said = added.join(',');
-                const kept = this.pauses.get(key);
-                if (!kept || kept.added !== said)
-                    this.pauses.set(key, {
-                        pauseId: `u${this.nextId++}`,
-                        added: said,
-                        notNow: false,
-                    });
-            }
-        }
-        for (const key of [...this.pauses.keys()]) if (!live.has(key)) this.pauses.delete(key);
-    }
+    private neverNotice = (gameId: string): string => neverLine(this.find(gameId), gameId);
 
     /* ---- answers ---- */
 
@@ -371,7 +428,7 @@ export class ConsentDesk {
             session.answeredNoBuild = true;
         } else {
             const problem = this.deps.consents.record(
-                this.entry(found, [buildId], answer === 'allow' ? 'allow' : 'never'),
+                entryOf(found, [buildId], answer === 'allow' ? 'allow' : 'never'),
                 false,
             );
             if (problem) return problem;
@@ -383,34 +440,25 @@ export class ConsentDesk {
     private answerUpdate(pause: { owner: PluginManifest; gameId: string }, answer: PromptAnswer) {
         const found = this.find(pause.gameId);
         if (!found) return 'no loaded plugin provides that game';
-        const key = this.key(pause.owner.id, pause.gameId);
         if (answer === 'not-now') {
-            const kept = this.pauses.get(key);
-            if (kept) kept.notNow = true;
+            this.pauses.notNow(pause.owner.id, pause.gameId);
         } else {
             const listed = (found.game.builds ?? []).map(b => b.id);
+            const covered =
+                answer === 'allow'
+                    ? coveredByUpdate(
+                          found.game.builds ?? [],
+                          this.entriesFor(found.owner, found.game.id),
+                      )
+                    : listed;
             const problem = this.deps.consents.record(
-                this.entry(found, listed, answer === 'allow' ? 'allow' : 'never'),
+                entryOf(found, covered, answer === 'allow' ? 'allow' : 'never'),
                 true,
             );
             if (problem) return problem;
         }
         this.afterAnswer();
         return null;
-    }
-
-    private entry(
-        found: { owner: PluginManifest; game: PluginManifest['games'][number] },
-        builds: string[],
-        answer: ConsentAnswer,
-    ): ConsentEntry {
-        return {
-            pluginId: found.owner.id,
-            gameId: found.game.id,
-            builds,
-            listed: (found.game.builds ?? []).map(b => b.id),
-            answer,
-        };
     }
 
     private afterAnswer(): void {
@@ -429,7 +477,12 @@ export class ConsentDesk {
         const state = this.stateOf(screen);
         const says =
             state.problem !== null ||
-            state.prompts.length + state.paused.length + state.blockedAllowed.length > 0;
+            state.prompts.length +
+                state.paused.length +
+                state.blockedAllowed.length +
+                state.waiting.length +
+                state.reading.length >
+                0;
         if (!says && this.screens.get(screen) !== true) return;
         this.screens.set(screen, says);
         screen.send(JSON.stringify(state));
@@ -439,6 +492,20 @@ export class ConsentDesk {
     stateFor(screen: Pick<ConsentScreen, 'canChange'>): ConsentState {
         this.frame = null;
         return this.stateOf(screen);
+    }
+
+    /** Why the answers file can't be used (nothing is read meanwhile, SETTINGS-290), or null. */
+    problem(): string | null {
+        this.frame = null;
+        const consents = this.files().consents;
+        return consents.kind === 'problem' ? consents.reason : null;
+    }
+
+    /** What was answered for one plugin and game, with the builds each answer covers: for the daemon's
+     * own status (SETTINGS-255); it is never sent to a screen (SETTINGS-283). */
+    entriesOf(pluginId: string, gameId: string): readonly ConsentEntry[] {
+        this.frame = null;
+        return answersFor(this.files().consents, pluginId, gameId);
     }
 
     /** The answers kept, for Settings (SETTINGS-119). Who may ask is the route's
@@ -455,41 +522,38 @@ export class ConsentDesk {
         const consents = this.files().consents;
         const prompts: ConsentPrompt[] = [];
         const blockedAllowed: ConsentState['blockedAllowed'] = [];
+        const waiting: ConsentState['waiting'] = [];
+        const reading: ConsentState['reading'] = [];
         for (const session of this.sessions.values()) {
             const found = this.find(session.attach.gameId);
             if (!found) continue;
-            const slots = slotsOf(found);
             const decision = this.decisionOf(session);
-            if (decision.kind === 'refused' && decision.reason === 'blocked-though-allowed')
-                blockedAllowed.push({
-                    game: slots.game,
-                    plugin: { id: slots.plugin.id, name: slots.plugin.name },
-                });
-            if (decision.kind === 'ask' && session.promptId)
+            const named = namedOf(slotsOf(found));
+            const which = decision.kind === 'refused' ? decision.reason : decision.kind;
+            if (which === 'blocked-though-allowed') blockedAllowed.push(named);
+            if (which === 'not-now') waiting.push(named);
+            if (which === 'read') reading.push(named);
+            if (which === 'ask' && session.promptId)
                 prompts.push(firstPrompt(session, found, session.promptId, screen));
         }
-        const paused = this.paused().map(p => {
-            const found = this.find(p.gameId);
-            const pause = this.pauses.get(this.key(p.owner.id, p.gameId));
-            return { found, p, notNow: pause?.notNow ?? false };
-        });
         const pausedOut: ConsentState['paused'] = [];
-        for (const { found, p, notNow } of paused) {
+        for (const p of this.pauses.list()) {
+            const found = this.find(p.gameId);
             if (!found) continue;
-            const slots = slotsOf(found);
-            pausedOut.push({
-                pauseId: p.pauseId,
-                notNow,
-                game: slots.game,
-                plugin: { id: slots.plugin.id, name: slots.plugin.name },
-            });
+            const notNow = this.pauses.get(p.owner.id, p.gameId)?.notNow ?? false;
+            pausedOut.push({ pauseId: p.pauseId, notNow, ...namedOf(slotsOf(found)) });
             /* after Not now the question waits in Settings; the banner still says it is paused */
-            if (!notNow) prompts.push(updatePrompt(found, p, screen));
+            if (!notNow)
+                prompts.push(
+                    updatePrompt(found, p, screen, this.entriesFor(found.owner, p.gameId)),
+                );
         }
         return {
             type: CONSENT_MESSAGE_TYPE,
             problem: consents.kind === 'problem' ? consents.reason : null,
             prompts,
+            waiting,
+            reading,
             paused: pausedOut,
             blockedAllowed,
         };

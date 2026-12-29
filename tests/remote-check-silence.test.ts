@@ -179,11 +179,13 @@ describe('the hang record is written whole (REMOTE-30)', () => {
 describe('runGroup with a silence limit', () => {
     const OUTPUT_THEN_QUIET = ['sh', '-c', 'echo " ✓ |node| a.test.ts (1 test) 5ms"; sleep 60'];
 
-    /* a clock and a watch the test steps: each poll is 100 s of running time, or of pause */
-    function stepped(pausedTicks: number, endAfter: number) {
+    /* a clock and a watch the test steps: each poll is 100 s of running time, or of pause. It stands
+     * still until the check has printed: on a loaded machine a poll or two comes before its line */
+    function stepped(out: readonly string[], pausedTicks: number, endAfter: number) {
         const state = { t: 0, ticks: 0, pausedAcc: 0 };
         const watchFor = () => ({
             tick() {
+                if (out.length === 0) return;
                 state.ticks++;
                 state.t += 100_000;
                 if (state.ticks <= pausedTicks) state.pausedAcc += 100_000;
@@ -204,7 +206,7 @@ describe('runGroup with a silence limit', () => {
 
     it('REMOTE-29: stops a check silent past the limit, names the unreported files, ended "silence"', async () => {
         const out: string[] = [];
-        const { state, watchFor, abandoned } = stepped(0, 50);
+        const { state, watchFor, abandoned } = stepped(out, 0, 50);
         let seen: ReadonlySet<string> = new Set();
         const done = await runGroup(
             OUTPUT_THEN_QUIET,
@@ -248,7 +250,7 @@ describe('runGroup with a silence limit', () => {
         try {
             const pidFile = path.join(dir, 'pid');
             const out: string[] = [];
-            const { state, watchFor, abandoned } = stepped(0, 50);
+            const { state, watchFor, abandoned } = stepped(out, 0, 50);
             const done = await runGroup(
                 pidCommand(pidFile),
                 {
@@ -283,7 +285,7 @@ describe('runGroup with a silence limit', () => {
             fs.writeFileSync(hangsFile, '{"version": 1, "files": {');
             const pidFile = path.join(dir, 'pid');
             const out: string[] = [];
-            const { state, watchFor, abandoned } = stepped(0, 50);
+            const { state, watchFor, abandoned } = stepped(out, 0, 50);
             const done = await runGroup(
                 pidCommand(pidFile),
                 {
@@ -305,7 +307,7 @@ describe('runGroup with a silence limit', () => {
 
     it('REMOTE-29: time paused for a game does not count: five paused polls, then four running ones stop it', async () => {
         const out: string[] = [];
-        const { state, watchFor, abandoned } = stepped(5, 50);
+        const { state, watchFor, abandoned } = stepped(out, 5, 50);
         const done = await runGroup(
             OUTPUT_THEN_QUIET,
             { ...base(out), watchFor, abandoned },
@@ -317,7 +319,7 @@ describe('runGroup with a silence limit', () => {
 
     it('REMOTE-29: a check that is paused the whole time is not stopped for silence', async () => {
         const out: string[] = [];
-        const { state, watchFor, abandoned } = stepped(20, 12);
+        const { state, watchFor, abandoned } = stepped(out, 20, 12);
         const done = await runGroup(
             OUTPUT_THEN_QUIET,
             { ...base(out), watchFor, abandoned },
@@ -328,7 +330,7 @@ describe('runGroup with a silence limit', () => {
 
     it('REMOTE-29: with no limit given a quiet check is left to its budget', async () => {
         const out: string[] = [];
-        const { state, watchFor, abandoned } = stepped(0, 8);
+        const { state, watchFor, abandoned } = stepped(out, 0, 8);
         const done = await runGroup(
             OUTPUT_THEN_QUIET,
             { ...base(out), silenceMs: undefined, watchFor, abandoned },

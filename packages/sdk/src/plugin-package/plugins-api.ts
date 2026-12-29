@@ -13,7 +13,7 @@ import { FileLineSchema, PluginFilesSchema } from './file-grants.js';
 /*
  * The daemon's plugin API for the cog (GET /api/plugins and the switch and job endpoints): what's
  * installed, each plugin's feature switches, and the extraction job, if any; and plugins added by
- * URL (preview, install, updates, rollback, remove).
+ * URL (preview, install, updates, remove).
  */
 
 const Feature = z.object({ available: z.boolean(), on: z.boolean() });
@@ -25,8 +25,6 @@ export const InstalledInfoSchema = z.object({
     /** false for a plain zip: there is no manifest to check for updates */
     updates: z.boolean(),
     autoUpdate: z.boolean(),
-    /** the version kept for a rollback */
-    previous: z.string().nullable(),
     /** a newer version found at the URL, not installed yet */
     update: z
         .object({
@@ -35,14 +33,15 @@ export const InstalledInfoSchema = z.object({
             sha256: Sha256Schema,
             /** permissions it asks for that this version doesn't have: it waits for consent */
             wants: z.array(PluginPermissionSchema),
-            /** it installs itself (auto-update on, nothing new asked, not rolled back from, not
-             * failed before) */
+            /** it installs itself (auto-update on, nothing new asked, not failed before) */
             automatic: z.boolean(),
             /** it will install itself once no game from this plugin is running */
             waitingForGame: z.boolean(),
         })
         .nullable(),
-    /** why the last update check or automatic update failed */
+    /** why the last update check failed, or "<version> couldn't be installed: <the reason>,
+     * <the working version> is still in use" for a version that failed its checks or didn't load
+     * (PLUGINS-09): the core's words, never the plugin's */
     checkError: z.string().nullable(),
     /** an index install (SETTINGS-93): the core's newer pin, not installed until the player
      * confirms it (SETTINGS-95); null for any other, or when the pin isn't newer */
@@ -90,7 +89,14 @@ export const MapsBuiltSchema = z.discriminatedUnion('state', [
         code: MapsCodeSchema,
         lastBuildFailed: z.literal(true).optional(),
     }),
-    z.object({ state: z.literal('none'), lastBuildFailed: z.literal(true).optional() }),
+    /* `someBuilt`: a run that stopped left maps on the PC, so Delete is offered (SETTINGS-696) */
+    z.object({
+        state: z.literal('none'),
+        lastBuildFailed: z.literal(true).optional(),
+        someBuilt: z.literal(true).optional(),
+        /* the last run was cancelled (the player's no, or a delete): the PC builds nothing by itself */
+        cancelled: z.literal(true).optional(),
+    }),
     /** `code`: null when the build record can't be read */
     z.object({
         state: z.literal('unknown'),
@@ -113,7 +119,12 @@ export const ReadingEntrySchema = z.object({
     /** the matched build: its manifest name, else its id's first characters */
     build: plainText(CREDIT_NAME_MAX).nullable(),
     how: z
-        .enum(['launch wrapper', "emulator's memory", "through RetroArch's network commands"])
+        .enum([
+            'launch wrapper',
+            "emulator's memory",
+            "program's memory",
+            "through RetroArch's network commands",
+        ])
         .nullable(),
     plugin: z.object({ name: plainText(CREDIT_NAME_MAX), version: z.string() }).nullable(),
     /** ISO 8601 */
@@ -137,6 +148,30 @@ export const KnownPluginSchema = z.object({
 });
 export type KnownPlugin = z.infer<typeof KnownPluginSchema>;
 
+/** The PC's answer on whether to ask "Build the maps for <game>?" (FIRSTRUN-10 to 15): the page
+ * draws it and decides none of it. */
+export const BuildAskSchema = z.object({
+    /** the folder a build would use now: MAP-88's rule, one that holds the game's files; null
+     * when there is none */
+    folder: z.string().nullable(),
+    /** no folder was looked for in any place the PC would offer (FIRSTRUN-15) */
+    missing: z.boolean(),
+    /** the player said Not now (FIRSTRUN-12) */
+    declined: z.boolean(),
+    /** how the last run with this asset code ended, when it was cancelled or failed: the
+     * player's no, kept over a restart (MAP-81) */
+    ended: z.enum(['cancelled', 'failed']).nullable(),
+});
+export type BuildAsk = z.infer<typeof BuildAskSchema>;
+
+/** The folder the PC found a game running from (GAMEDIR-07). `lines` is what an agreement adds
+ * (FIRSTRUN-90); an older daemon sends none, and the page still lists, so it defaults to empty. */
+export const FoundFolderSchema = z.object({
+    id: z.string(),
+    folder: z.string(),
+    lines: z.array(FileLineSchema).default([]),
+});
+
 export const PluginViewSchema = z.object({
     id: z.string(),
     /* the manifest's rule: About shows it as a heading */
@@ -157,6 +192,10 @@ export const PluginViewSchema = z.object({
      * `shownCredits` keeps the rest when one fails */
     credits: z.preprocess(shownCredits, PluginCreditsSchema),
     features: z.object({ live: Feature, assets: Feature }),
+    /** whether the PC can read any of its games on Windows: one read inside an emulator, or a
+     * program the core lists there. False says "Not read on Windows yet" on a Windows PC
+     * (FIRSTRUN-32); absent from a PC that doesn't say, taken as unknown, never as false */
+    readsOnWindows: z.boolean().optional(),
     /** what it may read and fetch, in the core's words: the permission lines shown at install
      * (SETTINGS-72); each line's own text is the manifest's, shown as text */
     mayRead: z.array(plainText(300)),
@@ -187,8 +226,14 @@ export const PluginViewSchema = z.object({
             unoffered: z.array(z.object({ folder: z.string(), reason: z.string() })).default([]),
             /** the folder the PC found this game running from, shown before anything is read
              * from it (GAMEDIR-07): `id` is what an answer names, `folder` how a screen says it */
-            found: z.object({ id: z.string(), folder: z.string() }).nullable().optional(),
+            found: FoundFolderSchema.nullable().optional(),
+            /** the files this game's maps are built from and the folders the manifest looks in,
+             * one line per folder (FILES-32); absent for a game that can't build maps */
+            lookedFor: z.array(FileLineSchema).optional(),
             maps: MapsBuiltSchema,
+            /** what the first-run build question needs, decided by the PC (FIRSTRUN-10 to 15):
+             * absent for a game that can't build maps */
+            build: BuildAskSchema.optional(),
         }),
     ),
 });
@@ -256,6 +301,8 @@ export const PluginsResponseSchema = z.object({
     /** why no folder is offered for map builds to any plugin now (on Windows, until Windows has
      * said where the player's own files are: FILES-19), or null */
     foldersError: z.string().nullable(),
+    /** why every plugin switch reads off (plugins.json can't be used), or null (SETTINGS-177) */
+    switchesProblem: z.string().nullable(),
     /** what the player blocked that no loaded plugin offers now, so it can be allowed again; or
      * why the block file can't be used (SETTINGS-78, 79) */
     reading: z.array(ReadingEntrySchema),

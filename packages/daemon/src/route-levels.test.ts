@@ -20,7 +20,9 @@ import { newLiveSession } from './live-session.js';
 import { NO_MISSION_LABELS } from './pack/mission-labels.js';
 import { NetworkAccess } from './network/network-access.js';
 import { PackCatalog } from './pack/pack-views.js';
-import { ONLY_PAIRED, ONLY_PC } from './pairing/pairing.js';
+import { ConnectPhone } from './pairing/connect-phone.js';
+import { BuildQuestion } from './plugins/build-question.js';
+import { ONLY_PAIRED, ONLY_PC, refusalFor } from './pairing/pairing.js';
 import { ProblemLog } from './problems/problem-log.js';
 import { ProblemRoutes } from './problems/problem-routes.js';
 import type { Route, Who } from './http/routes.js';
@@ -86,6 +88,14 @@ function fullContext(): HttpContext {
         network: networkAccess(),
         https: { httpsName: null, authority: null, hostname: 'testhost' },
         pairing: noPairing(tmp),
+        buildQuestion: new BuildQuestion(tmp, () => {}),
+        connect: new ConnectPhone({
+            main: () => 'pc',
+            isOn: () => false,
+            turnOn: () => Promise.resolve(null),
+            now: () => 0,
+            log: () => {},
+        }),
         guides: new GuideRoutes(new PlayerStore(tmp)),
     };
 }
@@ -130,7 +140,7 @@ const levelsOf = (routes: readonly Route[]): Record<string, Who> =>
 beforeAll(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-route-levels-'));
     fs.mkdirSync(path.join(tmp, 'web'));
-    fs.writeFileSync(path.join(tmp, 'web', 'index.html'), '<!doctype html><p>app</p>');
+    fs.writeFileSync(path.join(tmp, 'web', 'index.html'), '<!doctype html><head></head><p>app</p>');
 });
 
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -138,15 +148,14 @@ afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 describe('every route names who may use it (PAIRING-16, 27)', () => {
     it('PAIRING-43: the whole table: a new route fails here until its level is written down', () => {
         expect(levelsOf(routesFor(fullContext()))).toEqual({
-            'GET /api/packs/…': 'anyone',
-            'GET /api/plugins': 'anyone',
-            'GET /api/maps-built/…': 'anyone',
-            'GET /api/plugin-notices/…': 'anyone',
+            'GET /api/packs/…': 'paired',
+            'GET /api/plugins': 'paired',
+            'GET /api/maps-built/…': 'paired',
+            'GET /api/plugin-notices/…': 'paired',
             'POST /api/plugins/preview': 'paired',
             'POST /api/plugins/install': 'paired',
             'POST /api/plugins/install-known': 'paired',
             'POST /api/plugins/update': 'paired',
-            'POST /api/plugins/rollback': 'paired',
             'POST /api/plugins/remove': 'paired',
             'POST /api/plugins/auto-update': 'paired',
             'POST /api/plugins/hide': 'paired',
@@ -161,24 +170,33 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             /* SETTINGS-119: forgetting an answer is changing settings */
             'POST /api/plugins/consent-forget': 'paired',
             'POST /api/plugins/block-folder': 'paired',
+            /* SETTINGS-278: the Permissions page's status and switches change what a plugin reads */
+            'GET /api/permissions': 'paired',
+            'POST /api/permissions/read': 'paired',
+            'POST /api/permissions/live': 'paired',
+            'POST /api/permissions/folder': 'paired',
+            'POST /api/permissions/remove': 'paired',
             'POST /api/jobs/start': 'paired',
             'POST /api/jobs/cancel': 'paired',
             'POST /api/plugins/files': 'paired',
             /* GAMEDIR-13: agreeing to the folder a game runs from changes what a plugin reads */
             'POST /api/plugins/game-folder': 'paired',
-            'GET /api/problems': 'anyone',
+            'GET /api/problems': 'paired',
             'GET /api/problems/messages': 'pc',
-            'POST /api/problems/page': 'anyone',
-            'POST /api/problems/reported': 'anyone',
-            'GET /api/updates': 'anyone',
+            'POST /api/problems/page': 'paired',
+            'POST /api/problems/reported': 'paired',
+            'GET /api/updates': 'paired',
             'POST /api/updates/switch': 'paired',
             'POST /api/updates/check': 'paired',
             'POST /api/updates/install': 'paired',
             'POST /api/updates/accept': 'paired',
-            'GET /api/uninstall': 'anyone',
+            'GET /api/uninstall': 'paired',
             'POST /api/uninstall': 'pc',
-            'GET /api/network': 'anyone',
-            'POST /api/network': 'anyone',
+            'GET /api/storage': 'paired',
+            /* SETTINGS-690: removes a game's built maps, as starting a build is for the paired */
+            'POST /api/maps/delete': 'paired',
+            'GET /api/network': 'paired',
+            'POST /api/network': 'paired',
             'POST /api/certificate/reset': 'pc',
             'GET /api/pairing': 'anyone',
             /* PAIRING-60: the main device or the PC */
@@ -186,6 +204,8 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/pairing/cancel': 'primary',
             'POST /api/pairing/remove': 'primary',
             'POST /api/pairing/reset': 'primary',
+            /* PAIRING-79: the PC moves the main device */
+            'POST /api/pairing/main': 'pc',
             'POST /api/pairing/pair': 'anyone',
             /* PAIRING-59: the first load's claim */
             'POST /api/pairing/claim': 'anyone',
@@ -193,19 +213,25 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'GET /reset-pairing': 'pc',
             /* PAIRING-65: the PC's page asks once whether GameSlate was just reset */
             'POST /api/first-boot': 'pc',
+            /* FIRSTRUN-04, 05: the PC's page asks whether the PC just asked for the Connect card; `gameslate connect` asks */
+            'POST /api/connect-card': 'pc',
+            'POST /api/connect': 'pc',
+            /* FIRSTRUN-12: whom the player said not now to the build question: any screen reads it, a device that may change plugins answers */
+            'POST /api/build-question': 'paired',
             'OPTIONS /api/ping': 'anyone',
-            'GET /api/guides': 'anyone',
+            'GET /api/guides': 'paired',
             'POST /api/guides': 'paired',
             'POST /api/guides/remove': 'paired',
-            'GET /api/guides/icon/…': 'anyone',
+            'GET /api/guides/icon/…': 'paired',
             'GET /api/hostnames': 'anyone',
+            'GET /api/app-build': 'anyone',
             'GET /api/ping': 'anyone',
-            'ANY /healthz': 'anyone',
-            'GET /api/disc': 'anyone',
+            'ANY /healthz': 'pc',
+            'GET /api/disc': 'paired',
             'GET /gameslate.crt': 'anyone',
             'GET /tls-probe.png': 'anyone',
-            'ANY /local-assets/…': 'anyone',
-            'ANY /registry/…': 'anyone',
+            'ANY /local-assets/…': 'paired',
+            'ANY /registry/…': 'paired',
         });
     });
 
@@ -214,8 +240,37 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
         expect(levelsOf(networkHttpRoutes(ctx))).toEqual({
             'GET /': 'anyone',
             'GET /gameslate.crt': 'anyone',
-            'POST /api/network': 'anyone',
         });
+    });
+});
+
+/* The Origin check is what keeps another site's page in the player's own browser, the PC's
+ * included, from changing anything: every POST route the daemon serves, with every module
+ * present, refuses a foreign Origin, so a route added without it fails here (FIRSTRUN-12). */
+describe('every change route refuses a page from another site', () => {
+    it('a POST with a foreign Origin, from the PC itself, is refused by each route', async () => {
+        const ctx = fullContext();
+        const posts = routesFor(ctx).filter(r => r.method === 'POST');
+        expect(posts.map(r => r.path)).toContain('/api/build-question');
+        const server = http.createServer((req, res) => handleHttp(ctx, req, res));
+        await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+        const address = server.address();
+        const port = typeof address === 'object' && address ? address.port : 0;
+        try {
+            const answered: Record<string, number> = {};
+            for (const route of posts) {
+                const resp = await fetch(
+                    `http://127.0.0.1:${port}${route.path}${route.prefix ? 'x' : ''}`,
+                    { method: 'POST', headers: { origin: 'http://evil.example' }, body: '{}' },
+                );
+                answered[route.path] = resp.status;
+            }
+            expect(
+                Object.fromEntries(Object.entries(answered).filter(([, s]) => s !== 403)),
+            ).toEqual({});
+        } finally {
+            server.close();
+        }
     });
 });
 
@@ -294,11 +349,12 @@ describe('the gate is the matched route, not its path', () => {
         });
     });
 
-    /* the old gate answered 403 to any POST under /api/plugins/: now no route, no answer but 404 */
-    it("a path no route takes is the web app's 404, whoever asks", async () => {
+    /* the old gate answered 403 to any POST under /api/plugins/: now no route, no answer but a
+     * 404 as JSON (PAIRING-70), whoever asks */
+    it('a path no route takes under /api/ is a 404 as JSON, whoever asks', async () => {
         expect(await post('/api/plugins/no-such-thing', `testhost:${port}`)).toEqual({
             status: 404,
-            body: 'Not Found',
+            body: JSON.stringify({ error: 'Not Found' }),
         });
     });
 
@@ -317,7 +373,7 @@ describe("network http's routes are gated the same way (PAIRING-03)", () => {
         .flat()
         .find(a => a?.family === 'IPv4' && !a.internal)?.address;
 
-    it('the switch route marked for paired devices is refused there', async () => {
+    it('PAIRING-82: a plain-http POST of the switch from the network reaches no route: the landing page answers', async () => {
         if (lan === undefined)
             throw new Error('this test needs a network address on this machine (none is up)');
         const address = lan;
@@ -359,8 +415,8 @@ describe("network http's routes are gated the same way (PAIRING-03)", () => {
                 },
             );
             expect(answer).toEqual({
-                status: 403,
-                body: JSON.stringify({ error: ONLY_PAIRED }),
+                status: 404,
+                body: 'Open this page in a browser to set up this device.',
             });
             expect(ran).toEqual([]);
         } finally {
@@ -375,15 +431,15 @@ describe('every WebSocket message names who may send it (PAIRING-16)', () => {
     it('PAIRING-43: the whole table: a new message fails here until its level is written down', () => {
         /* an old app's `auth` is ignored before any level (PAIRING-23) */
         expect(Object.keys(WS_MESSAGE_WHO).sort()).toEqual(types.filter(t => t !== 'auth').sort());
-        /* pins, notes, the spotlight and the trail: any device may change what screens show */
+        /* the live socket is for a paired device or the PC (PAIRING-69): no message is open */
         expect(WS_MESSAGE_WHO).toEqual({
-            resync: 'anyone',
-            spotlight: 'anyone',
-            trail: 'anyone',
-            'pin:done': 'anyone',
-            'pin:resetGame': 'anyone',
-            'pin:custom:upsert': 'anyone',
-            'pin:custom:delete': 'anyone',
+            resync: 'paired',
+            spotlight: 'paired',
+            trail: 'paired',
+            'pin:done': 'paired',
+            'pin:resetGame': 'paired',
+            'pin:custom:upsert': 'paired',
+            'pin:custom:delete': 'paired',
         });
     });
 
@@ -431,9 +487,9 @@ describe('every WebSocket message names who may send it (PAIRING-16)', () => {
         await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
         const bound = server.address();
         const port = typeof bound === 'object' && bound ? bound.port : 0;
-        const spotlightFrom = async (hostHeader: string) => {
+        const spotlightFrom = async (hostHeader: string, headers: Record<string, string> = {}) => {
             const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, {
-                headers: { host: hostHeader },
+                headers: { host: hostHeader, ...headers },
             });
             await new Promise<void>((resolve, reject) => {
                 ws.once('open', () => resolve());
@@ -511,24 +567,18 @@ describe('every WebSocket message names who may send it (PAIRING-16)', () => {
         keep.push(ws);
     }
 
-    it('NETWORK-21: unpaired sockets fill a share of their own: the PC and a paired device still open', async () => {
+    it('PAIRING-69: an unpaired device is refused (403) before it takes a place: the PC and a paired device still open', async () => {
         /* over loopback http, Host `testhost` is an unpaired device, `localhost` the PC; `x-test-paired` makes one paired */
-        const lines: string[] = [];
-        const sockets = new SocketCounts(
-            { ...NO_LIMIT, unpaired: 2, total: 4 },
-            { warn: line => lines.push(line), now: () => 0 },
-        );
-        const s = await liveSession(WS_MESSAGE_WHO, { sockets, paired: true });
+        const s = await liveSession(WS_MESSAGE_WHO, {
+            sockets: new SocketCounts({ ...NO_LIMIT, total: 2 }),
+            paired: true,
+        });
         const open: WebSocket[] = [];
         try {
-            await admitted(s.port, 'testhost', open);
-            await admitted(s.port, 'testhost', open);
-            expect(await openScreen(s.port, 'testhost')).toBe(503);
-            expect(lines).toHaveLength(1);
-            expect(lines[0]).toContain('unpaired');
+            for (let i = 0; i < 3; i++) expect(await openScreen(s.port, 'testhost')).toBe(403);
             await admitted(s.port, 'localhost', open);
             await admitted(s.port, 'testhost', open, { 'x-test-paired': '1' });
-            /* the whole is still the whole: four are open */
+            /* the whole is still the whole: two are open */
             expect(await openScreen(s.port, 'localhost')).toBe(503);
         } finally {
             for (const ws of open) ws.terminate();
@@ -539,13 +589,15 @@ describe('every WebSocket message names who may send it (PAIRING-16)', () => {
     it('NETWORK-21: the daemon past all its sockets refuses anyone, the PC too, until one closes', async () => {
         const s = await liveSession(WS_MESSAGE_WHO, {
             sockets: new SocketCounts({ ...NO_LIMIT, total: 3 }),
+            paired: true,
         });
         const open: WebSocket[] = [];
+        const paired = { 'x-test-paired': '1' };
         try {
             for (const who of ['localhost', 'testhost', 'localhost'])
-                await admitted(s.port, who, open);
+                await admitted(s.port, who, open, who === 'testhost' ? paired : {});
             expect(await openScreen(s.port, 'localhost')).toBe(503);
-            expect(await openScreen(s.port, 'testhost')).toBe(503);
+            expect(await openScreen(s.port, 'testhost', paired)).toBe(503);
             const first = open[0];
             const closed = new Promise<void>(r => first?.once('close', () => r()));
             first?.close();
@@ -577,10 +629,10 @@ describe('every WebSocket message names who may send it (PAIRING-16)', () => {
         }
     });
 
-    it('PAIRING-43: a message marked for paired devices is dropped from an unpaired one, and taken from the PC', async () => {
-        const s = await liveSession({ ...WS_MESSAGE_WHO, spotlight: 'paired' });
+    it('PAIRING-43: a message marked for the PC is dropped from a paired device, and taken from the PC', async () => {
+        const s = await liveSession({ ...WS_MESSAGE_WHO, spotlight: 'pc' }, { paired: true });
         try {
-            await s.spotlightFrom(`testhost:${s.port}`);
+            await s.spotlightFrom(`testhost:${s.port}`, { 'x-test-paired': '1' });
             expect(s.live.activeSpotlight).toBeNull();
             await s.spotlightFrom(`localhost:${s.port}`);
             expect(s.live.activeSpotlight).toMatchObject({ landmarkId: 'chest-1' });
@@ -589,13 +641,159 @@ describe('every WebSocket message names who may send it (PAIRING-16)', () => {
         }
     });
 
-    it("today's table takes the spotlight from an unpaired device", async () => {
-        const s = await liveSession(WS_MESSAGE_WHO);
+    it('PAIRING-69: the table takes the spotlight from a paired device; an unpaired device’s socket is refused at the upgrade and shares nothing', async () => {
+        const s = await liveSession(WS_MESSAGE_WHO, { paired: true });
         try {
-            await s.spotlightFrom(`testhost:${s.port}`);
+            expect(await openScreen(s.port, 'testhost')).toBe(403);
+            expect(s.live.activeSpotlight).toBeNull();
+            await s.spotlightFrom(`testhost:${s.port}`, { 'x-test-paired': '1' });
             expect(s.live.activeSpotlight).toMatchObject({ landmarkId: 'chest-1' });
         } finally {
             s.close();
         }
+    });
+});
+
+/*
+ * Only a paired device gets in (PAIRING-69 to 71, docs/specs/only-paired.md): what an unpaired
+ * device may reach is this list and nothing else. A route added as `anyone` fails here until it
+ * is written down, and a listed route that was removed fails too.
+ */
+
+/** PAIRING-70's items 2 to 7 by method and path: item 1, the app's own files, is the fall-through. */
+const OPEN_TO_UNPAIRED = [
+    'GET /api/pairing',
+    'POST /api/pairing/pair',
+    'POST /api/pairing/claim',
+    'GET /gameslate.crt',
+    'GET /tls-probe.png',
+    'GET /api/app-build',
+    'GET /api/hostnames',
+    'GET /api/ping',
+    'OPTIONS /api/ping',
+];
+
+const GUIDE_SITE = 'https://guide-site.example';
+
+describe('an unpaired device reaches only what PAIRING-70 lists (PAIRING-69, 70, 71)', () => {
+    it('PAIRING-71: every `anyone` route is on the list, and every listed route is `anyone`', () => {
+        const open = Object.entries(levelsOf(routesFor(fullContext())))
+            .filter(([, who]) => who === 'anyone')
+            .map(([route]) => route);
+        expect(open.sort()).toEqual([...OPEN_TO_UNPAIRED].sort());
+    });
+
+    it('PAIRING-71: no WebSocket message is open to an unpaired device', () => {
+        expect(Object.entries(WS_MESSAGE_WHO).filter(([, who]) => who === 'anyone')).toEqual([]);
+    });
+
+    it('PAIRING-82: plain http from the network answers the landing page and the certificate, no switch', () => {
+        expect(levelsOf(networkHttpRoutes(fullContext()))).toEqual({
+            'GET /': 'anyone',
+            'GET /gameslate.crt': 'anyone',
+        });
+    });
+
+    /* a loopback socket naming the machine's host name isn't the PC (PAIRING-10), and over plain
+     * http no cookie counts: an unpaired device, the third way in of PAIRING-69 */
+    type Answer = { status: number; headers: http.IncomingHttpHeaders; body: string };
+    let server: http.Server;
+    let port = 0;
+    const ran: string[] = [];
+    const spied = (c: HttpContext): Route[] =>
+        routesFor(c).map(r => ({
+            ...r,
+            handle: (_req, res) => {
+                ran.push(`${r.method ?? 'ANY'} ${r.path}`);
+                res.writeHead(200).end('ran');
+            },
+        }));
+
+    beforeAll(async () => {
+        const base = fullContext();
+        /* the request that says so is a device the PC paired, as the upgrade tests above do */
+        const unpairedAskerOf = base.pairing.askerOf.bind(base.pairing);
+        vi.spyOn(base.pairing, 'askerOf').mockImplementation(req =>
+            req.headers['x-test-paired'] === '1'
+                ? {
+                      kind: 'paired',
+                      device: { id: 'd1', name: 'Phone', lastSeen: 0, main: false },
+                      secret: 's',
+                  }
+                : unpairedAskerOf(req),
+        );
+        const context: HttpContext = {
+            ...base,
+            guides: { routes: () => base.guides.routes(), frameOrigins: () => [GUIDE_SITE] },
+        };
+        server = http.createServer((req, res) => handleHttp(context, req, res, spied));
+        await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+        const address = server.address();
+        port = typeof address === 'object' && address ? address.port : 0;
+    });
+    afterAll(() => server.close());
+
+    const ask = (
+        method: string,
+        target: string,
+        headers: Record<string, string> = {},
+    ): Promise<Answer> =>
+        new Promise((resolve, reject) => {
+            http.request(
+                {
+                    host: '127.0.0.1',
+                    port,
+                    method,
+                    path: target,
+                    agent: false,
+                    headers: { host: `testhost:${port}`, ...headers },
+                },
+                res => {
+                    let body = '';
+                    res.on('data', (c: Buffer) => (body += c.toString('utf8')));
+                    res.on('end', () =>
+                        resolve({ status: res.statusCode ?? 0, headers: res.headers, body }),
+                    );
+                },
+            )
+                .on('error', reject)
+                .end();
+        });
+
+    it('PAIRING-71: each route not on the list is refused by its level, and its handle never runs', async () => {
+        const closed = routesFor(fullContext()).filter(
+            r => !OPEN_TO_UNPAIRED.includes(`${r.method ?? 'ANY'} ${r.path}`),
+        );
+        expect(closed.length).toBeGreaterThan(40);
+        const wrong: string[] = [];
+        for (const route of closed) {
+            const resp = await ask(
+                route.method ?? 'GET',
+                `${route.path}${route.prefix ? 'x' : ''}`,
+            );
+            const error = refusalFor(route.who, { kind: 'unpaired' });
+            const want = JSON.stringify(route.refusal ? route.refusal(error ?? '') : { error });
+            if (resp.status !== 403 || resp.body !== want)
+                wrong.push(`${route.method ?? 'ANY'} ${route.path}: ${resp.status}`);
+        }
+        expect(wrong).toEqual([]);
+        expect(ran).toEqual([]);
+    });
+
+    it('PAIRING-70: an unknown path is the web app’s file or 404, an /api/ one is 404 as JSON, and no guide site is in their headers', async () => {
+        const page = await ask('GET', '/');
+        expect(page.status).toBe(200);
+        const missing = await ask('GET', '/no-such-file.js');
+        expect(missing.status).toBe(404);
+        const api = await ask('GET', '/api/no-such-route');
+        expect(api.status).toBe(404);
+        expect(api.headers['content-type']).toContain('application/json');
+        expect(api.body).toBe(JSON.stringify({ error: 'Not Found' }));
+        for (const answer of [page, missing, api])
+            expect(JSON.stringify([answer.headers, answer.body])).not.toContain(GUIDE_SITE);
+        /* a paired device's page carries the saved guides' sites, as before */
+        const paired = await ask('GET', '/', { 'x-test-paired': '1' });
+        expect(paired.headers['content-security-policy']).toContain(GUIDE_SITE);
+        expect(ran).toEqual([]);
     });
 });

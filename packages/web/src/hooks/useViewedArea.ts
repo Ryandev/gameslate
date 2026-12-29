@@ -1,3 +1,4 @@
+import { withSharedFloors } from '../session/sharedLayers.js';
 import { useEffect, useMemo } from 'react';
 import type {
     GameManifest,
@@ -10,6 +11,7 @@ import { getActiveObjectivesForDifficulty } from '@gameslate/sdk';
 import { floorButtonLabels } from '../map/floor-names.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import type { AppModel } from './useAppModel.js';
+import type { CameFrom } from '../map/exitTap.js';
 import type { PanelId } from '../settings/appConfig.js';
 
 /* ITEMS-76, MAP-310: the Map opened on an area the player isn't in, held until the player taps
@@ -23,6 +25,8 @@ export interface ViewedArea {
     wasFollowing: boolean;
     /** the floor that holds the pin, which the map opens on */
     layerId?: string;
+    /** opened by tapping an exit: the place left, whose exit back lights (MAP-519) */
+    cameFrom?: CameFrom;
 }
 
 export interface ViewedAreaDeps {
@@ -51,6 +55,7 @@ export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null 
     const { resumeFollow, resumeLayer, homeMap } = d;
     const wasFollowing = viewedArea?.wasFollowing ?? false;
     const layerId = viewedArea?.layerId;
+    const cameFrom = viewedArea?.cameFrom;
     const id = viewedArea?.gameId === gameId ? viewedArea?.locationId : undefined;
     const area = id !== undefined && id !== gameState?.locationId ? manifest?.locations[id] : null;
     const difficulty = gameState?.difficulty;
@@ -105,7 +110,12 @@ export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null 
             customPinsForLocation: [],
             activeObjectives: objectives,
             activeObjectiveIds: new Set(objectives.map(o => o.id)),
-            viewing: { hereName: d.hereName, onFollow: () => leave('', true), layerId },
+            viewing: {
+                hereName: d.hereName,
+                onFollow: () => leave('', true),
+                layerId,
+                cameFrom,
+            },
         };
     }, [
         id,
@@ -120,6 +130,7 @@ export function useViewedArea(d: ViewedAreaDeps): Partial<MapPanelProps> | null 
         homeMap,
         wasFollowing,
         layerId,
+        cameFrom,
     ]);
 }
 
@@ -158,8 +169,31 @@ export function showAreaPin(
         wasFollowing: d.followNow.current,
         layerId,
     });
-    d.showSpotlight({ landmarkId: lm.id, label: lm.label });
+    /* no label: the Map names the pin as its level does, "?" while it holds it back (SPOILERS-76) */
+    d.showSpotlight({ landmarkId: lm.id });
     d.setActivePanel('map');
+}
+
+/** "Open map" on a pin that opens a place (MAP-499): shows that place as a visited place, on the
+ * floor the Map opens it on, with no pin lit and no route. */
+export function openPlaceMap(
+    d: Pick<ViewedAreaDeps, 'gameId' | 'setViewedArea' | 'showSpotlight'> & {
+        followNow: { current: boolean };
+        /** while a place is already shown, the follow it was opened with: the way back is the same */
+        wasFollowing?: boolean;
+    },
+    locationId: string,
+    /** opened by tapping an exit: the place left, and the floor that leads back to it (MAP-574) */
+    by?: { cameFrom: CameFrom; layerId?: string | undefined },
+): void {
+    d.setViewedArea({
+        gameId: d.gameId,
+        locationId,
+        wasFollowing: d.wasFollowing ?? d.followNow.current,
+        ...(by?.layerId === undefined ? {} : { layerId: by.layerId }),
+        ...(by ? { cameFrom: by.cameFrom } : {}),
+    });
+    d.showSpotlight(null);
 }
 
 /** The app model's pieces `useViewedArea` reads. */
@@ -176,7 +210,8 @@ export function useViewedAreaOf(
         showSpotlight: m.live.showSpotlight,
         resumeFollow: m.shell.followMemo.resume,
         resumeLayer: m.shell.followMemo.layer,
-        homeMap: m.locMap,
+        /* the Whole map's tab is there from a visited place too (MAP-310) */
+        homeMap: m.locMap && withSharedFloors(m.manifest, m.gameState?.locationId ?? '', m.locMap),
     });
 }
 

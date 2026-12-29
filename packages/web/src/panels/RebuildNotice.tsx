@@ -9,18 +9,20 @@ import type { AppModel } from '../hooks/useAppModel.js';
 /** The line, or nothing when the build is current, none was built or no plugin can rebuild. */
 export function RebuildNotice({
     pluginId,
+    gameId,
     onOpen,
 }: {
-    /** the plugin whose newer code the maps lack (`mapsOlderBy`) */
+    /** the plugin whose newer code the maps lack (`mapsOlderBy`): none, no line */
     pluginId: string | null;
-    /** opens the cog on this plugin's card, where its games' build buttons are */
-    onOpen: (pluginId: string) => void;
+    gameId: string | null;
+    /** opens the game's own page in Settings, where its build button is (SETTINGS-374) */
+    onOpen: (gameId: string) => void;
 }) {
-    if (!pluginId) return null;
+    if (!pluginId || !gameId) return null;
     return (
         <p className="plugin-job-note" role="status">
             This game&apos;s maps and pictures were built with an older version.{' '}
-            <button type="button" className="text-link-btn" onClick={() => onOpen(pluginId)}>
+            <button type="button" className="text-link-btn" onClick={() => onOpen(gameId)}>
                 Rebuild in the cog (⚙)
             </button>
         </p>
@@ -28,6 +30,6 @@ export function RebuildNotice({
 }
 
 /** The line for the game shown, as the panels place it. */
-export function rebuildNoticeFor(m: Pick<AppModel, 'mapsOlderBy' | 'shell'>) {
-    return <RebuildNotice pluginId={m.mapsOlderBy} onOpen={m.shell.openPlugin} />;
+export function rebuildNoticeFor(m: Pick<AppModel, 'mapsOlderBy' | 'gameId' | 'shell'>) {
+    return <RebuildNotice pluginId={m.mapsOlderBy} gameId={m.gameId} onOpen={m.shell.openGame} />;
 }

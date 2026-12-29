@@ -391,6 +391,20 @@ post_fail() {
 }
 systemctl --user daemon-reload || post_fail "systemd's user manager refused 'daemon-reload'" "The files are in place: run this again once it answers, and GameSlate is restarted then."
 systemctl --user enable "$SERVICE" > /dev/null 2>&1 || post_fail "couldn't enable $SERVICE" "See 'systemctl --user status $SERVICE'. Run this again once that is fixed."
+# With the service not running, whatever answers on its port isn't it (LINUXINSTALL-38): another program,
+# or another GameSlate whose "answer" would otherwise be taken for this install's. Only a message: nothing
+# is read or sent on the strength of what answers.
+PORT="${GAMESLATE_PORT:-4310}"
+port_accepts() {
+  "$DATA/node/bin/node" -e 'const s = require("node:net").connect({ host: "127.0.0.1", port: Number(process.argv[1]) }); s.setTimeout(2000); s.on("connect", () => process.exit(0)); s.on("error", () => process.exit(1)); s.on("timeout", () => process.exit(1));' "$PORT"
+}
+if ! service_active && port_accepts; then
+  if "$BIN/gameslate" status > /dev/null 2>&1; then
+    post_fail "Another GameSlate is already answering on port $PORT, and it isn't the service this install set up" "Stop that one (or log out and in again), then run this again."
+  else
+    post_fail "Another program is using port $PORT" "Close it, then run this again: GameSlate is started then."
+  fi
+fi
 if [ -e "$RESTART_MARK" ] || ! service_active; then
   # a restart takes a running service down too: with the old one running, it is this run's to start again
   if [ -n "$SWAP_OPEN" ] && [ -n "$WAS_ACTIVE" ]; then STOPPED=yes; fi

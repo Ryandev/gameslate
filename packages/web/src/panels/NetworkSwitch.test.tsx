@@ -7,6 +7,7 @@ import {
     NETWORK_SWITCH_LABEL,
     shareAddressLink,
     shareLink,
+    NetworkProvider,
     useNetwork,
     type NetworkRead,
 } from './NetworkSwitch.js';
@@ -70,7 +71,7 @@ describe('Share with another device, while other devices may not connect', () =>
     it('NETWORK-09: offers the one switch, with its note, and no QR code or link', () => {
         const r = share(read(OFF), true);
         expect(r.button(NETWORK_SWITCH_LABEL)).toBeDefined();
-        expect(r.container.querySelector('.chk.on')).toBeNull();
+        expect(r.container.querySelector('.switch.on')).toBeNull();
         expect(r.button('Show QR code')).toBeUndefined();
         expect(r.button('Copy link')).toBeUndefined();
         expect(said(r)).toContain(WINDOWS_LINE);
@@ -97,7 +98,7 @@ describe('Share with another device, while other devices may connect', () => {
         expect(r.link).toBe('http://chimeraos.local:4310/');
         expect(r.button('Show QR code')).toBeDefined();
         expect(r.button('Copy link')).toBeDefined();
-        expect(r.container.querySelector('.chk.on')).not.toBeNull();
+        expect(r.container.querySelector('.switch.on')).not.toBeNull();
     });
 
     it("NETWORK-10, PAIRING-05: on another device, the PC's link too, not the page's own https address", () => {
@@ -224,15 +225,44 @@ describe('useNetwork', () => {
         render(<Probe onRead={n => (latest = n)} />);
         const settle = () => act(async () => new Promise(resolve => setTimeout(resolve, 0)));
         await settle();
-        expect(latest?.network).toEqual({ view: OFF, error: null });
+        expect(latest?.network).toEqual({ view: OFF, error: null, code: null });
         answer = new Response(JSON.stringify(ON));
         act(() => latest?.set(true));
         await settle();
         expect(calls.at(-1)).toEqual({ url: '/api/network', body: '{"lan":true}' });
-        expect(latest?.network).toEqual({ view: ON, error: null });
+        expect(latest?.network).toEqual({ view: ON, error: null, code: null });
         answer = new Response(JSON.stringify({ error: 'refused here' }), { status: 403 });
         act(() => latest?.set(false));
         await settle();
-        expect(latest?.network).toEqual({ view: ON, error: 'refused here' });
+        expect(latest?.network).toEqual({ view: ON, error: 'refused here', code: null });
+    });
+
+    it('PAIRING-82: a page refused its first read (not yet paired) reads the switch again when the PC’s live heartbeat arrives', async () => {
+        let paired = false;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(
+                    paired
+                        ? new Response(JSON.stringify(ON))
+                        : new Response(JSON.stringify({ error: 'Not paired' }), { status: 403 }),
+                ),
+            ),
+        );
+        let latest: ReturnType<typeof useNetwork> | undefined;
+        const page = (told: boolean | null) => (
+            <NetworkProvider told={told}>
+                <Probe onRead={n => (latest = n)} />
+            </NetworkProvider>
+        );
+        const view = render(page(null));
+        const settle = () => act(async () => new Promise(resolve => setTimeout(resolve, 0)));
+        await settle();
+        expect(latest?.network.view).toBeUndefined();
+        expect(latest?.network.error).not.toBeNull();
+        paired = true;
+        view.rerender(page(true));
+        await settle();
+        expect(latest?.network).toEqual({ view: ON, error: null, code: null });
     });
 });

@@ -1,3 +1,4 @@
+import { fakePeImage } from '../../testing/fake-pe.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { guardNotNull } from '@gameslate/sdk';
@@ -37,7 +38,7 @@ describe('readableRegionsOf', () => {
 describe('sharedReadableRegionsOf', () => {
     it("names each rw-s file mapping's dev:inode, hex offset and file; private and GPU mappings have none", () => {
         expect(sharedReadableRegionsOf(parseProcMaps(`${MAPS}${MIRROR}\n`))).toEqual([
-            { start: 0x7e868cffb000n, end: 0x7e868d7fb000n },
+            { start: 0x7e868cffb000n, end: 0x7e868d7fb000n, privateAnonymous: true },
             {
                 start: 0x7e8674000000n,
                 end: 0x7e8678000000n,
@@ -58,6 +59,20 @@ describe('sharedReadableRegionsOf', () => {
                 },
             },
         ]);
+    });
+
+    it('WINMEM-15: marks only a private mapping with no file or name as private anonymous', () => {
+        const regions = sharedReadableRegionsOf(
+            parseProcMaps(
+                [
+                    '1000-2000 rw-p 00000000 00:00 0',
+                    '2000-3000 rw-p 00000000 00:00 0 [heap]',
+                    '3000-4000 rw-p 00001000 08:01 55 /usr/lib/libc.so.6',
+                    '4000-5000 rw-s 00000000 00:01 0',
+                ].join('\n'),
+            ),
+        );
+        expect(regions.map(r => r.privateAnonymous === true)).toEqual([true, false, false, false]);
     });
 
     it('gives a shared mapping without a name no path', () => {
@@ -123,6 +138,29 @@ describe.runIf(onLinux)('MONO-04: LinuxProcMemoryReader.findModule, on this proc
         /* the whole name, not part of a path */
         expect(reader.findModule(path.basename(path.dirname(file)))).toBeNull();
         reader.close();
+    });
+});
+
+describe('LinuxProcMemoryReader.findModule, in a game under Proton', () => {
+    it('MONO-26: gives a Windows library by its file name, with the id of its headers', () => {
+        const id = '8a9aa6d976cb69489e87c4330cf86369';
+        const [base, image] = [0x6ff0_0000n, fakePeImage(id)];
+        const map = (start: bigint, pathname: string) => ({
+            start,
+            end: start + 0x1000n,
+            readable: true,
+            pathname,
+        });
+        const reader: LinuxProcMemoryReader = Object.assign(
+            Object.create(LinuxProcMemoryReader.prototype),
+            {
+                mappings: [map(base, '/home/user/Game/mono.dll'), map(base + 0x1000n, '')],
+                read: (at: bigint, n: number) =>
+                    image.subarray(Number(at - base), Number(at - base) + n),
+            },
+        );
+        expect(reader.findModule('mono.dll')).toEqual({ base, build: { kind: 'id', id } });
+        expect(reader.findModule('other.dll')).toBeNull();
     });
 });
 

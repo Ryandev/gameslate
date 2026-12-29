@@ -34,6 +34,7 @@ import {
 import { builtStylesheet } from './ui-check-built-css.mjs';
 import { checkTextOnGold } from './ui-check-theme.mjs';
 import { measureWholePad, padPageProblems } from './ui-check-pad.mjs';
+import { measureOutlines, outlineProblems } from './ui-check-pad-outlines.mjs';
 import { bundle } from './ui-check-pad-phone-entry.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -105,8 +106,8 @@ async function checkWords(page, name, failures) {
     await page.locator('[data-label="Cross"]').click();
 }
 
-/** The pad at one size: both sets tapped, the words checked, a picture when asked. */
-async function checkSize({ browser, size, theme, sheet, script, shots }, failures) {
+/** A page of one size and theme with the pad's script in it, nothing mounted yet. */
+async function openPage({ browser, size, theme, sheet, script }) {
     const page = await browser.newPage({
         viewport: { width: size.width, height: size.height },
         /* a headless page drops a smooth scroll; the player who asks for none gets none */
@@ -129,6 +130,36 @@ async function checkSize({ browser, size, theme, sheet, script, shots }, failure
             [...theme.page, theme.ink],
         );
     await page.addScriptTag({ content: script });
+    return page;
+}
+
+/** Every pad, all but one button unused, on a theme's page or a manual's paper (PADREF-98). */
+async function checkOutlines(opts, failures) {
+    const page = await openPage(opts);
+    const pads = await page.evaluate(() => window.PAD_IDS);
+    if (pads.length === 0) failures.push('no pad to check the outlines of');
+    for (const pad of pads) {
+        await page.evaluate(
+            ([id, paper]) => {
+                const root = document.getElementById('root');
+                root.innerHTML = paper
+                    ? '<div class="ref-manual"><div class="ref-page"><div></div></div></div>'
+                    : '<div></div>';
+                window.mountUnused(root.querySelector('div:not(:has(*))'), id);
+            },
+            [pad, opts.theme.paper === true],
+        );
+        await page.waitForSelector('.pad-svg');
+        for (const p of outlineProblems(await page.evaluate(measureOutlines)))
+            failures.push(`${opts.theme.name}, ${pad} pad: ${p}`);
+    }
+    await page.close();
+}
+
+/** The pad at one size: both sets tapped, the words checked, a picture when asked. */
+async function checkSize(opts, failures) {
+    const { size, theme, shots } = opts;
+    const page = await openPage(opts);
     await page.evaluate(() => window.mountPad(document.getElementById('root')));
     await page.waitForSelector('.pad-board');
     const sets = await page.locator('.pad-switch-btn').count();
@@ -173,6 +204,8 @@ async function main() {
                     { browser, size, theme, sheet, script, shots },
                     failures,
                 );
+        for (const theme of [...THEMES, { name: "a manual's paper", paper: true }])
+            await checkOutlines({ browser, size: SIZES[1], theme, sheet, script }, failures);
     } finally {
         await browser.close();
     }

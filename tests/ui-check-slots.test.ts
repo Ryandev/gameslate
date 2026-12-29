@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { idsIn, placeholderPng, slotProblems } from '../tools/ui-check-slots.mjs';
+import { idsIn, placeholderPng, slotProblems, tileProblems } from '../tools/ui-check-slots.mjs';
 
 const slot = (x: number, y: number, w: number, h: number) => ({ x, y, w, h, inside: true });
 /* a grid laid out as declared: room for `columns` slots of up to 200 px across 1000 px */
@@ -75,5 +75,41 @@ describe('placeholder icons', () => {
         expect([
             ...idsIn({ a: 'hookshot', b: ['song_note_sun', 'Not an id'], c: { d: 3 } }),
         ]).toEqual(['hookshot', 'song_note_sun']);
+    });
+});
+
+describe('picture tiles, which a manual draws in place of slots', () => {
+    const box = (x: number, y: number, w: number, h: number) => ({ x, y, w, h });
+    const tile = (x: number, name = 'Bombs') => ({
+        ...box(x, 0, 80, 110),
+        name,
+        pic: { ...box(x + 5, 5, 70, 70), loaded: true },
+        label: box(x + 5, 80, 70, 25),
+    });
+
+    it('REFMAN-31: passes tiles that keep apart and hold their picture and name', () =>
+        expect(tileProblems([tile(0), tile(90)])).toEqual([]));
+
+    it('REFMAN-31: passes a "?" and a thing with no picture built', () =>
+        expect(
+            tileProblems([
+                { ...tile(0), pic: null },
+                { ...tile(90, '?'), pic: null, label: null },
+            ]),
+        ).toEqual([]));
+
+    it('REFMAN-31: flags a spill, an overlap, a name on its picture, no name and no picture drawn', () => {
+        const bad = tile(0);
+        expect(tileProblems([{ ...bad, label: box(5, 80, 120, 25) }])).toEqual([
+            'tile 0 ("Bombs")\'s content spills out of it',
+        ]);
+        expect(tileProblems([bad, tile(40)])).toEqual(['tiles 0 and 1 overlap']);
+        expect(tileProblems([{ ...bad, label: box(5, 60, 70, 25) }])).toEqual([
+            'tile 0 ("Bombs")\'s name lies on its picture',
+        ]);
+        expect(tileProblems([tile(0, '')])).toEqual(['tile 0 has no name']);
+        expect(tileProblems([{ ...bad, pic: { ...bad.pic, loaded: false } }])).toEqual([
+            'tile 0 ("Bombs")\'s picture didn\'t draw',
+        ]);
     });
 });

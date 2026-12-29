@@ -7,13 +7,7 @@ import {
     type InputPick,
     type LocalManifest,
 } from '@gameslate/sdk';
-import {
-    AssetSandbox,
-    errorText,
-    InputSet,
-    type BuiltAsset,
-    type WasmFile,
-} from '@gameslate/sdk/host';
+import { errorText, type BuiltAsset, type WasmFile } from '@gameslate/sdk/host';
 import { monotonicMs } from '@gameslate/sources';
 import { recordEnded, recordRun, recordStarted, type AssetCode } from './build-record.js';
 import {
@@ -24,7 +18,8 @@ import {
 } from '@gameslate/sdk/assets-core';
 import { bringForward } from './job-priority.js';
 import { rest, restMs, restPacer } from './job-rest.js';
-import { failureLine, hasMaps, partsToRedo } from './job-format.js';
+import { builtEvent, failureLine, hasMaps, partsToRedo } from './job-format.js';
+import { listAssets, openSandbox } from './job-listing.js';
 import { listedNavs, unjoinedNavs } from './nav-check.js';
 import { AssetStamps, runKey } from './stamps.js';
 import type { WebpEncoder } from './webp.js';
@@ -83,7 +78,8 @@ export type JobEvent =
     | { kind: 'started'; id: string; label: string }
     /* a gentle builder is resting between parts (MAP-321); the next `started` ends it */
     | { kind: 'resting' }
-    /* `locations`: the places whose maps this part has just written into the index (MAP-52) */
+    /* `locations`: the places whose maps this part has just written into the index (MAP-52);
+     * `entries`: how many other things it listed (icons, maps, meshes, walk data: MAP-140) */
     | {
           kind: 'built';
           id: string;
@@ -91,6 +87,7 @@ export type JobEvent =
           done: number;
           total: number;
           locations: string[];
+          entries: number;
       }
     | { kind: 'upToDate'; id: string; label: string; done: number; total: number }
     | { kind: 'failed'; id: string; label: string; error: string; done: number; total: number };
@@ -138,6 +135,8 @@ export interface AssetBuilder {
 type Hooks = {
     onEvent: (e: JobEvent) => void;
     isCancelled: () => boolean;
+    /** the game a gentle build was for has quit: rests end and stop (MAP-480) */
+    isHurried?: () => boolean;
     log: (l: string) => void;
     /** hands over the way to tell the run the player entered a place (MAP-330) */
     watchPlace?: (move: (place: string | null) => void) => void;
@@ -164,25 +163,6 @@ interface Run {
     current: Set<string>;
 }
 
-function openSandbox(quickJs: QuickJSWASMModule, job: AssetJob, log: (l: string) => void) {
-    const inputs = new InputSet(job.inputs, job.inputRoot, job.namedInputs, job.checkedDirs);
-    try {
-        return {
-            inputs,
-            sandbox: new AssetSandbox(quickJs, {
-                name: job.pluginId,
-                code: job.code,
-                wasm: job.wasm,
-                inputs,
-                log,
-            }),
-        };
-    } catch (e) {
-        inputs.close();
-        throw e;
-    }
-}
-
 /* builds stale assets off a shared queue until it's empty or the run is cancelled */
 async function drain(run: Run, queue: AssetDescriptor[], builder: AssetBuilder): Promise<void> {
     const nextRest = restPacer(run.job.gentle === true);
@@ -204,9 +184,11 @@ async function drain(run: Run, queue: AssetDescriptor[], builder: AssetBuilder):
         if (!builder.isAlive()) return;
         /* a build beside a running game takes half the thread's time: Node sets no priority for
          * one thread, so it rests as long as each part took, in rests of a few seconds (MAP-322) */
-        const restFor = nextRest(queue.length, monotonicMs() - began);
+        const hurried = () => run.hooks.isHurried?.() === true;
+        const quit = hurried();
+        const restFor = quit ? 0 : nextRest(queue.length, monotonicMs() - began);
         if (restFor > 0) run.hooks.onEvent({ kind: 'resting' });
-        await rest(restFor, () => run.hooks.isCancelled());
+        await rest(restFor, () => run.hooks.isCancelled() || hurried());
     }
 }
 
@@ -238,14 +220,7 @@ function store(run: Run, asset: AssetDescriptor, built: BuiltAsset): boolean {
     if (redone) run.result[redone]--;
     run.redo.delete(asset.id);
     run.builtIds.add(asset.id);
-    run.hooks.onEvent({
-        kind: 'built',
-        id: asset.id,
-        label: asset.label,
-        done: doneCount(run),
-        total: run.total,
-        locations: written.index.locations,
-    });
+    run.hooks.onEvent(builtEvent(asset, doneCount(run), run.total, written.index));
     return true;
 }
 
@@ -374,11 +349,25 @@ function replacesIndex(run: Run): boolean {
     return !run.result.cancelled && run.stamps.knowIndex && !run.job.partial;
 }
 
+/* A partial run adds to the maps earlier ones left, so it replaces none of them; but a retry that
+ * kept parts (up to date: stamped with this run's key, so by this code), whose stamps all carry
+ * that key and cover every map the manifest now lists, holds only maps this code built or kept
+ * (SETTINGS-190). A run that kept nothing is left as SETTINGS-46 has it. A cancelled run's stamps
+ * are only those of the parts it got to. */
+function keptOnlyThisCodesParts(run: Run, written: LocalManifest): boolean {
+    return (
+        !run.result.cancelled &&
+        run.result.upToDate > 0 &&
+        run.stamps.allMatchKey() &&
+        run.stamps.coversLocations(Object.keys(written.locations))
+    );
+}
+
 /* Every map is this run's when it replaced the index, or when there were none before it. */
-function recordJobRun(run: Run, hadMaps: boolean): void {
+function recordJobRun(run: Run, hadMaps: boolean, written: LocalManifest): void {
     const { outDir, assetCode } = run.job;
     const { result } = run;
-    const replacedAll = replacesIndex(run) || !hadMaps;
+    const replacedAll = replacesIndex(run) || !hadMaps || keptOnlyThisCodesParts(run, written);
     recordRun(
         outDir,
         { outcome: runOutcome(result), built: result.built, replacedAll },
@@ -401,7 +390,7 @@ export async function runAssetJob(
     const { inputs, sandbox } = openSandbox(quickJs, job, hooks.log);
     const builders: AssetBuilder[] = [];
     try {
-        const { assets, notes } = sandbox.list(job.gameId, job.pick);
+        const { assets, notes } = listAssets(sandbox, job);
         hooks.onEvent({ kind: 'listed', total: assets.length, notes });
         /* nothing recognised in the inputs (a wrong or empty folder) says nothing about what an
          * earlier run built: finishing as a complete run would delete all of it */
@@ -461,7 +450,7 @@ export async function runAssetJob(
         failUnjoinedNavs(run, assets, written);
         run.result.undeclaredPinCategories = pinCategoryReport(run, written);
         run.stamps.save();
-        recordJobRun(run, hadMaps);
+        recordJobRun(run, hadMaps, written);
         if (runOutcome(run.result) === 'failed')
             debug(failureLine(job.gameId, run.failures, run.result, hadMaps));
         return run.result;

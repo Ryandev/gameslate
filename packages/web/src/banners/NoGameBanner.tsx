@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { usePcOs, startsByItself } from '../hooks/usePcOs.js';
 import { SETUP_URL } from '../settings/appConfig.js';
 import type { ConnStatus } from '../session/liveMessages.js';
 
@@ -81,6 +82,13 @@ export function lastPlayedTitle(s: {
     return s.manifestTitle ?? s.packTitle ?? s.gameId;
 }
 
+/** "Waiting for <game>…" once the PC has allowed and is reading it, until its data comes
+ * (FIRSTRUN-22): in place of "No game streaming", which the caller holds by `asked`. */
+function WaitingLine(props: { reading: string | null; live: boolean }) {
+    if (props.reading === null || !props.live) return null;
+    return <p>Waiting for {props.reading}…</p>;
+}
+
 /**
  * What the screen says when no game streams to it (SHELL-25): that none does (the daemon may still
  * miss a game launched outside GameSlate, so it doesn't claim none runs), or that the PC can't be
@@ -92,6 +100,8 @@ export function NoGameBanner({
     gameUnread,
     pageStale,
     lastPlayed,
+    asked = false,
+    reading = null,
 }: {
     stream: StreamStatus;
     connStatus: ConnStatus;
@@ -101,18 +111,27 @@ export function NoGameBanner({
     pageStale: boolean;
     /** the title of the last game played, or null when there is none */
     lastPlayed: string | null;
+    /** a game is running and waits for an answer: its own line says so (SHELL-60) */
+    asked?: boolean;
+    /** the game the PC allowed and is reading, whose first data has not come (FIRSTRUN-22) */
+    reading?: string | null;
 }) {
     const noGameNow = stream === 'not-streaming' && connStatus === 'live' && !gameUnread;
     const held = useNoGameHeld(connStatus, noGameNow);
+    const found = startsByItself(usePcOs(connStatus === 'live'));
     if (stream !== 'not-streaming') return null;
-    const noGame = noGameNow || (held && !pageStale);
+    const noGame = (noGameNow || (held && !pageStale)) && !asked;
     const unreachable = connStatus !== 'live' && !pageStale && !noGame;
     /* SHELL-31: the live region is there, empty, before its first line */
     return (
         <div className="no-game" role="status">
+            <WaitingLine reading={reading} live={connStatus === 'live'} />
             {noGame && (
                 <p>
-                    No game streaming. Launch a game through GameSlate to start.{' '}
+                    No game streaming.{' '}
+                    {found
+                        ? 'Start a game GameSlate supports. The first time, it asks to read it.'
+                        : 'Launch a game through GameSlate to start.'}{' '}
                     <a href={SETUP_URL} target="_blank" rel="noreferrer">
                         How to set up GameSlate
                     </a>

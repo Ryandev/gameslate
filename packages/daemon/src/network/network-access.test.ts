@@ -9,15 +9,24 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as Sources from '@gameslate/sources';
 import WebSocket, { WebSocketServer } from 'ws';
 import { CROSS_ORIGIN, isThisComputer } from './access.js';
+import { WINDOWS_PROGRAMS } from '../attach/windows-programs.js';
+import { ONLY_PAIRED } from '../pairing/pairing.js';
 import { serveOn } from '../http/http-routes.js';
 import { SocketCounts } from '../http/ws-limits.js';
 import type * as Mdns from './mdns.js';
 import { hostIdentity } from './host-names.js';
 import { getPrimaryLanIp } from './mdns.js';
-import { isLoopbackAddress, isNoIpv6, listenAddresses } from './listeners.js';
+import { isLoopbackAddress, isNoIpv6, listenAddresses, PortTakenError } from './listeners.js';
 import { newLiveSession } from '../live-session.js';
 import { NO_MISSION_LABELS } from '../pack/mission-labels.js';
-import { addressLink, fixedOnByEnv, NETWORK_ACCESS_ENV, NetworkAccess } from './network-access.js';
+import {
+    addressLink,
+    fixedOnByEnv,
+    NETWORK_ACCESS_ENV,
+    NetworkAccess,
+    NO_MAIN_CODE,
+    NO_MAIN_TO_LET_IN,
+} from './network-access.js';
 import type { CertificateReset } from '../tls/certificate-reset.js';
 import { PackCatalog } from '../pack/pack-views.js';
 import { PlayerStore } from '../player/player-store.js';
@@ -51,7 +60,8 @@ const PROXY_HEADERS: Array<Record<string, string>> = [
     { 'cf-connecting-ip': '192.168.1.20' },
 ];
 
-type Answer = { status: number; body: string };
+/** `cookie`: the device cookie the answer set, as a request sends it back, or '' */
+type Answer = { status: number; body: string; cookie: string };
 
 /* The name a test's PC publishes (a stand-in for avahi's), and the certificate a phone trusts:
  * the network's app is https (PAIRING-01), its plain http only the landing page (PAIRING-03). */
@@ -94,12 +104,40 @@ function request(
             res => {
                 let body = '';
                 res.on('data', (c: Buffer) => (body += c.toString('utf8')));
-                res.on('end', () => resolve({ status: res.statusCode ?? 0, body }));
+                res.on('end', () =>
+                    resolve({
+                        status: res.statusCode ?? 0,
+                        body,
+                        cookie: res.headers['set-cookie']?.[0]?.split(';')[0] ?? '',
+                    }),
+                );
             },
         );
         req.on('error', reject);
         req.end(opts.body);
     });
+}
+
+/** A phone the PC paired, as the PC's page does it: a code made on the PC, spent over https. Only
+ * a paired device gets anything of the player's (PAIRING-69). Its cookie. */
+async function pairPhone(port: number): Promise<string> {
+    const json = { 'content-type': 'application/json' };
+    const made = await request('127.0.0.1', port, {
+        method: 'POST',
+        path: '/api/pairing/add',
+        body: '{}',
+        headers: json,
+    });
+    const code = String(JSON.parse(made.body).link).split('#pair=')[1];
+    const spent = await request(LAN, port, {
+        method: 'POST',
+        path: '/api/pairing/pair',
+        body: JSON.stringify({ code }),
+        headers: json,
+        secure: true,
+    });
+    expect(spent.status).toBe(200);
+    return spent.cookie;
 }
 
 const turn = (address: string, port: number, lan: boolean, headers?: Record<string, string>) =>
@@ -115,18 +153,22 @@ const turn = (address: string, port: number, lan: boolean, headers?: Record<stri
 async function answers(address: string, port: number): Promise<boolean> {
     try {
         const secure = address === LAN;
-        return (await request(address, port, { path: '/healthz', secure })).status === 200;
+        return (await request(address, port, { path: '/api/ping', secure })).status === 200;
     } catch (e) {
         if (e instanceof Error && 'code' in e && e.code === 'ECONNREFUSED') return false;
         throw e;
     }
 }
 
-function openSocket(address: string, port: number): Promise<WebSocket> {
+/** A live socket: the PC's by loopback, or a paired phone's (its `cookie`) over https. */
+function openSocket(address: string, port: number, cookie = ''): Promise<WebSocket> {
     return new Promise((resolve, reject) => {
         const ws =
             address === LAN
-                ? new WebSocket(`wss://${address}:${port}/ws`, phoneTls())
+                ? new WebSocket(`wss://${address}:${port}/ws`, {
+                      ...phoneTls(),
+                      headers: { cookie },
+                  })
                 : new WebSocket(`ws://${address}:${port}/ws`);
         ws.on('open', () => resolve(ws));
         ws.on('error', reject);
@@ -166,7 +208,14 @@ function loopbackHandshake(port: number): Promise<'handshake' | 'closed'> {
 const running: Array<{ daemon: GameSlateDaemon; tmp: string }> = [];
 
 async function startDaemon(
-    opts: { saved?: boolean; fixed?: boolean; tmp?: string; ownMdns?: boolean } = {},
+    opts: {
+        saved?: boolean;
+        fixed?: boolean;
+        tmp?: string;
+        ownMdns?: boolean;
+        /** the PC's page has claimed the main device (PAIRING-59): the network is let in only then */
+        claimed?: boolean;
+    } = {},
 ) {
     const tmp = opts.tmp ?? fs.mkdtempSync(path.join(os.tmpdir(), 'gs-network-'));
     const mdns = { starts: 0, stops: 0 };
@@ -186,6 +235,12 @@ async function startDaemon(
         pcNames: () => Promise.resolve({ httpsName: HTTPS_NAME, ip: LAN }),
     });
     await daemon.start();
+    if (opts.claimed !== false)
+        await request('127.0.0.1', daemon.port, {
+            method: 'POST',
+            path: '/api/pairing/claim',
+            body: '{}',
+        });
     phoneTrusts = tmp;
     running.push({ daemon, tmp });
     return { daemon, port: daemon.port, mdns, tmp };
@@ -266,6 +321,8 @@ describe('the network switch, off (the default)', () => {
             fixed: false,
             link: null,
             pcOs: process.platform === 'win32' ? 'windows' : 'other',
+            /* a real daemon, so as the list it ships says */
+            windowsGames: WINDOWS_PROGRAMS.length > 0,
             here: true,
             problem: null,
         });
@@ -301,6 +358,20 @@ describe('what the PC is', () => {
     );
 });
 
+describe('whether the core lists Windows games', () => {
+    it.each([true, false])(
+        'SHELL-58: GET /api/network says windowsGames: %s as the list says',
+        async windowsGames => {
+            const { port, server } = await switchWith({ pcOs: 'windows', windowsGames });
+            const view = JSON.parse(
+                (await request('127.0.0.1', port, { path: '/api/network' })).body,
+            );
+            expect(view.windowsGames).toBe(windowsGames);
+            server.close();
+        },
+    );
+});
+
 describe('turning it on', () => {
     it('NETWORK-03: from this computer lets the network in, at once, and is saved', async () => {
         const { port, tmp } = await startDaemon();
@@ -313,11 +384,19 @@ describe('turning it on', () => {
         });
         expect(await answers(LAN, port)).toBe(true);
         expect(await answers('::1', port)).toBe(true);
-        /* a phone is told it isn't the PC (NETWORK-10) */
+        /* a paired phone is told it isn't the PC (NETWORK-10); an unpaired one is told nothing */
+        const cookie = await pairPhone(port);
         const seen = JSON.parse(
-            (await request(LAN, port, { path: '/api/network', secure: true })).body,
+            (
+                await request(LAN, port, {
+                    path: '/api/network',
+                    secure: true,
+                    headers: { cookie },
+                })
+            ).body,
         );
         expect(seen).toMatchObject({ lan: true, here: false });
+        expect((await request(LAN, port, { path: '/api/network', secure: true })).status).toBe(403);
         const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'config.json'), 'utf8'));
         expect(saved.lanAccess).toBe(true);
     });
@@ -336,14 +415,35 @@ describe('turning it on', () => {
     it('NETWORK-03: from another device is refused, whatever its headers say', async () => {
         /* on, so "a phone" (the network address) can ask at all */
         const { port } = await startDaemon({ saved: true });
-        const asked = await turn(LAN, port, true, {
+        const forged = {
             'x-forwarded-for': '127.0.0.1',
             'x-real-ip': '127.0.0.1',
             forwarded: 'for=127.0.0.1',
             host: `localhost:${port}`,
+        };
+        /* over plain http from the network the switch isn't a route at all (PAIRING-82): the landing
+         * page answers */
+        expect((await turn(LAN, port, true, forged)).status).toBe(404);
+        /* over https, a device with no cookie is refused by its level, a paired one by the body */
+        const secure = { ...forged, host: `${HTTPS_NAME}:${port}` };
+        const unpaired = await request(LAN, port, {
+            method: 'POST',
+            path: '/api/network',
+            body: JSON.stringify({ lan: true }),
+            headers: { 'content-type': 'application/json', ...secure },
+            secure: true,
         });
-        expect(asked.status).toBe(403);
-        expect(JSON.parse(asked.body).error).toMatch(/only from GameSlate on the PC itself/);
+        expect([unpaired.status, JSON.parse(unpaired.body).error]).toEqual([403, ONLY_PAIRED]);
+        const cookie = await pairPhone(port);
+        const paired = await request(LAN, port, {
+            method: 'POST',
+            path: '/api/network',
+            body: JSON.stringify({ lan: true }),
+            headers: { 'content-type': 'application/json', cookie, ...secure },
+            secure: true,
+        });
+        expect(paired.status).toBe(403);
+        expect(JSON.parse(paired.body).error).toMatch(/only from GameSlate on the PC itself/);
     });
 
     it.each([
@@ -361,18 +461,19 @@ describe('turning it on', () => {
         /* a proxy on the PC forwards a phone's request from loopback, under the phone's Host */
         const { port } = await startDaemon();
         const asked = await turn('127.0.0.1', port, true, { host: `${LAN}:${port}` });
+        /* not the PC (PAIRING-10): an unpaired device, refused by its level (PAIRING-69) */
         expect(asked.status).toBe(403);
-        expect(JSON.parse(asked.body).error).toMatch(/only from GameSlate on the PC itself/);
+        expect(JSON.parse(asked.body).error).toBe(ONLY_PAIRED);
         expect(await answers(LAN, port)).toBe(false);
         const seen = await request('127.0.0.1', port, {
             path: '/api/network',
             headers: { host: `${LAN}:${port}` },
         });
-        expect(JSON.parse(seen.body)).toMatchObject({ lan: false, here: false });
+        expect([seen.status, JSON.parse(seen.body).error]).toEqual([403, ONLY_PAIRED]);
     });
 
     it.each(PROXY_HEADERS)(
-        'NETWORK-03, NETWORK-10 (#46): a loopback socket carrying %j is refused, and told it is not the PC',
+        'NETWORK-03, NETWORK-10 (#46): a loopback socket carrying %j is refused, as an unpaired device',
         async header => {
             const { port } = await startDaemon();
             const asked = await turn('127.0.0.1', port, true, header);
@@ -382,7 +483,7 @@ describe('turning it on', () => {
                 path: '/api/network',
                 headers: header,
             });
-            expect(JSON.parse(seen.body)).toMatchObject({ lan: false, here: false });
+            expect([seen.status, JSON.parse(seen.body).error]).toEqual([403, ONLY_PAIRED]);
         },
     );
 
@@ -429,13 +530,67 @@ describe('turning it on', () => {
     });
 });
 
+describe("turning it on as the PC's own act, with no page (FIRSTRUN-04)", () => {
+    it('FIRSTRUN-04: lets the network in, saved, as the button does, and a second call changes nothing', async () => {
+        const { daemon, port, tmp } = await startDaemon({ claimed: false });
+        expect(await daemon.connect.fromPc()).toEqual({
+            network: 'left-off',
+            problem: null,
+        });
+        expect(await answers(LAN, port)).toBe(false);
+        /* a main device first: the PC's own page claims */
+        expect(
+            (
+                await request('127.0.0.1', port, {
+                    method: 'POST',
+                    path: '/api/pairing/claim',
+                    body: '{}',
+                })
+            ).status,
+        ).toBe(200);
+        expect(await daemon.connect.fromPc()).toEqual({ network: 'on', problem: null });
+        expect(await answers(LAN, port)).toBe(true);
+        expect(daemon.lanAccess).toBe(true);
+        expect(JSON.parse(fs.readFileSync(path.join(tmp, 'config.json'), 'utf8')).lanAccess).toBe(
+            true,
+        );
+        expect(await daemon.connect.fromPc()).toEqual({ network: 'on', problem: null });
+    });
+
+    it('FIRSTRUN-07: where the service keeps the network on, it only says it is on', async () => {
+        const { daemon } = await startDaemon({ fixed: true });
+        await request('127.0.0.1', daemon.port, {
+            method: 'POST',
+            path: '/api/pairing/claim',
+            body: '{}',
+        });
+        expect(await daemon.connect.fromPc()).toEqual({ network: 'on', problem: null });
+        expect(daemon.lanAccess).toBe(true);
+    });
+});
+
 describe('turning it off', () => {
-    it('NETWORK-04, PAIRING-03: from another device, over plain http too, answers, then closes every network connection and refuses new ones', async () => {
+    it('NETWORK-04, PAIRING-82: from the PC or a paired device, answers, then closes every network connection and refuses new ones; plain http from the network cannot', async () => {
         const { port, tmp } = await startDaemon({ saved: true });
-        const phone = await openSocket(LAN, port);
+        const cookie = await pairPhone(port);
+        const phone = await openSocket(LAN, port, cookie);
         const local = await openSocket('127.0.0.1', port);
         expect(await loopbackHandshake(port)).toBe('handshake');
-        const res = await turn(LAN, port, false);
+        /* plain http from the network reaches no switch: the landing page answers, nothing changes */
+        expect((await turn(LAN, port, false)).status).toBe(404);
+        expect(await answers(LAN, port)).toBe(true);
+        /* the switch turned off from the paired phone itself, over https with its cookie */
+        const res = await request(LAN, port, {
+            method: 'POST',
+            path: '/api/network',
+            body: JSON.stringify({ lan: false }),
+            headers: {
+                'content-type': 'application/json',
+                cookie,
+                host: `${HTTPS_NAME}:${port}`,
+            },
+            secure: true,
+        });
         expect(res.status).toBe(200);
         expect(JSON.parse(res.body)).toMatchObject({ lan: false, link: null });
         await closed(phone);
@@ -457,7 +612,7 @@ describe('kept on by the service (GAMESLATE_NETWORK_ACCESS=always)', () => {
         expect(mdns.starts).toBe(1);
         const view = JSON.parse((await request('127.0.0.1', port, { path: '/api/network' })).body);
         expect(view).toMatchObject({ lan: true, fixed: true });
-        const res = await turn(LAN, port, false);
+        const res = await turn('127.0.0.1', port, false);
         expect(res.status).toBe(409);
         /* NETWORK-14: the PC's own browser is the primary (pairing.md, decided 2026-12-18) */
         expect(JSON.parse(res.body)).toEqual({
@@ -595,8 +750,14 @@ async function switchWith(o: {
     addressLink?: string | null;
     /** what the OS says the PC is (`Os.network.pcOs`) */
     pcOs?: 'windows' | 'other';
+    /** whether the core's list of Windows games has any (SHELL-58) */
+    windowsGames?: boolean;
     /** whether https's last minute check failed (PAIRING-39) */
     checkFailed?: () => boolean;
+    /** the developer build: this computer only */
+    loopbackOnly?: boolean;
+    /** whether GameSlate has a main device (FIRSTRUN-04); unset: the switch is not asked */
+    hasMain?: () => boolean;
     /** `gameslate certificate reset`'s (PAIRING-35) */
     resetCertificate?: () => Omit<CertificateReset, 'landing'>;
 }) {
@@ -606,6 +767,8 @@ async function switchWith(o: {
     const access = new NetworkAccess({
         saved: o.lan ?? false,
         fixed: o.fixed ?? false,
+        loopbackOnly: o.loopbackOnly,
+        ...(o.hasMain ? { hasMain: o.hasMain } : {}),
         listeners: {
             listenOn: async addresses => {
                 listened.push(addresses);
@@ -641,6 +804,7 @@ async function switchWith(o: {
         addressLink: () => o.addressLink ?? null,
         secureLink: () => 'https://gamingpc.local:4310/',
         pcOs: () => o.pcOs ?? 'other',
+        windowsGames: () => o.windowsGames ?? false,
         log: () => undefined,
     });
     const server = http.createServer((req, res) => {
@@ -652,6 +816,105 @@ async function switchWith(o: {
     const port = typeof address === 'object' && address ? address.port : 0;
     return { access, listened, saved, port, server, https };
 }
+
+describe('no main device, nothing is let in (FIRSTRUN-04)', () => {
+    it('FIRSTRUN-04: with no main device the page’s own press is refused, before https starts, and saves nothing', async () => {
+        const s = await switchWith({ hasMain: () => false });
+        await s.access.start();
+        const res = await turn('127.0.0.1', s.port, true);
+        s.server.close();
+        expect(res.status).toBe(500);
+        expect(JSON.parse(res.body).error).toBe(NO_MAIN_TO_LET_IN);
+        /* a code of its own, for the page to act on, not its words */
+        expect(JSON.parse(res.body).code).toBe(NO_MAIN_CODE);
+        expect(s.https.starts).toBe(0);
+        expect(s.saved).toEqual([]);
+        expect(s.access.isOn).toBe(false);
+        expect(s.listened).toEqual([listenAddresses(false)]);
+    });
+
+    it('FIRSTRUN-04: the PC’s own act (the tray, the command) is refused the same way', async () => {
+        const s = await switchWith({ hasMain: () => false });
+        await s.access.start();
+        s.server.close();
+        expect(await s.access.turnOnForPc()).toBe(NO_MAIN_TO_LET_IN);
+        expect(s.access.isOn).toBe(false);
+    });
+
+    it('FIRSTRUN-04: a Factory reset that lands while https starts stops it just before it listens', async () => {
+        let main = true;
+        const s = await switchWith({
+            hasMain: () => main,
+            httpsStart: () => {
+                /* the reset comes in the time https takes */
+                main = false;
+                return Promise.resolve();
+            },
+        });
+        await s.access.start();
+        s.server.close();
+        expect(await s.access.turnOnForPc()).toBe(NO_MAIN_TO_LET_IN);
+        expect(s.access.isOn).toBe(false);
+        expect(s.saved).toEqual([]);
+        expect(s.listened).toEqual([listenAddresses(false)]);
+        expect(s.https.stops).toBe(1);
+    });
+
+    it('FIRSTRUN-04: the PC’s own act is refused by a developer build, and where the service keeps it on it only says so', async () => {
+        const dev = await switchWith({ loopbackOnly: true, hasMain: () => true });
+        await dev.access.start();
+        dev.server.close();
+        expect(await dev.access.turnOnForPc()).toBe(
+            'this developer build listens on this computer only',
+        );
+        expect(dev.https.starts).toBe(0);
+        expect(dev.access.isOn).toBe(false);
+        const fixed = await switchWith({ fixed: true, hasMain: () => true });
+        await fixed.access.start();
+        fixed.server.close();
+        const starts = fixed.https.starts;
+        expect(await fixed.access.turnOnForPc()).toBeNull();
+        expect(fixed.https.starts).toBe(starts);
+        expect(fixed.saved).toEqual([]);
+    });
+
+    it('FIRSTRUN-04: with a main device it is let in', async () => {
+        const s = await switchWith({ hasMain: () => true });
+        await s.access.start();
+        s.server.close();
+        expect(await s.access.turnOnForPc()).toBeNull();
+        expect(s.access.isOn).toBe(true);
+    });
+
+    it('FIRSTRUN-04: on a running daemon, a Factory reset after the claim shuts the page’s press out too', async () => {
+        const { daemon, port } = await startDaemon();
+        const post = (route: string, body: object) =>
+            request('127.0.0.1', port, { method: 'POST', path: route, body: JSON.stringify(body) });
+        expect((await post('/api/pairing/reset', {})).status).toBe(200);
+        const turned = await post('/api/network', { lan: true });
+        expect(turned.status).toBe(500);
+        expect(JSON.parse(turned.body).error).toBe(NO_MAIN_TO_LET_IN);
+        expect(JSON.parse(turned.body).code).toBe(NO_MAIN_CODE);
+        expect(daemon.lanAccess).toBe(false);
+        expect(await answers(LAN, port)).toBe(false);
+    });
+});
+
+describe('the developer build listens on this computer only (WINGAME-20)', () => {
+    it('WINGAME-20: it starts off even where the setting was saved on, and turning it on is refused and saves nothing', async () => {
+        const s = await switchWith({ lan: true, loopbackOnly: true });
+        await s.access.start();
+        expect(s.listened).toEqual([listenAddresses(false)]);
+        expect(s.access.isOn).toBe(false);
+        const res = await turn('127.0.0.1', s.port, true);
+        s.server.close();
+        expect(res.status).toBe(409);
+        expect(JSON.parse(res.body).error).toMatch(/developer build/);
+        expect(JSON.parse(res.body).code).toBeUndefined();
+        expect(s.saved).toEqual([]);
+        expect(s.access.isOn).toBe(false);
+    });
+});
 
 describe('when a listener or the save fails', () => {
     it("NETWORK-09: turning on where the network can't be listened on goes back to this computer, unsaved, and says why", async () => {
@@ -672,6 +935,17 @@ describe('when a listener or the save fails', () => {
         expect(s.access.isOn).toBe(false);
         /* https's minute checks stop with it */
         expect(s.https).toEqual({ starts: 1, stops: 1 });
+    });
+
+    it('LINUXINSTALL-38: a taken port reads as one sentence in Settings, with a single full stop', async () => {
+        const s = await switchWith({
+            listenOn: () => Promise.reject(new PortTakenError(4310)),
+        });
+        await turn('127.0.0.1', s.port, true);
+        s.server.close();
+        expect(s.access.view(fromPc).problem).toBe(
+            "GameSlate couldn't listen on this computer: Another program is using port 4310. Restart GameSlate.",
+        );
     });
 
     it("PAIRING-01: turning on where https can't start refuses, listens on the network not at all, and saves nothing", async () => {
@@ -868,7 +1142,7 @@ describe('where it stands (PAIRING-20, 39)', () => {
     it(
         "PAIRING-20: a started daemon's own view carries GameSlate's certificate's fingerprint and end, as the file holds them",
         async () => {
-            const { daemon, port, tmp } = await startDaemon({ saved: true });
+            const { daemon, port, tmp } = await startDaemon({ saved: true, claimed: false });
             const pem = fs.readFileSync(path.join(tmp, 'tls', 'authority.pem'), 'utf8');
             const cert = new X509Certificate(pem);
             const fingerprint = cert.fingerprint256.replaceAll(':', '').match(/.{4}/g)?.join(' ');
@@ -885,8 +1159,15 @@ describe('where it stands (PAIRING-20, 39)', () => {
             });
             expect(pairing).toEqual({ asker: 'pc', devices: [], pending: [], main: 'none' });
             /* a phone's answer, over TLS, holds none */
+            const cookie = await pairPhone(port);
             const seen = JSON.parse(
-                (await request(LAN, port, { path: '/api/network', secure: true })).body,
+                (
+                    await request(LAN, port, {
+                        path: '/api/network',
+                        secure: true,
+                        headers: { cookie },
+                    })
+                ).body,
             );
             expect(seen).toMatchObject({ lan: true, here: false, authority: null });
         },

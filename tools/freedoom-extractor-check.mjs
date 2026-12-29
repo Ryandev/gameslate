@@ -7,11 +7,31 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { freedoom1Wad } from './freedoom-wad.mjs';
+import { findLocalEnv } from './local-env.mjs';
+import { localPluginDirs, notInstalled, readBuild } from './local-plugins.mjs';
 
-export const EXTRACTOR_TEST = 'packages/daemon/src/assets/extract-to-store.test.ts';
+/* the plugin whose extractor that test runs, from dist/plugins here */
+export const EXTRACTOR_PLUGIN = 'idtech1';
+/* a file each, so they run side by side */
+export const EXTRACTOR_TESTS = [
+    'packages/daemon/src/assets/freedoom-first-map.test.ts',
+    'packages/daemon/src/assets/freedoom-all-maps.test.ts',
+];
 /* DEMO-51 holds the whole run's checks (no map fails), which DEMO-07's first-map test no longer builds */
 export const EXTRACTOR_FILTER = 'DEMO-07|DEMO-51|DEMO-57';
 export const REQUIRE_ENV = 'GAMESLATE_REQUIRE_FREEDOOM1';
+/* the unreleased build's version the test takes in place of the pin's */
+export const BUILD_VERSION_ENV = 'GAMESLATE_EXTRACTOR_VERSION';
+
+/* the extractor's own unreleased build, when GAMESLATE_LOCAL_PLUGINS names one: `{ version }` once
+ * the copy here, which the test runs, is that build; `{ why }` when it isn't */
+function namedBuild(root, env) {
+    const value = findLocalEnv('GAMESLATE_LOCAL_PLUGINS', env, path.join(root, '.env.local'));
+    const dir = localPluginDirs(value).find(d => readBuild(d).id === EXTRACTOR_PLUGIN);
+    if (dir === undefined) return {};
+    const why = notInstalled([dir], path.join(root, 'dist/plugins'));
+    return why === undefined ? { version: readBuild(dir).version } : { why };
+}
 
 /** `{ passed: true }`, or `{ passed: false, reason }`; `fetchWad` and `run` are injected by tests. */
 export async function freedoomExtractorCheck(
@@ -19,6 +39,8 @@ export async function freedoomExtractorCheck(
     env = process.env,
     { fetchWad = freedoom1Wad, run = spawnSync } = {},
 ) {
+    const build = namedBuild(root, env);
+    if (build.why !== undefined) return { passed: false, reason: build.why };
     let wad;
     try {
         wad = await fetchWad(root, env);
@@ -31,11 +53,16 @@ export async function freedoomExtractorCheck(
     const quiet = path.join(root, 'tools/wait-for-quiet.mjs');
     const r = run(
         process.execPath,
-        [quiet, '--', 'yarn', 'vitest', 'run', EXTRACTOR_TEST, '-t', EXTRACTOR_FILTER],
+        [quiet, '--', 'yarn', 'vitest', 'run', ...EXTRACTOR_TESTS, '-t', EXTRACTOR_FILTER],
         {
             cwd: root,
             stdio: 'inherit',
-            env: { ...env, GAMESLATE_FREEDOOM1_WAD: wad, [REQUIRE_ENV]: '1' },
+            env: {
+                ...env,
+                GAMESLATE_FREEDOOM1_WAD: wad,
+                [REQUIRE_ENV]: '1',
+                ...(build.version === undefined ? {} : { [BUILD_VERSION_ENV]: build.version }),
+            },
         },
     );
     return r.status === 0

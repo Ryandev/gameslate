@@ -12,8 +12,40 @@ const PAIR_PARAM = 'pair';
  * saw it (the code is still good, and may be sent again). */
 export type PairingOutcome =
     | { kind: 'paired'; name: string }
+    /** the code was refused, but this device is paired already: nothing to tell its owner */
+    | { kind: 'already' }
     | { kind: 'refused'; reason: string }
     | { kind: 'unreached'; reason: string };
+
+/** How long the door waits for the PC before it takes it for not answering (PAIRING-72): a sleeping
+ * PC can hold a request open for minutes. */
+export const PC_REQUEST_LIMIT_MS = 5000;
+
+/** `fetch`, given up on after `PC_REQUEST_LIMIT_MS`: the request rejects, as when nothing answers. */
+export async function fetchWithin(...args: Parameters<typeof fetch>): Promise<Response> {
+    const [input, init] = args;
+    const stop = new AbortController();
+    const timer = window.setTimeout(() => stop.abort(), PC_REQUEST_LIMIT_MS);
+    try {
+        return await fetch(input, { ...init, signal: stop.signal });
+    } finally {
+        window.clearTimeout(timer);
+    }
+}
+
+/** Whether this device has a touch screen: the one word of its own that the claim and the spent
+ * code carry, so an iPad that reads as a Mac is named an iPad (PAIRING-124). The landing page's
+ * own rule. */
+export const hasTouchScreen = (): boolean => navigator.maxTouchPoints > 1;
+
+/** The PC's one answer to a code it will not take (the daemon's `CODE_REFUSED`; tests/pairing-
+ * refused-words.test.ts holds the two together). */
+export const CODE_REFUSED_WORDS =
+    "That code didn't work. Check the eight digits, or get a new code on the PC.";
+
+/** What a link's refusal says in place of that (PAIRING-133): somebody who scanned a link never
+ * saw eight digits to check. It depends only on how the code came, so it tells a guesser nothing. */
+export const LINK_REFUSED_WORDS = "That code didn't work. Get a new code on the PC.";
 
 /** The code a `#pair=…` link carries, taken out of the address bar; null when there is none. */
 export function takePairingCode(
@@ -26,6 +58,13 @@ export function takePairingCode(
     return code;
 }
 
+/** The eight digits typed into the unpaired page's field, "1234 5678" or "12345678" (PAIRING-72,
+ * 75); null for anything else, which is never sent. */
+export function typedCodeDigits(typed: string): string | null {
+    const digits = typed.replace(/\s/g, '');
+    return /^\d{8}$/.test(digits) ? digits : null;
+}
+
 /** The words a refusal comes with: the PC's own, or what went wrong reaching it. */
 const reasonOf = async (res: Response): Promise<string> => {
     const body: unknown = await res.json().catch(() => null);
@@ -34,18 +73,32 @@ const reasonOf = async (res: Response): Promise<string> => {
     return `The PC answered ${res.status}.`;
 };
 
+/* whether the PC knows this device already; when it can't say, the refusal is shown (PAIRING-81) */
+async function isPairedAlready(send: typeof fetch): Promise<boolean> {
+    try {
+        const res = await send('/api/pairing');
+        const view = PairingViewSchema.safeParse(await res.json());
+        return view.success && (view.data.asker === 'paired' || view.data.asker === 'primary');
+    } catch {
+        /* Recovered: not known, so the caller shows why the code was refused, as before. */
+        return false;
+    }
+}
+
 /** Sends the code to the PC; the device cookie comes back with the answer, out of the page's
  * reach (HttpOnly). */
 export async function spendPairingCode(
     code: string,
     send: typeof fetch = fetch,
+    /** the code came in a link, not from the field: the PC's one refusal is said without "check the digits" */
+    fromLink = false,
 ): Promise<PairingOutcome> {
     let res: Response;
     try {
         res = await send('/api/pairing/pair', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code }),
+            body: JSON.stringify({ code, touch: hasTouchScreen() }),
         });
     } catch (e) {
         /* Recovered: an unreachable PC is returned as 'unreached' with the reason, which the pairing page shows. */
@@ -54,7 +107,14 @@ export async function spendPairingCode(
             reason: `The PC couldn't be reached: ${e instanceof Error ? e.message : String(e)}`,
         };
     }
-    if (!res.ok) return { kind: 'refused', reason: await reasonOf(res) };
+    if (!res.ok) {
+        const said = await reasonOf(res);
+        /* the one place the PC's own text is compared: its refusal of a code, which the page
+         * words by how the code came; any other reason (a slow-down, a refusal of the route) is
+         * relayed as it is */
+        const reason = fromLink && said === CODE_REFUSED_WORDS ? LINK_REFUSED_WORDS : said;
+        return (await isPairedAlready(send)) ? { kind: 'already' } : { kind: 'refused', reason };
+    }
     const view = PairingViewSchema.parse(await res.json());
     if (view.asker !== 'paired')
         return { kind: 'refused', reason: 'The PC didn’t pair this device.' };

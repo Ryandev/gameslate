@@ -18,6 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { readerDaemon } from '../testing/consent.js';
+import { switchedOffSource } from '../testing/switched-off-source.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
 import { daemonLoop } from '../loop-watch.js';
@@ -26,6 +27,7 @@ import {
     ProcessAttach,
     runProcessAttach,
     osEmulators,
+    type DiscAnswer,
     type EmulatorAccess,
     type OpenEmulator,
 } from './process-attach.js';
@@ -148,7 +150,7 @@ function attachWith(
     platform: Platform,
     emulators: EmulatorAccess,
     plugin = pluginPolling([state('a'), state('b')]),
-    disc: () => { path: string } | { notice: string } = () => ({ path: DISC }),
+    disc: () => DiscAnswer = () => ({ path: DISC }),
 ) {
     const daemon = fakeDaemon();
     let clock = 0;
@@ -205,6 +207,25 @@ describe('the process reader', () => {
         expect(vi.mocked(daemon.ingestGameState).mock.calls.length).toBeGreaterThan(streamed);
     });
 
+    it("DISC-20, DISC-21: a 'no disc' notice reaches the screens only while an emulator runs; one about a disc that was found does at once", () => {
+        const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
+        const entries: ProcessEntry[] = [];
+        const { access } = emulatorsOf(entries);
+        let answer: DiscAnswer = { notice: 'No disc here.', whenEmulatorRuns: true };
+        const { daemon, tick } = attachWith(platform, access, undefined, () => answer);
+        tick();
+        expect(daemon.reportUnsupported).not.toHaveBeenCalled();
+        entries.push(RETROARCH);
+        tick();
+        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith('No disc here.');
+        entries.length = 0;
+        tick();
+        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(null);
+        answer = { notice: 'Found a.cue: another version.' };
+        tick();
+        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith('Found a.cue: another version.');
+    });
+
     it("WINMEM-05, 06: streams the named disc's game from the emulator that holds it", () => {
         const { platform, calls } = platformFor(
             new Map([
@@ -235,6 +256,43 @@ describe('the process reader', () => {
             [40, true],
             [41, false],
         ]);
+    });
+
+    it('REPORTS-54: a plugin that may not restart yet has no emulator opened or searched for it', () => {
+        const { platform, calls } = platformFor(new Map([[40, [consoleMemory, consoleMemory]]]));
+        const { access, opened } = emulatorsOf([RETROARCH]);
+        let retryInMs = 1;
+        const plugin = {
+            ...pluginPolling([state('a')]),
+            switchedOff: () => (retryInMs > 0 ? { retryInMs } : null),
+        };
+        const { attach, tick } = attachWith(platform, access, plugin);
+        for (let i = 0; i < 5; i++) tick();
+        expect([opened.length, calls.length]).toEqual([0, 0]);
+        retryInMs = 0;
+        tick();
+        expect(attach.streaming).toBe(true);
+    });
+
+    it('REPORTS-53, 54: a plugin switched off is read again once it may restart, on the open emulator, the game never said to have stopped', () => {
+        const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
+        const { access, opened } = emulatorsOf([RETROARCH]);
+        const off = switchedOffSource(pluginPolling([]), state('a'));
+        const { daemon, tick, log } = attachWith(platform, access, off.plugin);
+        tick();
+        tick();
+        off.switchOff(60_000);
+        const said = log.mock.calls.length;
+        for (let i = 0; i < 5; i++) tick();
+        expect(daemon.ingestGameState).toHaveBeenCalledTimes(1);
+        expect(off.counts).toEqual({ opened: 1, closed: 0, polled: 1 });
+        off.allow();
+        tick();
+        expect(daemon.ingestGameState).toHaveBeenCalledTimes(2);
+        expect(off.counts).toEqual({ opened: 2, closed: 1, polled: 2 });
+        expect(daemon.ingestGameStopped).not.toHaveBeenCalled();
+        expect(opened.map(e => e.closed)).toEqual([false]);
+        expect(log).toHaveBeenCalledTimes(said);
     });
 
     it('WINMEM-05: an emulator not running the named disc is quiet, even past the 60 s search', () => {

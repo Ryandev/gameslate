@@ -8,7 +8,7 @@ import { QrButton, useScan } from './QrButton.js';
 
 /*
  * The cog's parts for plugins added by URL: the "Add plugin" field with the confirmation of what
- * the plugin may do, and, for an installed plugin, its source, updates, rollback and removal.
+ * the plugin may do, and, for an installed plugin, its source, updates and removal.
  */
 
 const CHECKSUM_NOTE: Record<PluginPreview['checksum'], string> = {
@@ -270,19 +270,33 @@ function PinLine(props: {
     );
 }
 
-export function InstalledControls(props: { id: string; info: InstalledInfo; api: PluginsApi }) {
+/** The update, the core's newer pin and Update automatically (SETTINGS-316); the page
+ * shows where the plugin came from and its Remove itself (SETTINGS-314, 317). `onBusy` tells it
+ * when one is being sent, so Remove waits too (SETTINGS-328). */
+export function InstalledControls(props: {
+    id: string;
+    info: InstalledInfo;
+    api: PluginsApi;
+    onBusy: (busy: boolean) => void;
+    /** something else on the page (Remove) is being sent: these wait too */
+    locked?: boolean;
+}) {
     const { id, info, api } = props;
-    /* one request at a time: a double tap mustn't roll back twice */
-    const [busy, setBusy] = useState(false);
+    /* one request at a time: a double tap mustn't send an update twice */
+    const [sending, setBusy] = useState(false);
+    const busy = sending || props.locked === true;
     /* SETTINGS-97: why the daemon refused the update to the core's pin, shown at the plugin */
     const [pinProblem, setPinProblem] = useState<string | null>(null);
     const run = (op: () => Promise<void>) => {
         setBusy(true);
-        void op().finally(() => setBusy(false));
+        props.onBusy(true);
+        void op().finally(() => {
+            setBusy(false);
+            props.onBusy(false);
+        });
     };
     return (
         <div className="plugin-installed">
-            <p className="plugin-job-note plugin-source-folder">From {info.url}</p>
             <UpdateLine
                 info={info}
                 busy={busy}
@@ -309,29 +323,10 @@ export function InstalledControls(props: { id: string; info: InstalledInfo; api:
                 <OptionToggle
                     label="Update automatically (asks first if a version wants more)"
                     checked={info.autoUpdate}
+                    disabled={busy}
                     onToggle={() => run(() => api.setAutoUpdate(id, !info.autoUpdate))}
                 />
             )}
-            <div className="plugin-job-line">
-                {info.previous && (
-                    <button
-                        type="button"
-                        className="text-link-btn"
-                        disabled={busy}
-                        onClick={() => run(() => api.rollback(id))}
-                    >
-                        Go back to {info.previous}
-                    </button>
-                )}
-                <button
-                    type="button"
-                    className="text-link-btn"
-                    disabled={busy}
-                    onClick={() => run(() => api.remove(id))}
-                >
-                    Remove
-                </button>
-            </div>
         </div>
     );
 }

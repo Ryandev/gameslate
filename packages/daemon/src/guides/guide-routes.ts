@@ -64,7 +64,7 @@ export class GuideRoutes {
             {
                 method: 'GET',
                 path: '/api/guides',
-                who: 'anyone',
+                who: 'paired',
                 handle: (req, res) => this.list(req, res),
             },
             {
@@ -82,7 +82,7 @@ export class GuideRoutes {
             {
                 method: 'GET',
                 path: '/api/guides/icon/',
-                who: 'anyone',
+                who: 'paired',
                 prefix: true,
                 handle: (req, res, rest) => this.icon(req, res, rest),
             },

@@ -448,6 +448,12 @@
     --pad-halo: #f2e9d3;
 }
 
+/* a button nothing uses is faint on the paper too, its letter still read (PADREF-14):
+ * the dark page's mix is 3.8:1 here */
+.ref-manual .ref-page .pad-button.is-faint {
+    color: var(--paper-muted);
+}
+
 .ref-manual .ref-page .pad-switch-btn[aria-pressed='true'] {
     background: #d9cba6;
     border-color: var(--paper-rule);
@@ -480,8 +486,16 @@
 }
 
 @media (max-width: 600px) {
+    .ref-page .actor-tile {
+        container-type: inline-size;
+    }
+    .ref-page .actor-tile-btn {
+        padding-inline: 2px;
+    }
+    /* a word too wide for the tile at 10px is drawn smaller, down to 7.5px: the tile's width, less the
+     * button's padding, border and a px to spare, over the word's width in ems (PictureGrid's widestWordEm) */
     .ref-page .actor-tile-name {
-        font-size: 10px;
+        font-size: clamp(7.5px, calc((100cqi - 8px) / var(--word-em, 1)), 10px);
         letter-spacing: -0.01em;
     }
 }
