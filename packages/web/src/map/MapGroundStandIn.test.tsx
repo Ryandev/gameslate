@@ -20,6 +20,7 @@ const base = {
 };
 
 const plan = {
+    cellAreas: [],
     shapes: [
         {
             kind: 'rect',
