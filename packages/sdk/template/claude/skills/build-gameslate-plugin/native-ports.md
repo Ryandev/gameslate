@@ -16,6 +16,13 @@ difference (memory-offsets.md, "The decomp route"; 2026-12-13).
 
 ## Pitfalls seen in real plugins: Native ports
 
+- **Support the file players download, and try that file.** Doom's plugin read one build of our own for
+  weeks while the README named the version everybody else gets (a newcomer's test, 2026-12-29). To prove
+  the project's own download: rebuild its CI's build from the tag until the code and data are the same
+  byte for byte (the source path and the linker's run path count too), and take the offsets from that
+  build's debug info. Keep the script: it refuses another build id or a moved tag.
+- **Compare the screen and the memory at one moment:** stop the game you started (SIGSTOP by its PID),
+  with the engine's own coordinates shown, then read both.
 - **Texture packs:** a port's HD packs (`mods/*.o2r`) replace textures. Read them the way the game
   does, from its source: in the libultraship ports the pack loaded **last** wins, in the order of
   the mod menu's list (`EnabledMods`, split by `|`), then any pack not on it, by path. A picture
