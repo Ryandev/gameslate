@@ -28,7 +28,8 @@ one wins). `tools/build-site.mjs` writes it all from `tools/site/`.
   other, and the demo is a link.
 - **A game's window is that game's page.** The script fetches `games/<game>/` and shows its article,
   so there is one text, and a game has an address to share.
-- **The demo in place is the demo.** "Play it now" puts `demo/?stage` in a frame over the drawn
+- **The demo in place is the demo.** Its app shows no cog, as nothing there can be set, and nothing of
+  the frame shows until its page is clear. "Play it now" puts `demo/?stage` in a frame over the drawn
   television and tablet: the demo page with all but the game's screen and the app hidden. Nothing
   of its 31 MB is fetched before the press. A phone or a small window gets a link to the demo instead.
 - **What is worked out, and what is kept by hand.** The games, stars, feature lists and "Verified"

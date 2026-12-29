@@ -83,8 +83,11 @@
     addEventListener('message', e => {
         if (!frame || e.origin !== location.origin || e.source !== frame.contentWindow) return;
         const { type } = e.data ?? {};
-        if (type === 'gameslate-stage:here') layout();
-        else if (type === 'gameslate-stage:loading') loading(e.data);
+        if (type === 'gameslate-stage:here') {
+            frame.classList.add('here');
+            layout();
+        }
+        if (type === 'gameslate-stage:loading') loading(e.data);
         else if (type === 'gameslate-stage:using') using(e.data.what);
     });
     new ResizeObserver(layout).observe(stage);

@@ -314,6 +314,18 @@ const demoGone = page =>
         () => !document.querySelector('.stage iframe') && !document.querySelector('.zoom.on'),
     );
 
+/* the key the game gets when `key` is pressed on it: the engine's frame hears what shell.js sends */
+async function keyReachesEngine(page, key) {
+    const engine = page.frames().find(f => /\/engine\//.test(f.url()));
+    if (!engine) return 'no engine frame';
+    await engine.evaluate(() => {
+        document.addEventListener('keydown', e => (window.lastKeyHeard = e.code), { once: true });
+        window.focus();
+    });
+    await page.keyboard.press(key, { delay: 200 });
+    return engine.evaluate(() => window.lastKeyHeard ?? 'nothing');
+}
+
 /** The demo in the page (SITE-25). `live` is whether this build holds the engine and the reader;
  * `mapMs` how long the map may take. */
 export async function checkPlay(page, { live, mapMs }, expect) {
@@ -365,6 +377,23 @@ export async function checkPlay(page, { live, mapMs }, expect) {
     expect(
         !(await page.locator('.abar').isVisible()),
         "SITE-25: the drawn tab bar is still behind the app's own",
+    );
+    expect(
+        await comes(page, () => {
+            const stage = document.querySelector('.stage iframe.here');
+            return stage && window.getComputedStyle(stage).opacity === '1';
+        }),
+        'SITE-25: the frame is still hidden after its page said it is there',
+    );
+    const cog = frame.locator('.fm-topbar-cog');
+    expect(
+        (await cog.count()) > 0,
+        'SITE-25: no cog in the app to look for: has its class changed?',
+    );
+    expect(!(await cog.first().isVisible()), 'SITE-25: the app in the page still shows its cog');
+    expect(
+        (await keyReachesEngine(page, 'Space')) === 'ControlLeft',
+        'SITE-25: Space does not reach the game as its fire key',
     );
     await frame.locator('#app').click({ position: { x: 120, y: 200 } });
     expect(

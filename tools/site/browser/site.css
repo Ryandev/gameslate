@@ -497,6 +497,11 @@ footer p {
     border: 0;
     background: none;
     color-scheme: normal;
+    /* drawn solid and dark until its page has said it is clear (play.js); it can hold the focus */
+    opacity: 0;
+}
+.stage iframe.here {
+    opacity: 1;
 }
 .zoom.on .pctl {
     position: relative;

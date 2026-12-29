@@ -597,6 +597,10 @@ html[data-stage] .demo-device {
     background: none;
     box-shadow: none;
 }
+/* the demo has no settings to change, so its app shows no cog (SITE-25) */
+html[data-stage] .fm-topbar-cog {
+    display: none;
+}
 html[data-stage='placed'][data-game='running'] .demo-stage,
 html[data-stage='placed'][data-app='ready'] .demo-screen {
     visibility: visible;
