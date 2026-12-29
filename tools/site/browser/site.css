@@ -443,6 +443,10 @@ footer p {
 .zoom.on .cap {
     display: none;
 }
+/* over the stand, which cut the outline at the foot of the screen */
+.zoom.on .tv {
+    z-index: 1;
+}
 .zoom.on .live {
     box-shadow:
         0 0 0 4px var(--bg),
@@ -461,6 +465,10 @@ footer p {
 }
 .zoom.on .ov.done {
     opacity: 0;
+}
+/* the app brings its own bar: the drawn one showed above it */
+.zoom.on .tab:has(.ov.done) .abar {
+    visibility: hidden;
 }
 .ov i {
     display: block;

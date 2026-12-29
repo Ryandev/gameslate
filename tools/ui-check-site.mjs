@@ -348,6 +348,10 @@ export async function checkPlay(page, { live, mapMs }, expect) {
         (await page.locator('.kg').isVisible()) === true,
         "SITE-25: the game's keys are not shown",
     );
+    expect(
+        !(await page.locator('.abar').isVisible()),
+        "SITE-25: the drawn tab bar is still behind the app's own",
+    );
     await frame.locator('#app').click({ position: { x: 120, y: 200 } });
     expect(
         await comes(page, () => document.querySelector('.tab.live')),
