@@ -134,6 +134,10 @@ process.on('SIGTERM', () => {
 const DAEMON_START_LIMIT_MS = 30000;
 const startedAt = Date.now();
 for (;;) {
+    if (daemon.exitCode !== null || daemon.signalCode !== null) {
+        cleanup();
+        throw new Error(`the demo daemon ended with ${daemon.exitCode ?? daemon.signalCode}`);
+    }
     try {
         const r = await fetch(`http://127.0.0.1:${port}/healthz`);
         if (r.ok && fs.existsSync(sockPath)) break;
@@ -158,6 +162,8 @@ console.log('================================================================\n'
 
 const ipc = net.createConnection(sockPath);
 await new Promise(r => ipc.once('connect', r));
+/* startDemo (demo-daemon.mjs) waits for this: it is this session's own daemon that is up */
+process.send?.('up');
 
 let tick = 0;
 function perfectDarkFrame(t) {

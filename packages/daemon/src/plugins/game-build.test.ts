@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AssetJob, JobResult } from '../assets/job.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
+import { withNoMaps } from '../attach/permission-migration.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { grantsFor, loaded } from '../testing/plugin-control.js';
 import { PluginControl } from './control.js';
@@ -174,5 +175,28 @@ describe("the PC's answer to the build question, in GET /api/plugins (FIRSTRUN-1
         await buildOnLaunch(control, 'h');
         await settle();
         expect(control.currentJob()?.gameId).toBe('h');
+    });
+
+    it('SETTINGS-670: a game held from building maps has no folder to build from, whatever appears; the plugin’s other game keeps its folder', () => {
+        const { control } = rig({ second: true });
+        const perms = control.opts.blocks.permissions.now();
+        if (perms.kind !== 'ok') throw new Error('expected ok');
+        expect(
+            control.opts.blocks.permissions.write(withNoMaps(perms.content, 'g', true)),
+        ).toBeNull();
+        expect(build(control, 'g')).toMatchObject({ folder: null });
+        expect(build(control, 'h')?.folder).toBe('~/Games/g');
+    });
+
+    it('SETTINGS-672: the plugin’s maps read as off once the game holding its only folder is held, and on without the hold', () => {
+        const { control } = rig();
+        const assetsOn = () => control.list()[0]?.features.assets.on;
+        expect(assetsOn()).toBe(true);
+        const perms = control.opts.blocks.permissions.now();
+        if (perms.kind !== 'ok') throw new Error('expected ok');
+        expect(
+            control.opts.blocks.permissions.write(withNoMaps(perms.content, 'g', true)),
+        ).toBeNull();
+        expect(assetsOn()).toBe(false);
     });
 });

@@ -282,47 +282,107 @@ const noApi = (): PluginsApi => ({
     buildAnswer: vi.fn(async () => {}),
 });
 
-describe('the Plugins page with a blocked game (SETTINGS-668)', () => {
-    const pageWith = async (blocked: boolean, answer: 'allow' | 'never') => {
+/* what Permissions says of the game: its status, its switches, or no listing at all */
+type PermissionsSays = 'blocked' | 'allowed' | 'not-listed' | 'unanswered' | 'failing';
+
+const permissionsGame = (status: 'blocked' | 'allowed') => {
+    const sw = (on: boolean) => ({ on, usable: true });
+    return {
+        gameId: 'g',
+        title: 'Majora',
+        plugin: { id: 'idtech1', name: 'idtech1' },
+        status,
+        problem: null,
+        filesAgain: false,
+        switches: {
+            read: sw(true),
+            live: sw(true),
+            folders: [{ folder: '~/Games/Majora', ...sw(status === 'allowed'), sharedWith: [] }],
+        },
+    };
+};
+
+describe('the Plugins page says what Permissions says (SETTINGS-668, 710, 711)', () => {
+    const pageWith = async (says: PermissionsSays, answer: 'allow' | 'never' | 'some') => {
+        let release = () => {};
         vi.stubGlobal(
             'fetch',
-            vi.fn(() =>
-                Promise.resolve(
-                    new Response(
-                        JSON.stringify({
-                            problem: null,
-                            answers: [row({ plugin: 'idtech1', answer })],
-                        }),
-                    ),
-                ),
-            ),
+            vi.fn((url: string) => {
+                if (url !== '/api/permissions')
+                    return Promise.resolve(
+                        new Response(
+                            JSON.stringify({
+                                problem: null,
+                                answers: [row({ plugin: 'idtech1', answer })],
+                            }),
+                        ),
+                    );
+                if (says === 'unanswered')
+                    return new Promise<Response>(resolve => {
+                        release = () => resolve(new Response('{"error":"late"}', { status: 500 }));
+                    });
+                if (says === 'failing')
+                    return Promise.resolve(new Response('{"error":"no"}', { status: 500 }));
+                const games = says === 'not-listed' ? [] : [permissionsGame(says)];
+                return Promise.resolve(new Response(JSON.stringify({ problem: null, games })));
+            }),
         );
         const game = pluginView().games[0];
         guardNotNull(game, 'the fixture has a game');
+        /* the plugins' own `blocked` is false: only the main switch is read from it */
         const data = pluginsData({
-            plugins: [pluginView({ id: 'idtech1', games: [{ ...game, id: 'g', blocked }] })],
+            plugins: [pluginView({ id: 'idtech1', games: [{ ...game, id: 'g', blocked: false }] })],
         });
         const r = render(<PluginsPage mayChange api={{ ...noApi(), data }} />);
         await act(async () => {});
-        return r.text();
+        const text = r.text();
+        r.unmount();
+        /* the read that never came back is let go, so the next page doesn't join it */
+        release();
+        await act(async () => {});
+        return text;
     };
 
-    it('SETTINGS-668: a blocked game with an Allow says Blocked, not Allowed to read', async () => {
-        const text = await pageWith(true, 'allow');
-        expect(text).toContain('Majora with idtech1: Blocked, so nothing is read');
-        expect(text).not.toContain('Allowed to read');
+    it('SETTINGS-668, SETTINGS-710: a game Permissions says is Blocked (live on, folders all off) says Blocked, not Allowed to read', async () => {
+        for (const answer of ['allow', 'some'] as const) {
+            const text = await pageWith('blocked', answer);
+            expect(text).toContain('Majora with idtech1: Blocked, so nothing is read');
+            expect(text).not.toContain('Allowed to read');
+        }
     });
 
-    it('SETTINGS-668: a game that is not blocked, and a Never, read as before', async () => {
-        expect(await pageWith(false, 'allow')).toContain('Majora with idtech1: Allowed to read');
-        expect(await pageWith(true, 'never')).toContain('Majora with idtech1: Never read');
+    it('SETTINGS-668, SETTINGS-710: a game not blocked, one Permissions does not list, and a Never, read as before', async () => {
+        expect(await pageWith('allowed', 'allow')).toContain(
+            'Majora with idtech1: Allowed to read',
+        );
+        expect(await pageWith('not-listed', 'allow')).toContain(
+            'Majora with idtech1: Allowed to read',
+        );
+        expect(await pageWith('blocked', 'never')).toContain('Majora with idtech1: Never read');
+    });
+
+    it('SETTINGS-711: before Permissions answers, and while it keeps failing, an Allow is never said as Allowed to read', async () => {
+        for (const says of ['unanswered', 'failing'] as const) {
+            const text = await pageWith(says, 'allow');
+            expect(text).toContain('Majora with idtech1: Not known yet whether it is blocked');
+            expect(text).not.toContain('Allowed to read');
+        }
+        expect(await pageWith('unanswered', 'never')).toContain('Majora with idtech1: Never read');
     });
 });
 
 describe('the Plugins page (SETTINGS-119)', () => {
     it('SETTINGS-119: a screen that may change settings lists the answers in Plugins; one that may not asks for nothing and shows none', async () => {
-        const fetched = vi.fn(() =>
-            Promise.resolve(new Response(JSON.stringify({ problem: null, answers: [row()] }))),
+        const fetched = vi.fn((url: string) =>
+            Promise.resolve(
+                new Response(
+                    JSON.stringify(
+                        url === '/api/permissions'
+                            ? { problem: null, games: [] }
+                            : { problem: null, answers: [row()] },
+                    ),
+                ),
+            ),
         );
         vi.stubGlobal('fetch', fetched);
         const may = render(<PluginsPage mayChange api={noApi()} />);

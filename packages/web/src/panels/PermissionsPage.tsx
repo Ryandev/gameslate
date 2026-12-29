@@ -16,6 +16,7 @@ import { AskAgain } from './AskAgain.js';
 import { FoundFolder } from './PluginBuilds.js';
 import { MayChange } from './PluginFiles.js';
 import { NeverRead } from './PluginReading.js';
+import { FoldersError } from './FoldersError.js';
 import { SettingsButton } from './SettingsButton.js';
 import { SettingsIcon } from './SettingsIcons.js';
 import { SettingsPopup } from './SettingsPopup.js';
@@ -284,8 +285,7 @@ function GamePage(props: {
     const problem = api.data?.problem ?? null;
     /* the yes to a found folder: where its maps are built is the game's page (GAMEDIR-07) */
     const [usedFolder, setUsedFolder] = useState(false);
-    /* looking only, a file the PC can't use, or a list that could not be read again: shown as
-     * they are, not changeable */
+    /* looking only, a file the PC can't use, or a list not read again: shown, not changeable */
     const usable = mayChange && problem === null && !api.stale;
     return (
         <div className="plugin-page">
@@ -301,12 +301,12 @@ function GamePage(props: {
                 sources={offered?.sources ?? []}
                 notOnWindows={notOnWindows}
             />
+            <FoldersError message={props.plugins?.foldersError ?? null} />
             {usable && game.filesAgain && props.files && (
                 <FilesAgainAsk game={game} files={props.files} />
             )}
             {usable && plugin && offered?.found && answer && (
-                /* GAMEDIR-07, 08 (SETTINGS-594): the folder the PC found, asked here, where a
-                 * permission is changed */
+                /* GAMEDIR-07, 08 (SETTINGS-594): the PC's found folder, asked where permissions change */
                 <section className="settings-group">
                     <h3 className="settings-group-title">Folder found</h3>
                     <FoundFolder

@@ -29,3 +29,48 @@ Read for a PS1 game. Its build ids are in `addresses.md`.
 - **A comparison with the game's screen that skips poor matches must also list the rooms that never
   matched.** Otherwise a room drawn wrong everywhere reads as one no recording visited (Legend of
   Mana's drawn scenes, 2026-12-25).
+- **Count a documented file layout against the disc before writing its fixtures.** A made-up fixture
+  repeats the document's mistake and passes. Final Fantasy VII's wiki had the ground's tile runs in the
+  wrong order and left out what 0 texts means and the 4-bit tiles; a sweep of every file, collecting what
+  failed, found each in minutes (gameslate-ps1, 2026-12-28).
+- **A shared save's recipe steps off the save point first,** whose message swallows the menu button, and
+  uses the release's own buttons: a US game may confirm with Circle and cancel with Cross. Open every
+  list a value needs (items, key items, materia), not only the first page.
+- **In a fight, check the current HP can be seen in the picture.** The open command window covers it in
+  Final Fantasy VII and leaves the maximum, which a hurried comparison takes for a match.
+- **Watch a fight the enemies run from, not only one that is won.** An enemy that fled kept its HP and its
+  bit in the game's list of enemies; only a second list, of who is still there, dropped it (Final Fantasy
+  VII, 2026-12-28).
+- **Ask what Next says on every shared save before a step's condition ships.** Ticks from held things alone
+  pointed Final Fantasy VII's late saves back to the first towns, and a guard flag nobody sets still read
+  as "not done" beside a thing not held: `all` of unknown and unmet is unmet (2026-12-28).
+- **The story's number comes from the scripts that set it, not from a save map's list.** Read every field's
+  script for the values it sets, leave out the makers' test rooms (they set any), and give no story point for
+  a number outside that list. Where the number stands still over several steps, the place tells them apart.
+  A thing that can be had out of turn ticks its own step only (Final Fantasy VII, 2026-12-28).
+- **Read every step beside the thing that ticks it.** The app folds a done step away, so whatever its text asks
+  for after that is lost: the held thing comes last, what follows goes in the next step, and a last chance is
+  told in the step before it. A step that ticks late is the same fault turned round: the directions out of it
+  stand in one not shown yet. Final Fantasy VII had about twenty (2026-12-28).
+- **A gated title becomes a secret word across the whole app.** Every title that names a gated entry is held
+  back too, so never gate a bare place name: "Mideel" in a list of fights would have hidden the step "Fly to
+  Mideel". Title the line for what it is ("Fight: Mideel") (Final Fantasy VII, 2026-12-28).
+- **Read a shared save's clock, level and money before counting it as proof.** Of 19 saves, one was edited
+  outright, three were boosted, and fourteen were one player's game: say how many players, not how many files.
+- **Overlay the read spot on our own picture beside the game's screen** (find the scroll by matching the
+  two): it shows a wrong spot, facing or picture at once, where numbers alone show none.
+- **Build the plugin before the game is registered, not after:** the sandbox's rule on spread arguments
+  only shows in a build. `plugin.extractors` is a Map: ask it with `.has`, for `Object.keys` is always empty.
+- **Look at every built picture once, small, on one sheet.** Final Fantasy VII's painters filled the gap
+  under a door or a lamp a script switches with a flat green, blue or yellow; leaving switched tiles out
+  showed such colours in 69 of 703 places (21 once fixed, some of them real signs and lamps), and no test or build failed. A contact sheet showed it in a minute.
+- **Check what the app holds back of Next.** It hides a line that names a thing not held or a place not visited,
+  so a guide of named items and places hid 83 titles, texts and places of its own next steps. Run `unseenNames`
+  over each step while it is next, with the disc's place names (`heldBack` in Final Fantasy VII's tests).
+- **Run Next over every story number the scripts set, on the World Map too,** and list each step that comes back.
+  A number that stands still over a mountain sent the player to the town behind it.
+- **One mode word can stand for several grounds.** The World Map's program has three; the same coordinates are
+  somewhere else on each. Find the word that says which is loaded before drawing a marker.
+- **Give each step its own place.** Without a `locationId` the app draws the player's own place on every step.
+- **A field with no name keeps the last one in the game's menu.** Name it after the field beside it, or the Map
+  says "Field 189" over a house the player spends an hour in.

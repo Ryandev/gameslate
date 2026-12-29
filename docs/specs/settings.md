@@ -907,6 +907,16 @@ change what is read.
   (or Allow for some versions), in place of "Allowed to read": a block wins over an Allow
   (SETTINGS-253), and the page must not say the game is read. A Never row is unchanged. Why:
   #920, with a blocked game running the Plugins page still said "Allowed to read".
+- **SETTINGS-710** The Plugins page's answers list says a game is Blocked on the same word
+  Permissions gives: the PC's status for the game (`/api/permissions`, SETTINGS-296), so a game
+  whose live reading is on but whose every folder is off, which Permissions says is Blocked, is
+  Blocked here too, not "Allowed to read" (SETTINGS-668 counted only the main switch). A game
+  Permissions does not list is not blocked. Why: #951, the lows of PR 948's review.
+- **SETTINGS-711** While the PC has not yet said what the status is (the permissions have not
+  answered, or keep failing), an Allow row says "Not known yet whether it is blocked", never
+  "Allowed to read"; a Never row reads as before. It reads Allowed or Blocked as soon as the PC
+  answers. Why: #951, the page said "Allowed to read" for a blocked game until the PC answered, and
+  for good when the read kept failing.
 - **SETTINGS-113** Until that dialog is answered the plugin reads nothing for the game:
   no reader attaches, no state is taken from a program already attached (a launch wrapper stops
   sending, as SETTINGS-74 does for a block), and no map build for the game starts. Answering
@@ -1084,6 +1094,8 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-650 | on Linux an update adding only a `*.exe` program build installs itself with nothing wanted; an added Linux build, image, second game, file or download, or an `.exe` with no written kind or with a `gameCodeSha1` (also one keeping an allowed id, over two updates), still holds it |
 | SETTINGS-667 | on a Windows PC a game whose `.exe` was allowed is Allowed with its Linux build and its console image unanswered (Ship of Harkinian's and 2 Ship's real build lists); on another PC the same answers are Partly allowed, and the image counts there and the day an emulator reader can ask; an Allow covering none of the builds listed now is not Allowed |
 | SETTINGS-668 | the Plugins page's answers list says Blocked, not "Allowed to read", for a blocked game with an Allow; a game not blocked, and a Never, read as before |
+| SETTINGS-710 | the Plugins answers list says Blocked for a game Permissions says is Blocked, folders all off with live reading on included; a game Permissions doesn't list, and a game not blocked, read as before |
+| SETTINGS-711 | before the permissions answer, or while they keep failing, an Allow row says it isn't known whether it is blocked and never "Allowed to read"; a Never row is unchanged |
 | SETTINGS-651 | the Plugins list's answer for such an update carries no wants, so no "Update wants a new permission" (and the index pin's) |
 | SETTINGS-652 | Settings lists no "Review" item for it |
 | SETTINGS-653 | the GameSlate update's ask for a plugin leaves it out; an index pin adding only the `.exe` adds nothing |
@@ -1549,7 +1561,10 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   offer stays blocked. Folders shared with other plugins' games are blocked too (a reduction).
   Switching a folder on, by the page or by the old `block-folder` route, ends the hold of every
   plugin whose games offer that folder, not only the game's own, and blocks each such plugin's other
-  folders; the folder is then still on at the next pass.
+  folders; the folder is then still on at the next pass. Ending the plugin's hold does not free its
+  other games: each game of the plugin that doesn't offer the chosen folder is held by its own
+  "build no maps" hold (SETTINGS-670) before the plugin's is dropped, so after an upgrade with
+  maps off, switching on one game's folder leaves the plugin's other games with no maps built.
 - **SETTINGS-287** An old plugin-wide route touches only what the same old switch could have
   changed: maps on unblocks only folders no other plugin's game offers (and maps off also stands
   as a hold, SETTINGS-286); live on turns the games on only when every game of the plugin is off,
@@ -1946,9 +1961,13 @@ Where the approved mock-up and an earlier line here differ, the mock-up wins (SE
 - **SETTINGS-487** The same for a system's games: Back from one of its games returns to that
   system's list scrolled as it was, with the game's row focused; Back from the system to Games
   returns to the list with the system's row focused.
-- **SETTINGS-488** "Now" says what is true under the headline: "Each area is built the first time
-  you reach it, with a short wait." only under "Maps are built as you play"; "Every map is being
+- **SETTINGS-488** "Now" says what is true under the headline: "Your PC builds them slowly while
+  you play, starting with where you are." (the PC starts one build of every map when the game is first
+  seen, the player's place first: MAP-80, MAP-86; #935) only under "Maps are built as you play"; "Every map is being
   built." while building; "Every map is already built." when built;
+  where the PC starts no build by itself (the player said Not now, FIRSTRUN-12, or the last run of
+  this asset code was cancelled or failed, MAP-81) the headline is "Maps are not built" and "Now"
+  says "Your PC won’t build them by itself." with the Build button;
   and under "Maps are paused" and "No game files were found" no "Now" line, nor a line for a button.
 - **SETTINGS-489** On a game's page the Maps button sits beside the headline, to its right, and is
   outlined like the rest (the approved mock-up; this replaces "solid red" in SETTINGS-378).
@@ -2319,7 +2338,8 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
   folders a build could read) are kept for 2 seconds: 50 requests in that time look at the folders
   once, not 50 times. What the list says of a build's progress (`job`) is never read from them. The
   Permissions page's list and every decision whether a game may be read or built are not kept: they
-  look each time. _(#919)_
+  look each time. The list may be up to 2 seconds behind the disk (SETTINGS-679); a build's start
+  always looks again. _(#919)_
 - **SETTINGS-643** What is kept never outlives a change to it. A folder the player agreed to or
   forgot, a game's remembered folders, and plugins installed, updated, rolled back or removed show
   in the very next request, with nothing to wait for. _(#919)_
@@ -2349,6 +2369,11 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
   again until the PC has answered (SETTINGS-645): a game's Block reading / Allow reading, a folder's
   Block / Allow, Remove permissions, Read the live game, and Build maps from your game files; not
   only some of them. _(#919)_
+- **SETTINGS-701** One answer of the Permissions page's list, or one question whether a game is
+  blocked, finds the PC's own folders once, however many games and folders it covers; the next answer
+  finds them again (SETTINGS-642), so nothing a decision reads is older than the decision. _(2026-12-28:
+  with 45 games it found them 46 times, about 11,000 looks at the disk; a game's page in Settings asks
+  every 5 seconds, and on a Windows PC building maps each held every page for about half a second)_
 - **SETTINGS-655** The PC stamps a game's folder checks (SETTINGS-642) when the look is done, not
   when it began, so a look that takes longer than the 2 seconds is still reused by the requests that
   follow it; and one request looks at a game at most once however many times its list asks. _(#919)_
@@ -2415,7 +2440,24 @@ blocks are on the game's permissions page, the build is on the game's page under
   turns up later starts off; switching any folder on ends the hold, as SETTINGS-286 says, and the
   others stay off. While one folder is still on, no hold is set. The hold is the plugin's, as it was
   for its old switch, so the game's last folder counts only when no other game of the plugin has a
-  folder on.
+  folder on. _(changed by SETTINGS-670: the hold is the game's, not the plugin's)_
+- **SETTINGS-670** "Build no maps" is kept for each game, not for the plugin (#921): switching off the
+  last folder a game's maps are built from sets that game's hold, whatever the plugin's other games
+  still have on; a folder offered to that game later starts off, and is never built from, while another
+  game of the plugin builds on as before. Only switching on one of that game's own folders ends the
+  hold, and the game's other folders stay off. With a plugin of two games, switching off the first
+  game's only folder leaves the second game's folders and builds as they were.
+- **SETTINGS-671** "Use this folder" (GAMEDIR-08) is the choice of that folder: with a hold on the
+  game's maps (SETTINGS-670, or the plugin's old maps switch, SETTINGS-286), the yes ends it, the
+  agreed folder is on, and the game's other folders stay off. Without a hold nothing else changes.
+- **SETTINGS-672** The game's page and the Permissions page agree: a game whose maps are held (its
+  own hold or its plugin's) shows every folder blocked on the game's page too, so it says its maps
+  are switched off and offers no Build, as the Permissions page shows the folders off.
+- **SETTINGS-673** A game's hold is also kept for an older GameSlate (SETTINGS-295): it has no hold
+  per game, so its plugin's maps switch is put off beside it (wider than the hold, and only ever
+  a reduction). Nothing turns it on again there.
+- **SETTINGS-674** A game's Permissions page says why its folders can't be listed when the PC
+  could not look for them (`foldersError`), instead of showing none and saying nothing.
 
 
 - **SETTINGS-660** Settings → Spoilers with no game playing shows the same three choices as with one, the level a game
@@ -2426,6 +2468,14 @@ blocks are on the game's permissions page, the build is on the game's page under
   the same value the front page's Spoilers row shows.
 - **SETTINGS-662** A game that already has its own level keeps it when the starting level is changed with no game
   playing, and so do its reveals; only games not yet chosen for start at the new one.
+- **SETTINGS-700** The page an unpaired device is shown (PAIRING-72), with a main device existing, says in its steps
+  that a Home Screen icon deleted and added again is a new device that must be paired again with a code from the PC,
+  and that when the lost one was the main device, **Make main** beside the new device on the PC (PAIRING-79) moves it.
+  The line is "A Home Screen icon deleted and added again is a new device: pair it again with a code from the PC. If the
+  lost one was your main device, choose Make main beside the new one on the PC." The page never names Factory reset
+  there: the PC's own page adds a device with no main device in hand (PAIRING-10), and Make main replaces the lost
+  one (#928, the maintainer on an iPad, 2026-12-28; the lead's review of #970). Items 2 and 3 of #928 hold already: an
+  unpaired device is shown no Settings (PAIRING-72), and the Spoilers page is SETTINGS-660 to 662.
 - **SETTINGS-620** The offer of a folder the PC found for a game ("Use this folder", GAMEDIR-07) lists
   only the files that game's maps are built from, under the found folder: no other game's folders,
   and none of the plugin's other folders (the maintainer, 2026-12-27, #741). It is one line: the PC
@@ -2454,6 +2504,42 @@ blocks are on the game's permissions page, the build is on the game's page under
 - **SETTINGS-664** "Reading now" names the matched build by its version when the plugin gives one,
   and by its name only when it gives none; the program's own file name is already in the line
   (#920).
+- **SETTINGS-682** Back to the Games list through a game's Permissions page keeps what Back
+  from the game alone keeps (SETTINGS-486): what was typed in "Find a game", how far the page was
+  scrolled and the row that was opened, which takes the focus again. Opening Permissions unmounts
+  the Games page, so the place is held by Settings, which stays; it is let go once the player is
+  on a page that is neither Games nor Permissions, and when the Games list is reached straight
+  from a Permissions page (its crumb or a link) rather than by Back through the game's own page:
+  that is a new visit, with an empty search (#889). The Games page also re-renders on the
+  Permissions address before Settings swaps it out; that render is no return to the list, so it
+  neither applies nor spends the kept place.
+
+- **SETTINGS-679** What the PC kept of a game's folders is never older than 2 seconds in any part:
+  a check made from the PC's folders late in their life expires when those folders do, not 2
+  seconds after its own look, so the list may be up to 2 seconds behind the disk and never
+  nearly 4. A build's start always looks again (#927).
+- **SETTINGS-680** A refusal the PC gave to a switch (Block reading, Allow, a game's Remove) is
+  kept for the page, not for the screen showing it: leaving Permissions before the answer comes
+  and returning shows the reason, and only a success of that same control clears it, never another
+  control's (#927).
+- **SETTINGS-681** Opening Permissions again after a change never shows the list from before it:
+  a read that began before the last change is not the answer given to a page that opens, even
+  when the page that made the change was left while that read was going (#927).
+
+- **SETTINGS-676** A game whose maps are built and whose last build ended with failures (this
+  game's job failed, or finished with parts failed, or the build record says the last run failed)
+  does not say "Every map is built" on its page: the Maps headline says "The last build ended with
+  failures" and the button stays Rebuild (#942). A cancelled build is not a failure.
+- **SETTINGS-677** A build's failed parts are told by reason, each reason once: one line per
+  distinct reason with how many parts it stopped ("… (stopped 177 parts)"); a reason that stopped
+  one part keeps that part's name. The reason in "The last build failed: …" is not listed again
+  below it (#942). A reason with nothing in it is told as "could not be built", never an empty
+  bracket, and a build error with nothing in it gives way to the failed parts, then the count.
+  Parts the PC did not list are one separate phrase ("and 157 more parts it did not list"), tied
+  to no reason, and only the parts the PC listed are counted under a reason (#942).
+- **SETTINGS-678** "The last build failed: …" ends in exactly one full stop, whatever stops its
+  reason already ends with: a reason that ends in `?`, `!` or `…` is left as it is and gets no
+  stop, any other gets one (#942).
 
 ## Settings: delete a game's built maps (#894, from #546)
 

@@ -95,3 +95,5 @@ where it is.** Opened by IP, the app offers its `.local` name in a toast at the 
 (× or Check), not to persist, so covering the tabs until then is accepted. Checks that open the
 app by IP dismiss it first, as a player would (`dismissHostSwitch`, `tools/ui-check.mjs`).
 Confirmed (the maintainer, 2026-12-19): "i was happy it hid every tab/row."
+**Moved 2026-12-28 (the lead, #978): the offer is no longer made inside the app, only on the
+unpaired page (PAIRING-100), so nothing covers the tabs.**

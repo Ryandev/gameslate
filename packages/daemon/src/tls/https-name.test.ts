@@ -27,6 +27,18 @@ describe('the https name', () => {
             'busctl failed: Command failed: busctl Call failed: The name org.freedesktop.Avahi was not provided by any .service files',
         ],
         ['avahi not running', 'busctl failed: org.freedesktop.DBus.Error.ServiceUnknown'],
+        [
+            'no avahi, dbus-broker (Arch)',
+            'busctl failed: Command failed: busctl Call failed: The name is not activatable',
+        ],
+        [
+            'avahi installed and not enabled, dbus-broker',
+            "busctl failed: Command failed: busctl Call failed: Could not activate remote peer 'org.freedesktop.Avahi': activation request failed: unknown unit",
+        ],
+        [
+            'avahi installed and not enabled, dbus-daemon',
+            'busctl failed: Command failed: busctl Call failed: Unit dbus-org.freedesktop.Avahi.service not found.',
+        ],
     ])(
         'PAIRING-01: is none from avahi where there is no avahi to ask (%s): then GameSlate names itself',
         async (_, said) => {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { typedCodeDigits } from '../connection/pairing-link.js';
 import { reloadDocument } from '../connection/reload-document.js';
 
@@ -14,6 +14,8 @@ export const WAS_RESET_LINE =
     'GameSlate was reset. Reload this page to make this device the main device.';
 export const TURN_OFF_LINE =
     'To turn sharing off, use GameSlate on the PC or a paired device (Settings → Share with another device).';
+export const LOST_MAIN_LINE =
+    'A Home Screen icon deleted and added again is a new device: pair it again with a code from the PC. If the lost one was your main device, choose Make main beside the new one on the PC.';
 export const WRONG_SHAPE_LINE = 'Type the eight digits shown on the PC.';
 
 /** Where the PC's own browser opens GameSlate: that address is the PC, any other is a device on
@@ -72,6 +74,8 @@ export function UnpairedPage(props: {
     secure: boolean;
     /** the port the page was opened on */
     port: string;
+    /** the offer to open at the .local name (PAIRING-100), above the code field */
+    offer?: ReactNode;
     sending: boolean;
     refused: string | null;
     onSpend: (digits: string) => void;
@@ -88,6 +92,7 @@ export function UnpairedPage(props: {
         );
     return (
         <main className="fm-main no-game-steps">
+            {props.offer}
             <CodeField
                 secure={props.secure}
                 sending={props.sending}
@@ -98,6 +103,7 @@ export function UnpairedPage(props: {
                 <li>{GETTING_A_CODE}</li>
                 <li>{onThePcLine(props.port)}</li>
                 <li>{TURN_OFF_LINE}</li>
+                <li>{LOST_MAIN_LINE}</li>
             </ol>
         </main>
     );

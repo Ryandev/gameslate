@@ -1393,14 +1393,14 @@
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.4.70",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.70/ps1-0.4.70.zip",
-            "sha256": "b4b1c4947b62df8ae40c54ea409dd7f62c1e1e03c55ebab3ee260d6e3d689c9d",
+            "version": "0.5.0",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.5.0/ps1-0.5.0.zip",
+            "sha256": "2b70f32b15faa6789b267a7ee2099c781a0eeaa0c40281ff3565d10aa5cd684b",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.4.70",
+                "version": "0.5.0",
                 "sdkApi": 5,
                 "minSdk": "0.51.0",
                 "games": [
@@ -1646,6 +1646,51 @@
                                 "sha1": "0a4c56e6c64db11f8eada43545c2af08e948665c"
                             }
                         ]
+                    },
+                    {
+                        "id": "final-fantasy-vii",
+                        "title": "Final Fantasy VII",
+                        "aliases": [
+                            "ff7"
+                        ],
+                        "mapsSince": "0.4.69",
+                        "inputs": [
+                            {
+                                "label": "Final Fantasy VII (US Discs 1 to 3, SCUS-94163 / 94164 / 94165)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SCUS-94163.580ff3b7",
+                                "name": "SCUS-94163 (Final Fantasy VII US Disc 1)",
+                                "kind": "image",
+                                "sha1": "b826223c713e2d25b05512e16b362d29ceecab37"
+                            },
+                            {
+                                "id": "SCUS-94164.580ff3b7",
+                                "name": "SCUS-94164 (Final Fantasy VII US Disc 2)",
+                                "kind": "image",
+                                "sha1": "9b8456c661722b032e24f2596840b06ea5cbdd46"
+                            },
+                            {
+                                "id": "SCUS-94165.580ff3b7",
+                                "name": "SCUS-94165 (Final Fantasy VII US Disc 3)",
+                                "kind": "image",
+                                "sha1": "3328a03660fb306006154212234f5d1d35e32fb4"
+                            }
+                        ]
                     }
                 ],
                 "credits": [
@@ -1673,6 +1718,16 @@
                         "name": "fft_decomp (adamrt)",
                         "for": "Final Fantasy Tactics decompilation: symbol addresses and struct layouts (facts only)",
                         "url": "https://github.com/adamrt/fft_decomp"
+                    },
+                    {
+                        "name": "ff7-decomp (Xeeynamo)",
+                        "for": "Final Fantasy VII decompilation: addresses and struct layouts (facts only)",
+                        "url": "https://github.com/Xeeynamo/ff7-decomp"
+                    },
+                    {
+                        "name": "Final Fantasy Inside wiki",
+                        "for": "Final Fantasy VII: descriptions of its file formats",
+                        "url": "https://ff7-mods.github.io/ff7-flat-wiki/"
                     },
                     {
                         "name": "RetroArch",
@@ -1720,11 +1775,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "6ce885b95ee452091fdfd322fb6a1270aed7112e13f2ec876eeca5082ea69af3"
+                    "sha256": "90c008b587118c682799e221c2d1bcdd0d7003c55948efb83c0b075b1211ca3f"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "fec4bedc24d842b9940183ca7faaf86fc81c1d7dfc69c9d7be623225821989d6"
+                    "sha256": "d41d1eed5b5eb24c15bc0b33a21f9ec4e2b1a7ce5515a92177df3b22dda86d8f"
                 }
             }
         },
@@ -1924,14 +1979,14 @@
         {
             "id": "shipofharkinian",
             "repo": "Ryandev/gameslate-shipofharkinian",
-            "version": "0.8.49",
-            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.49/shipofharkinian-0.8.49.zip",
-            "sha256": "2f2df097bf9eb491a64e565795281bbffce1c189ecb30432224e138f4564db55",
+            "version": "0.8.50",
+            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.50/shipofharkinian-0.8.50.zip",
+            "sha256": "051cf62a843438cd22563d9785e35a68a4006c29b77c4b92cd6a62f91a791453",
             "manifest": {
                 "id": "shipofharkinian",
                 "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
                 "author": "Ryandev",
-                "version": "0.8.49",
+                "version": "0.8.50",
                 "sdkApi": 5,
                 "minSdk": "0.49.0",
                 "games": [
@@ -1996,6 +2051,12 @@
                                 "kind": "program"
                             },
                             {
+                                "id": "2def128adc82aa4d87a1dd1c614915ee",
+                                "version": "9.3.3",
+                                "name": "soh.exe",
+                                "kind": "program"
+                            },
+                            {
                                 "id": "CZLE.2",
                                 "name": "THE LEGEND OF ZELDA",
                                 "kind": "image",
@@ -2057,9 +2118,21 @@
                                 "kind": "program"
                             },
                             {
+                                "id": "8b97d00ae863054089485cd2c2691d6b",
+                                "version": "4.0.2",
+                                "name": "2ship.exe",
+                                "kind": "program"
+                            },
+                            {
                                 "id": "647eaa9b4de93af76a18450edb66256679dd949a",
                                 "version": "5.0.1",
                                 "name": "2s2h.elf",
+                                "kind": "program"
+                            },
+                            {
+                                "id": "4900875e9b7c1d4089eb9fdb30518d03",
+                                "version": "5.0.1",
+                                "name": "2ship.exe",
                                 "kind": "program"
                             },
                             {
@@ -2132,7 +2205,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "17d02a450488c203475a336f458f7199746a1cbfb2077eed8e3a444fcfbe70e3"
+                    "sha256": "ed26a3e112780305e136bd070ed9432ec435790da37ee58495ab7f303c556e9e"
                 },
                 "wasm": [
                     {
@@ -2142,7 +2215,7 @@
                 ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "5a5d98f90635e6abc2e0ce098a7d8db449a966acf0b29946c8f0130111e5aa5a"
+                    "sha256": "258f2bd2b42aa94a0ef4f75a39facd44db3d579b22ac5d199b8803d91bb33207"
                 }
             }
         },

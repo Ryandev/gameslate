@@ -204,7 +204,7 @@ export async function checkSlotGeometry(opts) {
 }
 
 /* One page with its folds open: its slots, its tiles, its counter cards. How many it drew. */
-async function checkSlotPage(page, { game, at, expect }) {
+async function checkSlotPage(page, { game, at, expect, noCounters }) {
     await openFolds(page);
     /* the icons are lazy: scroll each into view, so it loads and takes its place */
     for (const img of await page.locator('.mm-mask-img, .actor-tile-pic').all())
@@ -218,9 +218,25 @@ async function checkSlotPage(page, { game, at, expect }) {
     expect(game, tiles.length === 0 || tiles.some(t => t.pic), `${at}: no tile pictures drawn`);
     /* ITEMS-06, ITEMS-10 */
     const problems = slotProblems(await measureSlots(page));
-    for (const p of [...(await cardProblems(page)), ...problems, ...tileProblems(tiles)])
+    for (const p of [
+        ...(await cardProblems(page, noCounters)),
+        ...problems,
+        ...tileProblems(tiles),
+    ])
         expect(game, false, `${at}: ${p}`);
     return slots + tiles.length;
+}
+
+/** One visit's count of pages and of those with no counter card. The visit's own: the parts visit
+ * side by side (DEMO-72), and one's empty pages once counted against another's. */
+export function visitTally() {
+    let pages = 0;
+    let without = 0;
+    return {
+        page: () => void pages++,
+        noCounters: () => void without++,
+        sawCounters: () => without < pages,
+    };
 }
 
 async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir, size, viewport }) {
@@ -230,15 +246,15 @@ async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir,
         const page = await ctx.newPage();
         await page.goto(url);
         await ready(page);
-        const missedBefore = countersMeasured.missed;
-        let pages = 0;
+        const tally = visitTally();
+        const { noCounters } = tally;
         for (const label of ['Inventory', 'Ref']) {
             await openPanel(page, label);
             let drawn = 0;
             await forEachSubtab(page, async name => {
                 const at = `${engine} ${size} ${label}${name ? ` (${name})` : ''}`;
-                pages++;
-                drawn += await checkSlotPage(page, { game, at, expect });
+                tally.page();
+                drawn += await checkSlotPage(page, { game, at, expect, noCounters });
                 const tab = name ? `-${name.toLowerCase().replace(/\W+/g, '-')}` : '';
                 const file = `demo-${game}-${size.toLowerCase()}-${engine}-${label.toLowerCase()}${tab}.png`;
                 await page.screenshot({ path: path.join(outDir, file), fullPage: true });
@@ -249,7 +265,7 @@ async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir,
         /* ITEMS-15 measured something: a slot game has counter cards on one of its pages */
         expect(
             game,
-            countersMeasured.missed - missedBefore < pages,
+            tally.sawCounters(),
             `${engine} ${size}: no counter card to measure ITEMS-15 against`,
         );
     } finally {
@@ -327,11 +343,9 @@ async function countProblems(page) {
     });
 }
 
-/* pages ITEMS-15 found no counter card on, so a game that loses them all fails loud */
-const countersMeasured = { missed: 0 };
-
-/** What's wrong with the page's counter cards and slot fills (ITEMS-13, ITEMS-15, ITEMS-17). */
-async function cardProblems(page) {
+/** What's wrong with the page's counter cards and slot fills (ITEMS-13, ITEMS-15, ITEMS-17);
+ * `noCounters` is told of a page with no counter card for ITEMS-15 to measure. */
+async function cardProblems(page, noCounters) {
     /* ITEMS-13: a checklist card's arrow sits in its label's row, centred under its icon */
     const problems = await page.$$eval('.counter-chev', chevs =>
         chevs.flatMap(c => {
@@ -379,7 +393,7 @@ async function cardProblems(page) {
             ? `a counter card with no icon is ${height.toFixed(1)} px tall at the top, under the icon's ${icon} px`
             : null;
     });
-    if (rowProblem === 'none') countersMeasured.missed += 1;
+    if (rowProblem === 'none') noCounters();
     else if (rowProblem) problems.push(rowProblem);
     /* ITEMS-17: a slot on a page is opaque, so its name reads against the theme's surface */
     const seeThrough = await page.$$eval('.mm-mask-slot:not(.is-blank)', slots =>

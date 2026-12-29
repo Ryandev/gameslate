@@ -11,6 +11,7 @@ const okBlocks: BlocksNow = {
     filesAgain: none,
     heldLive: none,
     heldAssets: none,
+    noMaps: none,
 };
 const offer = (gameId: string, title: string, folders: string[], pluginId = 'p'): OfferedGame => ({
     pluginId,
@@ -50,6 +51,16 @@ describe('a damaged folders record makes every switch unusable (#546 finding 19)
         expect(body.games[0]?.switches.live.usable).toBe(false);
         expect(body.games[0]?.switches.folders[0]?.usable).toBe(false);
         expect(listing([offer('a', 'Game A', ['~/Games/a'])]).problem).toBeNull();
+    });
+});
+
+describe('a game whose maps are held shows its folders off (SETTINGS-672)', () => {
+    it('SETTINGS-672: its own hold, or its plugin’s old maps switch, turns its folders off; another game of the plugin keeps its own', () => {
+        const games = [offer('a', 'A', ['~/a']), offer('b', 'B', ['~/b'])];
+        const own = listing(games, { ...okBlocks, noMaps: new Set(['a']) });
+        expect(own.games.map(g => g.switches.folders[0]?.on)).toEqual([false, true]);
+        const plugin = listing(games, { ...okBlocks, heldAssets: new Set(['p']) });
+        expect(plugin.games.map(g => g.switches.folders[0]?.on)).toEqual([false, false]);
     });
 });
 

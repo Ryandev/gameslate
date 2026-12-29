@@ -264,9 +264,33 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   current says "<name> tab didn't open" with the same and "tab live". _(#562, held by
   `tests/ui-check-nav.test.ts`; under a 50x slowed CPU the app was ready after the old 30 s deadline)_
 - **DEMO-65** `tools/ui-checks-for-diff.mjs` names the standalone checks (DEMO-58) a diff touches: a check is named when a changed path is its own script or a file it loads, found by following the relative imports of the script (and `./packages/...` paths in the page it builds as text) through `.mjs`, `.ts` and `.tsx` files, however deep; a change to `tools/ui-check-standalone.mjs` or to the tool itself names every check; a change to none names none (#853). A stylesheet is not an import, so a change to `styles.css` alone names a check only where the script names that file; the full demo covers it.
-- **DEMO-66** A step of the CI job `build-and-test` (no new required check) runs, on a pull request, exactly the checks DEMO-65 names for the diff against its base, each as `node tools/<check>` after the web build, and fails the job when one exits non-zero or runs past its limit (DEMO-60); when the diff touches none it runs none (#853).
+- **DEMO-66** A step of the CI job `checks`, which `build-and-test` waits on (no new required check), runs, on a pull request, exactly the checks DEMO-65 names for the diff against its base, each as `node tools/<check>` after the web build, and fails the job when one exits non-zero or runs past its limit (DEMO-60); when the diff touches none it runs none (#853).
 - **DEMO-67** `ui-checks-for-diff.mjs` runs the checks through `runStandaloneChecks` (DEMO-60), the one runner `yarn ui:demo` uses, so a check is judged in CI by the rule it is judged by in the demo (#853).
 - **DEMO-68** The list CI runs from is `STANDALONE_CHECKS` itself: a check script that runs itself and is not in that list fails `tests/ui-check-standalone.test.ts` (DEMO-58), so a new one cannot be added without being in the CI list (#853).
+- **DEMO-69** `yarn ui:demo` runs in parts beside each other (#914): one per game, and one for what
+  no game changes (the uninstall cover, a refused pairing link, the landing page, the .local offer),
+  on the first game's demo. They share the build and the one WebKit (REMOTE-12); each has a demo
+  daemon (its own, never another that answers on the port), a port taken as it starts and a
+  Chromium, and the next starts when one ends. The run says how long each part took and how many
+  checks were made.
+- **DEMO-70** How many run at once is what the machine has room for: a part for every 4 threads and
+  every 2.5 GB of free memory, 1 at least and 4 at most. `GAMESLATE_DEMO_PARTS=<n>` decides instead
+  (1: in turn, as before #914), and any other value is refused.
+- **DEMO-71** The parts have one verdict, given once all have ended. A part that stops fails the
+  run under its own name and the others still run; a check that fails names its game or the shell's
+  part; a promise a check left behind is a failure too, never the end of the run, and is heard
+  before the verdict when the closing browser rejects it; one failure anywhere writes no demo stamp.
+- **DEMO-72** What the parts share is used by one at a time or not at all: the pages of the one WebKit
+  share a clipboard, so a check holds it from its copy to its paste. A check's count of what it
+  measured is its own; a module's count is only ever the whole run's. _(the first run in parts,
+  2026-12-28: two parts pasted each other's report, and one's empty pages counted against another)_
+- **DEMO-73** A demo on a checkout that isn't built stops at once, before it waits for the machine,
+  naming what is missing and `yarn build`: the demo's daemon, the web app, or a pinned plugin whose
+  folder isn't there or isn't its pinned release. One sent to the PC, which builds its own, needs only
+  the Doom plugin here, for the extractor's check (DEMO-57). _(two runs lost to it, 2026-12-28)_
+- **DEMO-74** A ui-check never goes on in silence past a click or an opened page that failed; a wait
+  may, where the next line judges what it waited for. _(#914: a renamed button cost every run two
+  minutes and hid that the check no longer ran)_
 - **DEMO-37** The demo loads in islands (the maintainer, 2026-12-20, #94: "we should be able to load gameslate just not the map or assets pretty quickly … the map page is 'building...' maybe tapping to the inventory page shows the correct status, but no icons yet"): the app is on the page as soon as the page has its data, without waiting for the engine, the map or the pictures, and reads the game live once the engine runs. While the map builds, the page answers as a PC with nothing built yet answers (the game's local assets 404, its maps "none") and its plugin list carries the build as the PC's running job, with its real count, so the Map shows "Building this level's map…" for a place not built yet (MAP-45) and the app's notification area the count (MAP-53), and Inventory shows the live values with each picture's name in its place (ITEMS-31: a slot shows its label while its picture isn't built). When the build ends its files are the page's answers and the page says `assets:updated` on the app's line, as the daemon does, so the map and the pictures load in place. Checked in a browser with the build slowed: Inventory shows live values while the Map shows "Building the map…" with a rising count (and the page's list has none), each slot whose picture is not built yet showing its name in its place (the player's own level is built first, MAP-51, so its pictures may already be there, #133), and the rest of the icons and the map show after.
 - **DEMO-44** The loading list is the page's, not the app's (the maintainer, 2026-12-20, #132: "they look like they are part of the UI, they are not"). Until the app is connected (its first live reading, or the recording when there is no engine to read, DEMO-32) the app is greyed out, dimmed and `inert` (nothing in it takes a click, a key or the screen reader's focus), and the loading list stands on top of it as a panel with its own border and shadow, inside the app's frame and not inside the app, in the first screen at 1440 by 900 and at 390 px wide. Once the app is connected the panel is gone and the app is at full strength: the map build's progress shows then only in the app, on the Map (MAP-45) and in its notification area (MAP-53), and nowhere else on the page: the list has no row, bar or sentence for the build, so one build count is on the page while the map builds. Checked in a browser on a slowed network (`tools/ui-check-demo-islands.mjs`): while the list shows, the app is inert and dimmed and the list is over it and on top; after, it is not; and the page holds exactly one build count while the map builds. A failed map step (DEMO-55, DEMO-56: a Worker that stopped or could not start, or a recording with no place) is not one of the list's steps either: it neither holds the app dimmed while the live reading is on its way nor is the list's connected step waiting on it; the Map says why (DEMO-55).
 - **DEMO-33** The game's sound starts off and only a button of its own turns it on and off (#86: "do not unmute on tap, have a dedicate button"). The button is named "Sound", says its state with `aria-pressed`, an icon (a speaker, crossed out when off) and the word on or off, and is 44 px tall. The engine's own library resumes its audio on the visitor's first press anywhere, so the frame's script plays every audio context the engine makes through a gain it holds at 0 until the page's message turns it to 1; the frame takes that message only from its own page, and a frame that loads again is told the button's state. A click or a key on the game never changes it.
@@ -340,19 +364,24 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   `check`, sets any permission, or uses the Pages upload, configure or deploy actions.
 - **DEMO-49** **A pull request that touches the page is checked as main is, and deploys nothing**
   (#218, after #217 and #201: a change that turned the page's check red was found only by a hand run
-  after the merge). `pages.yml` also runs on `pull_request` to main, with no paths filter: every
-  pull request runs it, since the page depends on the daemon, the sdk, the fixtures and the
+  after the merge). `pages.yml` also runs on `pull_request` to main: every
+  pull request runs it but one that changes only text the page is not made from (`docs/`,
+  `.claude/` and four `.md` files at the root, 2026-12-28: the runs of many pull requests queue for
+  GitHub's machines), since the page depends on the daemon, the sdk, the fixtures and the
   baselines as well as `packages/web` (a daemon-order change once broke DEMO-37 unseen, #163),
   through the same `engine`,
-  `plugin`, `build` and `check` jobs (no second copy of them). The trigger is `pull_request`, never
+  `plugin`, `build` and `check` jobs (no second copy of them). One thing differs: the engine's reels
+  (DEMO-30, DEMO-39, DEMO-42) are watched at laptop width alone on a pull request, and on the phone
+  too on main, before the deploy. The trigger is `pull_request`, never
   `pull_request_target`, so a pull request from a fork has a read-only token and no secret; the
   workflow's default permission stays `contents: read`, no job but `deploy` sets any, and `deploy`
   runs on main's ref only, so a pull request deploys nothing and never enters main's `pages`
   concurrency group. `tests/demo-pages-workflow.test.ts` fails on a trigger other than the three,
-  on `pull_request_target`, on a paths filter on the pull request trigger, on a permission on the four
+  on `pull_request_target`, on any other paths filter on the pull request trigger, on a build or
+  check job that does not first remove that text (so a page that reads it fails), on a permission on the four
   jobs, or on a deploy that a pull request could reach. Not held by the test (only a run shows it):
   that the jobs pass on a pull request's merge commit; making the check required to merge is a
-  Settings change, a required check now has no skipped runs to block on.
+  Settings change, and a pull request of text alone would then wait for a check that never runs.
 - **DEMO-50** **The Pages artifact is uploaded in the job before `deploy`, and `deploy` uploads
   none** (#237, GitHub's own Pages template shape). Uploading in `deploy` made "Re-run job" on a
   failed deploy upload a second artifact named `github-pages` ("Multiple artifacts named

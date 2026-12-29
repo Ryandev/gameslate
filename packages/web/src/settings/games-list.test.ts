@@ -74,9 +74,26 @@ describe('SETTINGS-376: the maps headline and its button', () => {
     });
     it('SETTINGS-695, SETTINGS-716: none built after a cancel or a delete: not built, and nothing says they are built as you play', () => {
         const words = head({ maps: { state: 'none', cancelled: true } });
-        expect(words).toMatchObject({ headline: 'Maps aren’t built', button: 'Build' });
+        expect(words).toMatchObject({ headline: 'Maps are not built', button: 'Build' });
         expect(words.headline).not.toContain('as you play');
     });
+    it.each([
+        ['the player said Not now', { folder: 'f', missing: false, declined: true, ended: null }],
+        [
+            'the last run was cancelled',
+            { folder: 'f', missing: false, declined: false, ended: 'cancelled' },
+        ],
+        ['the last run failed', { folder: 'f', missing: false, declined: false, ended: 'failed' }],
+    ] as const)(
+        'SETTINGS-488: %s: no promise that the PC builds them while you play',
+        (_why, build) => {
+            const h = head({ maps: { state: 'none' }, build });
+            expect(h.headline).not.toBe('Maps are built as you play');
+            expect(h.now ?? '').not.toMatch(/builds them slowly/);
+            expect(h.now).toMatch(/won’t build them by itself/);
+            expect(h.button).toBe('Build');
+        },
+    );
     it('built: every map is built, Rebuild', () => {
         const maps = {
             state: 'built',
@@ -87,6 +104,29 @@ describe('SETTINGS-376: the maps headline and its button', () => {
             headline: 'Every map is built',
             button: 'Rebuild',
         });
+    });
+    it('SETTINGS-676: built maps, but the last build ended with failures: it says so, Rebuild', () => {
+        const maps = {
+            state: 'built',
+            at: '2026-12-01T00:00:00Z',
+            code: { state: 'current' },
+        } as const;
+        const ended = (over: Partial<JobStatus>): JobStatus => ({ ...running('g'), ...over });
+        const bad = { headline: 'The last build ended with failures', button: 'Rebuild' };
+        expect(head({ maps }, ended({ state: 'failed', built: 214, failed: 177 }))).toMatchObject(
+            bad,
+        );
+        expect(head({ maps }, ended({ state: 'done', built: 3, failed: 1 }))).toMatchObject(bad);
+        expect(head({ maps: { ...maps, lastBuildFailed: true } })).toMatchObject(bad);
+        /* a clean or cancelled run, another game's failed run: still every map */
+        const every = { headline: 'Every map is built' };
+        expect(head({ maps }, ended({ state: 'done', built: 3, failed: 0 }))).toMatchObject(every);
+        expect(head({ maps }, ended({ state: 'cancelled' }))).toMatchObject(every);
+        expect(head({ maps }, ended({ state: 'failed', gameId: 'other' }))).toMatchObject(every);
+        /* a clean run after a failed record */
+        expect(
+            head({ maps: { ...maps, lastBuildFailed: true } }, ended({ state: 'done', failed: 0 })),
+        ).toMatchObject(every);
     });
     it('a running build of this game: Stop; another game’s job is not this one’s', () => {
         expect(head({}, running('g'))).toMatchObject({

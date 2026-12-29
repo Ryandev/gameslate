@@ -13,7 +13,8 @@
  *     last game marked "Last played"
  *   - every game: a plugin's credits in its card's Credits dropdown and in About (SETTINGS-53)
  *   - Ship of Harkinian: the spoiler levels' question, each level, a Reveal (ui-check-spoilers)
- *   - the first game: the .local offer over the tabs, after the spoiler question (ui-check-host-switch)
+ *   - the shell's part: the .local offer on the unpaired page, and the browser bar in the app (ui-check-host-switch)
+ * It runs in parts beside each other (demo-parts.mjs): one per game, and one for the shell's own.
  * Screenshots land in `.harness/demo-*.png`.
  */
 
@@ -38,9 +39,9 @@ import { checkPinPopover } from './ui-check-pin-card.mjs';
 import { checkLabelCollisions, checkPinAnchors, placeNamesUnreached } from './ui-check-pins.mjs';
 import { checkClockTicks, statusStripOnItems } from './ui-check-titles.mjs';
 import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
-import { demoPort, startDemo, stopDemo } from './demo-daemon.mjs';
+import { portPicker, startDemo, stopDemo } from './demo-daemon.mjs';
 import { checkGameQuits } from './ui-check-no-game.mjs';
-import { checkScreens } from './ui-check-screens.mjs';
+import { checkScreens, checkShellScreens } from './ui-check-screens.mjs';
 import { standaloneFailures } from './ui-check-standalone.mjs';
 import { checkMapsBuild, mapsBuildUnreached } from './ui-check-maps-build.mjs';
 import { checkSpecs, specsMissed } from './ui-check-specs.mjs';
@@ -59,6 +60,7 @@ import { checkWindWaker } from './ui-check-wind-waker.mjs';
 import { showingEverything } from './demo-spoilers.mjs';
 import { checkSpoilers } from './ui-check-spoilers.mjs';
 import { checkHostSwitch } from './ui-check-host-switch.mjs';
+import { demoRun, partsAtOnce, verdict } from './demo-parts.mjs';
 import { endDemo } from './demo-stamp.mjs';
 import { collectPageErrors } from './ui-check-csp.mjs';
 import { counterRowUnreached } from './ui-check-counters.mjs';
@@ -66,24 +68,24 @@ import { counterRowUnreached } from './ui-check-counters.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
 fs.mkdirSync(OUT_DIR, { recursive: true });
-const PORT = await demoPort();
 const failures = [];
+let checks = 0;
 /* what ui-check-marks and ui-check-facts reached: the run fails on any no game offered */
 const REACHED = ['checklists', 'rowFacts', 'blankSlots', ...FACTS_REACHED];
 const marksReached = Object.fromEntries(REACHED.map(what => [what, 0]));
 const expect = (game, cond, msg) => {
+    checks++;
     if (!cond) failures.push(`[${game}] ${msg}`);
 };
 
 /* checklist marks and every entry's labelled facts, counted for the run's "reached" check */
-async function checkFacts(page, ctx, game) {
+async function checkFacts(page, ctx, { game, url }) {
     const reached = await checkChecklistMarks(page, { game, expect });
-    const url = `http://localhost:${PORT}/`;
     const facts = await checkEntryFacts(ctx, { game, url, expect, outDir: OUT_DIR });
     for (const [what, n] of Object.entries({ ...reached, ...facts })) marksReached[what] += n;
 }
 
-async function checkGame(browser, game, demo) {
+async function checkGame(browser, demo, { game, url }) {
     const ctx = await browser.newContext({
         viewport: { width: 360, height: 780 },
         deviceScaleFactor: 2,
@@ -106,7 +108,7 @@ async function checkGame(browser, game, demo) {
             errors.push(`${r.status()} ${r.url()}`);
     });
 
-    await page.goto(`http://localhost:${PORT}/`);
+    await page.goto(url);
     await page.waitForSelector('[data-panel-tab]');
     // Wait for the live game state to arrive (not a fixed sleep): the app records the game id
     // once the daemon's state for it has been received.
@@ -145,7 +147,7 @@ async function checkGame(browser, game, demo) {
 
     await (GAME_CHECKS[game] ?? checkZelda).run(page, game);
     await checkSpecs(page, game, expect);
-    await checkFacts(page, ctx, game);
+    await checkFacts(page, ctx, { game, url });
     await checkAiUsageBars(page, game, expect, OUT_DIR);
     await checkVitals(page, game, expect);
     /* THEME-02 holds on every game's pages, not only the Zelda ports' (it ran only in their
@@ -158,7 +160,6 @@ async function checkGame(browser, game, demo) {
         await checkMapNotes(page, game, expect);
         await checkMapGestures(page, game, expect);
         await checkMapTilt(page, game, expect);
-        const url = `http://localhost:${PORT}/`;
         await checkMapTools(browser, { url, game, expect, outDir: OUT_DIR });
         await checkLiveMarker(page, game, expect);
         await checkPartners(page, game, expect);
@@ -190,11 +191,7 @@ async function checkWalkableRoute(page, game) {
             ((await page.locator('.map-route-line').getAttribute('d')) ?? '').match(/L/g) ?? [];
         expect(game, many.length > corners, 'routing all secrets drew no longer route');
     }
-    await page
-        .locator('button[aria-label*="clear" i], .route-banner button')
-        .last()
-        .click()
-        .catch(() => undefined);
+    await page.locator('button[aria-label*="clear" i], .route-banner button').last().click();
 }
 
 /* The pack's pin categories: small stuff starts hidden, and toggling a category shows its pins. */
@@ -220,12 +217,12 @@ async function checkPinCategories(page, game) {
 }
 
 async function checkDoom(page, game) {
-    /* pins render once the local map has loaded; a missing map fails the label checks below */
+    /* pins render once the local map has loaded; attached, as item labels only show zoomed in (a
+     * wait for this one to be visible ran out every run, 5 s, and said nothing) */
     await page
-        .getByText('Player Start')
+        .locator('.map-landmark .landmark-tag', { hasText: 'Player Start' })
         .first()
-        .waitFor({ timeout: 5000 })
-        .catch(() => undefined);
+        .waitFor({ state: 'attached' });
     const strip = await page.locator('body').innerText();
     const stats = await statusStripOnItems(page);
     await openPanel(page, 'Map');
@@ -397,35 +394,52 @@ const games = (
  * install fails there, naming the fix, rather than skipping */
 const launch = async engine =>
     showingEverything(await (engine === webkit ? launchWebkit(engine) : engine.launch()), games);
-const browser = await launch(chromium);
 const safari = await launch(webkit);
-try {
-    for (const game of games) {
-        /* a demo that won't start is this game's failure; the other games still run */
-        let demo = null;
+
+const nextPort = portPicker();
+/* A part of the run (demo-parts.mjs): `check` with a demo of `game` and a Chromium of its own. */
+const part = (name, game, check) => ({
+    name,
+    run: async () => {
+        const browser = await launch(chromium);
         try {
-            demo = await startDemo(game, PORT);
-            /* before checkGame, which ends by quitting the game */
-            const where = { game, port: PORT, expect, outDir: OUT_DIR };
-            await checkScreens(demo, { ...where, browser, safari, root: ROOT });
-            await checkCredits(browser, where);
-            await checkPluginFiles(browser, where);
-            const spoilerOpts = { ...where, safari: safari.raw };
-            await checkSpoilers(browser.raw, spoilerOpts);
-            /* one game is enough: the offer is the shell's, the same for every game */
-            if (game === games[0])
-                await checkHostSwitch({ chromium: browser.raw, webkit: safari.raw }, where);
-            await checkGame(browser, game, demo);
-        } catch (err) {
-            failures.push(`[${game}] ${err.message}`);
+            const port = await nextPort();
+            const demo = await startDemo(game, port);
+            const where = { game, port, url: `http://localhost:${port}/`, expect, outDir: OUT_DIR };
+            await check(browser, demo, where).finally(() => stopDemo(demo, port));
         } finally {
-            if (demo) await stopDemo(demo, PORT);
+            await browser.close();
         }
-    }
-} finally {
-    await browser.close();
-    await safari.close();
+    },
+});
+
+async function checkGamePart(browser, demo, where) {
+    /* before checkGame, which ends by quitting the game */
+    await checkScreens(demo, { ...where, browser, safari, root: ROOT });
+    await checkCredits(browser, where);
+    await checkPluginFiles(browser, where);
+    await checkSpoilers(browser.raw, { ...where, safari: safari.raw });
+    await checkGame(browser, demo, where);
 }
+
+/* What is the shell's, the same for every game: one game is enough. Its failures carry its name. */
+const SHELL_PART = 'the shell';
+async function checkShellPart(browser, demo, at) {
+    const { tabs } = GAME_CHECKS[at.game] ?? checkZelda;
+    const say = (what, ok, msg) => expect(`${SHELL_PART}: ${what}`, ok, msg);
+    const where = { ...at, tabs, expect: say };
+    await checkShellScreens(demo, { ...where, browser, safari, root: ROOT });
+    await checkHostSwitch({ chromium: browser.raw, webkit: safari.raw }, where);
+}
+
+const parts = [
+    part(SHELL_PART, games[0], checkShellPart),
+    ...games.map(game => part(game, game, checkGamePart)),
+];
+const atOnce = partsAtOnce();
+console.log(`ui:demo: ${parts.length} parts, ${atOnce} at once`);
+
+await demoRun({ parts, atOnce, failures, close: () => safari.close() });
 
 const only = process.env.GAMESLATE_DEMO_GAMES;
 failures.push(...unmeasured(), ...counterRowUnreached(only), ...placeNamesUnreached(only));
@@ -434,7 +448,13 @@ failures.push(...mapPinchUnreached(only), ...mapsBuildUnreached(only));
 if (!process.env.GAMESLATE_DEMO_GAMES)
     for (const [what, n] of Object.entries(marksReached))
         if (n === 0) failures.push(`ui-check-marks reached no ${what} in any demo game`);
-/* the scripts that measure the built stylesheet on markup of their own (DEMO-58); not with a game subset */
+/* the scripts that measure the built stylesheet on markup of their own (DEMO-58); not with a game subset.
+ * In turn: four at once lost a screenshot to a loaded PC, for about a minute gained (#914) */
 failures.push(...standaloneFailures());
 
-endDemo({ root: ROOT, outDir: OUT_DIR, failures, onlyGames: process.env.GAMESLATE_DEMO_GAMES });
+await verdict(() => {
+    console.log(
+        `ui:demo: ${checks} checks made in ${parts.length} parts, ${failures.length} failed`,
+    );
+    endDemo({ root: ROOT, outDir: OUT_DIR, failures, onlyGames: only });
+});

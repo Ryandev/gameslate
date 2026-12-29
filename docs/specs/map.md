@@ -1694,7 +1694,7 @@ map, MAP-518), never from a game's name.
   gates 44 to 88 px apart, so all four are named without a browser (MAP-562).
 
 - **MAP-570** The WebKit and Chromium pinch check (`tools/ui-check-map-pinch.mjs`, MAP-564 to
-  MAP-569) fails in a full demo run when, in either engine, no game's Map had a picture of the
+  MAP-569) fails in a full demo run when, in either engine at either size, no game's Map had a picture of the
   ground that the pinch zoomed: a floor drawn as an outline or from its mesh has none, and the
   check would pass on nothing. A run over some games only is excused. Where the first floor has
   no picture it looks at the last floor. A picture that is already flat at rest (the biggest

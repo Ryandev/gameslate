@@ -32,3 +32,25 @@ memory without checking its shape first. Walking a chain, count steps, not names
 - **Send nothing new while a room loads.** The game makes a fresh player and gives back what they had
   last, so full health and no money showed for a moment: wait for its own "changing level" to end
   (all gameslate-blasphemous, 2026-12-24 and 25).
+- **Ask first whether the build is Windows or Linux:** the same Unity version lays its Mono structures out
+  differently on each (most class fields sat 8 bytes further on in Hollow Knight's Windows build). The
+  library's own small accessor functions, read with `objdump`, give most offsets, and the number of classes
+  in the game's own code file checks the walk.
+- **Look early for the game's own map object:** Hollow Knight's says where each of its rooms goes. And for a
+  position the game keeps in a field of its own, before measuring Unity's memory.
+- **Read an "explored" list on a new save before trusting it.** Hollow Knight's holds about 80 rooms at the
+  start of a game, the endings among them.
+- **Refresh the mappings before following pointers.** The game's memory grows after a save loads: the
+  room's name read as nothing until `refreshMappings` was called, while older objects read fine.
+- **The title screen isn't a save.** Hollow Knight's masks already read full there: look at the room first.
+- **A long live test prints each change as it happens.** One that spoke only at its end was silent for
+  three minutes, and its failure told nothing.
+- **The game's own map says what to pin; the room's file says where.** The game hangs its marks beside or
+  above the thing. How far real benches sit from their marks also proves the rooms are placed right.
+- **Rooms that share an area's name share its `reachedWhen`,** or one unvisited room hides the name
+  everywhere. A place behind a breakable wall waits for that wall, and so do its pins.
+- **Round a live position.** A player standing still trembles in the sixth decimal, so every poll looked
+  like a change.
+- **Open the app early.** 440 passing tests missed the absent `registry/games/<id>/manifest.json` (no map at
+  all), lines too thick for a phone, and pins that gave hidden places away
+  (all from Hollow Knight, 2026-12-28 and 29; not released, and only its first room read in the game).

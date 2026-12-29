@@ -34,6 +34,8 @@ export interface PairingGateApi {
     spend: (code: string) => Promise<void>;
     /** the app found out it is unpaired (its socket closed): swap it for the page, dropping its state */
     leave: (hasMain: boolean) => void;
+    /** the page was opened with a code in its link: spent at once, so no offer is made (PAIRING-101) */
+    linkHadCode: boolean;
 }
 
 /** Who the PC says this page is; null when nothing answered in time or the answer isn't a pairing
@@ -72,6 +74,7 @@ export function usePairingGate(): PairingGateApi {
             setSending(false);
         }
     }, []);
+    const [linkHadCode, setLinkHadCode] = useState(false);
     const started = useRef(false);
     useEffect(() => {
         /* once: React's development mode runs an effect twice */
@@ -86,9 +89,11 @@ export function usePairingGate(): PairingGateApi {
                 setGate({ kind: 'open', mayClaim: sawNoMainDevice(view) });
                 return;
             }
-            setGate({ kind: 'unpaired', hasMain: true });
-            /* taken now, not before: a link opened while the door was asking is spent too */
+            /* taken now, not before: a link opened while the door was asking is spent too, here, at
+             * once: with a code in the link the offer to move is not made (PAIRING-101) */
             const code = takePairingCode(window.location, history);
+            setLinkHadCode(code !== null);
+            setGate({ kind: 'unpaired', hasMain: true });
             if (code !== null) await spend(code);
         })();
     }, [spend]);
@@ -123,5 +128,5 @@ export function usePairingGate(): PairingGateApi {
         };
     }, [unpaired, spend]);
     const leave = useCallback((hasMain: boolean) => setGate({ kind: 'unpaired', hasMain }), []);
-    return { gate, refused, sending, spend, leave };
+    return { gate, refused, sending, spend, leave, linkHadCode };
 }
