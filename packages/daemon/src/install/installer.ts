@@ -11,17 +11,13 @@ import {
     type PluginPreview,
 } from '@gameslate/sdk';
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
-import type { FileGrants } from '../plugins/file-grants.js';
 import { currentWants } from './pending-wants.js';
-import {
-    downloadBundle,
-    downloadKnownZip,
-    fetchPluginSource,
-    sha256Of,
-    type FetchFn,
-} from './fetch-plugin.js';
+import { downloadBundle, downloadKnownZip, fetchPluginSource, sha256Of } from './fetch-plugin.js';
 import { checkedZip } from './install-checks.js';
-import { RejectedVersion, rejectionText } from './install-rejected.js';
+import type { InstallerOptions } from './install-options.js';
+import { chargeRejection, RejectedVersion } from './install-rejected.js';
+import { settleInstall } from './install-recovery.js';
+import { swapAndLoad, type SwapDeps } from './install-swap.js';
 import {
     keepsAutoUpdate,
     NOTHING_INSTALLED,
@@ -30,15 +26,7 @@ import {
     type InstalledPlugin,
     type InstallState,
 } from './install-state.js';
-import {
-    dropWorkingCopy,
-    loadedFrom,
-    PLUGINS_SUBDIR,
-    removeFolders,
-    swapIn,
-    undoSwapIn,
-    unpackToStaging,
-} from './install-files.js';
+import { PLUGINS_SUBDIR, removeFolders, unpackToStaging } from './install-files.js';
 import * as known from './known-plugins.js';
 import { previewOf } from './preview.js';
 import { checkedEntry } from './update-check.js';
@@ -51,8 +39,8 @@ import { recordYes } from './record-yes.js';
  *   working/<id>/    the version in use, waiting while its replacement loads (PLUGINS-09)
  *   staging/         a zip unpacks here, is checked, then renamed into plugins/
  *   installed.json   sources, accepted versions and permissions, pending updates, and the mark of
- *                    a load in progress (install-state.ts; a restart that finds it undoes the
- *                    swap: install-recovery.ts)
+ *                    a load in progress (install-state.ts; a start or an operation that
+ *                    finds it settles it: install-recovery.ts)
  * (the folder moves are install-files.ts). Updates: each manifest URL is re-read about hourly and
  * when the cog opens. A newer version that asks for no new permissions installs itself once none
  * of its games is running (when its auto-update switch is on); one that asks for more waits for
@@ -64,32 +52,7 @@ import { recordYes } from './record-yes.js';
 const log = createDebug('gameslate:install');
 
 export { PLUGINS_SUBDIR } from './install-files.js';
-
-export interface InstallerOptions {
-    /** the install folder (layout above) */
-    root: string;
-    fetch: FetchFn;
-    now: () => number;
-    /** the checks the loader runs on a plugin folder: why it can't load, or null */
-    inspect: (dir: string, manifest: PluginManifest) => string | null;
-    /** the plugins loaded now */
-    loaded: () => ReadonlyArray<{ manifest: PluginManifest; dir: string }>;
-    /** whether one of these games is running */
-    isRunning: (gameIds: readonly string[]) => boolean;
-    /** reloads the plugin folders after a change */
-    reload: () => Promise<void>;
-    /** false in the tester's build: no update installs itself, only the player's Update tap
-     * installs one (docs/specs/updates.md, UPDATES-17) */
-    selfUpdates: boolean;
-    /** the files the player let each plugin read: an update asks for those it adds, and an
-     * install or update the player confirmed accepts its own (FILES-07, 10) */
-    fileGrants: Pick<
-        FileGrants,
-        'findUnaccepted' | 'getUnaccepted' | 'acceptAll' | 'forget' | 'problem'
-    >;
-    /** the core's index of known plugins; tests pass their own */
-    known?: readonly known.KnownEntry[];
-}
+export type { InstallerOptions } from './install-options.js';
 
 /** `added`: installed from a URL whose preview the player confirmed; `confirmed`: an update
  * whose files they were shown; `by-itself`: an automatic update, which installs only when it
@@ -103,6 +66,8 @@ export class PluginInstaller {
     /** why the saved state couldn't be read: every change is refused until it's fixed */
     readonly damaged: string | null = null;
     private queue: Promise<unknown> = Promise.resolve();
+    /** plugins whose automatic update failed since the last check: not tried again until the next */
+    private readonly retryAfterCheck = new Set<string>();
     /** the core's index of known plugins (SETTINGS-86) */
     private readonly index: readonly known.KnownEntry[];
 
@@ -276,6 +241,7 @@ export class PluginInstaller {
     /** Re-reads every manifest URL, then installs the updates that may install themselves. */
     checkForUpdates(): Promise<void> {
         return this.serial(async () => {
+            this.retryAfterCheck.clear();
             for (const [id, entry] of Object.entries(this.state.plugins)) {
                 if (entry.kind !== 'manifest') continue;
                 this.save(id, await checkedEntry(this.opts, id, entry));
@@ -292,11 +258,15 @@ export class PluginInstaller {
     private async applyWaiting(): Promise<void> {
         for (const [id, entry] of Object.entries(this.state.plugins)) {
             if (!entry.pending || !this.installsItself(entry)) continue;
+            if (this.retryAfterCheck.has(id)) continue;
             if (this.opts.isRunning(this.gamesOf(id, entry))) continue;
             await this.applyPending(id, 'by-itself').catch((e: unknown) => {
-                /* a version that failed its checks or its load is recorded where it failed
-                 * (`rejected`); any other failure (a dropped connection, a full disk) records no
-                 * zip, so the next pass tries it again (PLUGINS-09). Shown in the cog */
+                /* a failure waits for the next hourly check, whatever it was: a zip of up to 64 MB
+                 * isn't fetched every minute (PLUGINS-37). A version that failed its checks or
+                 * its load is said at the plugin (`activate`); any other failure (a dropped
+                 * connection, a full disk) records no zip, so that check tries it again
+                 * (PLUGINS-09). Shown in the cog */
+                this.retryAfterCheck.add(id);
                 if (e instanceof RejectedVersion) return;
                 this.save(id, {
                     ...this.entry(id),
@@ -369,21 +339,18 @@ export class PluginInstaller {
         try {
             await this.activateChecked(zip, published, source, how);
         } catch (e) {
-            if (e instanceof RejectedVersion) throw this.rejected(e, sha256Of(zip));
-            throw e;
+            if (!(e instanceof RejectedVersion)) throw e;
+            /* said at the plugin the zip was published for, and its hash kept when the fault is of
+             * its bytes (PLUGINS-36, 38) */
+            const charged = chargeRejection(e, {
+                sha256: sha256Of(zip),
+                published,
+                url: source.url,
+                find: id => this.find(id),
+            });
+            if (charged.save) this.save(charged.save.id, charged.save.entry);
+            throw charged.error;
         }
-    }
-
-    /** The zip's version failed after its hash held: said at the plugin it didn't replace, and
-     * its zip recorded so it isn't tried again by itself. */
-    private rejected(e: RejectedVersion, sha256: string): RejectedVersion {
-        const { id } = e.rejection;
-        const entry = id === null ? undefined : this.find(id);
-        const text = rejectionText(e.rejection, entry?.version ?? null);
-        if (id !== null && entry) {
-            this.save(id, { ...entry, failedSha256: sha256, checkError: text });
-        }
-        return new RejectedVersion(e.rejection, text);
     }
 
     private async activateChecked(
@@ -398,38 +365,6 @@ export class PluginInstaller {
         if (how === 'added') this.opts.fileGrants.forget(manifest.id);
         const { id, version } = manifest;
         const staged = unpackToStaging(this.opts.root, files, id);
-        const before = this.state;
-        const working = this.find(id)?.version ?? null;
-        let kept: boolean;
-        try {
-            const problem = this.opts.inspect(staged.dir, manifest);
-            if (problem) {
-                log("%s %s can't load: %s", id, version, problem);
-                throw new RejectedVersion({ kind: 'checks', version, detail: problem, id });
-            }
-            /* the mark first: a crash while the new one loads leaves it for the next start */
-            this.write({ ...before, loading: { id, working, next: version } });
-            kept = swapIn(this.opts.root, staged.dir, id, { keep: working !== null });
-        } catch (e) {
-            this.write(before);
-            throw e;
-        } finally {
-            staged.cleanup();
-        }
-        await this.opts.reload();
-        if (!loadedFrom(this.opts.loaded(), this.opts.root, manifest)) {
-            undoSwapIn(this.opts.root, id, kept);
-            this.write(before);
-            await this.opts.reload();
-            throw new RejectedVersion({
-                kind: 'load',
-                version,
-                detail: 'the reload did not load it',
-                id,
-            });
-        }
-        /* the record and the end of the mark in one write: a crash between would leave the new
-         * version recorded and the working copy put back */
         const installed: InstalledPlugin = {
             ...source,
             version,
@@ -440,12 +375,26 @@ export class PluginInstaller {
             pending: null,
             checkError: null,
         };
-        this.write({
-            ...this.state,
-            loading: null,
-            plugins: { ...this.state.plugins, [id]: installed },
-        });
-        dropWorkingCopy(this.opts.root, id);
+        try {
+            await swapAndLoad(this.swapDeps(), {
+                before: this.state,
+                staged: staged.dir,
+                manifest,
+                working: this.find(id)?.version ?? null,
+                sha256: installed.sha256,
+                /* the record and the end of the mark in one write: a crash between would leave
+                 * the new version recorded and the working copy put back */
+                commit: () =>
+                    this.write({
+                        ...this.state,
+                        loading: null,
+                        plugins: { ...this.state.plugins, [id]: installed },
+                    }),
+            });
+        } finally {
+            staged.cleanup();
+        }
+        this.retryAfterCheck.delete(id);
         /* the player confirmed this zip, its file lines shown (FILES-10); one installing itself
          * asked for nothing new */
         log('installed %s %s from %s', id, version, source.url);
@@ -472,11 +421,43 @@ export class PluginInstaller {
         this.state = state;
     }
 
+    private swapDeps(): SwapDeps {
+        return {
+            root: this.opts.root,
+            inspect: this.opts.inspect,
+            pcProblem: this.opts.pcProblem ?? (() => null),
+            reload: this.opts.reload,
+            loaded: this.opts.loaded,
+            write: state => this.write(state),
+            resync: () => {
+                this.state = readInstallState(this.opts.root);
+            },
+        };
+    }
+
+    /* A mark still there is an install that never finished: settled first, or the operation is
+     * refused, naming the plugin (PLUGINS-33). */
+    private async settlePending(): Promise<void> {
+        const mark = this.state.loading;
+        if (mark === null) return;
+        try {
+            settleInstall(this.opts.root, { recordFailure: false });
+            this.state = readInstallState(this.opts.root);
+        } catch (e) {
+            log('%s: the unfinished install is still not settled: %s', mark.id, errorText(e));
+            throw new Error(
+                `${mark.id}'s last update isn't finished and can't be put right yet: restart GameSlate`,
+            );
+        }
+        await this.opts.reload();
+    }
+
     /** Runs `op` after every earlier one; refuses all of them while the saved state is damaged. */
     private serial<T>(op: () => Promise<T>): Promise<T> {
         const damaged = this.damaged;
-        const run = this.queue.then(() => {
+        const run = this.queue.then(async () => {
             guard(!damaged, `plugin installs are off: ${damaged}`);
+            await this.settlePending();
             return op();
         });
         this.queue = run.catch(() => undefined);

@@ -65,12 +65,14 @@ export const InstalledPluginSchema = AcceptedSchema.extend({
 export type InstalledPlugin = z.infer<typeof InstalledPluginSchema>;
 
 /** A new version being loaded in place of the working one (PLUGINS-09). Written before the swap and
- * cleared once the new one has loaded or been undone: a restart that finds it puts the working
- * copy back. `working` is null for a plugin that had no version before. */
+ * cleared once the new one has loaded or been undone: `settleInstall` (install-recovery.ts) puts the
+ * working copy back. `working` is null for a plugin that had no version before; `sha256` is the
+ * new zip's, recorded as failed by the start that finds the mark (PLUGINS-39). */
 export const LoadingMarkSchema = z.object({
     id: PluginIdSchema,
     working: PluginVersionSchema.nullable(),
     next: PluginVersionSchema,
+    sha256: Sha256Schema.nullable().default(null),
 });
 
 export const InstallStateSchema = z.object({

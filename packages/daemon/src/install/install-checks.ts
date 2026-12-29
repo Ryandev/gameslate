@@ -1,5 +1,5 @@
 import createDebug from 'debug';
-import type { PluginManifest } from '@gameslate/sdk';
+import { PREVIOUS_SDK_API, SDK_API, type PluginManifest } from '@gameslate/sdk';
 import { claimProblem } from '../plugins/loader.js';
 import { zipManifest, zipMismatch } from './fetch-plugin.js';
 import { RejectedVersion } from './install-rejected.js';
@@ -32,14 +32,18 @@ export function checkedZip(
             version: published?.version ?? null,
             detail: errorText(e),
             id: published?.id ?? null,
+            ofBytes: true,
         });
     }
-    const problem =
-        (published ? zipMismatch(published, manifest) : null) ??
-        claimProblem(
-            manifest,
-            loaded.filter(p => p.manifest.id !== manifest.id),
-        );
+    const mismatch = published ? zipMismatch(published, manifest) : null;
+    /* another plugin providing a game is this PC's, not a fault of the zip (PLUGINS-38) */
+    const claim = mismatch
+        ? null
+        : claimProblem(
+              manifest,
+              loaded.filter(p => p.manifest.id !== manifest.id),
+          );
+    const problem = mismatch ?? claim;
     if (problem) {
         log('%s %s refused: %s', manifest.id, manifest.version, problem);
         throw new RejectedVersion({
@@ -47,7 +51,20 @@ export function checkedZip(
             version: manifest.version,
             detail: problem,
             id: manifest.id,
+            ofBytes: mismatch !== null,
         });
     }
     return { manifest, files };
+}
+
+/** Why this PC can't take the plugin, whatever its bytes: a contract this core doesn't speak, or
+ * a game folder the PC doesn't have (PLUGINS-38); null when it can. */
+export function pcProblemOf(
+    manifest: PluginManifest,
+    folderProblem: (manifest: PluginManifest) => string | null,
+): string | null {
+    if (manifest.sdkApi !== SDK_API && manifest.sdkApi !== PREVIOUS_SDK_API) {
+        return `built for plugin contract ${manifest.sdkApi}, this core speaks ${SDK_API}`;
+    }
+    return folderProblem(manifest);
 }

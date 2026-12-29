@@ -4,7 +4,7 @@ import { replaceFile, type ReplaceIo } from '../config/replace-file.js';
 import { insideFolder, type ZipFile } from './zip.js';
 
 /*
- * The folder moves behind installs, updates and rollbacks (layout in installer.ts). Each move that
+ * The folder moves behind installs, updates and settling (layout in installer.ts). Each move that
  * can fail part-way puts back what it moved, so the version in use is never left in staging.
  */
 

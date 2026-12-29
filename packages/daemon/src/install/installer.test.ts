@@ -1,134 +1,32 @@
 import { pcIsWindows } from '../config/build-pins.js';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import { FileGrants, GRANTS_DAMAGED, GRANTS_UNWRITABLE } from '../plugins/file-grants.js';
 import os from 'node:os';
+import { FileGrants, GRANTS_DAMAGED, GRANTS_UNWRITABLE } from '../plugins/file-grants.js';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadQuickJs, readPluginManifest } from '@gameslate/sdk/host';
-import type { PluginManifest } from '@gameslate/sdk';
+import { describe, expect, it, vi } from 'vitest';
+import { loadQuickJs } from '@gameslate/sdk/host';
+import { makeRelease, serve, type ReleaseOptions } from '../testing/plugin-release.js';
 import {
-    fakeFetch,
-    makeRelease,
-    serve,
-    type FakeRoute,
-    type ReleaseOptions,
-} from '../testing/plugin-release.js';
+    BASE,
+    freshRoot,
+    installLatest,
+    LATEST,
+    root,
+    setup,
+    versionIn,
+    versionOn,
+} from '../testing/install-harness.js';
 import { ConsentDesk } from '../attach/consent-desk.js';
 import { forgetWithGrants } from '../plugins/found-folders.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { ReadingConsents, type ConsentEntry } from '../attach/reading-consents.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { inspectForInstall } from '../plugins/loader.js';
-import { recoverInterruptedInstall } from './install-recovery.js';
+import { settleAtStart } from './install-recovery.js';
 import { readInstallState, STATE_FILE } from './install-state.js';
 import { PluginInstaller } from './installer.js';
 import type { KnownEntry } from './known-plugins.js';
-
-const BASE = 'https://github.com/o/gameslate-demo/releases';
-const LATEST = `${BASE}/latest/download/manifest.json`;
-
-let root = '';
-beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-install-'));
-});
-afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
-
-/* An installer over a fake network; `latest` publishes a release at the latest-download URL.
- * Reloading reads the installed folders back, as the daemon's loader would. */
-function setup(
-    opts: {
-        inspect?: (dir: string, manifest: PluginManifest) => string | null;
-        others?: PluginManifest[];
-        /** a version the loader refuses (as for a broken after-assets module) */
-        refuse?: string;
-        /** false: the tester's build (UPDATES-17) */
-        selfUpdates?: boolean;
-        /** the core's index of known plugins (SETTINGS-86) */
-        known?: KnownEntry[];
-    } = {},
-) {
-    const routes = new Map<string, FakeRoute>();
-    const net = fakeFetch(routes);
-    let loaded: Array<{ manifest: PluginManifest; dir: string }> = [];
-    const world = { running: [] as string[], reloads: 0 };
-    const pluginsDir = path.join(root, 'plugins');
-    const reloadNow = () => {
-        world.reloads++;
-        const installed = fs.existsSync(pluginsDir)
-            ? fs.readdirSync(pluginsDir).flatMap(name => {
-                  const read = readPluginManifest(path.join(pluginsDir, name));
-                  return 'manifest' in read && read.manifest.version !== opts.refuse
-                      ? [{ manifest: read.manifest, dir: path.join(pluginsDir, name) }]
-                      : [];
-              })
-            : [];
-        loaded = [
-            ...(opts.others ?? []).map(m => ({ manifest: m, dir: '/presets/x' })),
-            ...installed,
-        ];
-    };
-    reloadNow();
-    const grants = new FileGrants(path.join(root, 'config'), () => {});
-    const options = (): ConstructorParameters<typeof PluginInstaller>[0] => ({
-        root,
-        fetch: net.fetch,
-        now: () => 1000,
-        inspect: (dir, manifest) => opts.inspect?.(dir, manifest) ?? null,
-        loaded: () => loaded,
-        isRunning: games => games.some(g => world.running.includes(g)),
-        reload: () => Promise.resolve(reloadNow()),
-        selfUpdates: opts.selfUpdates ?? true,
-        fileGrants: grants,
-        ...(opts.known ? { known: opts.known } : {}),
-    });
-    const make = () => new PluginInstaller(options());
-    const latest = (o: ReleaseOptions = {}) => {
-        const release = makeRelease(o);
-        const tag = `${BASE}/download/v${release.manifest.version}`;
-        serve(routes, tag, release);
-        routes.set(
-            LATEST,
-            JSON.stringify({
-                ...release.published,
-                ...release.unknownKeys,
-                bundle: {
-                    ...release.published.bundle,
-                    url: `${tag}/${release.published.bundle?.url}`,
-                },
-            }),
-        );
-        return release;
-    };
-    return {
-        routes,
-        net,
-        world,
-        make,
-        options,
-        latest,
-        installed: () => loaded.filter(p => p.dir.startsWith(root)),
-    };
-}
-
-const versionIn = (dir: string) => {
-    const read = readPluginManifest(dir);
-    return 'manifest' in read ? read.manifest.version : null;
-};
-
-const versionOn = (id = 'demo') => {
-    const read = readPluginManifest(path.join(root, 'plugins', id));
-    if ('problem' in read) throw new Error(read.problem);
-    return read.manifest.version;
-};
-
-async function installLatest(s: ReturnType<typeof setup>, o: ReleaseOptions = {}) {
-    s.latest(o);
-    const installer = s.make();
-    const preview = await installer.preview(LATEST);
-    await installer.install(LATEST, preview.sha256);
-    return installer;
-}
 
 describe('PluginInstaller: adding a plugin by URL', () => {
     it('previews the plugin, its games and permissions without installing anything', async () => {
@@ -206,7 +104,7 @@ describe('PluginInstaller: adding a plugin by URL', () => {
         s.routes.set(LATEST, JSON.stringify(published));
         s.routes.set(`${BASE}/latest/download/z.zip`, other.zip);
         await expect(s.make().install(LATEST, published.bundle.sha256 ?? '')).rejects.toThrow(
-            /^1\.0\.1 couldn't be installed: it didn't pass GameSlate's checks$/,
+            /^1\.0\.0 couldn't be installed: it didn't pass GameSlate's checks$/,
         );
     });
 
@@ -272,8 +170,7 @@ describe('PluginInstaller: adding a plugin by URL', () => {
             version: '1.0.0',
             preset: true,
         });
-        fs.rmSync(root, { recursive: true, force: true });
-        root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-install-'));
+        freshRoot();
         const s = setup();
         const installer = await installLatest(s);
         s.latest({ version: '1.1.0' });
@@ -862,7 +759,12 @@ describe("PluginInstaller: a version that won't load, and no going back (PLUGINS
         await installer.checkForUpdates();
         expect(seen).toEqual([
             {
-                mark: { id: 'demo', working: '1.0.0', next: '1.1.0' },
+                mark: {
+                    id: 'demo',
+                    working: '1.0.0',
+                    next: '1.1.0',
+                    sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+                },
                 working: '1.0.0',
                 inUse: '1.1.0',
             },
@@ -890,9 +792,9 @@ describe("PluginInstaller: a version that won't load, and no going back (PLUGINS
         void installer.checkForUpdates();
         await vi.waitFor(() => expect(loading).toBe(true));
         expect(versionOn()).toBe('1.1.0');
-        expect(savedState().loading).toEqual({ id: 'demo', working: '1.0.0', next: '1.1.0' });
+        expect(savedState().loading).toMatchObject({ id: 'demo', working: '1.0.0', next: '1.1.0' });
 
-        recoverInterruptedInstall(root);
+        settleAtStart(root);
 
         expect(versionOn()).toBe('1.0.0');
         expect(fs.existsSync(path.join(root, 'working/demo'))).toBe(false);
@@ -918,8 +820,8 @@ describe("PluginInstaller: a version that won't load, and no going back (PLUGINS
         const preview = await s.make().preview(LATEST);
         void installer.install(LATEST, preview.sha256);
         await vi.waitFor(() => expect(loading).toBe(true));
-        expect(savedState().loading).toEqual({ id: 'demo', working: null, next: '1.0.0' });
-        recoverInterruptedInstall(root);
+        expect(savedState().loading).toMatchObject({ id: 'demo', working: null, next: '1.0.0' });
+        settleAtStart(root);
         expect(fs.existsSync(path.join(root, 'plugins/demo'))).toBe(false);
         expect(savedState()).toMatchObject({ plugins: {}, loading: null });
     });
@@ -927,7 +829,7 @@ describe("PluginInstaller: a version that won't load, and no going back (PLUGINS
     it('PLUGINS-09: a start with no mark deletes a working copy and the folder an older core kept', () => {
         fs.mkdirSync(path.join(root, 'working/demo'), { recursive: true });
         fs.mkdirSync(path.join(root, 'previous/demo'), { recursive: true });
-        recoverInterruptedInstall(root);
+        settleAtStart(root);
         expect(fs.existsSync(path.join(root, 'working'))).toBe(false);
         expect(fs.existsSync(path.join(root, 'previous'))).toBe(false);
     });
@@ -982,7 +884,8 @@ describe("PluginInstaller: a version that won't load, and no going back (PLUGINS
             /the update failed/,
         );
         for (const [url, route] of zips) s.routes.set(url, route);
-        await installer.applyWaitingUpdates();
+        /* at the next hourly check, not the minute's pass (PLUGINS-37) */
+        await installer.checkForUpdates();
         expect(versionOn()).toBe('1.1.0');
     });
 
