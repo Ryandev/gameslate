@@ -14,6 +14,7 @@
  *   - every game: a plugin's credits in its card's Credits dropdown and in About (SETTINGS-53)
  *   - Ship of Harkinian: the spoiler levels' question, each level, a Reveal (ui-check-spoilers)
  *   - the shell's part: the .local offer on the unpaired page, and the browser bar in the app (ui-check-host-switch)
+ *   - the shell's part: the page of a device that isn't paired, its help and its errors (ui-check-unpaired)
  *   - the shell's part: Settings' focus ring keeps 3:1 against what is behind it, in both engines (ui-check-ring)
  * It runs in parts beside each other (demo-parts.mjs): one per game, and one for the shell's own.
  * Screenshots land in `.harness/demo-*.png`.
@@ -61,7 +62,9 @@ import { checkWindWaker } from './ui-check-wind-waker.mjs';
 import { showingEverything } from './demo-spoilers.mjs';
 import { checkSpoilers } from './ui-check-spoilers.mjs';
 import { checkHostSwitch } from './ui-check-host-switch.mjs';
+import { checkUnpairedPage } from './ui-check-unpaired.mjs';
 import { checkRing } from './ui-check-ring.mjs';
+import { checkPairCode } from './ui-check-pair-code.mjs';
 import { demoRun, partsAtOnce, verdict } from './demo-parts.mjs';
 import { endDemo } from './demo-stamp.mjs';
 import { collectPageErrors } from './ui-check-csp.mjs';
@@ -432,7 +435,9 @@ async function checkShellPart(browser, demo, at) {
     const where = { ...at, tabs, expect: say };
     await checkShellScreens(demo, { ...where, browser, safari, root: ROOT });
     await checkHostSwitch({ chromium: browser.raw, webkit: safari.raw }, where);
+    await checkUnpairedPage({ chromium: browser.raw, webkit: safari.raw }, where);
     await checkRing({ chromium: browser.raw, webkit: safari.raw }, where);
+    await checkPairCode({ chromium: browser.raw, webkit: safari.raw }, where);
 }
 
 const parts = [

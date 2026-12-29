@@ -496,7 +496,6 @@ describe('platformOfGame', () => {
         const self: Platform = {
             id,
             label: id,
-            ownsBuildId: () => false,
             identify: args =>
                 args[0]?.endsWith(ext)
                     ? ({ platform: self, buildId: id, path: args[0] } as ConsoleImage)
@@ -515,7 +514,6 @@ describe('platformOfGame', () => {
             {
                 id: 'x',
                 label: 'x',
-                ownsBuildId: () => false,
                 identify: args => (seen.push(...args), null),
             },
         ]);
@@ -555,7 +553,6 @@ describe('tasOfGame', () => {
         const self: Platform = {
             id,
             label: id,
-            ownsBuildId: () => false,
             identify: args =>
                 args[0]?.endsWith(ext)
                     ? ({ platform: self, buildId: id, path: args[0] } as ConsoleImage)
@@ -595,7 +592,6 @@ describe('tasOfGame', () => {
             const unreadable: Platform = {
                 id: 'psx',
                 label: 'psx',
-                ownsBuildId: () => false,
                 identify: () => {
                     const cause = Object.assign(new Error(`EACCES: open '${cue}'`), {
                         code: 'EACCES',

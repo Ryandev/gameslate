@@ -22,6 +22,7 @@ const COMMANDS = [
     'run',
     'extract-assets',
     'drive',
+    'installer-offer',
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 
@@ -36,7 +37,8 @@ export const USAGE = `Usage: gameslate [command]
   certificate reset make a new GameSlate's certificate: every device then installs it again
   run -- <game>     run a game under the launch wrapper
   extract-assets <game> [--input <file> ... | --input-dir <folder>] [--out-dir <folder>]
-  drive <command>   drive an emulator for verification (gameslate drive --help)`;
+  drive <command>   drive an emulator for verification (gameslate drive --help)
+  installer-offer   print the plugins the Windows installer offers, as JSON (the installer's build reads it)`;
 
 /* `pair` printed a pairing token's link until 2026-12-12; someone may still type it */
 const REMOVED: Readonly<Record<string, string>> = {

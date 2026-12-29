@@ -6,7 +6,6 @@ import { unverifiedDiscRevision } from '../common/disc-revision.js';
 import { readFileStart } from '../common/file-start.js';
 import type { ConsoleImage, Platform } from '../platform.js';
 import {
-    DREAMCAST_BUILD_ID,
     dreamcastBuildId,
     firstSectorData,
     highDensityDataTracks,
@@ -176,7 +175,6 @@ export function createDreamcastPlatform(files: DreamcastFiles = {}): Platform<Dr
             }
             return null;
         },
-        ownsBuildId: id => DREAMCAST_BUILD_ID.test(id),
         ramObject: FLYCAST_RAM_OBJECT,
     };
     return platform;

@@ -1,3 +1,5 @@
+import { focusFirstControlWhenReady } from '../gamepad/firstControl.js';
+import { usedKeys } from '../gamepad/keyedInput.js';
 import {
     useEffect,
     useLayoutEffect,
@@ -144,9 +146,12 @@ function askedPlace({ problemFocus, pluginFocus }: SettingsPageProps): SettingsP
 function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | null>) {
     const left = useRef<{ from: SettingsPageId; scrollTop: number } | null>(null);
     const last = useRef<SettingsPlace>(null);
+    const stopFirst = useRef<() => void>(() => undefined);
+    useEffect(() => () => stopFirst.current(), []);
     useLayoutEffect(() => {
         const el = page.current;
         if (el === null) return;
+        stopFirst.current();
         if (place === null) {
             const kept = left.current;
             left.current = null;
@@ -159,6 +164,9 @@ function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | nul
         } else if (last.current === null) {
             left.current = { from: place, scrollTop: el.scrollTop };
             el.scrollTop = 0;
+            /* a key or a controller opened it: the first control of the page is in focus, ringed
+             * (STEAMENTRY-14); a touch or a click leaves the page as it was */
+            if (usedKeys()) stopFirst.current = focusFirstControlWhenReady(el);
         }
         last.current = place;
     }, [place, page]);

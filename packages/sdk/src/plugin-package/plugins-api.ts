@@ -180,7 +180,7 @@ export const PluginViewSchema = z.object({
     /** built and tested with another core version */
     untested: z.boolean(),
     /** why the plugin should be updated, each shown on its card, which is marked "needs an
-     * update" (a game read by its header only, SETTINGS-50) */
+     * update" (none is sent since contract 4 was refused, SETTINGS-832) */
     updateNotices: z.array(z.string()),
     /** null: a preset, which can be hidden but not removed */
     installed: InstalledInfoSchema.nullable(),
@@ -231,6 +231,10 @@ export const PluginViewSchema = z.object({
              * one line per folder (FILES-32); absent for a game that can't build maps */
             lookedFor: z.array(FileLineSchema).optional(),
             maps: MapsBuiltSchema,
+            /** where a PC game works, made by the PC from the manifest's program builds and the core's
+             * Windows list (SETTINGS-833): absent for a game with no program build (an emulated or
+             * disc game) and from a PC that doesn't say */
+            where: z.array(z.enum(['linux', 'proton', 'windows'])).optional(),
             /** what the first-run build question needs, decided by the PC (FIRSTRUN-10 to 15):
              * absent for a game that can't build maps */
             build: BuildAskSchema.optional(),

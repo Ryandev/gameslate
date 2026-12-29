@@ -358,11 +358,12 @@
   hashed again when the game is relaunched. A build may list several sha1s, any of which is the
   image (SETTINGS-827, 828).
   _(the maintainer, 2026-12-13)_
-- **SETTINGS-50** A plugin built for the previous contract (4) still loads, its programs checked
-  as before; a game it reads inside an emulator, whose builds carry no sha1, is read by its header
-  only, and the plugin's card in Settings → Plugins says so: "Reads <game> by its header only:
-  update the plugin to pin the exact image", naming the contract that will refuse it. _(the
-  maintainer, 2026-12-13: the transition, until the next contract version)_
+- **SETTINGS-50** A plugin built for the previous contract (4) is refused, at install and every
+  time plugins load, with the reason "built for plugin contract 4, this core speaks 5", as any
+  contract but this core's is (SETTINGS-832 says why). It loaded from 2026-12-13, its emulated
+  games read by their header only, until a security review (#1067) found its permission key could be
+  imitated. _(the maintainer, 2026-12-13: the transition, until the next contract version; ended by
+  the lead, 2026-12-29)_
 - **SETTINGS-51** What a plugin hands GameSlate, and what it reads, is bounded: its live state,
   its views (the AI's facts, the status strip, timelines) and its game-memory reads stay within
   the limits `docs/plugin-architecture.md` lists, and the game's command line reaches it without
@@ -1352,7 +1353,7 @@ no sub-pages" (`docs/game-skins.md`).
 - **SETTINGS-173** Each program in a plugin's "May read" says how the game gets read, by the PC's
   own system (the daemon says it, not the program's name): on a Windows PC a program named `*.exe`
   ends "when you start it, and GameSlate asks" (a game is found running there), and an emulator's
-  game (an image build, or a header-only one) ends "when it runs in an emulator", since GameSlate
+  game (an image build) ends "when it runs in an emulator", since GameSlate
   can't launch it there; on any other PC everything ends "when you launch it through GameSlate", a
   `.exe` run under Proton included. The words are not part of the permission's key, so nothing asks
   again. _(#741 item 1; the lead's review)_
@@ -2015,7 +2016,9 @@ On the installed Linux service the daemon runs in its own user namespace, where 
 "Launch <game> through GameSlate" never showed. **Decided (the core session's pick, the lead's
 security review, 2026-12-28):** the sandbox in `deploy/gameslate.service` stays as it is; the
 command line only ever gives the notice and is never a way to read. Native ports are out: their
-names come from plugins, so a plugin could choose when a notice appears.
+names come from plugins, so a plugin could choose when a notice appears. **Widened (the lead,
+2026-12-29):** a Windows game under Proton is named too, by its file and never by its name
+(SHELL-73); a Linux program is still out.
 
 - **SETTINGS-530** A process whose program or mappings the system refuses (`EACCES`, `EPERM`: its
   `exe`, `maps` or anything else the match reads, even when the `exe` itself was readable) is its
@@ -2030,7 +2033,7 @@ names come from plugins, so a plugin could choose when a notice appears.
   before `openMemory`. The SETTINGS-104 refusal of GameSlate itself and of the listed programs is
   unchanged.
 - **SETTINGS-532** For a `path-refused` process the notice is chosen from its command line, and
-  only so: the base name of `argv[0]` is a known emulator's program (a platform's
+  only so (a Windows game's own rule is SHELL-73): the base name of `argv[0]` is a known emulator's program (a platform's
   `emulatorPrograms`) **and** one of the absolute arguments is a disc or ROM a loaded plugin
   supports; the base name splits on `/` and `\` (Wine gives `Z:\...\xenia_canary.exe`), proved for
   every emulator name each platform lists. Never a later argument's name, never an unpacked `sh -c`, never a relative argument, a
@@ -2512,13 +2515,12 @@ blocks are on the game's permissions page, the build is on the game's page under
   the same value the front page's Spoilers row shows.
 - **SETTINGS-662** A game that already has its own level keeps it when the starting level is changed with no game
   playing, and so do its reveals; only games not yet chosen for start at the new one.
-- **SETTINGS-700** The page an unpaired device is shown (PAIRING-72), with a main device existing, says in its steps
-  that a Home Screen icon deleted and added again is a new device that must be paired again with a code from the PC,
-  and that when the lost one was the main device, **Make main** beside the new device on the PC (PAIRING-79) moves it.
-  The line is "A Home Screen icon deleted and added again is a new device: pair it again with a code from the PC. If the
-  lost one was your main device, choose Make main beside the new one on the PC." The page never names Factory reset
-  there: the PC's own page adds a device with no main device in hand (PAIRING-10), and Make main replaces the lost
-  one (#928, the maintainer on an iPad, 2026-12-28; the lead's review of #970). Items 2 and 3 of #928 hold already: an
+- **SETTINGS-700** The page an unpaired device is shown (PAIRING-72), with a main device existing, says in its
+  help (PAIRING-134) that a Home Screen icon deleted and added again counts as a new device. The page never names
+  Factory reset there: the PC's own page adds a device with no main device in hand (PAIRING-10), and **Make main**
+  beside the new device in the PC's own Settings (PAIRING-79) replaces a lost main one (#928, the maintainer on an
+  iPad, 2026-12-28; the lead's review of #970). The page named Make main too until the maintainer cut its help to
+  pairing (2026-12-29). Items 2 and 3 of #928 hold already: an
   unpaired device is shown no Settings (PAIRING-72), and the Spoilers page is SETTINGS-660 to 662.
 - **SETTINGS-620** The offer of a folder the PC found for a game ("Use this folder", GAMEDIR-07) lists
   only the files that game's maps are built from, under the found folder: no other game's folders,
@@ -2764,6 +2766,26 @@ only hex, from the plugin's list or from the player's own file, is ever shown.)_
   installed; the game's own "now wants to read" question goes by build id and does not come back.
   _(the lead, 2026-12-29: the alternative, that adding a sha1 to a build already allowed is not
   asked, as #876 does for a Windows program, was not chosen)_
+- **SETTINGS-833** A PC game's page in Settings → Games says in plain words where the game works,
+  "Works with: …", made by the PC from the manifest's program builds (`programSystem`: a name ending
+  `.exe` is a Windows program, any other a Linux one) and the core's own Windows list
+  (`windows-programs.json`, WINGAME-03), never typed by a plugin: **the Linux version** for a Linux
+  program, **the Windows version on Linux, through Proton** for a Windows program the core's list
+  does not name for that plugin and game, and **the Windows version on Windows** for one it does
+  name (on real Windows the core reads only listed programs, and those were tested there only, so a
+  listed build never says Proton); a game with several kinds of build says each, in that order,
+  joined with "; " and ending in a full stop. A game with no program build (read in an emulator,
+  from a disc) has no line. The words are in one place (`packages/web/src/settings/game-where.ts`);
+  the PC's fact is `where` on the game in the plugin listing. The support table's line and the
+  site's are not built (#1050 item 1). _(the lead, #1050, 2026-12-29: the ticket's words; #1086
+  review, 2026-12-29: Proton only for an unlisted program, the words)_
 - **SETTINGS-831** A sha1 the daemon keeps for an image, in its cache of hashes, is the file's own
   and is never keyed by what a plugin lists, so a second plugin's list, or a later update's, finds
   the same saved hash.
+- **SETTINGS-832** A plugin built for contract 4, whose builds say no kind, is refused when it is
+  installed and every time plugins load, with the reason "built for plugin contract 4, this core
+  speaks 5" (SETTINGS-50). Every build a manifest lists says its kind, so no permission's key is
+  made from a name alone: a contract-5 build named `SH` with sha1 A and a contract-4 build named
+  `SH@image:A` can't share a key, and the second is no update to the first. _(the lead,
+  2026-12-29, #1067: the second would read a game by its header alone, under an allowance for one
+  exact image)_

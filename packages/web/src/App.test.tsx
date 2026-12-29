@@ -92,7 +92,7 @@ vi.mock('./panels/CollectiblesSheet.js', () => ({
 const appModule = await import('./App.js');
 const App = appModule.PairedApp;
 const GatedApp = appModule.App;
-const TURN_OFF = 'To turn sharing off, use GameSlate on the PC or a paired device';
+const UNPAIRED_HEADING = 'Pair this device';
 
 /* a PC that has no main device until a claim, and the calls it was asked */
 function stubUnclaimedPc() {
@@ -1097,7 +1097,7 @@ describe('PAIRING-72: the door in front of the app (the real wiring)', () => {
         const calls = pcThatAnswers(() => ({ asker: 'unpaired', hasMain: true }));
         const r = render(<GatedApp />);
         await act(async () => {});
-        expect(r.text()).toContain(TURN_OFF);
+        expect(r.text()).toContain(UNPAIRED_HEADING);
         expect(r.container.querySelector('.fm-shell')).toBeNull();
         expect(r.container.querySelector('.fm-panel-tabs')).toBeNull();
         expect(r.text()).not.toContain('The Game');
@@ -1144,7 +1144,7 @@ describe('PAIRING-72: the door in front of the app (the real wiring)', () => {
         r.rerender(<GatedApp />);
         await act(async () => {});
         expect(gets(calls)).toBeGreaterThan(before);
-        expect(r.text()).toContain(TURN_OFF);
+        expect(r.text()).toContain(UNPAIRED_HEADING);
         expect(r.container.querySelector('.fm-shell')).toBeNull();
         expect(r.container.querySelector('[data-testid="map-page"]')).toBeNull();
         expect(calls.filter(c => c.startsWith('POST /api/pairing'))).toEqual([]);

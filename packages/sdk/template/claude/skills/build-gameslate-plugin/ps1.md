@@ -101,3 +101,5 @@ Read for a PS1 game. Its build ids are in `addresses.md`.
 - **A quest in Missions and its line in Reference share one gate and one tick, from one table.** Held back in one and
   open in the other, the name is out. A quest named after its prize alone ("Mime") makes that word a secret in every
   text: name the place too ("The Mime cave") (2026-12-29).
+- **Blank a rip's unreadable sectors by region before calling a disc unproven:** two good copies of one disc can differ
+  only in sectors no file uses, so compare the files' bytes, not the whole image (Silent Hill, 2026-12-29).

@@ -45,26 +45,21 @@ export async function checkHostSwitch(engines, { game, port, expect, outDir }) {
         }
 }
 
-/* The page at LAN_IP, over https, served by the demo's daemon on loopback: its requests are
- * fetched from there, but the PC says this device is not paired, and gives its name. */
-async function serveFromLanIp(ctx, port) {
+/** The page at `host`, served by the demo's daemon on loopback: its requests are fetched from
+ * there, but `pairing(route)` answers /api/pairing, and the PC gives `names` as its own. The
+ * context is closed with `closeRouted`. */
+export async function serveAtHost(ctx, { host, port, pairing, names }) {
     const local = `127.0.0.1:${port}`;
     await ctx.route(
-        url => new URL(url).hostname === LAN_IP,
+        url => new URL(url).hostname === host,
         async route => {
             const url = new URL(route.request().url());
-            if (url.pathname === '/api/pairing')
-                return route.fulfill({ json: { asker: 'unpaired', hasMain: true } });
-            if (url.pathname === '/api/hostnames')
-                return route.fulfill({ json: { names: [PC_NAME] } });
+            if (url.pathname === '/api/pairing') return pairing(route);
+            if (url.pathname === '/api/hostnames') return route.fulfill({ json: { names } });
             url.protocol = 'http:';
             url.host = local;
             await route.fulfill({ response: await route.fetch({ url: url.href }) });
         },
-    );
-    await ctx.route(
-        url => new URL(url).hostname === PC_NAME,
-        route => route.abort(),
     );
 }
 
@@ -74,7 +69,16 @@ async function checkUnpaired(browser, { width, port, label, outDir, engine, expe
         deviceScaleFactor: 2,
     });
     try {
-        await serveFromLanIp(ctx, port);
+        await serveAtHost(ctx, {
+            host: LAN_IP,
+            port,
+            pairing: route => route.fulfill({ json: { asker: 'unpaired', hasMain: true } }),
+            names: [PC_NAME],
+        });
+        await ctx.route(
+            url => new URL(url).hostname === PC_NAME,
+            route => route.abort(),
+        );
         const page = await ctx.newPage();
         await page.goto(`https://${LAN_IP}:${port}/`);
         const offer = page.locator('.host-switch-toast');

@@ -109,6 +109,34 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   question opens on its safe answer (Cancel, or Close on a notice), and nothing is read from the pad
   while the page is hidden or has lost the focus).
 
+- **STEAMENTRY-14** A page opened from a row of Settings' list by a key or a controller has its
+  first control in focus, ringed, so the player sees where they are without pressing a key first
+  (the first control of the page's own body, not the breadcrumb or the bars above it); opened by a
+  touch or a click it is as it was, with nothing outlined. Whether it was a key is the last input
+  seen: a key press (a controller's moves are key presses) or the controller's A (`data-input`);
+  a touch or a mouse press says otherwise. A page whose body is still loading puts the first
+  control in focus when it comes, and the breadcrumb never has it. _(the lead, #1073, 2026-12-29)_
+- **STEAMENTRY-15** When a pairing code comes up in Share ("Add a device"), the QR, the typed code,
+  its words and Done are wholly on the screen at **1280 x 800 and on a phone (390 wide)** at once:
+  Settings is one column (SETTINGS-156), so the QR is sized by the height of the screen as well as
+  its width (never under 180 px, so it scans, the page scrolling where it must), and the block is scrolled into view when it appears;
+  the block ends clear of the bottom of the window, Done at least 8 px above it (12 px of room is left), never flush on the edge; for a key or a
+  controller Done is in focus with its ring. Held by the page's tests and
+  `tools/ui-check-pair-code.mjs` (both sizes, both engines; its judge is tested in `tests/ui-check-pair-code.test.ts`).
+  _(the lead, #1073, 2026-12-29; the room at the bottom, #1075, 2026-12-29)_
+- **STEAMENTRY-16** An arrow key moves the focus to the nearest row (or column) in its direction,
+  and in it to the control nearest across: from "Copy link", Down is "Add a device" on the next row,
+  to its left, never "Factory reset…" below it. Up and Down never move to a control beside the one
+  in focus (on the same line, a few px taller or shorter) while any control lies on another line that way. "Factory reset…" and the other links of the pairing
+  group are drawn in the link colour of Settings' cards, readable on the dark card, and no nearer
+  to land on than any other control. _(the lead, #1073, 2026-12-29)_
+
+- **STEAMENTRY-17** A held Enter (or Space) presses nothing in Settings after its first press: a
+  repeated key press (`event.repeat`) never activates a control of the page or of a question over it,
+  since a browser clicks the focused button for every repeat and the control in focus may be one the
+  page has just put there (STEAMENTRY-14, 15); a controller's A arrives as Enter from Steam's layouts.
+  _(the lead, #1075, 2026-12-29)_
+
 ## The sizes
 
 - _STEAMENTRY-05 (not built: #1025, step 2) Settings suits **1280 x 800** (a Steam Deck, by
@@ -151,6 +179,55 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   Held by: `tests/steam-entry-steam.test.ts` (made-up Steam folders and lists),
   `tests/steam-entry-shortcut.test.ts` (the question) and `tests/linux-install.test.ts` (the
   install). Not seen yet: a real Steam reading the list it wrote; the Steam Deck is #193's.
+- **STEAMENTRY-23** **The entry has its own pictures in Steam's library:** the icon (256 x 256), the
+  library tile (600 x 900), the wide tile (920 x 430), the picture across its page (1920 x 620) and
+  the logo over that (clear behind). `tools/make-steam-art.mjs` lays them out from
+  Mabel's own designs (`tools/steam-art/`: the icon, the wordmark and the logo of the two), with the
+  map inside the icon as the backdrop: nothing else is drawn, and no game's picture is among them. A
+  test fails when a design changes and they aren't made again. The pictures say "mabel" while the
+  entry's title is still the product name of `gs-steam-entry`, which changes with the rename. They are in the
+  web app's folder (`web/steam`), which every bundle, install and deploy already brings before the
+  entry is added. The entry itself names the icon; the
+  other four are **copied** into each account's `config/grid`, where Steam looks for them by the
+  entry's number. Copied, not linked, so nothing Steam writes there reaches the app's own folder
+  (decided by the lead, 2026-12-29); the links an earlier build left are replaced.
+  - **The player's own pictures stay.** `steam-pictures.json` in the app's data folder keeps the
+    sha256 of what was written, per account. Only a file whose bytes still match is replaced or
+    removed; with any other picture there under that name, of any kind, ours isn't put in. Steam's
+    `.json` beside them (where a logo was moved to) is no picture. A file also counts as ours when
+    its bytes equal a picture present in the app's `web/steam` and its name is one of the five
+    Steam looks for (the next three criteria); a picture whose bytes differ from every one of those
+    is the player's and is never replaced or removed.
+  - **The number is the one in Steam's list**, never worked out again, so the pictures still match
+    after the entry or the product is renamed. ChimeraOS adds the entry only at Steam's next start,
+    so there it is the number ChimeraOS will give it (its command and name).
+  - **ChimeraOS's shortcut file names only the icon.** For the other four its code deletes the
+    player's own picture and links ours at every start. The icon has a milder form of that: no file
+    is deleted, but ChimeraOS sets the entry's icon back to ours at every start, over one the player
+    chose in Steam.
+  - **An update refreshes them** wherever the entry is, and so does `shortcut add`; one of ours
+    the player deleted comes back then. An entry added before it had pictures gets the four, but no
+    icon outside ChimeraOS. An account that first signs in later gets them at the next update.
+  - **They never stop anything:** a failure is said, the other accounts go on, and the add, the
+    update or `shortcut remove` (which takes out only ours) still ends well.
+
+  Held by: `tests/steam-art.test.ts` and both script tests. Not seen yet: the pictures in a real
+  Steam. _(the maintainer, 2026-12-29: "no icon for gameslate though")_
+- **STEAMENTRY-24** **A lost record doesn't leave ours behind.** With `steam-pictures.json` gone,
+  a picture in `grid` whose bytes equal one we ship, under one of the five names, is ours: an
+  update writes the record again (so a later update replaces them), and a removal takes them out.
+  A picture of any other bytes under those names stays.
+- **STEAMENTRY-25** **A damaged record is named once and replaced.** The run says the record is
+  damaged, moves it to `steam-pictures.json.damaged` (kept to look at; an older one there is
+  replaced by the move itself, so a move that fails leaves it where it was) and goes on as with a lost
+  record. A record that can't be moved aside (or read) never fails the run: it is said, and the pictures
+  are left as they are. Chosen so a damaged file doesn't stay damaged and
+  refuse every later run; the cost is that pictures of an older version, whose bytes no longer
+  match what we ship, are taken for the player's and stay.
+- **STEAMENTRY-26** **An uninstall that can't run its Node still takes ours out.** On ChimeraOS
+  the shell, with no Node, takes from every account's `grid` the files named like the entry's
+  five whose bytes equal a shipped picture, and no other.
+  Held by: `tests/steam-entry-steam.test.ts`.
 - **STEAMENTRY-08** **A PC with no browser for it.** SteamOS's game mode has no browser, and the
   Deck's desktop has no GNOME Web by default. Where neither MiniBrowser nor GNOME Web is installed,
   on SteamOS or any other Linux, the entry **is not offered** and that is said: "This PC has no

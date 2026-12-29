@@ -2,13 +2,8 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import {
-    PluginManifestSchema,
-    PREVIOUS_SDK_API,
-    SDK_API,
-    type PluginManifest,
-} from '../plugin-package/manifest.js';
-import { minSdkProblemOfRaw } from '../plugin-package/min-sdk.js';
+import { PluginManifestSchema, SDK_API, type PluginManifest } from '../plugin-package/manifest.js';
+import { contractProblemOfRaw, minSdkProblemOfRaw } from '../plugin-package/min-sdk.js';
 import type { SandboxDescription } from '../sandbox-protocol.js';
 import type { PluginModule } from '../plugin/index.js';
 import { ASSET_LIMITS, AssetSandbox, assetWasmFunctions, InputSet } from './asset-sandbox.js';
@@ -41,7 +36,7 @@ export function readPluginManifest(dir: string): ManifestResult {
         };
     }
     /* before the schema: an older core can't read a newer manifest's shape (SETTINGS-147) */
-    const tooNew = minSdkProblemOfRaw(raw);
+    const tooNew = minSdkProblemOfRaw(raw) ?? contractProblemOfRaw(raw);
     if (tooNew) return { problem: tooNew };
     const parsed = PluginManifestSchema.safeParse(raw);
     if (parsed.success) return { manifest: parsed.data };
@@ -247,8 +242,8 @@ export function inspectPlugin(
     manifest: PluginManifest,
     opts: InspectOptions,
 ): InspectedPlugin | string {
-    if (manifest.sdkApi !== SDK_API && manifest.sdkApi !== PREVIOUS_SDK_API) {
-        return `built for plugin contract ${manifest.sdkApi}, this core speaks ${SDK_API} (and still loads ${PREVIOUS_SDK_API})`;
+    if (manifest.sdkApi !== SDK_API) {
+        return `built for plugin contract ${manifest.sdkApi}, this core speaks ${SDK_API}`;
     }
     const pinned = pinnedCode(dir, manifest);
     if (typeof pinned === 'string') return pinned;

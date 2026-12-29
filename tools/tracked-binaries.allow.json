@@ -6,6 +6,14 @@
       "why": "the iPhone's home-screen icon, drawn from our icon.svg by tools/ (SHELL-18)"
     },
     {
+      "path": "^packages/web/public/steam/(icon|poster|banner|background|logo)\\.png$",
+      "why": "the pictures of the app's entry in Steam, laid out from tools/steam-art/ by tools/make-steam-art.mjs (STEAMENTRY-23)"
+    },
+    {
+      "path": "^tools/steam-art/(word|logo)\\.png$",
+      "why": "our own wordmark and logo, the designs the pictures in Steam are laid out from (STEAMENTRY-23); the lettering is Poppins (OFL), drawn, no font file in it"
+    },
+    {
       "path": "^deploy/windows/gameslate\\.ico$",
       "why": "the Windows installer's and tray's icon, drawn from icon.svg (TRAY-10)"
     },

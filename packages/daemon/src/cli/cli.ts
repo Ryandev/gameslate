@@ -51,7 +51,7 @@ import { commandOf, directAttachOn } from './commands.js';
 import { ownReaderDeps, startOwnReaders } from '../attach/own-readers.js';
 import { pickOs } from './pick-os.js';
 import { extraAllowedHosts } from '../network/host-allowlist.js';
-import type { DaemonPaths } from '../config/daemon-paths.js';
+import type { DaemonPaths as Paths } from '../config/daemon-paths.js';
 import { devLoad, networkOf, startPaths, type DevWindows } from './dev-windows.js';
 import { announceStart } from './announce.js';
 import { currentOs, processesOf, wallClockMs, type Os } from '@gameslate/sources';
@@ -74,8 +74,6 @@ const terminalFor = (paths: Paths) => ({
 
 /* a plugin's download gives up after */
 const FETCH_TIMEOUT_MS = 60 * 1000;
-
-type Paths = DaemonPaths;
 
 /** The presets the player hid, from the install record. A damaged record hides none here; the
  * daemon's cog reports it (PluginInstaller.damaged). */
@@ -120,6 +118,7 @@ function newDirectAttach(
         blocksProblem: () => control().gate().problem(),
         log: line => console.log(line),
         hashes,
+        steamLibraries: () => gameFolderRoots(os.homedir(), () => {}).steamLibraries,
     });
 }
 

@@ -150,21 +150,44 @@ that fails a check is used, and a failed list never lowers what the core's own i
   `installId`, so a reinstall's new choice is read (PLUGINS-26). A plain Install or a silent install
   over an existing one with no choice given writes nothing and leaves the old choice. The zip a
   tester unpacks by hand carries its own `plugins-wanted.json` listing every id of the index it was
-  built from, so that path says "all" in a file and not by a missing one. **Step 3 requirement
-  (the writer isn't built; the reader can't yet tell the hand-unpacked zip's file apart, so only
-  this note):** a new `installId` brings back every plugin the player removed under the last one,
-  which is right for a reinstall where they ticked boxes; the zip's own file, which names every
-  id, never replaces a choice already recorded (it must carry a marker the reader can see, and the
-  reader keeps the recorded choice when it has one). The uninstaller removes
-  the file with the install's folder (INSTALLER-07). (the maintainer, 2026-12-25, #547)_
-- _PLUGINS-27 (not built: #547) On Linux the one-line command takes the same choice, with the default
+  built from, so that path says "all" in a file and not by a missing one (PLUGINS-85). A new
+  `installId` brings back every plugin the player removed under the last one, which is right for a
+  reinstall where they ticked boxes; the zip's own file, which names every id, never replaces a
+  choice already recorded (the Windows installer's half, PLUGINS-80 to 83, and the reader's half,
+  PLUGINS-81, are built). The uninstaller removes the file with the install's folder
+  (INSTALLER-07). (the maintainer, 2026-12-25, #547)_
+- **PLUGINS-27** On Linux the one-line command takes the same choice, with the default
   still all and no question: `... | sh -s -- --plugins n64,idtech1` for a named list, `--plugins
   none` for a barebones install (or the environment variable `GAMESLATE_PLUGINS`, `none` or a
   comma-separated list, read by the stub). It writes `<dataDir>/plugins-wanted.json` as PLUGINS-05
   does: on a first install, or when a list or `none` was given. **Running the line again with no
   option never writes "all" over an earlier choice.** Every id is checked against the index's ids
   (the same check on Windows' `/PLUGINS=`): an id the index does not hold stops the install before
-  anything is written, with the ids it does hold in the message. (the maintainer, 2026-12-25, #547)_
+  anything is written, with the ids it does hold in the message. The stub takes the ids from the tag's
+  own copy of the index (`packages/daemon/src/install/known-plugins.json`) and checks their shape
+  (PLUGINS-05's rule) before it downloads anything; a run with no option on a first install records
+  every id of that index, and on an install already there records nothing. The same list given
+  again is a new choice (a new `installId`), and GameSlate is restarted so the daemon reads it
+  (the file is read only at its start). The installer inside the tarball takes `--plugins` too (for
+  a run by hand) and checks only the ids' shape. (the maintainer, 2026-12-25, #547)
+- **PLUGINS-86** On Linux the file is written with the swap, not before it: it is made beside its
+  place, moved in with the program, and a run that fails and puts the old install back puts the old
+  choice back too (a first install's file is removed), and the restart mark with it, so the message
+  "the old install is put back" is true of the choice as well. Held for a failed copy, a failed move
+  and a restart that fails, each with a choice given. (the lead, #1090, 2026-12-29)
+- **PLUGINS-87** A folder at `plugins-wanted.json`, or a link to one, stops the Linux install before
+  anything is written, saying so and that nothing was changed (as for the command and the unit).
+  (the lead, #1090, 2026-12-29)
+- **PLUGINS-88** The Linux default "all" is marked `"byDefault": true` (PLUGINS-81, 83) and is written
+  only on a first install, which is all of these: no version record, no `gameslate.mjs`, no
+  `plugins-wanted.json` and no `installed/installed.json` (a daemon that has run has recorded what it
+  holds, so removed plugins are not wanted again). Each of the four alone stops it, and a list or
+  `none` the player gave has no mark. (the lead, #1090, 2026-12-29)
+- **PLUGINS-89** A list or `none` given on Linux says, in its own lines, that until the zip stops
+  holding the plugins (PLUGINS-01) GameSlate still loads every plugin that came with the release, and
+  that nothing already installed is removed. (as PLUGINS-82; the lead, #1090, 2026-12-29)
+- **PLUGINS-90** `GAMESLATE_PLUGINS` set to nothing is refused in the same words as `--plugins=`: a
+  choice that is empty is never read as "all". (the lead, #1090, 2026-12-29)
 
 ### First start and the player's choice
 
@@ -226,7 +249,7 @@ that fails a check is used, and a failed list never lowers what the core's own i
 The criteria above that name the first run's page, the Plugins page, the cog's busy bar and the
 signed list (PLUGINS-06's list request, PLUGINS-07, the page lines of PLUGINS-25) stay italic until
 their screens are built. What the daemon does alone is held here, in narrower criteria that cite
-the ones they build on. Nothing writes `plugins-wanted.json` yet (step 3). Step 3 (PLUGINS-05): a
+the ones they build on. The Windows installer (PLUGINS-80 to 84) and the Linux stub (PLUGINS-27, 86 to 90) write `plugins-wanted.json`; the zip's own file (PLUGINS-85) is not built. A
 wanted plugin's `permissions` are read from the daemon's own index when the file is read, so
 "it asks for more than you were shown" (PLUGINS-67) cannot catch a gap between the installer's
 screen and the daemon until the shown list is put in the file.
@@ -279,6 +302,46 @@ screen and the daemon until the shown list is put in the file.
   hid is never wanted or fetched, and hiding one drops it from `wanted`: hidden wins over the file,
   and the player shows it again in Settings. The retry timer is not armed again for a plugin whose
   try has begun, even queued behind another's download. (PLUGINS-06, 08, 10)
+
+### The Windows installer's choice (step 3, the Windows half)
+
+The criteria PLUGINS-03 to 05 stay italic: the zip still holds the plugins (PLUGINS-01), so a plugin
+the page leaves out is still there, and the welcome page's line is true of what Install adds only
+once that is built. What the installer and the daemon do with the file is held here.
+
+- **PLUGINS-80** The daemon looks for `plugins-wanted.json` beside the install's top folder when the
+  launcher names it (`GAMESLATE_APP_DIR`: outside `app\`, which an update replaces), and in the data
+  folder otherwise (Linux). (PLUGINS-05, 61)
+- **PLUGINS-81** The file the hand-unpacked zip carries says so (`"fromZip": true`, nothing else
+  than `true` is read), and **a zip's file never replaces a choice already recorded**: with a
+  recorded choice it is not read; with none it is read as any file is (all, in a file). The
+  same holds for the installer's own file when it is only the default "all" (`"byDefault": true`,
+  PLUGINS-83); the installer's file of ticked boxes or `/PLUGINS=` has no mark, and a new
+  `installId` of it replaces the recorded choice. (PLUGINS-05, 26; the lead, #1087, 2026-12-29)
+- **PLUGINS-82** The installer's welcome page carries the line of PLUGINS-03, and Advanced install
+  has a "Game plugins" page after the desktop-icon page (none when the offer is empty): a tickbox
+  for each plugin of the offer, all ticked, with its games and its permission lines, and "Select
+  none" and "Select all"; a plugin that reads files has the file lines Settings shows under "It may:"
+  (FILES-06). It is not shown when `/PLUGINS=` is given. The page is made at build time and
+  fetches nothing. **Until PLUGINS-01 lands the zip still holds every plugin, so one the player
+  unticks is still shipped; the choice is only recorded.** PLUGINS-01 must also handle an install
+  made before this (no `plugins-wanted.json`: the daemon reads that as "nothing wanted" and would
+  drop every plugin it holds). (PLUGINS-03, 04; the lead, #1087, 2026-12-29)
+- **PLUGINS-83** The installer writes `plugins-wanted.json` beside the install's top folder, with a
+  new `installId`, on a first install (every plugin of the offer, marked `"byDefault": true`: the
+  first install after an uninstall that kept the data is one too, and must not bring back what the
+  player removed, PLUGINS-81), on an Advanced install (the ticked ones), or with `/PLUGINS=<ids, comma separated>` or `/PLUGINS=none` (which wins over the
+  page); a plain update or a silent install over an existing one with no choice writes nothing. An
+  id the offer does not hold, one twice, or an empty list, stops the install before anything is
+  written, with exit status 1, and names the ids it holds (a silent install shows no box and does
+  not wait). The uninstaller removes the file, and the zip's own file is never copied
+  over the installer's. (PLUGINS-05, 27)
+- **PLUGINS-84** `gameslate installer-offer` prints the index's plugins as JSON (id, name, games,
+  permission lines as Windows says them, the same lines SETTINGS-90 shows). The installer's build
+  runs it from the unpacked build, checks it (plugin ids, no id twice, no text that could break
+  out of the script) and makes the page from it. (PLUGINS-04)
+- _PLUGINS-85 (not built: #547) The zip a tester unpacks by hand carries `plugins-wanted.json`
+  with `"fromZip": true` and every id of the index it was built from (PLUGINS-05, 81)._
 
 ### A plugin that won't load, and no going back
 

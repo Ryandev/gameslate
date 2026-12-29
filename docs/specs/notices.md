@@ -51,7 +51,9 @@ notices that follow come in a second change.
   failed, the bar goes and Needs you has "The maps for <game> didn't build" with Try again, which opens the game's page in Settings, where its Build is (the
   reason is on that page); cancelled, the bar goes and nothing is said. _(#818)_
 - **NOTICE-10** The cog's name says "busy" beside how many wait. A screen reader hears the start
-  and the end once each and never the count. A screen that isn't paired sees the bar and the row,
+  and the end once each and never the count; the end of a job that didn't finish is said in words
+  about the build ("Map building stopped" when it was cancelled, "Map building failed" when it
+  failed), never "GameSlate stopped", which reads as the app closing. A screen that isn't paired sees the bar and the row,
   and no number. The demo website's own build uses the same bar. _(#818)_
 - **NOTICE-11** The building box (the count and its bar over the pages, and its failure line) is
   gone: nothing else says a map build is under way or that it failed. _(#818)_

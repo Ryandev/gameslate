@@ -29,9 +29,7 @@ export const WORDS = {
             ? 'matched by its build id'
             : how === 'image'
               ? 'matched by its game image'
-              : how === 'header'
-                ? 'matched by its header'
-                : null,
+              : null,
     started: {
         'through-gameslate': 'through GameSlate',
         'found-running': 'found running',

@@ -399,7 +399,7 @@ export async function zoomUntilItHolds(page, mapStage) {
 }
 
 export async function dragMap(page) {
-    /* zoomed in (the whole map fits at 1x, so there is nothing to pan until then) */
+    /* zoomed in; a drag at the opening zoom is ui-check-map-room.mjs's */
     await zoomUntilItHolds(page, page.locator('.map-stage'));
     /* the app is below the game in the page: bring its map into the window to use the mouse on it */
     await page.locator('.map-stage').scrollIntoViewIfNeeded();

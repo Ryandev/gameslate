@@ -132,6 +132,23 @@ const HTML_SINK_RULES = [
     "CallExpression[callee.property.name='insertAdjacentHTML']",
 ].map(selector => ({ selector, message: HTML_SINK_MESSAGE }));
 
+/* The app opens on browsers back to Safari 15.4 (docs/specs/browser-check.md). What came later throws
+ * there unless packages/web/src/polyfills.ts fills it: fill it there, then take it off this list. */
+const NEW_BROWSER_CALLS = {
+    URL: 'parse',
+    Object: 'groupBy',
+    Map: 'groupBy',
+    Promise: 'withResolvers|try',
+    AbortSignal: 'any',
+    Array: 'fromAsync',
+    RegExp: 'escape',
+};
+const OLD_BROWSER_RULES = Object.entries(NEW_BROWSER_CALLS).map(([object, names]) => ({
+    selector: `MemberExpression[object.name='${object}'][property.name=/^(${names})$/]`,
+    message:
+        'Safari 15.4 lacks this, and the app opens there: fill it in packages/web/src/polyfills.ts first (BROWSER-09).',
+}));
+
 const GAME_ID_RULE = {
     selector: GAME_ID_LITERAL,
     message:
@@ -467,12 +484,25 @@ export default tseslint.config(
         files: ['packages/web/src/**'],
         ignores: [AI_KEY_DOOR],
         rules: {
-            'no-restricted-syntax': ['error', GAME_ID_RULE, ...AI_KEY_RULES, ...HTML_SINK_RULES],
+            'no-restricted-syntax': [
+                'error',
+                GAME_ID_RULE,
+                ...AI_KEY_RULES,
+                ...HTML_SINK_RULES,
+                ...OLD_BROWSER_RULES,
+            ],
         },
     },
     {
         files: [AI_KEY_DOOR],
-        rules: { 'no-restricted-syntax': ['error', GAME_ID_RULE, ...HTML_SINK_RULES] },
+        rules: {
+            'no-restricted-syntax': [
+                'error',
+                GAME_ID_RULE,
+                ...HTML_SINK_RULES,
+                ...OLD_BROWSER_RULES,
+            ],
+        },
     },
     {
         /* The daemon, the generic sources and common/ never name a console (docs/platforms.md).
