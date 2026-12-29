@@ -366,7 +366,7 @@ once that is built. What the installer and the daemon do with the file is held h
 - **PLUGINS-95** The front page tells three states apart from the PC's own record (PLUGINS-26: the
   chosen plugins not installed yet) and its plugin list, where it would say "No game streaming":
   - nothing installed and nothing wanted: PLUGINS-94's words;
-  - chosen plugins not installed yet and none of their tries has failed: "GameSlate's game plugins are
+  - chosen plugins not installed yet and any of them has not failed: "GameSlate's game plugins are
     on their way." (PLUGINS-25's words for the first-run page), with no prompt to add any;
   - the chosen ones all failed, or plugins were found and every one refused: "No game plugins could
     be installed. See Settings → Plugins.", the last two words opening Settings at Plugins.
