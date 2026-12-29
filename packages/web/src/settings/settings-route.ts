@@ -14,6 +14,7 @@ export const SETTINGS_PAGES = [
     'reading',
     'storage',
     'updates',
+    'report',
     'about',
 ] as const;
 

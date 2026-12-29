@@ -1,7 +1,7 @@
 /* Offline check of the stopped line (docs/specs/reports.md, REPORTS-25) in the real app at a
  * phone's width: the PC's word that a plugin failed a read is put on the demo's live socket (the
  * demo's plugins don't fail), and the line must sit under the tabs on every page in the danger red,
- * readable, with a Details a finger can hit that opens Settings → About at the problem, and go
+ * readable, with a Details a finger can hit that opens Settings → Report a problem at the problem, and go
  * when the PC says reading works again. The unit tests hold when the daemon sets and clears it
  * (reading-stopped.test.ts) and the page's handling (ReadingStoppedLine.test.tsx); this holds its
  * wiring and its layout. The phone's screenshots (the line, and where Details lands) are `<outDir>/demo-reading-stopped-*.png`. */
@@ -263,7 +263,7 @@ async function checkOnEveryPage(page, { game, tabs, at, expect }) {
     }
 }
 
-/* Details: Settings, About open, the problem's row marked, focused and on screen. The app keeps the
+/* Details: Settings, Report a problem open, the problem's row marked, focused and on screen. The app keeps the
  * row in view while the page settles (up to SETTLE_LIMIT_MS), so one wait in the page, longer than
  * that, reads everything in the frame it ends on; a failure prints the numbers (REPORTS-52). */
 async function checkLanded(page, { game, at, expect }) {
@@ -272,6 +272,10 @@ async function checkLanded(page, { game, at, expect }) {
         .waitFor()
         .catch(() => {});
     const m = await page.evaluate(measureLanding, { id: PROBLEM_ID, waitMs: LANDING_WAIT_MS });
-    expect(game, m.aboutOpen, `${at} Details didn't open Settings → About (${describeLanding(m)})`);
+    expect(
+        game,
+        m.reportOpen,
+        `${at} Details didn't open Settings → Report a problem (${describeLanding(m)})`,
+    );
     expect(game, landed(m), `${at} Details didn't land on the problem (${describeLanding(m)})`);
 }

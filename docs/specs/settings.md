@@ -389,7 +389,7 @@
   kept 4 GiB for the rest)_
 - **SETTINGS-53** A plugin says who made what it's built on. Its card in Settings → Plugins has a
   Credits dropdown (closed until tapped) listing its author, each credit's name and what it's
-  credited for, and its third-party notices link; About lists the same under the plugin's name.
+  credited for, and its third-party notices link; About links to the plugin's page instead (SETTINGS-824).
   A credit's name may be a link: it opens in a new tab sending no referrer, with the site's real
   host beside it (as the address spells it, punycode never decoded, whole and wrapping, never
   cut short, left to right whatever the text around it). The manifest's credits are optional
@@ -1262,11 +1262,11 @@ no sub-pages" (`docs/game-skins.md`).
   tabs (SHELL-01 to 06, unchanged).
 - **SETTINGS-157** Settings opens at a list of its pages, one row each, in four groups: This
   device (Spoilers, Chat AI, then the Keep the screen awake switch, SETTINGS-553), Your PC (Connection, Plugins, Share with another
-  device, Updates in the tester's build only, UPDATES-08), Help (How to read GameSlate, About)
+  device, Updates in the tester's build only, UPDATES-08), Help (How to read GameSlate, Storage, Report a problem, About: SETTINGS-410, 820)
   and Danger zone (Uninstall GameSlate). A row says a state or a count in a word beside the
   title (Connected, Offline, Awake, Limit needed, a number of plugins). A page is shown alone,
   under breadcrumbs: Settings, then the page's title. The step Settings returns to the list.
-  There is no back button. The page the shell asks for (a stopped line's Details: About, REPORTS-25;
+  There is no back button. The page the shell asks for (a stopped line's Details: Report a problem, REPORTS-25;
   a pause's link: Plugins, SETTINGS-115) opens at once, again on a second ask. Every control the
   sections held is on its page.
 - **SETTINGS-158** Each page has its own address, `#settings/<page>`, and the list is
@@ -2540,6 +2540,27 @@ blocks are on the game's permissions page, the build is on the game's page under
 - **SETTINGS-678** "The last build failed: …" ends in exactly one full stop, whatever stops its
   reason already ends with: a reason that ends in `?`, `!` or `…` is left as it is and gets no
   stop, any other gets one (#942).
+
+### Report a problem is its own page, and About is short (#895 items 9 and 10)
+
+- **SETTINGS-820** Help lists **Report a problem** after Storage and before About, as a row like
+  the others (no state word, 44 px tall). Its address is `#settings/report` and its breadcrumbs
+  are Settings, then Report a problem.
+- **SETTINGS-821** The page holds what About held for reporting, unchanged: the "Report a
+  problem" button and its sheet (REPORTS-01 to 05) and the list of recorded problems
+  (REPORTS-06, 26). The words, the fields and where a report goes are not altered by the move.
+  The PC's problem list is asked for when the page opens, and a plugin's own words only on the
+  PC's own page (REPORTS-26).
+- **SETTINGS-822** A stopped line's Details (REPORTS-25) opens Report a problem, not About, again
+  on a second tap, and the row it names is marked there as before.
+- **SETTINGS-823** About holds neither the Report a problem button nor the list of problems, and
+  asks the PC for neither.
+- **SETTINGS-824** About keeps GameSlate's own text, its version and its own credits (the
+  licence, the plugin exception, the fonts, the app's packages). It lists no plugin's author,
+  credits or notices: it lists each plugin by name, a row a finger can hit, that opens the
+  plugin's page (`#settings/plugins/<id>`), where its Credits row holds them (SETTINGS-315).
+  A plugin with nothing to credit is listed too. About says so when no plugin is installed
+  rather than showing an empty heading.
 
 ## Settings: delete a game's built maps (#894, from #546)
 
