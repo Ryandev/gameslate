@@ -129,6 +129,7 @@ export function MapChromeLayer({
                     options={mapOptions}
                     onChange={p.onChangeMapOptions}
                     modes={v.base.modes}
+                    opensAs={v.view3d.layer.opensAs}
                     hasPlaceNames={namesDrawn}
                     hasHealthBars={p.gameState?.enemies?.some(e => e.health) ?? false}
                     hasLevelBar={p.catalogue?.levelProgress !== undefined}

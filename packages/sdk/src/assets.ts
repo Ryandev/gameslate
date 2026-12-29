@@ -57,7 +57,10 @@ export const FloorplanLayerSchema = z
         cells: z.array(MapCellIdSchema).optional(),
         /** not drawn: each path is the area of its cell, for marking a cell the drawing draws
          * only as part of a bigger shape (a room of several cells) when a list's rows are map
-         * cells (MAP-29, sdk 0.10.0). Needs `cells`; its paint is ignored */
+         * cells (MAP-29, sdk 0.10.0). A cell the map layer names a condition for (`exploredWhen`,
+         * `secretWhen`, `drawnWhen`) has its picture and its fog cut to its area too, not to the
+         * shapes drawn, for a picture of another shape than the outline (MAP-590). Needs `cells`;
+         * its paint is ignored */
         cellAreas: z.literal(true).optional(),
         /** this layer is the ground, or the walls, of the drawing's `heights`: an app that draws
          * them replaces it with its own shading (MAP-71); one that doesn't draws it as it is.

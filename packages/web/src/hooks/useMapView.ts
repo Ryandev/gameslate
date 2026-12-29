@@ -8,7 +8,7 @@ import {
     type FocusPoint,
 } from '../map/map-focus.js';
 import { planKind, type PlanKind } from '../map/plan-lines.js';
-import { modeShown, modesFor } from '../map/map-mode.js';
+import { modePicked, modeShown, modesFor } from '../map/map-mode.js';
 import type { NavMap } from '../nav/navMap.js';
 import type { Camera3DAngles } from '../map/map-projection.js';
 import type { MapPanelProps } from '../map/map-types.js';
@@ -53,7 +53,7 @@ export function baseLayerFor(o: MapViewOptions, plan: PlanKind = 'lines') {
     /* A textured view: a pre-rendered image, or a mesh drawn from above */
     const hasTexturedView = hasRenderedLayer || hasMeshLayer;
     const modes = modesFor(hasTexturedView, plan);
-    const mode = modeShown(modes, o.mapOptions.mapMode);
+    const mode = modeShown(modes, modePicked(o.mapOptions, layer.opensAs));
     const rev = o.localAssetsRev ? `?r=${o.localAssetsRev}` : '';
     const svgUrl = resolveLayerSvgUrl(o.registryBaseUrl, layer.svg);
     return {
