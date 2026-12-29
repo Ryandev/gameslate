@@ -452,8 +452,9 @@ html.settings-popup-open .settings-page {
  * The ring has two colours, a dark outline on a light band, so it keeps 3:1 against whatever is
  * behind it, a pale card (242, 242, 242: the white ring it had was 1.1:1) or a dark one alike: the
  * dark shows on the pale, the light band on the dark. The band is a shadow 3 px either side of the
- * outline (it fills the gap the offset leaves, so the dark outline sits in the middle of it). A
- * theme moves neither colour. */
+ * outline (it fills the gap the offset leaves, so the dark outline sits in the middle of it). Inside a
+ * row the band is the 3 px outside the dark outline only (an inset 6 px): rows are padded 8 px, and
+ * a band to 9 px reached into the text. A theme moves neither colour. */
 :root {
     --ring-dark: #0d0d0c;
     --ring-light: #ffffff;
@@ -471,7 +472,7 @@ html .settings-list :focus-visible,
 html[data-input='pad'] .settings-own .text-link-btn:focus,
 html[data-input='pad'] .settings-list :focus {
     outline-offset: -3px;
-    box-shadow: inset 0 0 0 9px var(--ring-light);
+    box-shadow: inset 0 0 0 6px var(--ring-light);
 }
 /* a choice's row draws the ring for its radio, inside it like the rows of a list */
 html .choice-row input:focus-visible,
@@ -483,5 +484,5 @@ html .choice-row:has(input:focus-visible),
 html[data-input='pad'] .choice-row:has(input:focus) {
     outline: 3px solid var(--ring-dark);
     outline-offset: -3px;
-    box-shadow: inset 0 0 0 9px var(--ring-light);
+    box-shadow: inset 0 0 0 6px var(--ring-light);
 }

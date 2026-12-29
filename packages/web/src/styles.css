@@ -6571,7 +6571,7 @@ button.guide-need {
     /* 3 px, inside the row (STEAMENTRY-03); Settings' own sheet says it again after a pad's move */
     outline: 3px solid var(--ring-dark, #0d0d0c);
     outline-offset: -3px;
-    box-shadow: inset 0 0 0 9px var(--ring-light, #fff);
+    box-shadow: inset 0 0 0 6px var(--ring-light, #fff);
 }
 .choice-row-text {
     flex: 1;

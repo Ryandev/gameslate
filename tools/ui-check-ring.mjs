@@ -9,6 +9,7 @@
  */
 
 import { closeRouted } from './close-routed.mjs';
+import { seedSpoilers, spoilerPrefs } from './demo-spoilers.mjs';
 import { openSettingsHome, openSettingsPage } from './ui-check-nav.mjs';
 import { ringColours, ringProblems } from './ui-check-ring-judge.mjs';
 
@@ -61,21 +62,57 @@ function measureRings(pageName) {
     return found;
 }
 
-async function measureEngine(browser, { port }) {
+/* a step that waits is short: a page that does not come is a failure with its reason, not a
+ * two-minute timeout */
+const STEP_MS = 10_000;
+
+/** What stands over the app, named for a failure message: a dialog or a backdrop with its classes. */
+function overlays() {
+    return [
+        ...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [class*="backdrop"]'),
+    ].map(el => `${el.tagName.toLowerCase()}.${String(el.className).trim().replace(/\s+/g, '.')}`);
+}
+
+/** Runs one step of reaching a page; if it fails, says what stood over the app. */
+async function reach(page, what, step) {
+    try {
+        await step();
+    } catch (err) {
+        const over = await page.evaluate(overlays).catch(() => []);
+        const named = over.length > 0 ? `; over the app: ${over.join(', ')}` : '';
+        throw new Error(
+            `the ring check never met its subject: ${what} was not reached (${err.message.split('\n')[0]})${named}`,
+        );
+    }
+}
+
+async function measureEngine(browser, { port, game }) {
     const ctx = await browser.newContext({
         viewport: { width: 360, height: 780 },
         deviceScaleFactor: 2,
     });
     try {
+        ctx.setDefaultTimeout(STEP_MS);
+        /* the first-open spoiler question stands over a browser with nothing saved: answered, as the
+         * other checks' browsers are (demo-spoilers.mjs) */
+        await seedSpoilers(ctx, spoilerPrefs([game], 'all'));
         const page = await ctx.newPage();
         await page.goto(`http://localhost:${port}/`);
-        await page.waitForSelector('[data-panel-tab]');
+        await reach(page, 'the app', () => page.waitForSelector('[data-panel-tab="settings"]'));
         const measured = [];
         for (const id of PAGES) {
-            if (id === null) await openSettingsHome(page);
-            else await openSettingsPage(page, id);
+            const what = `Settings ${id ?? 'home'}`;
+            await reach(page, what, () =>
+                id === null ? openSettingsHome(page) : openSettingsPage(page, id),
+            );
             await page.waitForTimeout(300);
-            for (const m of await page.evaluate(measureRings, id ?? 'home'))
+            const here = await page.evaluate(measureRings, id ?? 'home');
+            /* a page with no control measured is no page measured */
+            if (here.length === 0)
+                throw new Error(
+                    `the ring check never met its subject: ${what} had no control to focus`,
+                );
+            for (const m of here)
                 measured.push({ name: m.name, ring: ringColours(m.style), behind: m.behind });
         }
         return measured;
@@ -89,7 +126,7 @@ export async function checkRing(engines, { game, port, expect }) {
     for (const [engine, browser] of Object.entries(engines)) {
         const label = `${game}, focus ring, ${engine}`;
         try {
-            const problems = ringProblems(await measureEngine(browser, { port }));
+            const problems = ringProblems(await measureEngine(browser, { port, game }));
             expect(label, problems.length === 0, problems.slice(0, 5).join('; '));
         } catch (err) {
             expect(label, false, err.message);

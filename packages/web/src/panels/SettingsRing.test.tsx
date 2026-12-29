@@ -45,6 +45,13 @@ const ringOf = (el: Element) => {
     return `${s.outline}|${s.outlineOffset}`;
 };
 
+/* the light band: 3 px out and 3 px in of the outline (9 px) outside; inside a row only the 3 px
+ * out of it (an inset 6 px), as rows are padded 8 px */
+const bandOf = (ring: Element | null, inside: unknown): boolean => {
+    const shadow = ring ? getComputedStyle(ring).boxShadow : '';
+    return inside ? shadow.includes('inset') && shadow.includes('6px') : shadow.includes('9px');
+};
+
 describe('the focus ring is 3 px on every Settings page (STEAMENTRY-03)', () => {
     it.each([null, ...SETTINGS_PAGES])('STEAMENTRY-03: %s', async place => {
         /* jsdom applies the rules in the order of the sheets, as the app loads them (main.tsx) */
@@ -70,7 +77,7 @@ describe('the focus ring is 3 px on every Settings page (STEAMENTRY-03)', () => 
                 const inside =
                     el.matches('.text-link-btn, .choice-row input') || el.closest('.settings-list');
                 /* the band is a shadow, inside for an inside ring (the outline's dark sits in the middle of it) */
-                const band = ring && getComputedStyle(ring).boxShadow.includes('9px');
+                const band = bandOf(ring, inside);
                 if (!band || got !== `3px solid var(--ring-dark)|${inside ? '-3px' : '3px'}`)
                     bad.push(`${el.tagName}.${el.className} ${got}`);
             }
