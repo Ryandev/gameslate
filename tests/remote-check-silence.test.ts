@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runGroup } from '../tools/remote-check-group.mjs';
 import { checkOnceMoreAfterPause } from '../tools/remote-check-runner.mjs';
 import {
@@ -223,10 +224,55 @@ describe('runGroup with a silence limit', () => {
         );
         expect(done.ended).toBe('silence');
         expect(done.status).not.toBe(0);
-        expect(state.ticks).toBe(4);
+        /* the first poll whose silence is past the limit: each poll is 100 s, the limit is 300 s */
+        expect(state.ticks).toBe(Math.floor(LIMIT / 100_000) + 1);
         expect([...seen]).toEqual(['a.test.ts']);
         expect(out.join('')).toContain('remote check: test files not reported: b.test.ts');
         expect(out.join('')).toContain('stopping the check: no output');
+    }, 30_000);
+
+    it('REMOTE-29: once the check is being stopped, no poll ticks the watch again, however long it takes to end', async () => {
+        const child = Object.assign(new EventEmitter(), {
+            pid: 4242,
+            stdout: new EventEmitter(),
+            stderr: new EventEmitter(),
+        });
+        const signals: string[] = [];
+        const state = { t: 0, ticks: 0 };
+        let stoppedAtTick = -1;
+        const out: string[] = [];
+        const watchFor = () => ({
+            tick() {
+                state.ticks++;
+                state.t += 100_000;
+            },
+            isPaused: () => false,
+            wasPaused: () => false,
+            pausedMs: () => 0,
+        });
+        const run = runGroup(
+            ['fake'],
+            { ...base(out), watchFor, abandoned: () => false },
+            {
+                now: () => state.t,
+                pollMs: 5,
+                graceMs: 60_000,
+                spawn: () => child as never,
+                kill: (_pid: number, signal: string) => {
+                    signals.push(signal);
+                    if (signal === 'SIGTERM') stoppedAtTick = state.ticks;
+                },
+            },
+        );
+        await vi.waitFor(() => expect(signals).toContain('SIGTERM'), { timeout: 10_000 });
+        const tickedAtStop = stoppedAtTick;
+        /* the child ignores SIGTERM for a while: many polls fall before it closes */
+        await new Promise(resolve => setTimeout(resolve, 100));
+        expect(state.ticks).toBe(tickedAtStop);
+        expect(state.ticks).toBe(Math.floor(LIMIT / 100_000) + 1);
+        child.emit('close', null, 'SIGTERM');
+        const done = await run;
+        expect(done.ended).toBe('silence');
     }, 30_000);
 
     /* a check that records its pid, says one file ended and goes quiet */
