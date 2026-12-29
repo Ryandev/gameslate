@@ -14,9 +14,8 @@ import {
 } from '../tools/old-name.mjs';
 
 /*
- * Nothing says the project's old name but what `tools/old-name-allowed.json` lists
- * docs/specs/display-name.md
- * (in the core repo). That file's "on" switches the check of this repo;
+ * Nothing says the project's old name but what `tools/old-name-allowed.json` lists:
+ * docs/specs/display-name.md (in the core repo). That list's "on" switches the check of this repo;
  * the rest of this file proves the check on a made-up one, on or off.
  *
  * The same file is the core's `tests/old-name.test.ts` and the plugin template's

@@ -10,6 +10,15 @@
  * the one to write it) and `git add -A` before any check: several tests list the index, which still
  * has the old file names. A second run changes nothing. What stays is `tools/old-name-allowed.json`:
  * whole files, and quoted words. Temporary: it goes with the last old name.
+ * It reads text only: an archive a test unpacks (gameslate-shipofharkinian's `o2r-small.zip`) keeps
+ * the old name inside, and that repo's tests say so.
+ *
+ * An open pull request crosses the rename in this order; a plain merge conflicts on every line both
+ * sides touched, though they agree:
+ *   1. merge the last `main` before the rename's commit R (its parent)
+ *   2. run this, `yarn install`, `git add -A`, commit
+ *   3. `git merge -s ours R`: this branch already is R plus its own change (never for another commit)
+ *   4. `git merge origin/main`, as always
  */
 import fs from 'node:fs';
 import path from 'node:path';

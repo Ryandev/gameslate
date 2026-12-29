@@ -101,7 +101,7 @@
     },
     {
       "file": "tools/rename-to-mabel.mjs",
-      "count": 54,
+      "count": 55,
       "reason": "temporary: goes with the last old name, after the plugin repos are released under the new one"
     }
   ]
