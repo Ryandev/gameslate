@@ -19,7 +19,7 @@ import type { PluginInstaller } from '../install/installer.js';
 import { hasNotices } from './notices.js';
 import { untestedToSay } from './tested-with.js';
 import type { LoadedPlugins } from './loader.js';
-import { folderIsBlocked, type BlocksNow } from '../attach/reading-blocks.js';
+import { folderIsBlocked, mapsHeldFor, type BlocksNow } from '../attach/reading-blocks.js';
 
 /** What `pluginViewOf` reads from the control. */
 export interface PluginViewContext {
@@ -79,6 +79,21 @@ export function readsOnWindows(
     return emulated || programs.some(p => p.pluginId === manifest.id);
 }
 
+/* each folder the cog offers a game of the plugin that builds maps, with the game it is for */
+function offeredFoldersOf(
+    ctx: PluginViewContext,
+    of: { manifest: PluginManifest; checks: FolderChecksAt; paired: boolean },
+): { gameId: string; folder: string }[] {
+    const { manifest, checks, paired } = of;
+    return manifest.games.flatMap(g =>
+        ctx.loaded.assets.has(g.id)
+            ? checks
+                  .of(g, { pluginId: manifest.id, paired })
+                  .choices.sources.map(s => ({ gameId: g.id, folder: s.folder }))
+            : [],
+    );
+}
+
 /** One plugin as GET /api/plugins lists it: its switches, what it may read, and each game with
  * its folders and blocks (SETTINGS-72, 73, 76). */
 export function pluginViewOf(
@@ -95,11 +110,11 @@ export function pluginViewOf(
     const ids = new Set(manifest.games.map(g => g.id));
     /* the old plugin-wide switches, as the per-game ones make them: live is on while every game is
      * followed live, maps while some folder is on (or none is offered) (SETTINGS-267, 268) */
-    const offeredFolders = manifest.games.flatMap(g =>
-        loaded.assets.has(g.id)
-            ? checks.of(g, { pluginId: manifest.id, paired }).choices.sources.map(s => s.folder)
-            : [],
-    );
+    const offeredFolders = offeredFoldersOf(ctx, { manifest, checks, paired });
+    /* a game whose maps are held (its own hold, or its plugin's) counts its folders as blocked, as the
+     * Permissions page does (SETTINGS-672) */
+    const mapsHeld = (gameId: string) =>
+        blocks.kind === 'ok' && mapsHeldFor(blocks, manifest.id, gameId);
     const liveOn =
         blocks.kind === 'ok' &&
         !blocks.heldLive.has(manifest.id) &&
@@ -107,7 +122,8 @@ export function pluginViewOf(
     const mapsOn =
         blocks.kind === 'ok' &&
         !blocks.heldAssets.has(manifest.id) &&
-        (offeredFolders.length === 0 || offeredFolders.some(f => !folderBlocked(f)));
+        (offeredFolders.length === 0 ||
+            offeredFolders.some(o => !mapsHeld(o.gameId) && !folderBlocked(o.folder)));
     return {
         id: manifest.id,
         name: manifest.name,
@@ -142,7 +158,10 @@ export function pluginViewOf(
                 id: g.id,
                 title: g.title,
                 ...choices,
-                sources: choices.sources.map(f => ({ ...f, blocked: folderBlocked(f.folder) })),
+                sources: choices.sources.map(f => ({
+                    ...f,
+                    blocked: mapsHeld(g.id) || folderBlocked(f.folder),
+                })),
                 blocked: gameBlocked(g.id),
                 ...(loaded.assets.has(g.id) ? { lookedFor: lookedForLines(g) } : {}),
                 maps: ctx.mapsBuilt(g.id),

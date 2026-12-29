@@ -33,6 +33,9 @@ const checksOf = (at: AskedOf): FolderChecksAt => at.checks ?? lookEveryTime(at.
 export function buildFolder(control: PluginControl, game: Game, at: AskedOf): string | undefined {
     const { opts } = control;
     const { pc } = at;
+    /* a game held from building maps has no folder, one that appears while the daemon runs too
+     * (SETTINGS-670): the Map must not ask for a build the PC refuses */
+    if (control.mapsHeld({ pluginId: at.pluginId, gameId: game.id })) return undefined;
     const { buildable } = checksOf(at).of(game, at);
     /* the player's blocks are read now, never from what was kept (SETTINGS-644) */
     return buildable.find(folder => opts.blocks.folderProblem(folder, folderResolver(pc)) === null);
