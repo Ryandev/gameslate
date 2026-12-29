@@ -363,6 +363,18 @@ no list, or a list that fails a check, nothing changes and every install works a
   the working copy back. A game that starts between the check and the swap stops the swap. (design,
   #547)_
 
+- **PLUGINS-50** A plugin the release pins (its manifest equals the one in the release's own
+  `known-plugins.json`, `releasePinned`, WINGAME-02) prints no "wasn't tested with core X" line when
+  the daemon loads it: it shipped with this core, so the line says nothing anyone can act on, and
+  the player's start printed up to nine of them (#988). A plugin that is not pinned (one the player
+  added by URL, or a changed copy) keeps its line, once per load as before (SETTINGS-150: the
+  author's log line is unchanged). Nothing else is quieted: a plugin's other warnings, and a
+  refusal (a `minSdk` above the core's, a contract the core does not speak), are as loud for a
+  pinned plugin as for any. (the lead's order, #988, 2026-12-29) Proved by: `loader.test.ts`, with
+  nine pinned plugins listing only an older core, which log no line, a plugin that is not pinned,
+  which logs its line, and a pinned plugin with a `minSdk` above the core's, which is refused with
+  its reason in the log.
+
 ## What the maintainer must provide
 
 Never an agent's to read or make: the keys (`docs/signing.md`, `security-design.md`).
