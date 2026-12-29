@@ -1,9 +1,8 @@
 import { pageControlsOf } from './arrowFocus.js';
+import { DIALOGS } from './dialogs.js';
 
 /** How long a page's body may take to bring a control (a page that loads what it shows). */
 const WAIT_MS = 5000;
-
-const nobody = () => document.activeElement === null || document.activeElement === document.body;
 
 /**
  * Where a page opened by a key or a controller puts the focus (STEAMENTRY-18, 19): the first control
@@ -16,6 +15,16 @@ const nobody = () => document.activeElement === null || document.activeElement =
 export function focusFirstControlWhenReady(page: HTMLElement): () => void {
     const body = page.querySelector<HTMLElement>('.settings-card-body');
     const scope = body ?? page;
+    /* nothing of the player's is in focus: nothing at all, or the button that opened Settings (the cog,
+     * outside the page); a control of the page or a question's is theirs */
+    const nobody = () => {
+        const at = document.activeElement;
+        return (
+            at === null ||
+            at === document.body ||
+            (!page.contains(at) && at.closest(DIALOGS) === null)
+        );
+    };
     let fallback: HTMLElement | null = null;
     let placed: HTMLElement | null = null;
     let touched = false;

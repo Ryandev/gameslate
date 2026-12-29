@@ -7,6 +7,7 @@ export function steamSettingsProblems(
             focus: 'control' | 'way-back' | 'none' | 'other';
             controls: number;
             reached: number;
+            missing?: string[];
         }[];
         sw: { found: boolean; changed: boolean; kept: boolean };
     },

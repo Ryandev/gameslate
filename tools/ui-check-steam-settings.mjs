@@ -20,8 +20,9 @@ const SIZES = [
     { name: '1920x1080', width: 1920, height: 1080 },
 ];
 const MODES = [
-    { name: 'an ordinary browser', search: '' },
-    { name: 'the Steam entry', search: '?steam' },
+    { name: 'an ordinary browser', search: '', hash: '' },
+    /* as the entry opens it (STEAMENTRY-02): at Settings, whatever the app was last showing */
+    { name: 'the Steam entry', search: '?steam', hash: '#settings' },
 ];
 const STEP_MS = 10_000;
 const MOST_PAGES = 5;
@@ -48,7 +49,7 @@ export function steamSettingsProblems(label, m) {
             problems.push(`${label}: ${p.id}: the focus is not on the page's first control`);
         if (p.reached < p.controls)
             problems.push(
-                `${label}: ${p.id}: the arrows reach ${p.reached} of its ${p.controls} controls`,
+                `${label}: ${p.id}: the arrows reach ${p.reached} of its ${p.controls} controls${p.missing?.length ? ` (not: ${p.missing.join(' | ')})` : ''}`,
             );
     }
     if (!m.sw.found || !m.sw.changed)
@@ -85,6 +86,9 @@ function readControls() {
     })();
     return {
         controls: mine.length,
+        names: mine.map(el =>
+            (el.getAttribute('aria-label') || el.textContent || el.tagName).trim().slice(0, 40),
+        ),
         focus,
         index: mine.indexOf(active),
         first: {
@@ -104,28 +108,33 @@ async function reach(what, step) {
     }
 }
 
-/* every control of the page the arrows reach, from where the focus is: Down, then Up from there */
-async function arrowsReach(page, controls) {
+/* every control of the page the arrows reach, from where the focus is: Down to the end, then Up, and at
+ * each stop one step Right and one Left (a control beside another is reached sideways, STEAMENTRY-16).
+ * Returns how many were reached and the names of those not. */
+async function arrowsReach(page, names) {
     const seen = new Set();
-    const start = await page.evaluate(readControls);
-    if (start.index >= 0) seen.add(start.index);
+    const read = () => page.evaluate(readControls);
+    const note = at => {
+        if (at.index >= 0) seen.add(at.index);
+        return at.index;
+    };
+    note(await read());
     for (const key of ['ArrowDown', 'ArrowUp']) {
         for (let i = 0; i < MAX_KEYS; i++) {
+            const before = (await read()).index;
             await page.keyboard.press(key);
-            const now = await page.evaluate(readControls);
-            if (now.index < 0 || (seen.has(now.index) && i > controls)) break;
-            seen.add(now.index);
-        }
-        if (key === 'ArrowDown' && start.index >= 0) {
-            /* back to where it began, for the Up pass */
-            for (let i = 0; i < MAX_KEYS; i++) {
-                const now = await page.evaluate(readControls);
-                if (now.index === start.index) break;
-                await page.keyboard.press('ArrowUp');
+            const here = note(await read());
+            if (here === before) break;
+            for (const [side, back] of [
+                ['ArrowRight', 'ArrowLeft'],
+                ['ArrowLeft', 'ArrowRight'],
+            ]) {
+                await page.keyboard.press(side);
+                if (note(await read()) !== here) await page.keyboard.press(back);
             }
         }
     }
-    return seen.size;
+    return { reached: seen.size, missing: names.filter((_, i) => !seen.has(i)) };
 }
 
 async function measurePages(page) {
@@ -140,8 +149,8 @@ async function measurePages(page) {
         await page.locator('.settings-card').waitFor();
         await page.waitForTimeout(700);
         const at = await page.evaluate(readControls);
-        const reached = await arrowsReach(page, at.controls);
-        pages.push({ id, focus: at.focus, controls: at.controls, reached });
+        const { reached, missing } = await arrowsReach(page, at.names);
+        pages.push({ id, focus: at.focus, controls: at.controls, reached, missing });
         await page.keyboard.press('Escape');
         await page.locator(`.settings-row[data-page="${id}"]`).waitFor();
     }
@@ -201,7 +210,7 @@ async function measure(browser, { port, game }, size, mode) {
         ctx.setDefaultTimeout(STEP_MS);
         await seedSpoilers(ctx, spoilerPrefs([game], 'all'));
         const page = await ctx.newPage();
-        await page.goto(`http://localhost:${port}/${mode.search}`);
+        await page.goto(`http://localhost:${port}/${mode.search}${mode.hash}`);
         await reach('the app', () => page.waitForSelector('[data-panel-tab="settings"]'));
         if (mode.search === '') {
             /* by the keyboard: the cog in focus and Enter */

@@ -146,7 +146,7 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   settings->storage". Held by `packages/web/src/panels/SettingsByKeys.test.tsx` (each page, both
   ways in) and `tools/ui-check-steam-settings.mjs` (1280 x 800 and 1920 x 1080, both engines, by keys
   alone). _(the maintainer, #1088, 2026-12-29)_
-- **STEAMENTRY-19** On opening, the focus goes to the first item of Settings' list, never to a toast
+- **STEAMENTRY-19** On opening, the focus goes to the first item of Settings' list (in an ordinary browser too, where the cog that opened it has had the focus until then), never to a toast
   or banner above it; the toast stays reachable by moving up from the first item, a key pressed
   with nothing in focus goes to the first item and not to the toast, and a toast that arrives later
   never takes the focus. The maintainer's words: "ON first load the active element is the toast
@@ -181,7 +181,7 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   first key or click, since a browser may allow sound only after a real one; where audio can't start
   the switch works as before, silently. The maintainer's words: "I think we need an audio clue for
   toggles". Held by `packages/web/src/gamepad/switchSound.test.tsx` and `tools/ui-check-steam-sound.mjs`
-  (at both sizes, both engines; its judge is tested in `tests/ui-check-steam-sound.test.ts`); **every
+  (the PC's answer held for 0.9 s, so the sound is told from one at the press; at both sizes, both engines; its judge is tested in `tests/ui-check-steam-sound.test.ts`); **every
   test of sound runs muted**: a fake context records the notes asked for and makes none, and the check
   replaces the page's before it starts. Not claimed to be heard until the maintainer has heard it in
   Steam: that a controller's A alone lets WebKitGTK play it is not proved (#1088). _(the maintainer,

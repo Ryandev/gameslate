@@ -56,6 +56,15 @@ describe('ui-check-steam-settings: Settings by keys alone', () => {
             'x: ai: the arrows reach 1 of its 3 controls',
         ]);
     });
+    it('names the controls the arrows do not reach', () => {
+        const m = {
+            ...good,
+            pages: [...good.pages.slice(1), page('plugins', { reached: 2, missing: ['Details'] })],
+        };
+        expect(steamSettingsProblems('x', m)).toEqual([
+            'x: plugins: the arrows reach 2 of its 3 controls (not: Details)',
+        ]);
+    });
     it('fails a switch that lost the focus to the redraw', () => {
         expect(
             steamSettingsProblems('x', {

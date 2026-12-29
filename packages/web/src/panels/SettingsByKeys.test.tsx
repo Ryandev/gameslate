@@ -271,3 +271,23 @@ describe('STEAMENTRY-20: Settings itself keeps the focus on a switch it draws ag
         expect(document.activeElement).not.toBe(sw);
     });
 });
+
+describe('STEAMENTRY-19: the button that opened Settings does not keep the focus', () => {
+    it.each(['', '?steam'])(
+        'with the cog still in focus when the list is drawn (%j), the first item of the list takes it',
+        async search => {
+            window.history.replaceState(null, '', `/${search}`);
+            const cog = document.createElement('button');
+            cog.setAttribute('data-panel-tab', 'settings');
+            document.body.append(cog);
+            cog.focus();
+            press('Enter', cog);
+            const host = mount(<SettingsPage {...settingsProps()} />);
+            await wait(10);
+            const first = pageControlsOf(host.querySelector('.settings-own'))[0];
+            expect(first).toBeDefined();
+            expect(document.activeElement).toBe(first);
+            cog.remove();
+        },
+    );
+});

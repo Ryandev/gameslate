@@ -4,8 +4,10 @@ export function switchSoundProblems(
         steam: boolean;
         presses: {
             on: boolean;
+            before: string | null;
             changedAt: number | null;
-            notes: { hz: number; at: number }[];
+            during: { shown: string | null; notes: number };
+            notes: { hz: number; shown: string | null }[];
         }[];
         real: boolean;
     },
