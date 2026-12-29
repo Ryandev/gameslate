@@ -92,8 +92,29 @@ function offsets(from: HTMLElement, to: HTMLElement, dir: Dir): { along: number;
     return { along: dir === 'right' ? dx : -dx, across: Math.abs(dy) };
 }
 
-/** The control the focus moves to from `from`, in a direction: the nearest one that way, and where
- * nothing has a size (no layout) the next or previous in the page's order. */
+/* the empty space between the two boxes along the direction (0 where they overlap along it) */
+function gapBetween(from: HTMLElement, to: HTMLElement, dir: Dir): number {
+    const a = from.getBoundingClientRect();
+    const b = to.getBoundingClientRect();
+    if (dir === 'down') return Math.max(0, b.top - a.bottom);
+    if (dir === 'up') return Math.max(0, a.top - b.bottom);
+    return Math.max(0, dir === 'right' ? b.left - a.right : a.left - b.right);
+}
+
+/* whether two boxes share some height */
+function linesOverlap(a: HTMLElement, b: HTMLElement): boolean {
+    const r = a.getBoundingClientRect();
+    const q = b.getBoundingClientRect();
+    return r.top < q.bottom && q.top < r.bottom;
+}
+
+/** How much further than the nearest row (or column) a control may lie and still be in it. */
+const SAME_ROW_PX = 12;
+
+/** The control the focus moves to from `from`, in a direction: the nearest row (or column) that
+ * way, and the nearest control inside it, so a button beside the one in focus on the next row is
+ * not skipped for a wide control two rows down (#1073). Where nothing has a size (no layout) it is
+ * the next or previous in the page's order. */
 export function nextControl(
     list: readonly HTMLElement[],
     from: HTMLElement | null,
@@ -103,17 +124,19 @@ export function nextControl(
     if (!list.some(el => el.getBoundingClientRect().width > 0)) {
         return list[list.indexOf(from) + (dir === 'down' || dir === 'right' ? 1 : -1)] ?? null;
     }
-    let best: HTMLElement | null = null;
-    let bestScore = Infinity;
-    for (const el of list) {
-        const { along, across } = offsets(from, el, dir);
-        if (el === from || along <= 1) continue;
-        if (along + across * 2 < bestScore) {
-            bestScore = along + across * 2;
-            best = el;
-        }
-    }
-    return best;
+    const forward = list.filter(el => el !== from && offsets(from, el, dir).along > 1);
+    /* sideways, the controls on the same line come first: a wide one on a lower line is not "right" */
+    const sameLine = forward.filter(el => linesOverlap(from, el));
+    const sideways = dir === 'left' || dir === 'right';
+    const ahead = (sideways && sameLine.length > 0 ? sameLine : forward).map(el => ({
+        el,
+        gap: gapBetween(from, el, dir),
+        ...offsets(from, el, dir),
+    }));
+    const nearest = Math.min(...ahead.map(c => c.gap));
+    const row = ahead.filter(c => c.gap <= nearest + SAME_ROW_PX);
+    row.sort((a, b) => a.across - b.across || a.along - b.along);
+    return row[0]?.el ?? null;
 }
 
 /** The arrow keys move the focus inside `page` (or an open question). A key nothing can answer is left

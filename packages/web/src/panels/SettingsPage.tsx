@@ -1,3 +1,5 @@
+import { pageControlsOf } from '../gamepad/arrowFocus.js';
+import { usedKeys } from '../gamepad/keyedInput.js';
 import {
     useEffect,
     useLayoutEffect,
@@ -159,6 +161,12 @@ function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | nul
         } else if (last.current === null) {
             left.current = { from: place, scrollTop: el.scrollTop };
             el.scrollTop = 0;
+            /* a key or a controller opened it: the first control of the page is in focus, ringed
+             * (STEAMENTRY-14); a touch or a click leaves the page as it was */
+            if (usedKeys()) {
+                const body = el.querySelector<HTMLElement>('.settings-card-body');
+                (pageControlsOf(body)[0] ?? pageControlsOf(el)[0])?.focus({ preventScroll: true });
+            }
         }
         last.current = place;
     }, [place, page]);
