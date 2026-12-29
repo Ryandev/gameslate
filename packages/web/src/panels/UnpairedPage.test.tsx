@@ -409,7 +409,7 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         expect(r.text()).not.toContain(CODE_HINT);
         const how = answerTo(r, 'How do I pair?');
         expect(how).toContain('Settings→Share');
-        /* there are no boxes "here": the PC's page gives an address and steps (PairingSection) */
+        /* there are no boxes "here": the PC's page gives an address and steps (AddDevice) */
         expect(how).not.toContain('Type the code here');
         expect(how).toMatch(
             /Open the address it shows, follow the steps, and type the code there$/,

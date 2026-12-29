@@ -37,6 +37,9 @@ export interface PairingApi {
     /** the code Add a device made, until it's closed */
     code: PairingCode | null;
     add: () => void;
+    /** a fresh code in place of the one on screen, whose digits wrong tries used up (PAIRING-142): the
+     * old one is cancelled once the new one is here */
+    renew: () => void;
     closeCode: () => void;
     cancel: (id: string) => void;
     remove: (id: string) => void;
@@ -302,20 +305,28 @@ export function usePairing(
             });
     }, [show, fail, claim, leave, gateSawNoMain]);
     usePairingReads(read, { connStatus, paired, polling: managesDevices(view) && polls });
+    const newCode = () =>
+        ask('/api/pairing/add', {}).then(json => {
+            setCode(PairingCodeSchema.parse(json));
+            setError(null);
+        });
     const change = (route: string, body: object) =>
         void ask(`/api/pairing/${route}`, body).then(show).catch(fail);
     return {
         view,
         error,
         code,
-        add: () =>
-            void ask('/api/pairing/add', {})
-                .then(json => {
-                    setCode(PairingCodeSchema.parse(json));
-                    setError(null);
-                    return read();
-                })
-                .catch(fail),
+        add: () => {
+            /* a refusal is shown in the page's pairing error: nothing is left to await */
+            void newCode().then(read).catch(fail);
+        },
+        renew: () => {
+            const old = code;
+            /* as for add */
+            void newCode()
+                .then(() => (old === null ? read() : change('cancel', { id: old.id })))
+                .catch(fail);
+        },
         closeCode: () => setCode(null),
         cancel: id => change('cancel', { id }),
         remove: id => change('remove', { id }),

@@ -110,7 +110,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   screen, one short line about public Wi-Fi and, on Windows, that Windows may ask (choose Allow),
   and the rest, "Devices on your network can now connect, but only a device you pair sees your game. Turn this off in Settings." and
   what the connection means, behind **About this connection**, closed. Over a running game the card
-  is drawn as the scrolling pop-up the share sheet uses, so on a short screen its buttons are
+  is drawn as a scrolling pop-up, so on a short screen its buttons are
   reached by scrolling and never lie off it. The button is offered only once the page's claim
   (PAIRING-59) has been answered (FIRSTRUN-04), and a press within half a second of the window
   getting focus is ignored (a page of another site cannot get it pressed by a double-click). Once a
@@ -189,17 +189,17 @@ Linux the launch option is the player's yes to it, and the build question then f
 - **FIRSTRUN-09** On an iPhone or iPad the certificate steps still follow the scan
   (PAIRING-31), and the landing page says how many there are before the first one ("4 short
   steps").
-- _FIRSTRUN-103 (not built: with PAIRING-141) The Connect card's QR code (FIRSTRUN-01, 07) is the
+- **FIRSTRUN-103** The Connect card's QR code (FIRSTRUN-01, 07) is the
   landing page by the PC's address, as Add a device's is, with that address under it and "Doesn't
   open? Try" the `.local` name; where the PC has no home address it is the name, and nothing is
-  said to try instead. (the maintainer, 2026-12-29)_
+  said to try instead. (the maintainer, 2026-12-29)
 
 ### Play: two questions, one after the other
 
 - **FIRSTRUN-10** When a game is being read, its plugin can build maps and none
   are built, GameSlate asks: "Build the maps for <game>?", saying what it will read (the lines
   of FILES-06, the same words as the build's own question today), how long ("You can play meanwhile: each map shows as soon as it's built.", never a number: FIRSTRUN-26), and
-  **Build maps** / **Not now**. It is drawn as the scrolling pop-up the share sheet uses (a dialog
+  **Build maps** / **Not now**. It is drawn as a scrolling pop-up (a dialog
   that holds the rest of the page inert and takes the focus), so its buttons are reached by scrolling
   on a short screen (`tools/ui-check-build-question.mjs`). The PC decides whether to ask and from
   where: `GET /api/plugins` carries, per game, the folder a build would use (MAP-88's rule, a folder

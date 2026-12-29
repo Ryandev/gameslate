@@ -88,6 +88,33 @@ describe('usePairing', () => {
         h.unmount();
     });
 
+    it('PAIRING-142: Make a new code shows the new one, then cancels the old', async () => {
+        let pending = ['c1'];
+        const made = [CODE, { ...CODE, id: 'c2', shortCode: '8765 4321' }];
+        const calls = stubPc(() => pcWith(pending), {
+            '/api/pairing/add': () => made.shift(),
+            '/api/pairing/cancel': () => {
+                pending = pending.filter(id => id !== 'c1');
+                return pcWith(pending);
+            },
+        });
+        const h = renderHook(() => usePairing('live', 0));
+        await settle();
+        act(() => h.result.current.add());
+        await settle();
+        pending = ['c1', 'c2'];
+        act(() => h.result.current.renew());
+        await settle();
+        expect(calls.filter(c => c.startsWith('POST'))).toEqual([
+            'POST /api/pairing/add',
+            'POST /api/pairing/add',
+            'POST /api/pairing/cancel',
+        ]);
+        expect(pending).toEqual(['c2']);
+        expect(h.result.current.code?.shortCode).toBe('8765 4321');
+        h.unmount();
+    });
+
     it("PAIRING-62: the primary device's own page, once the PC has answered a reset, is an unpaired device's and asks to claim nothing", async () => {
         const main: PairingView = {
             asker: 'primary',

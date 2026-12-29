@@ -356,12 +356,16 @@ const appleSteps = (name: string, download: string, goOn: string) => `<section d
 ${goOn}
 </section>`;
 
-/* Opened by address on an iPhone or iPad (PAIRING-36): https by address fails on iPadOS even
- * with the certificate trusted (#17's spike), so the steps would lead nowhere. */
+/* Opened by address on an iPhone or iPad (PAIRING-36, 144), as Add a device's QR code opens it:
+ * https by address fails on iPadOS even with the certificate trusted (#17's spike), so the steps
+ * would lead nowhere here. The link is the landing page's own on the name, and carries nothing. */
 const appleByName = (namedHost: string) => {
     const landing = escapeHtml(`http://${namedHost}/`);
     return `<section data-for="apple">
-<p>On iPhone and iPad, ${PRODUCT_NAME} works only by its name: open <a class="continue" href="${landing}">${landing}</a></p>
+<p>One more tap: iPhone and iPad open ${PRODUCT_NAME} by its name.</p>
+<a class="continue" href="${landing}">Continue</a>
+<p>It opens ${landing}, which has 4 short steps.</p>
+<p>If that doesn't open, check this device is on the same Wi-Fi as the PC and turn off any VPN, then tap Continue again.</p>
 </section>`;
 };
 

@@ -280,7 +280,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
 - **PAIRING-75** A Home Screen icon can be paired from inside itself, by
   typing a short code. An iPad's icon has its own cookies and no address bar, so a link opened in
   Safari reaches the browser and not an icon that is already there. Add a device (the PC's page, the
-  primary device's page, `gameslate pairing`: PAIRING-11, 60) makes, beside the QR code and link, a
+  primary device's page, `gameslate pairing`: PAIRING-11, 60) makes, beside the code's link, a
   short code of **eight digits** (decided by the lead, 2026-12-28; shown as "1234 5678"), and **a
   code, both halves, lasts 15 minutes** and works once (`CODE_LIFETIME_MS` goes from 5 minutes to
   15: pairing an iPad ran out of time twice on 2026-12-28; the cap of PAIRING-77 on typed codes is
@@ -297,20 +297,17 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
     eight digits as its first line (it says the PC's own words on a refusal, `CODE_REFUSED`, or a
     slow-down, PAIRING-77), and a web test types the digits into that page and finds the paired page
     after the answer. Until then a typed code can be made and spent, but no page shows or takes it._
-- **PAIRING-115** Add a device shows the short code under the QR code, in the words "Or type this
-  code: 1234 5678": the eight digits as the PC made them (`shortCode` of `POST /api/pairing/add`,
-  already "1234 5678", four and four), in one element that can be selected and copied. It is shown
-  only on that page (PAIRING-76), and the page sends nothing new for it: the code is not in a URL,
-  a request or a log. This is the "Add a device draws the short code" half of PAIRING-75 only; the
-  unpaired page's field and PAIRING-77's used-up line are not built. Proved by: a web test that
-  renders Add a device with a code and finds the digits grouped under the QR code, and finds them
-  nowhere in the QR code's link or the landing link. (the lead's decision, #988, 2026-12-29)
+- **PAIRING-115** Add a device shows the short code as the PC made it (`shortCode` of `POST
+  /api/pairing/add`, "1234 5678", four and four), a digit to a box, in the second step of its page
+  (PAIRING-141; until 2026-12-29 a line under a QR code). It is shown only on that page
+  (PAIRING-76), and the page sends nothing new for it: the code is not in a URL, a request or a
+  log. Proved by: a web test that finds the digits in their boxes, and nowhere in the QR code or an
+  address. (the lead's decision, #988, 2026-12-29)
   - Once wrong tries have used up the typed half (`typedUsedUp` of the code's entry in `pending`),
-    the digits are not shown: the page says the typed code no longer works and to make a new code,
-    and the QR code and link go on. Closing Settings without Done drops the code from the page's
-    memory, so reopening Settings shows Add a device, not the old digits (#983, review of #987).
-- **PAIRING-76** The short code is shown only where the link's code is
-  already shown (the page that pressed Add a device, and `gameslate pairing`'s terminal), never in
+    the digits are not shown (PAIRING-142). Leaving the page or closing Settings drops the code from
+    the page's memory, so coming back shows Add a device, not the old digits (#983, review of #987).
+- **PAIRING-76** The short code is shown only on the page that pressed Add a device and in
+  `gameslate pairing`'s terminal, never in
   the Devices list, a log, `GET /api/pairing`, `gameslate status` or a report (PAIRING-22). The PC
   stores it hashed, as it stores the link's code, but that protects nothing for eight digits (ten
   to the eighth hashes can be tried in seconds by whoever reads the file): it is not offered as
@@ -327,7 +324,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   is kept apart from the cap below. A typed and a linked code count in the same address tally.
   Eight digits are far fewer than a link's 128 bits and the tally is by address, so the pending
   code also has a **cap**: after **5 wrong typed codes in total from any addresses** while it
-  waits, the **typed half** ends (the QR code and link keep working, and the PC's answer for that
+  waits, the **typed half** ends (the link keeps working, and the PC's answer for that
   code says its typed half is used up, `typedUsedUp`). The cap
   never ends the link, so five wrong tries by anyone on the Wi-Fi can't stop the owner pairing;
   and a try that is refused with 429, and a wrong code of the link's shape (not eight digits),
@@ -582,13 +579,13 @@ later one rebases on the earlier.
   field spends through `spendPairingCode`, https only), `panels/SettingsPage.test.tsx`,
   `UpdatesSection.test.tsx`. Depends on B's code shape for the field's words and on A for the
   refusals it relies on (it can be built against the existing answers). **Conflicts:** `usePairing.ts`
-  and `PairingSection.tsx` with D; `sdk/src/pairing.ts` with B and E.
+  and `SharePage.tsx` with D; `sdk/src/pairing.ts` with B and E.
 - **D, make the primary device** (PAIRING-79). Files: `pairing/pairing.ts` (`POST /api/pairing/main`,
   level `pc`, one write cancelling the codes, closing both sockets), `pairing/store.ts` (the
-  record), `pairing/cli.ts` (`gameslate pairing list` and `main`), `packages/web/src/panels/PairingSection.tsx`
+  record), `pairing/cli.ts` (`gameslate pairing list` and `main`), `packages/web/src/panels/SharePage.tsx`
   and the dialog (last seen, Remove offered next), `pairing.test.ts`, `route-levels.test.ts`.
   Depends on A for `route-levels.test.ts`'s new shape. **Conflicts:** `pairing/pairing.ts` and
-  `store.ts` with A and B; `PairingSection.tsx` and `usePairing.ts` with C.
+  `store.ts` with A and B; `SharePage.tsx` and `usePairing.ts` with C.
 - **E, the words and the release note** (PAIRING-78, 80, and PAIRING-26's wording). Files:
   `PRINCIPLES.md`, `README.md`, `tools/site/sections.mjs`, `packages/sdk/src/pairing.ts:76` and its
   copy in `cli/commands.test.ts`, `ConnectCard.tsx`, the specs and docs PAIRING-80 lists,

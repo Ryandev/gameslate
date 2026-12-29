@@ -116,8 +116,8 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   it stops GameSlate" on 2026-12-18); once GameSlate listens on its first start (TRAY-07), and whenever the tray's Open is
   chosen, GameSlate itself opens `http://localhost:<port>/` in the laptop's browser, which
   answers whether or not other devices may connect (NETWORK-11; until 2026-12-18 it opened the
-  phone link). Settings → Share with another device → Show QR code on that page draws the
-  phone link the PC gives (NETWORK-10). On Windows that link is the Wi-Fi's or Ethernet's
+  phone link). Settings → Share with another device → Add a device on that page draws the
+  address the PC gives (NETWORK-10, PAIRING-141). On Windows that link is the Wi-Fi's or Ethernet's
   address, never a virtual adapter's (`vEthernet`, VirtualBox, VMware), a VPN's (Tailscale,
   ZeroTier, WireGuard, NordLynx) or a link-local `169.254` one.
 - **WINDOWS-14** The setup script (`Setup-GameSlate.ps1`) asks the player before each change, in

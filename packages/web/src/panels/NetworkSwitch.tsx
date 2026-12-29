@@ -1,6 +1,5 @@
-/* Settings → Share with another device's "Let other devices on this network connect"
- * (docs/specs/network-access.md, NETWORK-09..14). Off, the PC answers only itself, so Share
- * offers this switch instead of a QR code no phone could open. */
+/* "Let other devices on this network connect" as the page reads and sets it
+ * (docs/specs/network-access.md, NETWORK-09..14), for Share, Help and the Connect card. */
 import {
     createContext,
     useCallback,
@@ -15,7 +14,6 @@ import {
     type AuthorityCheck,
     type NetworkAccessResponse,
 } from '@gameslate/sdk';
-import { OptionToggle } from './PanelChrome.js';
 
 /** What the PC said about the switch (`undefined` while asked), and why the last ask or change
  * failed, in the PC's own words when it said them. */
@@ -41,21 +39,6 @@ class Refused extends Error {
 
 export const NETWORK_SWITCH_LABEL = 'Let other devices on this network connect';
 const UNREAD = "The PC didn't say whether other devices may connect.";
-
-/** The link another device opens, or null while none can (NETWORK-10, PAIRING-05): the PC's own,
- * the landing page on its one https name, on the PC and on every other device alike: a device
- * that hasn't installed GameSlate's certificate can't open this page's https address. */
-export function shareLink(view: NetworkAccessResponse | undefined): string | null {
-    if (view === undefined || !view.lan) return null;
-    return view.link;
-}
-
-/** The landing page by the PC's address, for a device that can't open the `.local` link
- * (PAIRING-36), or null while none can or the PC has no home network address. */
-export function shareAddressLink(view: NetworkAccessResponse | undefined): string | null {
-    if (view === undefined || !view.lan) return null;
-    return view.addressLink;
-}
 
 /** GameSlate's certificate to compare (PAIRING-20): the PC gives it only to its own page,
  * and only while other devices may connect. */
@@ -189,66 +172,5 @@ export function NetworkNote(props: { pcOs: NetworkAccessResponse['pcOs'] }) {
                 GameSlate: turn this off there.
             </p>
         </div>
-    );
-}
-
-/** The switch and what goes with it; nothing while the PC hasn't answered. */
-export function NetworkSwitch(props: { network: NetworkRead; set: (lan: boolean) => void }) {
-    const network = props.network.view;
-    const said = problemsOf(props.network);
-    const error = said.length > 0 && (
-        <>
-            {said.map(line => (
-                <p key={line} className="settings-plate update-warning" role="alert">
-                    {line}
-                </p>
-            ))}
-        </>
-    );
-    if (network === undefined) return error;
-    /* this page is on the PC itself, as the PC judged the request (`isThisComputer`, NETWORK-03) */
-    const local = network.here;
-    if (network.fixed)
-        return (
-            <>
-                <p className="settings-plate network-fixed">
-                    {/* not "no screen of its own": the PC's own browser is the primary (pairing.md,
-                        decided 2026-12-18) */}
-                    Other devices on this network can connect: this PC keeps it that way, so a phone
-                    can't switch it off and lock itself out.
-                </p>
-                {error}
-            </>
-        );
-    if (!network.lan && !local)
-        return (
-            <>
-                <p className="settings-plate">
-                    Other devices can be let in only from GameSlate on the PC itself.
-                </p>
-                {error}
-            </>
-        );
-    return (
-        <>
-            {!network.lan && (
-                <p className="qr-help">
-                    GameSlate answers only this computer. To open it on a phone or tablet, turn this
-                    on:
-                </p>
-            )}
-            <OptionToggle
-                label={NETWORK_SWITCH_LABEL}
-                checked={network.lan}
-                onToggle={() => props.set(!network.lan)}
-            />
-            <NetworkNote pcOs={network.pcOs} />
-            {network.lan && !local && (
-                <p className="qr-help">
-                    Turning it off disconnects this device too: only the PC can turn it back on.
-                </p>
-            )}
-            {error}
-        </>
     );
 }

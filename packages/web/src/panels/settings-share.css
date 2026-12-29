@@ -44,7 +44,9 @@
     gap: 10px;
 }
 .device-actions .settings-btn {
-    flex: 1 0 auto;
+    /* one width each, until a word of theirs would be cut: then they wrap */
+    flex: 1 0 0;
+    min-width: max-content;
     min-height: 44px;
     padding-inline: 12px;
     font-size: 15px;
@@ -55,8 +57,8 @@
     gap: 8px;
 }
 .device-rename label {
+    color: var(--muted);
     font-size: 15px;
-    font-weight: 600;
 }
 /* 16 px: iOS zooms the page to a field with smaller text */
 .device-rename .fm-input {
@@ -67,4 +69,221 @@
     margin: 0;
     color: var(--danger-text);
     font-size: 15px;
+}
+
+/* Share itself (SETTINGS-843) */
+.settings-section.share-page {
+    gap: 20px;
+}
+.settings-own .share-page .opt-row-btn {
+    width: 100%;
+    min-height: 56px;
+    padding: 8px 16px;
+    border-color: var(--border-strong);
+    border-radius: var(--radius-lg);
+    font-size: 16px;
+    font-weight: 600;
+}
+.share-page .update-warning {
+    margin: 0;
+    color: var(--danger-text);
+    font-size: 15px;
+}
+/* the line under the switch, and the i beside it: a finger's box of its own below the switch, which
+ * nothing of the switch covers (SETTINGS-847) */
+.share-line {
+    display: flex;
+    align-items: center;
+    margin: 0;
+    padding: 4px 4px 0 16px;
+    color: var(--muted);
+    font-size: 15px;
+}
+p.share-line {
+    padding-top: 10px;
+}
+.share-i {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    color: var(--ink);
+}
+.share-note {
+    margin: 0 16px;
+    font-size: 16px;
+}
+.share-page > .settings-btn {
+    width: 100%;
+    min-height: 52px;
+    font-size: 17px;
+}
+.share-page .settings-group-title {
+    margin-top: 0;
+}
+/* a code still waiting (PAIRING-143): quiet, under the devices */
+.share-waiting {
+    margin: 0;
+    padding: 0 4px 0 16px;
+    list-style: none;
+    color: var(--muted);
+    font-size: 15px;
+}
+.share-waiting li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.settings-own .share-waiting .text-link-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 12px;
+    color: var(--accent-text);
+    font-size: 15px;
+    text-decoration: underline;
+}
+
+/* Add a device (PAIRING-141): two steps side by side, one over the other on a phone */
+.add-view {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+}
+.add-steps {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+}
+.add-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 24px 20px;
+    text-align: center;
+}
+.add-step + .add-step {
+    border-left: 1px solid var(--border-strong);
+}
+.add-number {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--app-bg);
+    font-weight: 700;
+}
+.add-step h3 {
+    margin: 0;
+    color: var(--ink-strong);
+    font-size: 17px;
+    line-height: 1.3;
+}
+.add-step p {
+    margin: 0;
+}
+.add-step .share-qr {
+    width: 200px;
+}
+.add-address {
+    font-size: 17px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.add-small {
+    color: var(--muted);
+    font-size: 14px;
+}
+.add-step .code-boxes {
+    width: 100%;
+    max-width: 330px;
+    gap: 14px;
+    margin-top: 8px;
+}
+.add-step .code-box {
+    height: 52px;
+    background: var(--app-bg);
+    font-size: 26px;
+}
+.add-view > .settings-btn {
+    min-width: 160px;
+}
+@media (max-width: 640px) {
+    .add-view {
+        gap: 16px;
+    }
+    .add-steps {
+        grid-template-columns: 1fr;
+    }
+    .add-step {
+        gap: 8px;
+        padding: 14px 16px;
+    }
+    .add-step + .add-step {
+        border-top: 1px solid var(--border-strong);
+        border-left: 0;
+    }
+    .add-step .share-qr {
+        width: 180px;
+    }
+    .add-step .code-boxes {
+        margin-top: 0;
+    }
+}
+/* a TV, read from the couch (STEAMENTRY-27): wider than Settings' own column, for larger digits */
+@media (min-width: 1600px) and (min-height: 900px) {
+    .add-view {
+        width: 860px;
+        margin-inline: calc((100% - 860px) / 2);
+    }
+    .add-step .share-qr {
+        width: 280px;
+    }
+    .add-step .code-boxes {
+        max-width: 460px;
+    }
+    .add-step .code-box {
+        height: 72px;
+        font-size: 40px;
+    }
+}
+
+/* Help (SETTINGS-846): the unpaired page's questions, in a card of Settings */
+.unpaired-help.share-help {
+    margin-top: 0;
+    border-color: var(--border-strong);
+    border-radius: var(--radius-lg);
+    font-size: 15px;
+    overflow: hidden;
+}
+.share-help .unpaired-question {
+    min-height: 52px;
+    font-size: 15px;
+}
+.share-help .unpaired-question svg {
+    color: var(--muted);
+}
+.share-help .unpaired-answer {
+    overflow-wrap: anywhere;
+}
+
+/* a Danger zone row this device may not use (SETTINGS-848): its own look, greyed; the reason isn't */
+.settings-row-button.is-refused {
+    cursor: default;
+}
+.settings-row-button.is-refused > span {
+    opacity: 0.45;
 }

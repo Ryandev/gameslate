@@ -739,6 +739,8 @@ export default tseslint.config(
                 window: 'readonly',
                 Touch: 'readonly',
                 TouchEvent: 'readonly',
+                navigator: 'readonly',
+                requestAnimationFrame: 'readonly',
             },
         },
     },

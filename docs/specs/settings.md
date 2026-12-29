@@ -42,14 +42,13 @@
   silent video is for plain http pages, where there is none. Safari refuses the lock until a tap, plays a silent video
   without one, and lets the screen sleep all the same, so the app took itself for awake and no tap asked again.
   _(#838, the maintainer on an iPad, 2026-12-28: "keep awake fails")_
-- **SETTINGS-08** Share offers "Show QR code", a pop-up with a large QR code and the link that
-  closes with ✕, Esc or a tap outside, and "Copy link". The link opens the landing page, whose
-  steps install GameSlate's certificate and then continue to the whole app on https (PAIRING-04,
-  05). _(the maintainer, 2026-12-09; the landing page, the maintainer 2026-12-18, `pairing.md`:
-  "Can the http link read like instructions prompting the user to install and trust the
-  certificate before clicking the redirect link?")_ While other devices may not connect, Share
-  offers the network switch in their place (`network-access.md`, NETWORK-09, 10). _(the
-  maintainer, 2026-12-18)_
+- **SETTINGS-08** The address another device opens leads to the landing page, whose steps install
+  GameSlate's certificate and then continue to the whole app on https (PAIRING-04, 05). _(the
+  maintainer, 2026-12-09; the landing page, the maintainer 2026-12-18, `pairing.md`: "Can the http
+  link read like instructions prompting the user to install and trust the certificate before
+  clicking the redirect link?")_ Share has no page switches, no "Show QR code" pop-up and no "Copy
+  link" (until 2026-12-29 it had the last two: Add a device's own page shows the one code there is,
+  PAIRING-141).
 - **SETTINGS-09** A map build shows its state: the button says Build or Rebuild, and while a
   build runs it shows progress and can't be pressed again. _(the maintainer, 2026-12-06)_
 - **SETTINGS-10** A map build is offered only folders holding a file the game takes, so an
@@ -1286,8 +1285,8 @@ no sub-pages" (`docs/game-skins.md`).
   tabs (SHELL-01 to 06, unchanged).
 - **SETTINGS-157** Settings opens at a list of its pages, one row each, in four groups: This
   device (Spoilers, Chat AI, then the Keep the screen awake switch, SETTINGS-553), Your PC (Connection, Plugins, Share with another
-  device, Updates in the tester's build only, UPDATES-08), Help (How to read GameSlate, Storage, Report a problem, About: SETTINGS-410, 820)
-  and Danger zone (Uninstall GameSlate). A row says a state or a count in a word beside the
+  device, Updates in the tester's build only, UPDATES-08), Help (Help, SETTINGS-846, How to read GameSlate, Storage, Report a problem, About: SETTINGS-410, 820)
+  and Danger zone (Factory reset, Uninstall GameSlate). A row says a state or a count in a word beside the
   title (Connected, Offline, Awake, Limit needed, a number of plugins). A page is shown alone,
   under breadcrumbs: Settings, then the page's title. The step Settings returns to the list.
   There is no back button. The page the shell asks for (a stopped line's Details: Report a problem, REPORTS-25;
@@ -1297,7 +1296,8 @@ no sub-pages" (`docs/game-skins.md`).
   `#settings`. Going to a page adds a history step, a reload or a link opens Settings at the page (a pairing link or an older link's hash is no Settings address and is left as it is), and
   leaving Settings takes the address off. The address is read against the closed list of pages:
   anything else (an unknown page, a path, markup) opens the list, and is never used to build a
-  path or HTML; the one exception is a plugin's own page under Plugins (SETTINGS-313). A page that is not there (Updates outside the tester's build) opens the list and the
+  path or HTML; the exceptions are a plugin's own page under Plugins (SETTINGS-313) and
+  Share's two, `#settings/share/add` and `#settings/share/help` (PAIRING-141, SETTINGS-846), from a closed list too. A page that is not there (Updates outside the tester's build) opens the list and the
   address says so. Back and Forward follow the address: a Settings address opens Settings at
   that page, an empty one (a Settings address going to none: Back out of Settings) closes it, and any other
   (a pairing link's, which its own reader takes) leaves Settings, and the page it is on, as it is.
@@ -2238,15 +2238,14 @@ no longer a page. _(Restart GameSlate is in the ticket's table but is **not buil
   itself again (exit 75 is the Windows launcher's convention, not a daemon feature), so the
   Danger zone shows no Restart row and no Restart button. It is built when a restart exists on
   every OS GameSlate runs on.
-- **SETTINGS-422** **Factory reset** is a row only where this device may reset (the primary device or
-  the PC: PAIRING-60); anywhere else the page says "Factory reset is
-  only on the primary device and on the PC itself." in its place (the maintainer, 2026-12-28: "Factory
+- **SETTINGS-422** **Factory reset** resets only where this device may (the primary device or
+  the PC: PAIRING-60); anywhere else its row is there, greyed (SETTINGS-848; the maintainer, 2026-12-28: "Factory
   reset option from settings has gone?", on an icon added again, which is a new device). Its popup says what goes ("Every device
   is removed, the primary one too. The next device to open GameSlate becomes the primary device.", as
   PAIRING-18 and 62 say) and what stays ("Your maps, notes, plugins and permissions. Your games and
   saves are never touched."), then asks with **Factory reset** (a red outline) and **Cancel**,
   which has the focus. The popup is the only confirmation: its button resets; Cancel and Escape
-  do nothing. The button on the primary device's page (PAIRING-18) stays.
+  do nothing.
 - **SETTINGS-423** **Uninstall GameSlate**, on the PC's own browser with the installer's
   GameSlate: its popup asks "Uninstall GameSlate from this computer?", says what goes (the
   folder, the tray icon, the Start menu entry and the desktop icon, its entry in Windows' Apps
@@ -2338,7 +2337,9 @@ Settings' busy row goes to the game (#842, #865).
   box and Test are 44 px high.
 - **SETTINGS-582** When two steps of a breadcrumb line are long and one must give way, the earlier one
   keeps its words and the last one is cut: on a game's page under Permissions at 390 px the line
-  reads "Settings > Permissions > " and the game's title with an ellipsis, never "Per...".
+  reads "Settings > Permissions > " and the game's title with an ellipsis, never "Per...". The one
+  exception is Add a device: it keeps its words and "Share with another device" is the one cut (the
+  maintainer's picture, 2026-12-29).
 - **SETTINGS-583** On the Permissions list and a game's page, "Asks first" is in the page's ordinary
   colour: it is what most games say, and amber means only "waiting on you". It is amber only for a
   game with a question waiting for the player (the one Remove leaves, to agree to its plugin's files
@@ -2788,24 +2789,23 @@ only hex, from the plugin's list or from the player's own file, is ever shown.)_
   `SH@image:A` can't share a key, and the second is no update to the first. _(the lead,
   2026-12-29, #1067: the second would read a game by its header alone, under an allowance for one
   exact image)_
-- **SETTINGS-834** The QR code in Share's "Show QR code" pop-up keeps a size that can be scanned at
-  every window the pop-up opens in: a square at least 180 px a side (the floor is also the pairing
-  code's in Settings, STEAMENTRY-15), on a phone on its side (932 x 430, 844 x 390, 667 x 375) as
-  on a phone upright or a Steam Deck; where the window is too short for the whole pop-up, the pop-up
-  scrolls and the code does not shrink. _(the lead, 2026-12-29, #1096: on a phone on its side the
-  code was 0 px high, so there was nothing to scan)_
+- **SETTINGS-834** The QR code of Add a device keeps a size that can be scanned at every window: a
+  square at least 180 px a side (STEAMENTRY-15), on a phone on its side (932 x 430, 844 x 390,
+  667 x 375) as on a phone upright or a Steam Deck; where the window is too short the page scrolls
+  and the code does not shrink. _(the lead, 2026-12-29, #1096, on the pop-up it was in then: on a
+  phone on its side the code was 0 px high, so there was nothing to scan)_
 
 ## Share, Help and the Danger zone (the maintainer, 2026-12-29)
 
 From an approved picture: "I dont want the help dumped here, do we have a help page where you can
 place your accordian & maybe we add an i button next to 'Turn this off on public WiFi'".
 
-- _SETTINGS-843 (not built: `pairing.md`'s step 4) Share with another device holds, in this order
+- **SETTINGS-843** Share with another device holds, in this order
   and no more: the switch, one line under it with an i (NETWORK-44), **Add a device**, and **Your
   devices**. No QR code, link, certificate, explanation or Factory reset is on it; what is wrong
   (the PC's own words, the disc's) is still said there. A device that can't add others (paired, not
   the primary) has "To add a device, use the primary device or the PC." in place of the button, and
-  **This device**, its own row._
+  **This device**, its own row.
 - **SETTINGS-844** A device is a row that opens on a press and closes on the next: its name, the
   guessed kind under a typed name, "Connected now" or when it was last seen ("Last seen yesterday,
   18:18"), the **Primary device** pill, a chevron. Open, it has **Rename**, and for a device that
@@ -2817,15 +2817,15 @@ place your accordian & maybe we add an i button next to 'Turn this off on public
   field stays with what was typed and the PC's words under it when the PC refuses; Cancel or Escape
   puts it away. The focus then goes back to **Rename**. The field and the buttons are 44 px or
   more, and the text 16 px or more, so iOS doesn't zoom.
-- _SETTINGS-846 (not built: step 4) **Help** is a page of Settings, first in the Help group, `#settings/help`. Under
+- **SETTINGS-846** **Help** is a page of Settings, first in the Help group, `#settings/help`. Under
   "Sharing with other devices" it has three questions, all closed, one answered at a time: "Is it
   safe on public Wi-Fi?", "It won't connect", "What is the primary device?". The i of Share opens it
   a step under Share, `#settings/share/help`, with the first question open and in view; the step
   before returns to Share. GameSlate's certificate to compare is in the first answer on the PC's own
-  page only, while other devices may connect (PAIRING-20)._
-- _SETTINGS-847 (not built: the same step) The i is a link of 44 x 44 px or more, named "Is it safe on public Wi-Fi?", that no
+  page only, while other devices may connect (PAIRING-20).
+- **SETTINGS-847** The i is a link of 44 x 44 px or more, named "Is it safe on public Wi-Fi?", that no
   part of the switch's own row covers: a press on it never turns sharing off, by touch, key or
-  controller._
-- _SETTINGS-848 (not built: the same step) Factory reset is in the Danger zone and nowhere else in the app. Where the device may
+  controller.
+- **SETTINGS-848** Factory reset is in the Danger zone and nowhere else in the app. Where the device may
   not reset, its row keeps its place, icon and chevron, greyed, and a press says under it "Only the
-  primary device or the PC can do this." and opens nothing. Replaces SETTINGS-422's sentence._
+  primary device or the PC can do this." and opens nothing. Replaces SETTINGS-422's sentence.

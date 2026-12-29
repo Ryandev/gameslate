@@ -266,15 +266,17 @@ describe('the landing page', () => {
         expect(LANDING_CSP).toContain(`style-src ${hash(style)}`);
     });
 
-    it('PAIRING-36: opened by address on an iPhone or iPad, sends it to the name instead of the steps', () => {
+    it('PAIRING-36, PAIRING-144: opened by address on an iPhone or iPad, says one tap is left and where it goes, not the steps', () => {
         openAs(UA.ipadAsMac, 5, true);
         const text = shown();
-        expect(text).toContain(
-            `On iPhone and iPad, GameSlate works only by its name: open http://${HOST}/`,
-        );
-        expect(document.querySelector('[data-for="apple"] a.continue')?.getAttribute('href')).toBe(
-            `http://${HOST}/`,
-        );
+        expect(text).toContain('One more tap: iPhone and iPad open GameSlate by its name.');
+        expect(text).toContain(`It opens http://${HOST}/, which has 4 short steps.`);
+        expect(text).toContain("If that doesn't open, check this device is on the same Wi-Fi");
+        const goOn = document.querySelector('[data-for="apple"] a.continue');
+        expect(goOn?.textContent).toBe('Continue');
+        /* the address and nothing after it: no code, no settings (PAIRING-101) */
+        expect(goOn?.getAttribute('href')).toBe(`http://${HOST}/`);
+        expect(goOn?.hasAttribute('data-go')).toBe(false);
         expect(text).not.toContain('Profile Downloaded');
     });
 
@@ -419,7 +421,7 @@ describe('the landing page', () => {
         expect(painted()).toBe('checking');
         probes[0]?.onerror?.();
         expect(painted()).toBe('steps');
-        expect(shown()).toContain('On iPhone and iPad, GameSlate works only by its name');
+        expect(shown()).toContain('One more tap');
     });
 
     it('PAIRING-46: without its script, shows the steps and no checking line', () => {

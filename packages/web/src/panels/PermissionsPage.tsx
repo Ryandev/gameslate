@@ -8,7 +8,7 @@ import {
 import { usePcOs } from '../hooks/usePcOs.js';
 import { hashOfGamePlace } from '../settings/game-hash.js';
 import { FilesAsk } from './PluginFiles.js';
-import { UNPAIRED_NOTE } from './PairingSection.js';
+import { UNPAIRED_NOTE } from './pairing-notes.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import type { FileGrant, FileLine, PluginsResponse } from '@gameslate/sdk';
 import { ExactDetails } from './PermissionDetails.js';

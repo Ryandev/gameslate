@@ -64,8 +64,7 @@ import { checkSpoilers } from './ui-check-spoilers.mjs';
 import { checkHostSwitch } from './ui-check-host-switch.mjs';
 import { checkUnpairedPage } from './ui-check-unpaired.mjs';
 import { checkRing } from './ui-check-ring.mjs';
-import { checkPairCode } from './ui-check-pair-code.mjs';
-import { checkShareSheet } from './ui-check-share-sheet.mjs';
+import { checkAddDevice } from './ui-check-add-device.mjs';
 import { demoRun, partsAtOnce, verdict } from './demo-parts.mjs';
 import { endDemo } from './demo-stamp.mjs';
 import { collectPageErrors } from './ui-check-csp.mjs';
@@ -438,8 +437,7 @@ async function checkShellPart(browser, demo, at) {
     await checkHostSwitch({ chromium: browser.raw, webkit: safari.raw }, where);
     await checkUnpairedPage({ chromium: browser.raw, webkit: safari.raw }, where);
     await checkRing({ chromium: browser.raw, webkit: safari.raw }, where);
-    await checkPairCode({ chromium: browser.raw, webkit: safari.raw }, where);
-    await checkShareSheet({ chromium: browser.raw, webkit: safari.raw }, where);
+    await checkAddDevice({ chromium: browser.raw, webkit: safari.raw }, where);
 }
 
 const parts = [

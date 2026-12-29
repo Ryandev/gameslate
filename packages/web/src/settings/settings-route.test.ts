@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { hashOfPermissionGame } from './permissions-state.js';
 import {
     hashOfPlace,
+    hashOfShareStep,
     hashOfUrl,
     isCanonicalHash,
     isSettingsHash,
@@ -9,6 +10,7 @@ import {
     placeFromHash,
     SETTINGS_PAGES,
     settingsChangeOf,
+    shareStepFromHash,
 } from './settings-route.js';
 
 describe('Settings addresses', () => {
@@ -39,6 +41,21 @@ describe('Settings addresses', () => {
         '#panels=map',
     ])('SETTINGS-158: %j is the home list, never a path or markup', hash => {
         expect(placeFromHash(hash)).toBeNull();
+    });
+
+    it('SETTINGS-158, SETTINGS-846, PAIRING-141: a page under Share has its own address, kept as it is, and any other is the list', () => {
+        for (const step of ['add', 'help'] as const) {
+            const hash = hashOfShareStep(step);
+            expect(hash).toBe(`#settings/share/${step}`);
+            expect(shareStepFromHash(hash)).toBe(step);
+            expect(placeFromHash(hash)).toBe('share');
+            expect(isCanonicalHash(hash, 'share')).toBe(true);
+            expect(isCanonicalHash(hash, 'help')).toBe(false);
+        }
+        expect(hashOfShareStep(null)).toBe(hashOfPlace('share'));
+        for (const hash of ['#settings/share', '#settings/share/', '#settings/share/add/x'])
+            expect(shareStepFromHash(hash)).toBeNull();
+        expect(placeFromHash('#settings/share/<img src=x>')).toBeNull();
     });
 
     it('SETTINGS-158: knows its own hashes from a pairing link or an older link', () => {

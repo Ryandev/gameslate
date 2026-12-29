@@ -28,7 +28,7 @@ is in italics until it is built with its test (`README.md`).
 - **Step A only:** a self-signed certificate made on the PC. A certificate authority installed
   on each device (option B) gets its own ticket later, once A has proven itself. _Replaced on
   2026-12-18 (below): the PC makes a certificate authority, and the landing page installs it._
-- **http stays only for a landing page.** The QR code and link use the http address, which
+- **http stays only for a landing page.** The QR code uses the http address, which
   always opens, and show a short "Before you continue" page: why the browser will warn about the
   certificate, how to accept it (Safari and Chrome, with pictures), why it matters (other
   devices on the Wi-Fi can't read the traffic or install plugins), and a "Continue to the secure
@@ -587,7 +587,7 @@ past its warning, and nothing in this design serves one.
 | The server certificate: its names, the IP, public key and dates, and GameSlate's certificate's name and key identifier as its issuer | the core; the names hold the hostname | every device that opens https, in the TLS handshake |
 | The landing page's check of the https address (PAIRING-33): a GET for a small image every 2 seconds | the core | the PC over TLS; the device cookie goes with it, as with any request to that host, and the request changes nothing |
 | The device cookie `__Host-gameslate-device` (a random secret) | the core | that device's browser, set only over TLS. The browser sends it to any page on that host name, the http landing page included; the PC takes it only over TLS, with an `https://` Origin or none (PAIRING-25) |
-| An Add a device code, in the QR code's https link (its fragment) | the core (random, 15 minutes, once), and beside it a typed code of eight digits for the same pending code (PAIRING-75), which no size protects: PAIRING-77's cap of 5 wrong tries in total and the address limit do | whoever reads the PC's screen (the camera), or the PC's own terminal (`gameslate pairing`), then the PC over TLS |
+| An Add a device code, in the https link `gameslate pairing` prints (its fragment; no page shows the link, PAIRING-11) | the core (random, 15 minutes, once), and beside it a typed code of eight digits for the same pending code (PAIRING-75), which no size protects: PAIRING-77's cap of 5 wrong tries in total and the address limit do | whoever reads the PC's screen (the camera), or the PC's own terminal (`gameslate pairing`), then the PC over TLS |
 | The Devices list: each device's name, last seen, pending codes' expiry (never the codes) | the core; a **name** is made by the core from the device's own `User-Agent`, which that device controls | the PC's own page, over loopback, as text; `gameslate pairing` and `gameslate status` on the PC |
 | Paired or not, for the device asking | the core | that device, over TLS |
 | GameSlate's certificate's fingerprint and end date | the core | the PC's own page (`GET /api/network`'s answer to the PC only), `gameslate status` (loopback), the start-up lines, `GameSlate.log` |
@@ -836,17 +836,18 @@ PAIRING-21):
   installs it again." A server certificate is then signed only up to GameSlate's certificate's
   end, kept through its last 30 days rather than remade every minute, and refused, naming the
   command, once less than a day is left.
-- **PAIRING-05** Share's QR code and Copy link carry the landing link on the
-  system's one https name (`http://<name>:<port>/`): avahi's published name on Linux,
-  `gameslate-<pc>.local` on Windows. On the PC's own
-  page they still give the network link, never `localhost` (as NETWORK-10). https opened on the
-  PC's other `.local` name redirects to the same path on the one name; https by IP isn't
-  redirected (PAIRING-36). (Add a device's QR code uses the same name: PAIRING-11.)
-- **PAIRING-36** Under the QR code and the link, Share says "If that doesn't open, use
-  http://`<ip>`:`<port>`/" (192.168.1.250 in an example). The landing page opened by IP:
-  - on an iPhone or iPad, says "On iPhone and iPad, GameSlate works only by its name" with the
-    landing link on the name, since https by IP fails on iPadOS even with the certificate
-    trusted (#17's spike);
+- **PAIRING-05** The address Add a device and the Connect card show is the landing page's: by the
+  PC's address (PAIRING-141, FIRSTRUN-103), with the system's one https name
+  (`http://<name>:<port>/`: avahi's published name on Linux, `gameslate-<pc>.local` on Windows) to
+  try where that doesn't open, and the name alone where the PC has no home address. On the PC's own
+  page it is still the network's, never `localhost` (as NETWORK-10). https opened on the PC's other
+  `.local` name redirects to the same path on the one name; https by IP isn't redirected
+  (PAIRING-36).
+- **PAIRING-36** The landing page opened by the PC's address, as the QR code of Add a device and of
+  the Connect card opens it (`http://192.168.1.250:4310/` in an example):
+  - on an iPhone or iPad, sends it to the landing page on the name in place of the steps, since
+    https by IP fails on iPadOS even with the certificate trusted (#17's spike), in PAIRING-144's
+    words;
   - elsewhere, tries the name's https first (PAIRING-33) and continues there when it loads,
     and otherwise continues to https by IP. Android didn't resolve `.local` while a Tailscale
     VPN was on, and Firefox for Android doesn't at all.
@@ -973,8 +974,8 @@ PAIRING-21):
 - **PAIRING-60** The primary does everything a paired
   device does and manages devices from its own page: Add a device, the Devices list (marking the
   primary device), Remove, Cancel and Factory reset (PAIRING-62), wherever this spec says the PC's
-  own page has them (PAIRING-11, 13; the page's button is "Factory reset…" and takes the primary device too, as every
-  other way of resetting does: PAIRING-62). The daemon's level for these is **primary**: the primary
+  own page has them (PAIRING-11, 13; the reset is the Danger zone's row, SETTINGS-422, 848, and takes the primary
+  device too, as every other way of resetting does: PAIRING-62). The daemon's level for these is **primary**: the primary
   device, or the PC itself (PAIRING-10, so the tray, `gameslate pairing`, `gameslate status` and
   the Steam shortcut's page keep working with no primary's page). The primary's key is checked as
   a device's is (PAIRING-26) and is never taken from a cookie the browser merely sent on http. A
@@ -994,8 +995,8 @@ PAIRING-21):
   GameSlate becomes it. Open `<link>`." (the link PAIRING-52 prints) or "Primary device: `<name>`"
   (a device's name as PAIRING-13, or "this PC's own browser"); the Devices list marks the primary
   device "Primary device" (PAIRING-13), or starts with "This PC" when that is the PC's own browser,
-  and every other device's Settings says whether this device
-  is the primary one. After a factory reset it says "No primary device yet" until a device loads
+  and every other device's Share says to use the
+  primary device or the PC to add one (SETTINGS-843). After a factory reset it says "No primary device yet" until a device loads
   GameSlate (PAIRING-62, 65). PAIRING-20's line "This PC's own browser manages devices" becomes
   that line.
 - **PAIRING-65** (decided 2026-12-22, #194, decision 7) A factory reset started on
@@ -1043,15 +1044,13 @@ PAIRING-21):
 
 ### Adding and removing devices
 
-- **PAIRING-11** The PC's own page shows "Add a device" in
-  Settings → Share with another device. It shows a QR code of the https link with a new pairing
-  code, valid 15 minutes, and says: "Set up the new device first: open <landing link> on it and
-  follow the steps, installing GameSlate's certificate, even where it's offered rather than
-  asked. Then scan this code." (Without the certificate, the code can reach a page in the
-  middle: see Risks.) The landing link is the one Share gives (PAIRING-05),
-  never carrying the code. Opening the link pairs that device with its own key, and the code is spent. A
-  spent, cancelled or expired code pairs nothing, and the page says "That code didn't work. Check the
-  eight digits, or get a new code on the PC." (PAIRING-132)
+- **PAIRING-11** The PC's own page has "Add a device" in Settings → Share with another device. A
+  press makes a pairing code, valid 15 minutes, and opens the page of PAIRING-141, which sets the
+  new device up first and then takes the code's eight digits (PAIRING-75). The https link of the
+  same code is made and works, but no page shows it: only `gameslate pairing` prints it (until
+  2026-12-29 the page drew it as a QR code). Either half pairs that device with its own key, and
+  the code is spent. A spent, cancelled or expired code pairs nothing, and the page says "That code
+  didn't work. Check the eight digits, or get a new code on the PC." (PAIRING-132)
 - **PAIRING-12** The pairing code never reaches the PC over http. It is in the https
   link's fragment, and the app sends it to the PC over https, then takes it out of the address
   bar.
@@ -1060,7 +1059,7 @@ PAIRING-21):
     typed for it, if any: PAIRING-139);
   - "Last seen" (a time, or "Connected now").
 
-  Below them, each pending code with its minutes left and Cancel.
+  Below them, each pending code with its minutes left and Cancel (PAIRING-143).
 - **PAIRING-14** Remove cuts the device off at once. Its open connections close,
   and its next change is refused. Its next visit finds it unpaired, with the unpaired page and nothing else (PAIRING-69).
 - **PAIRING-40** A removed device finds out within a second or so, with no reload. Remove
@@ -1163,7 +1162,7 @@ PAIRING-21):
 
 ### Reset
 
-- **PAIRING-18** "Factory reset…" in the tray (TRAY-13), on the PC's own page and as `gameslate
+- **PAIRING-18** "Factory reset…" in the tray (TRAY-13), Factory reset in Settings' Danger zone and `gameslate
   pairing reset` (on the PC, through loopback) asks first. Then it removes every paired device
   and pending code and closes their connections. The tray's item asks in a Windows message box. The
   command asks "y/N" unless given `--yes`.
@@ -1176,19 +1175,19 @@ PAIRING-21):
 - **PAIRING-62** (decided 2026-12-22, #194) The factory reset lives with the PC and
   never needs the primary's page. Its ways in: the tray's **Factory reset…** (TRAY-13),
   `gameslate pairing reset`, and the gaming PC's Steam shortcut (PAIRING-19), each through
-  loopback as the PC (PAIRING-10); and the **Factory reset** button on the primary's page
-  (PAIRING-60). It removes every device, the primary included, every pending code, and the
+  loopback as the PC (PAIRING-10); and **Factory reset** in Settings' Danger zone, on the
+  PC's page and the primary's (PAIRING-60, SETTINGS-422, 848). It removes every device, the primary included, every pending code, and the
   primary record itself, and closes every connection (the primary's too). The write is one: if
   it fails nothing changes, every device and the primary stay, and the player is told. After it
   `gameslate status` says "No primary device yet" (PAIRING-64) and the next device to load GameSlate
   becomes the primary (PAIRING-59): a device that was removed finds itself unpaired, viewing
-  only, and may claim like any other. The tray's message box and the page's confirmation say the
-  same words, in the app's voice: "Factory reset GameSlate? Every device is removed, including
+  only, and may claim like any other. The tray's message box, the command and the Steam
+  page say the same words, in the app's voice (the app's popup is SETTINGS-422's): "Factory reset GameSlate? Every device is removed, including
   the primary one. The next device to open GameSlate becomes the primary device." (the maintainer's
-  suggested text, 2026-12-22, with "primary" since PAIRING-136), with Yes and No, No the default. The page's button asks that in a
-  confirmation dialog on tap, and a tap that is dismissed or not confirmed changes nothing. Tests:
+  suggested text, 2026-12-22, with "primary" since PAIRING-136), with Yes and No, No the default. The app's popup asks
+  with Factory reset and Cancel, Cancel the default, and one that is dismissed changes nothing. Tests:
   each of the four ways removes the primary and a paired device and leaves `pairing.json` fresh;
-  a reset with no primary page open works; the dialog's No resets nothing; a failed write resets
+  a reset with no primary page open works; the popup's Cancel resets nothing; a failed write resets
   nothing; and after a reset the first of two claims wins. Every entry point does the same
   (decision 7, 2026-12-22: no narrowing); a reset started on the PC then opens the PC's browser
   (PAIRING-65).
@@ -1269,11 +1268,11 @@ PAIRING-21):
   `gameslate status` says "GameSlate isn't running on this computer: nothing answered on port
   `<port>`." and exits 1.
 
-  The fingerprint shows on the PC's own Share page too, under the link: "GameSlate's
-  certificate: SHA-256 `<fingerprint>`, valid until `<date>`. Optional: compare this with the
-  installed certificate's details on your device." It is a check, not a step: the landing
-  page's steps don't ask for it, and it shows neither there nor on another device's Share page
-  (the PC's answer to another device holds no fingerprint).
+  The fingerprint shows on the PC's own Help page too, while other devices may connect
+  (SETTINGS-846): "To check a device has the right certificate, compare: `<fingerprint>`, valid until
+  `<date>`". It is a check, not a step: the landing page's steps don't ask for it, and it shows
+  neither there nor on another device's Help (the PC's answer to another device holds no
+  fingerprint).
 - **PAIRING-39** When the minute check (PAIRING-02) fails (avahi can't be asked or gives a name a
   certificate can't hold, or a new server certificate can't be made), Share with another device,
   on every device, and `gameslate status` say: "GameSlate couldn't check this PC's secure
@@ -1282,8 +1281,8 @@ PAIRING-21):
   off, takes the line away. As a refused turn-on is (NETWORK-09), it is said by the PC's answer
   to `GET /api/network`, never worked out on the device. (Decided here, 2026-12-18: a failed
   check left a working page saying nothing while the link could go stale.)
-- **PAIRING-21** Under the link and the QR code, and in the start-up lines, the
-  app says: "The connection is encrypted. On a device that installed GameSlate's certificate,
+- **PAIRING-21** Behind the Connect card's "About this connection", and in the start-up lines, the
+  app says (Share keeps to the short answers of Help, SETTINGS-846): "The connection is encrypted. On a device that installed GameSlate's certificate,
   your browser checks it's really your PC. On one that went past the warning instead, it
   can't: that keeps out other people on your Wi-Fi who are only looking, not someone set on
   getting in. Install the certificate only from your own Wi-Fi, and only on your own devices: a
@@ -1470,7 +1469,7 @@ tells no page the phone's name). The page itself is `settings.md`, SETTINGS-843 
   device's own page and `gameslate pairing`'s terminal, and nowhere else: not `gameslate status`
   or the start-up lines (the PC's log keeps those), no log line, no problem report, and not to
   another paired device or an unpaired one. Proved by: tests that name a device and read each.
-- _PAIRING-141 (not built: step 4) **Add a device** is a page of its own, `#settings/share/add`, in two
+- **PAIRING-141** **Add a device** is a page of its own, `#settings/share/add`, in two
   numbered steps. 1, "Scan this with your phone's camera": one QR code, of the landing page by the
   PC's address (its `.local` name where the PC has none), the address under it, and in small print
   "Doesn't open? Try" the `.local` name. 2, "Type this code when it asks", "Follow the steps on
@@ -1478,22 +1477,20 @@ tells no page the phone's name). The page itself is `settings.md`, SETTINGS-843 
   No code is in the QR code or in either address (PAIRING-12, 101). The page opens only on a code just made:
   its address alone makes none and shows Share. Done, a step back or leaving Settings takes the
   digits off the page. Replaces PAIRING-11's and 115's page. Proved by: page tests and
-  `tools/ui-check-add-device.mjs`._
-- _PAIRING-142 (not built: step 4) After five wrong tries (PAIRING-77) the boxes give way to "That code
+  `tools/ui-check-add-device.mjs`.
+- **PAIRING-142** After five wrong tries (PAIRING-77) the boxes give way to "That code
   stopped working after five wrong tries." and **Make a new code**, which shows a new one and
-  cancels the old. Proved by: a page test and a hook test._
-- _PAIRING-143 (not built: step 4) A code still waiting after Done is one quiet row under the devices:
-  "A code is waiting", its minutes left, and Cancel. Proved by: a page test._
-- _PAIRING-144 (not built: step 4) An iPhone or iPad that opens the landing page by address is told in
+  cancels the old. Proved by: a page test and a hook test.
+- **PAIRING-143** A code still waiting after Done is one quiet row under the devices:
+  "A code is waiting", its minutes left, and Cancel. Proved by: a page test.
+- **PAIRING-144** An iPhone or iPad that opens the landing page by address is told in
   plain words that one tap is left and where it goes: "One more tap: iPhone and iPad open
   GameSlate by its name.", a button **Continue** to the landing page on the name, and under it
-  what to check if that doesn't open. Proved by: landing page tests._
+  what to check if that doesn't open. Proved by: landing page tests.
 
 ## Not in this slice
 
 - Name constraints on GameSlate's certificate (the maintainer accepted their absence,
   2026-12-18: risk a).
-- Renaming a device.
-- A code typed on a phone instead of a QR code.
 - Pairing over the Tailscale tier.
 - On-device AI (#16), which can build on https where the browser offers WebGPU (the spike).
