@@ -252,3 +252,14 @@ user profile and started with its own home folder and port, with no firewall rul
   app?") opened two seconds later: the prompt moves from install to this moment, as the note
   under the switch says (NETWORK-13).
 - `POST {"lan":false}`: back to `127.0.0.1` and `::1` only (NETWORK-04).
+
+## The Share page's words (the maintainer, 2026-12-29)
+
+- _NETWORK-44 (not built: with SETTINGS-843) What Share says beside the switch is one line, by
+  what is true now. On: "Turn this off on public Wi-Fi." and the i. Off, on the PC: "Turn this on
+  to use GameSlate on a phone or tablet.", and on Windows that Windows may ask, and to choose
+  Allow; no Add a device and no devices. Off, on another device: that only the PC can turn it on,
+  and no switch. Kept on by the PC (NETWORK-08): "This PC keeps sharing on, so other devices can
+  always connect." and the i, and no switch. That turning it off disconnects the device in hand,
+  and what Windows asks, are also in Help (SETTINGS-846). Replaces the note of NETWORK-13 and the
+  sentence of NETWORK-14 on this page. Proved by: page tests, one a state._

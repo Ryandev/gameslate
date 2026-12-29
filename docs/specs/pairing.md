@@ -1424,6 +1424,69 @@ what it can't (PAIRING-63). Factory reset from the PC removes a wrong primary
 under the decisions above); the PC's browser opens at once so the player is the likely first
 claimer (PAIRING-65).
 
+## Names, and adding a device in two steps (the maintainer, 2026-12-29)
+
+**Decided (the maintainer, 2026-12-29), from two pictures:** the Share page with nothing but its
+switch, Add a device and the devices ("I dont want the help dumped here, do we have a help page"),
+Add a device as a page of its own with one QR code ("much better"), "Primary device" for "Main
+device", and a name the player types ("can we get 'Joshuas iPhone' here?": a browser tells no page
+the phone's name, so the player types it). The page itself is `settings.md`, SETTINGS-843 to 848.
+
+### What a typed name sends, and to whom (`security-design.md`)
+
+| Field | Who controls it | Who receives it, through what |
+|---|---|---|
+| The typed name (`givenName`, 1 to 40 characters, PAIRING-138) | whoever types it: the PC, the primary device, or a paired device for itself. **A paired device may not be the player's to trust with words**, so it is hostile text | the PC's own page (loopback), the primary device's page and that device's own page (TLS), as text; the PC's terminal, in `gameslate pairing list` and `pairing main`, where an escape code could rewrite the y/N question. Nobody else (PAIRING-140) |
+| The guessed kind (`name`, "iPhone · Safari") | the core, from its fixed list (PAIRING-13, 123) | the same, and always beside a typed name (PAIRING-139), so a device named "The PC" still reads "iPhone · Safari" |
+| Which device is renamed (`id`, in the request) | the PC or the primary device | the PC. A paired device that is not the primary sends none: the PC takes it from the device's session (PAIRING-137) |
+| The QR code of Add a device: `http://<the PC's address>:<port>/` | the core | whoever reads the screen. It holds no code: plain http could be read or rewritten on the way (PAIRING-12, 101) |
+| The eight digits | the core | whoever reads the screen, typed over https (PAIRING-75, 76) |
+
+- _PAIRING-136 (not built: this change's step 2) The device that adds and removes others is called the
+  **primary device** in every place at once: the app, the PC's answers, the terminal, the banners,
+  the tray's log, the unpaired page, the README and these specs. None says "main device". The
+  command `gameslate pairing main` keeps its name, as somebody may have it written down. Proved
+  by: a scan of the tracked and new files for the old words._
+- _PAIRING-137 (not built: step 3) `POST /api/pairing/rename` gives a device a name. The PC and the
+  primary device name any paired device, by its id. Any other paired device names itself only: the
+  PC takes which one from the device's session, and a request of its that carries an id, its own
+  included, is refused and changes nothing. An unpaired device is refused. An id that isn't paired
+  any more is refused in those words. Proved by: route tests with a row for each asker._
+- _PAIRING-138 (not built: step 3) The PC checks the name when it is saved, whatever the page checked:
+  spaces at its ends are dropped, then it is 1 to 40 characters of plain text with something to
+  see in it. A control character, a line break, a text-direction character or any other hidden
+  character is refused, not removed, in the words "A name is 1 to 40 characters, with no line
+  breaks or hidden characters." The two joiners that emoji and some scripts need are kept. An
+  empty name takes the typed name away, and the device reads as the PC guessed it again. Proved
+  by: a table of names, the escape codes of a terminal among them._
+- _PAIRING-139 (not built: step 3) The typed name is kept apart from the guess, in a field of its own in
+  `pairing.json`, and the guess is always shown beside it: in the devices list, in the questions
+  that name a device, and in the terminal. A rename changes nothing else of the device, lasts over
+  a restart, and one that can't be written is refused and changes nothing. A `pairing.json` from
+  before reads as it did. Proved by: store, command and page tests._
+- _PAIRING-140 (not built: step 3) The typed name goes to the PC's page, the primary device's page, that
+  device's own page and `gameslate pairing`'s terminal, and nowhere else: not `gameslate status`
+  or the start-up lines (the PC's log keeps those), no log line, no problem report, and not to
+  another paired device or an unpaired one. Proved by: tests that name a device and read each._
+- _PAIRING-141 (not built: step 4) **Add a device** is a page of its own, `#settings/share/add`, in two
+  numbered steps. 1, "Scan this with your phone's camera": one QR code, of the landing page by the
+  PC's address (its `.local` name where the PC has none), the address under it, and in small print
+  "Doesn't open? Try" the `.local` name. 2, "Type this code when it asks", "Follow the steps on
+  your phone first": the eight digits, one to a box, and "Works once, for 15 minutes". Then Done.
+  No code is in the QR code or in either address (PAIRING-12, 101). The page opens only on a code just made:
+  its address alone makes none and shows Share. Done, a step back or leaving Settings takes the
+  digits off the page. Replaces PAIRING-11's and 115's page. Proved by: page tests and
+  `tools/ui-check-add-device.mjs`._
+- _PAIRING-142 (not built: step 4) After five wrong tries (PAIRING-77) the boxes give way to "That code
+  stopped working after five wrong tries." and **Make a new code**, which shows a new one and
+  cancels the old. Proved by: a page test and a hook test._
+- _PAIRING-143 (not built: step 4) A code still waiting after Done is one quiet row under the devices:
+  "A code is waiting", its minutes left, and Cancel. Proved by: a page test._
+- _PAIRING-144 (not built: step 4) An iPhone or iPad that opens the landing page by address is told in
+  plain words that one tap is left and where it goes: "One more tap: iPhone and iPad open
+  GameSlate by its name.", a button **Continue** to the landing page on the name, and under it
+  what to check if that doesn't open. Proved by: landing page tests._
+
 ## Not in this slice
 
 - Name constraints on GameSlate's certificate (the maintainer accepted their absence,

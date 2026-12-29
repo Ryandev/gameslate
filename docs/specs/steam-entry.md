@@ -137,6 +137,13 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   page has just put there (STEAMENTRY-14, 15); a controller's A arrives as Enter from Steam's layouts.
   _(the lead, #1075, 2026-12-29)_
 
+- _STEAMENTRY-27 (not built: with SETTINGS-843 to 847) Share, Add a device and Help are worked by the
+  arrows and Enter, and so by a controller: from the switch, Down reaches the i, then Add a device,
+  then each device; an opened device's buttons are reached and pressed; in the name field Escape or
+  B puts the field away with nothing saved, and the page stays. The digits on Add a device are
+  larger on a TV (1920 x 1080) than on a small screen. Held by page tests and
+  `tools/ui-check-add-device.mjs`. (the maintainer, 2026-12-29)_
+
 ## The sizes
 
 - _STEAMENTRY-05 (not built: #1025, step 2) Settings suits **1280 x 800** (a Steam Deck, by

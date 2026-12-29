@@ -2794,3 +2794,38 @@ only hex, from the plugin's list or from the player's own file, is ever shown.)_
   on a phone upright or a Steam Deck; where the window is too short for the whole pop-up, the pop-up
   scrolls and the code does not shrink. _(the lead, 2026-12-29, #1096: on a phone on its side the
   code was 0 px high, so there was nothing to scan)_
+
+## Share, Help and the Danger zone (the maintainer, 2026-12-29)
+
+From an approved picture: "I dont want the help dumped here, do we have a help page where you can
+place your accordian & maybe we add an i button next to 'Turn this off on public WiFi'".
+
+- _SETTINGS-843 (not built: `pairing.md`'s step 4) Share with another device holds, in this order
+  and no more: the switch, one line under it with an i (NETWORK-44), **Add a device**, and **Your
+  devices**. No QR code, link, certificate, explanation or Factory reset is on it; what is wrong
+  (the PC's own words, the disc's) is still said there. A device that can't add others (paired, not
+  the primary) has "To add a device, use the primary device or the PC." in place of the button, and
+  **This device**, its own row._
+- _SETTINGS-844 (not built: `pairing.md`'s step 3) A device is a row that opens on a press and closes on the next: its name, the
+  guessed kind under a typed name, "Connected now" or when it was last seen ("Last seen yesterday,
+  18:18"), the **Primary device** pill, a chevron. Open, it has **Rename**, and for a device that
+  isn't the primary **Remove** and, on the PC, **Make primary** between them; each still asks as
+  before (SETTINGS-742, PAIRING-79). When the PC's own browser is the primary the list starts with
+  a row **This PC** that has the pill and does not open._
+- _SETTINGS-845 (not built: `pairing.md`'s step 3) Rename puts a field, **Name**, in place of the buttons, holding the typed
+  name or nothing, with the guess as its hint, and the focus in it. Save or Enter sends it; the
+  field stays with what was typed and the PC's words under it when the PC refuses; Cancel or Escape
+  puts it away. The focus then goes back to **Rename**. The field and the buttons are 44 px or
+  more, and the text 16 px or more, so iOS doesn't zoom._
+- _SETTINGS-846 (not built: step 4) **Help** is a page of Settings, first in the Help group, `#settings/help`. Under
+  "Sharing with other devices" it has three questions, all closed, one answered at a time: "Is it
+  safe on public Wi-Fi?", "It won't connect", "What is the primary device?". The i of Share opens it
+  a step under Share, `#settings/share/help`, with the first question open and in view; the step
+  before returns to Share. GameSlate's certificate to compare is in the first answer on the PC's own
+  page only, while other devices may connect (PAIRING-20)._
+- _SETTINGS-847 (not built: the same step) The i is a link of 44 x 44 px or more, named "Is it safe on public Wi-Fi?", that no
+  part of the switch's own row covers: a press on it never turns sharing off, by touch, key or
+  controller._
+- _SETTINGS-848 (not built: the same step) Factory reset is in the Danger zone and nowhere else in the app. Where the device may
+  not reset, its row keeps its place, icon and chevron, greyed, and a press says under it "Only the
+  primary device or the PC can do this." and opens nothing. Replaces SETTINGS-422's sentence._

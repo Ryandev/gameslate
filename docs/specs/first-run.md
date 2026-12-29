@@ -189,6 +189,10 @@ Linux the launch option is the player's yes to it, and the build question then f
 - **FIRSTRUN-09** On an iPhone or iPad the certificate steps still follow the scan
   (PAIRING-31), and the landing page says how many there are before the first one ("4 short
   steps").
+- _FIRSTRUN-103 (not built: with PAIRING-141) The Connect card's QR code (FIRSTRUN-01, 07) is the
+  landing page by the PC's address, as Add a device's is, with that address under it and "Doesn't
+  open? Try" the `.local` name; where the PC has no home address it is the name, and nothing is
+  said to try instead. (the maintainer, 2026-12-29)_
 
 ### Play: two questions, one after the other
 
