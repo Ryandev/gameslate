@@ -70,6 +70,10 @@ function plainPathProblem(folder: string): string | null {
     return null;
 }
 
+/** Whether `file` is a plain path on a drive letter, so a screen can name it and the folder rule
+ * can judge it (WINDOWS-04): not a share's, a device's or a stream's. */
+export const isPlainWindowsPath = (file: string): boolean => plainPathProblem(file) === null;
+
 /* Windows follows at most 63 reparse points in one path */
 const MAX_LINKS = 63;
 

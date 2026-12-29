@@ -57,6 +57,7 @@ function ask(check: (desk: ReturnType<typeof daemonConsent>) => void): void {
                 say: () => {},
                 reading: new ReadingNow(() => 0),
                 unread: () => {},
+                changed: () => {},
             }),
         );
     } finally {

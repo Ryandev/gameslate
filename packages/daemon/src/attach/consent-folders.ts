@@ -21,7 +21,8 @@ export function readChanged(
     const { gameId, run } = attach;
     if (readable) deps.readable(attach);
     else deps.unreadable(gameId);
-    if (run === undefined) return;
+    /* an emulator's own folder is not the game's (SETTINGS-120) */
+    if (run === undefined || run.via !== undefined || run.path === null) return;
     if (readable) deps.runFolder?.(gameId, run.path);
     else deps.programGone?.(gameId);
 }
