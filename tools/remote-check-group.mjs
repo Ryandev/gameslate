@@ -71,6 +71,8 @@ export function runGroup(
             killTimer = setTimeout(() => signalGroup('SIGKILL'), deps.graceMs ?? KILL_GRACE_MS);
         };
         const timer = setInterval(() => {
+            /* a group being stopped is left alone: a tick could SIGSTOP it again after SIGCONT */
+            if (ending) return;
             if (abandoned())
                 return abandoned.lapsed?.()
                     ? end('the laptop stopped sending its lease', 'lease')
