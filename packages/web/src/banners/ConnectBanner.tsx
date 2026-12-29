@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PairingView } from '@gameslate/sdk';
 import { useBuildAsked } from '../panels/BuildQuestionSlot.js';
 import { CARD_ASKED_FOR_MS, ConnectPopup, useCardAsk } from '../panels/ConnectCard.js';
+import { ClosingFirst } from '../panels/ConnectThen.js';
 import type { StreamStatus } from './NoGameBanner.js';
 
 /** The Connect card where a game is showing, when the PC just asked for it (the tray's choice or
@@ -18,8 +19,6 @@ export function ConnectBanner(props: {
     /** the read question's pop-up is up (FIRSTRUN-17), known in this render */
     popUpUp?: boolean;
     recheck?: () => void;
-    /** Add a device: makes the code and opens it in Settings (SETTINGS-790) */
-    onAddDevice?: () => void;
 }) {
     const { asked, problem } = useCardAsk();
     const buildAsked = useBuildAsked();
@@ -44,14 +43,16 @@ export function ConnectBanner(props: {
         return () => window.clearTimeout(timer);
     }, [asked, emptyPage, up]);
     if (!visible) return null;
+    const close = () => setClosed(true);
     return (
-        <ConnectPopup
-            pairing={props.pairing}
-            away={props.away}
-            told={problem}
-            {...(props.recheck ? { recheck: props.recheck } : {})}
-            {...(props.onAddDevice ? { onAddDevice: props.onAddDevice } : {})}
-            onClose={() => setClosed(true)}
-        />
+        <ClosingFirst onClose={close}>
+            <ConnectPopup
+                pairing={props.pairing}
+                away={props.away}
+                told={problem}
+                {...(props.recheck ? { recheck: props.recheck } : {})}
+                onClose={close}
+            />
+        </ClosingFirst>
     );
 }

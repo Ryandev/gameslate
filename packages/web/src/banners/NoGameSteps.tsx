@@ -1,4 +1,5 @@
 import type { PairingView } from '@gameslate/sdk';
+import type { AppModel } from '../hooks/useAppModel.js';
 import { usePcOs, startsByItself, type PcRead } from '../hooks/usePcOs.js';
 import { ConnectCard, useCardAsk } from '../panels/ConnectCard.js';
 
@@ -7,6 +8,13 @@ const emulatorStep = (read: PcRead | undefined): string | null =>
     read?.pcOs === 'windows' && read.windowsGames !== true
         ? 'Start a PlayStation game in RetroArch or DuckStation. The first time, GameSlate asks to read it.'
         : null;
+
+/** A game is running that the PC does not read, so the steps to start one are not for it
+ * (FIRSTRUN-27): the PC says so by the line under the bar, which is how it tells Never, a blocked
+ * game and an unsupported one alike (`unsupportedGame`), or by a plugin's failed read
+ * (`readingStopped`). A streaming game has a page and needs neither. */
+export const gameRunsUnread = (live: AppModel['live']): boolean =>
+    live.unsupportedGame !== null || live.readingStopped !== null;
 
 /**
  * The page's body while no game is live (SHELL-57): the next steps, under the banner's message
@@ -20,8 +28,6 @@ export function NoGameSteps(props: {
     /** the screens that are not on the PC (`null` until the PC says) */
     away?: number | null;
     recheck?: () => void;
-    /** Add a device: makes the code and opens it in Settings (SETTINGS-790) */
-    onAddDevice?: () => void;
     /** the link to the PC is live: when it goes live the PC is asked what it is (SHELL-58) */
     live?: boolean;
     /** a game is running and waits for an answer: its own line says so, not these steps (SHELL-60) */
@@ -61,7 +67,6 @@ export function NoGameSteps(props: {
                 full={ask.asked}
                 told={ask.problem}
                 {...(props.recheck ? { recheck: props.recheck } : {})}
-                {...(props.onAddDevice ? { onAddDevice: props.onAddDevice } : {})}
             />
         </main>
     );

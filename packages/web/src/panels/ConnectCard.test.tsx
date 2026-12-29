@@ -13,13 +13,13 @@ import {
     CONNECT_JOINED,
     CONNECT_KEPT,
     CONNECT_LABEL,
-    THEN_ADD_LINE,
     CARD_ASKED_FOR_MS,
     ConnectCard,
     FOCUS_QUIET_MS,
     CardAskProvider,
 } from './ConnectCard.js';
 import { NetworkProvider } from './NetworkSwitch.js';
+import { AddDeviceContext, ClosingFirst, THEN_ADD_LINE } from './ConnectThen.js';
 
 /* Connect a phone or tablet, on the PC's own page (FIRSTRUN-01, 04, 06, 07, 08). The PC is the
  * test's own fetch. */
@@ -168,12 +168,17 @@ describe('the press and the code card', () => {
         const pc: Pc = { network: ON, calls: [] };
         stubPc(pc);
         const onAdd = vi.fn();
-        const r = render(<ConnectCard pairing={PC} away={1} onAddDevice={onAdd} />);
+        const r = render(
+            <AddDeviceContext.Provider value={onAdd}>
+                <ConnectCard pairing={PC} away={1} />
+            </AddDeviceContext.Provider>,
+        );
         await settle();
         const qr = r.container.querySelector('.share-qr');
         const then = r.container.querySelector('.connect-then');
         expect(then?.textContent).toContain(THEN_ADD_LINE);
-        expect(qr?.compareDocumentPosition(then as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        const order = qr && then ? qr.compareDocumentPosition(then) : 0;
+        expect(order).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
         r.click(r.button('Add a device'));
         expect(onAdd).toHaveBeenCalledTimes(1);
         /* it sends nothing of its own */
@@ -182,6 +187,36 @@ describe('the press and the code card', () => {
         const none = render(<ConnectCard pairing={PC} away={1} />);
         await settle();
         expect(none.text()).not.toContain(THEN_ADD_LINE);
+    });
+
+    it('SETTINGS-790: over a game, the card closes first and then the code is made', async () => {
+        const calls: string[] = [];
+        stubPc({ network: ON, calls: [] });
+        const r = render(
+            <AddDeviceContext.Provider value={() => calls.push('add')}>
+                <ClosingFirst onClose={() => calls.push('close')}>
+                    <ConnectCard pairing={PC} away={1} />
+                </ClosingFirst>
+            </AddDeviceContext.Provider>,
+        );
+        await settle();
+        r.click(r.button('Add a device'));
+        expect(calls).toEqual(['close', 'add']);
+    });
+
+    it('SETTINGS-790: the pop-up over a game offers it, and pressing it takes the pop-up away', async () => {
+        const add = vi.fn();
+        stubPc({ network: ON, asked: true, calls: [] });
+        const r = render(
+            <AddDeviceContext.Provider value={add}>
+                <Banner stream="streaming" />
+            </AddDeviceContext.Provider>,
+        );
+        await settle();
+        expect(r.container.querySelector('.connect-modal .connect-then')).not.toBeNull();
+        r.click(r.button('Add a device'));
+        expect(add).toHaveBeenCalledTimes(1);
+        expect(r.container.querySelector('.connect-modal')).toBeNull();
     });
 
     it('FIRSTRUN-01: a refusal is said in the PC’s words, and the button stays', async () => {
