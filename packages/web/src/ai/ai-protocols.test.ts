@@ -56,8 +56,12 @@ describe('Anthropic requests', () => {
 
     it('answer short calls on Haiku with a smaller budget, without thinking', () => {
         const fast = chatRequest(anthropic, { systemPrompt: 's', turns, fast: true, spend: SPEND });
-        expect(fast.body).toMatchObject({ model: 'claude-haiku-4-5', max_tokens: 1200 });
-        expect(fast.body).not.toHaveProperty('thinking');
+        expect(fast.body).toMatchObject({
+            model: 'claude-haiku-5-5',
+            max_tokens: 1200,
+            /* it thinks unless told not to, and thinking counts toward max_tokens */
+            thinking: { type: 'disabled' },
+        });
         const full = chatRequest(anthropic, {
             systemPrompt: 's',
             turns,

@@ -155,7 +155,7 @@ describe("Chat's options", () => {
         const { r } = chat({ openPanelOptions: 'chat', onChangeOptions });
         r.click(r.button('Draw AI routes onto Map'));
         expect(onChangeOptions).toHaveBeenLastCalledWith({ hintTier: 2, drawMapTrails: false });
-        r.click(r.button('Fast responses (Haiku 4.5)'));
+        r.click(r.button('Fast responses (Haiku 5.5)'));
         expect(onChangeOptions).toHaveBeenLastCalledWith({
             hintTier: 2,
             drawMapTrails: true,

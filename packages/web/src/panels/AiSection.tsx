@@ -233,7 +233,7 @@ function FastToggle(props: Pick<AiSectionProps, 'chatOptions' | 'onChangeChatOpt
     const { chatOptions } = props;
     return (
         <OptionToggle
-            label="Fast AI responses (Haiku 4.5)"
+            label="Fast AI responses (Haiku 5.5)"
             checked={Boolean(chatOptions.fastMode)}
             onToggle={() =>
                 props.onChangeChatOptions({ ...chatOptions, fastMode: !chatOptions.fastMode })

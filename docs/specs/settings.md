@@ -64,8 +64,9 @@
   it, saying why. A reply from an AI that may charge but reports no size (a stopped or cut
   stream, an "Other" server that ignores the usage request) is counted from its text, the
   question and the reply at about four characters a token, and Settings says how many tokens
-  were estimated that way. Only a question the provider refused is free: an HTTP error status, or an
-  overload as the first event of the answer. One given up on (SETTINGS-839), whose connection was
+  were estimated that way. Only a question the provider refused is free (an HTTP error status, or an
+  overload as the first event of the answer), or one that never left: the device was offline and no
+  answer came. One given up on (SETTINGS-839), whose connection was
   lost once it was sent, or that the player stopped may be charged, so it counts, estimated when no
   size came, and tries repeated without an answer reach the limit. The test question counts the
   same way. _(the maintainer,
@@ -131,7 +132,8 @@
   address saved in Settings. Any other request is refused before it is sent, saying why in plain
   words, and a request carrying the key never follows a redirect. A key that is plainly another
   AI's by its first letters (`AIza` Google's, `sk-ant-` Anthropic's, `sk-or-` OpenRouter's) is
-  refused before anything is sent: "This looks like a Google key: pick Google Gemini above."
+  refused before anything is sent to a fixed address: "This looks like a Google key: pick Google
+  Gemini above." A server of the player's own may take any key, so none is refused there.
   _(the maintainer, 2026-12-12; the redirect, review 2026-12-12; another AI's key, review
   2026-12-29)_
 - **SETTINGS-26** The key is never sent to the gaming PC: a request carrying it to GameSlate's own
@@ -2864,6 +2866,8 @@ What goes out: the key, to its own provider only (SETTINGS-25), in requests that
   only when its words are about the key. A check that couldn't be made (no network, a server that is
   down, a key that may not list models) keeps the step open too, with why, "Check again" and Done;
   Done, or Enter in the key's or the address's field, goes on, and the line says "Saved, not
-  checked", with why and "Check again". Enter also closes the step when Change opened it. _(review,
+  checked", with why and "Check again". Done stays while a changed address is checked, so the tap
+  that leaves the address field counts: the step closes once the server answers, and stays open with
+  why when it doesn't. Enter also closes the step when Change opened it. _(review,
   2026-12-29: the step closed under a key half typed, and the rest of it went into the model's
   field)_

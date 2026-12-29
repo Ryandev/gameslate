@@ -104,7 +104,7 @@ function ChatOptionsBlock(props: ChatPanelProps) {
                 }
             />
             <OptionToggle
-                label="Fast responses (Haiku 4.5)"
+                label="Fast responses (Haiku 5.5)"
                 checked={Boolean(options.fastMode)}
                 onToggle={() => onChangeOptions({ ...options, fastMode: !options.fastMode })}
             />

@@ -61,8 +61,7 @@ export type PriceSource = 'model-list' | 'table' | 'none';
 
 const ANTHROPIC_ADDRESS = 'https://api.anthropic.com';
 const GEMINI_OPENAI_ADDRESS = 'https://generativelanguage.googleapis.com/v1beta/openai';
-export const ANTHROPIC_DEFAULT_MODEL = 'claude-sonnet-5-5';
-export const ANTHROPIC_FAST_MODEL = 'claude-haiku-4-5';
+const ANTHROPIC_FAST_MODEL = 'claude-haiku-5-5';
 /* LiteLLM's proxy listens on 4000 (docs.litellm.ai/docs/proxy/virtual_keys) and Ollama on 11434
  * (docs.ollama.com/faq); the page's host is the gaming PC, the usual place for one on the LAN. */
 const LITELLM_PORT = 4000;
@@ -76,7 +75,7 @@ export const AI_KIND_INFO: Record<AiKind, AiKindInfo> = {
         keyLabel: 'API key',
         editableAddress: false,
         defaultAddress: () => ANTHROPIC_ADDRESS,
-        defaultModel: ANTHROPIC_DEFAULT_MODEL,
+        defaultModel: 'claude-sonnet-5-5',
         fastModel: ANTHROPIC_FAST_MODEL,
         usage: 'device',
         prices: 'table',
@@ -362,8 +361,10 @@ function keyOrigin(e: AiEndpoint): string | null {
     return originOf(info.editableAddress ? e.baseUrl : info.defaultAddress(''));
 }
 
-/** Why this key is another AI's than the one it was typed for (SETTINGS-25); null when it isn't. */
-export const otherAiKeyProblem = (e: AiEndpoint): string | null => wrongAiForKey(e.kind, e.apiKey);
+/** Why this key is another AI's than the one it was typed for (SETTINGS-25); null when it isn't, or
+ * when it goes to the player's own server, which may take any key. */
+export const otherAiKeyProblem = (e: AiEndpoint): string | null =>
+    AI_KIND_INFO[e.kind].editableAddress ? null : wrongAiForKey(e.kind, e.apiKey);
 
 /** Why a request to `url` may not carry this endpoint's key, in the player's words; null when
  * it may. `pageOrigin` is the gaming PC's page (SETTINGS-26). */

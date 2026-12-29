@@ -150,6 +150,7 @@ describe('the estimate beside a limit', () => {
     it('SETTINGS-37: a dearer fast model sets the estimate, and is not said to cost less', () => {
         const haiku = { ...sonnet, model: 'claude-haiku-5-5' };
         const model = 'claude-haiku-4-5';
+        /* a made-up pair: no fast model GameSlate uses is dearer than a current one */
         const line = limitEstimateLine(
             haiku,
             {
@@ -167,12 +168,12 @@ describe('the estimate beside a limit', () => {
 
     it('SETTINGS-37: with Fast AI responses on, says fast replies cost less when they do', () => {
         const price = lookUpPrice(sonnet, undefined, DAY);
-        const model = 'claude-haiku-4-5';
+        const model = 'claude-haiku-5-5';
         const fast = { model, lookup: lookUpPrice({ ...sonnet, model }, undefined, DAY) };
         expect(
             limitEstimateLine(sonnet, { period: 'day', limit: 200_000, fast }, price, ASSUMED),
         ).toMatch(
-            /GameSlate's chats mostly are\. Fast replies use claude-haiku-4-5, which costs less\.$/,
+            /GameSlate's chats mostly are\. Fast replies use claude-haiku-5-5, which costs less\.$/,
         );
     });
 

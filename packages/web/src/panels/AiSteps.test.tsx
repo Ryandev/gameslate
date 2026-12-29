@@ -1,5 +1,6 @@
+import { guardNotNull } from '@gameslate/sdk';
 import { act } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { AI_KIND_INFO, settingsForKind, type AiKind, type LlmSettings } from '../ai/ai-settings.js';
 import type { FetchFn } from '../ai/llm-stream.js';
 import {
@@ -169,6 +170,40 @@ describe('the key is checked by itself (SETTINGS-842)', () => {
             expect(r.finished()[1]).toMatch(/: Saved, not checked$/);
         },
     );
+
+    it.each([
+        ['answers', listing(['m']), true],
+        ['does not answer', noFetch(), false],
+    ] as const)(
+        'SETTINGS-842: the tap on Done that leaves the address counts, when the new server %s',
+        async (_what, fetchFn, answers) => {
+            const r = setup(settingsForKind('local', HOST), fetchFn);
+            await flush();
+            r.change('Server');
+            type(r.field('Address'), 'http://box.lan:11434/v1');
+            const done = r.button('Done');
+            expect(done).toBeDefined();
+            /* the field loses the focus before the click lands */
+            act(() => r.field('Address')?.focus());
+            blur(r.field('Address'));
+            expect(r.button('Done')).toBe(done);
+            r.click(done);
+            await flush();
+            /* nobody has seen yet why the new address doesn't answer, so that stays open */
+            expect(r.finished().includes('Server: Connected')).toBe(answers);
+            expect(r.field('Address') === null).toBe(answers);
+        },
+    );
+
+    it('SETTINGS-842: Done is not there for another AI until its own check has answered', async () => {
+        const r = setup(gemini({ apiKey: '' }), noFetch());
+        pick(r.container, 'local');
+        await flush();
+        expect(r.button('Done')).toBeDefined();
+        pick(r.container, 'litellm');
+        type(r.field('Virtual key'), 'k');
+        expect(r.button('Done')).toBeUndefined();
+    });
 
     it('SETTINGS-842: a server that answers later closes its address by itself', async () => {
         const fetchFn = noFetch();
@@ -371,6 +406,13 @@ describe('the most it may use in a day (SETTINGS-836)', () => {
             return r.rowLines(LIMIT)[1];
         };
         expect(await lines('claude-haiku-5-5', false)).toBe('Up to about $0.08');
+        expect(await lines('claude-haiku-5-5', true)).toBe('Up to about $0.08');
+        /* a dearer fast model than GameSlate's own, so the other way round is seen too */
+        const { anthropic } = AI_KIND_INFO;
+        const { fastModel } = anthropic;
+        guardNotNull(fastModel, 'Anthropic has no fast model');
+        onTestFinished(() => void (anthropic.fastModel = fastModel));
+        anthropic.fastModel = 'claude-haiku-4-5';
         expect(await lines('claude-haiku-5-5', true)).toBe('Up to about $0.78');
         expect(await lines('claude-sonnet-5-5', false)).toBe('Up to about $1.56');
         expect(await lines('claude-sonnet-5-5', true)).toBe('Up to about $1.56');

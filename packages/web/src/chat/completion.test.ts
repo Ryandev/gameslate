@@ -1,6 +1,6 @@
 import type { GameManifest } from '@gameslate/sdk';
 import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadLlmSettings, settingsForKind } from '../ai/ai-settings.js';
 import { addReplyUsage, emptyUsage } from '../ai/llm-usage.js';
 import type { CompletionContext } from './completion.js';
@@ -366,6 +366,26 @@ describe('runCompletion when the stream goes wrong', () => {
             );
             expect(await done).toBe('failed');
             expect(onReplyUsage).not.toHaveBeenCalled();
+        });
+
+        describe('SETTINGS-11: with the device offline', () => {
+            beforeEach(() => void vi.stubGlobal('navigator', { onLine: false }));
+            afterEach(() => void vi.unstubAllGlobals());
+
+            it('SETTINGS-11: a question that never left counts nothing', async () => {
+                const { onReplyUsage, done } = asked(() =>
+                    Promise.reject(new TypeError('Failed to fetch')),
+                );
+                expect(await done).toBe('failed');
+                expect(onReplyUsage).not.toHaveBeenCalled();
+            });
+
+            it('SETTINGS-11: one answered all the same (a server on this machine) counts', async () => {
+                const words = JSON.stringify({ choices: [{ delta: { content: 'Go north.' } }] });
+                const { onReplyUsage, done } = asked(() => Promise.resolve(sse([words])));
+                expect(await done).toBe('answered');
+                expect(onReplyUsage).toHaveBeenCalledOnce();
+            });
         });
 
         it('SETTINGS-11: turned away inside the stream before a word: nothing at all', async () => {

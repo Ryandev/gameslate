@@ -39,7 +39,7 @@ const works = (models: ModelList | null) =>
  * Whether the key step has its answer (SETTINGS-842): the provider took the key, or the player went
  * on without the check (`accept`). One this device already held when the page opened counts too, so
  * a finished setup opens finished, unless the provider refuses it. `unsure`: the check couldn't be
- * made, and the player hasn't said to go on.
+ * made, and the player hasn't said to go on. `checking`: it hasn't answered yet.
  */
 export function useConnected(s: LlmSettings, models: ModelList | null) {
     const ready =
@@ -54,6 +54,7 @@ export function useConnected(s: LlmSettings, models: ModelList | null) {
     const connected = ready && !refused && (taken || accepted === id);
     return {
         connected,
+        checking: ready && models === null,
         unsure: ready && !connected && uncheckedReason(models) !== null,
         accept: () => setAccepted(id),
     };
@@ -92,9 +93,16 @@ export function useKeyStep(p: {
         steps.release('key');
     };
     const state = steps.stateOf('key');
+    const { checking } = connection;
     const canFinish = connection.unsure || connection.connected;
+    /* Done stays where it was while a new check runs: leaving the address field starts one, and the
+     * tap that left it may be on Done */
+    const [offered, setOffered] = useState(false);
+    useEffect(() => {
+        if (!checking) setOffered(canFinish);
+    }, [checking, canFinish]);
     return {
-        state: { ...state, onDone: canFinish ? finish : undefined },
+        state: { ...state, onDone: canFinish || (checking && offered) ? finish : undefined },
         finish,
         onEdit: () => {
             edited.current = true;
@@ -104,6 +112,7 @@ export function useKeyStep(p: {
         /** another AI: nothing typed for the last one holds its step */
         reset: () => {
             edited.current = false;
+            setOffered(false);
             steps.release('key');
         },
     };

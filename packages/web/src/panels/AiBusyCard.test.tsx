@@ -67,7 +67,7 @@ describe('the busy card in Chat (SETTINGS-840)', () => {
         };
         const { r, onChangeSettings, askAgain } = await show(
             listing(['claude-sonnet-5-5']),
-            'claude-haiku-4-5',
+            'claude-haiku-5-5',
             claude,
         );
         r.click(r.button('Use Sonnet 5.5 for now'));

@@ -783,7 +783,7 @@ describe('the usage limit a paid AI needs', () => {
         );
         r.change('Daily limit');
         expect(noteBy(r, 'Daily limit (tokens)')).toMatch(
-            /\. Fast replies use claude-haiku-4-5, which costs less\.$/,
+            /\. Fast replies use claude-haiku-5-5, which costs less\.$/,
         );
     });
 

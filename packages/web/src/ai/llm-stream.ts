@@ -237,9 +237,11 @@ async function streamEvents(
         onEvent(event);
     };
     try {
-        onMayCharge?.(true);
+        /* offline, it never leaves the device; an answer all the same (a server on this machine)
+         * says it did */
+        onMayCharge?.(navigator.onLine !== false);
         const resp = await limit.wait(send(fetchFn, req, limit.signal));
-        if (!resp.ok) onMayCharge?.(false);
+        onMayCharge?.(resp.ok);
         if (isBusyStatus(resp.status)) throw cannotAnswer('turned-away');
         const failure = resp.ok
             ? ''

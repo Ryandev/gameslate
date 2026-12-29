@@ -152,7 +152,7 @@ describe('settingsProblem', () => {
 describe('modelFor', () => {
     it('Anthropic answers short calls on Haiku; an OpenAI-style type keeps its own model', () => {
         const a = { ...settingsForKind('anthropic', HOST), model: 'claude-big' };
-        expect(modelFor(a, true)).toBe('claude-haiku-4-5');
+        expect(modelFor(a, true)).toBe('claude-haiku-5-5');
         expect(modelFor(a, false)).toBe('claude-big');
         const o = { ...settingsForKind('openrouter', HOST), model: 'x/y' };
         expect(modelFor(o, true)).toBe('x/y');
@@ -209,15 +209,26 @@ describe('where the AI key may go', () => {
         ['openai', 'AIzaSyMadeUp', 'This looks like a Google key: pick Google Gemini above.'],
         ['gemini', 'sk-ant-api03-x', 'This looks like an Anthropic key: pick Anthropic above.'],
         ['openai', 'sk-or-v1-x', 'This looks like an OpenRouter key: pick OpenRouter above.'],
-        ['litellm', ' AIzaSyMadeUp ', 'This looks like a Google key: pick Google Gemini above.'],
+        ['anthropic', ' AIzaSyMadeUp ', 'This looks like a Google key: pick Google Gemini above.'],
     ] as const)("SETTINGS-25: %s is never sent another AI's key (%s)", (kind, apiKey, says) => {
-        const s = { ...keyed(kind, 'http://192.168.1.9:4000/v1'), apiKey };
-        const at = AI_KIND_INFO[kind].editableAddress
-            ? s.baseUrl
-            : settingsForKind(kind, HOST).baseUrl;
+        const at = settingsForKind(kind, HOST).baseUrl;
+        const s = { ...keyed(kind, at), apiKey };
         expect(keyDestinationProblem(s, `${at}/models`, PAGE)).toBe(says);
         expect(() => keyedHeaders(s, { method: 'GET', url: `${at}/models` }, PAGE)).toThrow(says);
         expect(() => spendingHeaders(s, `${at}/chat/completions`, SPEND, PAGE)).toThrow(says);
+    });
+
+    it.each(
+        (['litellm', 'openai-compatible'] as const).flatMap(kind =>
+            ['sk-ant-api03-x', 'sk-or-v1-x', 'AIzaSyMadeUp'].map(apiKey => [kind, apiKey] as const),
+        ),
+    )("SETTINGS-25: %s, the player's own server, may take any key (%s)", (kind, apiKey) => {
+        const own = 'http://192.168.1.9:4000/v1';
+        const s = { ...keyed(kind, own), apiKey };
+        const listed = keyedHeaders(s, { method: 'GET', url: `${own}/models` }, PAGE);
+        expect(listed.authorization).toBe(`Bearer ${apiKey}`);
+        const asked = spendingHeaders(s, `${own}/chat/completions`, SPEND, PAGE);
+        expect(asked.authorization).toBe(`Bearer ${apiKey}`);
     });
 
     it.each([

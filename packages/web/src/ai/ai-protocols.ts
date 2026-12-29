@@ -54,6 +54,15 @@ export interface FreeProviderRequest {
 const ANTHROPIC_MAX_TOKENS = 2048;
 const ANTHROPIC_FAST_MAX_TOKENS = 1200;
 
+/* These think before they answer unless told not to, and thinking counts toward `max_tokens`, so a
+ * short reply could end before its first word. Each takes its own word for it; the 5.6 models
+ * refuse both (platform.claude.com/docs/en/build-with-claude/effort, read 2026-12-29). */
+function withoutThinkingFirst(model: string) {
+    if (/^claude-(sonnet|opus)-5-5\b/.test(model)) return { thinking: { type: 'between_tools' } };
+    if (/^claude-haiku-5-5\b/.test(model)) return { thinking: { type: 'disabled' } };
+    return {};
+}
+
 const trimSlash = (url: string) => url.trim().replace(/\/+$/, '');
 
 /** A streamed chat request in the settings' protocol; throws with no usage limit chosen for a
@@ -70,7 +79,6 @@ export function chatRequest(
     const model = modelFor(s, fast);
     const base = trimSlash(s.baseUrl);
     if (AI_KIND_INFO[s.kind].protocol === 'anthropic') {
-        const supportsBetweenTools = /^claude-(sonnet|opus)-5-5\b/.test(model);
         const url = `${base}/v1/messages`;
         return {
             url,
@@ -78,7 +86,7 @@ export function chatRequest(
             body: {
                 model,
                 max_tokens: fast ? ANTHROPIC_FAST_MAX_TOKENS : ANTHROPIC_MAX_TOKENS,
-                ...(supportsBetweenTools ? { thinking: { type: 'between_tools' } } : {}),
+                ...withoutThinkingFirst(model),
                 stream: true,
                 /* the prompt's long fixed part is cached between questions */
                 system: [
