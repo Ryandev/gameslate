@@ -115,6 +115,22 @@ describe('how a job ends (NOTICE-09, 10)', () => {
         vi.restoreAllMocks();
     });
 
+    it('NOTICE-10: a cancelled and a failed build are each said in words about the build, never as GameSlate stopping', () => {
+        const heard: Record<string, string[]> = {};
+        for (const state of ['cancelled', 'failed'] as const) {
+            const { timers } = clock();
+            let d = data(job());
+            const h = renderHook(() => useBusy(d, true, timers));
+            d = data(job({ state }));
+            h.rerender();
+            heard[state] = [h.result.current.said];
+        }
+        expect(heard).toEqual({
+            cancelled: ['Map building stopped'],
+            failed: ['Map building failed'],
+        });
+    });
+
     it('NOTICE-10: the PC going out of reach and back mid-job is not an ending, nor a second start', () => {
         const { timers } = clock();
         let connected = true;
