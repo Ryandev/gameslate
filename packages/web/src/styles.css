@@ -3892,6 +3892,23 @@ select {
     min-width: 0;
     pointer-events: none;
 }
+/* MAP-582: the words in the middle of a Map none of whose floors shows anything yet */
+.map-no-map-yet {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    padding: 0 16px;
+}
+.map-no-map-yet .empty-note {
+    margin: 0;
+    padding: 6px 12px;
+    border-radius: 6px;
+    text-align: center;
+    background: var(--surface, rgba(0, 0, 0, 0.7));
+}
 .map-floor-unvisited {
     width: max-content;
     max-width: 100%;

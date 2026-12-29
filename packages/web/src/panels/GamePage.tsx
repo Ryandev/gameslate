@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from 'react';
 import type { JobStatus } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { mapsHeadline, systemLineOf, type GameEntry } from '../settings/games-list.js';
+import { worksWithLine } from '../settings/game-where.js';
 import { GameMapsButtons } from './GameMapsButtons.js';
 import { hashOfPluginPlace } from '../settings/plugin-hash.js';
 import { FilesAsk, MayChange } from './PluginFiles.js';
@@ -162,6 +163,7 @@ export function GamePage(props: {
     const { entry } = props;
     const { plugin } = entry;
     const system = systemLineOf(entry);
+    const works = worksWithLine(entry.game.where);
     return (
         <div className="game-page">
             {/* the page is titled once, by the game's name, in Settings' own heading (SETTINGS-443) */}
@@ -172,6 +174,7 @@ export function GamePage(props: {
                     {props.playing && <PlayingTag />}
                 </p>
             )}
+            {works !== null && <p className="plugin-row-line game-works-with">{works}</p>}
             <MapsBlock
                 entry={entry}
                 job={props.job}

@@ -6,6 +6,7 @@ import { runPairing } from './pairing/cli.js';
 import { openRunningCopy } from './config/running-copy.js';
 import { runConnect } from './cli/connect.js';
 import { runStatus } from './cli/status.js';
+import { offerJson } from './install/installer-offer.js';
 import { runInstallOpen, startOpener, type InstallOpenIo } from './cli/install-open.js';
 import { currentOs } from '@gameslate/sources';
 
@@ -86,6 +87,10 @@ export async function runLoopbackCommand(
             return runCertificate(rest, port, { fetch, ask, say });
         case 'status':
             return runStatus(port, { fetch, say });
+        case 'installer-offer':
+            /* asks no daemon: the installer's build runs it from the unpacked bundle (PLUGINS-84) */
+            say(offerJson().trimEnd());
+            return 0;
         case 'daemon':
         case 'run':
         case 'extract-assets':
