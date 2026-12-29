@@ -1,0 +1,78 @@
+import createDebug from 'debug';
+import { guard, guardNotNull, type PluginManifest } from '@gameslate/sdk';
+import { downloadKnownZip, NetworkFailure, type FetchFn } from './fetch-plugin.js';
+import type { InstallState } from './install-state.js';
+import { addedByPin, knownEntry, type KnownEntry } from './known-plugins.js';
+import { withChoice, withoutWanted, withReason } from './wanted-choice.js';
+import { readWantedFile } from './wanted-file.js';
+
+/*
+ * Reading the installer's choice and trying one plugin of it (PLUGINS-61 to 64, 67): the installer
+ * runs these one at a time (its `serial`), through what it lends in `WantedHost`.
+ */
+
+const log = createDebug('gameslate:install');
+
+/** What one try at a wanted plugin came to (PLUGINS-64, 65): `network` is the only kind tried
+ * again by itself. */
+export type WantedOutcome =
+    | { kind: 'installed' }
+    | { kind: 'here' }
+    | { kind: 'waits'; reason: string }
+    | { kind: 'network'; reason: string }
+    | { kind: 'failed'; reason: string };
+
+export const WAITS_FOR_YES = 'it asks for more than you were shown';
+
+export interface WantedHost {
+    state(): InstallState;
+    write(state: InstallState): void;
+    index: readonly KnownEntry[];
+    fetch: FetchFn;
+    /** whether a copy is recorded or loaded under this id */
+    isHere(id: string): boolean;
+    /** installs the zip as a first start (PLUGINS-63) */
+    install(zip: Buffer, pin: { url: string; manifest: PluginManifest }): Promise<void>;
+}
+
+/** Reads the file and records the choice; the reason it can't be read, or null. A missing file
+ * wants nothing and an unreadable one installs nothing: neither is ever "all" (PLUGINS-26). */
+export function adoptChoice(host: WantedHost, file: string): string | null {
+    const read = readWantedFile(file, host.index.length);
+    if (read.kind === 'read') {
+        const next = withChoice(host.state(), read.choice, host.index, id => host.isHere(id));
+        if (next !== host.state()) host.write(next);
+    }
+    return read.kind === 'unreadable' ? read.reason : null;
+}
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** Fetches and installs one wanted plugin's pinned zip. What can't be installed stays wanted, with
+ * its reason in the core's words; the caller decides whether to try again. */
+export async function tryWanted(host: WantedHost, id: string): Promise<WantedOutcome> {
+    const { wanted } = host.state();
+    const want = Object.hasOwn(wanted, id) ? wanted[id] : undefined;
+    guard(want, `${id} isn't a plugin the installer chose`);
+    const pin = knownEntry(id, host.index);
+    guardNotNull(pin, `${id} isn't a plugin the core knows`);
+    if (host.isHere(id)) {
+        host.write(withoutWanted(host.state(), id));
+        return { kind: 'here' };
+    }
+    if (addedByPin(pin, want.permissions).length > 0) {
+        host.write(withReason(host.state(), id, WAITS_FOR_YES));
+        return { kind: 'waits', reason: WAITS_FOR_YES };
+    }
+    try {
+        await host.install(await downloadKnownZip(host.fetch, pin), pin);
+        return { kind: 'installed' };
+    } catch (e) {
+        /* Reported: kept at the plugin's wanted entry for Settings → Plugins to say, and returned
+         * to the loop; the start goes on (PLUGINS-64) */
+        log('first start: %s not installed: %s', id, errorText(e));
+        const reason = errorText(e);
+        host.write(withReason(host.state(), id, reason));
+        return { kind: e instanceof NetworkFailure ? 'network' : 'failed', reason };
+    }
+}

@@ -1,0 +1,54 @@
+import createDebug from 'debug';
+import { pluginPermissions } from '@gameslate/sdk';
+import { PERMISSION_CONTEXT } from '../config/build-pins.js';
+import { knownEntry, type KnownEntry } from './known-plugins.js';
+import type { InstallState } from './install-state.js';
+import type { Choice } from './wanted-file.js';
+
+/*
+ * What the installer's choice does to `installed.json` (PLUGINS-26, 62, 67): pure functions from
+ * one state to the next, so the installer's own file stays about installing.
+ */
+
+const log = createDebug('gameslate:install');
+
+/** The state after a choice is read: a new `installId` makes it the recorded choice and its ids,
+ * those of the index not already here, the wanted ones. The same `installId` changes nothing,
+ * whatever has been installed or removed since (PLUGINS-62, 67). */
+export function withChoice(
+    state: InstallState,
+    choice: Choice,
+    index: readonly KnownEntry[],
+    isHere: (id: string) => boolean,
+): InstallState {
+    if (state.chosen?.installId === choice.installId) return state;
+    const wanted: InstallState['wanted'] = {};
+    for (const id of choice.ids) {
+        const pin = knownEntry(id, index);
+        if (!pin) {
+            log('plugins-wanted.json names %s, which this GameSlate does not hold: left out', id);
+        } else if (!isHere(id)) {
+            wanted[id] = {
+                permissions: pluginPermissions(pin.manifest, PERMISSION_CONTEXT),
+                reason: null,
+            };
+        }
+    }
+    return { ...state, chosen: choice, wanted };
+}
+
+/** The state with `id` no longer wanted (installed, removed, or found here). */
+export function withoutWanted(state: InstallState, id: string): InstallState {
+    const { [id]: _done, ...rest } = state.wanted;
+    return { ...state, wanted: rest };
+}
+
+/** The state with the reason `id` isn't installed yet, kept at its wanted entry. */
+export function withReason(state: InstallState, id: string, reason: string): InstallState {
+    const entry = Object.hasOwn(state.wanted, id) ? state.wanted[id] : undefined;
+    if (!entry) return state;
+    return {
+        ...state,
+        wanted: { ...state.wanted, [id]: { ...entry, reason: reason.slice(0, 300) } },
+    };
+}

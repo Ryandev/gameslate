@@ -31,6 +31,8 @@ import * as known from './known-plugins.js';
 import { previewOf } from './preview.js';
 import { checkedEntry } from './update-check.js';
 import { recordYes } from './record-yes.js';
+import { withoutWanted } from './wanted-choice.js';
+import { adoptChoice, tryWanted, type WantedHost, type WantedOutcome } from './wanted-install.js';
 
 /*
  * Plugins the player adds by URL (docs/plugin-architecture.md, "Hosting on GitHub"). Layout under
@@ -56,8 +58,9 @@ export type { InstallerOptions } from './install-options.js';
 
 /** `added`: installed from a URL whose preview the player confirmed; `confirmed`: an update
  * whose files they were shown; `by-itself`: an automatic update, which installs only when it
- * asks for nothing new. */
-type HowInstalled = 'added' | 'confirmed' | 'by-itself';
+ * asks for nothing new; `first-start`: the installer's choice, which the player has not been shown
+ * file by file, so it records no file line (PLUGINS-06, 63). */
+type HowInstalled = 'added' | 'confirmed' | 'by-itself' | 'first-start';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -193,6 +196,45 @@ export class PluginInstaller {
         });
     }
 
+    /** Why the installer's choice can't be read, or null (PLUGINS-61): shown at Settings → Plugins. */
+    choiceProblem: string | null = null;
+
+    /** Each plugin the installer's choice still has to install, and why not yet (PLUGINS-26). */
+    wanted(): InstallState['wanted'] {
+        return this.state.wanted;
+    }
+
+    /** Reads the installer's choice (PLUGINS-61, 62; wanted-install.ts). */
+    adoptChoice(file: string): Promise<void> {
+        return this.serial(() => {
+            this.choiceProblem = adoptChoice(this.wantedHost(), file);
+            return Promise.resolve();
+        });
+    }
+
+    /** Tries one wanted plugin: its pinned zip, installed as a first start (PLUGINS-63, 64). */
+    installWanted(id: string): Promise<WantedOutcome> {
+        return this.serial(() => tryWanted(this.wantedHost(), id));
+    }
+
+    private wantedHost(): WantedHost {
+        return {
+            state: () => this.state,
+            write: state => this.write(state),
+            index: this.index,
+            fetch: this.opts.fetch,
+            isHere: id =>
+                this.find(id) !== undefined || this.opts.loaded().some(p => p.manifest.id === id),
+            install: (zip, pin) =>
+                this.activate(
+                    zip,
+                    pin.manifest,
+                    { url: pin.url, kind: 'index', autoUpdate: false },
+                    'first-start',
+                ),
+        };
+    }
+
     /** Installs the pending update the player saw (its zip's sha256): refused if another
      * version has been found since, whose permissions they haven't seen. */
     update(id: string, sha256: string): Promise<void> {
@@ -213,7 +255,7 @@ export class PluginInstaller {
             this.opts.fileGrants.forget(id);
             removeFolders(this.opts.root, id);
             const { [id]: _removed, ...rest } = this.state.plugins;
-            this.write({ ...this.state, plugins: rest });
+            this.write({ ...withoutWanted(this.state, id), plugins: rest });
             await this.opts.reload();
         });
     }
@@ -337,7 +379,8 @@ export class PluginInstaller {
         how: HowInstalled,
     ): Promise<void> {
         /* a yes the record can't take is refused before anything changes (FILES-07) */
-        const recordProblem = how === 'by-itself' ? null : this.opts.fileGrants.problem();
+        const recordsYes = how === 'added' || how === 'confirmed';
+        const recordProblem = !recordsYes ? null : this.opts.fileGrants.problem();
         guard(!recordProblem, () => `${recordProblem}`);
         try {
             await this.activateChecked(zip, published, source, how);
@@ -365,7 +408,7 @@ export class PluginInstaller {
         const { manifest, files } = checkedZip(zip, published, this.opts.loaded());
         /* an earlier yes under this id never covers the plugin added now, not even when its own
          * yes fails to save after the swap below: its builds then wait for a Review (FILES-22) */
-        if (how === 'added') this.opts.fileGrants.forget(manifest.id);
+        if (how === 'added' || how === 'first-start') this.opts.fileGrants.forget(manifest.id);
         const { id, version } = manifest;
         const staged = unpackToStaging(this.opts.root, files, id);
         const installed: InstalledPlugin = {
@@ -392,6 +435,7 @@ export class PluginInstaller {
                         ...this.state,
                         loading: null,
                         plugins: { ...this.state.plugins, [id]: installed },
+                        wanted: withoutWanted(this.state, id).wanted,
                     }),
             });
         } finally {
@@ -401,7 +445,7 @@ export class PluginInstaller {
         /* the player confirmed this zip, its file lines shown (FILES-10); one installing itself
          * asked for nothing new */
         log('installed %s %s from %s', id, version, source.url);
-        if (how !== 'by-itself') recordYes(this.opts.fileGrants, manifest);
+        if (how === 'added' || how === 'confirmed') recordYes(this.opts.fileGrants, manifest);
     }
 
     /* own keys only: an id like `constructor` must not find Object.prototype's */

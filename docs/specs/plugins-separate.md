@@ -216,6 +216,48 @@ that fails a check is used, and a failed list never lowers what the core's own i
   then published (PLUGINS-17). The maps and pictures built for its games are kept unless the player
   says otherwise (SETTINGS-102). (the maintainer, 2026-12-25, #547)_
 
+### The first start, daemon side (step 2 of the build order)
+
+The criteria above that name the first run's page, the Plugins page, the cog's busy bar and the
+signed list (PLUGINS-06's list request, PLUGINS-07, the page lines of PLUGINS-25) stay italic until
+their screens are built. What the daemon does alone is held here, in narrower criteria that cite
+the ones they build on. Nothing writes `plugins-wanted.json` yet (step 3).
+
+- **PLUGINS-61** The daemon reads `plugins-wanted.json` (PLUGINS-05, 26) once at its start, checked
+  with a schema: `installId` (a short plain string) and `ids` (plugin ids, no repeats, at most as
+  many as the index holds). **A missing file means nothing is wanted**: nothing is installed, no
+  request is made, and the daemon never reads it as "all". A file that can't be read (not JSON, a
+  wrong shape, an id that isn't a plugin id, a repeat, more ids than the index holds) installs
+  nothing, is left where it is, is never read as "all", and its reason is kept for Settings →
+  Plugins (`choiceProblem`). An id of the right shape that the index does not hold is not installed
+  and is left out of `wanted`. (PLUGINS-26; the maintainer, 2026-12-25, #547)
+- **PLUGINS-62** Reading a file writes into `installed.json` `chosen` (the file's `installId` and
+  ids, empty for none) and `wanted` (each id of the index still to install, with the permissions
+  the index shows for it). The file is read again only when its `installId` is not the recorded one;
+  after that losing the file changes nothing, and the record survives a restart. (PLUGINS-26)
+- **PLUGINS-63** A first-start install (`how = 'first-start'`) records no file line and gives no
+  reading Allow, so "Read this game?" and the first build's question ask as for any plugin the
+  player has not yet answered (FILES-09); it forgets an earlier yes under the same id, as an added
+  plugin does. It is saved as an index install with its update switch off (SETTINGS-93). (PLUGINS-06)
+- **PLUGINS-64** At its start the daemon installs each wanted id, one at a time, through
+  `installKnown`'s path: one GET of the pinned zip each, nothing else. An id leaves `wanted` when it
+  is installed, or found already installed or loaded. One that fails stays in `wanted` with the
+  reason in the core's words (a rejected version's fixed words, or the network's own). **A failed
+  download never fails the start**, and a failure never stops the next id. (PLUGINS-06, 26)
+- **PLUGINS-65** A wanted plugin that failed on the network is tried again after 15 seconds, then 1,
+  5 and 15 minutes, then 1 hour, and no more (five retries; the next start begins again), each
+  wait counted on the monotonic clock. A hash or manifest mismatch, or a rejected version, is not
+  retried by itself. These retries are not a check for updates. (PLUGINS-25)
+- **PLUGINS-66** `POST /api/plugins/try-again { pluginId }` tries one wanted plugin at once and
+  starts its waits over. It is taken only from the PC's own page (PAIRING-10): a socket that is
+  not loopback, a Host that is not a loopback name, a proxy header or a foreign Origin is refused,
+  and an id that is not wanted is refused with its reason. (PLUGINS-25)
+- **PLUGINS-67** No request is made for a plugin the player did not choose, or while nothing is
+  wanted; a plugin the player removes or installs by hand leaves `wanted` and is not put back by a
+  later start, a new core or the same file read again. A wanted plugin whose pin now asks for more
+  than the permissions kept with it (a newer core's pin) is not installed by itself: it waits for
+  the player's yes, with the reason "it asks for more than you were shown". (PLUGINS-06, 08, 10)
+
 ### A plugin that won't load, and no going back
 
 - **PLUGINS-09** There is no rollback: the kept previous version, the `rollback` route, `skipVersion`
