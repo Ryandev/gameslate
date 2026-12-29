@@ -10,6 +10,7 @@ export function steamSettingsProblems(
             controls: number;
             reached: number;
             missing?: string[];
+            gone?: string[];
         }[];
         inner: {
             found: boolean;
@@ -29,3 +30,10 @@ export function checkSteamSettings(
         expect: (label: string, ok: boolean, message: string) => void;
     },
 ): Promise<void>;
+export function readControls(): {
+    controls: number;
+    names: string[];
+    focus: string;
+    index: number;
+    first: { inBanner: boolean; onFirstItem: boolean };
+};

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { steamSettingsProblems } from '../tools/ui-check-steam-settings.mjs';
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest';
+import { readControls, steamSettingsProblems } from '../tools/ui-check-steam-settings.mjs';
 
 /* STEAMENTRY-18 to 20: the judge of tools/ui-check-steam-settings.mjs fails, on made-up measurements,
  * a toast with the first focus, a page with nothing in focus or an unreached control, and a switch
@@ -137,5 +138,49 @@ describe('ui-check-steam-settings: Settings by keys alone', () => {
                 sw: { found: true, changed: false, kept: true },
             })[0],
         ).toContain('did not change');
+    });
+});
+
+describe('ui-check-steam-settings: what it counts and how it names a control', () => {
+    it('a control the walk took off the page is not asked of it, and says nothing when none is missed', () => {
+        const m = {
+            ...good,
+            pages: [
+                ...good.pages.slice(1),
+                page('ai', { controls: 17, reached: 17, gone: ['INPUT type=password "API key"'] }),
+            ],
+        };
+        expect(steamSettingsProblems('x', m)).toEqual([]);
+        const missed = {
+            ...m,
+            pages: [
+                ...m.pages.slice(0, -1),
+                page('ai', { controls: 17, reached: 16, missing: ['Model'] }),
+            ],
+        };
+        expect(steamSettingsProblems('x', missed)).toEqual([
+            'x: ai: the arrows reach 16 of its 17 controls (not: Model)',
+        ]);
+    });
+    it('an input with no words is named by its label and what it is', () => {
+        const rects = vi
+            .spyOn(Element.prototype, 'getClientRects')
+            .mockReturnValue([{}] as unknown as DOMRectList);
+        document.body.innerHTML =
+            '<div class="settings-own"><div class="settings-card-body">' +
+            '<label><span>API key</span><input type="password" autocomplete="off"></label>' +
+            '<input type="text" placeholder="Pick a model">' +
+            '<button aria-label="Close">x</button><button>Save</button></div></div>';
+        try {
+            expect(readControls().names).toEqual([
+                'INPUT type=password "API key"',
+                'INPUT type=text placeholder=Pick a model',
+                'Close',
+                'Save',
+            ]);
+        } finally {
+            rects.mockRestore();
+            document.body.replaceChildren();
+        }
     });
 });

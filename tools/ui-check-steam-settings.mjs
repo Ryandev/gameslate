@@ -97,10 +97,26 @@ export function steamSettingsProblems(label, m) {
 }
 
 /** Run in the page: Settings' own controls, as the arrows see them (visible, in page order). */
-function readControls() {
+export function readControls() {
     const FOCUSABLE =
         'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
     const shut = el => el.closest('[hidden], [inert], [aria-hidden="true"]') !== null;
+    /* what to call a control in a failure line, so any miss can be found: its words, else the label
+     * around it or its aria-label, else what it is (INPUT type=password "API key") */
+    function nameOf(el) {
+        const words = (el.getAttribute('aria-label') || el.textContent || '')
+            .replace(/\s+/g, ' ')
+            .trim();
+        if (words !== '') return words.slice(0, 40);
+        const label = el.closest('label')?.querySelector('span')?.textContent?.trim() ?? '';
+        const bits = ['type', 'name', 'id', 'placeholder']
+            .map(a => (el.getAttribute(a) ? `${a}=${el.getAttribute(a)}` : ''))
+            .filter(Boolean);
+        return `${el.tagName}${bits.length ? ` ${bits.join(' ')}` : ''}${label ? ` "${label}"` : ''}`.slice(
+            0,
+            80,
+        );
+    }
     const own = scope =>
         [...(scope?.querySelectorAll(FOCUSABLE) ?? [])].filter(
             el => !shut(el) && el.getClientRects().length > 0,
@@ -122,9 +138,7 @@ function readControls() {
     })();
     return {
         controls: mine.length,
-        names: mine.map(el =>
-            (el.getAttribute('aria-label') || el.textContent || el.tagName).trim().slice(0, 40),
-        ),
+        names: mine.map(nameOf),
         focus,
         index: mine.indexOf(active),
         first: {
@@ -152,6 +166,9 @@ async function reach(what, step) {
  * another line, then Left, need not return, and the walk would go on from a place it never chose (the
  * Thinkpad's n1088c run lost its way this way on Plugins, Supported games and the AI page). */
 async function probeSideways(page, note, read) {
+    /* a choice among radios takes Right and Left as its own (it changes the choice, and with it the fields
+     * the page shows: ChoiceRows), so a probe there would change the page it is counting */
+    if (await page.evaluate(() => document.activeElement?.type === 'radio')) return;
     const here = await page.evaluateHandle(() => document.activeElement);
     for (const side of ['ArrowRight', 'ArrowLeft']) {
         await page.keyboard.press(side);
@@ -163,6 +180,18 @@ async function probeSideways(page, note, read) {
 
 async function arrowsReach(page, names) {
     const seen = new Set();
+    await page.evaluate(() => {
+        const body = document.querySelector('.settings-card-body');
+        window.__walkStart = [
+            ...(body?.querySelectorAll(
+                'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])',
+            ) ?? []),
+        ].filter(
+            el =>
+                el.closest('[hidden], [inert], [aria-hidden="true"]') === null &&
+                el.getClientRects().length > 0,
+        );
+    });
     const read = () => page.evaluate(readControls);
     const note = at => {
         if (at.index >= 0) seen.add(at.index);
@@ -178,7 +207,23 @@ async function arrowsReach(page, names) {
             await probeSideways(page, note, read);
         }
     }
-    return { reached: seen.size, missing: names.filter((_, i) => !seen.has(i)) };
+    /* Down and Up through a choice among radios choose as they go (a keyboard's arrows, as native radio
+     * buttons do, and a controller mapped to them): the fields of the provider first chosen are then gone
+     * from the page, and are not unreached controls of it. A control still on the page, unreached, is. */
+    const gone = await page.evaluate(() =>
+        (window.__walkStart ?? []).map(
+            el =>
+                !el.isConnected ||
+                el.getClientRects().length === 0 ||
+                el.closest('[hidden], [inert], [aria-hidden="true"]') !== null,
+        ),
+    );
+    const unseen = names.map((name, i) => ({ name, i })).filter(c => !seen.has(c.i));
+    return {
+        reached: seen.size,
+        missing: unseen.filter(c => !gone[c.i]).map(c => c.name),
+        gone: unseen.filter(c => gone[c.i]).map(c => c.name),
+    };
 }
 
 const LIST = '.settings-row[data-page]';
@@ -224,16 +269,18 @@ async function measurePages(page) {
         }
         await page.waitForTimeout(700);
         const at = await page.evaluate(readControls);
-        const { reached, missing } = await arrowsReach(page, at.names);
+        const { reached, missing, gone } = await arrowsReach(page, at.names);
         const out = await leave(page);
         pages.push({
             id,
             opened,
             left: out.left,
             focus: at.focus,
-            controls: at.controls,
+            /* the controls the walk itself took off the page are not asked of it */
+            controls: at.controls - gone.length,
             reached,
             missing,
+            gone,
         });
         if (out.lost) break;
     }
