@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { GameState } from '@gameslate/sdk';
+import { guardNotNull, type GameState } from '@gameslate/sdk';
 import type { GamePlugin } from '@gameslate/sources';
 import { describe, expect, it, vi } from 'vitest';
 import { IpcMessageSchema } from '../config/boundaries.js';
@@ -139,7 +139,9 @@ describe('runLaunchWrapper', () => {
             /* REPORTS-25: each connection lets a failed read be told again */
             expect(relinked).toHaveBeenCalledTimes(2);
         } finally {
-            process.kill(sleepChild() ?? 0, 'SIGTERM');
+            const sleep = sleepChild();
+            guardNotNull(sleep, 'the wrapped sleep is not running');
+            process.kill(sleep, 'SIGTERM');
             await run;
             await ipc.stop();
             fs.rmSync(dir, { recursive: true, force: true });

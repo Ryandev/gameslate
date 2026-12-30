@@ -343,7 +343,7 @@ The report (an artifact) and the job summary name each one, with its file and li
 - A red night opens the issue "mutation: the nightly run is red"; the next green one closes it. A new
   scheduled job tells someone when it fails, in the change that adds it. Why: this one failed every
   night for its first eight and nobody knew (#1121).
-- Spec: `docs/specs/mutation.md` (MUTATION-01 to 09).
+- Spec: `docs/specs/mutation.md` (MUTATION-01 to 10).
 
 ## Coverage
 

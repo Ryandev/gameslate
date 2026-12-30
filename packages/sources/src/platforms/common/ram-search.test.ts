@@ -244,7 +244,7 @@ describe.skipIf(process.platform !== 'linux')('a search of a real process (WINME
         guard(pid > 0, 'sleep did not start');
     });
     afterAll(() => {
-        process.kill(pid);
+        if (pid > 0) process.kill(pid);
     });
 
     async function heapEnd(): Promise<bigint> {

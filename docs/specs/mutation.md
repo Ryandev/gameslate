@@ -33,6 +33,11 @@ runaway watchdog killing about 650 test runs (`unattended-work.md`).
 - **MUTATION-09** A test file that can't pass on code Stryker has rewritten is left out of the
   mutation run by name, with its reason (`LEFT_OUT` in `vitest.mutation.config.ts`), and still
   runs in every `yarn test`.
+- **MUTATION-10** No test can signal its own process group or everything: in every test
+  `process.kill` takes a named process or group and refuses 0, 1, -1 and what is no whole number
+  (`tests/safe-kill.ts`). Why: a mutant that never started the
+  wrapped game left a test without its child's pid, and its `?? 0` stopped the whole GitHub runner
+  (2026-12-29); an ordinary failure of that test would have stopped the session it ran in.
 
 ## Design calls made while building (2026-12-21, for the maintainer's review)
 
