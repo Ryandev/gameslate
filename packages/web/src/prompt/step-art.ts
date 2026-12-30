@@ -1,4 +1,5 @@
 import {
+    cellViewFor,
     layerViewBox,
     resolveLayerSvgUrl,
     type GameState,
@@ -39,6 +40,25 @@ const mapUrl = (deps: StepArtDeps, layerId: string): string | null =>
         ? `/local-assets/${deps.gameId}/maps/${layerId}.${deps.imageExt}${deps.rev ? `?r=${deps.rev}` : ''}`
         : null;
 
+/* a floor that names no cells, or names one the strictest level ("Only what I've found") draws
+ * now, is drawn at every level: there the Map has something to show (SPOILERS-85, #1170) */
+function surelyDrawsSomething(layer: MapLayer, state: GameState | null): boolean {
+    const names = [layer.exploredWhen, layer.secretWhen, layer.drawnWhen];
+    if (names.every(n => n === undefined)) return true;
+    const view = cellViewFor(layer, state, 'found');
+    return names.some(n => n !== undefined && Object.keys(n).some(cell => view(cell) === 'shown'));
+}
+
+/**
+ * The floor of a step with no pin: the first built one the Map draws something on. With none
+ * sure, the first built one stays, and the cut (`useCutArt`) leaves the picture out if the
+ * drawing has nothing shown (a cell the layer doesn't name is drawn, which only the drawing tells).
+ */
+function placeFloorOf(deps: StepArtDeps, map: LocationMap): MapLayer | undefined {
+    const built = map.layers.filter(l => mapUrl(deps, l.id) !== null);
+    return built.find(l => surelyDrawsSomething(l, deps.state ?? null)) ?? built[0];
+}
+
 /**
  * The place: the Render picture of the pin's floor with the pin's spot in it; a step with no pin
  * (or whose pin isn't on the map) gets the whole place's first built floor, no spot (MISSIONS-42).
@@ -49,9 +69,7 @@ function placeOf(
     pinId: string | undefined,
 ): PlacePicture | null {
     const found = pinId === undefined ? null : findPinOnMap(map, lm => lm.id === pinId);
-    const layer = found
-        ? map.layers.find(l => l.id === found.layerId)
-        : map.layers.find(l => mapUrl(deps, l.id) !== null);
+    const layer = found ? map.layers.find(l => l.id === found.layerId) : placeFloorOf(deps, map);
     const url = layer ? mapUrl(deps, layer.id) : null;
     if (!layer || !url) return null;
     const cells = cellsOf(deps, map, layer, found?.lm.cell);

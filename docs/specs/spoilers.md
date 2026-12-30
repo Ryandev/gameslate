@@ -491,7 +491,10 @@ device and never sent anywhere but as the filter above.
   keeps shut (`secretWhen`) or the game hasn't marked (`drawnWhen`) stays out, as on the Map. The
   picture is centred on the pin, with its ring, only where a drawn room is the pin's own; otherwise
   (its room is held back, or it names no room the drawing holds) it is the drawn rooms whole with no
-  ring, since the Map withholds that pin (MAP-172). What counts as drawn is what the Map's own cut draws, so a floor whose
+  ring, since the Map withholds that pin (MAP-172). A step with no pin takes, among its place's
+  built floors, the first one the Map surely draws something on (a floor naming no cells, or one
+  with a named cell drawn at "Only what I've found"); where none is sure, the first built floor,
+  whose cut then leaves the picture out if nothing is drawn (#1170). What counts as drawn is what the Map's own cut draws, so a floor whose
   only drawn cells cut nothing out has no picture. A floor with a `drawnWhen` is cut at every
   level, "Everything" too, as the Map's is (MAP-581); at "Everything" a floor with neither
   `exploredWhen` nor `secretWhen`, or none of them held back, is drawn as before. If the drawing

@@ -2,6 +2,8 @@ import type { WalkthroughStep } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { guardNotNull } from '@mabelguide/sdk';
 import { oneLayerMap, pin, state } from '../testing/fixtures.js';
+import type { LocationMapConfig, MapLayer } from '@mabelguide/sdk';
+import { guideContext } from './guide-context.js';
 import { stepArtFor, type StepArtDeps } from './step-art.js';
 
 /* SPOILERS-85: what a step's place carries so its picture can be cut by the Map's own function */
@@ -59,5 +61,47 @@ describe('SPOILERS-85: a floor that names cells says what the Map’s cut needs'
     it('SPOILERS-85: no state read yet is null, never a made-up one', () => {
         const { state: _gone, ...noState } = deps();
         expect(stepArtFor(noState, step(), 'here')?.place?.cells?.state).toBeNull();
+    });
+});
+
+describe('SPOILERS-85: a step with no pin takes a floor the Map draws something on (#1170)', () => {
+    type Rules = Pick<MapLayer, 'exploredWhen'>;
+    const twoFloors = (upper: Rules, lower: Rules) => ({
+        ...plain,
+        layers: [
+            { ...layer, id: 'f1', ...upper },
+            { ...layer, id: 'f2', ...lower },
+        ],
+    });
+    const explored = (cell: string): Rules => ({ exploredWhen: { [cell]: { flag: cell } } });
+    const noPin = (map: LocationMapConfig, flags: Record<string, boolean>) =>
+        guideContext({
+            catalogue: undefined,
+            gameId: 'oot',
+            localIcons: new Set(),
+            imageExt: 'webp',
+            gameState: state({ locationId: 'here', flags }),
+            locMap: map,
+            locationNames: {},
+            routeTo: () => undefined,
+            ask: () => undefined,
+            art: { rev: 'r7', maps: new Set(['f1', 'f2']), actors: new Set(), actorNotes: null },
+        }).stepArt?.(step({ pinId: undefined }), 'here');
+
+    it('SPOILERS-85: the first floor has nothing explored, so the picture is the second floor', () => {
+        const map = twoFloors(explored('a'), explored('b'));
+        /* a flag not read is unknown, which the Map draws: the flags are read and false */
+        expect(noPin(map, { a: false, b: true })?.place?.url).toMatch(/\/f2\./);
+        expect(noPin(map, { a: true, b: false })?.place?.url).toMatch(/\/f1\./);
+    });
+
+    it('SPOILERS-85: a floor naming no cells always draws, so it beats a held-back first floor', () => {
+        const map = twoFloors(explored('a'), {});
+        expect(noPin(map, { a: false })?.place?.url).toMatch(/\/f2\./);
+    });
+
+    it('SPOILERS-85: with nothing drawn on any floor the first stays, and the cut leaves no picture', () => {
+        const map = twoFloors(explored('a'), explored('b'));
+        expect(noPin(map, { a: false, b: false })?.place?.url).toMatch(/\/f1\./);
     });
 });
