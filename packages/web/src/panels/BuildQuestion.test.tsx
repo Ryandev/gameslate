@@ -336,7 +336,7 @@ describe('the question', () => {
         expect(BUILD_LEAVES).toMatch(/stay allowed.*map building stays on.*any of its games/);
     });
 
-    it('FIRSTRUN-10: it is a dialog that scrolls as the share sheet does, holds the rest of the page inert, and takes the focus', () => {
+    it('FIRSTRUN-10: it is a dialog that scrolls, holds the rest of the page inert, and takes the focus', () => {
         start(<BuildQuestion facts={askOf()} api={api()} />);
         const d = dialog();
         expect(d?.getAttribute('aria-modal')).toBe('true');

@@ -3,7 +3,7 @@
  * Offline check of "Build the maps for <game>?" (docs/specs/first-run.md, FIRSTRUN-10, 13) at a
  * phone (390 px), an iPad (820 x 1180) and a short laptop (1280 x 480), in the real built CSS, with
  * Chromium. The real question is drawn over a page with the PC's answers stood in for, in two
- * looks: for a screen that may change plugins (the scrolling pop-up the share sheet uses) and for
+ * looks: for a screen that may change plugins (a scrolling pop-up) and for
  * one that may not (one line on the Map, no buttons). Twenty-four folders and a very long title make it tall,
  * so a pop-up that does not scroll fails on the short laptop. Measured with getBoundingClientRect: the pop-up lies
  * inside the screen, every button can be scrolled into the pop-up and the screen, buttons are a
