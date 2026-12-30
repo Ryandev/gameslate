@@ -1,0 +1,62 @@
+{
+  "name": "Mabel",
+  "areas": [
+    {
+      "id": "map",
+      "title": "The Map",
+      "paths": ["packages/web/src/map/", "packages/web/src/nav/"]
+    },
+    {
+      "id": "missions",
+      "title": "Missions",
+      "paths": [
+        "packages/web/src/panels/MissionsPanel",
+        "packages/web/src/widgets/Mission",
+        "packages/web/src/widgets/Walkthrough"
+      ]
+    },
+    {
+      "id": "inventory",
+      "title": "Inventory",
+      "paths": ["packages/web/src/panels/InventoryPanel", "packages/web/src/widgets/Inventory"]
+    },
+    {
+      "id": "ref",
+      "title": "Ref",
+      "paths": ["packages/web/src/manual/", "packages/web/src/widgets/Reference"]
+    },
+    {
+      "id": "chat",
+      "title": "Chat",
+      "paths": [
+        "packages/web/src/ai/",
+        "packages/web/src/chat/",
+        "packages/web/src/panels/ChatPanel",
+        "packages/web/src/prompt/"
+      ]
+    },
+    { "id": "guides", "title": "Your own guides", "paths": ["packages/web/src/guides/"] },
+    { "id": "spoilers", "title": "Spoilers", "paths": ["packages/web/src/spoilers/"] },
+    { "id": "settings", "title": "Settings", "paths": ["packages/web/src/settings/"] },
+    {
+      "id": "connecting",
+      "title": "Connecting a phone or tablet",
+      "paths": [
+        "packages/daemon/src/network/",
+        "packages/daemon/src/pairing/",
+        "packages/daemon/src/tls/",
+        "packages/web/src/connection/"
+      ]
+    },
+    { "id": "building-maps", "title": "Building maps", "paths": ["packages/daemon/src/assets/"] },
+    { "id": "plugins", "title": "Plugins", "paths": ["packages/daemon/src/plugins/"] },
+    { "id": "installing", "title": "Installing", "paths": ["deploy/linux/", "deploy/windows/"] },
+    { "id": "updates", "title": "Updates", "paths": ["packages/daemon/src/updates/"] },
+    {
+      "id": "tv",
+      "title": "On the TV",
+      "paths": ["deploy/gs-steam-entry", "packages/web/src/gamepad/"]
+    },
+    { "id": "tray", "title": "The Windows tray", "paths": ["packages/daemon/src/tray/"] }
+  ]
+}

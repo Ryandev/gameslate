@@ -21,6 +21,8 @@ const STEP_MS = 10_000;
 const SWITCH = 'Let other devices on this network connect';
 
 const HOLD_MS = 900;
+/* longer than the 300 ms the page ignores a press after it places the focus (STEAMENTRY-28) */
+const QUIET_MS = 450;
 
 /* what is wrong with one press of the switch in the Steam entry */
 function pressProblems(label, p) {
@@ -145,6 +147,8 @@ async function measureWay(browser, { port, game }, size, steam) {
         const card = await openSettingsPage(page, 'share');
         const toggle = card.locator('.share-page').getByRole('switch', { name: SWITCH });
         await reach('the network switch', () => toggle.waitFor());
+        /* the page has just put this switch in focus: a press inside its quiet time is a double press's and is held (STEAMENTRY-28) */
+        await page.waitForTimeout(QUIET_MS);
         const first = await pressOnce(page, toggle);
         const second = await pressOnce(page, toggle);
         /* the page's audio is still the recorder, never a real one */
