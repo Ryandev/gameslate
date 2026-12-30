@@ -49,3 +49,12 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   Node API) fails it there too, naming the game and every such game at once; nothing of the folder is in the build. _(the lead session,
   2026-12-30: two games in a row, Resident Evil 4 and Metal Gear Solid, held code the sandbox refuses and passed every
   check, for no list named them yet)_
+- **TEMPLATE-20** `@mabelguide/sdk/testing` exports `unseenRows(catalogue, story?)`: it plays the pack with every item held, then every
+  mission and Ref entry done (a done condition that takes an item away wins) and every Missions section's reveal holding, and gives a
+  line for each Missions or Ref row that the strictest spoiler level (Only what I’ve found) still draws as "Not seen yet", read as the
+  Missions and Reference pages read it, through the sdk's own `spoilerView` and `unseenNames`. A row titled with the name of a thing
+  not held stays "?" for good unless something else reveals it. It throws, naming it, on a condition it can't make hold, and on a
+  `story` naming a variant the catalogue lacks, as `playAsNext` does. _(#1188: thirteen Final Fantasy IX side quests would never have
+  shown their titles, with every test green)_
+- **TEMPLATE-21** The template's next-step test asserts `unseenRows` is empty for every pack, so every new plugin repo gets the check,
+  and it carries no copy of the play.
