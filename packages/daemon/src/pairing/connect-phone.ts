@@ -2,7 +2,7 @@
  * "Connect a phone or tablet" asked at the PC itself (docs/specs/first-run.md, FIRSTRUN-04, 05):
  * the tray's choice (a call inside the daemon, as Factory reset) and `gameslate connect` (the
  * loopback route). Two things come of it: the network is turned on, but only when GameSlate has a
- * main device already, and the PC's own page is told, once and for a minute, to show the card. The
+ * primary device already, and the PC's own page is told, once and for a minute, to show the card. The
  * address alone asks for nothing: no query, fragment or link reaches either.
  */
 
@@ -30,7 +30,7 @@ export interface ConnectOutcome {
 }
 
 export interface ConnectDeps {
-    /** who the main device is (PAIRING-59) */
+    /** who the primary device is (PAIRING-59) */
     main: () => 'none' | 'pc' | 'device';
     /** whether other devices may connect now */
     isOn: () => boolean;
@@ -40,10 +40,10 @@ export interface ConnectDeps {
     log: (line: string) => void;
 }
 
-/* The words for a PC with no main device: it opens the page, which claims, and the page's button
+/* The words for a PC with no primary device: it opens the page, which claims, and the page's button
  * does the rest (FIRSTRUN-04). */
 export const NO_MAIN_YET =
-    'GameSlate has no main device yet: its page on this computer claims that first, and its Connect a phone or tablet button does the rest.';
+    'GameSlate has no primary device yet: its page on this computer claims that first, and its Connect a phone or tablet button does the rest.';
 
 export class ConnectPhone {
     private askedAt: number | null = null;
@@ -52,8 +52,8 @@ export class ConnectPhone {
 
     constructor(private readonly deps: ConnectDeps) {}
 
-    /** The PC asked for the card. With a main device the network turns on first; with none it is
-     * left off, so no other device can load GameSlate first and become the main one. Either way
+    /** The PC asked for the card. With a primary device the network turns on first; with none it is
+     * left off, so no other device can load GameSlate first and become the primary one. Either way
      * the PC's page is told once to show the card. */
     async fromPc(): Promise<ConnectOutcome> {
         const outcome = await this.turnOnWhenMain();
@@ -140,7 +140,7 @@ export function connectRoutes(connect: ConnectPhone, onlyPc: string): Route[] {
     ];
 }
 
-/** The daemon's: who the main device is from its pairing, the switch from its network. */
+/** The daemon's: who the primary device is from its pairing, the switch from its network. */
 export function daemonConnect(
     pairing: { viewFor: (asker: { kind: 'pc' }) => PairingView },
     network: () => { turnOnForPc: () => Promise<string | null>; isOn: boolean },

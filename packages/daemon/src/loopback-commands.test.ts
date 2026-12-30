@@ -118,7 +118,7 @@ describe('gameslate pairing reset opens the PC’s page (PAIRING-65)', () => {
         expect(c.open).toHaveBeenCalledTimes(1);
         expect(c.open).toHaveBeenCalledWith('xdg-open', `http://localhost:${daemon.port}/`);
         expect(c.lines).toEqual([
-            'GameSlate was reset. Every device is removed, including the main one. The next device to open GameSlate becomes the main device.',
+            'GameSlate was reset. Every device is removed, including the primary one. The next device to open GameSlate becomes the primary device.',
             'Opening GameSlate in your browser to set up this PC.',
         ]);
     });
@@ -128,7 +128,7 @@ describe('gameslate pairing reset opens the PC’s page (PAIRING-65)', () => {
         expect(await c.run()).toBe(0);
         expect(c.open).not.toHaveBeenCalled();
         expect(c.lines[1]).toContain(
-            `No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its main device. On this PC, open http://localhost:${daemon.port}/ in its browser`,
+            `No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its primary device. On this PC, open http://localhost:${daemon.port}/ in its browser`,
         );
     });
 
@@ -205,7 +205,7 @@ describe('gameslate connect (FIRSTRUN-05)', () => {
     const claim = () =>
         fetch(`http://localhost:${daemon.port}/api/pairing/claim`, { method: 'POST', body: '{}' });
 
-    it('FIRSTRUN-04, 05: with no main device it turns nothing on, says so, and opens the PC’s page', async () => {
+    it('FIRSTRUN-04, 05: with no primary device it turns nothing on, says so, and opens the PC’s page', async () => {
         const { exit, lines, open } = await run({ DISPLAY: ':0' });
         expect(exit).toBe(0);
         expect(daemon.lanAccess).toBe(false);
@@ -216,7 +216,7 @@ describe('gameslate connect (FIRSTRUN-05)', () => {
         );
     });
 
-    it('FIRSTRUN-05: with a main device it turns the network on, and the page it opens has no query or fragment', async () => {
+    it('FIRSTRUN-05: with a primary device it turns the network on, and the page it opens has no query or fragment', async () => {
         expect((await claim()).status).toBe(200);
         const { exit, open } = await run({ DISPLAY: ':0' });
         expect(exit).toBe(0);

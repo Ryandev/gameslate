@@ -4,7 +4,7 @@ import type { PairingView } from '@gameslate/sdk';
 import { renderHook } from '../testing/renderHook.js';
 import { usePairing, type MakeMainResult } from './usePairing.js';
 
-/* PAIRING-79: the real hook behind Make main. */
+/* PAIRING-79: the real hook behind Make primary. */
 
 const dev = (id: string, main: boolean) => ({
     id,
@@ -39,7 +39,7 @@ const settle = () => act(async () => {});
 afterEach(() => vi.unstubAllGlobals());
 
 describe('usePairing makeMain (PAIRING-79)', () => {
-    it('PAIRING-79, 111: a 200 posts the id to /api/pairing/main, shows the answer’s view and resolves who the main device was', async () => {
+    it('PAIRING-79, 111: a 200 posts the id to /api/pairing/main, shows the answer’s view and resolves who the primary device was', async () => {
         const posts = stubPc({
             status: 200,
             body: { view: AFTER, before: { id: 'old', name: 'iPad · Safari' } },

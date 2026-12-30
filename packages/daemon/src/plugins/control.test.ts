@@ -723,7 +723,12 @@ describe('PluginControl: the files a plugin reads', () => {
             accepted: false,
             problem: null,
             /* none of the three exists in this test's home: said by the PC (FIRSTRUN-95) */
-            notHere: ['~/roms/missing', '~/ROMs/g', '~/Games/g'],
+            places: ['~/roms/missing', '~/ROMs/g', '~/Games/g'].map(folder => ({
+                folder,
+                sub: null,
+                files: ['*'],
+                here: false,
+            })),
         });
     });
 

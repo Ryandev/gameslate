@@ -707,7 +707,7 @@ describe('a plugin page: plugins added by URL', () => {
         const r = render(<OnPluginPage api={a} mayChange at={null} />);
         r.click(r.button('Show'));
         expect(a.setHidden).not.toHaveBeenCalled();
-        expect(r.text()).toContain('~/ROMs/n64: every .z64 file');
+        expect(r.text()).toContain('Reads .z64 files from:~/ROMs/n64');
         r.click(r.button('Cancel'));
         expect(a.acceptFiles).not.toHaveBeenCalled();
         expect(a.setHidden).not.toHaveBeenCalled();

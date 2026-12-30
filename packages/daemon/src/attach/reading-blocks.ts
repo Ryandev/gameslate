@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { writePrivateFileOrThrow } from '../config/boundaries.js';
+import type { PcGameFolders } from '../game-folders/game-folders.js';
+import type { ReadableInputs } from '../game-folders/input-folders.js';
+import { offDirs, withoutOff } from '../game-folders/switched-off.js';
 import { GamePermissions, recordOf, type GameRecord } from './game-permissions.js';
 import {
     BLOCKS_FILE as FILE,
@@ -144,6 +147,15 @@ export class ReadingBlocks {
         const now = this.now();
         if (now.kind === 'problem') return now.reason;
         return folderIsBlocked(now.folders, folder, resolve) ? FOLDER_BLOCKED : null;
+    }
+
+    /** What is read from a folder without the switched-off ones inside it (FILES-43), or why nothing is. */
+    withoutOff<R extends ReadableInputs>(
+        read: R,
+        pc: PcGameFolders,
+    ): (R & { leftOut: boolean }) | string {
+        const now = this.now();
+        return now.kind === 'problem' ? now.reason : withoutOff(read, offDirs(now.folders, pc), pc);
     }
 
     /** Blocks or allows a game. Returns the reason it wasn't kept, or null. `offered` says a loaded

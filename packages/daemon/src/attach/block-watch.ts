@@ -1,3 +1,4 @@
+import type { FolderSwitches } from '../assets/extract-cli.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { DirectAttach } from './direct-attach.js';
 import { folderResolver, type PcGameFolders } from '../game-folders/game-folders.js';
@@ -7,10 +8,17 @@ import { ReadingBlocks } from './reading-blocks.js';
 /** What the daemon clears as it starts watching: a delete of maps that was interrupted (SETTINGS-721). */
 export { clearLeftoversAtStart as clearLeftovers } from '../plugins/delete-leftovers.js';
 
-/** The `extract-assets` check of a folder the player offered: why it may not be read, or null (SETTINGS-76). */
-export function folderCheck(configDir: string, pc: PcGameFolders) {
+/** The `extract-assets` checks of a folder the plugin offers (SETTINGS-76, FILES-43); `held`: the game's
+ * folders are all off (SETTINGS-670). */
+export function folderCheck(configDir: string, pc: PcGameFolders, held: boolean): FolderSwitches {
     const blocks = new ReadingBlocks(configDir, line => console.error(line));
-    return (folder: string) => blocks.folderProblem(folder, folderResolver(pc));
+    return {
+        problem: folder =>
+            held
+                ? "this game's folders are off in Permissions"
+                : blocks.folderProblem(folder, folderResolver(pc)),
+        withoutOff: read => blocks.withoutOff(read, pc),
+    };
 }
 
 /** What the readers are given when the cog's switches or the blocks change (SETTINGS-73). */

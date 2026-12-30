@@ -9,13 +9,14 @@ import { UninstallSection } from './UninstallSection.js';
 
 /** What the popup says before it asks: the maintainer's own words for what a factory reset does
  * (PAIRING-18, 62) and what it leaves. */
+export const FACTORY_ASKS = 'Factory reset GameSlate?';
 export const FACTORY_GOES =
-    'Every device is removed, the main one too. The next device to open GameSlate becomes the main device.';
+    'Every device is removed, the primary one too. The next device to open GameSlate becomes the primary device.';
 export const FACTORY_STAYS =
     'Your maps, notes, plugins and permissions. Your games and saves are never touched.';
 
-/** What another device is told in the row's place. */
-const RESET_ELSEWHERE = 'Factory reset is only on the main device and on the PC itself.';
+/** What another device is told when it presses the row. */
+export const RESET_ELSEWHERE = 'Only the primary device or the PC can do this.';
 
 /* a reset the PC refused keeps the popup open with the reason (SETTINGS-432) */
 function FactoryResetRow(props: { onReset: () => Promise<string | null> }) {
@@ -36,7 +37,7 @@ function FactoryResetRow(props: { onReset: () => Promise<string | null> }) {
             <DangerRow title="Factory reset" onOpen={() => setAsking(true)} />
             {asking && (
                 <SettingsPopup
-                    title="Factory reset GameSlate?"
+                    title={FACTORY_ASKS}
                     goes={FACTORY_GOES}
                     stays={FACTORY_STAYS}
                     confirm={resetting ? 'Resetting…' : 'Factory reset'}
@@ -73,7 +74,7 @@ function FactoryResetRow(props: { onReset: () => Promise<string | null> }) {
     );
 }
 
-/** The group: Factory reset only where this device may reset (PAIRING-60), then Uninstall. */
+/** The group: Factory reset, greyed where this device may not reset (PAIRING-60), then Uninstall. */
 export function DangerZone(props: { pairing: Pick<PairingApi, 'view' | 'reset'> }) {
     const { view, reset } = props.pairing;
     return (
@@ -83,12 +84,14 @@ export function DangerZone(props: { pairing: Pick<PairingApi, 'view' | 'reset'> 
             </h2>
             <ul className="settings-list">
                 {managesDevices(view) && <FactoryResetRow onReset={reset} />}
-                {/* said, not left out: a device whose icon was added again is a new device, and its
-                 * owner looked for the row (SETTINGS-422) */}
+                {/* in its place, not left out: a device whose icon was added again is a new device,
+                 * and its owner looked for the row (SETTINGS-422, 848) */}
                 {view && !managesDevices(view) && (
-                    <li>
-                        <p className="settings-row-note">{RESET_ELSEWHERE}</p>
-                    </li>
+                    <DangerRow
+                        title="Factory reset"
+                        onOpen={() => undefined}
+                        refusal={RESET_ELSEWHERE}
+                    />
                 )}
                 <UninstallSection />
             </ul>

@@ -332,7 +332,7 @@ describe('an unpaired device gets nothing, by every way in (PAIRING-69, 70)', ()
     });
 });
 
-describe('with no main device, an unpaired device may only claim (PAIRING-73)', () => {
+describe('with no primary device, an unpaired device may only claim (PAIRING-73)', () => {
     let s: Running;
     beforeAll(async () => {
         quiet();
@@ -368,7 +368,7 @@ describe('Remove and a factory reset close the device’s connections first (PAI
     beforeAll(async () => {
         quiet();
         s = await startDaemon();
-        /* the first device to load GameSlate is the main device, which can't be removed */
+        /* the first device to load GameSlate is the primary device, which can't be removed */
         guard((await s.overHttps(CLAIM)).status === 200, 'the first load did not claim GameSlate');
     }, START_TIMEOUT_MS);
     afterAll(async () => {

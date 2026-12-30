@@ -4,11 +4,11 @@ import { render } from '../testing/render.js';
 import { FirstBootBanner, FIRST_BOOT_CLAIMED, FIRST_BOOT_OTHER } from './FirstBootBanner.js';
 
 /* The PC's page after a Factory reset (PAIRING-65): the daemon says once that a reset started on
- * the PC happened, and the page says who became the main device. */
+ * the PC happened, and the page says who became the primary device. */
 
 const pc = (main: 'none' | 'pc' | 'device') => ({ asker: 'pc', devices: [], pending: [], main });
 
-/** A PC whose first-boot answer is `first` (or a refusal when null) and whose main device is
+/** A PC whose first-boot answer is `first` (or a refusal when null) and whose primary device is
  * whatever `mains` says, one answer per read, the last one repeating. */
 function stubPc(first: { reset: boolean } | null, mains: ('none' | 'pc' | 'device')[]) {
     const calls: string[] = [];
@@ -49,9 +49,11 @@ describe('FirstBootBanner', () => {
         const r = render(<FirstBootBanner />);
         await settle();
         expect(notice(r)?.textContent).toBe(
-            'GameSlate was reset. This device is now the main device.',
+            'GameSlate was reset. This device is now the primary device.',
         );
-        expect(FIRST_BOOT_CLAIMED).toBe('GameSlate was reset. This device is now the main device.');
+        expect(FIRST_BOOT_CLAIMED).toBe(
+            'GameSlate was reset. This device is now the primary device.',
+        );
         expect(calls[0]).toBe('/api/first-boot');
         expect(calls.posts).toEqual(['POST']);
     });
@@ -61,10 +63,10 @@ describe('FirstBootBanner', () => {
         const r = render(<FirstBootBanner />);
         await settle();
         expect(notice(r)?.textContent).toBe(
-            'GameSlate was reset. Another device is now the main device.',
+            'GameSlate was reset. Another device is now the primary device.',
         );
         expect(FIRST_BOOT_OTHER).toBe(
-            'GameSlate was reset. Another device is now the main device.',
+            'GameSlate was reset. Another device is now the primary device.',
         );
     });
 

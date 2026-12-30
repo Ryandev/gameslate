@@ -82,8 +82,8 @@ GameSlate finds your disc by itself: put your Symphony of the Night .cue and .bi
 your Games\PSX folder (C:\Users\<you>\Games\PSX; make the folder if it isn't there) or ROMs\psx.
 GameSlate looks there every few seconds, reads only the start of each disc file to see which
 game it is, and says which disc it found in Settings, Connection. If it finds none, or more than
-one, or a disc it can't read, the page says so at the top, and Settings says so beside the QR
-code. It never asks your browser for a file.
+one, or a disc it can't read, the page says so at the top, and so does Settings, Share with
+another device. It never asks your browser for a file.
 
 If your disc is somewhere else, you can name it in the setting GAMESLATE_DISC ("Edit environment
 variables for your account"), with the full path of its .cue; then GameSlate doesn't look.
@@ -98,8 +98,8 @@ Playing
    port, a window says so and waits for a key: close that program, then start GameSlate again.
 2. In the browser, press "Connect a phone or tablet" and scan the code with your phone's camera.
    (Or open Settings (the cog), then "Share with another device". Turn on "Let other
-   devices on this network connect" if it's off (see above), then choose "Show QR code" and scan
-   it.)
+   devices on this network connect" if it's off (see above), then choose "Add a device" and scan
+   the code.) Follow the steps on your phone, then type in the eight digits when it asks.
 3. Start RetroArch with the PCSX-ReARMed core (or DuckStation) and your Symphony of the Night
    disc, and play. Your phone follows the game.
    For Ship of Harkinian or 2 Ship 2 Harkinian, start the game as you always do. The first time,

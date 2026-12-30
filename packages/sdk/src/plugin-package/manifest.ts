@@ -105,15 +105,21 @@ export function dataFolderEnvProblem(name: string): string | null {
 /* a file next to the manifest, never a path out of the plugin's folder */
 const FileName = z.string().regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/, 'a plain file name');
 
+/* characters a screen draws as nothing (U+3164, a variation selector), as FILES-27 refuses them */
+const UNDRAWN = /\p{Default_Ignorable_Code_Point}/u;
+
 /* A game folder under the player's home (`~/...`): SETTINGS-40, 41. It is shown to the player
  * in the lines of what a plugin reads, so it is one plain line (FILES-05). */
 const HomeFolder = z
     .string()
     .max(MAX_FOLDER_CHARS)
     .superRefine((p, ctx) => {
+        /* a character drawn as nothing makes two folders look like one (FILES-42) */
         const problem = NOT_PLAIN.test(p)
             ? 'a folder holding a control, format or line-break character'
-            : homeFolderProblem(p);
+            : UNDRAWN.test(p)
+              ? "a folder holding a character that isn't drawn"
+              : homeFolderProblem(p);
         if (problem) ctx.addIssue({ code: 'custom', message: problem });
     });
 

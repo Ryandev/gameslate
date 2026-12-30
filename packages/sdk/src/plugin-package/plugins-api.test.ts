@@ -7,6 +7,8 @@ describe('the folder the PC found a game running from', () => {
             id: 'f1',
             folder: '~/Apps/doom',
             lines: [],
+            places: [],
+            asked: [],
         });
     });
 });

@@ -281,7 +281,7 @@
   **Rebuild** opens the game's own page in Settings (`#settings/games/<id>`, SETTINGS-374), where its Build is, and
   builds nothing itself (MAP-80); its **×** dismisses it. Both are at least 44px square and
   reached by the keyboard, and the strip is a polite status notice. A page that may not change
-  plugins (PAIRING-17) is shown it without Rebuild, saying the main device can do it. It shows
+  plugins (PAIRING-17) is shown it without Rebuild, saying the primary device can do it. It shows
   only while the stream is up, as the build's progress does (MAP-53). Nothing when the maps are
   current, none were ever built, or the plugin has no code to rebuild them with (the same fact
   as MAP-101, not a second one). _(#535, the maintainer, 2026-12-25: "a dismissable

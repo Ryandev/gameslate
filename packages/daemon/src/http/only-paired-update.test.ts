@@ -57,7 +57,7 @@ describe('an update keeps its paired devices and refuses a device that only look
             vi.spyOn(console, level).mockImplementation(() => undefined);
         dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-update-paired-'));
         fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><html></html>');
-        /* the file as the version before wrote it: devices and a main device, already migrated */
+        /* the file as the version before wrote it: devices and a primary device, already migrated */
         fs.writeFileSync(
             path.join(dir, 'pairing.json'),
             JSON.stringify({

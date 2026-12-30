@@ -159,7 +159,7 @@ describe('trayCommands', () => {
         expect(w.shutdown).not.toHaveBeenCalled();
         await settled();
         expect(w.lines).toEqual([
-            '[tray] Factory reset: every device, the main one too, and every pending code is removed',
+            '[tray] Factory reset: every device, the primary one too, and every pending code is removed',
             '[tray] Opening GameSlate in your browser to set up this PC.',
         ]);
     });
@@ -191,7 +191,7 @@ describe('trayCommands', () => {
             await settled();
             expect(w.open).not.toHaveBeenCalled();
             expect(w.lines).toContain(
-                `[tray] ${because} so nothing was opened. The first device to open GameSlate becomes its main device. On this PC, open http://localhost:4310/ in its browser; on another device, open http://gamingpc.local:4310/.`,
+                `[tray] ${because} so nothing was opened. The first device to open GameSlate becomes its primary device. On this PC, open http://localhost:4310/ in its browser; on another device, open http://gamingpc.local:4310/.`,
             );
         },
     );

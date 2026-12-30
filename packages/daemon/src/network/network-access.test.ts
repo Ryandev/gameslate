@@ -24,7 +24,7 @@ import {
     fixedOnByEnv,
     NETWORK_ACCESS_ENV,
     NetworkAccess,
-    NO_MAIN_CODE,
+    NO_PRIMARY_CODE,
     NO_MAIN_TO_LET_IN,
 } from './network-access.js';
 import type { CertificateReset } from '../tls/certificate-reset.js';
@@ -213,7 +213,7 @@ async function startDaemon(
         fixed?: boolean;
         tmp?: string;
         ownMdns?: boolean;
-        /** the PC's page has claimed the main device (PAIRING-59): the network is let in only then */
+        /** the PC's page has claimed the primary device (PAIRING-59): the network is let in only then */
         claimed?: boolean;
     } = {},
 ) {
@@ -538,7 +538,7 @@ describe("turning it on as the PC's own act, with no page (FIRSTRUN-04)", () => 
             problem: null,
         });
         expect(await answers(LAN, port)).toBe(false);
-        /* a main device first: the PC's own page claims */
+        /* a primary device first: the PC's own page claims */
         expect(
             (
                 await request('127.0.0.1', port, {
@@ -756,7 +756,7 @@ async function switchWith(o: {
     checkFailed?: () => boolean;
     /** the developer build: this computer only */
     loopbackOnly?: boolean;
-    /** whether GameSlate has a main device (FIRSTRUN-04); unset: the switch is not asked */
+    /** whether GameSlate has a primary device (FIRSTRUN-04); unset: the switch is not asked */
     hasMain?: () => boolean;
     /** `gameslate certificate reset`'s (PAIRING-35) */
     resetCertificate?: () => Omit<CertificateReset, 'landing'>;
@@ -817,8 +817,8 @@ async function switchWith(o: {
     return { access, listened, saved, port, server, https };
 }
 
-describe('no main device, nothing is let in (FIRSTRUN-04)', () => {
-    it('FIRSTRUN-04: with no main device the page’s own press is refused, before https starts, and saves nothing', async () => {
+describe('no primary device, nothing is let in (FIRSTRUN-04)', () => {
+    it('FIRSTRUN-04: with no primary device the page’s own press is refused, before https starts, and saves nothing', async () => {
         const s = await switchWith({ hasMain: () => false });
         await s.access.start();
         const res = await turn('127.0.0.1', s.port, true);
@@ -826,7 +826,7 @@ describe('no main device, nothing is let in (FIRSTRUN-04)', () => {
         expect(res.status).toBe(500);
         expect(JSON.parse(res.body).error).toBe(NO_MAIN_TO_LET_IN);
         /* a code of its own, for the page to act on, not its words */
-        expect(JSON.parse(res.body).code).toBe(NO_MAIN_CODE);
+        expect(JSON.parse(res.body).code).toBe(NO_PRIMARY_CODE);
         expect(s.https.starts).toBe(0);
         expect(s.saved).toEqual([]);
         expect(s.access.isOn).toBe(false);
@@ -878,7 +878,7 @@ describe('no main device, nothing is let in (FIRSTRUN-04)', () => {
         expect(fixed.saved).toEqual([]);
     });
 
-    it('FIRSTRUN-04: with a main device it is let in', async () => {
+    it('FIRSTRUN-04: with a primary device it is let in', async () => {
         const s = await switchWith({ hasMain: () => true });
         await s.access.start();
         s.server.close();
@@ -894,7 +894,7 @@ describe('no main device, nothing is let in (FIRSTRUN-04)', () => {
         const turned = await post('/api/network', { lan: true });
         expect(turned.status).toBe(500);
         expect(JSON.parse(turned.body).error).toBe(NO_MAIN_TO_LET_IN);
-        expect(JSON.parse(turned.body).code).toBe(NO_MAIN_CODE);
+        expect(JSON.parse(turned.body).code).toBe(NO_PRIMARY_CODE);
         expect(daemon.lanAccess).toBe(false);
         expect(await answers(LAN, port)).toBe(false);
     });

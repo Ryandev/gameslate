@@ -131,7 +131,7 @@ describe('PAIRING-72: while the PC has not answered', () => {
 });
 
 describe('PAIRING-72: a link’s code', () => {
-    it('PAIRING-72: with no main device, or a PC that does not answer, the code stays in the address for the app to spend and refuse', async () => {
+    it('PAIRING-72: with no primary device, or a PC that does not answer, the code stays in the address for the app to spend and refuse', async () => {
         hash(`#pair=${CODE}`);
         const pc = stubPc(() => RESET);
         const noMain = door();
@@ -233,7 +233,7 @@ describe('PAIRING-72: what an unpaired answer deletes', () => {
         expect(PLAYER.filter(k => localStorage.getItem(k) !== null)).toEqual([]);
     });
 
-    it('PAIRING-72: a page that opens with no main device, to claim, deletes nothing', async () => {
+    it('PAIRING-72: a page that opens with no primary device, to claim, deletes nothing', async () => {
         seed();
         stubPc(() => RESET);
         door();
@@ -271,7 +271,7 @@ describe('PAIRING-72: the page after a reset', () => {
         stubPc(() => RESET);
         await after(3000);
         expect(r.text()).toBe(
-            'GameSlate was reset. Reload this page to make this device the main device.Reload',
+            'GameSlate was reset. Reload this page to make this device the primary device.Reload',
         );
         expect(r.container.querySelector('.unpaired-help')).toBeNull();
         r.container.querySelector('button')?.click();

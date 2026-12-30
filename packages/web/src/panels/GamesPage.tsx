@@ -317,6 +317,7 @@ function GamesBody(props: {
                     job={props.api.data?.job ?? null}
                     api={props.api}
                     foldersError={props.api.data?.foldersError ?? null}
+                    home={props.api.data?.home}
                 />
             );
         case 'system':

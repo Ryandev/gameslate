@@ -40,10 +40,6 @@ const LEFT_AS_THEY_WERE: Record<string, { store: string; why: string }> = {
         store: "the player's yes to a plugin's files",
         why: "The player's yes to a plugin's files is never sent to a page as a file.",
     },
-    'pairing/store.ts': {
-        store: 'the paired devices',
-        why: 'The paired devices are a consent store and are never sent to a page as a file.',
-    },
     'tls/certificate-store.ts': {
         store: 'the certificate files',
         why: 'The certificate files are written before any page connects, so none reads them.',

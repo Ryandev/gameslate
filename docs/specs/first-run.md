@@ -20,7 +20,7 @@ inside it as not built.
 |---|---|---|
 | The network switch turning on (`lanAccess`, then a listener on `0.0.0.0`) | the player, by pressing the PC's own button or the tray's entry | every device on the network can then reach GameSlate's page (http landing page, https app); the PC's own page and the tray are the only callers |
 | The code card: the PC's network link and QR code (`link`, from `GET /api/network`) | the core (the PC's address or `.local` name, and the port) | any device that can connect already knows the address; the PC's page draws it |
-| The tray's "Connect a phone or tablet" and `gameslate connect` | the player, at the PC (the tray: a call inside the daemon; the command: the loopback route with NETWORK-03's checks) | the daemon; with a main device it turns the network on, with none it only opens the page (FIRSTRUN-04) |
+| The tray's "Connect a phone or tablet" and `gameslate connect` | the player, at the PC (the tray: a call inside the daemon; the command: the loopback route with NETWORK-03's checks) | the daemon; with a primary device it turns the network on, with none it only opens the page (FIRSTRUN-04) |
 | The card's one-time announcement: the daemon remembers that the PC just asked for the card (the tray's choice, `gameslate connect`) | the player, at the PC | only a page on this computer (`here`), once, for a minute (FIRSTRUN-04); no address asks for it |
 | The build question's words: the game's name, the plugin's name, the file lines | the game and plugin names are the plugin's manifest text (shown as text, SETTINGS-30); the file lines are the core's own words built from the declaration (FILES-06) | the player, on the PC's page or a paired device's |
 | The build question's time words | the core: fixed words, or an earlier build's own time on this PC; never a number or text from a plugin | the player, on the same screen |
@@ -110,7 +110,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   screen, one short line about public Wi-Fi and, on Windows, that Windows may ask (choose Allow),
   and the rest, "Devices on your network can now connect, but only a device you pair sees your game. Turn this off in Settings." and
   what the connection means, behind **About this connection**, closed. Over a running game the card
-  is drawn as the scrolling pop-up the share sheet uses, so on a short screen its buttons are
+  is drawn as a scrolling pop-up, so on a short screen its buttons are
   reached by scrolling and never lie off it. The button is offered only once the page's claim
   (PAIRING-59) has been answered (FIRSTRUN-04), and a press within half a second of the window
   getting focus is ignored (a page of another site cannot get it pressed by a double-click). Once a
@@ -128,11 +128,11 @@ Linux the launch option is the player's yes to it, and the build question then f
   says it (FIRSTRUN-01). The same words in the page's button and the tray, and never close to "Add
   a device" (pairing). Windows only, as the tray is.
 - **FIRSTRUN-04** Choosing it in the tray is the player's yes, but it never opens
-  the network before there is a main device. With a main device (PAIRING-59), the tray's choice
+  the network before there is a primary device. With a primary device (PAIRING-59), the tray's choice
   (a call inside the daemon, as Factory reset, TRAY-13) turns the network on and opens the page
-  with the code. **With no main device**, the tray turns nothing on: it opens the PC's page, which
+  with the code. **With no primary device**, the tray turns nothing on: it opens the PC's page, which
   claims (PAIRING-59), and the page's own button does the rest, so another device on the network
-  cannot load GameSlate first and become the main device. **The address alone never turns the
+  cannot load GameSlate first and become the primary device. **The address alone never turns the
   network on**: the page opened by hand, or from a link on any website, with any query or
   fragment, shows the card with its button and changes nothing. There is no address that asks for
   the card: the daemon remembers that the PC just asked for it (the tray's choice, or `gameslate
@@ -144,11 +144,11 @@ Linux the launch option is the player's yes to it, and the build question then f
   The empty page is told of the ask too, so with a device already paired the tray's choice shows the
   whole card there, not the small button. A refusal the PC met when it was asked (the tray has no
   room to say it) is shown on the page while the network is still off and nothing has been pressed on the card since. This also covers a network that is already on. The daemon refuses to turn the network on
-  while there is no main device, inside the queued change and again just before it listens, so a
+  while there is no primary device, inside the queued change and again just before it listens, so a
   Factory reset that lands between the press and the listening leaves it off. The refusal carries
-  a code of its own (`no-main-device`); on the PC's own page only, a press refused with that code
+  a code of its own (`no-primary-device`); on the PC's own page only, a press refused with that code
   reads pairing again and claims. Another device's page never gets the right to claim back from a
-  read or a refusal (PAIRING-59, 62). Tests: no main device, choose the tray entry, the network is still off; the page at every
+  read or a refusal (PAIRING-59, 62). Tests: no primary device, choose the tray entry, the network is still off; the page at every
   address shape (`/`, `/#connect`, `/?connect=1`, a link from another origin) finds it still off;
   a page on another device is told nothing, and the PC's page is told once and not again after
   the minute. With a game showing, the card comes up over it, with a Close button, only when the
@@ -156,7 +156,7 @@ Linux the launch option is the player's yes to it, and the build question then f
 - **FIRSTRUN-05** On Linux the Linux installer writes no menu entry, so `gameslate
   connect` is the whole of this: it asks the daemon, over the loopback route with NETWORK-03's
   checks (as `gameslate pairing reset` asks today), for the same act as the tray's choice
-  (FIRSTRUN-04, including doing nothing to the network while there is no main device), and opens
+  (FIRSTRUN-04, including doing nothing to the network while there is no primary device), and opens
   the page. Another program running as the player could send that too; it can already edit the
   settings file, so it gains nothing.
 - **FIRSTRUN-06** Only the PC's own page can press the button, as with the switch
@@ -178,7 +178,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   with an **Add a device** button. The first code only opens the set-up page on the phone
   (FIRSTRUN-08: scanning connects, it does not pair), and a phone that has not been paired shows
   "Pair this device" there (PAIRING-72); the code that pairs it is the second one, from
-  Add a device. The card is drawn only on the PC's own page once GameSlate has a main device
+  Add a device. The card is drawn only on the PC's own page once GameSlate has a primary device
   (before it, the first load claims, PAIRING-59, and the card waits), so the words are true
   wherever it is shown. The button does what Settings → Share with another device → Add a device
   does: it opens that page and makes the code there (the same `POST /api/pairing/add`, nothing new
@@ -189,13 +189,17 @@ Linux the launch option is the player's yes to it, and the build question then f
 - **FIRSTRUN-09** On an iPhone or iPad the certificate steps still follow the scan
   (PAIRING-31), and the landing page says how many there are before the first one ("4 short
   steps").
+- **FIRSTRUN-103** The Connect card's QR code (FIRSTRUN-01, 07) is the
+  landing page by the PC's address, as Add a device's is, with that address under it and "Doesn't
+  open? Try" the `.local` name; where the PC has no home address it is the name, and nothing is
+  said to try instead. (the maintainer, 2026-12-29)
 
 ### Play: two questions, one after the other
 
 - **FIRSTRUN-10** When a game is being read, its plugin can build maps and none
-  are built, GameSlate asks: "Build the maps for <game>?", saying what it will read (the lines
-  of FILES-06, the same words as the build's own question today), how long ("You can play meanwhile: each map shows as soon as it's built.", never a number: FIRSTRUN-26), and
-  **Build maps** / **Not now**. It is drawn as the scrolling pop-up the share sheet uses (a dialog
+  are built, GameSlate asks: "Build the maps for <game>?", saying what it will read (drawn as
+  FILES-34 to 38 say, by the same part of the page as the game's permissions), how long ("You can play meanwhile: each map shows as soon as it's built.", never a number: FIRSTRUN-26), and
+  **Build maps** / **Not now**. It is drawn as a scrolling pop-up (a dialog
   that holds the rest of the page inert and takes the focus), so its buttons are reached by scrolling
   on a short screen (`tools/ui-check-build-question.mjs`). The PC decides whether to ask and from
   where: `GET /api/plugins` carries, per game, the folder a build would use (MAP-88's rule, a folder
@@ -260,10 +264,10 @@ Linux the launch option is the player's yes to it, and the build question then f
   screen (GAMEDIR-07, 40; a paired screen or the PC's page only, GAMEDIR-16), and no other folder
   builds, the build question (FIRSTRUN-10) is asked for that folder, under the same conditions as
   FIRSTRUN-10, 11, 12 and 14 and in the same pop-up, with the same buttons and words. It names the
-  folder as the PC names it to a screen that may be told (`~/…`, else its last part, GAMEDIR-07),
+  folder as a screen that may be told draws it (FILES-38, else its last part, GAMEDIR-07),
   in GAMEDIR-31's words, "Found a folder for <game>: <folder>" (never "is running from": the
-  folder may be the data variable's), and adds the line of the files the plugin reads there, built by the PC from the manifest's
-  declaration as an agreement adds it (FILES-06's words for that folder), so what is shown is
+  folder may be the data variable's), and lists the files the plugin reads there first, built by the PC from the manifest's
+  declaration as an agreement adds it (FILES-34), so what is shown is
   what is allowed. It is asked even where the plugin's files are already allowed, since the PC
   builds by itself only from folders it already offers (MAP-80). A folder the manifest already
   offers is asked about as FIRSTRUN-10 says, never twice.
@@ -302,25 +306,20 @@ Linux the launch option is the player's yes to it, and the build question then f
   `found` of `GET /api/plugins` as today, with its lines in the core's words. To a screen that is
   not paired the answer carries no `found` (GAMEDIR-16), so no folder or line for it leaves the PC
   for that screen; the whole-answer test (GAMEDIR-44's style) covers the new field.
-- **FIRSTRUN-93** The question draws in full the lines of the folders that are on this PC, and the
-  running game's own. The lines of folders the PC marks as not there (FIRSTRUN-95) are not dropped,
-  because FILES-09 asks for all of them to be allowed: they sit under one closed line, "N more
-  folders it looks in, none found on this PC; allowed too if they appear later", that opens to the
-  same lines, so what the yes covers is still all on the screen. A line of every file is never put
-  under it. A PC that does not say which are missing leaves every line open.
-- **FIRSTRUN-95** The PC says which folders of the plugin's lines are not on it (`notHere`, with
-  `files` in `GET /api/plugins`, no path beyond the lines already sent), over all the plugin's
-  games, not only the one asked about: a folder is there when it exists, empty or not, or is
-  agreed. It leaves `notHere` out while it cannot say where it looks (FILES-19), which is not
+- **FIRSTRUN-93** The question writes out everything its yes covers (FILES-34): the running game's own
+  folder first, then the others on this PC, then those that are not, each marked (FILES-37). Nothing is under a closed line
+  (the maintainer, 2026-12-29). When any folder is marked not found and is not switched off (FILES-41), one fixed sentence follows: "Folders not found on this PC are
+  allowed too, if they appear later.", because FILES-09 asks for all of them to be allowed.
+- **FIRSTRUN-95** The PC says of each folder a plugin reads whether it is there (`here`, with the
+  `places` of `GET /api/plugins`), over all the plugin's
+  games, not only the one asked about: a folder is there when it exists, empty or not. It leaves `here` out while it cannot say where it looks (FILES-19), which is not
   "none are missing", and to a screen that is not paired (FIRSTRUN-92), to which it would tell
-  which of the plugin's folders exist on the PC. So "none found on this PC" is never said of a folder another of the plugin's
+  which of the plugin's folders exist on the PC. So "Not found on this PC" is never said of a folder another of the plugin's
   games has, or of one that is there but holds nothing. (The lead's review of #915, 28 Dec.)
-- **FIRSTRUN-94** With the folders that are not on this PC under the closed line (FIRSTRUN-93),
-  a plugin that names eleven folders draws only the lines of the ones that are there open, so the
-  buttons are in view without scrolling in a 1366 by 680 window; the dialog still scrolls inside
-  itself when the folders that are there are many (FIRSTRUN-10). A unit test holds what is drawn
-  open. _Not built: the run in a 1366 by 680 window in `tools/ui-check-build-question.mjs`, which
-  needs a browser (the lead's, on a machine with one)._
+- **FIRSTRUN-94** A plugin that names eleven folders draws all eleven (FIRSTRUN-93), so the question can be
+  taller than a small window: the dialog scrolls inside itself (FIRSTRUN-10), and its buttons are reached by
+  scrolling, at a phone, an iPad and a 1280 by 480 window (`tools/ui-check-build-question.mjs`).
+  (changed by the maintainer's "do not hide", 2026-12-29: it kept the buttons in view by folding.)
 - **FIRSTRUN-96** Whenever the file lines are on the screen, **Build maps** sends the yes to them
   with the game's id, even where the list says the files are allowed: Remove permissions leaves
   them allowed and the PC asks again for that game only (SETTINGS-415), which the list does not
@@ -342,9 +341,9 @@ Linux the launch option is the player's yes to it, and the build question then f
   tap of "Not now" on the question before it cannot land on Continue and answer a question
   nobody read. The level rows take taps at once; only Continue waits. _(#795, 1; the lead's
   review of #791)_
-- **FIRSTRUN-102** The first device's page, between the PC's first answer ("not paired, no main
+- **FIRSTRUN-102** The first device's page, between the PC's first answer ("not paired, no primary
   device") and the answer to its own claim, is not yet told who it is: the spoiler question is not
-  drawn in that window, so a page that is about to be the main device (and so asked to build,
+  drawn in that window, so a page that is about to be the primary device (and so asked to build,
   FIRSTRUN-10) never shows the spoiler question before the build question. The claim's answer is
   what the page then shows; a claim that is refused is followed by a new read, as before
   (PAIRING-59). _(#795, 2)_

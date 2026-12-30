@@ -32,7 +32,7 @@ const twoGames = () =>
                 unoffered: [],
                 blocked: false,
                 maps: { state: 'none' },
-                found: { id: 'f1', folder: '~/Games/doom2', lines: [] },
+                found: { id: 'f1', folder: '~/Games/doom2', lines: [], places: [], asked: [] },
             },
         ],
     });

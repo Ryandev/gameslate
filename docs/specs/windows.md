@@ -59,8 +59,9 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   `%OneDrive%`); Windows' own folders (`%SystemRoot%`, `%ProgramData%\Microsoft`, every
   drive's `$Recycle.Bin` and `System Volume Information`); and a drive's root (it holds the
   recycle bin), so a game folder led to a whole drive is left out.
-- **WINDOWS-08** Screens name a Windows folder as on Linux: `~/Games/PSX` (forward slashes, the
-  folder's own letter case) inside the home folder, else only its last part; the full path goes
+- **WINDOWS-08** The PC names a Windows folder as on Linux: `~/Games/PSX` (forward slashes, the
+  folder's own letter case) inside the home folder, else only its last part; where a page draws it in
+  full (FILES-38) it reads as Windows writes it, `C:\Users\…\Games\PSX`; the full path goes
   to the log.
 - **WINDOWS-09** A map build checks its folder again where Windows says it leads now, the same
   way it was judged, so a folder checked on Windows isn't refused as "leads elsewhere" for a
@@ -116,8 +117,8 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   it stops GameSlate" on 2026-12-18); once GameSlate listens on its first start (TRAY-07), and whenever the tray's Open is
   chosen, GameSlate itself opens `http://localhost:<port>/` in the laptop's browser, which
   answers whether or not other devices may connect (NETWORK-11; until 2026-12-18 it opened the
-  phone link). Settings → Share with another device → Show QR code on that page draws the
-  phone link the PC gives (NETWORK-10). On Windows that link is the Wi-Fi's or Ethernet's
+  phone link). Settings → Share with another device → Add a device on that page draws the
+  address the PC gives (NETWORK-10, PAIRING-141). On Windows that link is the Wi-Fi's or Ethernet's
   address, never a virtual adapter's (`vEthernet`, VirtualBox, VMware), a VPN's (Tailscale,
   ZeroTier, WireGuard, NordLynx) or a link-local `169.254` one.
 - **WINDOWS-14** The setup script (`Setup-GameSlate.ps1`) asks the player before each change, in
