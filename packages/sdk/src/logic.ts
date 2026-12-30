@@ -11,6 +11,7 @@ import { evaluate } from './condition.js';
 import type { GameState, ObjectiveStatus, Position3D } from './types.js';
 import { guard } from './guard.js';
 import { findWorldOnCamera, projectOnCamera } from './map/camera-floor.js';
+import { roomPlaceOn } from './map/room-shift.js';
 
 const DIFFICULTY_RANK: Record<string, number> = {
     easy: -1,
@@ -239,7 +240,23 @@ export interface ProjectedPin {
 /**
  * Projects 3D world position + heading onto 2D SVG map space with handedness sign (H6, M5).
  */
-export function worldToMapPoint(layer: MapLayer, pos: Position3D): ProjectedPin {
+export function worldToMapPoint(
+    layer: MapLayer,
+    pos: Omit<Position3D, 'roomId'> & { roomId?: number | null },
+): ProjectedPin {
+    /* MAP-617, MAP-618: a thing in a room's own units is moved by its room's shift, and is not
+     * placed at all where the floor has a table without that room (`behindCamera` is the
+     * "not on this picture" the callers already skip) */
+    const place = roomPlaceOn(layer, pos.roomId);
+    if (place.kind === 'unplaced') {
+        return { u: Number.NaN, v: Number.NaN, screenHeadingDeg: Number.NaN, behindCamera: true };
+    }
+    const p = flatProjection(layer, pos);
+    if (place.kind === 'page' || p.behindCamera) return p;
+    return { ...p, u: p.u + place.du, v: p.v + place.dv };
+}
+
+function flatProjection(layer: MapLayer, pos: Omit<Position3D, 'roomId'>): ProjectedPin {
     if (layer.camera) return projectOnCamera(layer, layer.camera, pos);
     const [a, b, tx, c, d, ty] = layer.affine;
     const u = a * pos.x + b * pos.z + tx;

@@ -319,7 +319,9 @@ function addNudgeWaypoints(scope: WaypointScope, map: LocationMap): void {
             ? map.layers.find(l => l.id === selectMapLayer(map, position, null, 0).layerId)
             : undefined) ?? map.layers[0];
     if (!activeLayer) return;
-    const playerUv = position ? worldToMapPoint(activeLayer, position) : null;
+    /* MAP-618: no bearing on a floor with roomShift: the player is in a room's own units there */
+    const playerUv =
+        position && !activeLayer.roomShift ? worldToMapPoint(activeLayer, position) : null;
     const headRad = playerUv ? (playerUv.screenHeadingDeg * Math.PI) / 180 : 0;
     const fwdU = Math.sin(headRad);
     const fwdV = -Math.cos(headRad);

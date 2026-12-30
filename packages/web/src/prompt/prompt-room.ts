@@ -77,7 +77,8 @@ const SIDES = ['ahead', 'to the right', 'behind', 'to the left'] as const;
 /* Which side of the way the player faces, read off the floor's own drawing, which shows both the
  * place and the player's arrow. A painted floor's picture has perspective, so it says nothing. */
 function sideOf(layer: MapLayer | undefined, player: Position3D, target: RoomThing['world']) {
-    if (!layer || layer.camera) return undefined;
+    /* MAP-618: the player is in a room's own units there, the target in the world's */
+    if (!layer || layer.camera || layer.roomShift) return undefined;
     const me = worldToMapPoint(layer, player);
     const it = worldToMapPoint(layer, { ...player, x: target[0], z: target[2] });
     const bearing = (Math.atan2(it.u - me.u, me.v - it.v) * 180) / Math.PI;

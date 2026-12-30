@@ -1941,3 +1941,23 @@ one pure choice of what to draw, load and drop; the drawing of it on the Map is 
   again at MAP-585's pace (`retryDelayMs`), never sooner. A chosen size that is not built leaves its room
   flat, however small a size is built, and takes no part of the budget.
 - _MAP-614 (not built: part 2): the Map draws the plan: the flat drawing of a cell stays until its close picture is decoded, a fade of about 150 ms (none with reduced motion), dropped pictures are out of the page with `src` cleared, and everything else on the Map is as before._
+
+### Where each room lies on a floor (#1169)
+
+A game may report where the player is as a room's number and a spot in that room's own units, and keep
+where the room lies on the page in a map file it loads only on its own map screen. The player's disc
+holds that table, so the plugin's build fills it in on the player's PC and it is never committed.
+
+- **MAP-615** A map layer may carry `roomShift`: a record by room number (a key of `rooms`, as a whole
+  number written out) of `[du, dv]`, how far that room is moved on the page, in the floor's viewBox
+  units. A layer without it reads as before, and a shared floor may carry it. _(sdk NEXT: an older core
+  drops the field)_
+- **MAP-616** The registry refuses a `roomShift` key that is not a whole number, a shift that is not two
+  finite numbers, and, where the floor's rooms are known (a manifest), a key that is not one of its `rooms`.
+- **MAP-617** On a floor with `roomShift`, a position that names its room is placed at where the floor's one
+  scale and shift put its spot, moved by that room's shift: two rooms with different shifts and the same
+  spot lie apart by the difference of the shifts. Both projections do it, flat and tilted.
+- **MAP-618** On a floor with `roomShift`, what the game gives in a room's own units (the player's arrow
+  and trail, the route's arrow, live enemies and people, partners) is not drawn when its room is not in
+  the table or it names none: never one in the wrong place. Pins, notes, place names and route points are
+  placed by the world as they were and are never shifted. A floor without `roomShift` is drawn exactly as before.

@@ -1,4 +1,4 @@
-import { findMapPointToWorld, guard, type MapLayer } from '@mabelguide/sdk';
+import { findMapPointToWorld, guard, roomPlaceOn, type MapLayer } from '@mabelguide/sdk';
 import { projectOnCameraFloor, type CameraProjection } from './camera-view.js';
 
 /*
@@ -23,18 +23,46 @@ export interface MapView3D {
 }
 
 /**
+ * A point in the game's world. `roomId` is set only for what the game gives in a room's own units
+ * (`inRoomUnits`); a pin, a note or a route point leaves it out and is placed by the world.
+ */
+export interface WorldSpot {
+    x: number;
+    y: number;
+    z: number;
+    headingDeg?: number;
+    roomId?: number | null;
+}
+
+/** A live thing in a room's own units: on a floor with `roomShift` it needs its room (MAP-618). */
+export const inRoomUnits = <T extends object>(
+    spot: T & { roomId?: number | undefined },
+): T & { roomId: number | null } => ({ ...spot, roomId: spot.roomId ?? null });
+
+/**
  * Projects a 3D world point `(x, y, z)` into `[0..vbW] x [0..vbH]` viewport coordinates
  * under `(yawDeg, pitchDeg)`. At `yawDeg = 0, pitchDeg = 90`, this is identical to `worldToMapPoint`.
  */
-export function projectWorldToMap3D(
-    view: MapView3D,
-    world: { x: number; y: number; z: number; headingDeg?: number },
-): CameraProjection {
+export function projectWorldToMap3D(view: MapView3D, world: WorldSpot): CameraProjection {
     const { layer, vbW, vbH, angles, pivotY = 0 } = view;
     if (layer.camera) return projectOnCameraFloor(layer, view, world);
+    /* MAP-617, MAP-618: the room's own shift, and nothing drawn for a room the floor's table lacks */
+    const place = roomPlaceOn(layer, world.roomId);
+    if (place.kind === 'unplaced') {
+        const nan = Number.NaN;
+        return {
+            u: nan,
+            v: nan,
+            floorU: nan,
+            floorV: nan,
+            screenHeadingDeg: nan,
+            behindCamera: true,
+        };
+    }
     const [a, b, tx, c, d, ty] = layer.affine;
-    const uBase = a * world.x + b * world.z + tx;
-    const vBase = c * world.x + d * world.z + ty;
+    const [du0, dv0] = place.kind === 'shifted' ? [place.du, place.dv] : [0, 0];
+    const uBase = a * world.x + b * world.z + tx + du0;
+    const vBase = c * world.x + d * world.z + ty + dv0;
     const scaleUv = Math.hypot(a, c) || Math.hypot(b, d) || 0.25;
 
     const pivotU = vbW * 0.5;
@@ -74,7 +102,7 @@ export function projectWorldToMap3D(
  */
 export function findProjectWorldToMap3D(
     view: MapView3D,
-    world: { x: number; y: number; z: number; headingDeg?: number },
+    world: WorldSpot,
 ): CameraProjection | undefined {
     const p = projectWorldToMap3D(view, world);
     return p.behindCamera ? undefined : p;

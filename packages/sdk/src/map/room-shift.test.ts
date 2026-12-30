@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { worldToMapPoint } from '../logic.js';
+import { GameManifestSchema, MapLayerSchema, type MapLayer } from '../registry.js';
+import { roomPlaceOn, roomShiftProblems } from './room-shift.js';
+
+const lm = (id: string) => ({ id, label: id, world: [0, 0, 0] as [number, number, number] });
+const layer: MapLayer = {
+    id: 'f1',
+    name: 'f1',
+    priority: 0,
+    rooms: [3, 7],
+    svg: 'f1.svg',
+    affine: [2, 0, 10, 0, 2, 20],
+    headingOffsetDeg: 0,
+    headingSign: 1,
+    landmarks: [lm('a'), lm('b'), lm('c')],
+};
+const shifted = (roomShift: object): MapLayer => ({ ...layer, roomShift: roomShift as never });
+const TABLE = { '3': [100, 0], '7': [0, 50] };
+const spot = { x: 5, y: 0, z: 6, headingDeg: 90 };
+
+const manifestOf = (l: object) => ({
+    schemaVersion: 1,
+    gameId: 'g',
+    requiresStateSchema: 1,
+    title: 'G',
+    capabilities: [],
+    locations: {
+        a: { name: 'A', map: { viewBox: [1000, 500], hysteresisMs: 500, layers: [l] } },
+    },
+    items: {},
+});
+
+describe('MAP-615: a layer may carry roomShift', () => {
+    it('MAP-615: keeps roomShift, and a layer without it reads as before', () => {
+        expect(MapLayerSchema.parse(shifted(TABLE)).roomShift).toEqual(TABLE);
+        expect(MapLayerSchema.parse(layer)).not.toHaveProperty('roomShift');
+    });
+
+    it('MAP-615: a shared floor may carry it', () => {
+        const parsed = GameManifestSchema.safeParse({
+            ...manifestOf(layer),
+            sharedLayers: [{ ...shifted(TABLE), id: 'whole', viewBox: [1000, 500] }],
+        });
+        expect(parsed.success).toBe(true);
+    });
+});
+
+describe('MAP-616: what the registry refuses', () => {
+    it.each([
+        ['a key that is not a whole number', shifted({ r3: [1, 2] })],
+        ['a key with a fraction', shifted({ '3.5': [1, 2] })],
+        ['a shift of one number', shifted({ '3': [1] })],
+        ['a shift of three numbers', shifted({ '3': [1, 2, 3] })],
+        ['a shift that is not finite', shifted({ '3': [1, null] })],
+    ])('MAP-616: refuses %s', (_name, l) => {
+        expect(MapLayerSchema.safeParse(l).success).toBe(false);
+    });
+
+    it('MAP-616: refuses an Infinity the JSON can not carry but a plugin object can', () => {
+        expect(MapLayerSchema.safeParse(shifted({ '3': [Infinity, 0] })).success).toBe(false);
+    });
+
+    it('MAP-616: a manifest refuses a room the floor does not list, and takes one it lists', () => {
+        const bad = GameManifestSchema.safeParse(manifestOf(shifted({ '9': [1, 1] })));
+        expect(bad.success).toBe(false);
+        expect(JSON.stringify(bad.error?.issues)).toContain('room 9');
+        expect(GameManifestSchema.safeParse(manifestOf(shifted(TABLE))).success).toBe(true);
+    });
+
+    it('MAP-616: roomShiftProblems names the floor and the room', () => {
+        expect(roomShiftProblems({ '9': [1, 1] }, [3], 'a f1')).toEqual([
+            "a f1: roomShift names room 9, which is not one of the floor's rooms",
+        ]);
+    });
+});
+
+describe('MAP-617: a room is placed by its own shift', () => {
+    it('MAP-617: the same spot in two rooms lies apart by the difference of their shifts', () => {
+        const l = shifted(TABLE);
+        const a = worldToMapPoint(l, { ...spot, roomId: 3 });
+        const b = worldToMapPoint(l, { ...spot, roomId: 7 });
+        expect(a).toMatchObject({ u: 2 * 5 + 10 + 100, v: 2 * 6 + 20 });
+        expect(b).toMatchObject({ u: 2 * 5 + 10, v: 2 * 6 + 20 + 50 });
+        expect(a.screenHeadingDeg).toBe(b.screenHeadingDeg);
+    });
+
+    it('MAP-617: roomPlaceOn says a shift, none, or not placed', () => {
+        const l = shifted(TABLE);
+        expect(roomPlaceOn(l, 3)).toEqual({ kind: 'shifted', du: 100, dv: 0 });
+        expect(roomPlaceOn(l, undefined)).toEqual({ kind: 'page' });
+        expect(roomPlaceOn(l, 9)).toEqual({ kind: 'unplaced' });
+        expect(roomPlaceOn(l, null)).toEqual({ kind: 'unplaced' });
+        expect(roomPlaceOn(layer, 9)).toEqual({ kind: 'page' });
+        expect(roomPlaceOn(layer, null)).toEqual({ kind: 'page' });
+    });
+});
+
+describe('MAP-618: no room, no mark', () => {
+    it('MAP-618: a room that is not in the table, or none named, is not placed', () => {
+        const l = shifted(TABLE);
+        for (const roomId of [9, null]) {
+            const p = worldToMapPoint(l, { ...spot, roomId });
+            expect(p.behindCamera).toBe(true);
+            expect(Number.isNaN(p.u)).toBe(true);
+        }
+    });
+
+    it('MAP-618: a point that names no room (a pin) is placed by the world, never shifted', () => {
+        expect(worldToMapPoint(shifted(TABLE), spot)).toEqual(worldToMapPoint(layer, spot));
+    });
+
+    it('MAP-618: an old map is placed as before, with or without a room named', () => {
+        const before = { u: 20, v: 32, screenHeadingDeg: 90 };
+        expect(worldToMapPoint(layer, spot)).toEqual(before);
+        expect(worldToMapPoint(layer, { ...spot, roomId: 3 })).toEqual(before);
+        expect(worldToMapPoint(layer, { ...spot, roomId: null })).toEqual(before);
+    });
+});

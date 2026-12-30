@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CELL_ID_PATTERN } from './cell-id.js';
 import { ConditionSchema } from './condition.js';
 import { CloseUpSchema, closeUpBoxProblems } from './map/close-up.js';
+import { RoomShiftSchema, roomShiftProblems } from './map/room-shift.js';
 import { CameraSchema } from './map/camera-schema.js';
 import { levelProblems } from './map/levels.js';
 import { RoomThingSchema } from './map/room-things.js';
@@ -193,6 +194,10 @@ export const MapLayerSchema = z.object({
     /** a close picture of each cell, drawn in the place of its flat drawing once the Map is zoomed
      * in (MAP-603, MAP-604, sdk NEXT); an older core drops it and draws as before */
     closeUp: CloseUpSchema.optional(),
+    /** how far each room (a key of `rooms`) lies from where the floor's one scale and shift put it,
+     * for a game that reports a room's number and a spot in its own units (MAP-615, sdk NEXT); an
+     * older core drops it and draws as before */
+    roomShift: RoomShiftSchema.optional(),
 });
 export type MapLayer = z.infer<typeof MapLayerSchema>;
 
@@ -320,6 +325,25 @@ function manifestCloseUpProblems(
     const shared = (m.sharedLayers ?? []).flatMap(layer =>
         layer.closeUp && layer.viewBox
             ? closeUpBoxProblems(layer.closeUp, layer.viewBox, `shared ${layer.id}`)
+            : [],
+    );
+    return [...own, ...shared, ...manifestRoomShiftProblems(m)];
+}
+
+/* MAP-616: a shifted room is one of its floor's rooms */
+function manifestRoomShiftProblems(
+    m: Pick<z.infer<typeof GameManifestObjectSchema>, 'locations' | 'sharedLayers'>,
+): string[] {
+    const own = Object.entries(m.locations).flatMap(([placeId, loc]) =>
+        (loc.map?.layers ?? []).flatMap(layer =>
+            layer.roomShift
+                ? roomShiftProblems(layer.roomShift, layer.rooms, `${placeId} ${layer.id}`)
+                : [],
+        ),
+    );
+    const shared = (m.sharedLayers ?? []).flatMap(layer =>
+        layer.roomShift
+            ? roomShiftProblems(layer.roomShift, layer.rooms, `shared ${layer.id}`)
             : [],
     );
     return [...own, ...shared];

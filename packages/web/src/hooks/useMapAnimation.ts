@@ -6,6 +6,7 @@ import { MARKER_EASE } from '../map/height-shade.js';
 import { waypointLayer } from '../map/map-focus.js';
 import {
     findProjectWorldToMap3D,
+    inRoomUnits,
     type Camera3DAngles,
     type MapView3D,
 } from '../map/map-projection.js';
@@ -148,7 +149,7 @@ export function updateMarker(env: AnimationEnv, st: LoopState, pos: Position3D |
         pinEl.style.opacity = '0';
         return;
     }
-    const proj = findProjectWorldToMap3D(viewOf(env), pos);
+    const proj = findProjectWorldToMap3D(viewOf(env), inRoomUnits(pos));
     /* behind a camera floor's camera the player isn't on its picture: no marker, no easing (MAP-549) */
     if (!proj) {
         pinEl.style.opacity = '0';
@@ -185,7 +186,7 @@ export function drawWalkedTrail(env: AnimationEnv, st: LoopState): void {
     const points = trail
         .filter(p => p.roomId === undefined || env.layer.rooms.includes(p.roomId))
         .flatMap(p => {
-            const uv = findProjectWorldToMap3D(view, p);
+            const uv = findProjectWorldToMap3D(view, inRoomUnits(p));
             return uv ? [`${uv.u.toFixed(1)},${uv.v.toFixed(1)}`] : [];
         })
         .join(' ');
@@ -229,7 +230,7 @@ export function drawRoute(env: AnimationEnv, pos: Position3D | null, walk: Route
         return;
     }
     const stops = route.waypoints.filter(wp => !(wp.label === 'Start' && pos)).map(wp => wp.world);
-    const line = visibleLine(view, [...(pos ? [pos] : []), ...stops.map(worldPoint)]);
+    const line = visibleLine(view, [...(pos ? [inRoomUnits(pos)] : []), ...stops.map(worldPoint)]);
     setRouteD(env, line.length >= 2 ? line.join(' ') : '');
 }
 
@@ -264,7 +265,7 @@ export function updateWayfind(env: AnimationEnv, pos: Position3D | null, walk: R
     const dest = activeRoute(env.trail)?.waypoints.at(-1);
     if (!dest || !pos) return;
     const view = viewOf(env);
-    const p = findProjectWorldToMap3D(view, pos);
+    const p = findProjectWorldToMap3D(view, inRoomUnits(pos));
     /* the arrow points at the route's next turn, not through the walls at the destination */
     const next = walk ? nextTurn(walk) : undefined;
     const d = findProjectWorldToMap3D(view, worldPoint(next ?? dest.world));

@@ -79,7 +79,8 @@ export function playerNotePoint(
     view: { layer: MapView3D['layer']; vbW: number; vbH: number },
     pos: Position3D | null,
 ): { u: number; v: number; world: [number, number, number] } | null {
-    if (!pos) return null;
+    /* MAP-618: a note keeps a world point, and the player's is in a room's own units there */
+    if (!pos || view.layer.roomShift) return null;
     const p = worldToMapPoint(view.layer, pos);
     const inset = PLAYER_EDGE_INSET;
     if (p.behindCamera) return null;
