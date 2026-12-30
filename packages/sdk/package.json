@@ -72,7 +72,7 @@
     }
   },
   "scripts": {
-    "prepack": "yarn run -T tsc -p tsconfig.publish.json"
+    "prepack": "node scripts/empty-lib.mjs && yarn run -T tsc -p tsconfig.publish.json"
   },
   "dependencies": {
     "@jitl/quickjs-wasmfile-release-sync": "0.31.0",
