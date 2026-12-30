@@ -3,6 +3,7 @@ import {
     evaluate,
     selectMapLayer,
     worldToMapPoint,
+    type ConditionResult,
     type EvaluationContext,
     type GameManifest,
     type GameState,
@@ -39,6 +40,8 @@ export interface PromptThing {
     workedBy?: string;
     does?: string;
     changes?: string[];
+    /** what stands in this way on, and what moves it */
+    barred?: string;
     note?: string;
 }
 export interface RoomSection {
@@ -52,6 +55,18 @@ export interface RoomInput {
     pack?: PackData | undefined;
     spoilers: SpoilerScope;
     maxTier: 1 | 2 | 3;
+}
+
+interface Seen {
+    state: GameState;
+    ctx: EvaluationContext;
+}
+
+/* what one thing may say of the others in the room */
+interface Here {
+    names: ReadonlyMap<string, string>;
+    isUsed: (id: string) => ConditionResult;
+    howWorked: (id: string) => string | undefined;
 }
 
 interface Placed {
@@ -90,7 +105,32 @@ export function whereFrom(
     return [`${Math.round(metres)} m away`, ...(side ? [side] : []), height].join(', ');
 }
 
-function stateWord({ thing, kind }: Placed, state: GameState, ctx: EvaluationContext): string {
+/* a way on with no state of its own is barred while anything that can stand in it does */
+function barredWord({ thing }: Placed, here: Here): string {
+    const bars = (thing.barredBy ?? []).map(b => here.isUsed(b.thing));
+    if (bars.includes('met')) return 'barred';
+    return bars.includes('unknown') ? 'not read' : 'not barred';
+}
+
+/* "by the Yellow block, until the Yellow pillar is worked (a pound on its top)": the names are the
+ * pack's, and what is kept back isn't among them */
+function barredLine({ thing }: Placed, here: Here, mayTellHow: boolean): string | undefined {
+    const lines = (thing.barredBy ?? []).flatMap(b => {
+        const by = here.names.get(b.thing);
+        if (by === undefined || here.isUsed(b.thing) !== 'met') return [];
+        const movers = (mayTellHow ? (b.until ?? []) : []).flatMap(id => {
+            const name = here.names.get(id);
+            const how = here.howWorked(id);
+            return name === undefined ? [] : [`the ${name} is worked${how ? ` (${how})` : ''}`];
+        });
+        return [`by the ${by}${movers.length > 0 ? `, until ${movers.join(' or ')}` : ''}`];
+    });
+    return lines.length > 0 ? lines.join('; ') : undefined;
+}
+
+function stateWord(placed: Placed, here: Here, { state, ctx }: Seen): string {
+    const { thing, kind } = placed;
+    if (!thing.usedWhen && thing.barredBy) return barredWord(placed, here);
     const used = thing.usedWhen ? evaluate(thing.usedWhen, state, ctx) : 'unknown';
     if (used === 'unknown') return 'not read';
     return used === 'met' ? (kind.states?.used ?? 'used') : (kind.states?.unused ?? 'not used');
@@ -162,18 +202,34 @@ export function roomSection(p: RoomInput): RoomSection | null {
     const floorId = map && selectMapLayer(map, player, null, 0).layerId;
     const layer = map?.layers.find(l => l.id === floorId);
     const names = numberedNames(shown);
+    /* a bar kept back from the player still bars: it is asked for its state, never named */
+    const all = new Map((map?.layers ?? []).flatMap(l => l.things ?? []).map(t => [t.id, t]));
+    const mayName = (text: string | undefined) => text !== undefined && !spoilers.namesUnseen(text);
+    const here: Here = {
+        names,
+        isUsed: id => {
+            const usedWhen = all.get(id)?.usedWhen;
+            return usedWhen ? evaluate(usedWhen, state, ctx) : 'unknown';
+        },
+        howWorked: id => {
+            const how = shown.find(t => t.thing.id === id)?.kind.workedBy;
+            return mayName(how) ? how : undefined;
+        },
+    };
     const line = (key: 'workedBy' | 'does' | 'note', text: string | undefined) =>
-        text === undefined || spoilers.namesUnseen(text) ? {} : { [key]: text };
+        mayName(text) ? { [key]: text } : {};
     const things = shown.slice(0, MAX_THINGS).map((t): PromptThing => {
         const { thing, kind } = t;
         const changes = (thing.changes ?? []).flatMap(id => names.get(id) ?? []);
+        const barred = barredLine(t, here, p.maxTier > 1);
         return {
             thing: names.get(thing.id) ?? kind.name,
-            state: stateWord(t, state, ctx),
+            state: stateWord(t, here, { state, ctx }),
             where: whereFrom(player, thing.world, {
                 layer,
                 unitsPerMeter: pack.world.unitsPerMeter,
             }),
+            ...(barred === undefined ? {} : { barred }),
             ...line('workedBy', kind.workedBy),
             /* the Subtle hint style is not handed the solution (CHAT-22) */
             ...(p.maxTier === 1

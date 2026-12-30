@@ -26,6 +26,13 @@ describe('CHAT-20: the things to use in a room', () => {
             expect(RoomThingSchema.safeParse({ ...thing, [words]: 'x' }).success).toBe(false);
     });
 
+    it('CHAT-20: a door says what bars it and what moves that, by id', () => {
+        const barred = { ...thing, barredBy: [{ thing: 'b1', until: ['sw_1'] }] };
+        expect(RoomThingSchema.safeParse(barred).success).toBe(true);
+        const worded = { ...thing, barredBy: [{ thing: 'b1', says: 'x' }] };
+        expect(RoomThingSchema.safeParse(worded).success).toBe(false);
+    });
+
     it('CHAT-20: a kind twice, or one naming no Ref entry, is a catalogue problem', () => {
         expect(checkCatalogue(catalogue([kind]))).toEqual([]);
         expect(checkCatalogue(catalogue([kind, kind])).join()).toContain('floor_switch');

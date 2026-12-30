@@ -53,6 +53,20 @@ export const RoomThingSchema = z
         revealWhen: ConditionSchema.optional(),
         /** the ids of the things in the same room that using it changes */
         changes: z.array(z.string().min(1).max(64)).min(1).max(8).optional(),
+        /** a way on: what stands in it while that is used (raised, shut), and the things in the same
+         * room whose working moves it out of the way */
+        barredBy: z
+            .array(
+                z
+                    .object({
+                        thing: z.string().min(1).max(64),
+                        until: z.array(z.string().min(1).max(64)).min(1).max(4).optional(),
+                    })
+                    .strict(),
+            )
+            .min(1)
+            .max(4)
+            .optional(),
     })
     .strict();
 export type RoomThing = z.infer<typeof RoomThingSchema>;

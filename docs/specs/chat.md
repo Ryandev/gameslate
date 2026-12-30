@@ -138,7 +138,8 @@ Three new data sections, picked on the player's device: GUIDE, ROOM and REF.
   name, what works it, what it does, a note (such as how long it lasts), the words for used and not
   used, and the Ref entry that says how. A built map's floor may place them (`things`): the kind's
   id, the room, the position, when it is there, when it is used (conditions), and the things in the
-  same room it changes. A placed thing carries no words of its own; one whose kind the catalogue
+  same room it changes; a door may say what stands in its way while that is raised or shut, and what
+  moves it. A placed thing carries no words of its own; one whose kind the catalogue
   doesn't have is left out and logged. The sdk version that adds the fields is the one whose chat uses
   them.
 - **CHAT-21** ROOM carries the things of the room the player stands in, and of no other: with
@@ -146,7 +147,10 @@ Three new data sections, picked on the player's device: GUIDE, ROOM and REF.
   its name, what works it, what it does, its note, the names of what it changes, whether it is used
   ("not read" when its condition can't be told, never "not used"), and where it is from the player in
   GameSlate's words: how far in whole metres; "ahead", "behind", "to the left" or "to the right"; so many
-  metres "higher" or "lower", or "level"; or "where you stand". Nothing of ROOM is drawn on the Map.
+  metres "higher" or "lower", or "level"; or "where you stand". A door something
+  stands in says so outright: "barred", by what, until which thing is worked and how ("by the Yellow
+  block, until the Yellow pillar is worked (a pound on its top)"), or "not barred". What is kept back is
+  not named there, and the Subtle hint style leaves out what moves it. Nothing of ROOM is drawn on the Map.
 - **CHAT-22** ROOM goes at every level, since it is what is on the player's screen, and how a
   thing works goes when the player asks (the maintainer, 2026-12-30). A thing with a `revealWhen`
   that doesn't hold (or isn't read) stays out below "Everything", also as what another thing changes,
@@ -216,7 +220,7 @@ nobody else. Nothing goes until the player asks: a typed or tapped question, Ask
 | **REF** (new) | an entry's title, summary, uses, notes, rows, where, needs, reward, a song's notes | plugin's installed files |
 | | which entries | core, from the question, `equipped`, the room's enemies and things |
 | **ROOM** (new) | a kind's name, what works it, what it does, its note, its used words | plugin's installed files |
-| | which kinds are here, what changes what | map built on the PC by the plugin's asset code, as ids the catalogue has |
+| | which kinds are here, what changes what, what bars which door | map built on the PC by the plugin's asset code, as ids the catalogue has |
 | | used, not used or not read; distance in whole metres; direction, one of the fixed words | core, from conditions on game memory and the position |
 | Earlier turns | the last 8 messages, 12,000 characters together | player, core, the AI (CHAT-10) |
 | The question | | CHAT-10's table |

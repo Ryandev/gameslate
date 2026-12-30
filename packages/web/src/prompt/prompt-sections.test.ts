@@ -89,6 +89,7 @@ const catalogue: Partial<Catalogue> = {
         },
         { id: 'block', name: 'Stone block', states: { used: 'raised', unused: 'down' } },
         { id: 'secret', name: 'Hidden lever' },
+        { id: 'gate', name: 'Gate', states: { used: 'open', unused: 'shut' } },
     ],
 };
 
@@ -295,6 +296,54 @@ describe('ROOM', () => {
         expect(found).not.toContain('Hidden lever');
         const all = things({ level: 'all' });
         expect(all?.[0]?.changes).toEqual(['Stone block', 'Hidden lever']);
+    });
+
+    describe('CHAT-21: a door something stands in', () => {
+        const door = (until: string[], over: Partial<RoomThing> = {}) =>
+            thing('d1', 'gate', { barredBy: [{ thing: 'b1', until }], ...over });
+        const doorIn = (extra: RoomThing[], over: Over = {}) =>
+            things({ manifest: manifestWith([...THINGS, ...extra]), ...over })?.find(
+                t => t.thing === 'Gate',
+            );
+        const raised = { game: { flags: { ...FLAGS, pressed: true } } };
+
+        it('CHAT-21: says it is barred, by what, and what moves that', () => {
+            expect(doorIn([door(['p1'])], raised)).toMatchObject({
+                state: 'barred',
+                barred: 'by the Stone block, until the Heavy plate is worked (a stomp)',
+            });
+        });
+
+        it('CHAT-21: not barred while the block is down, and "not read" when that can’t be told', () => {
+            const down = doorIn([door(['p1'])]);
+            expect(down?.state).toBe('not barred');
+            expect(down).not.toHaveProperty('barred');
+            const flags = { gate: true, wheel: false, bell: false };
+            expect(doorIn([door(['p1'])], { game: { flags } })?.state).toBe('not read');
+        });
+
+        it('CHAT-22: names nothing kept back, neither what moves the block nor what bars it', () => {
+            expect(doorIn([door(['s1'])], raised)?.barred).toBe('by the Stone block');
+            const bySecret = door(['p1'], { barredBy: [{ thing: 's2', until: ['p1'] }] });
+            const s2 = thing('s2', 'secret', {
+                usedWhen: { flag: 'pressed' },
+                revealWhen: { flag: 'lever_seen' },
+            });
+            const hidden = doorIn([bySecret, s2], raised);
+            expect(hidden?.state).toBe('barred');
+            expect(hidden).not.toHaveProperty('barred');
+        });
+
+        it('CHAT-22: the Subtle hint style hears what bars it, not what moves that', () => {
+            const subtle = doorIn([door(['p1'])], { ...raised, maxTier: 1 });
+            expect(subtle?.barred).toBe('by the Stone block');
+        });
+
+        it('CHAT-21: a door with a state of its own keeps it, beside what bars it', () => {
+            const own = doorIn([door(['p1'], { usedWhen: { flag: 'gate' } })], raised);
+            expect(own?.state).toBe('open');
+            expect(own?.barred).toContain('by the Stone block');
+        });
     });
 
     it('CHAT-22: the Subtle hint style is not handed what a thing does', () => {
