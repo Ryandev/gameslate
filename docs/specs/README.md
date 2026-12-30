@@ -65,7 +65,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [linux-install.md](linux-install.md) | `LINUXINSTALL-`: the one-step Linux install (#23; the stub, its checks and the installer in the tarball built; automatic updates, uninstall, the Steam wrappers and a signed tarball not) |
 | [steam-entry.md](steam-entry.md) | `STEAMENTRY-`: one Steam entry that opens the app at Settings with no browser bars, and Settings by keyboard and gamepad, in two sizes (#1025; spec only, not built) |
 | [uninstall.md](uninstall.md) | `UNINSTALL-`: uninstalling Mabel from its own page in Settings |
-| [spec-trace.md](spec-trace.md) | `TRACE-`: the trace of criteria to tests reads ids of three or more digits, and fails on one it can't read |
+| [spec-trace.md](spec-trace.md) | `TRACE-`: the trace of criteria to tests reads ids of three or more digits and prefixes with digits, and fails on one it can't read |
 | [updates.md](updates.md) | `UPDATES-`: signed tester builds, and the updater that checks them |
 | [first-run.md](first-run.md) | `FIRSTRUN-`: the first run: one button to connect a phone, two questions to play (#727; spec only, not built) |
 | [theme.md](theme.md) | `THEME-`: game skins, colours and contrast |

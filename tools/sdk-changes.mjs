@@ -4,10 +4,11 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { ID_PREFIX } from './spec-trace.mjs';
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9-]*\.md$/;
 const FIRST = /^- \*\*NEXT\*\* \(([^()\n]+)\): \S/;
-const TICKET = /[A-Z]+-\d+|#\d+/;
+const TICKET = new RegExp(`${ID_PREFIX}-\\d+|#\\d+`);
 
 /** What is wrong with one change file, as sentences; empty when it is a good one. */
 export function changeProblems(name, text) {

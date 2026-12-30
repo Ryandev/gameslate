@@ -17,6 +17,17 @@ describe('spec trace', () => {
         ).toEqual(['DEMO-01', 'DEMO-02']);
     });
 
+    it('reads a prefix with digits after its first letter, in a spec and in a test', () => {
+        const t = traceSpecs(
+            [spec('- **RE4-01** Held.\n- **RE4-02** Not held.\n- **N64ICONS-01** Held.\n')],
+            [holder('a.test.ts', "it('RE4-01: x') it('N64ICONS-01: y') it('RE4-09: gone')")],
+        );
+        expect([...t.defined.keys()]).toEqual(['RE4-01', 'RE4-02', 'N64ICONS-01']);
+        expect(t.unheld).toEqual(['RE4-02']);
+        expect(t.unknown).toEqual(['RE4-09 in a.test.ts']);
+        expect(t.unreadable).toEqual([]);
+    });
+
     it('finds ids with a known prefix only, once each', () => {
         expect(referencesIn("it('DEMO-01: …') /* DEMO-01 */ OTHER-02 XDEMO-03", ['DEMO'])).toEqual([
             'DEMO-01',
@@ -37,7 +48,7 @@ describe('spec trace', () => {
     });
 
     it.each([
-        '- **RE4-01** A digit in the prefix.',
+        '- **4RE-01** A digit first.',
         '- **demo-01** Small letters.',
         '- **DEMO-1** One digit.',
         '- **DEMO-01:** The colon inside.',

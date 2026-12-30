@@ -16,6 +16,13 @@ describe('spec trace, ids of three or more digits', () => {
         ]);
     });
 
+    it('TRACE-01: reads digits in a prefix, after its first letter', () => {
+        expect(criteriaIn('- **FAKE4-01** a.\n- **F4KE-02** b.\n- **4FAKE-03** c.\n')).toEqual([
+            'FAKE4-01',
+            'F4KE-02',
+        ]);
+    });
+
     it('TRACE-01: reads references of any width, not a one-digit id', () => {
         expect(referencesIn("it('FAKE-103: x') FAKE-04 FAKE-1000 FAKE-1", ['FAKE'])).toEqual([
             'FAKE-103',
@@ -57,11 +64,11 @@ describe('spec trace, files it can read nothing in', () => {
         return traceRepo(root);
     }
 
-    it('TRACE-02: a file whose ids hold a digit is named by file and line, not passed over', () => {
-        const t = traceOf({ 'game.md': '# Game\n\n- **RE4-01** One.\n- **RE4-02** Two.\n' });
+    it('TRACE-02: ids it cannot read are named by file and line, not passed over', () => {
+        const t = traceOf({ 'game.md': '# Game\n\n- **4RE-01** One.\n- **RE4-2** Two.\n' });
         expect(t.unreadable).toEqual([
-            'docs/specs/game.md:3: - **RE4-01** One.',
-            'docs/specs/game.md:4: - **RE4-02** Two.',
+            'docs/specs/game.md:3: - **4RE-01** One.',
+            'docs/specs/game.md:4: - **RE4-2** Two.',
         ]);
     });
 
