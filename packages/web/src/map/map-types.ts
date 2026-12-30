@@ -89,6 +89,8 @@ export interface NudgeCardState {
     loading: boolean;
     tier: 1 | 2;
     actions?: ReplyAction[];
+    /** what the answer says of itself, such as a note left out (CHAT-30) */
+    metaNote?: string;
 }
 
 export interface MapPanelProps {
@@ -202,5 +204,5 @@ export interface MapPanelProps {
     onAskAiAboutSpot: (
         title: string,
         lm?: MapLandmark,
-    ) => Promise<{ text: string; actions: ReplyAction[] } | null>;
+    ) => Promise<{ text: string; actions: ReplyAction[]; metaNote?: string } | null>;
 }

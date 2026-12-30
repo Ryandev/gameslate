@@ -31,10 +31,12 @@ export function heldBackNote(count: number): string | null {
         : `${count} notes were not sent: they look like they hold a key`;
 }
 
-/** The earlier turns without a question written around such a note, and the reply it got. What the
- * player typed stays as written. */
+/** The earlier turns without a question written around such a note, the reply it got, and any reply
+ * that quotes a key. What the player typed stays as written. */
 export function turnsToSend(turns: readonly ChatTurn[], holdsKey: HoldsKey): ChatTurn[] {
     const isHeld = (t: ChatTurn | undefined) =>
         t?.role === 'user' && t.asked !== 'typed' && holdsKey(t.content);
-    return turns.filter((t, i) => !isHeld(t) && !(t.role === 'assistant' && isHeld(turns[i - 1])));
+    return turns.filter((t, i) =>
+        t.role === 'assistant' ? !isHeld(turns[i - 1]) && !holdsKey(t.content) : !isHeld(t),
+    );
 }

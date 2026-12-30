@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { endpointId, settingsForKind, type LlmSettings } from '../ai/ai-settings.js';
+import { WHAT_IS_SENT } from '../ai/what-is-sent.js';
 import type { FetchFn } from '../ai/llm-stream.js';
 import { addReplyUsage, emptyUsage } from '../ai/llm-usage.js';
 import { currentModels } from '../hooks/useKeyCheck.js';
@@ -37,9 +38,7 @@ afterEach(() => vi.useRealTimers());
 describe('the Chat AI section', () => {
     it('CHAT-28: says what a question sends', () => {
         const r = setup(settingsForKind('anthropic', HOST));
-        const says = r.container.querySelector('.ai-sends')?.textContent;
-        for (const part of ['where you are', 'your notes from every area', 'don’t keep passwords'])
-            expect(says).toContain(part);
+        expect(r.container.querySelector('.ai-sends')?.textContent).toBe(WHAT_IS_SENT);
     });
 
     it('SETTINGS-12, SETTINGS-354, SETTINGS-358: asks "Which AI do you use?", a row for each of the seven types, no dropdown', () => {

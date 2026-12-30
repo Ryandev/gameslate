@@ -62,26 +62,31 @@ function stageObjectives(
     });
 }
 
-/* The tapped pin as its data section shows it, within its limit: its links go before its words. A
- * live actor's id and label are the plugin's text: over the bound, the pin goes by core words and
- * without an id, so no route tag either (CHAT-08). */
+const LONG_PIN = 'a pin whose name is too long to send';
+
+/* The tapped pin as its data section shows it, within its limit as sent: its links go first, then
+ * what it holds, then its other words. An id or a live actor's label over its bound is the plugin's
+ * text: the pin goes by core words and without an id, so no route tag either (CHAT-08). */
 function focusedPinData(focused: MapLandmark): unknown {
+    const fits = (value: unknown) => promptJson(value).length <= PROMPT_LIMITS.focusedPin;
     const id = promptPinId(focused);
-    const base = {
+    const named = (label: string) => ({
         ...(id === undefined ? {} : { id }),
-        label: withoutLongTexts(promptPinLabel(focused)) ?? 'a pin whose name is too long to send',
+        label,
         coords: focused.world,
-    };
-    const words = {
-        ...(focused.context ? { context: withoutLongTexts(focused.context) } : {}),
-        ...(focused.holds ? { holds: withoutLongTexts(focused.holds) } : {}),
-    };
-    const used = promptJson({ ...base, ...words }).length;
+    });
+    const own = named(promptPinLabel(focused));
+    const base = withoutLongTexts(own.label) !== undefined && fits(own) ? own : named(LONG_PIN);
+    const context = withoutLongTexts(focused.context);
+    const holds = withoutLongTexts(focused.holds);
+    const withContext = { ...base, ...(context ? { context } : {}) };
+    const full = { ...withContext, ...(holds ? { holds } : {}) };
+    const pin = [full, withContext].find(fits) ?? base;
     const links = fitList(
         (focused.links ?? []).filter(l => withoutLongTexts(l.label) !== undefined),
-        PROMPT_LIMITS.focusedPin - used - '"links":,'.length,
+        PROMPT_LIMITS.focusedPin - promptJson(pin).length - '"links":,'.length,
     ).kept;
-    return { ...base, ...words, ...(links.length > 0 ? { links } : {}) };
+    return { ...pin, ...(links.length > 0 ? { links } : {}) };
 }
 
 /* The game itself: its title, and the variant's label when the shuffled note names it. */
@@ -93,7 +98,9 @@ function gameData(p: SystemPromptParams) {
         : undefined;
     return {
         title: boundedName(manifest.title) ?? 'a game whose title is too long to send',
-        ...(variant === undefined ? {} : { variant }),
+        ...(variant === undefined
+            ? {}
+            : { variant: boundedName(variant) ?? 'a variant whose name is too long to send' }),
     };
 }
 

@@ -162,7 +162,9 @@ Three new data sections, picked on the player's device: GUIDE, ROOM and REF.
 - **CHAT-24** Every section has a limit, in characters as sent, which holds before anything
   is kept for another reason: GUIDE 2,000, ROOM 3,000 (the 16 nearest things), REF 4,000,
   MAP_LANDMARKS 6,000, FOCUSED_PIN 2,000, notes elsewhere 1,000, curated notes 2,000, LIVE_STATE 12 KB
-  as before (CHAT-08); the game's title and a place's or floor's name 200 each; the earlier messages
+  as before (CHAT-08); the game's title, its variant's name, a pin's id and a place's
+  or floor's name 200 each; the tapped pin gives up its links first, then what it holds, then its
+  other words; the earlier messages
   12,000 together, the oldest left out first. One text over 600 characters is left out, never cut
   short. The instructions as a whole hold 30,000: over that, notes elsewhere go first, then the
   farthest pins, curated notes, then REF; never GUIDE, ROOM or the tapped pin. GameSlate's rules and
@@ -181,9 +183,10 @@ Three new data sections, picked on the player's device: GUIDE, ROOM and REF.
   said, no longer for "worthwhile" other places in the area. A Nudge keeps its choices of places. The
   test holds that the words are sent, as CHAT-26's.
 - **CHAT-28** Settings → Chat AI says what a question sends: "Each question sends your AI
-  where you are, what you have, the map's pins, what's in the room, the guide's lines about it, your
-  notes from every area, and the last messages of this chat. Notes that look like a key are left out,
-  but GameSlate can't spot every secret: don't keep passwords or keys in notes." The README,
+  where you are, what you have, your progress, who is nearby, the map's pins, what's in the room, the
+  guide's lines about it, your notes from every area, and the last messages of the chat. Notes that
+  look like a key are left out, but GameSlate can't spot every secret: don't keep passwords or keys in
+  notes." The README,
   `PRINCIPLES.md` and `docs/safety.md` say the same.
 - **CHAT-29** `tools/chat-context.mjs` builds the message for a saved state and a question
   with the app's own code and prints each section and its size. It sends it only when told to, to the
@@ -195,8 +198,9 @@ Three new data sections, picked on the player's device: GUIDE, ROOM and REF.
   their answer needs, and nothing the level keeps back.
 - **CHAT-30** A note of the player's whose label or text holds something shaped like a key
   (what the AI providers, GitHub and npm give out, a private key's heading, a `Bearer` token), or the
-  key saved on this device, is left out whole of every section, and Ask AI on it sends nothing. Chat
-  says "1 note was not sent: it looks like it holds a key", and the note's editor says when it is
+  key saved on this device, is left out whole of every section, and Ask AI on it sends nothing. An
+  earlier reply that holds one isn't sent again. Chat, the Map's Ask AI and the Nudge
+  say "1 note was not sent: it looks like it holds a key", and the note's editor says when it is
   saved that it won't be sent. There is no switch for notes. A question the player types goes as
   written, whatever it holds. (The security review of this section, 2026-12-30: a key pasted into a
   note went with every question.)

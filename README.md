@@ -138,6 +138,12 @@ What stands between AI-written code and a release, all of it in this repository:
 This does not mean the code is free of mistakes or has been audited by anyone outside the project.
 The hint chat is an AI too, and can be wrong, so treat its answers as hints.
 
+It runs only once you set up an AI of your own in Settings, Chat AI. Each question sends
+your AI where you are, what you have, your progress, who is nearby, the map's pins, what's in the
+room, the guide's lines about it, your notes from every area, and the last messages of the chat.
+Notes that look like a key are left out, but GameSlate can't spot every secret: don't keep passwords
+or keys in notes.
+
 ## Credits
 
 GameSlate reads games through other people's work. Each plugin credits what it relies on in its

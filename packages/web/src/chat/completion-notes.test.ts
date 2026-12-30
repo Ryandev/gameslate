@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { settingsForKind } from '../ai/ai-settings.js';
 import type { ChatTurn } from '../ai/llm.js';
 import { emptyUsage } from '../ai/llm-usage.js';
+import * as prompts from '../prompt/system-prompt.js';
 import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
 import { oneLayerMap, state } from '../testing/fixtures.js';
 import { runCompletion, type CompletionRequest } from './completion.js';
@@ -13,6 +14,8 @@ import { runCompletion, type CompletionRequest } from './completion.js';
 const NOW = new Date(2026, 11, 30, 10);
 /* put together, so no scan takes it for a real one */
 const KEY = `AIza${'aB3'.repeat(12).slice(0, 35)}`;
+/* this device's own: no shape of a key, so only the settings tell */
+const OWN_KEY = 'plain-words-9';
 const manifest: GameManifest = {
     schemaVersion: 1,
     gameId: 'game',
@@ -63,7 +66,7 @@ async function ask(
             chatOptions: { hintTier: 2, drawMapTrails: true },
             llmSettings: {
                 ...settingsForKind('openrouter', 'pc.local'),
-                apiKey: 'k',
+                apiKey: OWN_KEY,
                 model: 'x/y',
                 tokensPerMonth: 1_000_000,
             },
@@ -115,9 +118,37 @@ describe('CHAT-30: a note that looks like it holds a key', () => {
         expect(sent).toContain('first');
         expect(sent).not.toContain(KEY);
     });
+
+    it('CHAT-30: an earlier reply that quotes a key stays behind, whoever asked for it', async () => {
+        const priorTurns: ChatTurn[] = [
+            { role: 'user', content: 'what does my note say?', asked: 'typed' },
+            { role: 'assistant', content: `it says ${KEY}` },
+            { role: 'user', content: 'and the door?', asked: 'typed' },
+            { role: 'assistant', content: 'It opens.' },
+        ];
+        const { sent } = await ask([], { priorTurns });
+        expect(sent).not.toContain(KEY);
+        for (const kept of ['and the door?', 'It opens.']) expect(sent).toContain(kept);
+    });
+
+    it('CHAT-30: the key saved on this device is one, whatever its shape', async () => {
+        const { reply, sent } = await ask([note('a', { note: `it is ${OWN_KEY}` })]);
+        expect(sent).not.toContain(OWN_KEY);
+        expect(reply.metaNote).toContain('1 note was not sent');
+    });
 });
 
 describe('CHAT-24: what a question may carry', () => {
+    it('CHAT-24: instructions over 30,000 characters are not sent, and Chat says why', async () => {
+        const said = vi.spyOn(prompts, 'buildSpoilerSafeSystemPrompt');
+        said.mockReturnValueOnce('x'.repeat(30_001)).mockReturnValueOnce('x'.repeat(30_000));
+        const over = await ask([]);
+        expect(over.questions).toBe(0);
+        expect(over.reply.cleanText).toContain('Not sent: there is more to tell your AI');
+        expect((await ask([])).questions).toBe(1);
+        said.mockRestore();
+    });
+
     it('CHAT-24: the earlier messages hold 12,000 characters, the oldest left out first', async () => {
         const priorTurns: ChatTurn[] = ['a', 'b', 'c'].flatMap(c => [
             { role: 'user' as const, content: `${c}-question`, asked: 'typed' as const },

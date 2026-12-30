@@ -143,6 +143,8 @@ const settingsFor = (model: string, key: string): LlmSettings =>
     );
 
 const NOT_SENT = 'built, not sent';
+/* stands in for a key: the app leaves out a note that holds its key, so it is no text a note has */
+const NO_KEY = '\u0000not-a-key\u0000';
 
 /** The request the app would make for the case; nothing leaves this process. */
 export async function builtRequest(c: ChatCase): Promise<ChatRequest> {
@@ -154,7 +156,7 @@ export async function builtRequest(c: ChatCase): Promise<ChatRequest> {
     };
     try {
         /* the request is what is wanted, not the reply: the fetch above gives none */
-        void (await askCase(c, settingsFor('none', 'none'), new Date()));
+        void (await askCase(c, settingsFor('none', NO_KEY), new Date()));
     } catch (err) {
         /* expected: the request was taken and refused above; anything else is a real fault */
         if (body === undefined) throw err;

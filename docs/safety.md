@@ -40,8 +40,8 @@ games. Every server it fetches from can see your PC's internet address:
   address never makes a file trusted. The request shows GitHub your PC's
   address, the time and Node's own User-Agent.
 - **Never for chat.** The chat goes from each phone or tablet straight to the AI set up on it in
-  Settings → Chat AI, with a key kept on that device; the PC relays nothing. Each
-  question sends that AI where you are, what you have, the map's pins, what's in the room, the
-  guide's lines about it, your notes from every area, and the last messages of the chat. Notes that
-  look like a key are left out, but GameSlate can't spot every secret: don't keep passwords or keys
-  in notes.
+  Settings → Chat AI, with a key kept on that device; the PC relays nothing. Each question sends
+  your AI where you are, what you have, your progress, who is nearby, the map's pins, what's in the
+  room, the guide's lines about it, your notes from every area, and the last messages of the chat.
+  Notes that look like a key are left out, but GameSlate can't spot every secret: don't keep passwords
+  or keys in notes.

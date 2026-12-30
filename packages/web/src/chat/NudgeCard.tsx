@@ -135,6 +135,7 @@ export function NudgeCard(props: NudgeCardProps) {
             </div>
             <div className="spot-body">
                 <p className="spot-hint-copy">{card.text}</p>
+                {card.metaNote && <div className="msg-meta">{card.metaNote}</div>}
                 {!card.loading && (
                     <div className="nudge-suggestions-stack">
                         {waypoints.length > 0 && <WayfindTargets {...props} actions={waypoints} />}

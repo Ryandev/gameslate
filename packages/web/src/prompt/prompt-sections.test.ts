@@ -1,4 +1,13 @@
-import type { Catalogue, GameManifest, GameState, RoomThing, SpoilerLevel } from '@gameslate/sdk';
+import type {
+    Catalogue,
+    CustomMapPin,
+    GameManifest,
+    GameState,
+    HintGraph,
+    RoomThing,
+    SpoilerLevel,
+    WalkthroughStep,
+} from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { promptParts } from '../testing/chatCase.js';
 import { oneLayerMap, packData, pin, pos, state } from '../testing/fixtures.js';
@@ -169,6 +178,10 @@ function prompt({ level = 'left', game = {}, reveals = [], here, ...over }: Over
     });
 }
 const part = (text: string, name: string) => promptParts(text).find(p => p.name === name)?.text;
+/* the made-up game with part of its catalogue changed */
+const withCatalogue = (over: Partial<Catalogue>) => ({
+    pack: packData({ ...catalogue, ...over }),
+});
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-return -- a test reads the section's JSON */
 const json = (text: string, name: string) => JSON.parse(part(text, name) ?? 'null');
 
@@ -216,6 +229,86 @@ describe('GUIDE', () => {
             directions: HOW_AFTER,
         });
     });
+
+    /* the mill's three steps, each changed as a test asks */
+    const mill = (over: Record<string, Partial<WalkthroughStep>>, extra: Over = {}): Over => {
+        const [chapter] = catalogue.walkthrough?.chapters ?? [];
+        if (!chapter) throw new Error('the made-up game has no chapter');
+        const steps = chapter.steps.map(step => ({ ...step, ...over[step.id] }));
+        return {
+            ...withCatalogue({ walkthrough: { chapters: [{ ...chapter, steps }] } }),
+            ...extra,
+        };
+    };
+
+    it('CHAT-16: the step before gives its directions only once it is done', () => {
+        /* passed over: the game never told whether the gate was opened */
+        const flags = { wheel: false, bell: false };
+        const guide = json(prompt({ level: 'all', game: { flags } }), 'GUIDE');
+        expect(guide.next.title).toBe('Start the wheel');
+        expect(guide.stepBefore).toEqual({ title: 'Pass the gate' });
+    });
+
+    it('CHAT-16: the step after gives its title where the pack reveals it, its directions only at "Everything"', () => {
+        const revealed = { bell: { revealWhen: { flag: 'gate' } } };
+        expect(json(prompt(mill(revealed)), 'GUIDE').stepAfter).toEqual({
+            title: 'Wake the miller',
+        });
+        const all = json(prompt(mill(revealed, { level: 'all' })), 'GUIDE');
+        expect(all.stepAfter.directions).toBe(HOW_AFTER);
+    });
+
+    it('CHAT-16: directions that name something unseen stay behind below "Everything"', () => {
+        const named = { gate: { text: 'Blow the Horn at the gate.' } };
+        expect(json(prompt(mill(named)), 'GUIDE').stepBefore).toEqual({ title: 'Pass the gate' });
+        const all = json(prompt(mill(named, { level: 'all' })), 'GUIDE');
+        expect(all.stepBefore.directions).toContain('Horn');
+    });
+
+    it('CHAT-14: a place the player hasn’t been is not named', () => {
+        const manifest = manifestWith(THINGS);
+        manifest.locations.cave = { name: 'Deep Cave' };
+        const inCave = mill({ wheel: { locationId: 'cave' } }, { manifest });
+        expect(prompt(inCave)).not.toContain('Deep Cave');
+        expect(json(prompt(inCave), 'GUIDE').next).not.toHaveProperty('place');
+        expect(json(prompt(), 'GUIDE').next.place).toBe('The Mill');
+    });
+
+    it('CHAT-14: a shuffled game has no guide, nor one whose variant isn’t known', () => {
+        const variants = [
+            { id: 'plain', label: 'Plain' },
+            { id: 'mixed', label: 'Mixed', shuffled: true },
+        ];
+        const guideOf = (variant: string) =>
+            part(prompt({ ...withCatalogue({ variants }), game: { variant } }), 'GUIDE');
+        expect(guideOf('plain')).toContain('Start the wheel');
+        expect(guideOf('mixed')).toBeUndefined();
+        expect(guideOf('unheard_of')).toBeUndefined();
+    });
+
+    it('CHAT-24: holds 2,000 characters: the directions beside Next go first', () => {
+        const text = '"'.repeat(590);
+        const full = prompt(
+            mill({ gate: { text }, wheel: { text }, bell: { text } }, { level: 'all' }),
+        );
+        expect(part(full, 'GUIDE')?.length).toBeLessThanOrEqual(PROMPT_LIMITS.guide);
+        const guide = json(full, 'GUIDE');
+        expect(guide.next.directions).toBe(text);
+        expect(guide.stepAfter).toEqual({ title: 'Wake the miller' });
+        expect(guide.stepBefore).toEqual({ title: 'Pass the gate' });
+    });
+
+    it('CHAT-24: directions of 600 characters go, of 601 don’t', () => {
+        const directions = (length: number): number =>
+            Number(
+                json(
+                    prompt(mill({ wheel: { text: 'a'.repeat(length) } }, { level: 'all' })),
+                    'GUIDE',
+                ).next.directions?.length,
+            );
+        expect(directions(600)).toBe(600);
+        expect(directions(601)).toBeNaN();
+    });
 });
 
 describe('REF', () => {
@@ -253,6 +346,68 @@ describe('REF', () => {
 
     it('CHAT-19: what drops a thing is not sent', () => {
         expect(prompt({ level: 'all', question: 'grey owl' })).not.toContain('OWL-DROP');
+    });
+
+    /* one Ref entry, asked about by name */
+    type Entry = NonNullable<Catalogue['reference']>[number]['entries'][number];
+    const refOf = (
+        entries: Partial<Entry>[],
+        over: Over = {},
+    ): { title: string; says: string[] }[] =>
+        (json(
+            prompt({
+                manifest: noThings,
+                question: 'the lamp?',
+                ...withCatalogue({
+                    reference: [
+                        {
+                            id: 'r',
+                            title: 'R',
+                            entries: entries.map((e, i) => ({ id: `e${i}`, title: 'Lamp', ...e })),
+                        },
+                    ],
+                }),
+                ...over,
+            }),
+            'REF',
+        ) ?? []) as { title: string; says: string[] }[];
+
+    it('CHAT-18: a line that names something unseen stays behind, the rest goes', () => {
+        const lamp = [{ summary: 'Lights the way.', notes: ['Brighter beside the Horn.'] }];
+        expect(refOf(lamp)).toEqual([{ title: 'Lamp', says: ['Lights the way.'] }]);
+        expect(refOf(lamp, { level: 'all' })[0]?.says).toContain('Brighter beside the Horn.');
+    });
+
+    it('CHAT-18: a row waits for its revealWhen, at every level', () => {
+        const row = { label: 'Shine', detail: 'Hold it up.', revealWhen: { flag: 'wheel' } };
+        const lamp = [{ summary: 'Lights the way.', rows: [row] }];
+        expect(refOf(lamp, { level: 'all' })[0]?.says).toEqual(['Lights the way.']);
+        const flags = { ...FLAGS, wheel: true };
+        expect(refOf(lamp, { game: { flags } })[0]?.says).toContain('Shine: Hold it up.');
+    });
+
+    it('CHAT-18: a row that needs an item kept back stays behind whole', () => {
+        const row = { label: 'Shine', detail: 'Hold it up.', needs: ['horn'] };
+        const lamp = [{ summary: 'Lights the way.', rows: [row] }];
+        expect(refOf(lamp)[0]?.says).toEqual(['Lights the way.']);
+        const held = refOf(lamp, { game: { inventory: ['horn'] } });
+        expect(held[0]?.says).toContain('Shine: Hold it up. Needs: Horn.');
+    });
+
+    it('CHAT-17: at most 6 entries', () => {
+        const eight = Array.from({ length: 8 }, (_, i) => ({ summary: `Lamp number ${i}.` }));
+        expect(refOf(eight).map(e => e.says[0])).toEqual(eight.slice(0, 6).map(e => e.summary));
+    });
+
+    it('CHAT-24: holds 4,000 characters, a line whole or not at all', () => {
+        const long = Array.from({ length: 6 }, (_, i) => ({
+            summary: `${i}${'"'.repeat(500)}`,
+        }));
+        const sent = refOf(long);
+        expect(JSON.stringify(sent).length).toBeLessThanOrEqual(PROMPT_LIMITS.reference);
+        expect(sent.length).toBeGreaterThan(1);
+        expect(sent.length).toBeLessThan(6);
+        for (const e of sent) expect(e.says[0]).toHaveLength(501);
     });
 });
 
@@ -346,6 +501,29 @@ describe('ROOM', () => {
         });
     });
 
+    it('CHAT-22: a line that names something unseen stays behind, below "Everything"', () => {
+        const [plate, ...rest] = catalogue.roomThings ?? [];
+        if (!plate) throw new Error('the made-up game has no plate');
+        const named = withCatalogue({
+            roomThings: [{ ...plate, workedBy: 'the Horn', note: 'The Horn is louder.' }, ...rest],
+        });
+        const left = things(named)?.[0];
+        expect(left).toMatchObject({ thing: 'Heavy plate', does: 'Raises the block beside it.' });
+        for (const key of ['workedBy', 'note']) expect(left).not.toHaveProperty(key);
+        expect(things({ ...named, level: 'all' })?.[0]).toMatchObject({ workedBy: 'the Horn' });
+    });
+
+    it('CHAT-22: a thing whose own name is unseen is kept back, and counted', () => {
+        const named = {
+            ...withCatalogue({ roomThings: [{ id: 'block', name: 'Horn stand' }] }),
+            manifest: manifestWith([thing('b1', 'block')]),
+        };
+        const left = json(prompt(named), 'ROOM');
+        expect(left.things).toEqual([]);
+        expect(left.notShown).toContain('1 kept back');
+        expect(things({ ...named, level: 'all' })?.[0]?.thing).toBe('Horn stand');
+    });
+
     it('CHAT-22: the Subtle hint style is not handed what a thing does', () => {
         const subtle = things({ maxTier: 1 })?.[0];
         expect(subtle).toMatchObject({ thing: 'Heavy plate', workedBy: 'a stomp' });
@@ -408,6 +586,105 @@ describe('limits', () => {
         expect(room.things[0].thing).toBe('Stone block 1');
         expect(room.notShown).toContain('24 more');
         expect(part(text, 'ROOM')?.length).toBeLessThanOrEqual(PROMPT_LIMITS.room);
+    });
+
+    describe('CHAT-24: the tapped pin holds 2,000 characters as sent', () => {
+        const tapped = (over: Partial<ReturnType<typeof pin>>) =>
+            prompt({ focusedLandmark: pin('door', { label: 'Mill Door', ...over }), level: 'all' });
+        const size = (text: string) => part(text, 'FOCUSED_PIN')?.length;
+        /* six characters each once escaped */
+        const wide = (n: number) => '<'.repeat(n);
+
+        it('CHAT-24: what it holds goes before its other words', () => {
+            const both = tapped({ context: wide(200), holds: wide(200) });
+            expect(size(both)).toBeLessThanOrEqual(PROMPT_LIMITS.focusedPin);
+            expect(json(both, 'FOCUSED_PIN')).toMatchObject({ context: wide(200) });
+            expect(json(both, 'FOCUSED_PIN')).not.toHaveProperty('holds');
+            const long = tapped({ context: wide(600), holds: wide(600) });
+            expect(json(long, 'FOCUSED_PIN')).toEqual({
+                id: 'door',
+                label: 'Mill Door',
+                coords: [1, 2, 3],
+            });
+        });
+
+        it('CHAT-24: a name or an id over its limit is not sent, in GameSlate’s words', () => {
+            const named = tapped({ label: wide(600), context: 'By the wheel.' });
+            expect(size(named)).toBeLessThanOrEqual(PROMPT_LIMITS.focusedPin);
+            expect(json(named, 'FOCUSED_PIN')).toMatchObject({
+                label: 'a pin whose name is too long to send',
+                context: 'By the wheel.',
+            });
+            const id = 'i'.repeat(201);
+            const long = prompt({
+                focusedLandmark: pin(id, { label: 'Mill Door' }),
+                manifest: manifestWith([], []),
+            });
+            expect(long).not.toContain(id);
+            expect(json(long, 'FOCUSED_PIN').label).toBe('Mill Door');
+        });
+    });
+
+    it('CHAT-24: a variant’s name over 200 characters is not sent', () => {
+        const label = 'V'.repeat(201);
+        const variants = [{ id: 'mixed', label, shuffled: true }];
+        const text = prompt({ ...withCatalogue({ variants }), game: { variant: 'mixed' } });
+        expect(text).not.toContain(label);
+        expect(json(text, 'GAME').variant).toBe('a variant whose name is too long to send');
+    });
+
+    it('CHAT-24: a pin’s words of 600 characters go, of 601 don’t', () => {
+        const context = (length: number): number =>
+            Number(
+                json(
+                    prompt({
+                        manifest: manifestWith([], [pin('door', { context: 'c'.repeat(length) })]),
+                    }),
+                    'MAP_LANDMARKS',
+                )[0].context?.length,
+            );
+        expect(context(600)).toBe(600);
+        expect(context(601)).toBeNaN();
+    });
+
+    it('CHAT-24: notes elsewhere hold 1,000 characters, the rest counted', () => {
+        const notes = Array.from({ length: 10 }, (_, i): CustomMapPin => ({
+            id: `n${i}`,
+            locationId: 'well',
+            label: `Note ${i}`,
+            note: 'n'.repeat(200),
+            world: [0, 0, 0],
+            layerId: 'f1',
+            u: 0,
+            v: 0,
+            createdAt: 0,
+        }));
+        const text = prompt({ customPinsForGame: notes });
+        const sent = json(text, 'PLAYER_BREADCRUMB_NOTES_ELSEWHERE') as unknown[];
+        expect(sent.length).toBeGreaterThan(0);
+        expect(JSON.stringify(sent).length).toBeLessThanOrEqual(PROMPT_LIMITS.notesElsewhere);
+        expect(text).toContain(`${10 - sent.length} more left out: over the size limit`);
+    });
+
+    it('CHAT-24: curated notes hold 2,000 characters, the rest counted', () => {
+        const hintGraph: HintGraph = {
+            schemaVersion: 1,
+            gameId: 'game',
+            hints: Array.from({ length: 10 }, (_, i) => ({
+                id: `h${i}`,
+                locationIds: ['mill'],
+                requires: {},
+                excludes: {},
+                reveals: [],
+                isPlotSpoiler: false,
+                tiers: { '1': 'h'.repeat(400), '2': 'h'.repeat(400) },
+            })),
+        };
+        const text = prompt({ hintGraph });
+        const sent = json(text, 'CURATED_AREA_NOTES') as unknown[];
+        expect(sent.length).toBeGreaterThan(0);
+        expect(JSON.stringify(sent).length).toBeLessThanOrEqual(PROMPT_LIMITS.curatedNotes);
+        expect(text).toContain(`${10 - sent.length} more left out: over the size limit`);
     });
 
     it('CHAT-24: over the whole, notes elsewhere go first, then the farthest pins, curated notes, Ref', () => {
