@@ -78,6 +78,14 @@ describe('what each place becomes', () => {
         ['chimera.gameslate-app.yaml', 'chimera.mabel-app.yaml', 'command'],
         ['shortcuts.vdf.gameslate-backup', 'shortcuts.vdf.mabel-backup', 'command'],
         ['__Host-gameslate-device', '__Host-mabel-device', 'command'],
+        ['`${file}.gameslate-new`', '`${file}.mabel-new`', 'command'],
+        ["'gameslate-listing-look'", "'mabel-listing-look'", 'command'],
+        ['`gameslate installer-offer` prints', '`mabel installer-offer` prints', 'command'],
+        [
+            String.raw`(?!github\.com\/(Ryandev|jrsoftware))`,
+            String.raw`(?!github\.com\/(mabelguide|jrsoftware))`,
+            'address',
+        ],
     ])('%s', (old, now, kind) => {
         expect(renamed(old)).toEqual({ out: now, kinds: [kind], unknown: 0 });
         /* what it wrote is not touched by a second run */

@@ -46,15 +46,15 @@ const REPOS = String.raw`n64|ps1|ps2|ps3|psx|idtech1|xbox360|gamecube|dreamcast|
 /* what follows `gameslate-` where it is the app's own: a file, a folder, a message, a key */
 const OWN_NAMES =
     'app|asset-builder|asset-job|attract|backup|cert|codes|demo|dev|device|dir|drive|engine|' +
-    'find|full-checks|harness|headless|install|keys|linux-test-evil|m64|manual|monorepo|' +
-    'movie|netcmd|no-such-command|node|notes|opener|own-licence|place|plugin|policy|' +
+    'find|full-checks|harness|headless|install|keys|linux-test-evil|listing-look|m64|manual|' +
+    'monorepo|movie|netcmd|new|no-such-command|node|notes|opener|own-licence|place|plugin|policy|' +
     'remote-demo|reset|run|runner|runs|sdk|series|sha1|source|status|strict-reload|svg|tags|' +
     'third-party-licences|token|tray|version|wintester|zip';
 
 /* the command's own words, and those our text says beside it */
 const COMMANDS =
     'run|drive|status|open|connect|certificate|daemon|extract-assets|enable|capture|bench|' +
-    'headless|pairing|pair|install-open|doctor|serve|plugin validate';
+    'headless|pairing|pair|install-open|installer-offer|doctor|serve|plugin validate';
 
 const VERSION_NEXT = String.raw`\$\{?(?:version|VERSION|v|m|release|manifest|here)\b|<(?:version|x|date|uid|user)|X\.Y|\d|\*\.tar|….tar`;
 
@@ -85,6 +85,8 @@ export const RULES = [
         shape(raw`ryandev\.github\.io/gameslate(?![A-Za-z0-9-])`),
         'mabelguide.github.io/mabelguide',
     ],
+    /* the installer's own check of whose addresses it may name */
+    ['address', shape(raw`(?<=github\\\.com\\/\()Ryandev(?=\|jrsoftware\))`), 'mabelguide'],
 
     /* packages, the one on npm and the private ones */
     ['package', shape(raw`@gameslate(?=\\*/|%2f)`, 'i'), '@mabelguide'],

@@ -63,6 +63,12 @@
       "words": ["prefix (`gameslate-<id>` or"]
     },
     {
+      "file": "docs/specs/steam-entry.md",
+      "count": 1,
+      "reason": "the maintainer's own words, dated",
+      "words": ["no icon for gameslate though"]
+    },
+    {
       "file": "packages/sdk/src/host/live-sandbox.test.ts",
       "count": 1,
       "reason": "temporary: the import released plugins ask for (the Zeldas), until they are built and pinned under the new name",
@@ -133,7 +139,7 @@
     },
     {
       "file": "tests/rename-to-mabel.test.ts",
-      "count": 91,
+      "count": 94,
       "reason": "temporary: goes with the last old name, after the plugin repos are released under the new one"
     },
     {
