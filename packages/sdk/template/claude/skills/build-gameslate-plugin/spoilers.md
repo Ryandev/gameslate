@@ -17,8 +17,8 @@ Read before you name anything the player may not have met: missions, checklist r
   player character, each with its own `availableWhen`, named Castlevania's hidden bosses at once, with
   every unit test green. After any change to missions, look at pictures of an early save (2026-12-25).
   To leave a quest out of the page without saying it is reached (a randomizer setting that
-  removes it), give it a `when` instead: unmet leaves it out, and it is no sign of reach
-  (MISSIONS-41, #642).
+  removes it, a mode that hasn't it), give it a `when` instead: unmet leaves it out, and it is no sign of reach
+  (MISSIONS-41, #642). "Not Richter's game" as `availableWhen` named Death and Maria to Alucard at once (2026-12-30).
 - **Mark spoilers (sdk 0.6.0).** The player picks one spoiler level per game in the core
   (design rule 11): "Only what I've found", "Where to go next" (the default) or
   "Everything", and every page, the map and the chat draw by it. Found and reached things are

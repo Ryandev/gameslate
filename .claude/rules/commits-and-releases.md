@@ -20,7 +20,7 @@ Co-Authored-By: <the session's co-author line>
 
 - **Subject:** `type(scope): what changes`, in plain words, lower case after the colon, no
   full stop. Say what someone notices, not which function moved: "the Map says no game is live
-  when …", not "add isLive prop to MapSlot".
+  when …", not "add isLive prop to MapSlot". It names no story secret ("Release notes").
 - **Type:** one of
   - `feat`: a new behaviour;
   - `fix`: a wrong behaviour corrected;
@@ -110,6 +110,9 @@ Lessons: tests.md
 - **Plain words:** only what is true of this release, no judgement words, no story secrets, nothing about
   what did not change, no id, ticket, file name, commit type, link or Markdown. Count carefully: "one job a
   step" is not "one step".
+- **A commit's subject names no story secret:** the page lists every subject under "Every change since", for anyone to
+  read. Say "the castle's last fight", not who it is; the names go in the body. Why: GameCube 0.9.1's bullets kept a
+  secret its log told (2026-12-30).
 - **`Lessons:`** goes into the release commit, never on the page.
 
 ## The core's tag (`v*`)

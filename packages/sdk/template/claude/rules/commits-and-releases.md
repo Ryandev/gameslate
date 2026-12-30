@@ -53,4 +53,7 @@ Lessons: tests.md
 - **Plain words:** only what is true of this release, no judgement words, no story secrets, nothing about
   what did not change, no id, ticket, file name, commit type, link or Markdown. Count carefully: "one job a
   step" is not "one step".
+- **A commit's subject names no story secret:** the page lists every subject under "Every change since", for anyone to
+  read. Say "the castle's last fight", not who it is; the names go in the body. Why: GameCube 0.9.1's bullets kept a
+  secret its log told (2026-12-30).
 - **`Lessons:`** goes into the release commit, never on the page.

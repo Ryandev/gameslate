@@ -304,8 +304,38 @@ function readNotes(repo, version, file = path.join(repo, notesFile(version))) {
     return parseNotes(fs.readFileSync(file, 'utf8'));
 }
 
+/* the sdk whose build first puts the repo's LICENSE in the zip */
+const LICENCE_SDK = [0, 52, 0];
+
+const olderThan = (a, b) => {
+    const i = a.findIndex((n, k) => n !== b[k]);
+    return i !== -1 && a[i] < b[i];
+};
+
+/** Throws when a plugin's zip would hold no licence, which the core refuses to pin (LICENCE-05): found
+ * before the tag, while nobody has the release (RELPAGE-14). */
+function requireLicence(repo, at = 'HEAD') {
+    if (fileAt(repo, at, MANIFEST) === undefined) return;
+    if (fileAt(repo, at, 'LICENSE') === undefined)
+        throw new Error('the repo has no LICENSE, which its zip must hold: add it');
+    const range = dependenciesAt(repo, at)?.['@gameslate/sdk'];
+    const least = /(\d+)\.(\d+)\.(\d+)/
+        .exec(range ?? '')
+        ?.slice(1)
+        .map(Number);
+    if (!least)
+        throw new Error(
+            `package.json's dependencies name no version of @gameslate/sdk ("${range}")`,
+        );
+    if (olderThan(least, LICENCE_SDK))
+        throw new Error(
+            `the zip would hold no LICENSE, and the core refuses to pin it: @gameslate/sdk is ${range}, move it to ${LICENCE_SDK.join('.')} or later`,
+        );
+}
+
 /** The notes of a release and what it changed; throws every reason they don't fit, at once. */
 export function checkedRelease({ repo, version, at, notes: file, mapsChanged }) {
+    requireLicence(repo, at);
     const notes = readNotes(repo, version, file);
     const release = readRelease({ repo, version, at, mapsChanged });
     const problems = notesProblems(notes, release);

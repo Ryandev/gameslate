@@ -22,7 +22,8 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 - **A criterion changes only when the maintainer changes it.** Replace its text and say when; retire
   an id by deleting it with its tests, never by reusing it.
 - **Take a new id from `yarn spec:next-id ITEMS`** (its own prefix), after `git fetch`: it skips those open pull requests
-  took. A new prefix also goes into `SPEC_PREFIXES`
+  took. Run `yarn spec:next-id --check` just before pushing too: another branch can take the id while you
+  build (two clashes on 2026-12-30). A new prefix also goes into `SPEC_PREFIXES`
   (`packages/sdk/src/game-support/support-text.ts`), or SUPPORT-27 fails.
 - **A promise not built yet** is recorded in italics, not bold, with "(not built: why)" after
   its id: `- _SETTINGS-44 (not built: …) …_`. The trace reads only bold ids, so it asks no test

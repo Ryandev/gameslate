@@ -76,6 +76,7 @@ const manifest = (version: string, maps: Record<string, string>, more = {}) =>
         ...more,
     });
 const TWO = { red: '1.0.0', blue: '1.0.0' };
+const sdkAt = (range: string) => JSON.stringify({ dependencies: { '@gameslate/sdk': range } });
 
 /* two games and what they share, released as 1.0.0 */
 function released(maps: Record<string, string> = TWO) {
@@ -86,7 +87,8 @@ function released(maps: Record<string, string> = TWO) {
         'plugin/red/pack.ts': 'red',
         'plugin/blue/pack.ts': 'blue',
         'plugin/reader.ts': 'shared',
-        'package.json': '{"dependencies":{"sdk":"1"}}',
+        'package.json': sdkAt('^0.52.0'),
+        LICENSE: 'the licence',
         'docs/specs/red.md': '- **RED-01** It is red.\n',
     });
     git('tag', 'v1.0.0');
@@ -183,7 +185,7 @@ describe("a release's notes", () => {
         ).toBe('');
         /* the sdk built into the plugin, and what the manifest says for every game */
         commit('chore: sdk', {
-            'package.json': '{"dependencies":{"sdk":"2"}}',
+            'package.json': sdkAt('^0.53.0'),
             'plugin/manifest.json': manifest('1.0.1', TWO, { minSdk: '2.0.0' }),
         });
         expect(refusal(nobody)).toContain('(plugin/manifest.json, package.json, plugin/reader.ts)');
@@ -319,6 +321,26 @@ describe("a release's notes", () => {
             `# T\n\n## Mario Party\n\n- x\n\nLeft out: plugin/draw.ts: only ${game} draws with it\n`;
         expect(refusal(only('Mario Party 3'))).toContain('"Mario Party" is listed, but nothing');
         expect(refusal(only('Mario Party'))).toBe('');
+    });
+
+    it('RELPAGE-14: refuses a plugin whose zip would hold no licence, before the tag', () => {
+        released();
+        commit('feat(red): doors', { 'plugin/red/pack.ts': 'red doors' });
+        expect(refusal(RED)).toBe('');
+        for (const range of ['^0.50.0', '~0.51.9', '0.51.0']) {
+            commit(`chore: sdk ${range}`, { 'package.json': sdkAt(range) });
+            expect(refusal(RED)).toContain('the zip would hold no LICENSE');
+        }
+        for (const range of ['0.52.0', '^0.57.0', '^1.0.0']) {
+            commit(`chore: sdk ${range}`, { 'package.json': sdkAt(range) });
+            expect(refusal(RED)).not.toContain('LICENSE');
+        }
+        commit('chore: no sdk', { 'package.json': '{"dependencies":{}}' });
+        expect(refusal(RED)).toContain('name no version of @gameslate/sdk');
+        commit('chore: sdk back', { 'package.json': sdkAt('^0.52.0') });
+        git('rm', '-q', 'LICENSE');
+        commit('chore: the licence goes');
+        expect(refusal(RED)).toContain('the repo has no LICENSE');
     });
 
     it('RELPAGE-07: a release nobody notices says why, with no heading', () => {
