@@ -612,4 +612,25 @@ describe('useLiveSession and whose a route is (MAP-602)', () => {
         });
         hook.unmount();
     });
+
+    it("a route sent on a link that dropped is not waited for on the next: the same one there is another screen's", () => {
+        vi.useFakeTimers();
+        const hook = renderHook(() => useLiveSession());
+        act(() => hook.result.current.broadcastTrail(to(1)));
+        const first = FakeSocket.last;
+        act(() => first.onclose?.());
+        act(() => {
+            vi.advanceTimersByTime(60_000);
+        });
+        expect(FakeSocket.last).not.toBe(first);
+        /* the PC never got it, and says no route is on; then another screen asks for the same */
+        heard(null);
+        heard(to(1));
+        expect(hook.result.current.activeTrail).toMatchObject({
+            trail: to(1),
+            fromAnotherScreen: true,
+        });
+        hook.unmount();
+        vi.useRealTimers();
+    });
 });
