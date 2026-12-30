@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import type { Catalogue, CatalogueChip } from './catalogue/catalogue.js';
-import type { MissionSection } from './catalogue/missions.js';
+import type { CatalogueMission, MissionSection } from './catalogue/missions.js';
 import type { Condition, ConditionResult, EvaluationContext } from './condition.js';
 import { evaluate } from './condition.js';
 import type { ReferenceEntry, Walkthrough } from './guide.js';
 import { getReferenceEntryStatus } from './guide.js';
 import type { LocationMeta, MapLayer } from './registry.js';
-import { getMissionReach } from './status.js';
+import { getMissionReach, type MissionReach } from './status.js';
 import type { GameState } from './types.js';
 import { chapterThere } from './walkthrough-now.js';
 import { walkthroughReach } from './walkthrough-reach.js';
@@ -148,6 +148,39 @@ export function referenceFound(
     return status === 'not_done' ? 'unmet' : 'unknown';
 }
 
+/** What a mission's reach says of whether it was found (SPOILERS-10). */
+export function reachFound(reach: MissionReach): ConditionResult {
+    return reach === 'reached' ? 'met' : reach === 'ahead' ? 'unmet' : 'unknown';
+}
+
+type RowFacts = Pick<SpoilerFacts, 'found' | 'safe' | 'kind'>;
+
+/** The facts a level reads a Missions row with: reached, and its reveal (SPOILERS-10). One copy, for the page and the checks. */
+export function missionFacts(
+    m: CatalogueMission,
+    state: GameState,
+    ctx: EvaluationContext,
+): RowFacts & { found: ConditionResult } {
+    const found = reachFound(getMissionReach(m, state, ctx));
+    const safe = safeOf(m.revealWhen, state, ctx);
+    return safe === undefined ? { found, kind: 'title' } : { found, safe, kind: 'title' };
+}
+
+/**
+ * The facts a level reads a Ref row with (SPOILERS-11). With no state read (`null`) nothing is
+ * found and a reveal can't hold.
+ */
+export function referenceFacts(
+    entry: ReferenceEntry,
+    state: GameState | null,
+    ctx: EvaluationContext,
+): RowFacts {
+    const found = state ? referenceFound(entry, state, ctx) : 'unknown';
+    if (!entry.revealWhen) return { found, kind: 'title' };
+    const safe = state ? evaluate(entry.revealWhen, state, ctx) : 'unknown';
+    return { found, safe, kind: 'title' };
+}
+
 /**
  * Whether a level leaves out a whole Missions section, heading, note, quests and counts, because
  * the section's `revealWhen` doesn't hold (SPOILERS-29). Unknown is not "holds": it stays out.
@@ -220,8 +253,6 @@ export function unseenNames(p: UnseenInput): string[] {
             revealed: p.isRevealed(key),
             saveRead: saveReadIn(state),
         }) !== 'shown';
-    const reachOf = (r: string): ConditionResult =>
-        r === 'reached' ? 'met' : r === 'ahead' ? 'unmet' : 'unknown';
     return [
         ...cat.items
             .filter(i =>
@@ -240,23 +271,14 @@ export function unseenNames(p: UnseenInput): string[] {
                         { section: m.section, sections: cat.missionSections },
                         state,
                         ctx,
-                    ) ||
-                    unseen(spoilerKey.mission(m.id), {
-                        found: reachOf(getMissionReach(m, state, ctx)),
-                        safe: safeOf(m.revealWhen, state, ctx),
-                        kind: 'title',
-                    }),
+                    ) || unseen(spoilerKey.mission(m.id), missionFacts(m, state, ctx)),
             )
             .map(m => m.title),
         ...(cat.walkthrough ? unseenChapters(cat.walkthrough, state, ctx, unseen) : []),
         ...cat.reference.flatMap(sec =>
             sec.entries
                 .filter(e =>
-                    unseen(spoilerKey.reference(sec.id, e.id), {
-                        found: referenceFound(e, state, ctx),
-                        safe: safeOf(e.revealWhen, state, ctx),
-                        kind: 'title',
-                    }),
+                    unseen(spoilerKey.reference(sec.id, e.id), referenceFacts(e, state, ctx)),
                 )
                 .map(e => e.title),
         ),

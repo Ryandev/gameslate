@@ -18,10 +18,10 @@ import type {
 import {
     evaluate,
     findMissionWhere,
-    getMissionReach,
     getMissionStatus,
     isMissionAvailable,
     isMissionSectionWithheld,
+    missionFacts,
     spoilerKey,
     type ConditionResult,
     type SpoilerView,
@@ -175,18 +175,9 @@ function missionView(
     scope: SpoilerScope,
 ): { view: SpoilerView; found: ConditionResult } {
     const { state, ctx } = props;
-    const reach = getMissionReach(m, state, ctx);
-    const found = reach === 'reached' ? 'met' : reach === 'ahead' ? 'unmet' : 'unknown';
-    const view = scope.view(
-        spoilerKey.mission(m.id),
-        {
-            found,
-            safe: m.revealWhen ? evaluate(m.revealWhen, state, ctx) : undefined,
-            kind: 'title',
-        },
-        [m.title],
-    );
-    return { view, found };
+    const facts = missionFacts(m, state, ctx);
+    const view = scope.view(spoilerKey.mission(m.id), facts, [m.title]);
+    return { view, found: facts.found };
 }
 
 /** Whether a mission's `when` reads unmet: it is not on the page at all, so nothing hints at it
