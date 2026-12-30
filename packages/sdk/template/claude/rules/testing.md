@@ -57,7 +57,8 @@ A commit waits for `yarn check` to **exit 0**. Never decide from grepped output:
 commit went in on `grep -E "Tests |error"`, which matched the lint-caps lines and hid a failing
 test. Run it as `yarn check > log 2>&1; echo "exit $?"`, then read the log. In one command line, chain the commit
 with `&&`, never `;`: on 2026-12-01 `yarn check > log; echo "exit $?"; git commit … && git push`
-pushed a failing typecheck. In plugin repos run `yarn run check`: under Yarn 1 (a CI runner
+pushed a failing typecheck. Read it before telling anyone it passed, too: another agent was told "go" on a
+failed check (2026-12-30). In plugin repos run `yarn run check`: under Yarn 1 (a CI runner
 without the `packageManager` pin) plain `yarn check` is a built-in lockfile check that runs no
 tests, which kept mabelguide-n64's CI green on nothing until 2026-12-01.
 

@@ -12,13 +12,13 @@ import { execFileSync } from 'node:child_process';
 import { statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { criteriaIn } from './spec-trace.mjs';
+import { criteriaIn, ID_PREFIX, plannedIn, SPEC_ID } from './spec-trace.mjs';
 
 const BASE = 'origin/main';
 const REMOTE_REFS = 'refs/remotes/origin';
 /* a criterion line, bold (built) or italic (promised: its id is taken too, README "A promise not built yet") */
-const GREP_LINE = '^- (\\*\\*|_)[A-Z]+-[0-9]{2}';
-const PLANNED_LINE = /^- _([A-Z]+-\d{2,})\b/;
+const GREP_LINE = `^- (\\*\\*|_)${SPEC_ID}`;
+const PREFIX = new RegExp(`^${ID_PREFIX}$`);
 const SPEC_FILE = /^docs\/specs\/(?!README)[\w-]+\.md$/;
 
 const git = (root, args) =>
@@ -39,13 +39,7 @@ const grep = (root, args) => {
 };
 
 /** Ids in spec text: the bold ones spec-trace reads, plus the italic planned ones. */
-export function idsIn(text) {
-    const planned = text
-        .split('\n')
-        .map(line => PLANNED_LINE.exec(line)?.[1])
-        .filter(id => id !== undefined);
-    return [...criteriaIn(text), ...planned];
-}
+export const idsIn = text => [...criteriaIn(text), ...plannedIn(text)];
 
 /** `git grep` output ("<ref>:<path>:<n>:<text>"; a ref name has no colon) as Map<ref, Map<id, file>>. */
 export function parseGrep(output, labelOf = ref => ref) {
@@ -231,7 +225,7 @@ function main(argv) {
     }
     const [prefix, countArg = '1'] = argv;
     const count = Number(countArg);
-    if (!/^[A-Z]+$/.test(prefix ?? '') || !Number.isInteger(count) || count < 1) {
+    if (!PREFIX.test(prefix ?? '') || !Number.isInteger(count) || count < 1) {
         console.error('usage: spec-next-id.mjs <PREFIX> [count] | --check');
         process.exit(2);
     }

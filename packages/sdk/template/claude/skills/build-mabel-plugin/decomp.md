@@ -206,7 +206,8 @@ just the slot list (mabelguide-n64, 2026-12-07).
   set in LoD while the HUD said GOOD, so the status wasn't shipped.
 - **Search for a decomp before finding addresses from a TAS, and write the search down.** Search
   GitHub for the game's decompilation and a sister game's on the same engine, and read any
-  `*Recomp` project's README, which names the decomp it uses. A work-in-progress or unlicensed
+  `*Recomp` project's README, which names the decomp it uses. Search code for the disc's serial too (`gh api -X GET
+  search/code -f q='<SERIAL>'`): Final Fantasy IX's came up only there, after a round of addresses worked out by hand (2026-12-30). A work-in-progress or unlicensed
   one still gives facts (symbols, struct layouts, actor-type tables) to find and cross-check
   addresses with. The README records it as `Decomp search (YYYY-MM-DD): <result>`;
   `plugin/decomp-search.test.ts` fails a README that says "no decomp" without one. Bomberman Hero's README said none existed while Bomberhackers/bmhero decompiled its US
@@ -362,3 +363,8 @@ just the slot list (mabelguide-n64, 2026-12-07).
   what it spawns: one nothing calls places nothing (2026-12-25).
 - **Write down who read which routine of an unlicensed source, by name, in the format note.** A review asked whether one rule had
   been written from the C, and only the agents' transcripts could answer (Resident Evil 2, 2026-12-29).
+- **A decomp's own size checks may do nothing under our compiler.** Force them on, and prove it with a size that is wrong (Metroid Prime 2,
+  2026-12-30).
+- **A decomp of a debug build can still serve the shop's version:** look first for a public table of addresses made for the disc's own program,
+  then list every load and store through each pointer, where a field that moved shows at once (Resident Evil 4, 2026-12-30).
+- **"Builds byte for byte" is written only of a build you ran,** never from the decomp's readme (2026-12-30).

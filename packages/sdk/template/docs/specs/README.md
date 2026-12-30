@@ -12,8 +12,8 @@ particular to these games is here.
 - **One checkable promise per criterion,** in plain words: what the player sees or can do, not how
   the code does it. Then who asked and when.
 - **A criterion is a line of its own** in an area file here: `- **AREA-NN** the promise (who,
-  when)`. The prefix is capital letters only: the trace reads no `TS2-01`, and finds no criteria
-  in a file that uses one.
+  when)`. The prefix is a capital letter, then capitals or digits (`RE4-01`); the test
+  fails, by file and line, on an id it can't read, and on a file here with no criteria.
 - **Name it on the test of the promise itself.** The trace sees only the id, so a criterion for
   "the coin on the Coins counter" is held by a test of which picture each counter shows (the sdk's
   `iconUse`), not by one that the coin decodes. Prove it by breaking the promise (drop the

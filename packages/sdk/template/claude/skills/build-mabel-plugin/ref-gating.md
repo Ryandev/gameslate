@@ -442,3 +442,5 @@ Read with `ref-manuals.md`, before you gate any part of a manual on the player's
   playing the third opens the first two (2026-12-27).
 - **A key item's own words can name someone unmet.** An entry that names a gated thing needs that thing's
   `revealWhen`, even where its `when` hides it today (2026-12-27).
+- **What a tool adds to a tip goes in a row of its own, gated on holding it;** the tip itself says what works without it (Twilight Princess,
+  2026-12-30).
