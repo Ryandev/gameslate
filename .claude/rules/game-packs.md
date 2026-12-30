@@ -120,6 +120,10 @@ The maintainer's rule (2026-12-01): a game added to GameSlate ships with map sup
   can't be drawn, show the maintainer a trial of both before building on the game's map. Why:
   Silent Hill's paper map and Resident Evil 2's map pages shipped without anyone asking: no outline
   or tilt, and Silent Hill's is empty until its sheet is picked up.
+  **Render is offered only where the real place can be drawn well from the game's own graphics**
+  (the maintainer, 2026-12-30: "if we cannot render from their assets we dont offer render").
+  Otherwise the game has Outline alone, and plain shapes are never labelled Render (Metroid
+  Prime's were).
 - **A projection check:** a position read live lands on the drawn map (a route, a TAS snapshot
   or a live run), with a test where the map data allows.
 
