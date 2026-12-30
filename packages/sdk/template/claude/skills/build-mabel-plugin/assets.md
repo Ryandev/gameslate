@@ -409,7 +409,8 @@ bundles; a package without a licence file fails the build) and copies the repo's
   unoffered for a release, blamed on underscores in its ids, which were valid (2026-12-05).
 - **Each part of a build gets its own list of files,** so a cache keyed on that list reads everything again
   and runs into the read limit. Key it on names and sizes (Hollow Knight, 2026-12-29).
-- **Time one stage in the sandbox early:** native timings hid a tenfold slowdown. Map keys above
+- **Time one stage in the sandbox in the first hour:** native timings hid a tenfold slowdown, and 2 to 5 s in Node was about 130 s
+  there (Resident Evil 4, 2026-12-30). Profile before choosing what to speed up: the part blamed was a sixth of it. Map keys above
   31 bits, and unpacking arrays in inner loops, are slow there (mabelguide-perfectdark,
   2026-12-23). A timed log piped through `sed` needs `sed -u`, or its lines come late with wrong times.
 - **Check which ROM or region the player's PC has against what the asset step accepts.** Perfect

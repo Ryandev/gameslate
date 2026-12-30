@@ -31,8 +31,11 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
   zoomed-out or second view: Hollow Knight's drawings read as an outline until its rooms were rendered.
   Offer Render only where the game's own graphics draw the place well; else the game has Outline alone, and
   plain shapes are never called Render (Metroid Prime's were).
-- **Before saying rooms can't be laid out, try the game's own arrow numbers and doors:** each names the room and
-  spot it leads to. Work out each room's walls before merging rooms, or the shared edge is lost (2026-12-30).
+- **Before saying rooms can't be laid out, try the game's own arrow numbers and doors.** What moves the arrow on the
+  game's map screen places a room, and the way the player faces at a door gives its turn: check one against the
+  other wherever the disc has both (Silent Hill). Work out each room's walls before merging rooms, or the shared
+  edge is lost. Where doors lead where they can't, draw the player's room in the middle and each next one through
+  its door, and leave out one that would lie on another (2026-12-30).
 - **A hand-drawn map is out of scale on purpose.** Measure, room by room, how much of the floor the player can
   stand on is on the drawing. Open an area under a set share in Outline (`opensAs: 'outline'`, sdk 0.55.0), by
   area, never by room: the look must not change at a door. Never bend a room to fit.
@@ -57,10 +60,32 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
   lift for all.
 - **Time the build in the sandbox on the PC, the Whole map above all:** calls and small objects per pixel cost far more
   there than in Node. Hash what is built before and after you speed it up.
-- **Size pictures for an iPad,** zoomed in, not for a phone or a contact sheet.
+- **Size pictures for an iPad,** zoomed in, not for a phone or a contact sheet. Frame each building by its own
+  rooms, never by the whole set: one far shed makes the rest a dot.
+- **A room's file can hold what only a scene shows,** beside the room. Indoors, keep the pieces that lie against one
+  another round a door or an event.
+- **One room can have several states.** Choose which is drawn, and take the pins from all but an escape's (Super
+  Metroid, 2026-12-30).
+- **A floor from collision data:** the highest at a spot counts, not the first; a slit needs a body's width; one with
+  nothing drawn on it is there to catch what falls, but for a narrow gap such as water. Count the shapes that
+  don't close before filling any: some run on into the next square (Silent Hill, 2026-12-30).
+- **Two surfaces in one place: ask which one is on top,** not only that they are apart. The smaller isn't always: a
+  road's line can be a bigger face than the road under it, and the first fix for flicker hid 440 m2 of lines
+  (Silent Hill, 2026-12-30).
 
 ## Proof
 
+- **Look at whole pictures of every area before writing a test.** Five drawing faults of Super Metroid's, and Final
+  Fantasy IX's title cards, showed only there; three chosen places would have missed them. With several discs, try
+  each: the last one numbered its files differently (2026-12-30).
+- **Compare the drawing with the live position on every map and in every room, not a few:** one building stood 174 m
+  off. After a change to how a map is drawn, compare every floor before and after, and photograph the places the
+  measure says lost most (Silent Hill, 2026-12-30).
+- **Flicker needs three frames a couple of degrees apart:** one still picture passed it (2026-12-30).
+- **"The disc has none" is checked where the gap is,** by drawing what the disc holds there beside what was made of
+  it: a missing corridor was put down to the disc for a day, and was ours (Silent Hill, 2026-12-30).
+- **Judge a dark place in the app, against the page's own colour,** by whether the way through it can be followed. Before
+  reading any picture, check it is newer than `yarn build` and the map build.
 - **Measure every room before you fix one:** the share of its walkable ground whose top surface is
   missing, untextured, black or plain grey. A contact sheet hides a room that is half missing. Write
   the test with the game's first drawn map, gated on the player's files, and have it list the rooms

@@ -10,7 +10,7 @@ Read before you write the plugin's tests.
 - **The sandbox bundle:** the template's test runs the built `live.js` in the core's sandbox. Keep
   it, and keep an extraction test in the core's asset sandbox on files the test writes
   (`plugin/assets.sandbox.test.ts`, the example's): vitest's Node has `TextDecoder` and fast
-  spreads the sandbox doesn't. `sandbox-globals.test.ts` follows the imports out of `live.ts`
+  spreads the sandbox doesn't. Name no export `then`: it breaks the module's import. `sandbox-globals.test.ts` follows the imports out of `live.ts`
   and `assets.ts`, so a helper file can't hide a `TextDecoder`.
 - **A source's reads, without a console:** `fakeN64Memory` / `fakePsxMemory` from
   `@mabelguide/sdk/host` give a `GameMemory` over an 8 MB (or 4 MB) big-endian RDRAM or a 2 MB
@@ -22,9 +22,10 @@ Read before you write the plugin's tests.
   versions** that made it. A newer Pillow or numpy changes pixels on its own.
 - **Every bug fix gets a test that fails without the fix.** Break the code, watch it fail, restore.
 - **Acceptance criteria:** what the maintainer asks of this game (a floor's name, a song's colour,
-  a count) goes in `docs/specs/<area>.md` as `- **AREA-NN** one checkable promise` (the prefix is
-  letters only: the trace reads no `TS2-01`, and finds no criteria at all), before it's built, and the test that holds it names the id in its title (`it('BOTTLES-02: …')`).
+  a count) goes in `docs/specs/<area>.md` as `- **AREA-NN** one checkable promise` (the prefix is a
+  capital letter, then capitals or digits: `RE4-01`), before it's built, and the test that holds it names the id in its title (`it('BOTTLES-02: …')`).
   `plugin/spec-trace.test.ts` (the core's, unchanged) fails on a criterion no test names.
+  Measure a claim on the disc before it becomes a criterion: "a portal's two sides line up" wasn't always so (2026-12-30).
   After a fetch, take an id free on every open branch, not only yours
   (`git grep -hoE 'AREA-[0-9]+' $(git for-each-ref --format='%(refname)' refs/heads refs/remotes) -- docs/specs | sort -u`):
   three branches took MM-64 and MM-65 between them in one day, and the test sees a clash only once they
@@ -328,6 +329,13 @@ Read before you write the plugin's tests.
 - **A flag's name doesn't say when it is set, and a count found on a disc may never be filled.** Read the script
   that sets it, the guard round it and what triggers it; and look for the game's own progress record
   before any event flags. Only after listing the room's script bits may a README say nothing tells X.
+- **Look for give-aways in the story step by step, and once with everything met and nothing held:** the two find different tips
+  (Twilight Princess, 2026-12-30). Look for a tool's plain words too ("a claw", "arrows"), not only its label, in everything drawn:
+  names, notes, floors and pins.
+- **A `done` that asks for something the state doesn't send is `unknown`,** in an `any` beside a false one too, and Next passes that step
+  over. Rest a step on the item's own bit, not on a count that may be left out (Super Metroid, Resident Evil 3, 2026-12-30).
+- **A sign is only good beside the steps before it.** "The first one's gun is back in hand" stood for a late step, was true from the
+  first minute, and named its secret at the start. Ask each `done` of a new game (Resident Evil 3, 2026-12-30).
 - **Try more than one save, one with nothing read and one finished,** each opening every page: a made-up save
   carries every set a real game sends, and every mapped room gives a state with the shipped groups.
 - **A made-up late save sets the scenes seen as well as the items,** or the walkthrough stops at an earlier step: Ocarina's last chapter
@@ -348,7 +356,8 @@ Read before you write the plugin's tests.
   (Resident Evil 2, 2026-12-30).
 - **A second mark that ends a step is checked in every story that has the step, and for who sets it.** One was a herb's in the other story, and one
   was a medal the partner finds and throws away: the step ticked before the player had anything (Resident Evil 2, 2026-12-30).
-- **A game not registered yet is outside the tests that loop over the games:** run their checks on it by name.
+- **A game not registered yet is outside the tests that loop over the games** (theme, lettering, pads, pins, README). Register it early, or
+  run them on a copy that does, from the day it has a theme: Metroid Prime 2's lettering failed only when it was registered (2026-12-30).
 - **Hold a load budget by counting work** (tables built, rows parsed), not by the clock: a new game in a plugin loads
   with all the others, and the timed test passed until the machine was busy (Silent Hill, 2026-12-29). What costs most is
   asking which steps name a thing: one shared search of the texts for every game, and each condition made once
@@ -357,6 +366,9 @@ Read before you write the plugin's tests.
   "all different" and "looks like a name" both pass with every row moved by one.
 - **When the game's words aren't in memory as text, read them off the run's screenshots:** one picture a letter and one
   letter a picture, over all the messages together.
+- **Made-up data holds one of each case a rule tells apart, with its lists far from each other.** Final Fantasy VI's cartridge had only
+  the plainest kind of dark, Super Metroid's only one state a room, and rules broken on purpose passed; two rooms' lists that overlapped
+  put pins in the wrong room (2026-12-30).
 - **A made-up game in a test never takes its behaviour from the table the code reads** (Metroid Prime, 2026-12-29): it can't
   show that table wrong. Give it a list of its own, read off the disc: what raises and what drops each flag.
 - **A tip's words and its Needs say one fact twice, so test one against the other** (Metroid Prime, 2026-12-29): a list of
@@ -375,7 +387,8 @@ Read before you write the plugin's tests.
 - **Search every source for a tip's facts before calling it held by one:** two of ours said one only because the key words differed.
 - **A Windows build id is the raw bytes, not the GUID as printed:** its first three fields are the other way round.
   Read it with the core's own parser on the real exe; a test that only strips the dashes proves nothing (Twilight Princess, 2026-12-29).
-- **A search cut short by `head` can't say "nothing clears it":** count the matches first, then read them all (2026-12-29).
+- **A search cut short by `head` can't say "nothing clears it":** count the matches first, then read them all (2026-12-29). A script
+  whose list is meant to be read whole prints all of it, or says how many lines it left out.
 - **A game kept out of the lists has never been through the build.** Copy the plugin to a scratch folder, list the game there, and build,
   validate and open it in the core's demo daemon. Resident Evil 2's code was refused for its spread calls after eight commits, and it had no
   registry entry; a test now runs the build's own checks over the game's folder (2026-12-29).
@@ -392,6 +405,18 @@ Read before you write the plugin's tests.
   screen and the app's in the same seconds before calling a value wrong.
 - **A test save isn't done until the game itself has loaded it,** and the load list has been looked at as the player sees it: Chrono
   Trigger refused one that every reader of ours took, and Final Fantasy VII's stood under empty rows (2026-12-29).
+- **Read shared saves in the first round, before any emulator run.** A save often holds the marks as RAM has them, so the pack's reader
+  runs on the file; the game's own save routine says which memory goes where. 38 settled Final Fantasy VI's layout; seven proved every item bit of Super Metroid, by adding up what the taken items
+  give; Resident Evil 3's showed that every sign a step ends on really comes. archive.org's "GameFAQs Saves" opens one file at a time.
+  Look at a download's size first, for a page of saves can hold whole games, and at the site's robots.txt before a script fetches. They don't prove when a mark is set, or what only the screen shows
+  (2026-12-30).
+- **Give a check its control:** the same count with the numbers one out, and eight out. Each thing marked taken lay in a room entered with 0
+  strays of 1,312, and 20 to 60 when wrong. For the order of the bits, count how many set marks belong to a real thing: in Resident Evil 4 all
+  3,794, and 3,251 with one bit out, while "how many are taken" looked likely both ways. Evidence that wrong
+  numbers, or every enemy, would fit too proves nothing (2026-12-30).
+- **Try a test of RAM dumps on made-up dumps first:** it had the heading backwards (Twilight Princess, 2026-12-30).
+- **Every item the Items tab lists has a test that it can be had.** It found the pickups Metroid Prime 2's rooms make as they play, in a
+  part of the file the reader had skipped (2026-12-30).
 - **Real saves find what built states hide.** Load a few beside the app and read every tab: a chapter's last step rested on the *next*
   chapter's start, so Next sent a player back for a sword they carried. A step is done when its own work ends (2026-12-29).
 - **Check a recording for its player's own memory writes before calling a count wrong:** a key given by a debugging command made

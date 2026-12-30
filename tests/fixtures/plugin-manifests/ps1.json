@@ -2,7 +2,7 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.12.0",
+    "version": "0.13.1",
     "sdkApi": 5,
     "minSdk": "0.56.0",
     "games": [
@@ -331,7 +331,7 @@
                     ]
                 }
             ],
-            "mapsSince": "0.9.1"
+            "mapsSince": "0.13.0"
         },
         {
             "id": "resident-evil-2",
@@ -373,7 +373,7 @@
                     ]
                 }
             ],
-            "mapsSince": "0.11.0"
+            "mapsSince": "0.13.0"
         }
     ],
     "credits": [
@@ -478,10 +478,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "a38947121d1018fba76891b3e94dc62275001a1210cdd62a5ca636aca0971a66"
+        "sha256": "a2ed0dcc236a71a298b139a5fe541c68f1ea383d1642b348fb4365a8784945e6"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "348394644a194206c1533e32700385821ca47831e0d9b4cd60c5aaf5ad4c7cca"
+        "sha256": "a0ecf4a0d0fa7f39d80d2a277e99bf2b34127669be70c35b948956587b8c768e"
     }
 }

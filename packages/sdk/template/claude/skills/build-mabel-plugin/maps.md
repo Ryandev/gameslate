@@ -352,7 +352,8 @@ Anything with a place to move through, a track or a board still gets one.
 - **The three landmarks a layer must have are `kind: 'calibration'`** when the map marks nothing: they
   are never drawn. Final Fantasy Tactics' battlefields showed a meaningless "Centre" pin (2026-12-24).
 - **Filler in a placement table makes false pins:** find how the game pads it (one entry four times
-  over in Final Fantasy Tactics), and test that the extractor puts the pins on the maps it builds.
+  over in Final Fantasy Tactics), and test that the extractor puts the pins on the maps it builds. Things at 0,0,0, or
+  three kinds at one spot, are parked there by scripts (Resident Evil 4, 2026-12-30).
 - **A pin's text must still be true once the thing is found** (Final Fantasy Tactics, 2026-12-24).
 - **A map file can hold several rooms, and a door can leave the map number as it was.** Follow the doors, and test the place list against every map they set or carry over: Legend of Mana drew 191 scenes with another room's plan, Silent Hill lost Harry in two buildings (2026-12-29).
 - **A door's name is checked by its way back:** build every map and list each named place with no door leading
@@ -452,7 +453,8 @@ Anything with a place to move through, a track or a board still gets one.
   switch and block of every room would say and read the whole list, not the room that was asked about. Say what opens a door only when it is
   in that room (Majora's Mask's doors beneath the well open for the Gibdos, not a switch); leave out a door with a lock of its own; mark what
   rises with `moves`; give another layout of the same place (Master Quest) a `when`.
-- **Check a route tip against the doors on the disc,** as well as two walkthroughs: a tip began in a room that doesn't lead there.
+- **Check a route tip against the doors on the disc and two walkthroughs, before the first commit:** a tip began in a room that doesn't
+  lead there, and of Metroid Prime 2's 45 or so directions written from the doors alone, 7 were wrong (2026-12-30).
 - **Next's mark carries the place's name, as Missions says it, never the prize's:** "Go to the Burn Dome" beside "Next: Morph
   Ball Bomb" is two places to a player, and tells what is there (Metroid Prime, 2026-12-29).
 - **Put a thing's pin on its room's floor, not on the raw spot** (Resident Evil 2, 2026-12-29): on a small map the spot to stand on is often on
@@ -464,3 +466,23 @@ Anything with a place to move through, a track or a board still gets one.
   side in the text against the map's own places, each label against the disc's list of names (2026-12-30).
 - **Look at the pins on the map's own colours.** The app's ring for things is blue, and so were the game's rooms: give each pin a `tint`, and a
   category for each thing a player looks for by itself (herbs apart from bullets, with their own glyphs) (Resident Evil 2, 2026-12-29).
+- **Ask first what the app remembers of where the player was: places, nothing finer.** To hold back rooms not visited in a game that keeps no
+  record of them, each room has to be a place. Settle that before drawing, or every id and pin is done twice (Final Fantasy VI, 2026-12-30).
+- **The reader finds a room by the same code the map's builder does,** then a test sweeps every place: each one's own tiles laid in made-up
+  memory gave the same room, 544 of 544 (Final Fantasy VI, 2026-12-30).
+- **A way out that runs round the map's edge has no middle:** its pin landed in the centre of the castle. Put it on the edge itself.
+- **When a unit changes (dots to metres), look for every bare number in the old one:** a mark's height of 1 was left behind (2026-12-30).
+- **A boss's mark goes under the pin category `bosses`,** where its skull comes from: Twilight Princess's looked like a chest with every test
+  green. A mark made for one step gets a `context` of its own (2026-12-30).
+- **`hiddenWhen` says a thing isn't there,** so "Show on map" finds no pin while it holds (MAP-381). To keep a pin off the drawing and still lead
+  there, name the undrawn room as its `cell`: Resident Evil 2's first step had lost its button (2026-12-30).
+- **A fixed-camera game's rooms can be drawn from what stops the player** (Resident Evil 2 and 3, 2026-12-30):
+  - each door says where the player stands behind it. Those hundreds of spots are the oracle: for each reading of a flag or a figure, count
+    how many lie inside a shape, and take the one that leaves next to none. When every reading leaves many, read the program's own test of a
+    shape: in Resident Evil 3 one bit turns a box 45 degrees;
+  - flood the floor from those spots with the player's width, and from the spots where things are looked at or taken, for the parts no door
+    leads to. Start at the spot, never from the door's own area: that lies across the sill and leaked out behind the wall in 6 of Resident
+    Evil 4's 104 rooms. Where the floor runs on under the scenery, stay on drawn ground. A spot at 0,0 is a placeholder.
+    When a flood gets out of the room, find which start did it before leaving the room out;
+  - a shape a door puts the player well inside of has gone by then (rubble): leave it out;
+  - the game's own map gives only where each room lies. Check it by the doors: both sides of one meet within a few pixels.

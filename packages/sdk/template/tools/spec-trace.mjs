@@ -9,16 +9,46 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const CRITERION_LINE = /^- \*\*([A-Z]+-\d{2,})\*\* /;
+/**
+ * A criterion id, as text for a pattern: a capital letter, then capitals and digits, a dash, a number.
+ * The one place it is written; every tool that reads ids builds on it. No `\d`: `git grep -E` reads it too.
+ */
+export const ID_PREFIX = '[A-Z][A-Z0-9]*';
+export const SPEC_ID = `${ID_PREFIX}-[0-9]{2,}`;
+
+const CRITERION_LINE = new RegExp(`^- \\*\\*(${SPEC_ID})\\*\\* `);
+/* a promise not built yet, in italics: no test holds it, but its file is no empty one */
+const PLANNED_LINE = new RegExp(`^- _(${SPEC_ID})\\b`);
+/* a list line whose bold words start like an id, however it is written; a date has no letter */
+const ID_LIKE_LINE =
+    /^\s*(?:[-*+]|\d+\.) +\*\*((?=[\d-]*[A-Za-z])[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*-\d+)\b/;
 
 /** The criteria a spec file defines, in order. */
-export function criteriaIn(markdown) {
+export const criteriaIn = markdown => idsOn(CRITERION_LINE, markdown);
+
+/** The ids a spec file only promises, in order. */
+export const plannedIn = markdown => idsOn(PLANNED_LINE, markdown);
+
+function idsOn(pattern, markdown) {
     const ids = [];
     for (const line of markdown.split('\n')) {
-        const m = CRITERION_LINE.exec(line);
+        const m = pattern.exec(line);
         if (m?.[1]) ids.push(m[1]);
     }
     return ids;
+}
+
+/**
+ * The list lines that look like a criterion and aren't read as one, as "file:line: text". A line
+ * about a criterion some spec defines ("**DEMO-01, 02:** how it is tested") is no fault. Why:
+ * 170 criteria whose prefix held a digit were passed over in silence until 2026-12-30.
+ */
+function unreadableIn(spec, defined) {
+    return spec.text.split('\n').flatMap((line, i) => {
+        if (CRITERION_LINE.test(line)) return [];
+        const id = ID_LIKE_LINE.exec(line)?.[1];
+        return id && !defined.has(id) ? [`${spec.file}:${i + 1}: ${line.trim()}`] : [];
+    });
 }
 
 /** Ids in a file's text whose prefix is one the specs use (`ITEMS-03`), so other ids don't count. */
@@ -30,7 +60,8 @@ export function referencesIn(text, prefixes) {
 
 /**
  * specs: { file, text }[]; holders: { file, text }[]. Returns criteria no holder names, ids a
- * holder names that no spec defines, and ids two spec lines define.
+ * holder names that no spec defines, ids two spec lines define, id-like lines it can't read, and
+ * the spec files that hold no criterion, built or planned.
  */
 export function traceSpecs(specs, holders) {
     const defined = new Map();
@@ -51,7 +82,11 @@ export function traceSpecs(specs, holders) {
         }
     }
     const unheld = [...defined.keys()].filter(id => !heldBy.has(id));
-    return { defined, heldBy, unheld, unknown, duplicated };
+    const unreadable = specs.flatMap(spec => unreadableIn(spec, defined));
+    const empty = specs
+        .filter(spec => [...criteriaIn(spec.text), ...plannedIn(spec.text)].length === 0)
+        .map(spec => spec.file);
+    return { defined, heldBy, unheld, unknown, duplicated, unreadable, empty };
 }
 
 /* Files that may hold a criterion: vitest files and the offline/live UI checks; not this tool's

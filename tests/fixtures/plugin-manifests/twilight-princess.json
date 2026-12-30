@@ -1,0 +1,79 @@
+{
+    "id": "twilight-princess",
+    "name": "Twilight Princess",
+    "version": "0.1.0",
+    "sdkApi": 5,
+    "minSdk": "0.54.0",
+    "author": "Ryandev",
+    "credits": [
+        {
+            "name": "zeldaret/tp",
+            "url": "https://github.com/zeldaret/tp",
+            "for": "struct layouts, file formats and what each value means"
+        },
+        {
+            "name": "TwilitRealm/dusklight",
+            "url": "https://github.com/TwilitRealm/dusklight",
+            "for": "where the PC port keeps the game's state, and the places' names"
+        }
+    ],
+    "games": [
+        {
+            "id": "twilight-princess",
+            "title": "The Legend of Zelda: Twilight Princess",
+            "inputs": [
+                {
+                    "label": "Twilight Princess disc image (.iso, US GameCube)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ngc",
+                        "~/Emulation/roms/gc",
+                        "~/ROMs/gc",
+                        "~/roms/gc",
+                        "~/Games/GameCube"
+                    ],
+                    "extensions": [
+                        ".iso",
+                        ".gcm"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "aad0366a4f5b2e630730914b1a348b73fa589ea2",
+                    "name": "dusklight",
+                    "kind": "program",
+                    "version": "2.0.4"
+                },
+                {
+                    "id": "a1329429e1211ddf067924e2d98021e2b00546cd",
+                    "name": "dusklight",
+                    "kind": "program",
+                    "version": "2.0.3"
+                },
+                {
+                    "id": "89decd93e862844eb28a88d4f33c56a3",
+                    "name": "dusklight.exe",
+                    "kind": "program",
+                    "version": "2.0.4"
+                },
+                {
+                    "id": "GZ2E01.00",
+                    "name": "GZ2E01 rev 0 (Twilight Princess US)",
+                    "kind": "image",
+                    "sha1": "d7b6e448de115bd2876d51262d300a1348122949"
+                }
+            ]
+        }
+    ],
+    "testedWith": [
+        "2.3.0"
+    ],
+    "code": {
+        "file": "live.js",
+        "sha256": "bc44a9fff0b8236164bca71c88fd5ba86a05c6c11db72ca4452fbc5afaa1404d"
+    },
+    "assets": {
+        "file": "assets.js",
+        "sha256": "aa84919af592a8b56c6aaf3408b8ecc7ffb7961168804c9a894b344af9392228"
+    }
+}

@@ -253,6 +253,29 @@ describe('a Map opened by its own route (ITEMS-51, MAP-602)', () => {
         await settle();
         expect(shownFloor(r)).toBe('Floor 1');
     });
+
+    /* Regression: the guessed first floor was kept as if picked, for a route to a pin of another
+     * place, whose stop names no floor here */
+    it("a stop that names no floor leaves the player's floor shown, before the walk data is in and after", async () => {
+        serve(GRAPHS);
+        const r = render(
+            <MapPanel
+                {...mapPanelProps({
+                    mapConfig: namedFloors(),
+                    localNavs: new Set(['f1', 'f2']),
+                    positionRef: { current: { x: 20, y: 50, z: 50, headingDeg: 0 } },
+                    yCoord: 50,
+                    activeTrail: {
+                        trail: { label: 'Boss', waypoints: [{ world: [500, 0, 500] }] },
+                        seq: 1,
+                    },
+                })}
+            />,
+        );
+        expect(shownFloor(r)).toBe('Floor 2');
+        await settle();
+        expect(shownFloor(r)).toBe('Floor 2');
+    });
 });
 
 describe('Follow over a floor the player is not on (MAP-601)', () => {

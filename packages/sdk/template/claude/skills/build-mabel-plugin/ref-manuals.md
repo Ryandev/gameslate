@@ -450,3 +450,6 @@ Read when you write a walkthrough, a Ref manual or hint text.
   that lists what follows (A Link to the Past, 2026-12-30).
 - **Correct a fact with the source closed.** Note the bare fact, shut the guide, then write: text written before any guide was
   opened took over two of its sentences while its facts were being checked (A Link to the Past, 2026-12-30).
+- **Write each source into the README's table as you fetch it,** with its owner, licence and version. Written from memory at the end, one had the
+  wrong owner and hid that it is for another version of the game (Final Fantasy VI, 2026-12-30).
+- **Where a puzzle's answer is random, give the way to find it,** not a list of answers (Resident Evil 3, 2026-12-30).

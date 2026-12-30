@@ -103,6 +103,9 @@ the release asset's sha256, then pin it in `plugins.lock.json` and commit the pi
 `yarn build && yarn ui:demo` pass on it (`testing.md`). `yarn release-plugins` does that
 chain for several repos in one command (`tools/release-plugins.mjs`); verify and deploy stay separate.
 
+A plugin's first release goes by hand: `yarn release-plugins` and `tools/pin-plugin.mjs` take only an id that
+`plugins.lock.json` already holds (#1191, 2026-12-30).
+
 A release from a repo this session doesn't review (another agent's or tool's) gets the lenses before `tools/pin-plugin.mjs`: clone it read-only into
 the scratchpad and run `/review v<last pinned>..v<new>` there. Pin it only with no high
 (must-fix) finding open; report the findings to its owner instead. Why: 2026-12-13, mabelguide-ps1

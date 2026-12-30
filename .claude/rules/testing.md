@@ -134,7 +134,8 @@ A commit waits for `yarn check` to **exit 0**. Never decide from grepped output:
 commit went in on `grep -E "Tests |error"`, which matched the lint-caps lines and hid a failing
 test. Run it as `yarn check > log 2>&1; echo "exit $?"`, then read the log. In one command line, chain the commit
 with `&&`, never `;`: on 2026-12-01 `yarn check > log; echo "exit $?"; git commit … && git push`
-pushed a failing typecheck. In plugin repos run `yarn run check`: under Yarn 1 (a CI runner
+pushed a failing typecheck. Read it before telling anyone it passed, too: another agent was told "go" on a
+failed check (2026-12-30). In plugin repos run `yarn run check`: under Yarn 1 (a CI runner
 without the `packageManager` pin) plain `yarn check` is a built-in lockfile check that runs no
 tests, which kept mabelguide-n64's CI green on nothing until 2026-12-01.
 
@@ -211,7 +212,9 @@ see if the code were wrong.
 - **An injected clock leaves the real default untested:** one more test steps `Date.now` and passes no
   clock (#637, 2026-12-26).
 - **Test the wiring, not only the function:** one test goes through the caller that should use it, or it
-  passes with nothing calling it (floor signs, 2026-12-27).
+  passes with nothing calling it (floor signs, 2026-12-27). Before a signal is ignored as an echo, start the
+  action from every page that has it in the real app: "Show on map" relied on the echo to change floor, and
+  every unit test passed (#1183, 2026-12-30).
 - **A check that a page quotes the app leaves out words only a screen reader gets** (`.visually-hidden`): nobody
   sees them on the screen being quoted (2026-12-27).
 - **A new kind of file in the web build has its content type and caching tested in the daemon**
@@ -261,7 +264,9 @@ see if the code were wrong.
   nothing. Prove it: break the code and see it fail. Why: #1148's first test for a redraw inside the quiet
   time passed vacuously on the old code (2026-12-30).
 - **A changed criterion is looked for by id in `tools/` and `tests/`** (`git grep MAP-578 tools tests`): the
-  demo check that holds the old wording is changed with it, not found by the demo.
+  demo check that holds the old wording is changed with it, not found by the demo. A component's new prop is
+  looked for there by the component's name, and a layout change by the box it moves: `tools/` mounts components
+  by hand and measures boxes, and the typecheck sees neither (#1183, 2026-12-30).
 - **Words built from another part's string are tested with that part's real string,** never one made up for
   the test: a reason that already ended in a full stop got a second one (#942, #1023, 2026-12-29).
 - **A page that polls and changes things is tested with its answers late, lost and out of order**
