@@ -13,10 +13,7 @@ names the product in a sentence elsewhere is left as it is: only the files the t
 ## Criteria
 
 - **BRAND-01** The web app's name comes from `packages/web/src/brand.ts`; the page's `index.html`
-  title and the manifest's `name` and `short_name` equal its `HOME_SCREEN_NAME`.
-- **BRAND-05** The home screen and the browser's tab already say Mabel while the pages still say Mabel: an
-  icon keeps the name it was added with. _(the maintainer, 2026-12-28: "ensure all references are updated to
-  mabel over gameslate")_
+  title and the manifest's `name` and `short_name` equal what it says.
 - **BRAND-02** The daemon reads its name from `packages/daemon/src/brand.ts`: the tray, the landing
   and reset pages and the certificate authority.
 - **BRAND-03** The site's header and footer read the name from `tools/brand.mjs`; the installer

@@ -1,5 +1,7 @@
 import {
     layerViewBox,
+    resolveLayerSvgUrl,
+    type GameState,
     type MapLandmark,
     type MapLayer,
     type RowPin,
@@ -11,7 +13,8 @@ import { findPinOnMap } from '../chat/nudge.js';
 import { projectOnCameraFloor } from '../map/camera-view.js';
 import { makeActorPictureSrc, type ActorNotes } from '../notes/actorNotes.js';
 import type { ImageExt } from '../widgets/common.js';
-import type { PlacePicture, StepArt } from '../widgets/step-art.js';
+import { REGISTRY_URL } from '../settings/appConfig.js';
+import type { PlaceCells, PlacePicture, StepArt } from '../widgets/step-art.js';
 
 /* MISSIONS-42 to 44: what a step's picture is made of, from the player's own built assets. */
 
@@ -27,6 +30,8 @@ export interface StepArtDeps {
     iconSrc: (icon: string) => string | null;
     /** the map of a place, the player's own or another's; none when not known */
     mapOf: (locationId: string | undefined) => LocationMap | undefined;
+    /** the player's state, for the cells the Map draws (SPOILERS-85) */
+    state?: GameState | null;
 }
 
 const mapUrl = (deps: StepArtDeps, layerId: string): string | null =>
@@ -49,7 +54,8 @@ function placeOf(
         : map.layers.find(l => mapUrl(deps, l.id) !== null);
     const url = layer ? mapUrl(deps, layer.id) : null;
     if (!layer || !url) return null;
-    if (!found) return { url, at: null };
+    const cells = cellsOf(deps, map, layer, found?.lm.cell);
+    if (!found) return { url, at: null, ...cells };
     const [x, y, z] = found.lm.world;
     const [vbW, vbH] = layerViewBox(map, layer);
     const world = { x, y, z, headingDeg: 0 };
@@ -58,8 +64,30 @@ function placeOf(
     const p = layer.camera
         ? projectOnCameraFloor(layer, { vbW, vbH }, world)
         : worldToMapPoint(layer, world);
-    if (p.behindCamera) return { url, at: null };
-    return { url, at: { fu: p.u / vbW, fv: p.v / vbH } };
+    if (p.behindCamera) return { url, at: null, ...cells };
+    return { url, at: { fu: p.u / vbW, fv: p.v / vbH }, ...cells };
+}
+
+/* SPOILERS-85: a floor that names cells says where its drawing is, for the Map's own cut */
+function cellsOf(
+    deps: StepArtDeps,
+    map: LocationMap,
+    layer: MapLayer,
+    pinCell: string | undefined,
+): { cells: PlaceCells } | null {
+    const names = [layer.exploredWhen, layer.secretWhen, layer.drawnWhen];
+    if (names.every(n => n === undefined)) return null;
+    const svg = resolveLayerSvgUrl(REGISTRY_URL, layer.svg);
+    const local = deps.gameId !== null && svg.startsWith(`/local-assets/${deps.gameId}/`);
+    return {
+        cells: {
+            layer,
+            planUrl: local && deps.rev ? `${svg}?r=${deps.rev}` : svg,
+            viewBox: layerViewBox(map, layer),
+            state: deps.state ?? null,
+            ...(pinCell === undefined ? {} : { pinCell }),
+        },
+    };
 }
 
 /** What a `shows` list may hold, on a step or a timeline entry (MISSIONS-43, MISSIONS-51). */

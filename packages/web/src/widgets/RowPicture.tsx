@@ -83,8 +83,18 @@ export function missionArt(
     /* SPOILERS-13: a row the player revealed is drawn as "Everything" draws it, its picture too */
     const isRevealed = row.scope.isRevealed(spoilerKey.mission(m.id));
     const c = isRevealed ? { ...row, scope: EVERYTHING_SCOPE } : row;
-    if (status === 'done') return rowArt(c, m.shows, m.pins?.[0], true);
-    return rowArt(c, safeShows(m, c), status === 'active' ? openPin(m.pins, c) : null, false);
+    const art =
+        status === 'done'
+            ? rowArt(c, m.shows, m.pins?.[0], true)
+            : rowArt(c, safeShows(m, c), status === 'active' ? openPin(m.pins, c) : null, false);
+    return isRevealed ? atEverything(art) : art;
+}
+
+/* SPOILERS-85: its picture is cut as "Everything" cuts it too (SPOILERS-13), not by the page's level */
+function atEverything(art: StepArt | null): StepArt | null {
+    const cells = art?.place?.cells;
+    if (!art?.place || !cells) return art;
+    return { ...art, place: { ...art.place, cells: { ...cells, level: 'all' } } };
 }
 
 /** A timeline entry's: only one with a time has any, and what it may show is its pack's to say. */
