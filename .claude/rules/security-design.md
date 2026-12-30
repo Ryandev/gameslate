@@ -37,6 +37,13 @@ the whole file, and after a roll-back GameSlate doesn't start, or unpairs everyo
 its own, which the old version never opens (`device-names.json`), and test the old file's exact keys.
 Why: the first build of typed names put them in `pairing.json` (2026-12-29).
 
+## A page nobody paired with
+
+A route an unpaired reader may call sends a state, never the data behind it: `GET /api/plugins` gives
+`chosen: 'coming' | 'failed' | null`, not the chosen plugins' ids, folders or reasons (SETTINGS-257's one exception).
+A new field there is named in that spec first. Why: the plugins page needed to say a plugin is on its way
+before pairing (#547, 2026-12-30); the state answers it and leaks nothing a plugin or a file chose.
+
 ## Signing keys
 
 Agents never read, copy or make the update signing keys (`~/.gameslate-keys`, the

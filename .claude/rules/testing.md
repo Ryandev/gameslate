@@ -89,6 +89,12 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
 - **A check that presses a controller waits 700 ms after the page loads** and after a question opens:
   a press in the first half second is ignored on purpose (STEAMENTRY-04), which reads as a control
   that can't be reached (2026-12-29).
+  The same holds for a press right after the page places the focus on a row or switch: it ignores a press
+  for 300 ms then too (STEAMENTRY-28), so a check waits 450 ms after focus lands before the press that opens
+  or changes it. A new guard that ignores input is searched for in `tools/ui-check-*` and `tests/` by the
+  key it ignores before the demo is run. Why: #1148 (2026-12-30) took three demo rounds, each failing only
+  "the check never met its subject", because `ui-check-steam-settings`, `ui-check-steam-sound` and
+  `ui-check-add-device` pressed 27 to 200 ms after the page placed focus; the page console showed it at once.
 - `yarn ui:demo` also runs in WebKit (Safari's engine) at iPad size: install it once with
   `yarn playwright install webkit` (its system libraries need root:
   `sudo <node> node_modules/playwright-core/cli.js install-deps webkit`, node by its full path).
@@ -247,6 +253,10 @@ see if the code were wrong.
   (#1039, 2026-12-29). Key it by the run's identity (build, start) and clear it on every exit.
 - **A test that mounts a page with `createRoot` unmounts it in `afterEach`.** A mounted hook that polls
   (the pad's) went on pressing Escape into later tests (#1029, 2026-12-29).
+- **A test of a page that places focus mounts it attached to the document** (`render(..., { attached: true })`,
+  `packages/web/src/testing/render.ts`): in a detached tree focus lands nowhere, and the test passes on
+  nothing. Prove it: break the code and see it fail. Why: #1148's first test for a redraw inside the quiet
+  time passed vacuously on the old code (2026-12-30).
 - **A changed criterion is looked for by id in `tools/` and `tests/`** (`git grep MAP-578 tools tests`): the
   demo check that holds the old wording is changed with it, not found by the demo.
 - **Words built from another part's string are tested with that part's real string,** never one made up for
