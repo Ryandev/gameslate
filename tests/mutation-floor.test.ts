@@ -85,6 +85,9 @@ describe('the mutation score floor (issue #178)', () => {
             '| packages/sdk/src/a.ts | 2 | ConditionalExpression | Survived | `true` |',
         );
         expect(summary('sdk', scoreOf(report('Killed')), 0)).toContain('No survivors');
+        /* what the score doesn't count is said too */
+        const partly = report('Killed', 'Ignored', 'Ignored', 'RuntimeError', 'CompileError');
+        expect(summary('sdk', scoreOf(partly), 0)).toContain('Left out: 2 static, 2 errored.');
     });
 
     it('MUTATION-07: a scope is scored on all its parts together, and not at all with one missing', () => {
@@ -98,6 +101,20 @@ describe('the mutation score floor (issue #178)', () => {
         expect(() => wholeReport('sdk', [good, good])).toThrow(/two parts both report a\.ts/);
     });
 
+    it('MUTATION-07: a night that tested nothing is red: a part with no mutant that counts, a scope with none killed', () => {
+        const { night, run } = scriptRepo('{"sdk": 0, "daemon": 0, "web": 0}\n');
+        /* one part kills, every other one only errored: it scored 100% */
+        night('sdk', part => (part === 1 ? ['Killed'] : ['RuntimeError', 'Ignored']));
+        const errored = run('sdk');
+        expect(errored.status).toBe(1);
+        expect(errored.stderr).toContain('sdk: no mutant that counts in part 2, 3, 4 of 4');
+        /* no test reached any mutant: it scored 0%, at its floor */
+        night('sdk', () => ['NoCoverage']);
+        const unreached = run('sdk');
+        expect(unreached.status).toBe(1);
+        expect(unreached.stderr).toContain('sdk: no mutant was killed or timed out');
+    });
+
     /* the script reads its own repo's files: a copy of it, laid out as the repo is */
     function scriptRepo(floors: string) {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-mutation-'));
@@ -107,12 +124,12 @@ describe('the mutation score floor (issue #178)', () => {
         }
         const floorFile = path.join(dir, 'mutation-score-floor.json');
         fs.writeFileSync(floorFile, floors);
-        /* every part's report of a scope, one killed mutant and one with this status in each */
-        const night = (scope: string, status: 'Survived' | 'Killed') => {
+        /* every part's report of a scope, a mutant with each of the statuses given for the part */
+        const night = (scope: string, statuses: (part: number) => string[]) => {
             for (let part = 1; part <= (PARTS[scope] ?? 0); part += 1) {
                 const at = path.join(dir, 'reports/mutation', partName(scope, part));
                 fs.mkdirSync(at, { recursive: true });
-                const { files } = report('Killed', status);
+                const { files } = report(...statuses(part));
                 const entry = files['packages/sdk/src/a.ts'];
                 fs.writeFileSync(
                     path.join(at, 'mutation.json'),
@@ -132,14 +149,14 @@ describe('the mutation score floor (issue #178)', () => {
 
     it('MUTATION-04: the script run with --update raises the floor file and --update again with a lower score keeps it', () => {
         const { night, run, floorsNow } = scriptRepo('{"sdk": 20}\n');
-        night('sdk', 'Survived');
+        night('sdk', () => ['Killed', 'Survived']);
         run('sdk', '--update');
         expect(floorsNow()).toEqual({ sdk: 50 });
-        night('sdk', 'Killed');
+        night('sdk', () => ['Killed']);
         run('sdk', '--update');
         expect(floorsNow()).toEqual({ sdk: 100 });
         /* a worse night: --update leaves the floor, a plain run fails */
-        night('sdk', 'Survived');
+        night('sdk', () => ['Killed', 'Survived']);
         run('sdk', '--update');
         expect(floorsNow()).toEqual({ sdk: 100 });
         expect(run('sdk').status).toBe(1);
@@ -147,7 +164,7 @@ describe('the mutation score floor (issue #178)', () => {
 
     it("MUTATION-07: the script judges every scope, and one that can't be scored fails it without hiding the rest", () => {
         const { dir, night, run } = scriptRepo('{"sdk": 50, "daemon": 50, "web": 50}\n');
-        for (const scope of Object.keys(SCOPES)) night(scope, 'Survived');
+        for (const scope of Object.keys(SCOPES)) night(scope, () => ['Killed', 'Survived']);
         expect(run('all')).toMatchObject({ status: 0 });
         fs.rmSync(path.join(dir, 'reports/mutation', partName('sdk', 2)), { recursive: true });
         const cut = run('all');
@@ -187,10 +204,11 @@ describe('the parts a scope is run in', () => {
         mutate: z.array(z.string()),
         incrementalFile: z.string(),
         disableTypeChecks: z.string(),
+        force: z.boolean(),
         jsonReporter: z.object({ fileName: z.string() }),
     });
     /* Stryker's settings for one part, read as Stryker reads them: in a process of their own */
-    const config = (scope: string, part: number) => {
+    const config = (scope: string, part: number, force = '') => {
         const code =
             "import('./stryker.config.mjs').then(c => console.log(JSON.stringify(c.default)))";
         const out = execFileSync(process.execPath, ['-e', code], {
@@ -200,6 +218,7 @@ describe('the parts a scope is run in', () => {
                 ...process.env,
                 GAMESLATE_MUTATION_SCOPE: scope,
                 GAMESLATE_MUTATION_PART: String(part),
+                GAMESLATE_MUTATION_FORCE: force,
             },
         });
         return Config.parse(JSON.parse(out));
@@ -242,6 +261,11 @@ describe('the parts a scope is run in', () => {
         expect(() => partsToRun('sources')).toThrow(/no mutation scope/);
     });
 
+    it('MUTATION-12: a full run tests every mutant again, and any other reuses the saved verdicts', () => {
+        expect(config('sdk', 1, 'true').force).toBe(true);
+        for (const not of ['', 'false']) expect(config('sdk', 1, not).force).toBe(false);
+    });
+
     it('MUTATION-07: a file stays in its part whatever is added beside it', () => {
         /* fixed answers: another one would leave a file's saved verdicts in a part it has left */
         expect(partOf('packages/sdk/src/condition.ts', 4)).toBe(1);
@@ -255,7 +279,10 @@ describe('the nightly workflow', () => {
         on: z.object({
             schedule: z.array(z.object({ cron: z.string() })),
             workflow_dispatch: z.object({
-                inputs: z.object({ scope: z.object({ options: z.array(z.string()) }) }),
+                inputs: z.object({
+                    scope: z.object({ options: z.array(z.string()) }),
+                    force: z.object({ type: z.string(), default: z.boolean() }),
+                }),
             }),
         }),
         concurrency: z.object({ group: z.string() }),
@@ -266,6 +293,7 @@ describe('the nightly workflow', () => {
                 needs: z.union([z.string(), z.array(z.string())]).optional(),
                 'timeout-minutes': z.number(),
                 strategy: z.object({ matrix: z.string() }).optional(),
+                env: z.record(z.string(), z.string()).optional(),
                 steps: z.array(
                     z.object({
                         name: z.string(),
@@ -282,7 +310,6 @@ describe('the nightly workflow', () => {
     const step = (job: typeof plan, name: string) => job?.steps.find(s => s.name === name);
 
     it('MUTATION-01: runs nightly and by hand, one job per part, with a time limit and a group', () => {
-        expect(wf.on.schedule).toHaveLength(1);
         expect(wf.on.workflow_dispatch.inputs.scope.options).toEqual([
             'all',
             ...Object.keys(SCOPES),
@@ -294,6 +321,17 @@ describe('the nightly workflow', () => {
         }
         expect(wf.concurrency.group).toMatch(/mutation/);
         expect(mutate?.steps.some(s => s.run?.includes('stryker run'))).toBe(true);
+    });
+
+    it('MUTATION-12: Sunday is a full night and the other six are not, and a manual run may be full', () => {
+        const crons = wf.on.schedule.map(s => s.cron);
+        expect(crons).toEqual(['17 2 * * 1-6', '17 2 * * 0']);
+        expect(mutate?.env?.['GAMESLATE_MUTATION_FORCE']).toBe(
+            `\${{ github.event.schedule == '${crons[1]}' || inputs.force || false }}`,
+        );
+        expect(wf.on.workflow_dispatch.inputs.force).toEqual({ type: 'boolean', default: false });
+        /* a web part took up to 92 minutes from nothing */
+        expect(mutate?.['timeout-minutes']).toBe(180);
     });
 
     it("MUTATION-02: a part's report is uploaded, or the part fails", () => {

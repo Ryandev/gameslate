@@ -14,6 +14,10 @@ export interface Score {
     survived: number;
     noCoverage: number;
     timeout: number;
+    /** left out of the score: code that runs once as its file loads */
+    ignored: number;
+    /** left out of the score: the mutant broke the run or the compile, so no test judged it */
+    errored: number;
     survivors: Survivor[];
 }
 export function wholeReport(scope: string, reports: unknown[]): { files: Record<string, unknown> };

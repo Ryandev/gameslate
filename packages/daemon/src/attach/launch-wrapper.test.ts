@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { guardNotNull, type GameState } from '@gameslate/sdk';
+import type { GameState } from '@gameslate/sdk';
 import type { GamePlugin } from '@gameslate/sources';
 import { describe, expect, it, vi } from 'vitest';
 import { IpcMessageSchema } from '../config/boundaries.js';
@@ -139,12 +139,17 @@ describe('runLaunchWrapper', () => {
             /* REPORTS-25: each connection lets a failed read be told again */
             expect(relinked).toHaveBeenCalledTimes(2);
         } finally {
+            /* no sleep when the wrapper never started it: the failure above is then the one to see */
             const sleep = sleepChild();
-            guardNotNull(sleep, 'the wrapped sleep is not running');
-            process.kill(sleep, 'SIGTERM');
-            await run;
-            await ipc.stop();
-            fs.rmSync(dir, { recursive: true, force: true });
+            try {
+                if (sleep !== undefined) {
+                    process.kill(sleep, 'SIGTERM');
+                    await run;
+                }
+            } finally {
+                await ipc.stop();
+                fs.rmSync(dir, { recursive: true, force: true });
+            }
         }
         /* and so does the game's end (its session stops) */
         expect(tellAgain).toHaveBeenCalledTimes(1);

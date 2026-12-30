@@ -52,6 +52,8 @@ export default {
     /* the last run's verdicts, restored by the workflow's cache: only changed code is re-run */
     incremental: true,
     incrementalFile: `${reports}/incremental.json`,
+    /* a full run (Sunday's, or by hand) reuses none of them, and saves its own (MUTATION-12) */
+    force: process.env.GAMESLATE_MUTATION_FORCE === 'true',
     reporters: ['html', 'json', 'clear-text'],
     /* the report names the survivors; the log needs only the score */
     clearTextReporter: { logTests: false, reportMutants: false },

@@ -12,7 +12,10 @@ name: Mutation testing
 # workflow) measures one scope or all.
 on:
   schedule:
-    - cron: '17 2 * * *'
+    - cron: '17 2 * * 1-6'
+    # Sunday's is a full night (MUTATION-12): a saved verdict only expires with the mutant's code or
+    # the killing test's own lines, so a weakened helper or fixture shows here
+    - cron: '17 2 * * 0'
   workflow_dispatch:
     inputs:
       scope:
@@ -20,6 +23,10 @@ on:
         type: choice
         options: [all, sdk, daemon, web]
         default: all
+      force:
+        description: 'Test every mutant again, reusing no saved verdict'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -53,8 +60,9 @@ jobs:
     needs: plan
     name: mutate (${{ matrix.scope }} ${{ matrix.part }}/${{ matrix.parts }})
     runs-on: ubuntu-latest
-    # a hung run ends here; a part that nears it needs its scope split further (PARTS)
-    timeout-minutes: 120
+    # a hung run ends here; a part that nears it needs its scope split further (PARTS). From nothing
+    # the slowest took 92 minutes (2026-12-30)
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       # an account runs 20 jobs at once: half stay free for the pull requests' checks
@@ -63,6 +71,7 @@ jobs:
     env:
       GAMESLATE_MUTATION_SCOPE: ${{ matrix.scope }}
       GAMESLATE_MUTATION_PART: ${{ matrix.part }}
+      GAMESLATE_MUTATION_FORCE: ${{ github.event.schedule == '17 2 * * 0' || inputs.force || false }}
       REPORTS: reports/mutation/${{ matrix.scope }}-${{ matrix.part }}
     steps:
       - name: Checkout gameslate

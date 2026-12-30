@@ -22,9 +22,16 @@ import { FLOOR_FILE, PARTS, SCOPES, partName } from './mutation-scopes.mjs';
 export { FLOOR_FILE, SCOPES };
 const SHOWN = 40;
 
+/* The statuses the score counts (MUTATION-05). */
+const COUNTED = ['Killed', 'Timeout', 'Survived', 'NoCoverage'];
+
+const statusesOf = report =>
+    Object.values(report.files ?? {}).flatMap(entry => (entry.mutants ?? []).map(m => m.status));
+
 /**
  * One scope's report from its parts' (one per entry, `undefined` where a part left none). A part
- * missing is no score at all: the rest would be judged as if it were the whole.
+ * missing, or with no mutant that counts, is no score at all: the rest would be judged as if it
+ * were the whole. Nor is a scope whose tests noticed no mutant: they ran on nothing.
  */
 export function wholeReport(scope, reports) {
     const missing = reports.flatMap((report, i) => (report ? [] : [i + 1]));
@@ -32,6 +39,16 @@ export function wholeReport(scope, reports) {
         throw new Error(
             `${scope}: no report from part ${missing.join(', ')} of ${reports.length}, so no score`,
         );
+    }
+    const counted = reports.map(report => statusesOf(report).filter(s => COUNTED.includes(s)));
+    const empty = counted.flatMap((statuses, i) => (statuses.length === 0 ? [i + 1] : []));
+    if (empty.length > 0) {
+        throw new Error(
+            `${scope}: no mutant that counts in part ${empty.join(', ')} of ${reports.length}, so no score`,
+        );
+    }
+    if (!counted.flat().some(s => s === 'Killed' || s === 'Timeout')) {
+        throw new Error(`${scope}: no mutant was killed or timed out, so its tests tested nothing`);
     }
     const files = {};
     for (const report of reports) {
@@ -65,12 +82,15 @@ export function scoreOf(report) {
     const detected = counts.Killed + counts.Timeout;
     const total = detected + counts.Survived + counts.NoCoverage;
     if (total === 0) throw new Error('the mutation report holds no mutant that counts');
+    const left = statusesOf(report);
     return {
         score: (detected / total) * 100,
         killed: counts.Killed,
         survived: counts.Survived,
         noCoverage: counts.NoCoverage,
         timeout: counts.Timeout,
+        ignored: left.filter(s => s === 'Ignored').length,
+        errored: left.filter(s => s === 'RuntimeError' || s === 'CompileError').length,
         survivors,
     };
 }
@@ -117,7 +137,7 @@ export function summary(scope, result, floor) {
     const lines = [
         `### Mutation score, ${scope}: ${result.score.toFixed(2)}% (floor ${floor}%)`,
         '',
-        `Killed ${result.killed}, timed out ${result.timeout}, survived ${result.survived}, no coverage ${result.noCoverage}.`,
+        `Killed ${result.killed}, timed out ${result.timeout}, survived ${result.survived}, no coverage ${result.noCoverage}. Left out: ${result.ignored} static, ${result.errored} errored.`,
         '',
     ];
     if (result.survivors.length === 0) return `${lines.join('\n')}No survivors.\n\n`;
