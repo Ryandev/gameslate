@@ -46,13 +46,17 @@ interface Draw {
     layer?: Layer;
     svg?: string;
     wide?: boolean;
+    /** the pin names no cell (a Castlevania relic's pin) */
+    noPinCell?: boolean;
     fetch?: (url: string) => Promise<Response>;
 }
 
 const fetched: string[] = [];
 
-function realGuide(s: ReturnType<typeof state>, layer: Layer) {
-    const base = oneLayerMap([pin('pin_b', { world: [40, 0, 50], cell: 'b' })]);
+function realGuide(s: ReturnType<typeof state>, layer: Layer, pinCell: string | undefined) {
+    const base = oneLayerMap([
+        pin('pin_b', { world: [40, 0, 50], ...(pinCell === undefined ? {} : { cell: pinCell }) }),
+    ]);
     const [first] = base.layers;
     if (!first) throw new Error('no layer');
     const map = { ...base, layers: [{ ...first, ...layer }] };
@@ -78,7 +82,11 @@ const settle = () =>
 
 async function draw(o: Draw = {}) {
     const s = state({ flags: { old: true, a: false, b: false, c: false, ...o.flags } });
-    const guide = realGuide(s, o.layer ?? { exploredWhen: flag('a', 'b', 'c') });
+    const guide = realGuide(
+        s,
+        o.layer ?? { exploredWhen: flag('a', 'b', 'c') },
+        o.noPinCell ? undefined : 'b',
+    );
     vi.stubGlobal('fetch', (url: string) => {
         fetched.push(url);
         return o.fetch
@@ -144,16 +152,96 @@ describe('SPOILERS-85: every picture of a step draws the cells the Map draws', (
         expect(cells(r, '.guide-next')).toEqual(['a', 'b']);
     });
 
-    it('SPOILERS-59, 85: no card, trail stop or Next card is a box when no cell is drawn', async () => {
+    it('SPOILERS-85: a card and a trail stop whose cells are all held back keep their place as a plain space; the Next card draws none', async () => {
         const shut = {
             exploredWhen: flag('a', 'b', 'c'),
             secretWhen: flag('a', 'b', 'c'),
         };
-        for (const wide of [true, false]) {
+        for (const [wide, where, variant] of [
+            [true, '.step-grid', 'is-card'],
+            [false, 'ol.step-trail', 'is-round'],
+        ] as const) {
             const { r } = await draw({ wide, layer: shut });
-            /* the next step's "?" waits for Hint and is no picture */
-            expect(r.container.querySelector('.step-pic:not(.is-unseen)')).toBeNull();
+            const stand = r.container.querySelectorAll(`${where} .step-pic.${variant}.is-bare`);
+            expect(stand.length).toBeGreaterThan(0);
+            /* a space only: nothing drawn in it */
+            expect(r.container.querySelector(`${where} .step-pic svg`)).toBeNull();
+            expect(r.container.querySelector(`${where} .step-pic img`)).toBeNull();
+            expect(r.container.querySelector('.guide-next .step-pic')).toBeNull();
         }
+    });
+
+    it('SPOILERS-85: the stand-in is there while the drawing loads, so nothing moves when it arrives', async () => {
+        let answer: (r: Response) => void = () => undefined;
+        const { r } = await draw({
+            wide: false,
+            flags: { a: true },
+            fetch: () => new Promise<Response>(resolve => (answer = resolve)),
+        });
+        expect(
+            r.container.querySelector('ol.step-trail .step-pic.is-round.is-bare'),
+        ).not.toBeNull();
+        expect(r.container.querySelector('.guide-next .step-pic')).toBeNull();
+        /* answered, so the request is no longer in flight for the next test */
+        answer(new Response(SVG(), { status: 200 }));
+        await settle();
+        expect(cells(r, 'ol.step-trail')).toEqual(['a', 'b']);
+    });
+
+    it('SPOILERS-85: a drawing that fails to read leaves the stand-in on the card', async () => {
+        const { r } = await draw({
+            wide: true,
+            fetch: () => Promise.resolve(new Response('', { status: 404 })),
+        });
+        expect(r.container.querySelector('.step-grid .step-pic.is-card.is-bare')).not.toBeNull();
+    });
+});
+
+describe('SPOILERS-85: the drawing is asked for once, however many pictures cut by it', () => {
+    it('SPOILERS-85: a done step, the trail and the Next card share one request', async () => {
+        await draw({ wide: false, flags: { a: true } });
+        expect(fetched.length).toBe(1);
+    });
+});
+
+describe('SPOILERS-85: the spot is kept only where the pin’s own room is drawn', () => {
+    it('SPOILERS-85: a pin naming no cell finds its room by its point and lifts it', async () => {
+        const { r } = await draw({ wide: true, flags: { a: true }, noPinCell: true });
+        const cut = r.container.querySelector<HTMLElement>('.step-grid .step-pic-cut');
+        expect(cells(r, '.step-grid')).toEqual(['a', 'b']);
+        expect(cut?.style.aspectRatio).toBe('100 / 100');
+    });
+
+    it('SPOILERS-85, MAP-172: a shut secret room: the rooms are drawn whole, with no ring on it', async () => {
+        const { r } = await draw({
+            wide: true,
+            flags: { a: true },
+            layer: { exploredWhen: flag('a', 'b', 'c'), secretWhen: flag('b') },
+        });
+        expect(cells(r, '.step-grid')).toEqual(['a']);
+        expect(r.container.querySelector('.step-grid .step-pic-ring')).toBeNull();
+        expect(r.container.querySelector('.step-grid .step-pic.is-whole')).not.toBeNull();
+    });
+
+    it('SPOILERS-85, MAP-580: a room the game hasn’t marked: no ring either', async () => {
+        const { r } = await draw({
+            wide: true,
+            flags: { a: true },
+            layer: { exploredWhen: flag('a', 'b', 'c'), drawnWhen: flag('b') },
+        });
+        expect(cells(r, '.step-grid')).toEqual(['a']);
+        expect(r.container.querySelector('.step-grid .step-pic-ring')).toBeNull();
+    });
+
+    it('SPOILERS-85: a pin that names no cell and lies in no room draws the rooms whole, no ring', async () => {
+        const { r } = await draw({
+            wide: true,
+            flags: { a: true },
+            noPinCell: true,
+            svg: SVG([rect('a', 0), rect('c', 60)].join('')),
+        });
+        expect(cells(r, '.step-grid')).toEqual(['a']);
+        expect(r.container.querySelector('.step-grid .step-pic-ring')).toBeNull();
     });
 });
 
@@ -250,7 +338,7 @@ describe('SPOILERS-85: what counts as drawn is what the Map’s own cut draws', 
             svg: SVG(line),
             wide: true,
         });
-        expect(r.container.querySelector('.step-pic:not(.is-unseen)')).toBeNull();
+        expect(r.container.querySelector('.step-pic:not(.is-unseen):not(.is-bare)')).toBeNull();
     });
 
     it('SPOILERS-85: a room the layer doesn’t name is drawn always, and is a picture', async () => {

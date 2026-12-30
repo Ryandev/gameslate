@@ -36,6 +36,18 @@ async function fetchFloorplan(
     }
 }
 
+/* SPOILERS-85: the drawing asked for at this moment, so a page of pictures cut by one floor asks
+ * once. Dropped as it answers, so a retry or a rebuilt drawing is a new request (MAP-32, MAP-594). */
+const inFlight = new Map<string, ReturnType<typeof fetchFloorplan>>();
+
+function fetchFloorplanOnce(url: string): ReturnType<typeof fetchFloorplan> {
+    const running = inFlight.get(url);
+    if (running) return running;
+    const asked = fetchFloorplan(url).finally(() => inFlight.delete(url));
+    inFlight.set(url, asked);
+    return asked;
+}
+
 /* the URL without its revision (`?r=`): the same drawing, perhaps rebuilt */
 const drawingOf = (url: string) => url.split('?')[0];
 
@@ -55,7 +67,7 @@ export function useVectorFloorplan(url: string | null): VectorFloorplanResult {
         let cancelled = false;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const ask = async (failures: number): Promise<void> => {
-            const { result, again } = await fetchFloorplan(url);
+            const { result, again } = await fetchFloorplanOnce(url);
             if (cancelled) return;
             setLoaded({ url, result });
             /* safe to drop: fetchFloorplan recovers from every failure itself (MAP-594) */

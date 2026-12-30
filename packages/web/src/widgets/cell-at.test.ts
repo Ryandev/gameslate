@@ -1,0 +1,53 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest';
+import { parseVectorFloorplan } from '../map/floorplan.js';
+import { findCellAt } from './cell-at.js';
+
+/* SPOILERS-85: the cell a drawing holds at a pin's point */
+
+const plan = (body: string) => {
+    const parsed = parseVectorFloorplan(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${body}</svg>`,
+    );
+    if (!parsed) throw new Error('the test drawing did not parse');
+    return parsed;
+};
+
+describe('SPOILERS-85: findCellAt', () => {
+    it('SPOILERS-85: reads a rect, a circle and a polygon', () => {
+        const p = plan(
+            '<rect data-cell="r" x="0" y="0" width="10" height="10"/>' +
+                '<circle data-cell="c" cx="50" cy="50" r="5"/>' +
+                '<polygon data-cell="p" points="80,80 95,80 95,95 80,95"/>',
+        );
+        expect(findCellAt(p, 5, 5)).toBe('r');
+        expect(findCellAt(p, 52, 50)).toBe('c');
+        expect(findCellAt(p, 90, 90)).toBe('p');
+        expect(findCellAt(p, 30, 30)).toBeUndefined();
+    });
+
+    it('SPOILERS-85: reads a path of straight lines, absolute or relative', () => {
+        const p = plan(
+            '<path data-cell="a" d="M0 0 L20 0 L20 20 L0 20 Z"/>' +
+                '<path data-cell="b" d="m40 40 h20 v20 h-20 z"/>',
+        );
+        expect(findCellAt(p, 10, 10)).toBe('a');
+        expect(findCellAt(p, 50, 50)).toBe('b');
+        expect(findCellAt(p, 30, 30)).toBeUndefined();
+    });
+
+    it('SPOILERS-85: a path with a curve names no cell, and a line holds none', () => {
+        const p = plan(
+            '<path data-cell="a" d="M0 0 C 10 0 20 10 20 20 L0 20 Z"/>' +
+                '<line data-cell="l" x1="40" y1="40" x2="60" y2="60"/>',
+        );
+        expect(findCellAt(p, 5, 15)).toBeUndefined();
+        expect(findCellAt(p, 50, 50)).toBeUndefined();
+    });
+
+    it('SPOILERS-85: a shape naming no cell names none', () => {
+        expect(
+            findCellAt(plan('<rect x="0" y="0" width="50" height="50"/>'), 5, 5),
+        ).toBeUndefined();
+    });
+});

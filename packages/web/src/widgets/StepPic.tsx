@@ -11,6 +11,12 @@ import { useCutArt } from './useCutArt.js';
 
 export type StepPicVariant = 'hero' | 'card' | 'round' | 'mini' | 'time';
 
+/* the pictures that sit in a row of others: they hold their place when nothing is drawn (SPOILERS-85) */
+const KEEPS_PLACE: ReadonlySet<StepPicVariant> = new Set(['round', 'card']);
+
+const drawsNothing = (given: StepArt | null, cut: StepArt | null, variant: StepPicVariant) =>
+    given !== null && cut === null && !KEEPS_PLACE.has(variant);
+
 const TOP_DOWN = { yawDeg: 0, pitchDeg: 90 };
 
 /* SPOILERS-85: the picture cut to the cells the Map draws; the shapes and fog are the Map's alone */
@@ -45,9 +51,10 @@ export function StepPic({ art: given, variant }: { art: StepArt | null; variant:
     /* a picture that reaches here uncut is a step's card in its chapter, drawn once its picture is
      * allowed: its directions count as open */
     const art = useCutArt(given, true);
-    if (given !== null && art === null) return null;
-    /* SPOILERS-59, 85: a picture the cut left nothing of is no picture, and no box: only a step
-     * given no art is the bare space of MISSIONS-50 */
+    /* SPOILERS-85: a picture the cut left nothing of (or that waits for its drawing) is no picture,
+     * but a card and a trail stop keep their place as a plain space of the same size, so nothing
+     * moves when the drawing arrives or fails; the Next card and the mini picture draw nothing */
+    if (drawsNothing(given, art, variant)) return null;
     const { place, subjects } = art ?? { place: null, subjects: [] };
     return (
         <span

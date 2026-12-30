@@ -478,16 +478,25 @@ device and never sent anywhere but as the filter above.
 - **SPOILERS-85** A picture of a step's place (the Next card's, a step's card in its chapter, the
   trail's) on a floor that holds cells back (MAP-19, MAP-170, MAP-580) draws only the cells the Map
   draws now: the one function the Map asks, `cellViewFor`, says which, so the two can't disagree.
-  If none of the floor's cells is drawn, there is no picture, as for a place not visited, and the Next
-  card draws no picture box. Before Show how (Hint at "Only what I've found") that is all; after the
-  tap the picture also draws the room the step's pin is in (the pin's `cell`), and the rooms round
-  it stay as the Map draws them, never filled in. The pin's room is lifted only from what the level
-  holds back: a room the floor keeps shut (`secretWhen`) or the game hasn't marked (`drawnWhen`)
-  stays out, as on the Map. What counts as drawn is what the Map's own cut draws, so a floor whose
+  The picture has no fog: at "Where to go next" the Map fogs the rooms not yet explored, and the
+  picture leaves them out. If none of the floor's cells is drawn, there is no picture, as for a place
+  not visited, and the Next card draws no picture box. A card in a chapter and a stop on the phone's
+  trail keep their place as a plain space of the same size (nothing drawn in it; SPOILERS-59's empty
+  box is not this: that one is a picture drawn with nothing in it), and so does one whose drawing is
+  still loading or can't be read, so nothing moves when it arrives; the Next card and the mini picture
+  draw nothing. Before Show how (Hint at "Only what I've found") that is all; after the tap the
+  picture also draws the room the step's pin is in (the pin's `cell`, or, for a pin that names none,
+  the room the drawing has at the pin's point), and the rooms round it stay as the Map draws them,
+  never filled in. The pin's room is lifted only from what the level holds back: a room the floor
+  keeps shut (`secretWhen`) or the game hasn't marked (`drawnWhen`) stays out, as on the Map. The
+  picture is centred on the pin, with its ring, only where a drawn room is the pin's own; otherwise
+  (its room is held back, or it names no room the drawing holds) it is the drawn rooms whole with no
+  ring, since the Map withholds that pin (MAP-172). What counts as drawn is what the Map's own cut draws, so a floor whose
   only drawn cells cut nothing out has no picture. A floor with a `drawnWhen` is cut at every
   level, "Everything" too, as the Map's is (MAP-581); at "Everything" a floor with neither
   `exploredWhen` nor `secretWhen`, or none of them held back, is drawn as before. If the drawing
-  can't be read the picture is left out, and asked for again, with no word. _(#1136; the issue
+  can't be read the picture is left out, and asked for again, with no word; the pictures of one floor
+  on a page ask for its drawing once. _(#1136; the issue
   author's pick: the spot with the room it is in)_
 - **SPOILERS-80** "Only what I've found" is as it was (the Hint button, SPOILERS-54, 55).
   "Everything" shows the directions at once, with no Show how. _(#840)_

@@ -7,7 +7,7 @@ import type {
     SpoilerLevel,
     TimelineView,
 } from '@gameslate/sdk';
-import { createEvaluationContext } from '@gameslate/sdk';
+import { createEvaluationContext, spoilerKey } from '@gameslate/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { guideContext, type GuideContext } from '../prompt/guide-context.js';
 import { oneLayerMap, packData, pin, state } from '../testing/fixtures.js';
@@ -15,6 +15,7 @@ import { stubGuide } from '../testing/guide.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { MissionList, TimelineList } from './MissionList.js';
+import { missionArt } from './RowPicture.js';
 
 const noop = () => undefined;
 const PIN: RowPin = { pinId: 'cook', locationId: 'inn' };
@@ -384,5 +385,26 @@ describe('MISSIONS-62: a timeline entry has the map piece of its pins', () => {
             ['all', false],
             ['all', true],
         ]);
+    });
+});
+
+describe('SPOILERS-85, SPOILERS-13: a revealed row is cut as "Everything" cuts it, through missionArt', () => {
+    const cells = {
+        layer: oneLayerMap([]).layers[0] as MapLayer,
+        planUrl: '/p.svg',
+        viewBox: [100, 100] as const,
+        state: null,
+    };
+    const art = (reveals: string[]) =>
+        missionArt(quest('q', { pins: [PIN] }), 'done', {
+            guide: stubGuide({ pinPlace: () => ({ url: '/m.png', at: null, cells }) }),
+            state: null,
+            ctx: null,
+            scope: scopeAt('found', { reveals }),
+        })?.place?.cells?.level;
+
+    it('SPOILERS-85: the revealed one carries level "all"; another keeps the page’s', () => {
+        expect(art([spoilerKey.mission('q')])).toBe('all');
+        expect(art([])).toBeUndefined();
     });
 });

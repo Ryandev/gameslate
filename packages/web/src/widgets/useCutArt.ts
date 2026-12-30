@@ -2,7 +2,9 @@ import { cellViewFor, layerHidesCells, type CellView, type SpoilerLevel } from '
 import { useVectorFloorplan } from '../hooks/useVectorFloorplan.js';
 import { shownClipShapes } from '../map/MapRenderedCells.js';
 import { useSpoilers } from './Spoilers.js';
-import type { PlaceCells, StepArt } from './step-art.js';
+import { findCellAt } from './cell-at.js';
+import type { ParsedVectorFloorplan } from '../map/floorplan.js';
+import type { PlaceCells, PlacePicture, StepArt } from './step-art.js';
 
 /*
  * SPOILERS-85: a step's picture of a floor that holds cells back is cut to the cells the Map draws
@@ -19,15 +21,47 @@ import type { PlaceCells, StepArt } from './step-art.js';
 function viewWithSpot(
     base: CellView,
     cells: PlaceCells,
-    spot: boolean,
+    pinCell: string | undefined,
     level: SpoilerLevel,
 ): CellView {
-    const { pinCell } = cells;
-    if (!spot || pinCell === undefined) return base;
+    if (pinCell === undefined) return base;
     const { exploredWhen: _level, ...stateOnly } = cells.layer;
     const lifted = cellViewFor(stateOnly, cells.state, level);
     return cell => (cell === pinCell ? lifted(cell) : base(cell));
 }
+
+/* a pin naming no cell is in the room the drawing has at its point */
+function cellOfPin(cells: PlaceCells, plan: ParsedVectorFloorplan, at: PlacePicture['at']) {
+    const [vbW, vbH] = cells.viewBox;
+    return cells.pinCell ?? (at ? findCellAt(plan, at.fu * vbW, at.fv * vbH) : undefined);
+}
+
+interface CutInput {
+    art: StepArt;
+    place: PlacePicture;
+    cells: PlaceCells;
+    plan: ParsedVectorFloorplan;
+    spot: boolean;
+    level: SpoilerLevel;
+}
+
+function cutOf({ art, place, cells, plan, spot, level }: CutInput): StepArt | null {
+    const { cells: _source, ...rest } = place;
+    const pinCell = cellOfPin(cells, plan, place.at);
+    const base = cellViewFor(cells.layer, cells.state, level);
+    const view = spot ? viewWithSpot(base, cells, pinCell, level) : base;
+    const shown = shownClipShapes(plan, cells.layer, view);
+    if (shown.length === 0) return withoutPlace(art);
+    const cut = { plan, cellView: view, layer: cells.layer, viewBox: cells.viewBox };
+    /* the picture is centred on the pin only where the pin's own room is drawn: otherwise it is
+     * the drawn rooms whole, with no ring on a room the Map keeps back (MAP-172) */
+    const pinned = pinCell !== undefined && shown.some(s => s.cell === pinCell);
+    return { place: { ...rest, ...(pinned ? {} : { at: null }), cut }, subjects: art.subjects };
+}
+
+/* the art with no place: its subjects alone, or none */
+const withoutPlace = (art: StepArt): StepArt | null =>
+    art.subjects.length > 0 ? { place: null, subjects: art.subjects } : null;
 
 /**
  * `art` with its place cut, or without it (and so with none at all when nobody is shown) where
@@ -40,14 +74,7 @@ export function useCutArt(art: StepArt | null, spot: boolean): StepArt | null {
     const cuts = cells !== undefined && layerHidesCells(cells.layer, level);
     const fetched = useVectorFloorplan(cuts ? cells.planUrl : null);
     if (!art || !art.place || !cells || !cuts) return art;
-    const { place } = art;
     const { plan } = fetched;
-    const { cells: _source, ...rest } = place;
-    const base = cellViewFor(cells.layer, cells.state, level);
-    const view = viewWithSpot(base, cells, spot, level);
-    if (!plan || shownClipShapes(plan, cells.layer, view).length === 0) {
-        return art.subjects.length > 0 ? { place: null, subjects: art.subjects } : null;
-    }
-    const cut = { plan, cellView: view, layer: cells.layer, viewBox: cells.viewBox };
-    return { place: { ...rest, cut }, subjects: art.subjects };
+    if (!plan) return withoutPlace(art);
+    return cutOf({ art, place: art.place, cells, plan, spot, level });
 }
