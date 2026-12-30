@@ -428,7 +428,7 @@ Anything with a place to move through, a track or a board still gets one.
   out a place whose step starts somewhere else: a mark there sends the player the wrong way. A step naming
   two places is two steps (2026-12-29).
 - **Look at each kind of pin on the darkest room, at phone size.** Final Fantasy VII's treasure was dark blue
-  on dark blue: every test passed and nobody could find a chest (2026-12-29).
+  on dark blue: every test passed and nobody could find a chest until each kind had a colour and a shape of its own (2026-12-29).
 - **Two worlds on one set of places: each step says which it means, and the disc proves it.** From that world's door,
   follow the rooms to the one whose script sets the count the step waits for (`chrono-cross/walkthrough.test.ts` in
   gameslate-ps1); swap the worlds and the test must fail. A step that could be either marks none. A spot the story

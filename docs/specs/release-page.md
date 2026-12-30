@@ -111,3 +111,6 @@ the signed manifests are held to the repo's by the job that signs (RELPAGE-11, 1
   with why (`{ "v2.4.0": "…" }`), and counting passes over them; it is read as committed, which is what the release's own run sees. A name
   that is no `vX.Y.Z`, or names no tag of the repo, is refused. `check` says which tag it counts from, and prints
   every "Left out" line, so whoever releases sees what the page won't say.
+- **RELPAGE-14** A plugin whose zip would hold no licence is refused before the tag: its repo has no `LICENSE`, or its
+  sdk is from before 0.52.0, the first whose build copies it in. The core refuses to pin such a zip (LICENCE-05), when
+  the release is already public. _(2026-12-30: TimeSplitters 2 0.4.14)_
