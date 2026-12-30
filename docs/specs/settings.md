@@ -2483,6 +2483,9 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
 - **SETTINGS-853** A build that ended, whatever its end, and a game's maps deleted, show in the very
   next list, as SETTINGS-643's changes do. A build run by hand in a terminal shows within the 2
   seconds.
+- **SETTINGS-860** A look under way is not given to a request made after the PC's word on where the
+  player's own folders are changed (FILES-19), on Windows too: a folder Windows now names differently,
+  not only whether it can say. That request waits for the next look. _(#1134)_
 
 ### One place changes a permission: a plugin's page is links (#895 item 7)
 

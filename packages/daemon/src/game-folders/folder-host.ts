@@ -51,6 +51,10 @@ export interface FolderHost {
     /** Why no folder may be offered for map builds now, or null: on Windows, until Windows has
      * said where the player's own files are (FILES-19). */
     buildFoldersProblem(): string | null;
+    /** What the system last said about where the player's own folders are, as text: another
+     * answer is another text, so a look made before it is not kept (SETTINGS-860). Empty where the
+     * rule asks no one. */
+    foldersStamp(): string;
     /** Why a running game's folder (rule form, resolved) isn't a place games are kept, or null:
      * the system's own folders, a mounted disk as a whole, another account's folder
      * (GAMEDIR-04, 05). `home` is the player's, in rule form. */
@@ -254,5 +258,6 @@ export const posixHost: FolderHost = {
     namedProblem: () => null,
     manifestProblem: () => null,
     buildFoldersProblem: () => null,
+    foldersStamp: () => '',
     placeProblem: posixPlaceProblem,
 };
