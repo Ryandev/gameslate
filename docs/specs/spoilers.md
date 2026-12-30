@@ -475,6 +475,14 @@ device and never sent anywhere but as the filter above.
   rules SPOILERS-55 has for the first level (the visited place's whole picture, no spot, no ring,
   never who or what), and the step's own card in its chapter is as SPOILERS-59 says before Hint.
   A Show how tap draws the picture whole. _(#840)_
+- **SPOILERS-85** A picture of a step's place (the Next card's, a step's card in its chapter, the
+  trail's) on a floor that holds cells back (MAP-19, MAP-170, MAP-580) draws only the cells the Map
+  draws now: the one function the Map asks, `cellViewFor`, says which, so the two can't disagree.
+  If none of the floor's cells is drawn, there is no picture, as for a place not visited, and the Next
+  card draws no picture box. Before Show how (Hint at "Only what I've found") that is all; after the
+  tap the picture also draws the room the step's pin is in (the pin's `cell`), and the rooms round
+  it stay as the Map draws them, never filled in. "Everything", and a floor that holds nothing back,
+  are as before. _(#1136; the issue author's pick: the spot with the room it is in)_
 - **SPOILERS-80** "Only what I've found" is as it was (the Hint button, SPOILERS-54, 55).
   "Everything" shows the directions at once, with no Show how. _(#840)_
 - **SPOILERS-81** One function, `stepHowOpen` (`packages/web/src/widgets/step-how.ts`), says

@@ -50,6 +50,8 @@ export function useVectorFloorplan(url: string): VectorFloorplanResult {
         null,
     );
     useEffect(() => {
+        /* no drawing asked for (a caller with no floor to cut, SPOILERS-85): nothing is fetched */
+        if (url === '') return undefined;
         let cancelled = false;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const ask = async (failures: number): Promise<void> => {

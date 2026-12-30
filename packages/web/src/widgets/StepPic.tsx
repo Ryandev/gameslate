@@ -1,4 +1,6 @@
-import { isSmallArt, type StepArt } from './step-art.js';
+import { RenderedCells } from '../map/MapRenderedCells.js';
+import { isSmallArt, type PlaceCut, type PlacePicture, type StepArt } from './step-art.js';
+import { useCutArt } from './useCutArt.js';
 
 /*
  * MISSIONS-42, 45, 46, 48: a step's picture. The place's own map around the pin behind, who or
@@ -9,14 +11,44 @@ import { isSmallArt, type StepArt } from './step-art.js';
 
 export type StepPicVariant = 'hero' | 'card' | 'round' | 'mini' | 'time';
 
-export function StepPic({ art, variant }: { art: StepArt | null; variant: StepPicVariant }) {
+const TOP_DOWN = { yawDeg: 0, pitchDeg: 90 };
+
+/* SPOILERS-85: the picture cut to the cells the Map draws; the shapes and fog are the Map's alone */
+function CutPlace({ place, cut }: { place: PlacePicture; cut: PlaceCut }) {
+    const [vbW, vbH] = cut.viewBox;
+    return (
+        <span
+            className="step-pic-place step-pic-cut"
+            style={{
+                aspectRatio: `${vbW} / ${vbH}`,
+                ...(place.at
+                    ? { transform: `translate(${-place.at.fu * 100}%, ${-place.at.fv * 100}%)` }
+                    : {}),
+            }}
+        >
+            <RenderedCells
+                url={place.url}
+                plan={cut.plan}
+                view={{ layer: cut.layer, vbW, vbH, angles: TOP_DOWN }}
+                cellView={cut.cellView}
+                pictureOnly
+            />
+        </span>
+    );
+}
+
+export function StepPic({ art: given, variant }: { art: StepArt | null; variant: StepPicVariant }) {
+    /* a picture that reaches here uncut is a step's card in its chapter, drawn once its picture is
+     * allowed: its directions count as open */
+    const art = useCutArt(given, true);
     const { place, subjects } = art ?? { place: null, subjects: [] };
     return (
         <span
             className={`step-pic is-${variant} ${art ? '' : 'is-bare'} ${place && !place.at ? 'is-whole' : ''}`}
             aria-hidden="true"
         >
-            {place && (
+            {place?.cut && <CutPlace place={place} cut={place.cut} />}
+            {place && !place.cut && (
                 <img
                     className="step-pic-place"
                     style={
