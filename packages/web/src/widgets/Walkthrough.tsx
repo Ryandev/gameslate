@@ -7,11 +7,14 @@ import type {
     WalkthroughChapter,
 } from '@gameslate/sdk';
 import {
-    findNextStep,
+    chapterUnread,
     getChapterStatus,
     getStepStatus,
+    readNext,
     spoilerKey,
+    walkthroughNow,
     walkthroughReach,
+    type NextReading,
     type WalkthroughReach,
 } from '@gameslate/sdk';
 import { useState } from 'react';
@@ -52,9 +55,9 @@ function chapterShownStatus(
     chapter: WalkthroughChapter,
     state: GameState,
     ctx: EvaluationContext,
-    past: boolean,
+    isFinished: boolean,
 ): GuideStatus {
-    if (isChapterFinished(chapter, state, ctx, past)) return 'done';
+    if (isFinished) return 'done';
     const status = getChapterStatus(chapter, state, ctx);
     return status === 'done' ? 'untracked' : status;
 }
@@ -81,9 +84,13 @@ function closedChapterArt(
 function ChapterCard(
     props: Shared & {
         chapter: WalkthroughChapter;
-        current: boolean;
-        /** MISSIONS-38: the next step is in a later chapter, or there is none */
-        past: boolean;
+        /** `isChapterFinished`, and no step of it waits for an unread story (MISSIONS-70) */
+        isFinished: boolean;
+        /** a step of it waits for an unread story, so how many it has isn't known (MISSIONS-70) */
+        isUnread: boolean;
+        /** kept above the cards, so a chapter left out for a moment comes back as it was */
+        open: boolean;
+        setOpen: (open: boolean) => void;
         reach: WalkthroughReach;
         /** the id of the walkthrough's next step */
         nextId: string | undefined;
@@ -91,10 +98,9 @@ function ChapterCard(
         goToNext: () => void;
     },
 ) {
-    const { chapter, state, ctx, current, past, reach } = props;
+    const { chapter, state, ctx, isFinished, isUnread, open, setOpen, reach } = props;
     const { scope } = useSpoilers();
-    const [open, setOpen] = useState(current);
-    const status = chapterShownStatus(chapter, state, ctx, past);
+    const status = chapterShownStatus(chapter, state, ctx, isFinished);
     /* MISSIONS-14: one count over all the cards. A step the game doesn't record is done once a
      * later step is, and to do before that; a flag that can't be read now stays aside, neither
      * done nor to do */
@@ -125,7 +131,8 @@ function ChapterCard(
                 {status === 'done' ? (
                     <DoneMark label="Chapter done" />
                 ) : (
-                    count !== null && (
+                    count !== null &&
+                    !isUnread && (
                         <UntrackedCount
                             className="ref-acc-badge"
                             count={count}
@@ -178,10 +185,50 @@ export function orderChapters(
     return { recent: chapters.slice(0, at + 1).reverse(), ahead: chapters.slice(at + 1) };
 }
 
+/* MISSIONS-70: with a story unread and nothing done the player may be before any of the chapters */
+function orderAsRead(chapters: readonly WalkthroughChapter[], reading: NextReading) {
+    const ordered = orderChapters(chapters, chapterOfNext(reading)?.id);
+    if (reading.kind !== 'unread' || reading.after) return ordered;
+    return { recent: [], ahead: [...chapters] };
+}
+
+/** The chapter the player is known to be in: Next's, or with a story unread the furthest done one's. */
+const chapterOfNext = (reading: NextReading) =>
+    reading.kind === 'next'
+        ? reading.next.chapter
+        : reading.kind === 'unread'
+          ? reading.after?.chapter
+          : undefined;
+
 /* MISSIONS-38: whether the next step is in a later chapter than this one, or there is none */
-function chapterIsPast(walkthrough: WalkthroughData, next: { chapter: WalkthroughChapter } | null) {
-    const nextAt = next ? walkthrough.chapters.indexOf(next.chapter) : Infinity;
-    return (chapter: WalkthroughChapter) => nextAt > walkthrough.chapters.indexOf(chapter);
+function chapterIsPast(walkthrough: WalkthroughData, reading: NextReading) {
+    const at = (id: string | undefined) => walkthrough.chapters.findIndex(c => c.id === id);
+    const nextAt = {
+        next: at(chapterOfNext(reading)?.id),
+        /* whatever is next comes after the furthest step done (MISSIONS-70) */
+        unread: at(chapterOfNext(reading)?.id) + 1,
+        none: Infinity,
+    }[reading.kind];
+    return (chapter: WalkthroughChapter) => nextAt > at(chapter.id);
+}
+
+/**
+ * The chapters' open cards by id: one starts open when it is Next's as it is first drawn. A story
+ * unread settles nothing (MISSIONS-70): every card would start closed for good.
+ */
+function useOpenChapters(reading: NextReading) {
+    const [open, setOpen] = useState<ReadonlyMap<string, boolean>>(new Map());
+    const isNext = (id: string) => reading.kind === 'next' && reading.next.chapter.id === id;
+    const settle = (drawn: readonly WalkthroughChapter[]) => {
+        const fresh = drawn.filter(c => !open.has(c.id));
+        if (reading.kind === 'unread' || fresh.length === 0) return;
+        setOpen(new Map([...open, ...fresh.map(c => [c.id, isNext(c.id)] as const)]));
+    };
+    return {
+        settle,
+        isOpen: (id: string) => open.get(id) ?? isNext(id),
+        set: (id: string, isOpen: boolean) => setOpen(was => new Map(was).set(id, isOpen)),
+    };
 }
 
 function chapterView(
@@ -206,6 +253,28 @@ function chapterView(
     return view === 'masked' ? 'withheld' : view;
 }
 
+/** The line over the chapters ahead; with a story unread how many are kept back isn't known, so it isn't said. */
+function StillAhead({ any, more }: { any: boolean; more: number }) {
+    if (!any) return null;
+    return (
+        <p className="guide-ahead">
+            {more > 0
+                ? `Still ahead: ${more} more ${more === 1 ? 'chapter' : 'chapters'}`
+                : 'Still ahead'}
+        </p>
+    );
+}
+
+/** In the chapters' place, why there is no walkthrough to show. */
+function Unguided(props: { shuffling: keyof typeof UNGUIDED }) {
+    return (
+        <div className="guide-next is-done">
+            <span className="guide-next-kicker">Walkthrough</span>
+            <p className="guide-step-text">{UNGUIDED[props.shuffling]}</p>
+        </div>
+    );
+}
+
 /** The walkthrough: the next step, then the chapters from the current one back, crossed off from the save. */
 export function Walkthrough(
     props: Shared & {
@@ -219,31 +288,33 @@ export function Walkthrough(
     /* the step whose Hint was tapped: a newly reached one starts hidden again */
     const [hintedId, setHintedId] = useState<string | null>(null);
     const { goToNext, card } = useGoToNext();
-    if (props.shuffling !== 'plain') {
-        return (
-            <div className="guide-next is-done">
-                <span className="guide-next-kicker">Walkthrough</span>
-                <p className="guide-step-text">{UNGUIDED[props.shuffling]}</p>
-            </div>
-        );
-    }
-    const next = findNextStep(props.walkthrough, props.state, props.ctx);
+    const reading = readNext(props.walkthrough, props.state, props.ctx);
+    const openChapters = useOpenChapters(reading);
+    if (props.shuffling !== 'plain') return <Unguided shuffling={props.shuffling} />;
+    /* the steps of the story played (MISSIONS-67); what asks for Next is given them all, to
+     * tell a story that can't be read yet from one that is over (MISSIONS-70) */
+    const walkthrough = walkthroughNow(props.walkthrough, props.state, props.ctx);
+    if (walkthrough.chapters.length === 0 && reading.kind !== 'unread')
+        return <Unguided shuffling="unknown" />;
+    const next = reading.kind === 'next' ? reading.next : null;
     /* the current chapter is never finished (it holds the next step), so it always stays; a
      * chapter ahead can be, when it was done out of order */
-    const pastNext = chapterIsPast(props.walkthrough, next);
-    const shown = (chapter: WalkthroughChapter) =>
-        !props.hideFinished ||
-        !isChapterFinished(chapter, props.state, props.ctx, pastNext(chapter));
-    const ordered = orderChapters(props.walkthrough.chapters, next?.chapter.id);
+    const pastNext = chapterIsPast(walkthrough, reading);
+    const isUnread = (id: string) =>
+        props.walkthrough.chapters.some(
+            c => c.id === id && chapterUnread(c, props.state, props.ctx),
+        );
+    const isFinished = (c: WalkthroughChapter) =>
+        !isUnread(c.id) && isChapterFinished(c, props.state, props.ctx, pastNext(c));
+    const shown = (c: WalkthroughChapter) => !props.hideFinished || !isFinished(c);
+    const ordered = orderAsRead(walkthrough.chapters, reading);
     const reach = walkthroughReach(props.walkthrough, props.state, props.ctx);
     const viewOf = (c: WalkthroughChapter) => chapterView(scope, reach, c, props);
     /* MISSIONS-39: a chapter after the current one that is finished (done out of order, an
      * optional one) goes with the finished chapters, newest first, never under "Still ahead". A
      * finished chapter has a done step, so reach reads it met and every level shows its title:
      * moving it reveals nothing the "Still ahead" row didn't */
-    const finishedAhead = ordered.ahead
-        .filter(c => isChapterFinished(c, props.state, props.ctx, pastNext(c)))
-        .reverse();
+    const finishedAhead = ordered.ahead.filter(isFinished).reverse();
     const [current, ...behind] = ordered.recent;
     const recent = (current ? [current, ...finishedAhead, ...behind] : finishedAhead).filter(shown);
     const ahead = ordered.ahead
@@ -258,8 +329,9 @@ export function Walkthrough(
      * after the next step as not reached, so today there is none) */
     const kept = keptBack(ahead);
     const nextId = next?.step.id;
-    /* cleared, not only passed by: an earlier save can make the same step Next again */
-    if (hintedId !== null && hintedId !== nextId) setHintedId(null);
+    /* cleared, not only passed by: an earlier save can make the same step Next again. A story
+     * unread for a moment says nothing about Next, so the Hint waits for it (MISSIONS-70) */
+    if (hintedId !== null && hintedId !== nextId && reading.kind !== 'unread') setHintedId(null);
     /* SPOILERS-81: whether the next step's directions (and its whole picture) are open, asked once */
     const hinted =
         !!next && stepHowOpen(scope, { id: next.step.id, next: true }, hintedId === next.step.id);
@@ -270,26 +342,26 @@ export function Walkthrough(
         else setHintedId(nextId);
     };
     const listedAhead = ahead.filter(a => a.view !== 'withheld');
+    openChapters.settle([...recent, ...listedAhead.map(a => a.chapter)]);
     const chapterCard = (chapter: WalkthroughChapter) => (
         <ChapterCard
             key={chapter.id}
             {...props}
             {...{ reach, chapter, nextId, hinted, goToNext }}
-            current={next?.chapter.id === chapter.id}
-            past={pastNext(chapter)}
+            isFinished={isFinished(chapter)}
+            isUnread={isUnread(chapter.id)}
+            open={openChapters.isOpen(chapter.id)}
+            setOpen={open => openChapters.set(chapter.id, open)}
         />
     );
     return (
         <div className="guide-walkthrough">
             <NextCard {...props} reach={reach} hinted={hinted} onHint={onHint} card={card} />
             {recent.map(chapterCard)}
-            {ahead.length > 0 && (
-                <p className="guide-ahead">
-                    {kept.notFound > 0
-                        ? `Still ahead: ${kept.notFound} more ${kept.notFound === 1 ? 'chapter' : 'chapters'}`
-                        : 'Still ahead'}
-                </p>
-            )}
+            <StillAhead
+                any={reading.kind === 'unread' ? listedAhead.length > 0 : ahead.length > 0}
+                more={reading.kind === 'unread' ? 0 : kept.notFound}
+            />
             {listedAhead.map(({ chapter }) => chapterCard(chapter))}
         </div>
     );

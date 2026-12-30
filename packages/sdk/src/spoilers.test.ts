@@ -33,9 +33,9 @@ import {
     spoilerProblems,
     spoilerView,
     unseenNames,
-    walkthroughReach,
 } from './spoilers.js';
 import type { GameState } from './types.js';
+import { walkthroughReach } from './walkthrough-reach.js';
 
 const state: GameState = {
     phase: 'in_stage',
