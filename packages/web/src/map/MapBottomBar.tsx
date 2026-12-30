@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { withModePicked } from './map-mode.js';
-import { isSharedFloor } from '../session/sharedLayers.js';
 import { followOwn } from './followOwn.js';
 import { CameraTools, RouteBanner } from './MapChrome.js';
 import { useNoMapYet } from './MapFloorUnvisited.js';
@@ -54,9 +53,10 @@ export function MapBottomBar({
     navProblem,
     baseMap,
     activeLayer,
+    playerLayer,
     onShowOwn,
-}: Pick<MapPartProps, 'p' | 'v' | 'el' | 'activeLayer' | 'baseMap'> & {
-    /** back to the player's own floor (Follow on a shared floor, MAP-509) */
+}: Pick<MapPartProps, 'p' | 'v' | 'el' | 'activeLayer' | 'playerLayer' | 'baseMap'> & {
+    /** back to the player's own floor (Follow on another floor, MAP-601) */
     onShowOwn: () => void;
     bannerLabel: string | null;
     wayfinding: boolean;
@@ -107,7 +107,7 @@ export function MapBottomBar({
                             : followOwn(
                                   camera,
                                   hudState.follow,
-                                  isSharedFloor(activeLayer),
+                                  activeLayer.id !== playerLayer.id,
                                   onShowOwn,
                               )
                     }

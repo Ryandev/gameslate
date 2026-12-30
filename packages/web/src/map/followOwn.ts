@@ -8,14 +8,14 @@ export function showOwnFloor(
     if (!following) camera.toggleFollow();
 }
 
-/** Follow: the camera's, and where the floor shown is a shared one (a picture of the world, with
- * no player on it) first the player's own floor (MAP-509). */
+/** Follow: the camera's, and where the floor shown isn't the player's (one picked, or a picture of
+ * the world, MAP-509) first the player's own floor, with Follow on afterwards (MAP-601). */
 export function followOwn(
     camera: { toggleFollow: () => void },
     following: boolean,
-    onShared: boolean,
+    onOtherFloor: boolean,
     showOwn: () => void,
 ): () => void {
-    if (!onShared) return camera.toggleFollow;
+    if (!onOtherFloor) return camera.toggleFollow;
     return () => showOwnFloor(camera, following, showOwn);
 }

@@ -229,12 +229,13 @@ export function useFocusOnArrival(
         if (focus) centerCameraOnWorld(focus, SPOTLIGHT_ZOOM);
     }, [spotlight?.seq, focusRef, goalRef]);
 
-    /* Centre on the destination of an AI trail or nudge when it arrives */
+    /* Centre on the destination of a route or nudge this screen asked for; one another screen set
+     * leaves the floor and the camera here alone (MAP-602) */
     useEffect(() => {
         const { activeLayer, layers, centerCameraOnWorld, activeTrail, nav } = focusRef.current;
         const trail = activeTrail?.trail ?? null;
         const dest = trailDestination(trail);
-        if (!trail || !dest) return;
+        if (!trail || !dest || activeTrail?.fromAnotherScreen) return;
         const focus = { world: dest.world, layer: waypointLayer(dest, layers, activeLayer, nav) };
         /* the route's first stretch and its "Up to" tag are on this floor */
         const elsewhere = focus.layer.id !== activeLayer.id;
