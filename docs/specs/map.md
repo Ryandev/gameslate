@@ -1940,4 +1940,21 @@ one pure choice of what to draw, load and drop; the drawing of it on the Map is 
 - **MAP-613** An id the build has not listed is not asked for. One that is listed and failed is asked for
   again at MAP-585's pace (`retryDelayMs`), never sooner. A chosen size that is not built leaves its room
   flat, however small a size is built, and takes no part of the budget.
-- _MAP-614 (not built: part 2): the Map draws the plan: the flat drawing of a cell stays until its close picture is decoded, a fade of about 150 ms (none with reduced motion), dropped pictures are out of the page with `src` cleared, and everything else on the Map is as before._
+- **MAP-614** The Map draws what the plan says to draw: a close picture is drawn over its cell only once it
+  is decoded, fading in over about 150 ms (none with reduced motion). The flat drawing of that cell stays
+  until the picture has faded in and is then cut away, so no moment has a room with neither drawing.
+- **MAP-615** A close picture is asked for only because the plan's load list names it: no request names
+  the picture of a cell that is held back, in fog, not drawn, or whose id the build has not listed. A
+  picture of a cell that opens while the Map is up is asked for then, and a build that adds one needs no reload.
+- **MAP-616** A dropped picture is out of the page and its `src` cleared. A change of floor, game or mode,
+  or a zoom back out under the line, drops all within a second, and nothing runs on a timer after the Map is left.
+- **MAP-617** A close picture that does not come is asked for again at MAP-585's pace, the flat drawing
+  staying, with no message.
+- **MAP-618** In Hybrid the close pictures lie under the lines; in Outline none is drawn; a tilted or turned
+  map keeps its flat drawing.
+- **MAP-619** A layer without `closeUp` makes the same page as before, and pins, dots, names, the arrow,
+  taps and the pieces of a map on Next and step cards are as they were.
+- **MAP-620** The offline demo has a floor of made-up rooms with close pictures, and a check in Chromium and
+  WebKit, at a phone's and an iPad's size, zooms in, pans to the far side and back and zooms out: pictures
+  are asked for only for the shown rooms, all go within a second of the zoom out, what is held stays under
+  the budget, no frame has a room with neither drawing, and Outline draws none.

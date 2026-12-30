@@ -1,5 +1,5 @@
 import { MapRouteLine } from './MapRouteLine.js';
-import { type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { type CSSProperties, type RefObject } from 'react';
 import type { CellView, MapLandmark, MapNotDrawn, MapTrail } from '@mabelguide/sdk';
 import {
     findContainingOrNearestPolygon,
@@ -12,7 +12,8 @@ import type { FlatSheet } from './flat-sheet.js';
 import { MapFlatSheet, SheetCentre } from './MapFlatSheet.js';
 import type { BaseMapKind } from './base-map-kind.js';
 import { HybridOverlay, linesAlone, linesOverKind } from './MapHybridLines.js';
-import { RenderedCells } from './MapRenderedCells.js';
+import { GroundStandIn, RenderedGround } from './MapRenderedGround.js';
+import type { CloseUpFeed } from './useCloseUp.js';
 import { UnexploredFog, VectorShapeEl } from './MapVectorShapes.js';
 import { useShadedGround } from './HeightShadedGround.js';
 import { splitAtGround, type GroundShading } from './height-shade.js';
@@ -196,6 +197,8 @@ export type BaseMapProps = {
     /** a flat textured mesh with no picture of its own, in Render or Hybrid: lighter and sharp (MAP-216) */
     lifted?: boolean;
     onCenterYLoaded: (y: number) => void;
+    /** where the floor's close pictures come from, once zoomed in; left out where none is drawn (MAP-614) */
+    closeUp?: CloseUpFeed;
     /** the device can't draw the mesh (MAP-587) */
     onNoGraphics?: (why: MapNotDrawn) => void;
     /** the floor's mesh where it is a flat picture, drawn as one (MAP-598) */
@@ -205,23 +208,6 @@ export type BaseMapProps = {
     /** the mesh didn't come, or can't be read: the Map says so, and it isn't known to be flat or not */
     meshUnread?: boolean;
 };
-
-/**
- * A picture of the ground with its stand-in beneath (MAP-564): the same picture, laid out at the
- * size it was last drawn sharp and stretched to the live zoom, shown only while a zoom is under way
- * (`.is-zooming` on the viewport). It is the same element as the real one, so a room the spoiler
- * level hides is hidden in it too (MAP-567).
- */
-function GroundStandIn({ stand, children }: { stand: ReactNode; children: ReactNode }) {
-    return (
-        <div className="map-ground">
-            {children}
-            <div className="map-standin" aria-hidden="true">
-                {stand}
-            </div>
-        </div>
-    );
-}
 
 /** The ground's picture; none until its mesh is read, for no 3D canvas is made for what may be a flat sheet (MAP-598). */
 function GroundPicture(props: BaseMapProps) {
@@ -274,24 +260,7 @@ function BaseMapPicture(props: BaseMapProps) {
     /* never the raw SVG in its place: it draws every cell */
     if (kind === 'rendered-cells')
         return props.renderedUrl && props.plan ? (
-            <GroundStandIn
-                stand={
-                    <RenderedCells
-                        url={props.renderedUrl}
-                        plan={props.plan}
-                        view={view}
-                        cellView={props.cellView}
-                        pictureOnly
-                    />
-                }
-            >
-                <RenderedCells
-                    url={props.renderedUrl}
-                    plan={props.plan}
-                    view={view}
-                    cellView={props.cellView}
-                />
-            </GroundStandIn>
+            <RenderedGround {...props} renderedUrl={props.renderedUrl} plan={props.plan} />
         ) : null;
     if (kind === 'vector' && props.plan)
         return (
