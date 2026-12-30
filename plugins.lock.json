@@ -3,23 +3,23 @@
   "plugins": [
     {
       "id": "blasphemous",
-      "repo": "Ryandev/gameslate-blasphemous",
+      "repo": "mabelguide/mabelguide-blasphemous",
       "version": "0.4.0",
-      "url": "https://github.com/Ryandev/gameslate-blasphemous/releases/download/v0.4.0/blasphemous-0.4.0.zip",
+      "url": "https://github.com/mabelguide/mabelguide-blasphemous/releases/download/v0.4.0/blasphemous-0.4.0.zip",
       "sha256": "e54bdf26dcb9b7bfb7af3891117732ca31e97ceac5decdce4006ea4280e9a368"
     },
     {
       "id": "dreamcast",
-      "repo": "Ryandev/gameslate-dreamcast",
+      "repo": "mabelguide/mabelguide-dreamcast",
       "version": "0.3.5",
-      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.3.5/dreamcast-0.3.5.zip",
+      "url": "https://github.com/mabelguide/mabelguide-dreamcast/releases/download/v0.3.5/dreamcast-0.3.5.zip",
       "sha256": "3c16b7c4e3ab6984fca3a00d486212dd02746a00b356bab83b17b996f3443679"
     },
     {
       "id": "gamecube",
-      "repo": "Ryandev/gameslate-gamecube",
+      "repo": "mabelguide/mabelguide-gamecube",
       "version": "0.9.1",
-      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.9.1/gamecube-0.9.1.zip",
+      "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.9.1/gamecube-0.9.1.zip",
       "sha256": "14494859f79fb06230837bf62bf092a18eb27fd17bac8d9438a6db9680c19793"
     },
     {
@@ -31,58 +31,58 @@
     },
     {
       "id": "idtech1",
-      "repo": "Ryandev/gameslate-idtech1",
+      "repo": "mabelguide/mabelguide-idtech1",
       "version": "0.11.1",
-      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.11.1/idtech1-0.11.1.zip",
+      "url": "https://github.com/mabelguide/mabelguide-idtech1/releases/download/v0.11.1/idtech1-0.11.1.zip",
       "sha256": "c23a3ecaa896ed75e52f57bb474da9af8d6377711e0e693a5771b9552816e8b0"
     },
     {
       "id": "n64",
-      "repo": "Ryandev/gameslate-n64",
+      "repo": "mabelguide/mabelguide-n64",
       "version": "0.159.33",
-      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.33/n64-0.159.33.zip",
+      "url": "https://github.com/mabelguide/mabelguide-n64/releases/download/v0.159.33/n64-0.159.33.zip",
       "sha256": "28a5e7b19e70f85ba9c025c8875a5690d073c0bfe970f64a0f9a403fce9ab829"
     },
     {
       "id": "perfect-dark",
-      "repo": "Ryandev/gameslate-perfectdark",
+      "repo": "mabelguide/mabelguide-perfectdark",
       "version": "0.5.15",
-      "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.15/perfect-dark-0.5.15.zip",
+      "url": "https://github.com/mabelguide/mabelguide-perfectdark/releases/download/v0.5.15/perfect-dark-0.5.15.zip",
       "sha256": "434faa2f4804600ed79c23ce3cd8e90ba42082a67dedf94836ab42f180ecb99c"
     },
     {
       "id": "ps1",
-      "repo": "Ryandev/gameslate-ps1",
+      "repo": "mabelguide/mabelguide-ps1",
       "version": "0.12.0",
-      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.12.0/ps1-0.12.0.zip",
+      "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.12.0/ps1-0.12.0.zip",
       "sha256": "8c482a5afe4976c54f302d32cb2eca70664c6717f466f326102b4980530403bb"
     },
     {
       "id": "ps3",
-      "repo": "Ryandev/gameslate-ps3",
+      "repo": "mabelguide/mabelguide-ps3",
       "version": "0.3.5",
-      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.3.5/ps3-0.3.5.zip",
+      "url": "https://github.com/mabelguide/mabelguide-ps3/releases/download/v0.3.5/ps3-0.3.5.zip",
       "sha256": "08eb9589e3257a7472267a4d582dc80901803fa8471d65e43db7a38d66fc5bdc"
     },
     {
       "id": "shipofharkinian",
-      "repo": "Ryandev/gameslate-shipofharkinian",
+      "repo": "mabelguide/mabelguide-shipofharkinian",
       "version": "0.8.52",
-      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.52/shipofharkinian-0.8.52.zip",
+      "url": "https://github.com/mabelguide/mabelguide-shipofharkinian/releases/download/v0.8.52/shipofharkinian-0.8.52.zip",
       "sha256": "28156102dba1f69aa45b10869467a3db0fd84df9343d3e99fa2e109369c73302"
     },
     {
       "id": "timesplitters-2",
-      "repo": "Ryandev/gameslate-timesplitters2",
+      "repo": "mabelguide/mabelguide-timesplitters2",
       "version": "0.4.13",
-      "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.4.13/timesplitters-2-0.4.13.zip",
+      "url": "https://github.com/mabelguide/mabelguide-timesplitters2/releases/download/v0.4.13/timesplitters-2-0.4.13.zip",
       "sha256": "4025046abcb108166920a317fab5986d7869bd2d7ad9d800761ca64e0785c3d6"
     },
     {
       "id": "xbox360",
-      "repo": "Ryandev/gameslate-xbox360",
+      "repo": "mabelguide/mabelguide-xbox360",
       "version": "0.3.3",
-      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.3.3/xbox360-0.3.3.zip",
+      "url": "https://github.com/mabelguide/mabelguide-xbox360/releases/download/v0.3.3/xbox360-0.3.3.zip",
       "sha256": "54140d3bd4043260f0c9df8c6a942f6e16f298a36da2e3437f4ea8f22a7cd110"
     }
   ]
