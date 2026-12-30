@@ -37,42 +37,48 @@ function FolderPath({ path, home }: { path: string; home: string | undefined }) 
     );
 }
 
+/* why nothing is read from a folder that is here (FILES-39, 41), or null: one with a switch on its
+ * bullet has its answer there */
+function whyNotRead(row: ReadRow, hasSwitch: boolean): string | null {
+    if (row.unused === 'empty')
+        return 'Found on this PC, but GameSlate found nothing to read in it';
+    if (row.unused === 'other') return 'Found on this PC, but not read';
+    if (hasSwitch || row.blocked === undefined) return null;
+    return row.blocked === 'folder'
+        ? 'Found on this PC, and switched off'
+        : 'Found on this PC, but not read';
+}
+
+/* what is said of a folder that isn't here; that it is off only where the folder is, not its game */
+function notFound(row: ReadRow): string {
+    if (row.blocked === 'folder') return 'Not found on this PC, and switched off';
+    return row.folder === null ? 'None of these found on this PC' : 'Not found on this PC';
+}
+
 /* the PC's look at the folder (FILES-37); nothing where it said nothing */
-function Mark({ row }: { row: ReadRow }) {
+function Mark({ row, why }: { row: ReadRow; why: string | null }) {
     if (row.here === undefined) return null;
-    if (row.unused !== undefined)
-        return (
-            <span className="file-group-gone">
-                {row.unused === 'empty'
-                    ? 'Found on this PC, but GameSlate found nothing to read in it'
-                    : 'Found on this PC, but not read'}
-            </span>
-        );
-    if (row.here)
+    if (row.here && why === null)
         return (
             <span className="file-group-here">
                 <IconCheck size={15} /> Found on this PC
             </span>
         );
-    const gone = row.blocked
-        ? 'Not found on this PC, and switched off'
-        : row.folder === null
-          ? 'None of these found on this PC'
-          : 'Not found on this PC';
-    return <span className="file-group-gone">{gone}</span>;
+    return <span className="file-group-gone">{row.here ? why : notFound(row)}</span>;
 }
 
 function Row(props: { row: ReadRow; home: string | undefined; of: FolderSwitch | undefined }) {
     const { row, home, of } = props;
     const line = of?.saving ? 'Saving…' : of?.shared;
+    const why = whyNotRead(row, of !== undefined);
     return (
-        <li className={row.here === false || row.unused !== undefined ? 'is-missing' : undefined}>
+        <li className={row.here === false || (row.here && why !== null) ? 'is-missing' : undefined}>
             <span className="file-group-text">
                 <span>
                     {row.each && 'Each folder inside '}
                     <FolderPath path={row.path} home={home} />
                 </span>
-                <Mark row={row} />
+                <Mark row={row} why={why} />
                 {line !== undefined && <span className="file-group-also">{line}</span>}
             </span>
             {of && (

@@ -74,7 +74,7 @@ describe('FileGroups', () => {
     });
 
     it('FILES-41: a missing folder that is switched off says so, and is written out by itself', () => {
-        const disc = (root: string, blocked?: true): ReadPlace[] =>
+        const disc = (root: string, blocked?: ReadPlace['blocked']): ReadPlace[] =>
             ['map', 'chr'].map(name => ({
                 folder: `${root}/${name}`,
                 sub: null,
@@ -82,12 +82,50 @@ describe('FileGroups', () => {
                 here: false,
                 ...(blocked && name === 'map' ? { blocked } : {}),
             }));
-        const r = draw({ places: [...disc('~/A'), ...disc('~/B', true)] });
+        const r = draw({ places: [...disc('~/A'), ...disc('~/B', 'folder')] });
         expect(rows(r)).toEqual([
             '/home/user/B/mapNot found on this PC, and switched off',
             '/home/user/B/chrNot found on this PC',
             '/home/user/ANone of these found on this PC',
         ]);
+        /* its game blocked, not the folder: nothing of the folder to say */
+        const [one] = disc('~/B', 'game');
+        expect(rows(draw({ places: one ? [one] : [] }))).toEqual([
+            '/home/user/B/mapNot found on this PC',
+        ]);
+    });
+
+    it('FILES-41: a found folder that is off says so where no switch does, with no tick', () => {
+        const at = (name: string, blocked?: ReadPlace['blocked']): ReadPlace => ({
+            folder: `~/${name}`,
+            sub: null,
+            files: ['*.iso'],
+            here: true,
+            ...(blocked ? { blocked } : {}),
+        });
+        const places = [at('a'), at('b', 'folder'), at('c', 'game')];
+        const asked = draw({ places });
+        expect(rows(asked)).toEqual([
+            '/home/user/a Found on this PC',
+            '/home/user/bFound on this PC, and switched off',
+            '/home/user/cFound on this PC, but not read',
+        ]);
+        expect(asked.container.querySelectorAll('.is-missing')).toHaveLength(2);
+        /* on the game's own page the switch says it */
+        const page = draw({
+            places,
+            switches: ['~/b', '~/c'].map(folder => sw({ folder, on: false })),
+        });
+        expect(page.container.querySelectorAll('.file-group-here')).toHaveLength(3);
+        expect(page.container.querySelectorAll('.is-missing')).toHaveLength(0);
+    });
+
+    it('FILES-41: a subfolder missing from a refused folder is said to be missing, not found', () => {
+        const mods: ReadPlace = {
+            ...{ folder: '~/a', sub: 'mods', files: ['*.zip'] },
+            ...{ here: false, unused: 'other' },
+        };
+        expect(rows(draw({ places: [mods] }))).toEqual(['/home/user/a/modsNot found on this PC']);
     });
 
     it('draws a manifest’s text as text', () => {

@@ -183,16 +183,29 @@ lines of FILES-06 stay for the terminal, an install's preview and a game's page.
   page does not say the files aren't there), else "Found on this PC, but not read" (the folder rule refuses
   it, or it can't be opened). The reason is "not read" too where the plugin's games differ in why. So a found folder with no switch never looks like one that is read. When one of the files is
   put in it, it is offered, with its switch. (The lead's review of the built page, 2026-12-29.)
+  One exception: the folders of a hidden plugin, and of a game no map is built for, say only "Found on
+  this PC", which is so, whether or not they hold anything to read. The PC looks no further into them:
+  a full look at every hidden plugin's folders would be made for each list, for a question that is
+  seldom opened (SETTINGS-655), and once the plugin is shown its page says the rest.
 - **FILES-40** One folder with two names is one folder. A folder the player agreed to that a folder of the
   manifest leads to (a link), and that the manifest's own name offers, is listed once, by the manifest's
   name and with its switch; no folder is said to be found but not read, or not offered, while the maps
-  are built from it under another name.
-- **FILES-41** The PC says of each folder whether the player's answers keep it from being read, on the PC or
-  not (`blocked`, with the `places` of `GET /api/plugins`): the game or the folder blocked, by any name
-  it has, or the game's maps held (SETTINGS-670). They are read as the list is made, never with the look
-  at the disk (SETTINGS-644). A missing folder that is off says "Not found on this PC, and switched off",
-  and "Folders not found on this PC are allowed too, if they appear later." is said only while some
-  missing folder is not off. In a plugin's whole list a folder is off when it is for every game that reads it.
+  are built from it under another name. A folder agreed to before and asked about again (GAMEDIR-46) is
+  listed once in the question, as read, whether its old files are still there or gone: the PC names both
+  the same and joins them.
+- **FILES-41** The PC says of each folder what of the player's answers keeps it from being read, on the PC or
+  not (`blocked`, with the `places` of `GET /api/plugins`): the `folder` is switched off, by any name
+  it has or by the game's maps held (SETTINGS-670), or only the `game` is blocked. They are read as the
+  list is made, never with the look at the disk (SETTINGS-644). A missing folder that is switched off says
+  "Not found on this PC, and switched off"; where only its game is blocked, "Not found on this PC" and no
+  more. A found one with no switch on its bullet (a question draws none) has no tick: "Found on this PC, and
+  switched off", or, with its game blocked, "Found on this PC, but not read".
+  "Folders not found on this PC are allowed too, if they appear later." is said only while some missing
+  folder is not off and is not a subfolder of one that is refused (FILES-39).
+  In a plugin's whole list a folder is off when it is for every game that reads it.
+  What stands beside a yes is true once it is given: where that yes ends a hold (SETTINGS-671), the
+  question says of each folder what will be so then. A folder switched off by its own name stays off
+  and says so; one that was only held and isn't here is on when it appears, and nothing is said of it.
 - **FILES-42** A folder in a manifest holds no character that a screen draws as nothing (Unicode's
   default-ignorable ones: a filler, a joiner, a variation selector), as FILES-27 refuses them in a folder a
   `*` reaches, so no folder looks like another. Where a folder is drawn, every space in it shows, and

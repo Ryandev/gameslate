@@ -21,7 +21,7 @@ import { gameBuildOf } from './game-build.js';
 import type { PluginControl } from './control.js';
 import type { FileGrants } from './file-grants.js';
 import type { PluginInstaller } from '../install/installer.js';
-import { listedPlaces } from './listed-places.js';
+import { foundAsAsked, listedPlaces } from './listed-places.js';
 import type { ListingLook } from './listing-look.js';
 import { untestedToSay } from './tested-with.js';
 import type { LoadedPlugins } from './loader.js';
@@ -159,6 +159,7 @@ export function pluginViewOf(
     /* the old plugin-wide switches, as the per-game ones make them: live is on while every game is
      * followed live, maps while some folder is on (or none is offered) (SETTINGS-267, 268) */
     const offeredFolders = offeredFoldersOf(ctx, { manifest, checks, paired });
+    const foundOf = foundAsAsked({ look, blocks }, { manifest, offered: offeredFolders });
     /* a game whose maps are held (its own hold, or its plugin's) counts its folders as blocked, as the
      * Permissions page does (SETTINGS-672) */
     const mapsHeld = (gameId: string) =>
@@ -203,6 +204,7 @@ export function pluginViewOf(
                 id: g.id,
                 title: g.title,
                 ...choices,
+                found: choices.found && foundOf(g),
                 sources: choices.sources.map(f => ({
                     ...f,
                     blocked: mapsHeld(g.id) || folderBlocked(f.folder),

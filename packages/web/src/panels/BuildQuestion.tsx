@@ -2,11 +2,12 @@ import { useId, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuietAfter } from '../hooks/useQuietAfter.js';
 import { FilesToAllow } from './PluginFiles.js';
-import { fullPath, placesOf } from './readGroups.js';
+import { fullPath } from './readGroups.js';
 import { holdTab, inertAllBut } from './SpoilerFirstOpen.js';
 import { useHeldPress, type HeldPress } from './useHeldPress.js';
 import {
     BUILD_MEANWHILE,
+    askedPlaces,
     pressBuild,
     isFoundFolder,
     type BuildQuestionFacts,
@@ -44,10 +45,12 @@ function QuestionFiles({ facts }: { facts: AskFacts }) {
     const { plugin, found, folder, home } = facts;
     return (
         <FilesToAllow
-            places={[...(found?.places ?? []), ...placesOf(plugin.files)]}
+            places={askedPlaces(facts)}
             home={home}
             problem={plugin.files.problem}
-            top={at => isFoundFolder(at, folder)}
+            top={at =>
+                isFoundFolder(at, folder) || (found?.places ?? []).some(p => p.folder === at)
+            }
         />
     );
 }

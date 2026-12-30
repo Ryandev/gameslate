@@ -451,3 +451,54 @@ describe('GAMEDIR-52: a no is for the files it was answered for', () => {
         expect(readNames(runFrom(more, data), more)).toEqual(['a.bin']);
     });
 });
+
+describe('FILES-41: a subfolder that is missing from a refused folder is not read when it appears', () => {
+    const subOf = (game: Game, r: Pc) =>
+        lookAtFolders(game, r.pc(), owner).places.find(p => p.sub === 'mods');
+    const modded = () => gameIn(manifestOf({ g: ['a.bin', 'mods/*.zip'] }), 'g');
+    const at = (...parts: string[]) => path.join(home, ...parts);
+
+    it('FILES-41: a manifest’s folder that leads somewhere nothing may be read from, and one that is only empty', () => {
+        const game = modded();
+        fs.mkdirSync(at('Games', 'g'), { recursive: true });
+        const r = runFrom(game, at('nowhere'));
+        expect(subOf(game, r)).toMatchObject({ here: false });
+        expect(subOf(game, r)).not.toHaveProperty('unused');
+        fs.rmdirSync(at('Games', 'g'));
+        fs.mkdirSync(at('Documents'));
+        fs.symlinkSync(at('Documents'), at('Games', 'g'));
+        expect(subOf(game, r)).toMatchObject({ here: false, unused: 'other' });
+    });
+
+    it('FILES-41: a folder that is not here itself is not refused: it may appear', () => {
+        const game = modded();
+        const r = runFrom(game, at('nowhere'));
+        expect(subOf(game, r)).toMatchObject({ here: false });
+        expect(subOf(game, r)).not.toHaveProperty('unused');
+    });
+
+    it.each(['Documents', 'Apps/other'])(
+        'FILES-41: a folder agreed to, emptied, gone, and then a link to %s',
+        to => {
+            const game = modded();
+            const data = at('Apps', 'data');
+            touch(path.join(data, 'a.bin'));
+            const r = runFrom(game, data);
+            expect(answer(r, game, true)).toBeNull();
+            const agreed = () =>
+                lookAtFolders(game, r.pc(), owner).places.find(
+                    p => p.folder.startsWith('@') && p.sub === 'mods',
+                );
+            expect(agreed()).not.toHaveProperty('unused');
+            fs.rmSync(path.join(data, 'a.bin'));
+            expect(agreed()).toMatchObject({ here: false });
+            expect(agreed()).not.toHaveProperty('unused');
+            fs.rmdirSync(data);
+            expect(agreed()).toMatchObject({ here: false });
+            expect(agreed()).not.toHaveProperty('unused');
+            fs.mkdirSync(at(to));
+            fs.symlinkSync(at(to), data);
+            expect(agreed()).toMatchObject({ here: false, unused: 'other' });
+        },
+    );
+});

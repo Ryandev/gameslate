@@ -250,7 +250,7 @@ describe('SETTINGS-854: Files, to build maps', () => {
         expect(shown(p, [])).toBe(true);
         expect(shown(p, [steam(false), gog])).toBe(true);
         /* the PC says it of the folder: switched off, or the game's maps held (FILES-41) */
-        const gone = { ...at('~/GOG/doom', ['*.wad'], false), blocked: true };
+        const gone = { ...at('~/GOG/doom', ['*.wad'], false), blocked: 'folder' as const };
         expect(shown(doom({ places: [gone] }), [steam(true)])).toBe(false);
         expect(shown(doom({ places: [gone, at('~/a', ['*.wad'], false)] }), [])).toBe(true);
         expect(shown(p, [steam(true)], { filesAgain: true })).toBe(false);
@@ -283,6 +283,7 @@ describe('SETTINGS-594: the folder the PC found is asked on the game’s permiss
         folder: '~/Apps/doom-port',
         lines: [{ folder: '~/Apps/doom-port', files: 'every .wad file' }],
         places: [at('~/Apps/doom-port', ['*.wad'], true)],
+        asked: [],
     };
     const offered = () => {
         const p = pluginView();

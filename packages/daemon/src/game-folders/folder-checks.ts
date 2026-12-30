@@ -1,8 +1,14 @@
 import type { PluginManifest, ReadPlace } from '@gameslate/sdk';
-import { gameFolderChoices, inputLocationFor, placesOfGame, type Owner } from './agreed-folders.js';
+import {
+    gameFolderChoices,
+    inputLocationFor,
+    isFolder,
+    placesOfGame,
+    type Owner,
+} from './agreed-folders.js';
 import { askedOnce, diskOnce } from './folder-disk.js';
 import { resolvedFolder, type PcGameFolders } from './game-folders.js';
-import { readableInputs } from './input-folders.js';
+import { judgeOffered, readableInputs } from './input-folders.js';
 
 /*
  * What looking at a game's folders on the disk finds (docs/specs/settings.md, SETTINGS-642 to 644).
@@ -18,7 +24,9 @@ type Game = PluginManifest['games'][number];
 
 /** What the disk says about one game's folders, as a person at a given device is told. */
 export interface FolderChecked {
-    choices: ReturnType<typeof gameFolderChoices>;
+    choices: Omit<ReturnType<typeof gameFolderChoices>, 'offerDir'>;
+    /** the real folder of `choices.found`: never sent to a device (GAMEDIR-07) */
+    offerDir: string | null;
     /** the offered folders a build could read all the maps from, as the disk holds them, in the
      * order they are offered; the ones the player blocked are not taken out here */
     buildable: string[];
@@ -30,7 +38,7 @@ export interface FolderChecked {
  * doesn't have (GAMEDIR-08); one that builds only some of the maps builds none of the rest and
  * would record the game as built (MAP-88). */
 export function lookAtFolders(game: Game, pc: PcGameFolders, owner: Owner): FolderChecked {
-    const choices = gameFolderChoices(game, pc, owner);
+    const { offerDir, ...choices } = gameFolderChoices(game, pc, owner);
     const buildable = choices.sources.flatMap(s => {
         const location = inputLocationFor(game, s.folder, pc, owner.pluginId);
         if (!location || location.partial === true) return [];
@@ -40,10 +48,27 @@ export function lookAtFolders(game: Game, pc: PcGameFolders, owner: Owner): Fold
     /* by where they lead: an offered folder may be listed under a second name (FILES-40) */
     const read = new Set(choices.sources.map(s => resolvedFolder(s.folder, pc)));
     const places = placesOfGame(game, pc, owner).map(place => {
-        if (place.here !== true || read.has(resolvedFolder(place.folder, pc))) return place;
-        return { ...place, unused: whyUnused(game, place.folder, pc) };
+        if (place.here === undefined || read.has(resolvedFolder(place.folder, pc))) return place;
+        if (place.here) return { ...place, unused: whyUnused(game, place.folder, pc) };
+        /* a subfolder that isn't here, in a folder that is refused, is not read when it appears */
+        return place.sub !== null && isRefused(game, place.folder, pc)
+            ? { ...place, unused: 'other' as const }
+            : place;
     });
-    return { choices, buildable, places };
+    return { choices, offerDir, buildable, places };
+}
+
+/* whether a folder that is on the PC is one nothing may be read from, whatever it holds */
+function isRefused(game: Game, folder: string, pc: PcGameFolders): boolean {
+    if (isFolder(resolvedFolder(folder, pc), pc) !== true) return false;
+    const locations = game.inputs.filter(i => i.folders.includes(folder));
+    /* an agreed folder has no location: the rule judges it by its own name */
+    if (locations.length === 0) {
+        const judged = judgeOffered(folder, [], pc);
+        /* one that leads elsewhere now is not the folder the yes was for (GAMEDIR-08) */
+        return judged.verdict !== 'game' || judged.dir !== resolvedFolder(folder, pc);
+    }
+    return locations.every(at => typeof readableInputs(folder, at, pc) === 'string');
 }
 
 /* why a folder that is here is not among those offered (FILES-39) */

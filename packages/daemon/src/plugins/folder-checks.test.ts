@@ -597,7 +597,7 @@ describe('FILES-41: a folder the player switched off is said to be, on the PC or
         });
         expect(blocked).toEqual({
             '~/Games/g': [true, undefined],
-            '~/Games/later': [false, true],
+            '~/Games/later': [false, 'folder'],
         });
     });
 
@@ -605,7 +605,22 @@ describe('FILES-41: a folder the player switched off is said to be, on the PC or
         const off = await said(r => {
             expect(r.control.opts.blocks.setGame('g', true, true)).toBeNull();
         });
-        expect(off).toEqual({ '~/Games/g': [true, true], '~/Games/later': [false, true] });
+        expect(off).toEqual({ '~/Games/g': [true, 'game'], '~/Games/later': [false, 'game'] });
+    });
+
+    it('FILES-41: a folder switched off is off by itself, with its game blocked too', async () => {
+        const off = await said(r => {
+            expect(r.control.opts.blocks.setGame('g', true, true)).toBeNull();
+            expect(r.control.opts.blocks.setFolder('~/Games/later', true, true)).toBeNull();
+        });
+        expect(off).toEqual({ '~/Games/g': [true, 'game'], '~/Games/later': [false, 'folder'] });
+    });
+
+    it('FILES-41: while what was blocked can’t be read, no folder is said to be switched off', async () => {
+        const off = await said(() =>
+            fs.writeFileSync(path.join(configDir, 'reading-blocks.json'), '{'),
+        );
+        expect(off).toEqual({ '~/Games/g': [true, 'game'], '~/Games/later': [false, 'game'] });
     });
 });
 
@@ -617,7 +632,32 @@ describe('FILES-41: maps held keep a later folder off too', () => {
         control.setFeature('demo', 'assets', false);
         const { places } = await gameOf(control);
         const later = places?.find(p => p.folder === '~/Games/later');
-        expect(later).toMatchObject({ here: false, blocked: true });
+        expect(later).toMatchObject({ here: false, blocked: 'folder' });
+    });
+});
+
+describe('FILES-39: a hidden plugin’s folders are said to be on the PC, and no more', () => {
+    it('FILES-39: an empty folder of a hidden plugin is found, with nothing said of what is in it', async () => {
+        const { control, world } = rig();
+        fs.rmSync(path.join(games, 'g.bin'));
+        const listed = async () => {
+            const { plugins, hidden } = await ask(control);
+            return (plugins[0] ?? hidden[0])?.files.places?.map(p => [p.here, p.unused]);
+        };
+        const [plugin] = world.plugins;
+        if (!plugin) throw new Error('no plugin');
+        fs.symlinkSync(home, path.join(home, 'Games', 'out'));
+        const [input] = plugin.manifest.games[0]?.inputs ?? [];
+        if (input) input.folders = ['~/Games/g', '~/Games/out'];
+        expect(await listed()).toEqual([
+            [true, undefined],
+            [true, 'other'],
+        ]);
+        control.setLoaded({ ...world, plugins: [], assets: new Map(), hidden: [plugin] });
+        expect(await listed()).toEqual([
+            [true, undefined],
+            [true, undefined],
+        ]);
     });
 });
 

@@ -147,6 +147,7 @@ const FOUND = {
     folder: '~/Apps/soh',
     lines: [{ folder: '~/Apps/soh', files: 'the .o2r file' }],
     places: [{ folder: '~/Apps/soh', sub: null, files: ['*.o2r'], here: true }],
+    asked: [],
 };
 const withFound = (over: Partial<NonNullable<ReturnType<typeof questionGame>['build']>> = {}) =>
     plugin({

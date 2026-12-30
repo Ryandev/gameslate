@@ -26,7 +26,7 @@ export interface ReadRow {
     /** why no map is built from it, though it is here (FILES-39) */
     unused?: ReadPlace['unused'];
     /** the player's answers keep it from being read (FILES-41) */
-    blocked?: true;
+    blocked?: ReadPlace['blocked'];
 }
 
 export type ReadGroup =
@@ -81,7 +81,7 @@ const rowOf = (p: ReadPlace): ReadRow => ({
     folder: p.folder,
     here: p.here,
     ...(p.unused === undefined ? {} : { unused: p.unused }),
-    ...(p.blocked === true ? { blocked: true as const } : {}),
+    ...(p.blocked === undefined ? {} : { blocked: p.blocked }),
 });
 
 /* the folder a manifest's folder is in, and its own name there; null for one with none */
@@ -137,7 +137,7 @@ function sameSets(places: readonly ReadPlace[], byItself: (p: ReadPlace) => bool
         const [first] = sets;
         if (!first || sets.length < 2) return [];
         const written = sets.filter(s =>
-            s.places.some(p => p.here === true || p.blocked === true || byItself(p)),
+            s.places.some(p => p.here === true || p.blocked === 'folder' || byItself(p)),
         );
         const full = written.length > 0 ? written : [first];
         const others = sets.filter(s => !full.includes(s));
@@ -159,9 +159,10 @@ function wideRank(names: readonly string[]): number | null {
 }
 
 /** Whether a yes to these folders reads one that isn't on the PC as soon as it appears: one the PC says
- * is missing, and the player's answers don't keep from being read (FILES-41). */
+ * is missing, that the player's answers don't keep from being read, and that isn't in a folder nothing
+ * is read from (FILES-41). */
 export const laterRead = (places: readonly ReadPlace[]): boolean =>
-    places.some(p => p.here === false && p.blocked !== true);
+    places.some(p => p.here === false && p.blocked === undefined && p.unused === undefined);
 
 /** The groups a page draws. `byItself`: a folder that must have a bullet of its own, since a switch
  * is on it. `top`: which folders come first (the one the game was found in), else those `byItself`. */

@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { guard } from '@gameslate/sdk';
 import type { AskFacts } from './BuildQuestion.js';
 import { FilesAsk } from './PluginFiles.js';
-import { pressBuild, type BuildApi } from './buildQuestionRules.js';
-import { placesOf } from './readGroups.js';
+import { askedPlaces, pressBuild, type BuildApi } from './buildQuestionRules.js';
 import { useHeldPress, type HeldPress } from './useHeldPress.js';
 
 /*
@@ -27,7 +26,7 @@ export function MapsOwnButton(props: {
     /* the running game's own folder is always asked about, with its line (FIRSTRUN-90) */
     const needsAsk =
         !plugin.files.accepted || !plugin.features.assets.on || facts.found !== undefined;
-    const places = [...(facts.found?.places ?? []), ...placesOf(plugin.files)];
+    const places = askedPlaces(facts);
     const build = async (f: AskFacts) => {
         await pressBuild(api, f, { linesShown: needsAsk });
         /* forgotten once the press worked, so a refusal does not lose the Not now (FIRSTRUN-12) */

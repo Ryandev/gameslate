@@ -21,11 +21,12 @@ export const ReadPlaceSchema = z.object({
     /** whether the PC found this very folder (for `*`, the folder it looks inside); absent when it
      * has not looked, which is not "missing" (FILES-37) */
     here: z.boolean().optional(),
-    /** true when the player's answers keep maps from being built from it, now or when it appears: the
-     * game or the folder blocked, or the game's maps held (FILES-41) */
-    blocked: z.boolean().optional(),
+    /** why the player's answers keep maps from being built from it, now or when it appears (FILES-41):
+     * its `folder` is switched off (by any name, or the game's maps held), or only the `game` is */
+    blocked: z.enum(['folder', 'game']).optional(),
     /** why no map is built from a folder that is here (FILES-39): the PC found nothing in it to
-     * read, or `other` (refused by the folder rule, or it can't be opened) */
+     * read, or `other` (refused by the folder rule, or it can't be opened). On a subfolder that is
+     * not here, `other`: the folder it would be in is refused, so it isn't read when it appears */
     unused: z.enum(['empty', 'other']).optional(),
 });
 export type ReadPlace = z.infer<typeof ReadPlaceSchema>;
@@ -50,7 +51,9 @@ export function mergedPlaces(places: readonly ReadPlace[]): ReadPlace[] {
             ...(unused !== undefined && place.unused !== undefined
                 ? { unused: unused === place.unused ? unused : ('other' as const) }
                 : {}),
-            ...(blocked === true && place.blocked === true ? { blocked } : {}),
+            ...(blocked !== undefined && place.blocked !== undefined
+                ? { blocked: blocked === place.blocked ? blocked : ('game' as const) }
+                : {}),
             files: [...new Set([...had.files, ...place.files])],
             ...(here === undefined ? {} : { here }),
         });

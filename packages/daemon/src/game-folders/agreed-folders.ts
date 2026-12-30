@@ -23,7 +23,7 @@ import {
     type ReadableInputs,
 } from './input-folders.js';
 import { subfolderProblem } from './running-folder.js';
-import type { Check } from './running-folders.js';
+import type { Check, Offer } from './running-folders.js';
 
 /*
  * The folders the player agreed to for a game, offered beside the manifest's (docs/specs/
@@ -162,7 +162,10 @@ export function gameFolderChoices(
 ): {
     sources: Array<{ label: string; folder: string; shown?: string }>;
     unoffered: PluginView['games'][number]['unoffered'];
+    /** `asked` is the list's to fill: it depends on the player's answers (listed-places.ts) */
     found: PluginView['games'][number]['found'];
+    /** the real folder of `found`, for the PC alone: no answer to a device holds it (GAMEDIR-07) */
+    offerDir: string | null;
 } {
     const theirs = manifestDirs(game, pc);
     const agreed = agreedChoices(game, pc, owner);
@@ -211,7 +214,7 @@ export function gameFolderChoices(
                       .map(({ folder, reason }) => ({ folder, reason }))
                 : []),
         ],
-        found: offer?.kind === 'offer' ? withLines(offer.found, game) : null,
+        ...offeredNow(offer, game, pc),
     };
 }
 
@@ -224,16 +227,28 @@ export function renewedOfferUp(game: Game, pc: PcGameFolders, pluginId: string):
     return (pc.running?.agreed(pluginId, game.id) ?? []).includes(offer.dir);
 }
 
+/* the folder offered now, with what it is read for, and where it really is */
+function offeredNow(offer: Offer | undefined, game: Game, pc: PcGameFolders) {
+    if (offer?.kind !== 'offer') return { found: null, offerDir: null };
+    const alias = pc.running?.aliasOf(offer.dir) ?? offer.dir;
+    return { found: withLines(offer.found, game, alias), offerDir: offer.dir };
+}
+
 /* the line of the files an agreement to the found folder adds (agreedLines), said before it is
  * agreed so the build question shows what its yes allows (FIRSTRUN-90) */
-function withLines(found: { id: string; folder: string }, game: Game) {
+function withLines(found: { id: string; folder: string }, game: Game, alias: string) {
     /* one line for the folder: every pattern of the game's locations under it, each said once */
     const patterns = [...new Set(game.inputs.flatMap(input => declaredFiles(input)))];
     const grants = patterns.map(pattern => ({ folder: found.folder, pattern }));
     /* the folder itself is there (the game runs from it); what is inside it is not said before the
-     * player agrees (FILES-37) */
-    const places = readPlaces(grants).map(p => (p.sub === null ? { ...p, here: true } : p));
-    return { ...found, lines: fileLines(grants), places };
+     * player agrees (FILES-37). It goes by the name an agreed folder does, so a folder agreed to
+     * before and asked about again is one folder (FILES-40) */
+    const places = readPlaces(patterns.map(pattern => ({ folder: alias, pattern }))).map(p => ({
+        ...p,
+        shown: found.folder,
+        ...(p.sub === null ? { here: true } : {}),
+    }));
+    return { ...found, lines: fileLines(grants), places, asked: [] };
 }
 
 /* whether an offered manifest folder holds a file the location takes (its verdict is known) */
@@ -319,7 +334,7 @@ function agreedGrants(game: Game, pc: PcGameFolders, owner: Owner) {
 }
 
 /* whether a folder is on this PC; undefined when the PC can't look, which is not "missing" */
-function isFolder(dir: string, pc: PcGameFolders): boolean | undefined {
+export function isFolder(dir: string, pc: PcGameFolders): boolean | undefined {
     try {
         return (pc.disk ?? liveDisk).stat(dir)?.isDirectory() ?? false;
     } catch {

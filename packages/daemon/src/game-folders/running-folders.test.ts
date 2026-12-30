@@ -870,7 +870,13 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
         const offered = present(foundFolder(r.game, r.pc()), 'no folder found');
         expect(offered.lines).toEqual([{ folder: '~/Apps/soh', files: 'oot.o2r' }]);
         expect(offered.places).toEqual([
-            { folder: '~/Apps/soh', sub: null, files: ['oot.o2r'], here: true },
+            {
+                folder: r.running.aliasOf(path.join(home, 'Apps', 'soh')),
+                shown: '~/Apps/soh',
+                sub: null,
+                files: ['oot.o2r'],
+                here: true,
+            },
         ]);
         expect(r.answer({ id: offered.id, use: true })).toBeNull();
         const grants = new FileGrants(

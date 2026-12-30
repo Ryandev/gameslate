@@ -104,11 +104,13 @@ describe('FILES-34: what takes files of any type comes first', () => {
 describe('FILES-41: what a yes reads later', () => {
     it.each([
         ['one missing', [{ here: false }], true],
-        ['one missing and switched off', [{ here: false, blocked: true }], false],
-        ['one of each', [{ here: false, blocked: true }, { here: false }], true],
+        ['one missing and switched off', [{ here: false, blocked: 'folder' }], false],
+        ['one missing, its game blocked', [{ here: false, blocked: 'game' }], false],
+        ['one missing from a refused folder', [{ here: false, unused: 'other' }], false],
+        ['one of each', [{ here: false, blocked: 'folder' }, { here: false }], true],
         ['none missing', [{ here: true }], false],
         ['the PC did not look', [{}], false],
-    ])('%s', (_, over, later) => {
+    ] satisfies [string, Partial<ReadPlace>[], boolean][])('%s', (_, over, later) => {
         expect(laterRead(over.map((o, i) => place(`~/f${i}`, ['x'], o)))).toBe(later);
     });
 });

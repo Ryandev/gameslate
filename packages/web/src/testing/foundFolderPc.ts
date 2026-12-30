@@ -20,6 +20,12 @@ interface Offer {
     folder: string;
 }
 
+/* the folder's own place, listed alone and with everything the question asks about */
+const placesFor = (folder: string) => {
+    const places = [{ folder: '@a1b2', shown: folder, sub: null, files: ['*.o2r'], here: true }];
+    return { places, asked: places };
+};
+
 function listFor(told: Told, declined: boolean, offer: Offer) {
     const source = { label: 'x', folder: '@a1b2', shown: offer.folder, blocked: false };
     const game = questionGame({
@@ -30,7 +36,7 @@ function listFor(told: Told, declined: boolean, offer: Offer) {
                   id: offer.id,
                   folder: offer.folder,
                   lines: [{ folder: offer.folder, files: 'the .o2r file' }],
-                  places: [{ folder: offer.folder, sub: null, files: ['*.o2r'], here: true }],
+                  ...placesFor(offer.folder),
               },
         build: {
             folder: told.folder ? '@a1b2' : null,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergedPlaces, readPlaces } from './read-places.js';
+import { mergedPlaces, readPlaces, type ReadPlace } from './read-places.js';
 
 describe('readPlaces (FILES-34, 35)', () => {
     it('FILES-35: keeps a subfolder apart from its folder, and a star as each folder inside', () => {
@@ -66,11 +66,17 @@ describe('mergedPlaces (FILES-37)', () => {
     });
 
     it.each([
-        [true, true, true],
-        [true, undefined, undefined],
-        [undefined, true, undefined],
-    ] as const)('FILES-41: switched off for %s and for %s is off for %s', (a, b, both) => {
-        const copy = (blocked?: true) => ({ ...at(false), ...(blocked ? { blocked } : {}) });
+        ['folder', 'folder', 'folder'],
+        ['game', 'game', 'game'],
+        ['folder', 'game', 'game'],
+        ['game', 'folder', 'game'],
+        ['folder', undefined, undefined],
+        [undefined, 'folder', undefined],
+    ] as const)('FILES-41: off by its %s and by its %s is off by its %s', (a, b, both) => {
+        const copy = (blocked?: ReadPlace['blocked']) => ({
+            ...at(false),
+            ...(blocked ? { blocked } : {}),
+        });
         const [merged] = mergedPlaces([copy(a), copy(b)]);
         expect(merged?.here).toBe(false);
         expect(merged?.blocked).toBe(both);

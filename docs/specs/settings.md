@@ -2549,7 +2549,8 @@ blocks are on the game's permissions page, the build is on the game's page under
   game's only folder leaves the second game's folders and builds as they were.
 - **SETTINGS-671** "Use this folder" (GAMEDIR-08) is the choice of that folder: with a hold on the
   game's maps (SETTINGS-670, or the plugin's old maps switch, SETTINGS-286), the yes ends it, the
-  agreed folder is on, and the game's other folders stay off. Without a hold nothing else changes.
+  agreed folder is on, and the game's other folders stay off. So does a yes to a folder agreed to before
+  and asked about again (GAMEDIR-46). Without a hold nothing else changes.
 - **SETTINGS-672** The game's page and the Permissions page agree: a game whose maps are held (its
   own hold or its plugin's) shows every folder blocked on the game's page too, so it says its maps
   are switched off and offers no Build, as the Permissions page shows the folders off.

@@ -4,8 +4,10 @@ import {
     type BuildAsk as GameBuild,
     type PluginsResponse,
     type PluginView,
+    type ReadPlace,
 } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
+import { placesOf } from './readGroups.js';
 
 /*
  * "Build the maps for <game>?" (docs/specs/first-run.md, FIRSTRUN-10 to 15): whether it is asked
@@ -63,6 +65,12 @@ export const refusalSentence = (reason: string): string => {
 
 /** What the question says of the wait (FIRSTRUN-26): no number of minutes. */
 export const BUILD_MEANWHILE = "You can play meanwhile: each map shows as soon as it's built.";
+
+/** Everything the yes covers, each folder once: with the running game's own folder, as the PC says it
+ * will stand after the yes (FILES-40, 41). */
+export const askedPlaces = (
+    facts: Extract<BuildQuestionFacts, { kind: 'ask' }>,
+): readonly ReadPlace[] => facts.found?.asked ?? placesOf(facts.plugin.files);
 
 /** Whether a folder is the one the game was found in, which the question puts on top (FIRSTRUN-26):
  * the found one may be inside it, and a trailing slash doesn't matter. */

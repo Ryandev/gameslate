@@ -173,6 +173,10 @@ export const FoundFolderSchema = z.object({
     lines: z.array(FileLineSchema).default([]),
     /** the same, folder by folder: what the pages draw (FILES-34) */
     places: z.array(ReadPlaceSchema).default([]),
+    /** everything a build's question lists with this folder, each folder once, as the player's
+     * answers will stand after its yes: that yes ends a hold on the game's maps (FILES-41,
+     * SETTINGS-671) */
+    asked: z.array(ReadPlaceSchema).default([]),
 });
 
 export const PluginViewSchema = z.object({
