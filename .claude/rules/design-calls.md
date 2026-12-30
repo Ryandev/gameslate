@@ -20,6 +20,10 @@ A design call is a question the maintainer answers about how something looks or 
   Hook placeholder ("the chest past the miniboss") contradicted the pack ("Medli gives it"),
   which four sources and the decomp bore out, and the call needed a fact-check before it could
   be answered.
+- **Is drawn before its words are settled.** A new state of a page is drawn first, with the data the PC
+  would really send, and its words are written from the picture. Why: on 2026-12-30 a switched-off
+  folder's line read well and passed every test, and the picture showed it beside the green switch of
+  the folder around it; the right switch needed no sentence at all.
 - **Leaves out the internals**: no class names, criterion ids, ratios or hex values in the
   question. They go in the commit.
 

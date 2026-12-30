@@ -154,6 +154,34 @@ describe('ChecklistSheet', () => {
         ]);
     });
 
+    it('ITEMS-101: rows with no place stand together under no heading, after the placed ones; a row named for its place keeps its heading', () => {
+        const entries: CollectibleEntry[] = [
+            { id: 'a', name: 'Plain A', collectedBy: { flag: 'a' } },
+            { id: 'b', name: 'Gem', collectedBy: { flag: 'b' }, locationName: 'Lake' },
+            { id: 'c', name: 'Plain C', collectedBy: { flag: 'c' } },
+            { id: 'd', name: 'Hill', collectedBy: { flag: 'd' }, locationName: 'Hill' },
+        ];
+        const r = render(
+            <ChecklistSheet
+                set={SET}
+                entries={entries}
+                state={state({ flags: { a: false, b: false, c: false, d: false } })}
+                locationName={e => e.locationName ?? e.name}
+                hasPlace={e => e.locationName !== undefined}
+                currentLocationName={undefined}
+                findWayfind={() => null}
+                {...NO_EXTRAS}
+                hideFound={false}
+                onAsk={() => undefined}
+                onClose={() => undefined}
+            />,
+        );
+        expect(headings(r)).toEqual(['Lake', 'Hill']);
+        expect(names(r)).toEqual(['Gem', 'Hill', 'Plain A', 'Plain C']);
+        /* the placeless rows share one block, so no heading line names them */
+        expect(r.container.querySelectorAll('.collect-group')).toHaveLength(3);
+    });
+
     it.each([
         ['an empty set', [], {}, '0/0 collected'],
         ['nothing read', ENTRIES.slice(2, 3), {}, '[Not tracked]'],

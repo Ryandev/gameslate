@@ -16,7 +16,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 - **Every criterion is named by at least one test or offline check**: `it('ITEMS-03: …')` in a
   vitest file, or `/* ITEMS-03 */` beside an `expect(...)` in a `tools/ui-check*.mjs` check.
   `tests/spec-trace.test.ts` fails on a criterion no test names, and on a test naming one that
-  doesn't exist.
+  doesn't exist. Write each id in full: "SETTINGS-846, 847" names only the first.
 - **Taste is held by approved screenshots** (`tools/ui-baselines.mjs`): a criterion only a picture
   can hold ("the gold reads as a page") is named there, with the screen that shows it.
 - **A criterion changes only when the maintainer changes it.** Replace its text and say when; retire
