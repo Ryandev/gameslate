@@ -107,8 +107,8 @@
   maintainer, 2026-12-19, #74)_
 - **SHELL-18** A shortcut to Mabel on an iPhone's or iPad's home screen shows the app's own
   icon: a 180 px PNG (`apple-touch-icon.png`, opaque, as iOS fills transparent corners black)
-  drawn from `icon.svg` by `tools/make-app-icons.mjs`, never by hand; the SVG stays the favicon
-  and the manifest's icon. _(the maintainer, 2026-12-18: iOS ignores an SVG there, so the
+  drawn from `icon.svg` by `tools/make-app-icons.mjs`, never by hand; the SVG stays the favicon.
+  The manifest names 192 and 512 px PNGs drawn the same way, one a phone may cut to its own shape, and the SVG. _(the maintainer, 2026-12-18: iOS ignores an SVG there, so the
   shortcut showed a generated placeholder)_
 - **SHELL-19** A live message from the PC that this page can't take (not JSON, or failing its
   schema) is never dropped silently: it is logged through `debug` (`mabel:live`) with its type

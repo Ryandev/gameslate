@@ -133,7 +133,7 @@ We don't ship or store any. Maps and pictures are made on your PC from your own 
   [a check that fails if a walkthrough or other document is committed](tests/tracked-documents.test.ts).
 - What we checked, 2026-12-23: a sweep of 12 repositories, the plugin release zips, the v2.4.2
   Windows zip and the latest npm sdk found no game artwork, audio, models, ROMs or discs. It did
-  not open the `Mabel-2.4.2-Setup.exe` installer or older npm versions, and did not compare our
+  not open the 2.4.2 `Setup.exe` installer or older npm versions, and did not compare our
   written text with the games' or with guides, and it only sampled the numbers
   ([#306](https://github.com/mabelguide/mabelguide/issues/306) tracks the rest, and the first full run
   of the [copyright audit](.claude/skills/audit-copyright/SKILL.md)).

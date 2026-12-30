@@ -41,7 +41,9 @@ export LDFLAGS="-g0 -Wl,-Map=$work/engine.map"
 # SDL2 and the rest (the ports) are built by emcc into its cache, and SDL records the path of its
 # own source files (assertion messages) in the wasm: the cache goes at one fixed path, so the same
 # inputs give the same bytes, and that path (never the machine's own) is the only /tmp path in it.
-export EM_CACHE="${MABEL_ENGINE_CACHE:-/tmp/mabel-engine-emcache}"
+# It keeps the app's old name: another path is another wasm, and PINNED and the plugin's memory
+# layout name this one. Change it only with a new pin of both.
+export EM_CACHE="${MABEL_ENGINE_CACHE:-/tmp/gameslate-engine-emcache}"
 cache="$EM_CACHE"
 export EMCC_CFLAGS="-ffile-prefix-map=$cache=/emcache -ffile-prefix-map=${EMSDK:-/nonexistent}=/emsdk -ffile-prefix-map=$work=/src"
 export SOURCE_DATE_EPOCH=0

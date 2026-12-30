@@ -121,7 +121,7 @@ the browser page stays the only real UI. The tray is a way in, and a way to rest
   added when the taskbar starts.
 - **TRAY-10** The icon is the web app's own (`packages/web/public/icon.svg`), drawn at the tray's
   and Explorer's sizes into `deploy/windows/mabel.ico` by `tools/make-app-icons.mjs`, never
-  by hand, and shipped beside the bundle in the zip (`app\mabel.ico`).
+  by hand (up to 40 px from `deploy/windows/icon-small.svg`, the same icon without its fine lines), and shipped beside the bundle in the zip (`app\mabel.ico`).
 - **TRAY-11** With no window, everything Mabel and its launcher say goes to `Mabel.log` in
   Mabel's folder, and the start before is kept as `Mabel.previous.log`, so the tester can
   still send "the text" back (`README-tester.txt` says where). Nothing waits for a key press
