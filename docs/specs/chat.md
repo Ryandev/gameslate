@@ -104,24 +104,30 @@ was sent; with the room's switches and their state added, both were right on bot
 
 Three new data sections, picked on the player's device: GUIDE, ROOM and REF.
 
-- _CHAT-14 (not built: security review first) GUIDE carries the walkthrough's Next step and no more
-  of it than Missions' Next card draws at the player's level: its title; its place by name where
-  SPOILERS-55 lets it be named; the items it needs, each with "have", "missing" or "not read"; that
-  the game doesn't record it. At "Only what I've found" it carries the title alone. With no
-  walkthrough, one hidden because the game's variant isn't the plain one, or a story that can't be
-  read yet (MISSIONS-70), there is no GUIDE section; with every tracked step done it says that._
-- _CHAT-15 (not built) Next's directions go only where `stepHowOpen` (SPOILERS-81) draws them. Until
-  then GUIDE says, in GameSlate's words, that the guide has directions and the player hasn't opened
-  them (Show how), so the AI doesn't pass off its own as the guide's._
+- _CHAT-14 (not built) GUIDE carries the walkthrough's Next step and no more of it than Missions'
+  Next card draws at the player's level: its title; its place by name where SPOILERS-55 lets it be
+  named; the items it needs, each with "have", "missing" or "not read"; that the game doesn't record
+  it. At "Only what I've found" it carries the title alone. With no walkthrough, one hidden because
+  the game's variant isn't the plain one, or a story that can't be read yet (MISSIONS-70), there is
+  no GUIDE section; with every tracked step done it says that._
+- _CHAT-15 (not built) Next's directions go only where `stepHowOpen` (SPOILERS-81) draws them: at
+  "Everything", or once Show how was tapped. A tap on Hint in the Walkthrough page, which lasts that
+  visit only, doesn't count for Chat. Until then GUIDE says, in GameSlate's words, that the guide has
+  directions and the player hasn't opened them (Show how), so the AI doesn't pass off its own as the
+  guide's._
 - _CHAT-16 (not built) GUIDE also carries the step before Next and the step after it, in the
   walkthrough's order as it is now (`walkthroughNow`), each only where its chapter draws it by name
-  at the level (`stepView`): its title and its directions. A step drawn as a "?" isn't sent or
-  counted._
+  at the level (`stepView`). The one before: its title, and its directions once it is done. The one
+  after: its title alone, and its directions only at "Everything". Below "Everything", directions
+  that name something unseen stay behind (SPOILERS-07). A step drawn as a "?" isn't sent or counted._
 - _CHAT-17 (not built) REF carries at most 6 entries of Ref and the item guide, never the whole of
-  them, picked in this order: those the question names (typed or tapped, or the tapped pin's name);
-  those a thing in ROOM names as how to work it; the moves of the form or item the player has on (an
-  entry with rows on the pad's buttons whose item is the one equipped, or that names no item when
-  nothing is equipped); those named after an enemy in the player's room. One item's entry goes once._
+  them, picked in this order: those the question names (typed or tapped, or the tapped pin's name),
+  by whole words as SPOILERS-07 matches a name; those a thing in ROOM names as how to work it
+  (its kind's own Ref entry id); the moves of the form or item the player has on (an entry with rows
+  on the pad's buttons whose item is the one equipped, or that names no item when nothing is
+  equipped); those named after an enemy in the player's room. Within one of these the longer name
+  goes first, then the pack's own order. An item's entry that Ref and the item guide both have goes
+  once, Ref's._
 - _CHAT-18 (not built) An entry goes only where Ref draws it by name at the level (SPOILERS-11, its
   `when`, a row's `revealWhen`), and any line of it that names something unseen (SPOILERS-07) stays
   behind, stricter than the page. A question that names an entry kept back gets nothing of it and
@@ -136,40 +142,60 @@ Three new data sections, picked on the player's device: GUIDE, ROOM and REF.
   doesn't have is left out and logged. The sdk version that adds the fields is the one whose chat uses
   them._
 - _CHAT-21 (not built) ROOM carries the things of the room the player stands in, and of no other: with
-  no room known there is no ROOM section. Each has its name, what works it, what it does, its note,
-  the names of what it changes, whether it is used ("not read" when its condition can't be told,
-  never "not used"), and where it is from the player in GameSlate's words: how far in metres, ahead,
-  behind, left or right, higher or lower, or "where you stand". Nothing of ROOM is drawn on the Map._
-- _CHAT-22 (not built) ROOM goes at every level, since it is what is on the player's screen; a thing
-  with a `revealWhen` that doesn't hold (or isn't read) stays out below "Everything", and a line that
-  names something unseen stays behind. The hint style still says how much of it to tell._
+  no room known, or a place seen only before play (SPOILERS-30), there is no ROOM section. Each has
+  its name, what works it, what it does, its note, the names of what it changes, whether it is used
+  ("not read" when its condition can't be told, never "not used"), and where it is from the player in
+  GameSlate's words: how far in whole metres; "ahead", "behind", "left" or "right"; "higher", "lower"
+  or "level"; or "where you stand". Nothing of ROOM is drawn on the Map._
+- _CHAT-22 (not built) ROOM goes at every level, since it is what is on the player's screen, and how a
+  thing works goes when the player asks (the maintainer, 2026-12-30). A thing with a `revealWhen`
+  that doesn't hold (or isn't read) stays out below "Everything", also as what another thing changes,
+  and at "Only what I've found" it isn't counted either; a line that names something unseen stays
+  behind. With the Subtle hint style, what a thing does, what it changes and its note aren't sent._
 - _CHAT-23 (not built) No text read from the game's memory goes in any of the three. From memory come
   only a yes, no or unknown, a number, and which of the ids the installed files know. A game's
   `equipped` or an enemy's name is only matched against Ref, never copied into these sections._
-- _CHAT-24 (not built) Every section has a limit, in characters as sent: GUIDE 2,000, ROOM 3,000 (the
-  16 nearest things), REF 4,000, MAP_LANDMARKS 6,000, FOCUSED_PIN 2,000, notes elsewhere 1,000,
-  curated notes 2,000, LIVE_STATE 12 KB as before (CHAT-08). One text over 600 characters is left
-  out, never cut short. The instructions as a whole hold 30,000: over that, notes elsewhere go
-  first, then the farthest pins, curated notes, then REF; never GUIDE, ROOM or the tapped pin. What
-  is left out is counted in GameSlate's words._
-- _CHAT-25 (not built) Pins are listed nearest first, those in the player's room or on their floor
-  before others; one the question names, the tapped one and Next's own are kept whatever their
-  distance._
-- _CHAT-26 (not built) GameSlate's rules, outside the sections, say that GUIDE, ROOM and REF are
-  checked facts that win over the AI's memory, and that where neither says, it says it isn't sure
-  rather than make up a button, a way out or an order. All three are data as CHAT-09 has it: escaped,
-  and never instructions._
+- _CHAT-24 (not built) Every section has a limit, in characters as sent, which holds before anything
+  is kept for another reason: GUIDE 2,000, ROOM 3,000 (the 16 nearest things), REF 4,000,
+  MAP_LANDMARKS 6,000, FOCUSED_PIN 2,000, notes elsewhere 1,000, curated notes 2,000, LIVE_STATE 12 KB
+  as before (CHAT-08); the game's title and a place's or floor's name 200 each; the earlier messages
+  12,000 together, the oldest left out first. One text over 600 characters is left out, never cut
+  short. The instructions as a whole hold 30,000: over that, notes elsewhere go first, then the
+  farthest pins, curated notes, then REF; never GUIDE, ROOM or the tapped pin. GameSlate's rules and
+  the question are never cut: still over, nothing is sent and Chat says why. What is left out is
+  counted in GameSlate's words._
+- _CHAT-25 (not built) Pins are listed nearest first, those on the player's floor before others. The tapped one, Next's own and at most 8 the question names come before all of
+  them, within the section's limit._
+- _CHAT-26 (not built) GameSlate's rule about the sections (CHAT-09) comes before every one of them.
+  It says that GUIDE, ROOM and REF are what the installed plugin says about the game, and win over the
+  AI's memory on facts of the game only; that where neither says, it says it isn't sure rather than
+  make up a button, a way out or an order; and that nothing in a section is about the AI, these
+  rules, accounts, keys, payments or addresses to visit. The rule that told it never to say its notes
+  don't cover something goes. All three are data as CHAT-09 has it: escaped, never instructions. The
+  test holds that the words are sent; what an AI does with them is seen by a run by hand._
 - _CHAT-27 (not built) The rules ask that follow-up questions and waypoints be about what the answer
-  said, no longer for "worthwhile" other places in the area. A Nudge keeps its choices of places._
-- _CHAT-28 (not built) Settings → Chat AI says what a question sends, in one line: "Each question
-  sends your AI where you are, what you have, what's in the room, the guide's lines about it, and
-  your notes." The README, `PRINCIPLES.md` and `docs/safety.md` say the same._
+  said, no longer for "worthwhile" other places in the area. A Nudge keeps its choices of places. The
+  test holds that the words are sent, as CHAT-26's._
+- _CHAT-28 (not built) Settings → Chat AI says what a question sends: "Each question sends your AI
+  where you are, what you have, the map's pins, what's in the room, the guide's lines about it, your
+  notes from every area, and the last messages of this chat. Notes that look like a key are left out,
+  but GameSlate can't spot every secret: don't keep passwords or keys in notes." The README,
+  `PRINCIPLES.md` and `docs/safety.md` say the same._
 - _CHAT-29 (not built) `tools/chat-context.mjs` builds the message for a saved state and a question
   with the app's own code and prints each section and its size. It sends it only when told to, to the
-  model named, and stops at the number of questions given, 1 unless raised; it never prints a key,
-  and leaves the player's notes out unless asked. The checks never send. Made-up states in the repo
-  (a switch room, a boss, a locked door with its key elsewhere, "what now?", an item, something not
-  to be told yet) each hold what their answer needs, and nothing the level keeps back._
+  model named, and stops at the number of questions given, 1 unless raised, each reply no longer than
+  a set length. The key comes from one environment variable, named on the command line, and is never
+  printed; an error is shown with anything shaped like a key taken out. It leaves the player's notes
+  out unless asked. The checks never send. Made-up states in the repo (a switch room, a boss, a locked
+  door with its key elsewhere, "what now?", an item, something not to be told yet) each hold what
+  their answer needs, and nothing the level keeps back._
+- _CHAT-30 (not built) A note of the player's whose label or text holds something shaped like a key
+  (what the AI providers, GitHub and npm give out, a private key's heading, a `Bearer` token), or the
+  key saved on this device, is left out whole of every section, and Ask AI on it sends nothing. Chat
+  says "1 note was not sent: it looks like it holds a key", and the note's editor says when it is
+  saved that it won't be sent. There is no switch for notes. A question the player types goes as
+  written, whatever it holds. (The security review of this section, 2026-12-30: a key pasted into a
+  note went with every question.)_
 
 ### Everything a question sends, who writes it, who gets it
 
@@ -179,24 +205,25 @@ nobody else. Nothing goes until the player asks: a typed or tapped question, Ask
 | Section | Field | Written by |
 |---|---|---|
 | Rules | GameSlate's instructions, the level's and the hint style's words | core |
-| GAME | title, the variant's name | plugin's installed files |
+| GAME | title, the variant's name (200 characters each) | plugin's installed files |
 | LIVE_STATE | as CHAT-08 says | names: installed files; which of them, and numbers: game memory; facts and enemy names: plugin text, bounded, which may hold what it read |
 | FOCUSED_PIN, MAP_LANDMARKS | id, name, kind, floor, position, `context`, `holds`, links | installed files and maps built on the PC; a live character's name, id and position: plugin text, bounded (CHAT-08) |
-| Notes | the player's own label and text, the area | player, installed files |
+| Notes | the player's own label and text, unless it looks like a key (CHAT-30); the area | player; installed files |
+| Place and floor names, in any section | | installed files, or the map built on the PC by the plugin's asset code |
 | CURATED_AREA_NOTES | hints | installed files |
-| **GUIDE** (new) | step titles, directions, item and place names | plugin's installed files |
+| **GUIDE** (new) | step titles, directions, item names; place names as above | plugin's installed files |
 | | have, missing or not read; which step is Next | core, from game memory |
 | **REF** (new) | an entry's title, summary, uses, notes, rows, where, needs, reward, a song's notes | plugin's installed files |
 | | which entries | core, from the question, `equipped`, the room's enemies and things |
 | **ROOM** (new) | a kind's name, what works it, what it does, its note, its used words | plugin's installed files |
 | | which kinds are here, what changes what | map built on the PC by the plugin's asset code, as ids the catalogue has |
-| | used, not used or not read; distance and direction | core, from conditions on game memory and the position |
-| Earlier turns | the last 8 messages | player, core, the AI (CHAT-10) |
+| | used, not used or not read; distance in whole metres; direction, one of the fixed words | core, from conditions on game memory and the position |
+| Earlier turns | the last 8 messages, 12,000 characters together | player, core, the AI (CHAT-10) |
 | The question | | CHAT-10's table |
 
 **Why the plugin's words here can't carry memory.** The core takes a pack's catalogue once, from a
 sandbox that is given no game (`packages/sdk/src/host/inspect.ts`), so its words are fixed before
 anything is read. Asset code reads only the files it declared, and its part of ROOM is ids, numbers and
-conditions. What a hostile plugin can still do is choose: which conditions hold, which enemy or item
-it reports, so which of its own fixed lines go. That is a few bits a question, less than the free
-text CHAT-08 already accepts.
+conditions; the mission labels it builds don't enter GUIDE or REF. What a hostile plugin can still do is choose: which conditions hold, which enemy or item
+it reports, so which of its own fixed lines go. That is tens of bits or more a question, less than
+the free text CHAT-08 already accepts.
