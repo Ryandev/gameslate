@@ -1,0 +1,1 @@
+- **NEXT** (MAP-595, MAP-596): `selectMapLayer` no longer holds a floor the map doesn't have (a floor left over from another place is replaced at once); the Map in the web app makes a held floor choice again when the hold ends. A plugin changes nothing.
