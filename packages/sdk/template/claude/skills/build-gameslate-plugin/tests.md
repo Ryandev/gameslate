@@ -399,5 +399,13 @@ Read before you write the plugin's tests.
   1,036) and for two in one place with the same words.
 - **Read a disc's path with `node --env-file=.env.local`, never by sourcing the file in a shell:** a path with a space in it is run as a command, and
   the error prints it (2026-12-29).
+- **A memory is played in the real place's own rooms.** A place's number there says when it may be spoken of, not when the way to it opens: Nibelheim
+  stood on the World Map as the player left Midgar. Hold every name on a map to the first step that sends the player there, and one the story never
+  sends to is named only once this device has seen it (Final Fantasy VII, 2026-12-30).
+- **A step ends by what the next scene's script asks for, not by the item.** A shop sold the same Jerky the Chef gives, and the bridge asks for the
+  Chef's own mark: holding the item sent the player on for nothing. A story number set before a fight isn't the fight won either; look for the mark
+  the script sets after it (Chrono Trigger, 2026-12-30).
+- **A prize is where it is handed over, not where it is won.** The tent only marks the Clone as won, and another room gives it: two steps, two places.
+  Search every script for what sets the mark and what gives the item (Chrono Trigger, 2026-12-30).
 - **The place Next marks is where its text sends the player first.** Sweep it at every story number: a step that began "call on Tata in Porre"
   marked the woods after it, where the chest can't be opened yet (Chrono Trigger, 2026-12-30).
