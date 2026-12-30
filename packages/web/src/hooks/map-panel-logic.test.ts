@@ -8,6 +8,7 @@ import {
     type MapViewOptions,
 } from './useMapView.js';
 import { withModePicked, type MapModePicks } from '../map/map-mode.js';
+import type { PlanKind } from '../map/plan-lines.js';
 import { categoryShownFor } from '../map/pinVisibility.js';
 
 /* The map panel's decisions that don't need a DOM, pinned while the panel is split up (#11). */
@@ -109,15 +110,34 @@ describe('baseLayerFor', () => {
 });
 
 describe('MAP-591, MAP-592: a map that opens in Outline', () => {
-    const at = (opensAs: 'outline' | undefined, mapOptions: MapModePicks, picture = true) =>
-        baseLayerFor({
-            activeLayer: { id: 'f1', svg: 'maps/f1.svg', opensAs } as MapLayer,
-            gameId: 'g',
-            registryBaseUrl: 'https://reg',
-            localImageExt: 'webp',
-            localMapLayers: new Set(picture ? ['f1'] : []),
-            mapOptions,
-        } as unknown as MapViewOptions);
+    const at = (
+        opensAs: 'outline' | undefined,
+        mapOptions: MapModePicks,
+        picture = true,
+        plan?: PlanKind,
+    ) =>
+        baseLayerFor(
+            {
+                activeLayer: { id: 'f1', svg: 'maps/f1.svg', opensAs } as MapLayer,
+                gameId: 'g',
+                registryBaseUrl: 'https://reg',
+                localImageExt: 'webp',
+                localMapLayers: new Set(picture ? ['f1'] : []),
+                mapOptions,
+            } as unknown as MapViewOptions,
+            plan,
+        );
+
+    it('MAP-588, MAP-591: opens in Outline when it has one, and in Render when its plan is one plain box', () => {
+        for (const plan of ['loading', 'fills', 'lines'] as const)
+            expect(at('outline', { mapMode: 'render' }, true, plan).mode).toBe('outline');
+        for (const picks of [{}, { outlineFirstMode: 'outline' }] as const)
+            expect(at('outline', picks, true, 'blank')).toMatchObject({
+                mode: 'render',
+                modes: ['render'],
+                showRendered3d: true,
+            });
+    });
 
     it('MAP-591: opens in Outline though Render was picked elsewhere, with every mode to pick', () => {
         for (const mapMode of ['render', 'hybrid', undefined] as const)

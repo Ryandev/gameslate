@@ -87,6 +87,10 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
 - `yarn ui:demo` also runs in WebKit (Safari's engine) at iPad size: install it once with
   `yarn playwright install webkit` (its system libraries need root:
   `sudo <node> node_modules/playwright-core/cli.js install-deps webkit`, node by its full path).
+- **What a page fetches is tested with each request failing once**, and the page then draws: a picture
+  whose one request was lost stayed blank for good, in every mode, with no word (MAP-585, 2026-12-29).
+  A saved choice (Outline) is tried on each new kind of map too: a paper sheet's was a grey box.
+  An old iPad (iPadOS 16) is Playwright 1.35's WebKit 16.4, in a folder of its own, not the current one.
 - A core UI change is looked at on a real game's data too, on a phone and an iPad: the area name lay
   over the boss's name on the Map, found only in pictures of Castlevania (#469, 2026-12-24).
   One drawn for a single game is looked at on a second before it is shared: Castlevania's moon was on
