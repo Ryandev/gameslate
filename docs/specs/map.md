@@ -530,8 +530,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-99** A pin can name the map cell it is in (`cell`, the same ids as MAP-19's `exploredWhen`).
   Where its layer hides that cell at "Only what I've found" (not explored), the pin is not drawn,
   nor counted in a group of pins, whatever its kind, unless the player ticked it by hand, routed to it
-  or spotlit it (a pin the game ticked goes with its room and is drawn, ticked, the moment the room is; what a list counts as found is unchanged: #1197; the spotlight on the pin or its objective, or a route that goes through it; a
-  nudge-only trail spotlights no pin, so it brings none back); their own notes are drawn by the notes' own
+  or spotlit it (the spotlight on the pin or its objective, or a route that goes through it; a
+  nudge-only trail spotlights no pin, so it brings none back); a pin the game ticked goes with its room like any other the level keeps back, and is drawn, ticked, the moment the room is (a routed or spotlit one is the "?" of SPOILERS-60, as an unfound one is); what a list counts as found does not change _(#1197)_; their own notes are drawn by the notes' own
   settings (Show notes, Hide completed), not by their cell. The pin's name goes nowhere
   either: a spot card's link ("Opens: ..."), the chat's map list and chips, and the buttons and
   follow-ups under a reply leave it out, as they leave out any pin the level keeps back
