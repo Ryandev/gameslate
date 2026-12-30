@@ -20,11 +20,14 @@ describe('BytesInputSet', () => {
     });
 
     it("DEMO-07: holds the daemon's read budget (SETTINGS-64): over it, the read is refused and the reason kept", () => {
-        const set = input(10);
-        const reads = Math.ceil(inputReadBudget(10) / 10) + 1;
+        /* read whole each time, 1 MiB: in 10-byte reads the budget took millions of them, past the
+         * time limit in the mutation run, which counts every call (#1121) */
+        const size = 1024 * 1024;
+        const set = input(size);
+        const reads = Math.ceil(inputReadBudget(size) / size) + 1;
         let refused: unknown;
         try {
-            for (let i = 0; i < reads; i++) set.read(1, 0, 10);
+            for (let i = 0; i < reads; i++) set.read(1, 0, size);
         } catch (e) {
             refused = e;
         }
