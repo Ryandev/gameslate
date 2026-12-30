@@ -378,7 +378,7 @@ export function MapViewport({
                 grouping={pinGrouping(v, p.mapOptions.groupPinsBelowZoom)}
                 placeNames={p.mapOptions.showPlaceNames !== false}
                 unseen={pins.unseen.ids}
-                nextActorId={pins.nextActorId}
+                nextActorIds={pins.nextActorIds}
                 nextGoal={pins.nextGoal}
                 placeMarks={placeMarksOf(p, pins, pop, litExit)}
                 nextPinId={pins.nextPinId}
