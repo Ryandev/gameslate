@@ -2,7 +2,7 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.11.0",
+    "version": "0.12.0",
     "sdkApi": 5,
     "minSdk": "0.56.0",
     "games": [
@@ -183,7 +183,7 @@
             "aliases": [
                 "ct"
             ],
-            "mapsSince": "0.7.0",
+            "mapsSince": "0.12.0",
             "inputs": [
                 {
                     "label": "Chrono Trigger (US Disc, SLUS-01363 / Final Fantasy Chronicles)",
@@ -478,10 +478,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "0192efa4e8f0ea4574c3cc4f69db16b8f7deec9811cba9b89ba6da88672bffe9"
+        "sha256": "a38947121d1018fba76891b3e94dc62275001a1210cdd62a5ca636aca0971a66"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "fee5ff076b3804b27146214d5357663330d677a885f123914dacb16b4b7292ea"
+        "sha256": "348394644a194206c1533e32700385821ca47831e0d9b4cd60c5aaf5ad4c7cca"
     }
 }
