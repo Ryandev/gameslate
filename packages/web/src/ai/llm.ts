@@ -4,6 +4,7 @@ import { isStillAPlace } from '../map/pinDone.js';
 import { effectiveLandmarkKind, isPinCollected, isPinHidden } from '@gameslate/sdk';
 import { z } from 'zod';
 import { userTurnText } from '../prompt/prompt-data.js';
+import { PROMPT_LIMITS } from '../prompt/prompt-limits.js';
 
 const HintTierSchema = z.union([z.literal(1), z.literal(2), z.literal(3)]);
 
@@ -135,13 +136,25 @@ export function cleanPersistedTurns<T extends ChatTurn>(raw: readonly T[]): T[] 
     return out;
 }
 
+/* CHAT-24: the latest turns that fit together, whole; the oldest are left out first */
+function withinHistoryLimit<T extends { content: string }>(turns: readonly T[]): T[] {
+    let from = turns.length;
+    let used = 0;
+    for (const [i, turn] of [...turns.entries()].reverse()) {
+        used += turn.content.length;
+        if (used > PROMPT_LIMITS.history) break;
+        from = i;
+    }
+    return turns.slice(from);
+}
+
 /** The last turns as the AI receives them: a suggested question re-sent as data (CHAT-10). */
 export function sanitizeChatHistoryForLlm(history: ChatTurn[]): ChatTurn[] {
     const cleaned = cleanPersistedTurns(history).map(t => ({
         role: t.role,
         content: t.role === 'user' ? userTurnText(t.content, t.asked ?? 'suggested') : t.content,
     }));
-    const sliced = cleaned.slice(-8);
+    const sliced = withinHistoryLimit(cleaned.slice(-8));
     while (sliced.length > 0 && sliced[0]?.role !== 'user') {
         sliced.shift();
     }

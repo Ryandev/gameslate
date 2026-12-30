@@ -1,3 +1,4 @@
+import { holdsKey } from '../ai/ai-settings.js';
 import { useEffect, useMemo } from 'react';
 import {
     variantShuffling,
@@ -127,7 +128,7 @@ function useCore() {
     const { manifest, hintGraph, localAssets, mapsProblem, status: registryStatus } = registry;
     const loc = useLocationInfo(manifest, gameState, pack?.title);
     const locMap = loc.locMeta?.map;
-    const pins = useMapPins(live, flashToast);
+    const pins = useMapPins(live, flashToast, text => holdsKey(prefs.llmSettings, text));
     const spoilers = useSpoilerScope(prefs, live, pack, manifest);
 
     const localNotesFile = pack?.catalogue.pinNotes?.file;

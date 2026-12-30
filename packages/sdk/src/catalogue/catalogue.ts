@@ -33,6 +33,7 @@ import { ManualSchema, manualProblems, manualReachProblems } from '../ref-manual
 import { RewardSchema } from '../facts.js';
 import { counterProblems } from '../counter-opens.js';
 import { MapCellIdSchema } from '../registry.js';
+import { RoomThingKindSchema, roomThingProblems } from '../map/room-things.js';
 
 /*
  * A pack's catalogue: the static, declarative half of the game contract
@@ -350,6 +351,9 @@ export const CatalogueSchema = z
         pinCategories: z.array(PinCategorySchema).optional(),
         /** the variants `state.variant` may name (vanilla, master quest, randomizer, …) */
         variants: z.array(VariantSchema).optional(),
+        /** the kinds of thing to use in a room (a switch, the block it raises), which a built map's
+         * floors place by id (`things`), for the player's AI (CHAT-20, sdk 0.57.0) */
+        roomThings: z.array(RoomThingKindSchema).max(200).optional(),
         /**
          * A locally generated file (`local-assets/<game>/<file>`) naming map pins, by location
          * and pin id: `{ locations: { <locationId>: { <pinId>: { name, needs? } } } }`. A pin's
@@ -508,6 +512,9 @@ function checkStructure(cat: Catalogue, known: KnownIds): string[] {
     for (const e of (cat.itemGuide ?? []).filter(x => !x.item))
         problems.push(`itemGuide ${e.id}: names no item (a slot shows it by its item)`);
     for (const p of counterProblems(cat)) problems.push(p);
+    const entries = guideSections(cat.reference, cat.itemGuide).flatMap(s => s.entries);
+    for (const p of roomThingProblems(cat.roomThings, new Set(entries.map(e => e.id))))
+        problems.push(p);
     for (const p of [
         ...collectibleProblems(cat, known.items),
         ...manualProblems(cat),

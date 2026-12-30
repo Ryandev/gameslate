@@ -46,7 +46,7 @@ const manifest = (locationId: string, name: string): GameManifest => ({
                 layers: [
                     {
                         id: 'f1',
-                        label: 'F1',
+                        name: 'F1',
                         landmarks: [
                             {
                                 id: 'key_chest',

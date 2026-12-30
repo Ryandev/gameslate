@@ -16,6 +16,7 @@ import type { ChatOptions } from '../settings/appConfig.js';
 import type { ChatTurn, ReplyAction } from '../ai/llm.js';
 import {
     hasNeededLimit,
+    holdsKey,
     LIMIT_NEEDED_MESSAGE,
     settingsProblem,
     type LlmSettings,
@@ -24,7 +25,9 @@ import { insecureServerProblem } from '../connection/secure-page.js';
 import { limitMessage, limitState, type UsageRecord } from '../ai/llm-usage.js';
 import { sanitizeChatHistoryForLlm, stripTrailTagForDisplay } from '../ai/llm.js';
 import { decodeDataEscapes, userTurnText, type Asked } from '../prompt/prompt-data.js';
+import { PROMPT_LIMITS } from '../prompt/prompt-limits.js';
 import { buildSpoilerSafeSystemPrompt } from '../prompt/system-prompt.js';
+import { heldBackNote, KEY_QUESTION, notesToSend, turnsToSend } from '../notes/keyNotes.js';
 import type { CategoryShown } from '../map/pinVisibility.js';
 import { resolveTrailFromReplyOrQuery } from '../ai/reply-actions.js';
 import { streamLlmReply } from '../ai/llm-stream.js';
@@ -212,14 +215,30 @@ async function streamReply(
     return counted.text();
 }
 
+const TOO_LONG =
+    'Not sent: there is more to tell your AI about this moment than one question may carry.';
+const plainReply = (cleanText: string): CompletionResult => ({
+    cleanText,
+    trail: null,
+    actions: [],
+});
+
+/* CHAT-30: what may leave this device of the player's notes and of questions written around one */
+function withoutKeys(ctx: CompletionContext, req: CompletionRequest) {
+    const isKey = (text: string) => holdsKey(ctx.llmSettings, text);
+    const { sent, heldBack } = notesToSend(ctx.customPinsForGame, isKey);
+    return {
+        isAboutKey: req.asked !== 'typed' && isKey(req.prompt),
+        ctx: { ...ctx, customPinsForGame: sent },
+        req: { ...req, priorTurns: turnsToSend(req.priorTurns, isKey) },
+        heldBack,
+    };
+}
+
 async function liveReply(
     ctx: CompletionContext,
     req: CompletionRequest,
-    {
-        manifest,
-        state,
-        nearNote,
-    }: { manifest: GameManifest; state: GameState; nearNote: string | null },
+    { manifest, state, note }: { manifest: GameManifest; state: GameState; note: string },
 ): Promise<CompletionResult> {
     const systemPrompt = buildSpoilerSafeSystemPrompt({
         pack: ctx.pack,
@@ -232,17 +251,21 @@ async function liveReply(
         allowMapTrail: ctx.chatOptions.drawMapTrails,
         includeReplyActions: !req.skipActions,
         focusedLandmark: req.focusedLandmark,
+        question: req.prompt,
+        isNudge: req.multiWayfind,
         manualDoneForGame: ctx.manualDoneForGame,
         customPinsForGame: ctx.customPinsForGame,
         categoryShown: ctx.categoryShown,
         spoilers: ctx.spoilers,
     });
+    /* CHAT-24: the rules and the question are never cut to make it fit */
+    if (systemPrompt.length > PROMPT_LIMITS.instructions) return plainReply(TOO_LONG);
     const raw = await streamReply(ctx, req, systemPrompt);
     guard(raw.trim(), 'AI stream returned empty output — please try again.');
     const resolved = resolveReply(ctx, req, raw);
     guard(resolved.cleanText.trim(), 'AI reply contained no visible text — please try again.');
     /* CHAT-04: a model that writes no reply tags (or broken ones) still answers: no actions */
-    return shapeResult(ctx, req, { ...resolved, ...(nearNote ? { metaNote: nearNote } : {}) });
+    return shapeResult(ctx, req, { ...resolved, ...(note ? { metaNote: note } : {}) });
 }
 
 /**
@@ -261,22 +284,24 @@ export async function runCompletion(
     if (problem) return noAiReply(ctx, req, problem);
     /* PAIRING-38: said first, in place of a network error: no limit or state would let it through */
     const unreachable = insecureServerProblem(ctx.llmSettings);
-    if (unreachable) return { cleanText: unreachable, trail: null, actions: [] };
+    if (unreachable) return plainReply(unreachable);
     /* SETTINGS-36: said here in the player's words; the request door refuses it anyway */
     if (!hasNeededLimit(ctx.llmSettings)) {
-        return { cleanText: LIMIT_NEEDED_MESSAGE, trail: null, actions: [] };
+        return plainReply(LIMIT_NEEDED_MESSAGE);
     }
     const limit = limitState(ctx.aiUsage, ctx.llmSettings, ctx.now());
     if (limit.status === 'reached') {
-        return { cleanText: limitMessage(limit) ?? '', trail: null, actions: [] };
+        return plainReply(limitMessage(limit) ?? '');
     }
     if (!ctx.manifest || !ctx.gameState) {
-        return { cleanText: 'Waiting for active game state…', trail: null, actions: [] };
+        return plainReply('Waiting for active game state…');
     }
-    return liveReply(ctx, req, {
+    const safe = withoutKeys(ctx, req);
+    if (safe.isAboutKey) return plainReply(KEY_QUESTION);
+    return liveReply(safe.ctx, safe.req, {
         manifest: ctx.manifest,
         state: ctx.gameState,
-        nearNote: limitMessage(limit),
+        note: [limitMessage(limit), heldBackNote(safe.heldBack)].filter(Boolean).join(' · '),
     });
 }
 

@@ -35,6 +35,13 @@ const checkedKind = (root: HTMLElement) =>
 afterEach(() => vi.useRealTimers());
 
 describe('the Chat AI section', () => {
+    it('CHAT-28: says what a question sends', () => {
+        const r = setup(settingsForKind('anthropic', HOST));
+        const says = r.container.querySelector('.ai-sends')?.textContent;
+        for (const part of ['where you are', 'your notes from every area', 'don’t keep passwords'])
+            expect(says).toContain(part);
+    });
+
     it('SETTINGS-12, SETTINGS-354, SETTINGS-358: asks "Which AI do you use?", a row for each of the seven types, no dropdown', () => {
         const r = setup(settingsForKind('anthropic', HOST));
         const group = r.container.querySelector('fieldset');

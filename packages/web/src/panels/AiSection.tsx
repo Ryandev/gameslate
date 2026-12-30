@@ -293,6 +293,7 @@ function AiSectionBody(props: AiSectionProps) {
                 />
                 {later}
             </div>
+            <p className="ai-sends">{WHAT_IS_SENT}</p>
             {connected && AI_KIND_INFO[s.kind].fastModel && <FastToggle {...props} />}
             {(connected || used) && (
                 <UsageBlock
@@ -305,6 +306,10 @@ function AiSectionBody(props: AiSectionProps) {
         </div>
     );
 }
+
+/** CHAT-28: what leaves this device with a question, said where the AI is set up. */
+export const WHAT_IS_SENT =
+    'Each question sends your AI where you are, what you have, the map’s pins, what’s in the room, the guide’s lines about it, your notes from every area, and the last messages of this chat. Notes that look like a key are left out, but GameSlate can’t spot every secret: don’t keep passwords or keys in notes.';
 
 /** Settings → Chat AI; in the demo page (DEMO-06) a note in place of the key and the model. */
 export function AiSection(props: AiSectionProps) {

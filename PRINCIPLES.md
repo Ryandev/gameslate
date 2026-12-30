@@ -79,9 +79,13 @@ No account: GameSlate has no sign-in. It sends no usage reports; the list below 
 it makes to the internet, apart from `gameslate drive`
 ([#337](https://github.com/Ryandev/gameslate/issues/337)), the developer tool in the same command,
 which downloads BizHawk from GitHub when you ask it to run one. Chat is the one way what you are doing in a game can leave your PC, and only when you set up
-an AI yourself: your device talks to the AI you chose, and the PC relays nothing.
+an AI yourself: your device talks to the AI you chose, and the PC relays nothing. Each question sends
+where you are, what you have, the map's pins, what's in the room, the guide's lines about it, your notes
+from every area, and the last messages of that chat. Notes that look like a key are left out, but
+GameSlate can't spot every secret: don't keep passwords or keys in notes.
 
 - Held by: [CHAT-03](docs/specs/chat.md) (straight from your device to your AI),
+  [CHAT-28 and CHAT-30](docs/specs/chat.md) (what a question sends, and the notes left out),
   [SETTINGS-34 and 36](docs/specs/settings.md) (spending needs a limit you chose),
   and [REPORTS-05](docs/specs/reports.md) (the PC never sends a problem report anywhere; you do, by
   tapping).

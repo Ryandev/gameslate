@@ -5,6 +5,7 @@ import {
     type MapLandmark,
     type Position3D,
 } from '@gameslate/sdk';
+import { boundedName } from './prompt-limits.js';
 
 /*
  * How the AI prompt and the questions it is asked name the area, the difficulty and a live actor
@@ -18,7 +19,8 @@ export const PROMPT_ACTOR_TEXT_MAX_CHARS = 48;
 export const UNLISTED_AREA = "an area the game's map data doesn't list";
 
 /**
- * The area's registry name (with its act), or undefined when the registry doesn't list it. Out of
+ * The area's registry name (with its act), or undefined when the registry doesn't list it, or
+ * lists one longer than a question carries (CHAT-24). Out of
  * context, where the pack gives levels, the whole list: "Lea Monde › Wine Cellar › Gallows"
  * (MAP-39), ending at the floor the player is on when `position` says which.
  */
@@ -29,7 +31,8 @@ export function findAreaName(
 ): string | undefined {
     const loc = manifest.locations[locationId];
     if (!loc) return undefined;
-    return `${joinLevels(levelsHere(loc, position))}${loc.act ? ` (${loc.act})` : ''}`;
+    const name = `${joinLevels(levelsHere(loc, position))}${loc.act ? ` (${loc.act})` : ''}`;
+    return boundedName(name);
 }
 
 /** The area as the prompt and the chips name it. */

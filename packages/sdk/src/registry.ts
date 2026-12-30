@@ -3,6 +3,7 @@ import { CELL_ID_PATTERN } from './cell-id.js';
 import { ConditionSchema } from './condition.js';
 import { CameraSchema } from './map/camera-schema.js';
 import { levelProblems } from './map/levels.js';
+import { RoomThingSchema } from './map/room-things.js';
 import { placeLinkProblems } from './map/place-links.js';
 import { boundedId } from './state/state-limits.js';
 import { GameCapabilitySchema } from './types.js';
@@ -185,6 +186,9 @@ export const MapLayerSchema = z.object({
      * floor's name gives nothing away early (SPOILERS-36, sdk 0.31.0); the floor shown is always
      * listed */
     revealWhen: ConditionSchema.optional(),
+    /** the things to use in its rooms, by the catalogue's `roomThings` kinds: never drawn, told to
+     * the player's AI when they ask from that room (CHAT-20, sdk 0.57.0) */
+    things: z.array(RoomThingSchema).max(2000).optional(),
 });
 export type MapLayer = z.infer<typeof MapLayerSchema>;
 
