@@ -67,7 +67,8 @@ a headless gamescope, with no Steam and no display, and prints its X display;
 game already running, from Steam or headless. A memory reader that must start the game goes in
 `gs-game headless <name> --under <program> [args]`; never a start script of your own, whose run
 the check runner takes for the player's and pauses every check for (2026-12-23: a batch's demo
-stopped for 205 s and failed).
+stopped for 205 s and failed). A game with no Steam shortcut goes in the PC's `headless-games.json`
+(`docs/emulator-driving.md`), never into Steam's list.
 
 **Pressing buttons headless** (the maintainer, 2026-12-14): `gs-game press <name> "<steps>"` and
 `gs-game recipe <name> <file.steps>` press the console's buttons (`Cross`, `Start`, `A`) in a
