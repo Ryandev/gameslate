@@ -276,12 +276,12 @@ describe.each(workflows)('%s’s release workflow', (_what, file) => {
         expect(go()).toBe(0);
         const args = fs.readFileSync(path.join(repo, 'args'), 'utf8').trimEnd().split('\n');
         expect(args.slice(0, 3)).toEqual(['release', 'create', 'v1.0.0']);
-        expect(args.slice(-5)).toEqual([
+        /* the core's also says --latest, held by release-workflow.test.ts */
+        expect(args.filter(a => a !== '--latest').slice(-4)).toEqual([
             '--title',
             title,
             '--notes-file',
             'page/body.md',
-            '--latest',
         ]);
         expect(fs.existsSync(path.join(repo, 'owned'))).toBe(false);
         /* nor is any expression pasted into the script */
