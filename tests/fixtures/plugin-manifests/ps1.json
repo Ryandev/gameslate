@@ -2,7 +2,7 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.9.0",
+    "version": "0.9.1",
     "sdkApi": 5,
     "minSdk": "0.54.0",
     "games": [
@@ -12,7 +12,7 @@
             "aliases": [
                 "cc"
             ],
-            "mapsSince": "0.6.0",
+            "mapsSince": "0.9.1",
             "inputs": [
                 {
                     "label": "Chrono Cross (US Disc 1 & Disc 2)",
@@ -51,7 +51,7 @@
             "aliases": [
                 "vs"
             ],
-            "mapsSince": "0.6.0",
+            "mapsSince": "0.9.1",
             "inputs": [
                 {
                     "label": "Vagrant Story (US Disc, SLUS-01040)",
@@ -84,7 +84,7 @@
             "aliases": [
                 "lom"
             ],
-            "mapsSince": "0.9.0",
+            "mapsSince": "0.9.1",
             "inputs": [
                 {
                     "label": "Legend of Mana (US Disc, SLUS-01013)",
@@ -216,7 +216,7 @@
             "aliases": [
                 "xg"
             ],
-            "mapsSince": "0.9.0",
+            "mapsSince": "0.9.1",
             "inputs": [
                 {
                     "label": "Xenogears (US Disc 1 & Disc 2, SLUS-00664 / SLUS-00669)",
@@ -331,7 +331,7 @@
                     ]
                 }
             ],
-            "mapsSince": "0.8.0"
+            "mapsSince": "0.9.1"
         }
     ],
     "credits": [
@@ -421,10 +421,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "70e7c273ccdd85b08736b4727fd99b9e2da872dc853c6bbfe71b7bee89fbc9cd"
+        "sha256": "1031e11271da0f577c8fad8c7961f538576b89ddeda308d64e536f1b42906899"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "84b72f5a9346b2a4b1eeefc89ee20b0aaada8df3e643c66b2df3f9426f211fdb"
+        "sha256": "b2e5f2fe9d899d020c648d22c1b3792cb97870141cb3fda0c4917791bfadc42a"
     }
 }

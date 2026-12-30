@@ -104,11 +104,27 @@ export function withoutIndices(data: ParsedMeshData): ParsedMeshData {
     return { ...data, rawBuffer: out.buffer, indices: null };
 }
 
+const KEPT_MESHES_MAX = 13;
 const meshMemCache = new Map<string, ParsedMeshData>();
+/* the loads under way, so that everyone asking for a mesh at once shares one request and picture */
+const meshLoads = new Map<string, Promise<ParsedMeshData | null>>();
 
-/** Forgets every kept mesh (a device found unpaired keeps nothing of the PC, PAIRING-72). */
-export const forgetKeptMeshes = (): void => meshMemCache.clear();
+/**
+ * Forgets every kept mesh, and keeps none still loading (a device found unpaired keeps nothing of
+ * the PC, PAIRING-72).
+ */
+export const forgetKeptMeshes = (): void => {
+    meshMemCache.clear();
+    meshLoads.clear();
+};
 
+function keepMesh(key: string, mesh: ParsedMeshData): void {
+    const oldest = meshMemCache.keys().next().value;
+    if (oldest !== undefined && meshMemCache.size >= KEPT_MESHES_MAX) meshMemCache.delete(oldest);
+    meshMemCache.set(key, mesh);
+}
+
+/** A floor's mesh and picture, or null when the PC didn't give both; throws when the file is no mesh. */
 export async function loadMeshAndAtlas(
     gameId: string,
     layerId: string,
@@ -116,32 +132,47 @@ export async function loadMeshAndAtlas(
     imageExt: 'webp' | 'png' = 'webp',
 ): Promise<ParsedMeshData | null> {
     const key = `${gameId}:${layerId}:${assetRev}:${imageExt}`;
+    const here = meshMemCache.get(key) ?? meshLoads.get(key);
+    if (here) return here;
     // Revision query busts device caches after the user re-extracts renders on the PC
-    const q = assetRev ? `?r=${assetRev}` : '';
-    const cached = meshMemCache.get(key);
-    if (cached) return cached;
+    const load = fetchMeshAndAtlas(
+        `${gameId}/meshes/${layerId}`,
+        imageExt,
+        assetRev ? `?r=${assetRev}` : '',
+    );
+    meshLoads.set(key, load);
+    /* forgotten meanwhile (forgetKeptMeshes): neither kept nor taken out of a newer load's place */
+    const isCurrent = () => meshLoads.get(key) === load;
+    try {
+        const mesh = await load;
+        if (mesh && isCurrent()) keepMesh(key, mesh);
+        return mesh;
+    } finally {
+        if (isCurrent()) meshLoads.delete(key);
+    }
+}
 
+async function fetchMeshAndAtlas(
+    path: string,
+    imageExt: 'webp' | 'png',
+    q: string,
+): Promise<ParsedMeshData | null> {
     const [binResp, img] = await Promise.all([
-        fetch(`/local-assets/${gameId}/meshes/${layerId}.bin${q}`),
+        /* no answer is a file not loaded, as an error status is: null below, asked again by mesh-load */
+        fetch(`/local-assets/${path}.bin${q}`).catch(() => null),
         new Promise<HTMLImageElement | null>(resolve => {
             const el = new Image();
             el.decoding = 'async';
             el.onload = () => resolve(el);
             el.onerror = () => resolve(null);
-            el.src = `/local-assets/${gameId}/meshes/${layerId}.${imageExt}${q}`;
+            el.src = `/local-assets/${path}.${imageExt}${q}`;
         }),
     ]);
-    if (!binResp.ok || !img) return null;
-    const entry: ParsedMeshData = {
-        ...meshBuffers(new Uint8Array(await binResp.arrayBuffer())),
-        atlasBitmap: img,
-    };
-    if (meshMemCache.size > 12) {
-        const oldest = meshMemCache.keys().next().value;
-        if (oldest) meshMemCache.delete(oldest);
-    }
-    meshMemCache.set(key, entry);
-    return entry;
+    if (!binResp?.ok || !img) return null;
+    /* cut off part way: not loaded either */
+    const bytes = await binResp.arrayBuffer().catch(() => null);
+    if (!bytes) return null;
+    return { ...meshBuffers(new Uint8Array(bytes)), atlasBitmap: img };
 }
 
 const VERT_SHADER = `
