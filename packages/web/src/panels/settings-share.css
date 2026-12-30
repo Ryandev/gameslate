@@ -70,6 +70,10 @@
     color: var(--danger-text);
     font-size: 15px;
 }
+/* on the row itself, once the field is put away: in line with the row's words */
+.device-refused-late {
+    padding: 0 16px 12px;
+}
 
 /* Share itself (SETTINGS-843) */
 .settings-section.share-page {
