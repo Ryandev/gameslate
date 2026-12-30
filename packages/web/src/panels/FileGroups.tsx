@@ -9,7 +9,7 @@ import { fullPath, readGroups, type ReadGroup, type ReadRow } from './readGroups
  * permissions page, the question before a build and every other ask about files.
  */
 
-/** A folder's permission, drawn on each of its bullets (SETTINGS-854, 855). */
+/** A folder's permission, drawn on each of its bullets (SETTINGS-857, 858). */
 export interface FolderSwitch {
     folder: string;
     on: boolean;

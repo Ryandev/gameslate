@@ -19,7 +19,7 @@ export interface ReadRow {
     path: string;
     /** "Each folder inside <path>" (FILES-35) */
     each: boolean;
-    /** the folder its permission is for (SETTINGS-855); null for a bullet that stands for several */
+    /** the folder its permission is for (SETTINGS-858); null for a bullet that stands for several */
     folder: string | null;
     /** what the PC says; undefined when it says nothing (FILES-37) */
     here: boolean | undefined;

@@ -124,7 +124,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   - a version on the PC whose grants weren't all accepted (one a GameSlate update installed) is
     held by FILES-09 at its next build.
 - **FILES-11** A game's permissions page lists the files its maps are built from and every folder they
-  are read from (FILES-34, SETTINGS-854), whenever its plugin has files to read, so what is read can be
+  are read from (FILES-34, SETTINGS-857), whenever its plugin has files to read, so what is read can be
   looked at any time. Showing a hidden built-in plugin again, or
   pressing Build, while any of its grants isn't accepted shows everything the plugin reads with "Allow" first
   ("Review files", SETTINGS-377); "Cancel" leaves the plugin hidden, or builds nothing.

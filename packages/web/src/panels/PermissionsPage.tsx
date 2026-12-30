@@ -206,7 +206,7 @@ function FilesAgainAsk(props: { game: GamePermissions; files: FilesAgain }) {
     );
 }
 
-/* SETTINGS-856: the page's switches are about files; what else the plugin reads is on its own page */
+/* SETTINGS-859: the page's switches are about files; what else the plugin reads is on its own page */
 function ElseRead({ plugin }: { plugin: PluginView }) {
     if (plugin.mayRead.length === 0) return null;
     return (

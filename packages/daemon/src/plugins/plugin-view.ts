@@ -56,7 +56,7 @@ function lookedForLines(game: ManifestGame): FileLine[] {
 }
 
 /* where a game's files are looked for (FILES-32), and its own part of what its plugin reads
- * (SETTINGS-854) */
+ * (SETTINGS-857) */
 function filesOfGame(
     game: ManifestGame,
     of: {
