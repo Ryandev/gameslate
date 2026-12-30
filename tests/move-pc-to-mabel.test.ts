@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     ASIDE,
     COMMANDS,
     DISK,
     FOLDERS,
     movePc,
+    runningGames,
     START_SCRIPTS,
     TEST_FOLDER,
     type Disk,
@@ -22,7 +23,17 @@ const SHORTCUTS = '.local/share/chimera/shortcuts';
 const APP_ENTRY = `${SHORTCUTS}/chimera.gameslate-app.yaml`;
 const RESET_ENTRY = `${SHORTCUTS}/chimera.gameslate.yaml`;
 const MABEL_ENTRY = `${SHORTCUTS}/chimera.mabel-app.yaml`;
+const SOH = 'Games/ShipOfHarkinan/soh.appimage';
 const N64_ENTRIES = `${SHORTCUTS}/chimera.n64.yaml`;
+
+/* what a deploy writes over, as Mabel's has the same names there */
+const BUILT = [
+    ...['plugins/doom/live.js', 'web/index.html', 'quickjs.wasm', 'webp_enc.wasm'].map(
+        f => `.local/share/gameslate/${f}`,
+    ),
+    '.local/bin/gs-game',
+    '.local/bin/gs-steam-entry',
+];
 
 let home = '';
 let running = new Set<string>();
@@ -85,10 +96,12 @@ beforeEach(() => {
     home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-move-')));
     running = new Set(['gameslate.service']);
     put('.config/gameslate/pairing.json', 'old devices', 0o600);
+    put('.config/gameslate/device-names.json', 'old names', 0o600);
     put('.config/gameslate/permissions.json', 'permissions', 0o600);
     put('.config/gameslate/tls/ca.pem', 'certificate', 0o600);
     put('.local/share/gameslate/local-assets/doom/map.bin', 'a map');
     put('.local/share/gameslate/installed/plugins/x/live.js', 'a plugin');
+    for (const file of BUILT) put(file, `old ${path.basename(file)}`);
     put('.cache/gameslate/image-hashes.json', '{}');
     put(`${TEST_FOLDER}/retroarch-headless/run.cfg`, 'profile');
     put(`${UNITS}/gameslate.service`, '[Unit]\n');
@@ -135,6 +148,9 @@ function deploy() {
     for (const c of COMMANDS)
         put(`.local/bin/${c.replace('gameslate', 'mabel')}`, `new ${c}`, 0o755);
     put(MABEL_ENTRY, entry('Mabel', 'gs-steam-entry', "icon: '/x/icon.png'"), 0o600);
+    for (const file of BUILT) put(file.replace('gameslate', 'mabel'), `new ${path.basename(file)}`);
+    fs.rmSync(at('.local/share/mabel/web/index.html'));
+    put('.local/share/mabel/web/new.html', 'a new page');
 }
 
 describe('the move', () => {
@@ -188,6 +204,48 @@ describe('the move', () => {
         const kept = '.config/mabel/pairing.json.before-mabel';
         expect(read(kept)).toBe('old devices');
         expect(fs.statSync(at(kept)).mode & 0o777).toBe(0o600);
+        expect(read('.config/mabel/device-names.json.before-mabel')).toBe('old names');
+        expect(isThere('.config/mabel/device-names.json')).toBe(false);
+    });
+
+    it.each([true, false])(
+        'BRAND-10: a second run leaves the names typed since, with old names kept: %s',
+        async hadNames => {
+            if (!hadNames) fs.rmSync(at('.config/gameslate/device-names.json'));
+            await run({ go: true });
+            deploy();
+            put('.config/mabel/pairing.json', 'new devices', 0o600);
+            put('.config/mabel/device-names.json', 'new names', 0o600);
+            const used = picture();
+            await run({ go: true });
+            expect(picture()).toEqual(used);
+        },
+    );
+
+    it('BRAND-10: ends by saying that the first screen to open Mabel is the main one', async () => {
+        const said = (await run({ go: true })).join('\n');
+        for (const words of ['until the iPad', 'yarn pc', 'Steam', 'pairing list', 'pairing reset'])
+            expect(said).toContain(words);
+        expect(said).not.toContain('each pairs once more');
+    });
+
+    it('BRAND-10: what is kept is on the disk before the old one changes', () => {
+        const file = at('kept');
+        const order: string[] = [];
+        const real = { fsync: fs.fsyncSync, chmod: fs.fchmodSync };
+        vi.spyOn(fs, 'fsyncSync').mockImplementation(fd => {
+            order.push(fs.readFileSync(file, 'utf8'));
+            real.fsync(fd);
+        });
+        DISK.write(file, 'text', 0o640);
+        expect(order).toEqual(['text']);
+        expect(fs.statSync(file).mode & 0o777).toBe(0o640);
+        order.length = 0;
+        put('build/a/b', 'x', 0o755);
+        DISK.copy(at('build'), at('copy'));
+        expect(read('copy/a/b')).toBe('x');
+        expect(order).toHaveLength(1);
+        vi.restoreAllMocks();
     });
 
     it('BRAND-10: every old command runs the new one the deploy puts there, and no file of Steam’s changes', async () => {
@@ -251,6 +309,19 @@ describe('the move', () => {
     });
 });
 
+/** The reasons a refused run gives, each ending with what to do. */
+async function reasonsOf(refused: Promise<unknown>): Promise<string[]> {
+    const text = await refused.then(
+        () => '',
+        (e: unknown) => String(e),
+    );
+    return text.split('\n').slice(1);
+}
+const REMEDY = / → .+/;
+const withRemedy = expect.toSatisfy(
+    (lines: string[]) => lines.length > 0 && lines.every(l => REMEDY.test(l)),
+);
+
 describe('BRAND-11: it changes nothing when something isn’t as it expects', () => {
     it.each<[string, () => void, string, How?]>([
         [
@@ -311,6 +382,11 @@ describe('BRAND-11: it changes nothing when something isn’t as it expects', ()
             'move-to-mabel/x is already',
         ],
         [
+            'the service has settings of its own in a folder',
+            () => put(`${UNITS}/gameslate.service.d/port.conf`, ''),
+            'gameslate.service.d',
+        ],
+        [
             'a shortcut names the old folders, which no link covers',
             () => put(N64_ENTRIES, "- cmd: '/home/user/.local/share/gameslate/run.sh'\n"),
             '/home/user/.local/share/gameslate/run.sh, which no link covers',
@@ -319,7 +395,7 @@ describe('BRAND-11: it changes nothing when something isn’t as it expects', ()
         change();
         const before = picture();
         await expect(run({ go: true, ...how })).rejects.toThrow(why);
-        await expect(run(how)).rejects.toThrow(why);
+        expect(await reasonsOf(run(how))).toEqual(withRemedy);
         expect(picture()).toEqual(before);
         expect(running.has('mabel.service')).toBe(false);
     });
@@ -342,8 +418,30 @@ describe('BRAND-11: it changes nothing when something isn’t as it expects', ()
         await run({ go: true });
         put('.cache/gameslate/headless/1.log', '');
         const moved = picture();
-        await expect(run({ back: true })).rejects.toThrow('are both there');
+        for (const how of [{ back: true }, { go: true }]) {
+            await expect(run(how)).rejects.toThrow('are both there');
+            expect(await reasonsOf(run(how))).toEqual([
+                expect.stringContaining('→ move ~/.cache/gameslate away'),
+            ]);
+        }
         expect(picture()).toEqual(moved);
+        /* and what it says to do is enough */
+        fs.renameSync(at('.cache/gameslate'), at('.cache/made-since'));
+        await run({ back: true });
+        expect(isThere('.cache/gameslate/image-hashes.json')).toBe(true);
+    });
+
+    it('nothing can tell whether a game runs, with no check runner there', async () => {
+        const before = picture();
+        const games = () => runningGames(home);
+        await expect(run({ go: true, games })).rejects.toThrow("the check runner isn't here");
+        expect(picture()).toEqual(before);
+    });
+
+    it('a kept file can’t be read as one of ours: the reason names the kept one', async () => {
+        await run({ go: true });
+        put(`${ASIDE}/soh.appimage`, 'garbled');
+        await expect(run({ go: true })).rejects.toThrow(`~/${ASIDE}/soh.appimage`);
     });
 });
 
@@ -367,6 +465,11 @@ function stopping(nth: number, when: When) {
     };
     const disk: Disk = {
         mkdir: dir => change(() => DISK.mkdir(dir)),
+        copy: (from, to) =>
+            change(
+                () => DISK.copy(from, to),
+                () => fs.mkdirSync(to, { recursive: true }),
+            ),
         rename: (from, to) => change(() => DISK.rename(from, to)),
         link: (to, file) => change(() => DISK.link(to, file)),
         unlink: file => change(() => DISK.unlink(file)),
@@ -446,6 +549,8 @@ describe('BRAND-12: the way back', () => {
         await run({ back: true });
         const after = picture();
         expect(after).toMatchObject(before);
+        /* the old build whole: nothing of Mabel's pages is in with it */
+        expect(isThere('.local/share/gameslate/web/new.html')).toBe(false);
         expect(Object.keys(after).filter(f => !(f in before))).toEqual(
             expect.arrayContaining([
                 '.config/gameslate/guides.json',
@@ -462,9 +567,49 @@ describe('BRAND-12: the way back', () => {
         expect(picture()).toMatchObject(before);
         expect(isThere(`${ASIDE}/n64-mabel.from-mabel-2`)).toBe(true);
     });
+
+    it.each<[string, string, () => void]>([
+        ['a start script a game update replaced', SOH, () => put(SOH, 'a new game', 0o755)],
+        ['a start script that is gone', SOH, () => fs.rmSync(at(SOH))],
+        ['an entry in Steam someone changed', APP_ENTRY, () => put(APP_ENTRY, "- cmd: 'x'\n")],
+    ])('leaves %s as it is, says so, and puts the rest back', async (_, file, change) => {
+        const before = picture();
+        await run({ go: true });
+        change();
+        const { [file]: now } = picture();
+        const said = await run({ back: true });
+        const after = picture();
+        expect(after[file]).toBe(now);
+        expect({ ...after, [file]: before[file] }).toEqual(before);
+        const line = said.find(l => l.startsWith('left as it is: '));
+        expect(line).toContain(file);
+        /* where the old one is, for doing it by hand */
+        const kept = /~\/(\S+\.not-put-back-1)/.exec(line ?? '')?.[1] ?? '';
+        expect(read(kept)).toMatch(/gameslate/i);
+    });
+
+    it('puts back an entry in Steam whose file is gone, and --go needs none', async () => {
+        const before = picture();
+        await run({ go: true });
+        fs.rmSync(at(APP_ENTRY));
+        await run({ go: true });
+        await run({ back: true });
+        expect(picture()).toEqual(before);
+    });
 });
 
 describe('BRAND-13: stopped half-way', () => {
+    it('says that it is half-moved, that GameSlate is off, and what to run', async () => {
+        const HALF = /stopped[\s\S]*half-way[\s\S]*GameSlate is off[\s\S]*--go[\s\S]*--back/i;
+        await expect(run({ go: true, ...stopping(12, 'after').how })).rejects.toThrow(HALF);
+        await expect(run({ back: true, ...stopping(5, 'after').how })).rejects.toThrow(HALF);
+        await run({ back: true });
+        /* before the first change there is nothing half-done to tell of */
+        await expect(run({ go: true, ...stopping(1, 'before').how })).rejects.toThrow(
+            /^stopped\nnothing was moved/i,
+        );
+    });
+
     it(
         'at any change of the move, the next run finishes it',
         async () => {

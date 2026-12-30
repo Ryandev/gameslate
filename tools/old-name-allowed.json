@@ -112,7 +112,7 @@
     },
     {
       "file": "tests/move-pc-to-mabel.test.ts",
-      "count": 47,
+      "count": 60,
       "reason": "temporary: goes with the last old name, once the gaming PC is moved"
     },
     {
@@ -148,8 +148,13 @@
       "reason": "temporary: goes with the last old name, after the plugin repos are released under the new one"
     },
     {
+      "file": "tools/move-pc-parts.mjs",
+      "count": 9,
+      "reason": "temporary: goes with the last old name, once the gaming PC is moved"
+    },
+    {
       "file": "tools/move-pc-to-mabel.mjs",
-      "count": 31,
+      "count": 29,
       "reason": "temporary: goes with the last old name, once the gaming PC is moved"
     },
     {

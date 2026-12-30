@@ -7,7 +7,7 @@
  *
  * It runs on the PC, under the check runner's Node (GameSlate's own sits in a folder it moves):
  *
- *     scp tools/move-pc-to-mabel.mjs "${PC}:.cache/"
+ *     scp tools/move-pc-to-mabel.mjs tools/move-pc-parts.mjs "${PC}:.cache/"
  *     ssh "$PC" 'gameslate-runner/node/bin/node .cache/move-pc-to-mabel.mjs [--go | --back]'
  *
  * With no word it only prints each step. `--go` does them, and goes on where a stopped run left
@@ -19,13 +19,26 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import {
+    ASIDE,
+    asideOf,
+    copiedStep,
+    DISK,
+    FOLDERS,
+    linkedStep,
+    mabel,
+    movedStep,
+    pcAt,
+    RECORD,
+    rewrittenStep,
+    UNFINISHED,
+} from './move-pc-parts.mjs';
+export { ASIDE, DISK, FOLDERS };
 
 export const COMMANDS = [
     'gameslate',
     ...['n64', 'ps1', 'ps3', 'ngc', 'dreamcast', 'xbox360'].map(c => `${c}-gameslate`),
 ];
-/* the settings, the data (maps and added plugins with it), the cache */
-export const FOLDERS = ['.config/gameslate', '.local/share/gameslate', '.cache/gameslate'];
 /* the test emulators' profiles: their settings name this folder in full, so a link stays there */
 export const TEST_FOLDER = '.local/share/gameslate-dev';
 export const START_SCRIPTS = [
@@ -34,12 +47,22 @@ export const START_SCRIPTS = [
     'Games/2Ship2Harkinan/2ship.appimage',
     'Games/TimeSplitters2/launch-ts2.sh',
 ];
-/* what is replaced is kept here, with the record a stopped run goes on from */
-export const ASIDE = '.local/share/move-to-mabel';
-const RECORD = `${ASIDE}/record.json`;
-const UNFINISHED = `${ASIDE}/unfinished`;
-
 const BIN = '.local/bin';
+/* what a deploy writes over under the name it has: a copy is kept for the way back */
+const BUILD = {
+    ...Object.fromEntries(
+        ['web', 'plugins', 'quickjs.wasm', 'webp_enc.wasm', 'webp_enc.LICENSE'].map(n => [
+            n,
+            `${FOLDERS[1]}/${n}`,
+        ]),
+    ),
+    ...Object.fromEntries(
+        ['game', 'shortcuts.mjs', 'steam-entry', 'steam-entry.mjs', 'reset-pairing'].map(n => [
+            `gs-${n}`,
+            `${BIN}/gs-${n}`,
+        ]),
+    ),
+};
 const UNITS = '.config/systemd/user';
 const STARTED = `${UNITS}/default.target.wants`;
 const SHORTCUTS = '.local/share/chimera/shortcuts';
@@ -50,118 +73,6 @@ const ENTRIES = [
     { file: OLD_ENTRY, name: 'GameSlate', command: 'gs-steam-entry' },
     { file: RESET_ENTRY, name: 'Reset GameSlate pairing', command: 'gs-reset-pairing' },
 ];
-
-const mabel = text =>
-    text
-        .replaceAll('gameslate', 'mabel')
-        .replaceAll('GAMESLATE', 'MABEL')
-        .replaceAll('GameSlate', 'Mabel');
-
-/** What changes the disk; the tests' stand-in stops at the nth of these. */
-export const DISK = {
-    mkdir: dir => fs.mkdirSync(dir, { recursive: true, mode: 0o700 }),
-    rename: (from, to) => fs.renameSync(from, to),
-    link: (to, at) => fs.symlinkSync(to, at),
-    unlink: at => fs.unlinkSync(at),
-    write: (file, text, mode) => {
-        fs.writeFileSync(file, text);
-        /* the mode as given, whatever the umask */
-        fs.chmodSync(file, mode);
-    },
-};
-
-/* the home folder as the steps see it: files by their path under it, and the disk's changes */
-function pcAt({ home, disk, systemctl }) {
-    const abs = file => path.join(home, file);
-    const statOf = file => fs.lstatSync(abs(file), { throwIfNoEntry: false });
-    const isThere = file => statOf(file) !== undefined;
-    const move = (from, to) => disk.rename(abs(from), abs(to));
-    /* a name beside `file`'s that nothing has yet */
-    const freeName = (file, end = '') => {
-        let n = 1;
-        while (isThere(`${file}${n}${end}`)) n++;
-        return `${file}${n}${end}`;
-    };
-    const plain = { home, disk, systemctl, abs, statOf, isThere, move, freeName };
-    return {
-        ...plain,
-        linkAt: file => (statOf(file)?.isSymbolicLink() ? fs.readlinkSync(abs(file)) : null),
-        read: file => fs.readFileSync(abs(file), 'utf8'),
-        /* whole or not at all: written apart, then moved into place */
-        put: (file, text, mode) => {
-            disk.write(abs(UNFINISHED), text, mode);
-            move(UNFINISHED, file);
-        },
-        /* the settings folder, wherever it is by now */
-        settings: () => (isThere(mabel(FOLDERS[0])) ? mabel(FOLDERS[0]) : FOLDERS[0]),
-    };
-}
-
-const asideOf = file => `${ASIDE}/${path.basename(file)}`;
-
-/*
- * A step says what it is, does it and undoes it. Its state is read from the disk each time, so a
- * stopped run needs no notes: 'before', 'after', or else why it is neither.
- */
-
-/* `link`: once moved, a link saying this may stand where it was */
-function movedStep(pc, { what, from, to, link = null }) {
-    return {
-        what,
-        state: () => {
-            const old = pc.isThere(from) && (link === null || pc.linkAt(from) !== link);
-            if (old && pc.linkAt(from) !== null) return `~/${from} is a link`;
-            if (old && pc.isThere(to)) return `~/${from} and ~/${to} are both there`;
-            if (!old && !pc.isThere(to)) return `~/${from} isn't there`;
-            return old ? 'before' : 'after';
-        },
-        go: () => pc.move(from, to),
-        back: () => pc.move(to, from),
-    };
-}
-
-function linkedStep(pc, { what, at, to }) {
-    return {
-        what,
-        state: () => {
-            const link = pc.linkAt(at);
-            if (link === to) return 'after';
-            /* nothing, or the file itself, before the step above moves it */
-            return link === null ? 'before' : `~/${at} is a link to something else`;
-        },
-        go: () => pc.disk.link(to, pc.abs(at)),
-        back: () => pc.disk.unlink(pc.abs(at)),
-    };
-}
-
-/* `make` gives the new text or throws why it can't; `done` knows it when it sees it */
-function rewrittenStep(pc, { what, file, make, done }) {
-    const aside = asideOf(file);
-    return {
-        what,
-        state: () => {
-            if (!pc.statOf(file)?.isFile()) return `~/${file} isn't there, or isn't a file`;
-            const text = pc.read(file);
-            const kept = pc.isThere(aside) ? pc.read(aside) : null;
-            if (kept !== null && text !== kept)
-                return done(text, kept) ? 'after' : `~/${file} is neither the old one nor ours`;
-            try {
-                make(text);
-                return 'before';
-            } catch (e) {
-                /* Recovered: the reason is the state, and stops the run before anything changes */
-                return `~/${file} ${e.message}`;
-            }
-        },
-        go: () => {
-            const mode = pc.statOf(file).mode & 0o777;
-            const text = pc.read(file);
-            if (!pc.isThere(aside)) pc.put(aside, text, mode);
-            pc.put(file, make(text), mode);
-        },
-        back: () => pc.move(aside, file),
-    };
-}
 
 function serviceSteps(pc) {
     const unit = 'gameslate.service';
@@ -176,14 +87,17 @@ function serviceSteps(pc) {
             state: () => {
                 const is = pc.systemctl(['show', '-p', 'ActiveState', '--value', unit]);
                 if (is === 'active') return 'before';
-                return is === 'inactive' || is === 'failed' ? 'after' : `${unit} is ${is}`;
+                if (is === 'inactive' || is === 'failed') return 'after';
+                return `${unit} is ${is} → wait until it runs or has stopped, then run this again`;
             },
+            ready: `start it (systemctl --user start ${unit})`,
             go: () => pc.systemctl(['stop', unit]),
             back: again('start'),
         },
         {
             what: 'no longer start it with the PC',
             state: () => (pc.isThere(`${STARTED}/${unit}`) ? 'before' : 'after'),
+            ready: `switch it on (systemctl --user enable ${unit})`,
             go: () => pc.systemctl(['disable', unit]),
             back: again('enable'),
         },
@@ -212,26 +126,30 @@ function folderSteps(pc) {
 }
 
 /* The paired devices, set aside in the settings folder, which no plugin may read. The names typed
- * for them are in a file of their own, there only once one is named. */
+ * for them are in a file of their own, there only once one is named: whether it was is settled when
+ * the move begins, or a second run would take the names typed since for the old ones. */
+const NAMES = 'device-names.json';
+const hasNames = pc =>
+    pc.isThere(RECORD)
+        ? JSON.parse(pc.read(RECORD)).hadNames === true
+        : pc.isThere(`${pc.settings()}/${NAMES}`);
 function pairingSteps(pc) {
     const now = name => `${pc.settings()}/${name}`;
     const kept = name => `${now(name)}.before-mabel`;
-    return ['pairing.json', 'device-names.json']
-        .filter((name, i) => i === 0 || pc.isThere(now(name)) || pc.isThere(kept(name)))
-        .map(name => ({
-            what: `set the paired devices aside (${name}.before-mabel): each pairs once more`,
-            /* a new list beside the kept one is Mabel's own, made since */
-            state: () => {
-                if (pc.isThere(kept(name))) return 'after';
-                return pc.isThere(now(name)) ? 'before' : `there is no ${name}`;
-            },
-            go: () => pc.move(now(name), kept(name)),
-            back: () => {
-                if (pc.isThere(now(name)))
-                    pc.move(now(name), pc.freeName(`${now(name)}.from-mabel-`));
-                pc.move(kept(name), now(name));
-            },
-        }));
+    return ['pairing.json', ...(hasNames(pc) ? [NAMES] : [])].map(name => ({
+        what: `set the paired devices aside (${name}.before-mabel): all pair again, and the first to open Mabel is the main one`,
+        /* a new list beside the kept one is Mabel's own, made since */
+        state: () => {
+            if (pc.isThere(kept(name))) return 'after';
+            if (pc.isThere(now(name))) return 'before';
+            return `there is no ${name} → pair a device with GameSlate, then run this again`;
+        },
+        go: () => pc.move(now(name), kept(name)),
+        back: () => {
+            if (pc.isThere(now(name))) pc.move(now(name), pc.freeName(`${now(name)}.from-mabel-`));
+            pc.move(kept(name), now(name));
+        },
+    }));
 }
 
 const commandSteps = pc =>
@@ -261,6 +179,8 @@ const startScriptSteps = pc =>
         rewrittenStep(pc, {
             what: `~/${file} starts its game through mabel`,
             file,
+            fresh: "run GameSlate's install again, which writes it",
+            kept: `if a game update put a new game there, name that ${path.basename(file)}.bin; copy ~/${asideOf(file)} there`,
             make: newStartScript,
             done: (now, kept) => now === newStartScript(kept),
         }),
@@ -291,6 +211,9 @@ function entrySteps(pc) {
         rewrittenStep(pc, {
             what: `take "${entry.name}" out of Steam at its next start`,
             file: entry.file,
+            fresh: `run ~/${BIN}/gs-steam-entry shortcut add`,
+            kept: `copy ~/${asideOf(entry.file)} there`,
+            mayGo: true,
             make: make(entry),
             done: isOut,
         }),
@@ -299,6 +222,12 @@ function entrySteps(pc) {
 
 const stepsFor = pc => [
     ...serviceSteps(pc),
+    /* before the folders move, so that on the way back they are in place when it is put back */
+    copiedStep(pc, {
+        what: `keep a copy of GameSlate's build in ~/${ASIDE}`,
+        files: BUILD,
+        needs: ['web', 'plugins'],
+    }),
     ...folderSteps(pc),
     ...pairingSteps(pc),
     ...commandSteps(pc),
@@ -325,8 +254,8 @@ function inTheWay(pc) {
         /* an undone move leaves numbered things, which are in nobody's way */
         ...kept
             .map(n => `${ASIDE}/${n}`)
-            .filter(f => f !== UNFINISHED && !/-\d+(\.json)?$/.test(f)),
-    ].map(f => `~/${f} is already there`);
+            .filter(f => !f.startsWith(UNFINISHED) && !/-\d+(\.json)?$/.test(f)),
+    ].map(f => `~/${f} is already there → move it away, then run this again`);
 }
 
 /* a deploy since the move: its service would hold the port, and its files the names */
@@ -358,7 +287,17 @@ function otherPlaces(pc) {
     };
     const stops = list(SHORTCUTS)
         .filter(f => f.endsWith('.yaml') && !ENTRIES.some(e => e.file === f) && f !== NEW_ENTRY)
-        .flatMap(f => strays(text(f)).map(n => `~/${f} names ${n}, which no link covers`));
+        .flatMap(f =>
+            strays(text(f)).map(
+                n =>
+                    `~/${f} names ${n}, which no link covers → take that shortcut out, or point it at a command`,
+            ),
+        );
+    const own = `${UNITS}/gameslate.service.d`;
+    if (pc.isThere(own))
+        stops.push(
+            `~/${own} has more settings of the service, which this leaves → move it to ~/${mabel(own)} by hand (its files may name the old folders), then run this again`,
+        );
     const units = list(UNITS).filter(
         f => f.endsWith('.service') && !/\/(gameslate|mabel)\.service$/.test(f),
     );
@@ -372,49 +311,74 @@ function otherPlaces(pc) {
     return { stops, notes };
 }
 
-/** Why the run can't start, one line each; empty when it can. */
+/** Why the run can't start, one line each with what to do; empty when it can. */
 function problemsOf(pc, { steps, stands, begun, back, stops }) {
-    const odd = steps.flatMap(({ what }, i) => {
+    if (back && !begun) return [`there is no move to undo (~/${RECORD})`];
+    const odd = steps.flatMap(({ what, skips, ready = 'put it back as it was' }, i) => {
         const is = stands[i];
-        if (is === 'before' || (is === 'after' && begun)) return [];
-        return [`${what}: ${is === 'after' ? "it isn't there to change" : is}`];
+        if (is === 'before' || (is === 'after' && begun) || (back && skips)) return [];
+        const why = is === 'after' ? `it is so already → ${ready}, then run this again` : is;
+        return [`${what}: ${why}`];
     });
-    if (back) return begun ? odd : [`there is no move to undo (~/${RECORD})`];
-    return [...odd, ...stops, ...(begun ? [] : inTheWay(pc))];
+    return back ? odd : [...odd, ...stops, ...(begun ? [] : inTheWay(pc))];
 }
+
+const isOdd = state => state !== 'before' && state !== 'after';
 
 function printSteps({ steps, stands, begun, back, say }) {
     const [due, would] = back ? ['after', 'would undo'] : ['before', 'would'];
-    const lines = steps.map(({ what }, i) => {
-        const done = begun && ['before', 'after'].includes(stands[i]);
-        return `${stands[i] === due ? would : done ? 'done already' : 'STOPS'}: ${what}`;
-    });
+    const wordFor = (stand, skips) => {
+        if (stand === due) return would;
+        if (isOdd(stand)) return back && skips ? 'would leave as it is' : 'STOPS';
+        return begun ? 'done already' : 'STOPS';
+    };
+    const lines = steps.map(({ what, skips }, i) => `${wordFor(stands[i], skips)}: ${what}`);
     for (const line of back ? lines.reverse() : lines) say(line);
 }
 
 function goBack(pc, { steps, say }) {
     setDeployAside(pc, say);
     for (const s of [...steps].reverse()) {
-        if (s.state() === 'before') continue;
+        const is = s.state();
+        if (is === 'before') continue;
+        if (isOdd(is) && s.skips) {
+            say(`left as it is: ${is}${s.skips.leave()}`);
+            continue;
+        }
         s.back();
         say(`undone: ${s.what}`);
     }
     pc.move(RECORD, pc.freeName(`${ASIDE}/undone-`, '.json'));
-    say(
-        'GameSlate is back. If Mabel was deployed since the move, deploy the last GameSlate build.',
-    );
+    say('GameSlate is back, with the build and the paired devices it had.');
 }
 
 function goOn(pc, { steps, begun, say }) {
     if (!begun) {
+        const record = { startedAt: new Date().toISOString(), hadNames: hasNames(pc) };
         pc.disk.mkdir(pc.abs(ASIDE));
-        pc.put(RECORD, `${JSON.stringify({ startedAt: new Date().toISOString() })}\n`, 0o600);
+        pc.put(RECORD, `${JSON.stringify(record)}\n`, 0o600);
     }
     for (const s of steps) {
         if (s.state() === 'after') continue;
         s.go();
         say(`done: ${s.what}`);
     }
+}
+
+/* the first screen to open Mabel claims it (docs/specs/pairing.md), so nothing else may be first */
+const MOVED = [
+    'Moved. Now deploy Mabel.',
+    'The first screen to open it becomes the main one. So until the iPad has opened it, open it',
+    'nowhere else: no UI check, no `yarn pc`, no Mabel in Steam. Then `mabel pairing list` should',
+    'show the iPad alone, as the main one; if not, `mabel pairing reset` starts over.',
+    'After that, run `yarn runner:setup`.',
+];
+
+/* what a run stopped by a full disk, say, leaves, and the way on */
+function stoppedText(pc, e) {
+    const why = e instanceof Error ? e.message : String(e);
+    if (!pc.isThere(RECORD)) return `${why}\nNothing was moved.`;
+    return `${why}\nStopped half-way: the PC is half-moved and GameSlate is off. Once that is put right, run this again with --go to finish the move, or with --back to undo it.`;
 }
 
 /**
@@ -430,23 +394,30 @@ export async function movePc({ games, say, go, back, dryRun, disk = DISK, ...whe
     const print = dryRun || !(go || back);
     if (print) printSteps(run);
     const problems = [
-        ...(await games()).map(g => `a game is running: ${g}`),
+        ...(await games()).map(g => `a game is running: ${g} → quit it, then run this again`),
         ...problemsOf(pc, { ...run, stops }),
     ];
     if (problems.length)
         throw new Error(`nothing changed:\n${problems.map(p => `  ${p}`).join('\n')}`);
-    if (!print) (back ? goBack : goOn)(pc, run);
+    try {
+        if (!print) (back ? goBack : goOn)(pc, run);
+    } catch (e) {
+        throw new Error(stoppedText(pc, e), { cause: e });
+    }
     if (back) return;
     for (const note of notes) say(note);
-    if (go) say('Moved. Now deploy Mabel, then run `yarn runner:setup`.');
+    if (go) for (const line of MOVED) say(line);
 }
 
 /* the check runner's own rule for what is a game, as `gs-game running` asks it (gaming-pc.md) */
-async function runningGames(home) {
+export async function runningGames(home) {
     const lib = ['gameslate-runner', 'mabel-runner']
         .map(d => path.join(home, d, 'lib/remote-check-games.mjs'))
         .find(f => fs.existsSync(f));
-    if (!lib) return ["the check runner isn't here, so nothing can tell"];
+    if (!lib)
+        throw new Error(
+            "nothing changed: the check runner isn't here, so nothing can tell whether a game runs → run `yarn runner:setup`, then this again",
+        );
     const g = await import(pathToFileURL(lib).href);
     const all = g.listProcesses();
     const ours = new Set(g.runnerPids(all, home));
