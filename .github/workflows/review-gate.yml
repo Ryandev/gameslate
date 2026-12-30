@@ -1,7 +1,7 @@
 name: Review gate
 
-# Posts the `review-gate` commit status on a pull request's head: passing when the repository
-# owner's latest review comment says `ready` and covers the head (docs/specs/review-gate.md, #182).
+# Posts the `review-gate` commit status on a pull request's head: passing when the maintainer's
+# latest review comment says `ready` and covers the head (docs/specs/review-gate.md, #182).
 # A comment's text is data from anyone on a public repo: the command reads it from the API and
 # no `run:` line below holds an expression, so none of it can reach a shell.
 # Two jobs: `verdict` checks out and runs the command with a read-only token and only prints the
