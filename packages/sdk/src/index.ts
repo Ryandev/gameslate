@@ -8,6 +8,7 @@ export * from './map/levels.js';
 export * from './map/camera-projection.js';
 export * from './map/goal-pins.js';
 export * from './map/place-links.js';
+export * from './map/room-things.js';
 export * from './logic.js';
 export * from './condition.js';
 export * from './catalogue/catalogue.js';

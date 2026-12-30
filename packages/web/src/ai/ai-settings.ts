@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { HIDDEN, hideKeyShapes, wrongAiForKey } from './key-shapes.js';
+import { HIDDEN, hideKeyShapes, holdsKeyShape, wrongAiForKey } from './key-shapes.js';
 import { limitMessage, limitState, type UsageRecord } from './llm-usage.js';
 import { isOwnNetworkAddress } from '../connection/own-network.js';
 import * as page from '../connection/secure-page.js';
@@ -500,12 +500,22 @@ function headersFor(e: AiEndpoint, url: string, pageOrigin: string): Record<stri
     return { 'content-type': 'application/json', ...auth };
 }
 
+/* a shorter "key" (a local server's "x") would be found in ordinary words */
+const MIN_HIDDEN_KEY = 4;
+
 /** Text to show the player (a provider's error, a network failure), with the key and anything
  * shaped like one taken out (SETTINGS-28). */
 export function hideKey(e: AiEndpoint, text: string): string {
     const key = e.apiKey.trim();
-    const withoutKey = key.length >= 4 ? text.split(key).join(HIDDEN) : text;
+    const withoutKey = key.length >= MIN_HIDDEN_KEY ? text.split(key).join(HIDDEN) : text;
     return hideKeyShapes(withoutKey);
+}
+
+/** Whether a text the player didn't type as this question holds this device's key or anything shaped
+ * like one: it is never sent (CHAT-30). */
+export function holdsKey(e: AiEndpoint, text: string): boolean {
+    const key = e.apiKey.trim();
+    return holdsKeyShape(text) || (key.length >= MIN_HIDDEN_KEY && text.includes(key));
 }
 
 /** The settings for a `#carry=` link (hostSwitch.ts), without the key (SETTINGS-27): whether

@@ -22,11 +22,10 @@ import { DoneMark } from './GuideBits.js';
 import { NextCard, useGoToNext } from './NextCard.js';
 import { sectionCount, UntrackedCount } from './MissionList.js';
 import { keptBack, useSpoilers } from './Spoilers.js';
-import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { mayShowArt, type StepArt } from './step-art.js';
 import { stepHowKey, stepHowOpen } from './step-how.js';
 import { StepPic } from './StepPic.js';
-import { guideView, stepView } from './WalkthroughPassedOver.js';
+import { chapterView, stepView } from './WalkthroughPassedOver.js';
 import { ChapterSteps, type Shared, type StepRowView } from './WalkthroughSteps.js';
 
 /**
@@ -229,28 +228,6 @@ function useOpenChapters(reading: NextReading) {
         isOpen: (id: string) => open.get(id) ?? isNext(id),
         set: (id: string, isOpen: boolean) => setOpen(was => new Map(was).set(id, isOpen)),
     };
-}
-
-function chapterView(
-    scope: SpoilerScope,
-    reach: WalkthroughReach,
-    c: WalkthroughChapter,
-    seen: Pick<Shared, 'state' | 'ctx'>,
-) {
-    const found = reach.chapter(c.id);
-    const view = guideView(
-        scope,
-        {
-            key: spoilerKey.chapter(c.id),
-            found,
-            revealWhen: c.revealWhen,
-            title: c.title,
-            kind: 'find',
-        },
-        seen,
-    );
-    /* SPOILERS-54: a chapter ahead is counted, never a "?" row that opens */
-    return view === 'masked' ? 'withheld' : view;
 }
 
 /** The line over the chapters ahead; with a story unread how many are kept back isn't known, so it isn't said. */

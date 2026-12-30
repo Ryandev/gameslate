@@ -97,8 +97,21 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.57.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract.
+`0.5.x` to `0.58.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract.
 
+- **0.58.0** (CHAT-20 to CHAT-22, #1153): what there is to use in a room, for the built-in chat. A
+  catalogue may name the kinds (`roomThings`: `id`, `name`, `workedBy`, `does`, `note`, the words
+  `states: { used, unused }`, `moves` for one that rises and sinks, and `reference`, the Ref entry that says how it is worked), and a floor
+  of a built map may place them (`things`: `id`, `kind`, `room`, `world`, `when`, `usedWhen`,
+  `revealWhen`, `changes`, the ids of the things in the same room it changes, and, on a door,
+  `barredBy`: what stands in its way while that is used, and `until`, what moves it). A question then
+  carries those of the player's room, with whether each is used now, how far it is and which way. A
+  placed thing holds no words: they are the catalogue's. Nothing of it is drawn on the Map. **A plugin
+  that sets either sets `minSdk` to this version, 0.58.0** (0.57.0 is published without them): the schemas are strict, so an older core refuses
+  them.
+- **0.58.0** (MAP-595, MAP-596): `selectMapLayer` no longer holds a floor the map doesn't have (a floor left over from another place is replaced at once); the Map in the web app makes a held floor choice again when the hold ends. A plugin changes nothing.
+- **0.58.0** (REPORTS-56): `PageProblemBodySchema` also takes `map-not-drawn` with a `reason`
+  (`MapNotDrawnSchema`), and a page's `ProblemRecord` may be one. Core-internal: a plugin never sees it.
 - **0.57.0** (PAIRING-137 to 139): a paired device in `PairingView` may carry `givenName`, the name
   typed for it, beside `name`, the PC's guess; `PairingRenameBodySchema`, `DEVICE_NAME_MAX` and
   `deviceLabel(device)` go with it. Core-internal: a plugin never sees it.

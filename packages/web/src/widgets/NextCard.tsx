@@ -5,20 +5,13 @@ import { prefersReducedMotion } from '../hooks/prefersReducedMotion.js';
 import { scroller } from './keepInPlace.js';
 import { splitOnNames } from './key-names.js';
 import { useSpoilers } from './Spoilers.js';
+import { nextPlace } from './next-place.js';
 import { artAllowance, hasArt, type StepArt } from './step-art.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { StepPic } from './StepPic.js';
 import { useCutArt } from './useCutArt.js';
 import { StepDetails, type Shared } from './WalkthroughSteps.js';
 import { PassedOver } from './WalkthroughPassedOver.js';
-
-/* the step's area, or its chapter's, or where the player stands, and whether it may be named:
- * visited, or here (SPOILERS-55) */
-function nextPlace(scope: SpoilerScope, next: NonNullable<ReturnType<typeof findNextStep>>) {
-    const where = next.step.locationId ?? next.chapter.locationId ?? scope.here;
-    const visited = where !== undefined && (scope.visited.has(where) || scope.here === where);
-    return { where, visited };
-}
 
 /* SPOILERS-77: at the middle level the card says where, under SPOILERS-55's visited rule */
 function nextPlaceName(
