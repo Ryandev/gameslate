@@ -1265,10 +1265,12 @@ table, `common/headless-buttons.ts`:
 | `rpcs3` | Cross Circle Square Triangle Start Select, PS Button, Up Down Left Right (the D-pad), L1 R1 L2 R2 L3 R3, Stick and Right Stick Up Down Left Right (pushed all the way; on Xenia's keys, W A S D and I J K L) | X keys by XTEST into the headless display (gamescope gives the game the keyboard; nothing else is on that display) and RPCS3's Keyboard pad in the headless profile |
 | `retroarch:dolphin` (GameCube) | A B X Y Z L R Start, Up Down Left Right (the D-pad), Stick Up Down Left Right and the diagonals Stick Up Left, Up Right, Down Left, Down Right (pushed all the way), Right Stick Up Down Left Right (the C-stick) | RetroArch's network RetroPad (`pad:<BUTTON>`, UDP 55400), so no keyboard and no focus |
 | `retroarch:flycast` (Dreamcast) | A B X Y L R (the triggers) Start, Up Down Left Right (the D-pad), Stick Up Down Left Right | the network RetroPad, as the Dolphin core; Flycast's descriptors put the Dreamcast's A on the RetroPad's B and its X on the RetroPad's Y |
+| `retroarch:mednafen_psx_hw` (PlayStation) | Cross Circle Square Triangle Start Select, Up Down Left Right (the D-pad), L1 R1 L2 R2 | the network RetroPad, from `psx/psx-headless-pad.ts`; Cross is the RetroPad's bottom button, B |
+| `retroarch:snes9x` (Super Nintendo) | A B X Y L R Start Select, Up Down Left Right (the cross) | the network RetroPad, from `snes/snes-headless-pad.ts`; each button is its namesake there |
 | `xenia` (Xbox 360; Xenia's Windows build under Wine, known by the program its preloader runs) | A B X Y Start Back Guide, LB RB LT RT, LS RS (stick clicks), Up Down Left Right (the D-pad), Stick and Right Stick Up Down Left Right | X keys by XTEST into the headless display (Wine gives Xenia's window the keyboard) and Xenia's keyboard pad (`keyboard_mode = 1`, WinKey binds) in the headless profile |
 
-Another core (mupen64plus, a PS1 core) needs its row, from the core's input
-descriptors, before a recipe can press in it.
+Another core (mupen64plus, another PS1 core) needs its map, from the core's input descriptors, in its
+console's folder (`packages/drive/src/<console>/`), and its row here, before a recipe can press in it.
 
 RPCS3's pad config names the sticks' directions `Left Stick Up` and so on; the table's
 `setting` maps the shared names to them. The profile's pad is written again on every headless
