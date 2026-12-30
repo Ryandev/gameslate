@@ -26,9 +26,9 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
   pixels: maps built before the update then put the player in the wrong place, and every distance is
   wrong (Chrono Cross, core #829).
 
-- **A 2D game may have drawn the map already.** Look for its own map object before you draw from collision or
-  scenery: Hollow Knight's holds a finished drawing of nearly every room and where it goes, and outlines
-  alone read as bare (2026-12-29).
+- **Draw the real place, not the game's map screen** (the maintainer, 2026-12-30: "the game not the map from
+  the game"). Use the game's map object for where a room goes, its floor and its name, and at most as a
+  zoomed-out or second view: Hollow Knight's drawings read as an outline until its rooms were rendered.
 - **A hand-drawn map is out of scale on purpose.** Measure, room by room, how much of the floor the player can
   stand on is on the drawing. Open an area under a set share in Outline (`opensAs: 'outline'`, sdk 0.55.0), by
   area, never by room: the look must not change at a door. Never bend a room to fit.
