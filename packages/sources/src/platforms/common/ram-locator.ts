@@ -1,7 +1,7 @@
 import createDebug from 'debug';
 import type { BootCodeHit, MemoryRegion, ProcessMemory, RamAnchor } from './console-memory.js';
 import type { LiveCopyPicker } from './live-copy.js';
-import { memoryJob, searchJob, type MemorySearches } from './ram-search.js';
+import { mapsPathOf, memoryJob, searchJob, type MemorySearches } from './ram-search.js';
 
 /*
  * Finding a console's RAM in a running emulator across polls: each anchor's search runs in the
@@ -77,7 +77,8 @@ export function locateRam(
     const jobFor = (needle: Uint8Array) =>
         search.readThroughMemory
             ? memoryJob(mem, lookup.regions(), needle)
-            : searchJob(memPath, lookup.regions(), needle);
+            : /* RetroArch frees memory of its own while a game starts, so a region can go meanwhile */
+              searchJob(memPath, lookup.regions(), needle, { mapsPath: mapsPathOf(memPath) });
     for (const [i, anchor] of lookup.anchors.entries()) {
         const key = lookup.keyOf(i);
         const hits = searches.hits(key, () => jobFor(anchor.needle));
