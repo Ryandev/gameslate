@@ -1059,8 +1059,17 @@ describe.runIf(LIVE)('the installer on Windows (MABEL_WINDOWS_LIVE=1, MABEL_INST
                     staged: null,
                     holdThrough: '99.0.0',
                 });
+                /* the daemon removes the note first and the failed build's folder after it
+                 * (put-back.ts clearPutBack), and a folder takes longer to remove on Windows: wait
+                 * for the folders too, never read them the moment the note is gone */
                 for (const left of ['trial', 'failed', 'next', 'previous'])
-                    expect(fs.existsSync(path.join(update, left)), left).toBe(false);
+                    expect(
+                        await waitFor(
+                            () => !fs.existsSync(path.join(update, left)),
+                            START_BUDGET_MS,
+                        ),
+                        left,
+                    ).toBe(true);
                 expect(said()).toMatch(/The update didn't start \(exit code 3,/);
                 expect(said()).toMatch(/The build before it was put back\./);
 
