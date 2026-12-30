@@ -2,7 +2,7 @@ import { viewportClass } from './map-mode.js';
 import { MapStatusBars } from './MapStatusBars.js';
 import { useLayoutEffect } from 'react';
 import { isSharedFloor } from '../session/sharedLayers.js';
-import { baseMapProps, useBaseMap } from './useBaseMap.js';
+import { baseMapProps, type useBaseMap } from './useBaseMap.js';
 import {
     guard,
     spoilerKey,
@@ -73,6 +73,7 @@ export interface MapPartProps {
     pins: VisiblePins;
     pop: MapPopovers;
     el: MapElements;
+    baseMap: ReturnType<typeof useBaseMap>;
 }
 
 /** The floor tabs and buttons along the top, and the options popover they open. */
@@ -129,6 +130,7 @@ export function MapChromeLayer({
                     options={mapOptions}
                     onChange={p.onChangeMapOptions}
                     modes={v.base.modes}
+                    opensAs={v.view3d.layer.opensAs}
                     hasPlaceNames={namesDrawn}
                     hasHealthBars={p.gameState?.enemies?.some(e => e.health) ?? false}
                     hasLevelBar={p.catalogue?.levelProgress !== undefined}
@@ -319,16 +321,15 @@ function placeMarksOf(
 export function MapViewport({
     p,
     activeLayer,
-    playerLayer,
     v,
     pins,
     pop,
     el,
     floorTags,
+    baseMap,
 }: MapPartProps & { floorTags: FloorTags }) {
     const { gameState, manualDoneForGame, pinRules } = p;
     const tilted = v.isTiltedOrRotated;
-    const baseMap = useBaseMap(p, v, activeLayer, playerLayer);
     const litExit = useLitExit(
         p.viewing?.cameFrom,
         pins.landmarks.filter(lm => !pins.unseen.ids.has(lm.id)),

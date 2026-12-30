@@ -1,15 +1,31 @@
 import type { ReactNode } from 'react';
-import { withMapMode } from './map-mode.js';
+import { withModePicked } from './map-mode.js';
 import { isSharedFloor } from '../session/sharedLayers.js';
 import { followOwn } from './followOwn.js';
 import { CameraTools, RouteBanner } from './MapChrome.js';
 import { useNoMapYet } from './MapFloorUnvisited.js';
 import type { MapPartProps } from './MapPanelParts.js';
 
-/** The notes over the camera tools: the build's, why routes are off, and the route banner. */
+type Note = { text: string; retry: (() => void) | null };
+
+function MapNote({ note }: { note: Note | null }) {
+    return note === null ? null : (
+        <div className="map-nav-problem" role="status">
+            {note.text}
+            {note.retry && (
+                <button type="button" className="map-nav-retry" onClick={note.retry}>
+                    Retry
+                </button>
+            )}
+        </div>
+    );
+}
+
+/** The notes over the camera tools: the build's, why the picture isn't drawn, why routes are off, and the route banner. */
 function MapBarNotes(props: {
     mapsBuild: string | null;
-    navProblem: { text: string; retry: (() => void) | null } | null;
+    pictureProblem: Note | null;
+    navProblem: Note | null;
     banner: ReactNode;
 }) {
     const { mapsBuild, navProblem } = props;
@@ -20,16 +36,8 @@ function MapBarNotes(props: {
                     {mapsBuild}
                 </div>
             )}
-            {navProblem && (
-                <div className="map-nav-problem" role="status">
-                    {navProblem.text}
-                    {navProblem.retry && (
-                        <button type="button" className="map-nav-retry" onClick={navProblem.retry}>
-                            Retry
-                        </button>
-                    )}
-                </div>
-            )}
+            <MapNote note={props.pictureProblem} />
+            <MapNote note={navProblem} />
             {props.banner}
         </div>
     );
@@ -44,19 +52,17 @@ export function MapBottomBar({
     wayfinding,
     onCenter,
     navProblem,
-    mapsBuild,
+    baseMap,
     activeLayer,
     onShowOwn,
-}: Pick<MapPartProps, 'p' | 'v' | 'el' | 'activeLayer'> & {
+}: Pick<MapPartProps, 'p' | 'v' | 'el' | 'activeLayer' | 'baseMap'> & {
     /** back to the player's own floor (Follow on a shared floor, MAP-509) */
     onShowOwn: () => void;
     bannerLabel: string | null;
     wayfinding: boolean;
     onCenter: () => void;
     /** why walking routes are off on this map (MAP-14), and a retry when trying again may work */
-    navProblem: { text: string; retry: (() => void) | null } | null;
-    /** that older asset code built this game's maps (MAP-17): once, not per floor */
-    mapsBuild: string | null;
+    navProblem: Note | null;
 }) {
     const { camera, hudState, base } = v;
     /* every floor held back: Tilt, Render and Follow have nothing to act on (MAP-582) */
@@ -64,7 +70,9 @@ export function MapBottomBar({
     return (
         <div className="map-bar-bottom">
             <MapBarNotes
-                mapsBuild={mapsBuild}
+                /* MAP-17: once, not per floor */
+                mapsBuild={p.mapsBuild}
+                pictureProblem={baseMap.pictureProblem}
                 navProblem={navProblem}
                 banner={
                     bannerLabel && (
@@ -88,7 +96,9 @@ export function MapBottomBar({
                     modes={base.modes}
                     mode={base.mode}
                     onChangeMode={mapMode =>
-                        p.onChangeMapOptions(withMapMode(p.mapOptions, mapMode))
+                        p.onChangeMapOptions(
+                            withModePicked(p.mapOptions, mapMode, activeLayer.opensAs),
+                        )
                     }
                     follow={hudState.follow}
                     onToggleFollow={

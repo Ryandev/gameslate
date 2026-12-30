@@ -13,6 +13,7 @@ import {
     type Place,
 } from './app-props.js';
 import { ChatPanel } from './panels/ChatPanel.js';
+import { ChatBusySlot } from './panels/AiBusyCard.js';
 import { CollectibleSheetSlot } from './panels/CollectibleSheetSlot.js';
 import { mayChangeOf, usePairing, type PairingApi, type PairingDoor } from './hooks/usePairing.js';
 import { useReloadOnStrictPage } from './hooks/useReloadOnStrictPage.js';
@@ -155,6 +156,7 @@ function ChatSlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps }) {
             turns={chat.chatTurns}
             onClearChat={chat.clearChat}
             streaming={chat.streaming}
+            busyCard={<ChatBusySlot chat={chat} prefs={prefs} />}
             draft={chat.inputDraft}
             onChangeDraft={chat.setInputDraft}
             chatLogRef={chat.chatLogRef}
@@ -225,6 +227,7 @@ function PageBody(props: {
     place: Place;
     guides: GuideTabs;
     live: boolean;
+    onSelect: (page: Page) => void;
 }) {
     const { m, pairing, page, chrome, guides, live } = props;
     const askSpoilersFor = spoilerQuestionFor(m);
@@ -255,7 +258,12 @@ function PageBody(props: {
                         />
                     )
                 ) : page === 'settings' ? (
-                    <SettingsSlot m={m} titleStrip={chrome.titleStrip} pairing={pairing} />
+                    <SettingsSlot
+                        m={m}
+                        titleStrip={chrome.titleStrip}
+                        pairing={pairing}
+                        onStartChat={() => props.onSelect('chat')}
+                    />
                 ) : isGuidePage(page) ? (
                     <GuideInFront guides={guides} />
                 ) : askSpoilersFor && page === 'chat' ? (
@@ -405,6 +413,7 @@ function Shell({ m, door }: { m: AppModel; door?: PairingDoor | undefined }) {
                     place={{ title: loc.placeTitle }}
                     guides={guides}
                     live={live}
+                    onSelect={select}
                 />
                 {live && (
                     <GuideAddSlot

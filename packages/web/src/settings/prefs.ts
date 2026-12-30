@@ -21,6 +21,7 @@ const SavedMapOptionsSchema = z
             .preprocess(v => (v === 'drawn' ? 'render' : v), z.enum(MAP_MODES))
             .optional()
             .catch(undefined),
+        outlineFirstMode: z.enum(MAP_MODES).optional().catch(undefined),
         enable3dGestures: optBool,
         showUncollected: optBool,
         showSecrets: optBool,
@@ -121,6 +122,7 @@ export function mapOptionsFromSaved(raw: unknown): MapOptions {
             showFloorExits: onUnlessOff(saved.showFloorExits),
             showNextMark: onUnlessOff(saved.showNextMark),
             groupPinsBelowZoom: saved.groupPinsBelowZoom ?? GROUP_BELOW_ZOOM.default,
+            ...(saved.outlineFirstMode ? { outlineFirstMode: saved.outlineFirstMode } : {}),
             ...(saved.pinCategories ? { pinCategories: saved.pinCategories } : {}),
             ...(saved.cellsLeft ? { cellsLeft: saved.cellsLeft } : {}),
         },

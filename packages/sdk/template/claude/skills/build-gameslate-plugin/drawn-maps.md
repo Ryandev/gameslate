@@ -26,6 +26,17 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
   pixels: maps built before the update then put the player in the wrong place, and every distance is
   wrong (Chrono Cross, core #829).
 
+- **A 2D game may have drawn the map already.** Look for its own map object before you draw from collision or
+  scenery: Hollow Knight's holds a finished drawing of nearly every room and where it goes, and outlines
+  alone read as bare (2026-12-29).
+- **A hand-drawn map is out of scale on purpose.** Measure, room by room, how much of the floor the player can
+  stand on is on the drawing. Below a share fixed beforehand, open there in Outline (`opensAs: 'outline'`,
+  sdk 0.55.0); never bend a room to fit.
+- **A drawing can be blank on purpose:** the game shows some rooms only in parts. Let those through by a rule and stop on
+  any other blank.
+- **A hidden part painted over its room shows early** unless its silhouette is cut out of the room's
+  own area (`cellAreas`) until it is found.
+
 ## Painting
 
 - **Choose what to cut away by the heights a player can stand at,** so a roof goes and a bridge stays.
@@ -35,6 +46,9 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
   strokes too, and take shadows and drop lines from the side two tiles share.
 - **Brighten with one curve for the whole map, near-black left alone:** a curve a room shows at the
   joins, and lifted black turns empty space into ground.
+- **Look at a new picture with fog on, and on the Whole map.** Rooms been in were darker than the app's grey for the
+  rest, so the map read backwards. Choose each area's ground by how light it is against that grey, not by one
+  lift for all.
 - **Size pictures for an iPad,** zoomed in, not for a phone or a contact sheet.
 
 ## Proof

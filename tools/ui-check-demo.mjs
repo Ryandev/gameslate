@@ -51,6 +51,7 @@ import { checkChecklistMarks } from './ui-check-marks.mjs';
 import { checkEntryFacts, FACTS_REACHED } from './ui-check-facts.mjs';
 import { checkCredits } from './ui-check-credits.mjs';
 import { checkPluginFiles, pluginFilesUnreached } from './ui-check-plugin-files.mjs';
+import { checkAiSetup } from './ui-check-ai-setup.mjs';
 import { checkAiUsageBars } from './ui-check-ai-usage.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
 import { mapPinchUnreached } from './ui-check-map-pinch.mjs';
@@ -65,6 +66,9 @@ import { checkHostSwitch } from './ui-check-host-switch.mjs';
 import { checkUnpairedPage } from './ui-check-unpaired.mjs';
 import { checkRing } from './ui-check-ring.mjs';
 import { checkPairCode } from './ui-check-pair-code.mjs';
+import { checkSteamQr } from './ui-check-steam-qr.mjs';
+import { checkSteamSound } from './ui-check-steam-sound.mjs';
+import { checkSteamSettings } from './ui-check-steam-settings.mjs';
 import { checkShareSheet } from './ui-check-share-sheet.mjs';
 import { demoRun, partsAtOnce, verdict } from './demo-parts.mjs';
 import { endDemo } from './demo-stamp.mjs';
@@ -439,7 +443,11 @@ async function checkShellPart(browser, demo, at) {
     await checkUnpairedPage({ chromium: browser.raw, webkit: safari.raw }, where);
     await checkRing({ chromium: browser.raw, webkit: safari.raw }, where);
     await checkPairCode({ chromium: browser.raw, webkit: safari.raw }, where);
+    await checkSteamSettings({ chromium: browser.raw, webkit: safari.raw }, where);
+    await checkSteamQr({ chromium: browser.raw, webkit: safari.raw }, where);
+    await checkSteamSound({ chromium: browser.raw, webkit: safari.raw }, where);
     await checkShareSheet({ chromium: browser.raw, webkit: safari.raw }, where);
+    await checkAiSetup({ chromium: browser, webkit: safari }, where);
 }
 
 const parts = [

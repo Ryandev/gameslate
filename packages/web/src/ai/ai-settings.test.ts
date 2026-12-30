@@ -84,6 +84,14 @@ describe('settings saved on the device', () => {
         expect(llmSettingsFromSaved(own, HOST).baseUrl).toBe('http://box.lan:4000/v1');
     });
 
+    it.each(['claude-sonnet-5-5', 'claude-haiku-4-5', 'claude-opus-5-5'])(
+        'SETTINGS-850: %s, saved on the device, stays as the player chose it',
+        model => {
+            const saved = { ...settingsForKind('anthropic', HOST), apiKey: 'k', model };
+            expect(llmSettingsFromSaved(saved, HOST).model).toBe(model);
+        },
+    );
+
     it('starts as an Anthropic API key with nothing saved, or something unreadable', () => {
         for (const raw of [undefined, null, 42, { kind: 'nope' }]) {
             expect(llmSettingsFromSaved(raw, HOST)).toEqual(settingsForKind('anthropic', HOST));
@@ -152,7 +160,7 @@ describe('settingsProblem', () => {
 describe('modelFor', () => {
     it('Anthropic answers short calls on Haiku; an OpenAI-style type keeps its own model', () => {
         const a = { ...settingsForKind('anthropic', HOST), model: 'claude-big' };
-        expect(modelFor(a, true)).toBe('claude-haiku-4-5');
+        expect(modelFor(a, true)).toBe('claude-haiku-5-5');
         expect(modelFor(a, false)).toBe('claude-big');
         const o = { ...settingsForKind('openrouter', HOST), model: 'x/y' };
         expect(modelFor(o, true)).toBe('x/y');
@@ -203,6 +211,42 @@ describe('where the AI key may go', () => {
             keyedHeaders(litellm, { method: 'GET', url: 'http://192.168.1.9:4000/v1/models' }, PAGE)
                 .authorization,
         ).toBe('Bearer sk-test-key');
+    });
+
+    it.each([
+        ['openai', 'AIzaSyMadeUp', 'This looks like a Google key: pick Google Gemini above.'],
+        ['gemini', 'sk-ant-api03-x', 'This looks like an Anthropic key: pick Anthropic above.'],
+        ['openai', 'sk-or-v1-x', 'This looks like an OpenRouter key: pick OpenRouter above.'],
+        ['anthropic', ' AIzaSyMadeUp ', 'This looks like a Google key: pick Google Gemini above.'],
+    ] as const)("SETTINGS-25: %s is never sent another AI's key (%s)", (kind, apiKey, says) => {
+        const at = settingsForKind(kind, HOST).baseUrl;
+        const s = { ...keyed(kind, at), apiKey };
+        expect(keyDestinationProblem(s, `${at}/models`, PAGE)).toBe(says);
+        expect(() => keyedHeaders(s, { method: 'GET', url: `${at}/models` }, PAGE)).toThrow(says);
+        expect(() => spendingHeaders(s, `${at}/chat/completions`, SPEND, PAGE)).toThrow(says);
+    });
+
+    it.each(
+        (['litellm', 'openai-compatible'] as const).flatMap(kind =>
+            ['sk-ant-api03-x', 'sk-or-v1-x', 'AIzaSyMadeUp'].map(apiKey => [kind, apiKey] as const),
+        ),
+    )("SETTINGS-25: %s, the player's own server, may take any key (%s)", (kind, apiKey) => {
+        const own = 'http://192.168.1.9:4000/v1';
+        const s = { ...keyed(kind, own), apiKey };
+        const listed = keyedHeaders(s, { method: 'GET', url: `${own}/models` }, PAGE);
+        expect(listed.authorization).toBe(`Bearer ${apiKey}`);
+        const asked = spendingHeaders(s, `${own}/chat/completions`, SPEND, PAGE);
+        expect(asked.authorization).toBe(`Bearer ${apiKey}`);
+    });
+
+    it.each([
+        ['gemini', 'AIzaSyMadeUp'],
+        ['anthropic', 'sk-ant-api03-x'],
+        ['openrouter', 'sk-or-v1-x'],
+        ['openai', 'sk-proj-x'],
+    ] as const)('SETTINGS-25: %s still gets its own key', (kind, apiKey) => {
+        const s = { ...keyed(kind), apiKey };
+        expect(keyDestinationProblem(s, `${s.baseUrl}/v1/models`, PAGE)).toBeNull();
     });
 
     it('SETTINGS-26: never sends it to the gaming PC, even when the address is the page', () => {

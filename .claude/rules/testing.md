@@ -87,6 +87,10 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
 - `yarn ui:demo` also runs in WebKit (Safari's engine) at iPad size: install it once with
   `yarn playwright install webkit` (its system libraries need root:
   `sudo <node> node_modules/playwright-core/cli.js install-deps webkit`, node by its full path).
+- **What a page fetches is tested with each request failing once**, and the page then draws: a picture
+  whose one request was lost stayed blank for good, in every mode, with no word (MAP-585, 2026-12-29).
+  A saved choice (Outline) is tried on each new kind of map too: a paper sheet's was a grey box.
+  An old iPad (iPadOS 16) is Playwright 1.35's WebKit 16.4, in a folder of its own, not the current one.
 - A core UI change is looked at on a real game's data too, on a phone and an iPad: the area name lay
   over the boss's name on the Map, found only in pictures of Castlevania (#469, 2026-12-24).
   One drawn for a single game is looked at on a second before it is shared: Castlevania's moon was on
@@ -382,6 +386,12 @@ in place of one that catches nothing. Why: on 2026-12-25 one evening's test of M
 Castlevania found six such faults, every one visible on the screen, after all checks had passed. The
 first pass, that night, took two minutes a game to judge, and both judges put the same fault at or near the
 top: an enemy's card that never says how to beat it.
+
+**Try it the way the maintainer will, before asking.** The shortcut's own command, the installed version, the
+save already loaded, and Mabel on the kind of device they hold (their iPad runs an old Safari), with the Map
+seen drawing. Offer nothing until every part is in place, and ask for one short thing. Why: on 2026-12-29 they
+were sent to Silent Hill, whose Map had only been seen in a laptop's browser and was empty on their iPad, and to
+four games whose saves weren't there yet. "I'm not faffing around with this. I'll test it, if its a quick test only."
 
 Name only what you've found in `packages/web/src`, with the file, and say how to make it show
 (the state it needs). On 2026-11-29 a "check the magic bar's percentage" went to the maintainer for a bar

@@ -283,6 +283,19 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   (`docs/signing.md`). A link, a special file or a path too long for a tar header is refused. Equal
   bytes also need the same Node (the deflate stream is zlib's) and the same built files, which a
   second machine's `yarn build` has not been shown to give.
+- **LINUXINSTALL-40** An update that is put back (it didn't answer, or the swap failed) puts back what
+  the new daemon recorded of the plugin choice too, not only `plugins-wanted.json`: the old
+  `installed/installed.json` is kept beside the old install when a choice is written and restored
+  with it (removed, when there was none). Otherwise the old file, under another `installId`, is read
+  again as a new choice (plugins the player took out are wanted again), and an old default "all" is
+  ignored for the failed run's choice, which then stays (`first-start-choice.test.ts` pins both
+  reads). The daemon had no answer to give the player in the meantime, so nothing of theirs is lost.
+  (the lead, #1090 review, #1105, 2026-12-29)
+- **LINUXINSTALL-41** A link to a file at `plugins-wanted.json` is never replaced by a plain file: a
+  run that would write a choice stops before anything is written, saying the file is a link and that
+  nothing was changed; a run with no choice to write leaves the link and its target as they are.
+  (decided in #1105: refuse, since writing through the link would be neither atomic nor put back by
+  a move.)
 - _LINUXINSTALL-21 (not built: needs the updater, `updates.md` UPDATES-08 builds it in the Windows
   tester's build only) Automatic updates on Linux, with Settings' switch, from the same signed
   manifest. Until then re-running the install line updates._

@@ -1824,3 +1824,46 @@ map, MAP-518), never from a game's name.
   launched meanwhile waits, MAP-86); the line promises nothing automatic. Said only for a game that
   builds maps and has none, never for a game whose own build runs (MAP-45), and not once the other
   build has ended. (#1000, Majora's Mask beside Ocarina of Time's build, 29 Dec.)
+- **MAP-585** A floor's picture that is a mesh (Silent Hill's paper maps, Doom, Metroid Prime, any
+  tilted map) and didn't come from the PC is asked for again, after 1, 2, 4 and 8 s and then every
+  15 s while the floor is shown, and drawn when it comes. A file that came and is damaged is not
+  asked for again. However many parts of the Map ask at once, one request and one picture are loaded.
+  One lost request used to leave the floor empty until the player changed floor.
+  _(the maintainer, 2026-12-29, Silent Hill on an iPad: "still nothing rendered or outline")_
+- **MAP-586** While the picture the Map should be showing can't be drawn, the Map says why, over its
+  bottom tools: "This map's picture couldn't be loaded from the PC. Trying again.", or that it
+  can't be read and to rebuild (a damaged file alone, never an error while drawing). Never in Outline, which draws no picture, and gone once it draws.
+- **MAP-587** When the device takes the Map's graphics context back (asleep, in the background, short
+  of memory), the Map draws again on a new canvas once the page is seen. A device that gives no
+  context, or takes back three within 30 s, shows the plan, and the Map says "This device can't draw
+  this map's picture right now." with a Retry.
+- **MAP-588** A plan that is one plain box and nothing else (no line, no heights) is no outline: a
+  floor with a picture and such a plan has Render alone, as MAP-218's has, and a saved Outline shows
+  Render there, as does one that opens in Outline (MAP-591). Silent Hill's sheets, in Outline, were an
+  empty grey rectangle.
+- **MAP-589** When the PC doesn't answer for a game's registry files, its built maps or the list of
+  their pictures, they are asked for again at MAP-585's pace until it does, and the app says the
+  maps couldn't be loaded meanwhile. A re-sync that isn't answered keeps the pictures already known.
+- **MAP-594** A floor's painted picture, and its drawing (the plan), that the PC didn't give are asked
+  for again at MAP-585's pace and drawn when they come; a drawing that isn't there (404) is not. A
+  painted picture that failed is said as MAP-586's is, and a floor that hides rooms and has no
+  drawing to cut by says "This map couldn't be loaded from the PC." instead of standing empty.
+
+### A picture of another shape than the outline (Hollow Knight's own map drawings)
+
+A game's own drawing of its rooms isn't the shape of the rooms' real ground, so a picture cut to the
+outline would lose its lines, and in places it lies apart from where the player stands.
+
+- **MAP-590** Where a drawing has a `cellAreas` area for a cell its layer names a condition for
+  (`exploredWhen`, `secretWhen`, `drawnWhen`), the picture and its fog (MAP-27) are cut to that area and
+  not to the shapes the Outline draws of the cell. A cell with no area is cut as before. An area of a
+  cell the layer names no condition for cuts nothing and uncovers nothing: it is there for a list's
+  marks (MAP-29), as Castlevania: Symphony of the Night's are, whose Map doesn't change.
+- **MAP-591** A map layer may say it opens in Outline (`opensAs: 'outline'`). With a picture, it opens there
+  whatever mode was picked on other maps, and the switch still offers every mode it has. A layer that says
+  nothing opens as before (MAP-212). _(the maintainer, 2026-12-29, of Hollow Knight: the game's own drawings
+  first, except in Dirtmouth and Howling Cliffs, with Render still there to switch to)_
+- **MAP-592** The pick on maps that open in Outline is kept apart from the general one, by the bottom button
+  and Map Options alike: none until the player picks there, then it holds on every such map and
+  after a reload. Neither pick changes the other.
+- **MAP-593** `opensAs` takes `outline` alone; the registry refuses any other value.

@@ -38,7 +38,7 @@ const make = over => ({
     connectedClients: 2,
     stayAwakeOn: true,
     onToggleStayAwake: noop,
-    llmSettings: { kind: 'anthropic', apiKey: '', tokensPerDay: 0 },
+    llmSettings: { kind: 'anthropic', apiKey: '', baseUrl: '', model: '', tokensPerDay: 0 },
     onChangeLlmSettings: noop,
     aiUsage: { day: '', tokens: 0 },
     chatOptions: { hintTier: 1, drawMapTrails: false },

@@ -360,3 +360,5 @@ just the slot list (gameslate-n64, 2026-12-07).
   2026-12-23).
 - **Check a decomp's spawn function is registered** (in the game's own table of them) before counting
   what it spawns: one nothing calls places nothing (2026-12-25).
+- **Write down who read which routine of an unlicensed source, by name, in the format note.** A review asked whether one rule had
+  been written from the C, and only the agents' transcripts could answer (Resident Evil 2, 2026-12-29).

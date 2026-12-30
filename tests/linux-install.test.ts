@@ -2097,6 +2097,106 @@ describe('the choice of plugins (PLUGINS-27)', () => {
         }
     });
 
+    it.each([
+        ['folder', 'a folder'],
+        ['link', 'a link to a folder'],
+    ])(
+        'PLUGINS-87: a plain run (no choice) with %s at plugins-wanted.json stops too, and does not say the choice is kept',
+        async (how, _said) => {
+            withRelease();
+            const pc = newPc(server);
+            expect((await pc.run({}, [], STUB, ['--plugins', 'beta-game'])).code).toBe(0);
+            const wanted = wantedOf(pc);
+            fs.rmSync(wanted);
+            const target = path.join(pc.home, 'elsewhere');
+            if (how === 'folder') fs.mkdirSync(wanted);
+            else {
+                fs.mkdirSync(target, { recursive: true });
+                fs.symlinkSync(target, wanted);
+            }
+            const run = await pc.run();
+            expect(run.code, run.out).toBe(1);
+            expect(run.err).toContain(`${wanted} is a folder`);
+            expect(run.err).toContain('Nothing was changed');
+            expect(run.out).not.toContain('your plugin choice is kept');
+            expect(stateLeft(pc)).toEqual([]);
+        },
+    );
+
+    it('PLUGINS-87: "Nothing was changed" is true on a home with no install: the folder is refused before the data folder is touched', async () => {
+        withRelease();
+        const pc = newPc(server);
+        fs.mkdirSync(path.join(dataDirOf(pc), 'plugins-wanted.json'), { recursive: true });
+        const before = listing(pc.home);
+        const run = await pc.run({}, [], STUB, ['--plugins', 'none']);
+        expect(run.code).toBe(1);
+        expect(run.err).toContain('Nothing was changed');
+        expect(listing(pc.home)).toEqual(before);
+        const plain = await pc.run();
+        expect(plain.code).toBe(1);
+        expect(listing(pc.home)).toEqual(before);
+    });
+
+    it('LINUXINSTALL-41: a link to a file at plugins-wanted.json is never replaced by a plain file: a choice is refused, a plain run leaves it', async () => {
+        withRelease();
+        const pc = newPc(server);
+        expect((await pc.run({}, [], STUB, ['--plugins', 'beta-game'])).code).toBe(0);
+        const wanted = wantedOf(pc);
+        const target = path.join(pc.home, 'dotfiles-choice.json');
+        fs.renameSync(wanted, target);
+        fs.symlinkSync(target, wanted);
+        const kept = fs.readFileSync(target, 'utf8');
+        const before = listing(pc.home);
+        const run = await pc.run({}, [], STUB, ['--plugins', 'none']);
+        expect(run.code).toBe(1);
+        expect(run.err).toContain(`${wanted} is a link`);
+        expect(run.err).toContain('Nothing was changed');
+        expect(fs.lstatSync(wanted).isSymbolicLink()).toBe(true);
+        expect(fs.readFileSync(target, 'utf8')).toBe(kept);
+        expect(stateLeft(pc)).toEqual([]);
+        expect(listing(pc.home)).toEqual(before);
+        /* with no choice to write the link stays, and its choice is kept */
+        const plain = await pc.run();
+        expect(plain.code, plain.err).toBe(0);
+        expect(fs.lstatSync(wanted).isSymbolicLink()).toBe(true);
+        expect(plain.out).toContain('your plugin choice is kept');
+    });
+
+    it.each([
+        ['one the old daemon had recorded', '{"chosen":"old"}'],
+        ['none (the old daemon had not run)', undefined],
+    ])(
+        'LINUXINSTALL-40: a put-back after the new daemon recorded its choice puts back %s, with the old plugins-wanted.json',
+        async (_name, old) => {
+            const pc = await installedWith('beta-game');
+            const record = path.join(dataDirOf(pc), 'installed/installed.json');
+            if (old !== undefined) write(record, old);
+            const before = rawChoice(pc);
+            /* the new daemon reads its choice into installed.json, then never answers */
+            server.publish(
+                build('1.3.0', {
+                    daemon: [
+                        'import fs from "node:fs";',
+                        'if (process.argv[2] === "status") {',
+                        `  fs.writeFileSync(process.env.HOME + "/.local/share/gameslate/installed/installed.json", '{"chosen":"new"}');`,
+                        '  process.exit(1);',
+                        '}',
+                        '',
+                    ].join('\n'),
+                }),
+            );
+            const run = await pc.run({ GAMESLATE_WAIT_SECONDS: '1' }, [], STUB, [
+                '--plugins',
+                'none',
+            ]);
+            expect(run.code).toBe(1);
+            expect(run.err).toContain('The old install is put back');
+            expect(rawChoice(pc)).toBe(before);
+            expect(fs.existsSync(record) ? fs.readFileSync(record, 'utf8') : undefined).toBe(old);
+            expect(stateLeft(pc)).toEqual([]);
+        },
+    );
+
     it('PLUGINS-88: the default "all" is marked byDefault, and a list or none the player gave is not', async () => {
         withRelease();
         const first = newPc(server);

@@ -194,6 +194,8 @@ export type BaseMapProps = {
     /** a flat textured mesh with no picture of its own, in Render or Hybrid: lighter and sharp (MAP-216) */
     lifted?: boolean;
     onCenterYLoaded: (y: number) => void;
+    /** the device can't draw the mesh (MAP-587) */
+    onNoGraphics?: () => void;
 };
 
 /**
@@ -231,6 +233,7 @@ function BaseMapPicture(props: BaseMapProps) {
                 lifted={props.lifted}
                 cellView={props.cellView}
                 onCenterYLoaded={props.onCenterYLoaded}
+                onNoGraphics={props.onNoGraphics}
             />
         );
     }

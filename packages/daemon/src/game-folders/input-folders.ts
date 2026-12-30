@@ -1,4 +1,4 @@
-import fs from 'node:fs';
+import type fs from 'node:fs';
 import path from 'node:path';
 import createDebug from 'debug';
 import {
@@ -20,6 +20,7 @@ import {
     unreadableText,
     type PcGameFolders,
 } from './game-folders.js';
+import { liveDisk, type FolderDisk } from './folder-disk.js';
 import { judgeRunningFolder, subfolderProblem } from './running-folder.js';
 
 const debug = createDebug('gameslate:folders');
@@ -72,16 +73,21 @@ export class InputLimitError extends Error {}
  * subfolder they name it by, '' for the picked folder itself, FILES-01..03). A named subfolder
  * that is no folder (`mods/x` with a file `mods`) holds no inputs; one that can't be listed
  * throws an UnreadablePath, whose full path stays out of what screens see. */
-function filesIn(d: string, sub: string, patterns: readonly string[]): string[] {
-    const stat = fs.statSync(d, { throwIfNoEntry: false });
+function filesIn(
+    d: string,
+    of: { sub: string; patterns: readonly string[] },
+    disk: FolderDisk,
+): string[] {
+    const { sub, patterns } = of;
+    const stat = disk.stat(d);
     if (!stat) return [];
     if (!stat.isDirectory()) {
         debug('%s is no folder: no inputs from it', d);
         return [];
     }
-    let entries: fs.Dirent[];
+    let entries: readonly fs.Dirent[];
     try {
-        entries = fs.readdirSync(d, { withFileTypes: true });
+        entries = disk.entries(d);
     } catch (e) {
         throw new UnreadablePath(d, e instanceof Error && 'code' in e ? String(e.code) : String(e));
     }
@@ -98,14 +104,16 @@ function filesIn(d: string, sub: string, patterns: readonly string[]): string[] 
 
 /* Over a limit the build is refused, never cut down to fit: a build from part of a folder
  * would wipe the maps the rest made. */
-function checkLimits(files: readonly string[], typed: boolean): void {
+function checkLimits(files: readonly string[], typed: boolean, disk: FolderDisk): void {
     if (files.length > MAX_INPUT_FILES)
         throw new InputLimitError(
             `holds ${files.length} files to build from, more than ${MAX_INPUT_FILES}`,
         );
     const limit = typed ? MAX_TYPED_INPUT_FILE_BYTES : MAX_INPUT_FILE_BYTES;
     for (const f of files) {
-        if (fs.statSync(f).size <= limit) continue;
+        const stat = disk.stat(f);
+        if (!stat) throw new UnreadablePath(f, 'ENOENT');
+        if (stat.size <= limit) continue;
         throw new InputLimitError(
             typed
                 ? `${path.basename(f)} is over ${gib(limit)}, too big for a game file`
@@ -118,10 +126,14 @@ function checkLimits(files: readonly string[], typed: boolean): void {
  * link (one leading out isn't the game's), never a name FILES-27 refuses, and, when the
  * folder rule is asked (`keep`), only those it offers as game folders: a refused one is left
  * out, not a reason to refuse the build. Over MAX_ANY_SUBFOLDERS of them is a limit, as for files. */
-function anySubfolders(dir: string, keep: ((subdir: string) => boolean) | undefined): string[] {
-    let entries: fs.Dirent[];
+function anySubfolders(
+    dir: string,
+    keep: ((subdir: string) => boolean) | undefined,
+    disk: FolderDisk,
+): string[] {
+    let entries: readonly fs.Dirent[];
     try {
-        entries = fs.readdirSync(dir, { withFileTypes: true });
+        entries = disk.entries(dir);
     } catch (e) {
         const code = e instanceof Error && 'code' in e ? String(e.code) : String(e);
         /* Recovered: a folder that isn't there (or isn't a folder) holds no subfolders; any other
@@ -147,30 +159,46 @@ export function folderInputs(
     dir: string,
     patterns: readonly string[],
     keep?: (subdir: string) => boolean,
+    disk: FolderDisk = liveDisk,
 ): string[] {
     /* a named folder takes only the patterns that name it: `*` reaches the real folders listed
      * here and no link, so a named link never gets a `*` pattern's files (FILES-25) */
     const named = patterns.filter(p => !p.startsWith('*/'));
-    const any = new Set(patternsReachAnySubfolder(patterns) ? anySubfolders(dir, keep) : []);
+    const any = new Set(patternsReachAnySubfolder(patterns) ? anySubfolders(dir, keep, disk) : []);
     const subs = new Set([...patternSubfolders(patterns), ...any]);
     const files = [
-        ...filesIn(dir, '', patterns),
-        ...[...subs].flatMap(s => filesIn(path.join(dir, s), s, any.has(s) ? patterns : named)),
+        ...filesIn(dir, { sub: '', patterns }, disk),
+        ...[...subs].flatMap(s =>
+            filesIn(path.join(dir, s), { sub: s, patterns: any.has(s) ? patterns : named }, disk),
+        ),
     ].sort();
-    checkLimits(files, patternsNameTheirFiles(patterns));
+    checkLimits(files, patternsNameTheirFiles(patterns), disk);
     return files;
 }
+
+const diskOf = (pc: PcGameFolders): FolderDisk => pc.disk ?? liveDisk;
 
 /** The subfolders a location's files reach into, which the folder rule judges with it. */
 export const locationSubfolders = (location: InputLocation): string[] =>
     patternSubfolders(declaredFiles(location));
+
+/* a path that can't be looked at (no permission) is not there, as `existsSync` says */
+function isThere(p: string, pc: PcGameFolders): boolean {
+    try {
+        return diskOf(pc).stat(p) !== undefined;
+    } catch (e) {
+        /* Recovered: not offered, so nothing is read from it */
+        debug('%s: %s', p, e instanceof Error ? e.message : String(e));
+        return false;
+    }
+}
 
 /* the location's folders that exist here, each with its verdict; none while no folder may be
  * offered (FILES-19, said once for every plugin, not per folder) */
 function judgedFolders(location: InputLocation, pc: PcGameFolders) {
     if (pc.buildFoldersProblem !== null) return [];
     return location.folders
-        .filter(f => fs.existsSync(expandHome(f, pc.homePath)))
+        .filter(f => isThere(expandHome(f, pc.homePath), pc))
         .map(folder => ({
             folder,
             judged: judgeInputFolder(folder, locationSubfolders(location), pc),
@@ -196,7 +224,8 @@ export function holdsInputs(
      * declaring every file would be given any folder a program happens to run from (GAMEDIR-06) */
     if (agreed && !patternsNameTheirFiles(declaredFiles(location))) return false;
     try {
-        return folderInputs(dir, declaredFiles(location), keepIn(dir, agreed, pc)).length > 0;
+        const keep = keepIn(dir, agreed, pc);
+        return folderInputs(dir, declaredFiles(location), keep, diskOf(pc)).length > 0;
     } catch (e) {
         /* Recovered: over a limit it holds inputs, too many: offered, so picking it says why */
         if (e instanceof InputLimitError) return true;
@@ -282,6 +311,7 @@ export function readableInputs(
             judged.dir,
             declaredFiles(location),
             keepIn(judged.dir, folder.startsWith('@'), pc),
+            diskOf(pc),
         );
         return {
             dir: judged.dir,

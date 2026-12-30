@@ -463,6 +463,33 @@ html.settings-popup-open .settings-page {
     text-decoration: underline;
 }
 
+/* STEAMENTRY-21: the QR pop-up is centred on the whole screen and sized for it. It sits in the page's
+ * one 560 px column (SETTINGS-156), where `.settings-own > *` made its backdrop 560 px wide: the dim
+ * overlay and the sheet were on the left side only. The backdrop is the screen's again; on a TV the sheet and
+ * the code are larger (the code is sized by the height as well, so everything is on the screen) */
+.settings-own > .settings-backdrop {
+    width: auto;
+    max-width: none;
+}
+@media (min-width: 900px) {
+    .settings-own .share-sheet {
+        max-width: 680px;
+        padding: 18px 22px;
+    }
+    /* the code also leaves room for the rest of the sheet (words, address, Done: about 415 px with its
+     * padding) under the sheet's own 90dvh limit, so the pop-up needs no scroll once the floor of 240 px
+     * fits: #1107's `flex: none` stopped the code shrinking to fit (it scrolled 33 px at 1280 x 800) */
+    .settings-own .share-sheet .share-qr {
+        width: clamp(240px, min(60vw, 42vh, calc(90dvh - 430px)), 560px);
+    }
+    .settings-own .share-sheet h2 {
+        font-size: 24px;
+    }
+    .settings-own .share-sheet :is(.share-url, .qr-help) {
+        font-size: 16px;
+    }
+}
+
 /* STEAMENTRY-03: the ring on the control in focus is 3 px and high contrast, drawn from a couch, on
  * every control of Settings and of a question over it; after a controller's move it shows whatever
  * the browser last saw (`data-input` is set by the pad, cleared by a touch or a click). Rows sit in

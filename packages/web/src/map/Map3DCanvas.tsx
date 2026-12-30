@@ -1,7 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CellView, MapLayer } from '@gameslate/sdk';
 import type { Camera3DAngles } from './map-projection.js';
-import { loadMeshAndAtlas, meshDrawn, meshDrawnKey, type ParsedMeshData } from './mesh-gl.js';
+import { meshDrawn, meshDrawnKey, type ParsedMeshData } from './mesh-gl.js';
+import { keepLoadingMesh } from './mesh-load.js';
+import { lossCounter, whenContextLost } from './mesh-context.js';
 import {
     clearMesh,
     createMeshGl,
@@ -28,9 +30,26 @@ interface Props {
     /** lighter and sharp (MAP-216) */
     lifted?: boolean;
     onCenterYLoaded?: (centerY: number) => void;
+    /** the device gives no graphics context to draw with (MAP-587) */
+    onNoGraphics?: () => void;
 }
 
-export function Map3DCanvas({
+/**
+ * A floor's mesh, drawn. A tablet takes a page's graphics context back (asleep, in the background,
+ * short of memory) and the canvas then stays empty: a new canvas is made for it (MAP-587), but not
+ * for ever where each is taken back too.
+ */
+export function Map3DCanvas(props: Props) {
+    const [canvasNo, setCanvasNo] = useState(0);
+    const [tooManyLost] = useState(lossCounter);
+    const onLost = () => {
+        if (tooManyLost()) props.onNoGraphics?.();
+        else setCanvasNo(n => n + 1);
+    };
+    return <MeshCanvas key={canvasNo} {...props} onLost={onLost} />;
+}
+
+function MeshCanvas({
     gameId,
     assetRev = '',
     imageExt = 'webp',
@@ -42,13 +61,17 @@ export function Map3DCanvas({
     cellView,
     lifted = false,
     onCenterYLoaded,
-}: Props) {
+    onNoGraphics,
+    onLost,
+}: Props & { onLost: () => void }) {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const glRef = useRef<MeshGl | null>(null);
     /* Read by the loader and redraw effects without re-running them for every new prop object. */
     const viewRef = useLatest({ layer, vbW, vbH, angles, pivotY, lifted });
     /* The parent passes a new callback each render; reloading the mesh for that would be wasteful. */
     const onCenterYLoadedRef = useLatest(onCenterYLoaded);
+    const onNoGraphicsRef = useLatest(onNoGraphics);
+    const onLostRef = useLatest(onLost);
 
     /* the loaded mesh whole, and which of its triangles are uploaded now (MAP-96) */
     const loadedRef = useRef<{ data: ParsedMeshData; drawnKey: string } | null>(null);
@@ -62,26 +85,30 @@ export function Map3DCanvas({
 
     useEffect(() => {
         const canvas = canvasRef.current;
-        const st = canvas ? createMeshGl(canvas) : null;
-        if (!st) return;
+        if (!canvas) return;
+        const st = createMeshGl(canvas);
+        if (!st) {
+            onNoGraphicsRef.current?.();
+            return;
+        }
         glRef.current = st;
+        const stopWatching = whenContextLost(canvas, () => onLostRef.current());
         return () => {
+            stopWatching();
             deleteMeshGl(st);
             glRef.current = null;
         };
-    }, []);
+    }, [onNoGraphicsRef, onLostRef]);
 
     useEffect(() => {
-        let cancelled = false;
         /* Never draw the previous layer's buffers under this layer's affine (also covers load failure) */
         if (glRef.current) {
             loadedRef.current = null;
             clearMesh(glRef.current);
             drawRef.current();
         }
-        void (async () => {
-            const data = await loadMeshAndAtlas(gameId, layer.id, assetRev, imageExt);
-            if (cancelled || !data || !glRef.current) return;
+        const loaded = (data: ParsedMeshData) => {
+            if (!glRef.current) return;
             loadedRef.current = { data, drawnKey: meshDrawnKey(data, cellViewRef.current) };
             uploadMesh(
                 glRef.current,
@@ -90,10 +117,8 @@ export function Map3DCanvas({
             );
             onCenterYLoadedRef.current?.(data.centerY);
             drawRef.current();
-        })();
-        return () => {
-            cancelled = true;
         };
+        return keepLoadingMesh({ gameId, layerId: layer.id, assetRev, imageExt }, { loaded });
     }, [gameId, layer.id, assetRev, imageExt, drawRef, onCenterYLoadedRef, cellViewRef]);
 
     /* a cell explored (or the level changed) since the upload: upload the triangles now drawn */

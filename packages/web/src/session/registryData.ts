@@ -179,11 +179,17 @@ const NO_OLDER = { notice: null, olderBy: null, olderVersion: null };
 /** 404: nothing extracted yet, which is normal. No answer or another failure: unknown. */
 const HTTP_NOT_FOUND = 404;
 
+/* whether the PC answered: a file, or its word that there is none */
+const answered = (resp: Response | null): boolean =>
+    resp !== null && (resp.ok || resp.status === HTTP_NOT_FOUND);
+
 async function applyLocalAssets(aResp: Response | null, sink: RegistrySink) {
     if (!aResp?.ok) {
-        const known = aResp?.status === HTTP_NOT_FOUND;
-        if (!sink.isCancelled())
-            sink.setLocalAssets(emptyLocalAssets(known ? 'not-built' : 'unknown'));
+        if (sink.isCancelled()) return;
+        const known = answered(aResp);
+        sink.setLocalAssets(emptyLocalAssets(known ? 'not-built' : 'unknown'));
+        /* the maps may be here without the list of their pictures: said, not drawn blank */
+        if (!known) sink.setMapsProblem(MAPS_UNLOADED);
         return;
     }
     const raw: unknown = await aResp.json().catch(() => null);
@@ -193,9 +199,14 @@ async function applyLocalAssets(aResp: Response | null, sink: RegistrySink) {
 
 /**
  * Loads a game's registry manifest and hints, merged with the maps and assets extracted on the
- * player's PC (both absent until extracted, which is normal).
+ * player's PC (both absent until extracted, which is normal). False when the PC didn't answer for
+ * one of them, so it is worth asking again (MAP-589); a throw is no answer for the registry's own.
  */
-export async function loadRegistryData(registryUrl: string, gameId: string, sink: RegistrySink) {
+export async function loadRegistryData(
+    registryUrl: string,
+    gameId: string,
+    sink: RegistrySink,
+): Promise<boolean> {
     const base = registryUrl.replace(/\/+$/, '');
     const localBase = `/local-assets/${gameId}`;
     const [mResp, hResp, aResp, lResp, bResp] = await Promise.all([
@@ -213,4 +224,5 @@ export async function loadRegistryData(registryUrl: string, gameId: string, sink
         if (!sink.isCancelled() && parsedH.success) sink.setHintGraph(parsedH.data);
     }
     await applyLocalAssets(aResp, sink);
+    return [mResp, hResp, aResp, lResp, bResp].every(answered);
 }

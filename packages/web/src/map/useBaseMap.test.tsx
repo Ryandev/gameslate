@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { guardNotNull, meshWithCells } from '@gameslate/sdk';
 import { useBaseMap } from './useBaseMap.js';
 import { meshBuffers, type ParsedMeshData } from './mesh-gl.js';
@@ -113,5 +113,115 @@ describe('MAP-97: a layer that hides cells is drawn by its mesh only once it is 
         expect(unhandled).not.toHaveBeenCalled();
         /* meshCells stayed null: not the mesh, which a layer hiding cells needs to know names them */
         expect(out.kind).toBe('none');
+    });
+});
+
+/* a flat sheet that is only a mesh, in Render: Silent Hill's paper map (2026-12-29) */
+describe('MAP-585, MAP-586: a picture that does not load is asked for again, and said', () => {
+    const flat = {
+        ...view,
+        base: { hasMeshLayer: true, showRendered3d: true, renderedMapUrl: null, rawSvgUrl: 'x' },
+        isTiltedOrRotated: false,
+        angles3d: { pitchDeg: 90 },
+    } as typeof view;
+    const outlined = { ...flat, base: { ...flat.base, showRendered3d: false } } as typeof view;
+    const watch = (v: typeof view) => {
+        const out: { base?: ReturnType<typeof useBaseMap> } = {};
+        function Sheet() {
+            out.base = useBaseMap(mapPanelProps(), v, layer, layer);
+            return null;
+        }
+        const r = render(
+            <SpoilersProvider value={{ scope: EVERYTHING_SCOPE, reveal: () => {} }}>
+                <Sheet />
+            </SpoilersProvider>,
+        );
+        return { out, unmount: r.unmount };
+    };
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('one failed request: says so, asks again, then draws and says nothing', async () => {
+        h.load.mockResolvedValueOnce(null).mockResolvedValue(cellMesh());
+        const { out, unmount } = watch(flat);
+        await pass(0);
+        expect(out.base?.pictureProblem?.text).toMatch(/couldn’t be loaded from the PC/);
+        await pass(1000);
+        expect(h.load).toHaveBeenCalledTimes(2);
+        expect(out.base?.kind).toBe('mesh');
+        expect(out.base?.pictureProblem).toBeNull();
+        unmount();
+    });
+
+    it('keeps asking while it fails, and stops when the Map goes', async () => {
+        h.load.mockResolvedValue(null);
+        const { unmount } = watch(flat);
+        await pass(60_000);
+        const asked = h.load.mock.calls.length;
+        expect(asked).toBeGreaterThan(5);
+        expect(asked).toBeLessThan(10);
+        unmount();
+        await pass(60_000);
+        expect(h.load).toHaveBeenCalledTimes(asked);
+    });
+
+    it('a damaged file is said, and not asked for again', async () => {
+        h.load.mockRejectedValue(new Error('GS3D: cut short'));
+        const { out, unmount } = watch(flat);
+        await pass(60_000);
+        expect(h.load).toHaveBeenCalledTimes(1);
+        expect(out.base?.pictureProblem?.text).toMatch(/can’t be read/);
+        unmount();
+    });
+
+    it('says nothing of the picture in Outline, which draws none', async () => {
+        h.load.mockResolvedValue(null);
+        const { out, unmount } = watch(outlined);
+        await pass(3000);
+        expect(out.base?.pictureProblem).toBeNull();
+        unmount();
+    });
+
+    it('a device that draws no 3D gets the plan, the reason and a Retry (MAP-587)', async () => {
+        h.load.mockResolvedValue(cellMesh());
+        const { out, unmount } = watch(flat);
+        await pass(0);
+        act(() => out.base?.onNoGraphics());
+        expect(out.base?.kind).not.toBe('mesh');
+        expect(out.base?.pictureProblem?.text).toMatch(/This device can’t draw/);
+        act(() => out.base?.pictureProblem?.retry?.());
+        expect(out.base?.kind).toBe('mesh');
+        expect(out.base?.pictureProblem).toBeNull();
+        unmount();
+    });
+});
+
+describe('MAP-586: a drawing that did not come leaves no blank Map unsaid', () => {
+    const hiding = (settled: boolean) =>
+        ({
+            ...view,
+            base: { hasMeshLayer: false, showRendered3d: false, renderedMapUrl: null },
+            isTiltedOrRotated: false,
+            floorplanSettled: settled,
+        }) as unknown as typeof view;
+    it.each([
+        [false, null],
+        [true, 'This map couldn’t be loaded from the PC.'],
+    ])('its fetch finished: %s', (settled, text) => {
+        const out: { said?: string | null } = {};
+        function Drawing() {
+            const said = useBaseMap(mapPanelProps(), hiding(settled), layer, layer).pictureProblem;
+            out.said = said?.text ?? null;
+            return null;
+        }
+        render(
+            <SpoilersProvider
+                value={{ scope: { ...EVERYTHING_SCOPE, level: 'found' }, reveal: () => {} }}
+            >
+                <Drawing />
+            </SpoilersProvider>,
+        );
+        expect(out.said).toBe(text);
     });
 });

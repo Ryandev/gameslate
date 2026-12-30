@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import type { MapTrail } from '@gameslate/sdk';
-import type { AskCompanion, ChatOptions, DisplayTurn, PanelId } from '../settings/appConfig.js';
+import type {
+    AskCompanion,
+    AskOptions,
+    ChatOptions,
+    DisplayTurn,
+    PanelId,
+} from '../settings/appConfig.js';
 import { chatKeyForGame, DisplayTurnSchema, readSaved } from '../settings/appConfig.js';
 import type { CompletionRequest, CompletionResult } from '../chat/completion.js';
 import { errorText } from '../chat/completion.js';
+import { AiBusyError, type BusyModel } from '../ai/ai-busy.js';
 import { cleanPersistedTurns } from '../ai/llm.js';
 import { useChatOff } from '../chat/chatOff.js';
 import { useReloadHold } from '../session/reloadHold.js';
@@ -98,6 +105,39 @@ function useReplyStopper() {
     };
 }
 
+/** A question the model was too busy to answer (SETTINGS-840), kept to be asked again. */
+interface BusyQuestion {
+    model: BusyModel;
+    prompt: string;
+    opts: AskOptions;
+}
+
+/** The question waiting for a busy model, until it is asked again or the game changes. */
+function useBusyQuestion(gameId: string | null) {
+    const [busy, setBusy] = useState<BusyQuestion | null>(null);
+    useEffect(() => setBusy(null), [gameId]);
+    /** asks it again, with another model when one is given */
+    const askWith = (ask: AskCompanion, turns: DisplayTurn[], model: string | undefined) => {
+        if (busy === null) return;
+        /* the turns on the page hold what the question was first asked on (a Map Nudge's); `ask`
+         * takes the unanswered question itself off their end, and shows its own failure */
+        void ask(busy.prompt, { ...busy.opts, baseTurns: turns, model });
+    };
+    return { busy, setBusy, askWith };
+}
+
+/* a model named for a question answers it, not the fast one (SETTINGS-840) */
+const isFast = (options: ChatOptions, asked: AskOptions): boolean =>
+    Boolean(options.fastMode) && asked.model === undefined;
+
+/** What the page holds once an ask has failed: the error as its answer, or, from a busy model, the
+ * question alone, for the card that asks it again. */
+function afterFailure(err: unknown, turns: DisplayTurn[], asked: Omit<BusyQuestion, 'model'>) {
+    if (err instanceof AiBusyError) return { turns, busy: { ...asked, model: err.busy } };
+    const answer: DisplayTurn = { role: 'assistant', content: `Error: ${errorText(err)}` };
+    return { turns: [...turns, answer], busy: null };
+}
+
 /** The AI companion conversation for the current game. */
 export function useChat(deps: ChatDeps) {
     const log = useChatLog(deps.gameId, deps.activePanel);
@@ -106,6 +146,7 @@ export function useChat(deps: ChatDeps) {
     const activeGameId = () => deps.gameIdRef.current ?? deps.gameId;
     const stillOn = (gid: string | null) => deps.gameIdRef.current === gid;
     const stopper = useReplyStopper();
+    const { busy, setBusy, askWith } = useBusyQuestion(deps.gameId);
     /* the demo page's chat is off (DEMO-06): every ask button in the app lands here, so none of them
      * posts a turn that would point at a setup the page has no field for */
     const chatOff = useChatOff();
@@ -128,6 +169,7 @@ export function useChat(deps: ChatDeps) {
         setChatTurns(nextTurns);
         if (deps.chatEnabled && deps.activePanel !== 'chat') deps.setActivePanel('chat');
         const ctl = stopper.begin();
+        setBusy(null);
         setStreaming(true);
         setChatTurns([...nextTurns, { role: 'assistant', content: '…' }]);
         try {
@@ -145,9 +187,10 @@ export function useChat(deps: ChatDeps) {
                     }
                 },
                 focusedLandmark,
-                fast: Boolean(deps.chatOptions.fastMode),
+                fast: isFast(deps.chatOptions, opts),
                 skipActions: false,
                 offMapTarget,
+                model: opts.model,
                 signal: ctl.signal,
             });
             if (ctl.signal.aborted) return;
@@ -156,14 +199,12 @@ export function useChat(deps: ChatDeps) {
             if (stillOn(gid)) setChatTurns(doneTurns);
             if (gid) localStorage.setItem(chatKeyForGame(gid), JSON.stringify(doneTurns));
         } catch (err) {
-            /* Recovered: stopped for a newer question, which has the chat now */
-            if (ctl.signal.aborted) return;
-            if (stillOn(gid)) {
-                setChatTurns([
-                    ...nextTurns,
-                    { role: 'assistant', content: `Error: ${errorText(err)}` },
-                ]);
-            }
+            /* Recovered: stopped for a newer question, or another game's, which has the chat now */
+            if (ctl.signal.aborted || !stillOn(gid)) return;
+            /* Recovered: the page shows the failure under the question */
+            const after = afterFailure(err, nextTurns, { prompt: promptText, opts });
+            setChatTurns(after.turns);
+            setBusy(after.busy);
         } finally {
             if (stopper.end(ctl)) setStreaming(false);
         }
@@ -171,20 +212,24 @@ export function useChat(deps: ChatDeps) {
 
     const askCompanion: AskCompanion = chatOff !== null ? () => Promise.resolve() : ask;
 
+    const askAgain = (model?: string) => askWith(askCompanion, chatTurns, model);
+
     /** Shows (and saves) a conversation without asking anything, then focuses the composer. */
     const showTurns = (turns: DisplayTurn[]) => {
         const gid = activeGameId();
         setChatTurns(turns);
+        setBusy(null);
         if (gid) localStorage.setItem(chatKeyForGame(gid), JSON.stringify(turns));
         window.setTimeout(() => log.composerInputRef.current?.focus(), 60);
     };
 
     const clearChat = () => {
         setChatTurns([]);
+        setBusy(null);
         localStorage.removeItem(chatKeyForGame(activeGameId()));
     };
 
-    return { ...log, askCompanion, showTurns, clearChat };
+    return { ...log, askCompanion, showTurns, clearChat, busy: busy?.model ?? null, askAgain };
 }
 
 export type Chat = ReturnType<typeof useChat>;
