@@ -49,3 +49,7 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   Node API) fails it there too, naming the game and every such game at once; nothing of the folder is in the build. _(the lead session,
   2026-12-30: two games in a row, Resident Evil 4 and Metal Gear Solid, held code the sandbox refuses and passed every
   check, for no list named them yet)_
+- **TEMPLATE-20** The sdk's `prepack` empties `packages/sdk/lib` before it compiles, so a package holds only files whose
+  source exists: a `lib/old.js` left from an earlier build is not in it, and nothing outside `packages/sdk/lib` is
+  removed (#1180). _(the lead session, 2026-12-30: 0.58.0 packed from a checkout built before held 534 files, among them
+  `lib/plugins-api.js` and `lib/min-sdk.js`, which have no source any more; a fresh checkout held 476)_

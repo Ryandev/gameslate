@@ -4,7 +4,7 @@ import { monotonicMs } from '../../clock.js';
 import { regionsAtLeast } from '../common/code-search.js';
 import type { ConsoleMemory, ProcessMemory } from '../common/console-memory.js';
 import { RAM_NOT_FOUND_MS, RamNotFoundError, type RamSearch } from '../common/ram-locator.js';
-import { memoryJob, MemorySearches, searchJob } from '../common/ram-search.js';
+import { mapsPathOf, memoryJob, MemorySearches, searchJob } from '../common/ram-search.js';
 import { SNES_HEADER_ADDRESS, snesBuildId, type SnesRom } from './snes-rom.js';
 
 /*
@@ -255,9 +255,7 @@ export function snesMemoryOf(
         return search.readThroughMemory
             ? memoryJob(mem, regions, needle)
             : /* RetroArch frees memory of its own while it starts, so a region can go meanwhile */
-              searchJob(memPath, regions, needle, {
-                  mapsPath: memPath.replace(/\/mem$/, '/maps'),
-              });
+              searchJob(memPath, regions, needle, { mapsPath: mapsPathOf(memPath) });
     };
     let known = progress.get(key);
     if (!known) {
