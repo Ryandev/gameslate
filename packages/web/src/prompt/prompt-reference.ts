@@ -104,8 +104,9 @@ function pick(p: ReferenceInput, offered: readonly Offered[]): Offered[] {
     const order = [
         ...longestFirst(offered.filter(o => names(o, asked))),
         ...roomEntries.flatMap(id => offered.find(o => o.entry.id === id) ?? []),
-        ...longestFirst(wornMoves(offered, state)),
+        /* before the moves, which alone can fill every place */
         ...longestFirst(offered.filter(o => foes.some(f => names(o, f.label)))),
+        ...longestFirst(wornMoves(offered, state)),
     ];
     return [...new Set(order)];
 }

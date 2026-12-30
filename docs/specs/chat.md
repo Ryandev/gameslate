@@ -124,9 +124,9 @@ Three new data sections, picked on the player's device: GUIDE, ROOM and REF.
 - **CHAT-17** REF carries at most 6 entries of Ref and the item guide, never the whole of
   them, picked in this order: those the question names (typed or tapped, or the tapped pin's name),
   by whole words as SPOILERS-07 matches a name; those a thing in ROOM names as how to work it
-  (its kind's own Ref entry id); the moves of the form or item the player has on (the entries with rows on
+  (its kind's own Ref entry id); those named after an enemy in the player's room; the moves of the form or item the player has on (the entries with rows on
   the pad's buttons whose item is the one equipped, else those that name no item: a sword in hand still
-  leaves the player's own moves; none where the game doesn't tell what is equipped); those named after an enemy in the player's room. Within one of these the longer name
+  leaves the player's own moves; none where the game doesn't tell what is equipped). Within one of these the longer name
   goes first, then the pack's own order, but ROOM's go in ROOM's order, nearest first. An item that Ref
   and the item guide both have an entry of goes once, Ref's, whatever the two are titled.
 - **CHAT-18** An entry goes only where Ref draws it by name at the level (SPOILERS-11, its

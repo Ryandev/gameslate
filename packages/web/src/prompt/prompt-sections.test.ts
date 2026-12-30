@@ -482,6 +482,18 @@ describe('REF', () => {
         expect(worn(undefined)).toEqual([]);
     });
 
+    it('CHAT-17: the enemy in the room goes before a pack’s many moves', () => {
+        const rows = [{ label: 'Roll', detail: 'Tap A.', buttons: ['A' as const] }];
+        const moves = Array.from({ length: 7 }, (_, i) => ({ title: `A longer move ${i}`, rows }));
+        const enemies = [{ id: 'e', label: 'Owl', x: 0, y: 0, z: 0, roomId: 8 }];
+        const sent = refOf([...moves, { title: 'Owl', summary: 'Hates light.' }], {
+            question: '',
+            game: { equipped: null, enemies },
+        }).map(e => e.title);
+        expect(sent).toHaveLength(6);
+        expect(sent[0]).toBe('Owl');
+    });
+
     it('CHAT-17: an item in Ref and in the item guide goes once, Ref’s, whatever the titles', () => {
         const itemGuide = [
             { id: 'g1', item: 'crank', title: 'Crank lamp', summary: 'From the guide.' },
