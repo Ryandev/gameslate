@@ -38,6 +38,9 @@ runaway watchdog killing about 650 test runs (`unattended-work.md`).
   (`tests/safe-kill.ts`). Why: a mutant that never started the
   wrapped game left a test without its child's pid, and its `?? 0` stopped the whole GitHub runner
   (2026-12-29); an ordinary failure of that test would have stopped the session it ran in.
+- **MUTATION-11** In the mutation run a test that reads a package's source file as text reads the
+  original, not Stryker's rewritten copy (`tests/mutation-originals.ts`), so such a test, new or
+  old, doesn't stop the night.
 
 ## Design calls made while building (2026-12-21, for the maintainer's review)
 

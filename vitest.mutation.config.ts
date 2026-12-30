@@ -33,6 +33,8 @@ export default mergeConfig(
     base,
     defineConfig({
         test: {
+            /* a test that reads a source as text reads ours, not Stryker's copy (MUTATION-11) */
+            setupFiles: ['tests/mutation-originals-setup.ts'],
             exclude: [
                 ...configDefaults.exclude,
                 'tests/**',
