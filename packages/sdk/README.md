@@ -97,8 +97,19 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.55.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract.
+`0.5.x` to `0.56.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract.
 
+- **0.56.0** (MISSIONS-67 to MISSIONS-72, #1129): a walkthrough's chapter and step may carry a `when` (a
+  condition): which of a game's stories it belongs to. While it isn't met, or can't be read yet, it
+  isn't there: not drawn, not counted, never Next, no mark on the Map, and a chapter left with no
+  step goes too. (A Ref `when` that can't be read is still drawn.) `walkthroughNow(walkthrough,
+  state, ctx)` gives the walkthrough as it is now, and `findNextStep` and `walkthroughReach` ask it
+  themselves. While a step whose `when` can't be read may come first, `findNextStep` gives null, and
+  `readNext` tells that (`unread`) from nothing left (`none`). `playAsNext(catalogue, story)` in
+  `@gameslate/sdk/testing` plays one story at a time, and throws when a step waits for a story it
+  wasn't given. With stories told apart by a flag or a counter it can't tell that one was forgotten,
+  so pass each one. A pack without `when` is unchanged. **A plugin that sets a walkthrough `when` sets `minSdk` to this
+  version**: the schema is strict, so an older core refuses it.
 - **0.55.0** (SETTINGS-832, #1067): a core refuses a plugin built for contract 4, which it used to load
   with its emulated games read by header only. A build that says no kind is not a manifest at any
   contract, and the reason says the contract ("built for plugin contract 4, this core speaks 5").

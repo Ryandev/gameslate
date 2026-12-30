@@ -446,3 +446,8 @@ Read before you decode a ROM or disc: its tables, packed data, collision, textur
   rule that gave Great Bay Temple its pipes in Render tore walls in four places in Tilt, whose mesh keeps
   more than the picture does. A made-up scene for such a rule has water in it: a pool was lost and the
   tests passed (gameslate-shipofharkinian, 2026-12-26).
+- **A cartridge can draw its own maps:** a small interpreter running the game's loading routines gives tiles, colours, doors and
+  chests with no format decoded by hand. Keep it in the asset half: the live half has 3 s to load.
+- **One floor's rooms may be moved by different amounts** from where their numbers put them: he and every pin need the same move.
+- **Its menu is where the item pictures are:** the list of tilemap words, the menu's tiles and its colours. Clear the page's black
+  from the edges inward, so black inside a picture stays.

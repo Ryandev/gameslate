@@ -184,3 +184,12 @@ Read before you name anything the player may not have met: missions, checklist r
   late names (gameslate-ps1, 2026-12-29).
 - **A quest told as two, left and done, gives both the same `revealWhen`,** or the done one's title names the other
   before its time; and a section of quests all held back takes one too, or a new game shows a page of "?" (2026-12-29).
+- **A pin that names a thing not carried yet is a "?",** though Ref names the same thing: nineteen herbs and boxes of bullets on one floor of
+  Resident Evil 2. Give what spoils nothing a `revealWhen` that always holds, and its label to `spoilerProblems` as `allowedNames` (2026-12-29).
+- **A pin that opens a place carries its name:** give a dungeon's door `revealWhen` he has been in, or a new game's map names them all.
+- **A group with nothing in it outside a dungeon needs a `revealWhen` that always holds** and a `when` on each slot: gated on
+  the dungeon, it leaves a "?" with a Reveal on the page all game.
+- **An unnamed mark still gives a place away:** a boss not met hides its mark as well as its name (`hiddenWhen` beside
+  `revealWhen`), or a diamond on the unseen part of a dungeon says which room is his (A Link to the Past, 2026-12-30).
+- **A place told of in a flashback isn't reached by it.** Final Fantasy VII's World Map named Nibelheim as the player left Midgar, for its
+  fields are "reached" from Kalm's story on. Hold each name on a world map against the step that first sends the player there (2026-12-30).

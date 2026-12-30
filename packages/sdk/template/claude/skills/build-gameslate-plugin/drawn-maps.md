@@ -30,8 +30,8 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
   scenery: Hollow Knight's holds a finished drawing of nearly every room and where it goes, and outlines
   alone read as bare (2026-12-29).
 - **A hand-drawn map is out of scale on purpose.** Measure, room by room, how much of the floor the player can
-  stand on is on the drawing. Below a share fixed beforehand, open there in Outline (`opensAs: 'outline'`,
-  sdk 0.55.0); never bend a room to fit.
+  stand on is on the drawing. Open an area under a set share in Outline (`opensAs: 'outline'`, sdk 0.55.0), by
+  area, never by room: the look must not change at a door. Never bend a room to fit.
 - **A drawing can be blank on purpose:** the game shows some rooms only in parts. Let those through by a rule and stop on
   any other blank.
 - **A hidden part painted over its room shows early** unless its silhouette is cut out of the room's
@@ -49,6 +49,8 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
 - **Look at a new picture with fog on, and on the Whole map.** Rooms been in were darker than the app's grey for the
   rest, so the map read backwards. Choose each area's ground by how light it is against that grey, not by one
   lift for all.
+- **Time the build in the sandbox on the PC, the Whole map above all:** calls and small objects per pixel cost far more
+  there than in Node. Hash what is built before and after you speed it up.
 - **Size pictures for an iPad,** zoomed in, not for a phone or a contact sheet.
 
 ## Proof

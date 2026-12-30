@@ -1,5 +1,5 @@
 import type { Walkthrough as WalkthroughData } from '@gameslate/sdk';
-import { evaluate, findNextStep, getStepStatus, type WalkthroughReach } from '@gameslate/sdk';
+import { findNextStep, walkthroughUnread, type WalkthroughReach } from '@gameslate/sdk';
 import { useRef, useState } from 'react';
 import { prefersReducedMotion } from '../hooks/prefersReducedMotion.js';
 import { scroller } from './keepInPlace.js';
@@ -97,16 +97,7 @@ export function NextCard(
     if (!next) {
         /* MISSIONS-63, 56: no next step is "finished" only when no step with a condition after the
          * furthest step known done is unread (one before progress can't hold the card for ever) */
-        const steps = props.walkthrough.chapters.flatMap(c => c.steps);
-        const furthest = steps
-            .map(step => getStepStatus(step, props.state, props.ctx))
-            .lastIndexOf('done');
-        const unread = steps.some(
-            (step, i) =>
-                i > furthest &&
-                step.done !== undefined &&
-                evaluate(step.done, props.state, props.ctx) === 'unknown',
-        );
+        const unread = walkthroughUnread(props.walkthrough, props.state, props.ctx);
         return (
             <div className="guide-next is-done">
                 <span className="guide-next-kicker">Walkthrough</span>

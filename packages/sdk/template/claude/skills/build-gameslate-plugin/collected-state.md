@@ -267,3 +267,11 @@ Read before you decide from a save bit, a spawn mark or a freed object that some
   keeps its "got it" bit after the item is gone, so a step rests on the bit and Items on the slot.
 - **Item numbers over 0x7f may be another table's bits less 0x80,** and one stage file may be several holes, told
   apart by layer: two chests at one spot there were two things.
+- **When a later item takes a new slot, read its "get" function for the slot it empties:** the Double Clawshots clear the
+  Clawshot's, so every row that needs one Clawshot went grey. The later one gives both ids (Twilight Princess, 2026-12-29).
+- **"Been in the room" is not "won the fight":** a step whose tip helps in the fight rests on what the win raises, or its
+  tip goes as the player walks in. The fighter's own code, and the door that opens after, name the switch (2026-12-29).
+- **A row's "only at night" is a mark on the disc's actor, not a guide's word:** hold every row to it in the disc test. One
+  of 56 Poes was wrong, and three a careful reader doubted were right (2026-12-29).
+- **A game may write a room's flags to the save only as he leaves it:** join the live room's own words to the save's, only while the
+  loaded room is the one he is in. Send "in no room" as a number no room has: a set left out makes a "not" unknown.
