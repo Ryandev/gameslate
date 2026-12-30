@@ -189,6 +189,8 @@ describe('release.yml', () => {
             expect(publish).toContain(file);
         expect(publish).toContain('test -f "release/$f" || { echo "missing release/$f"; exit 1; }');
         expect(publish).toContain('gh release create "$GITHUB_REF_NAME" release/*');
+        /* the README, the site and the updater ask for the latest release: said, not left to GitHub */
+        expect(publish).toMatch(/gh release create .* --latest$/m);
     });
 });
 

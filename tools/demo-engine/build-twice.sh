@@ -17,7 +17,8 @@ mkdir -p "${3:?usage: build-twice.sh <build script> <checkout> <work folder> <ou
 work="$(cd "$3" && pwd)"
 out="$(cd "$4" && pwd)"
 pinned="${MABEL_ENGINE_PINNED:-$here/PINNED}"
-cache="${MABEL_ENGINE_CACHE:-/tmp/mabel-engine-emcache}"
+# the path build.sh uses, whose comment says why it keeps the old name
+cache="${MABEL_ENGINE_CACHE:-/tmp/gameslate-engine-emcache}"
 
 sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
 pin() { # <name>

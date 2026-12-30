@@ -23,6 +23,15 @@
     height: auto;
     image-rendering: pixelated;
 }
+/* the picture cut to the cells the Map draws (SPOILERS-85): the Map's own svg inside the box */
+.step-pic-cut {
+    display: block;
+}
+.step-pic-cut > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
 /* a step with no pin: the whole place's picture, no ring */
 .step-pic.is-whole .step-pic-place {
     left: 0;

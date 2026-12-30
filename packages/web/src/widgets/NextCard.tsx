@@ -8,6 +8,7 @@ import { useSpoilers } from './Spoilers.js';
 import { artAllowance, hasArt, type StepArt } from './step-art.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { StepPic } from './StepPic.js';
+import { useCutArt } from './useCutArt.js';
 import { StepDetails, type Shared } from './WalkthroughSteps.js';
 import { PassedOver } from './WalkthroughPassedOver.js';
 
@@ -94,6 +95,10 @@ export function NextCard(
 ) {
     const { scope } = useSpoilers();
     const next = findNextStep(props.walkthrough, props.state, props.ctx);
+    /* SPOILERS-81: `hinted` is stepHowOpen's answer for this step, made once by the walkthrough */
+    const open = props.hinted;
+    /* SPOILERS-85: the picture, cut to the cells the Map draws (a hook, so before any return) */
+    const art = useCutArt(next ? nextArt(props.guide, scope, next, open) : null, open);
     if (!next) {
         /* MISSIONS-63, 56: no next step is "finished" only when no step with a condition after the
          * furthest step known done is unread (one before progress can't hold the card for ever) */
@@ -109,9 +114,6 @@ export function NextCard(
             </div>
         );
     }
-    /* SPOILERS-81: `hinted` is stepHowOpen's answer for this step, made once by the walkthrough */
-    const open = props.hinted;
-    const art = nextArt(props.guide, scope, next, open);
     const placeName = nextPlaceName(props.guide, scope, next);
     return (
         <div
