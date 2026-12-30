@@ -29,7 +29,8 @@ Each system is a plugin in its own repository, and a plugin lists the games it c
 [mabelguide-ps1](https://github.com/mabelguide/mabelguide-ps1),
 [mabelguide-ps3](https://github.com/mabelguide/mabelguide-ps3),
 [mabelguide-shipofharkinian](https://github.com/mabelguide/mabelguide-shipofharkinian),
-[mabelguide-timesplitters2](https://github.com/mabelguide/mabelguide-timesplitters2) and
+[mabelguide-timesplitters2](https://github.com/mabelguide/mabelguide-timesplitters2),
+[mabelguide-twilight-princess](https://github.com/mabelguide/mabelguide-twilight-princess) and
 [mabelguide-xbox360](https://github.com/mabelguide/mabelguide-xbox360). Each repository's README names
 its games and says what is shown for each and what is not: a plugin existing for a game is not a
 promise that every part of it is tracked. The app's Settings lists the plugins installed, with their

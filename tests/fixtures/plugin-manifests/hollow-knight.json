@@ -2,7 +2,7 @@
     "id": "hollow-knight",
     "name": "Hollow Knight",
     "author": "Ryandev",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "sdkApi": 5,
     "minSdk": "0.53.0",
     "credits": [],
@@ -45,10 +45,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "fece9e8d66424b6ae36c2294f7aa4f617fe5a7d5317591efe812c1ac47c1da74"
+        "sha256": "c8740ce228d936f4dbfeb70b37e2963c177fb7f2f6e3e4cb9e0f7febe3f32a56"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "8265b0648bea858ddb3c80b0609cb2df3b93db9c18050b84b339aa6c1ef7dfeb"
+        "sha256": "541ae51feac99f2b978b442e9b1d9e775333474a232e6ecd34a36663333fcf7a"
     }
 }
