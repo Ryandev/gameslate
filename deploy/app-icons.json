@@ -1,8 +1,11 @@
 {
   "from": "packages/web/public/icon.svg",
-  "sha256": "a5920419959817a71fd49b103e4c77977aec1a0b4c5ec40e895d84dbd3a1a692",
+  "sha256": "8f949a04ce4b6d3157865f183a4b9338ccbdb23ee4ff13d4eb1b3c4abd92ef87",
+  "small": "5b20c327b6a4c108633150fb615011268ec4fb95a3a8aca7e685b852397a96dc",
   "drawn": {
-    "deploy/windows/mabel.ico": "640782d40c00760420093efe36e18f4537577185ca5899513aa6035129f07b18",
-    "packages/web/public/apple-touch-icon.png": "6cd6191ecf0049e12c76034db9a3fcfb1da3a017b418b5dc13a144bc757f47fa"
+    "deploy/windows/mabel.ico": "59b998f09d92ebf5b6d3a2eecca5fd7d5a8c9303f8ae5cc746e55a1230432f65",
+    "packages/web/public/apple-touch-icon.png": "21ff88323b574acdfffa7c2a87bbcd21c830eef025ef810912fa85d4d722822a",
+    "packages/web/public/icon-192.png": "e2263c8a473e0c9f97ca0e4e21b6ecb5de23b3b4b2f22425f6f47cbca7a4e096",
+    "packages/web/public/icon-512.png": "d25ed6dae1531bb41b50971c9852c60e9dbfe097e56d8d4612ce8626daccabd9"
   }
 }

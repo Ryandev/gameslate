@@ -4,6 +4,8 @@
 
 Mabel runs on your PC while you play, reads what is happening in the game, and shows your map, items and what is left to do on your phone or tablet.
 
+Mabel was called GameSlate until December 2026.
+
 ![Mabel's map page on a phone, showing the first level of Freedoom, a free Doom-style game: the level's outline, the player's marker and the pins around it](tests/ui-baselines/doom-map.png)
 
 _The map page reading Freedoom, a free game (BSD licence). It is the app's own screen from its offline demo check._
@@ -39,10 +41,13 @@ app's Settings.
 
 ## Install
 
+The first release called Mabel is on its way, and these are its steps. The releases up to 2.4.2 are
+early builds under the old name: please wait for the new one.
+
 Both Linux and Windows are supported. The phone or tablet must be on the same network as the PC.
 
 **Windows.** Download `Mabel-<version>-Setup.exe` from the
-[latest release](https://github.com/mabelguide/mabelguide/releases/latest) and run it. It installs for
+latest release and run it. It installs for
 you alone, with no administrator prompt, puts Mabel in the tray and opens it in your browser.
 The installer is not code-signed, so Windows shows "Windows protected your PC"; check the
 `.sha256` file beside the download, then choose "More info" and "Run anyway". On Windows,
@@ -67,7 +72,7 @@ Those two on Windows, beside Linux:
   randomizer files haven't been watched on Windows.
 
 **Linux.** Download `mabel-<version>.tar.gz` from the
-[latest release](https://github.com/mabelguide/mabelguide/releases/latest) and follow the
+latest release and follow the
 [manual install steps](docs/install-linux-manual.md): unpack it, add Node.js, start
 `mabel daemon`, and launch your games through `mabel run`. A one-step installer is being
 built (#23) and is not finished.

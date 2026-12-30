@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { PRODUCT_NAME as TOOLS_NAME } from '../tools/brand.mjs';
 import { PRODUCT_NAME as DAEMON_NAME } from '../packages/daemon/src/brand.js';
-import { HOME_SCREEN_NAME, PRODUCT_NAME as WEB_NAME } from '../packages/web/src/brand.js';
+import { PRODUCT_NAME as WEB_NAME } from '../packages/web/src/brand.js';
 
 /*
  * The product's display name is written once per package that shows it (docs/specs/display-name.md,
@@ -59,12 +59,12 @@ export function hardCodedNames(source: string): string[] {
 }
 
 describe('the display name', () => {
-    it('BRAND-01, BRAND-05: the web page and manifest carry the home screen’s name', () => {
-        expect(read('packages/web/index.html')).toContain(`<title>${HOME_SCREEN_NAME}</title>`);
+    it('BRAND-01: the web page and manifest carry the web app’s name', () => {
+        expect(read('packages/web/index.html')).toContain(`<title>${WEB_NAME}</title>`);
         const manifest = z
             .object({ name: z.string(), short_name: z.string() })
             .parse(JSON.parse(read('packages/web/public/manifest.webmanifest')));
-        expect([manifest.short_name, manifest.name]).toEqual([HOME_SCREEN_NAME, HOME_SCREEN_NAME]);
+        expect([manifest.short_name, manifest.name]).toEqual([WEB_NAME, WEB_NAME]);
     });
 
     it('BRAND-02: the daemon says the same name as the web app', () => {

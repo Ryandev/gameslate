@@ -4,9 +4,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+    APP_ICON_PNGS,
     ICON_ICO,
     ICON_RECORD,
     ICON_SIZES,
+    ICON_SMALL_SVG,
     ICON_SVG,
     icoImages,
     icoOf,
@@ -29,6 +31,7 @@ const RecordSchema = (value: unknown) => {
     if (typeof value !== 'object' || value === null) throw new Error('no record');
     return {
         sha256: Reflect.get(value, 'sha256'),
+        small: Reflect.get(value, 'small'),
         drawn: Reflect.get(value, 'drawn'),
     };
 };
@@ -38,9 +41,11 @@ const AGAIN = 'node tools/make-app-icons.mjs';
 describe('the app icons drawn from icon.svg', () => {
     it(`TRAY-10, SHELL-18: were drawn from the icon.svg there now (else: ${AGAIN})`, () => {
         expect(record.sha256).toBe(sha256(read(ICON_SVG)));
+        expect(record.small).toBe(sha256(read(ICON_SMALL_SVG)));
         expect(record.drawn).toEqual({
             [ICON_ICO]: sha256(read(ICON_ICO)),
             [TOUCH_ICON_PNG]: sha256(read(TOUCH_ICON_PNG)),
+            ...Object.fromEntries(APP_ICON_PNGS.map(i => [i.file, sha256(read(i.file))])),
         });
     });
 
@@ -81,13 +86,24 @@ describe('the app icons drawn from icon.svg', () => {
         expect(html).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png" />');
         expect(html).toContain('<link rel="icon" type="image/svg+xml" href="/icon.svg" />');
         const manifest = read('packages/web/public/manifest.webmanifest').toString('utf8');
+        const png = (size: number, purpose: string) => ({
+            src: `icon-${size}.png`,
+            sizes: `${size}x${size}`,
+            type: 'image/png',
+            purpose,
+        });
         expect(JSON.parse(manifest).icons).toEqual([
-            expect.objectContaining({ src: 'icon.svg', type: 'image/svg+xml' }),
+            png(192, 'any'),
+            png(512, 'any'),
+            png(512, 'maskable'),
+            { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
         ]);
+        for (const { size, file } of APP_ICON_PNGS)
+            expect(pngInfo(read(file))).toEqual({ width: size, height: size, alpha: false });
     });
 
     it("SHELL-18: the touch icon's background is the SVG's own outer colour", () => {
-        expect(outerColour(read(ICON_SVG).toString('utf8'))).toBe('#F3F0E8');
+        expect(outerColour(read(ICON_SVG).toString('utf8'))).toBe('#fbfaf7');
         expect(() => outerColour('<svg><circle fill="#000000"/></svg>')).toThrow(/no first <rect>/);
     });
 });

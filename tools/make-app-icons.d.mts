@@ -11,3 +11,5 @@ export function icoImages(
 export function outerColour(svgText: string): string;
 export function pngInfo(png: Buffer): { width: number; height: number; alpha: boolean };
 export function sha256Of(bytes: Buffer): string;
+export const ICON_SMALL_SVG: string;
+export const APP_ICON_PNGS: readonly { size: number; file: string }[];
