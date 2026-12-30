@@ -1,7 +1,10 @@
+import debug from 'debug';
 import type { MapLayer } from '@gameslate/sdk';
 import type { Camera3DAngles } from './map-projection.js';
 import { gammaFor, magFilterFor } from './mesh-look.js';
 import { compileProgram, withoutIndices, type ParsedMeshData } from './mesh-gl.js';
+
+const log = debug('gameslate:map');
 
 /*
  * Drawing a local-assets room mesh with WebGL: the GL objects for one canvas, uploading a layer's
@@ -55,16 +58,18 @@ const VERTEX_ATTRIBS = [
     { name: 'a_wrap', size: 2, type: 'UNSIGNED_BYTE', normalized: false, offset: 32 },
 ] as const;
 
-/** GL objects for the canvas, or null when WebGL (or the shader) is unavailable. */
-export function createMeshGl(canvas: HTMLCanvasElement): MeshGl | null {
+/** GL objects for the canvas, or which of WebGL and the shader the device refused. */
+export function createMeshGl(
+    canvas: HTMLCanvasElement,
+): MeshGl | { refused: 'no-context' | 'no-shader' } {
     const opts: WebGLContextAttributes = { antialias: true, alpha: true };
     const gl = canvas.getContext('webgl2', opts) ?? canvas.getContext('webgl', opts);
-    if (!gl) return null;
+    if (!gl) return { refused: 'no-context' };
     const prog = compileProgram(gl);
     const vbo = gl.createBuffer();
     const ibo = gl.createBuffer();
     const tex = gl.createTexture();
-    if (!prog || !vbo || !ibo || !tex) return null;
+    if (!prog || !vbo || !ibo || !tex) return { refused: 'no-shader' };
     return {
         gl,
         prog,
@@ -241,4 +246,27 @@ export function drawMesh(st: MeshGl, canvas: HTMLCanvasElement, view: MeshView):
     bindVertexAttribs(st);
     setViewUniforms(st, view);
     drawPasses(st);
+}
+
+/**
+ * Runs a floor's upload and first frame, and says what the device refused of it: the picture or
+ * the vertices thrown back, or an error it only sets a flag for. Asked once a load, never each
+ * frame, for reading the flag waits for the card. A lost context is `whenContextLost`'s.
+ */
+export function findDrawFault(
+    st: MeshGl,
+    uploadAndDraw: () => void,
+): 'upload-refused' | 'gl-error' | null {
+    try {
+        uploadAndDraw();
+    } catch (e) {
+        /* Recovered: the Map says the device can't draw this, and the PC's problem log says why */
+        log('mesh upload refused: %O', e);
+        return 'upload-refused';
+    }
+    if (st.gl.isContextLost()) return null;
+    const error = st.gl.getError();
+    if (error === st.gl.NO_ERROR) return null;
+    log('mesh draw set GL error %d', error);
+    return 'gl-error';
 }

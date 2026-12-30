@@ -1,6 +1,6 @@
 import { MapRouteLine } from './MapRouteLine.js';
 import { type CSSProperties, type ReactNode, type RefObject } from 'react';
-import type { CellView, MapLandmark, MapTrail } from '@gameslate/sdk';
+import type { CellView, MapLandmark, MapNotDrawn, MapTrail } from '@gameslate/sdk';
 import {
     findContainingOrNearestPolygon,
     type ParsedPolygon,
@@ -8,6 +8,8 @@ import {
     type VectorShape,
 } from './floorplan.js';
 import { Map3DCanvas } from './Map3DCanvas.js';
+import type { FlatSheet } from './flat-sheet.js';
+import { MapFlatSheet, SheetCentre } from './MapFlatSheet.js';
 import type { BaseMapKind } from './base-map-kind.js';
 import { HybridOverlay, linesAlone, linesOverKind } from './MapHybridLines.js';
 import { RenderedCells } from './MapRenderedCells.js';
@@ -167,7 +169,7 @@ export function BaseMap(props: BaseMapProps) {
     if (lines && linesAlone(kind)) return lines;
     return (
         <>
-            <BaseMapPicture {...props} />
+            <GroundPicture {...props} />
             {lines && linesOverKind(kind) && lines}
         </>
     );
@@ -195,7 +197,11 @@ export type BaseMapProps = {
     lifted?: boolean;
     onCenterYLoaded: (y: number) => void;
     /** the device can't draw the mesh (MAP-587) */
-    onNoGraphics?: () => void;
+    onNoGraphics?: (why: MapNotDrawn) => void;
+    /** the floor's mesh where it is a flat picture, drawn as one (MAP-597) */
+    sheet?: FlatSheet | null;
+    /** the mesh is still being read: whether it is a flat picture isn't known yet */
+    meshPending?: boolean;
 };
 
 /**
@@ -212,6 +218,20 @@ function GroundStandIn({ stand, children }: { stand: ReactNode; children: ReactN
                 {stand}
             </div>
         </div>
+    );
+}
+
+/** The ground's picture; none while its mesh is being read, for no 3D canvas is made for what may be a flat sheet (MAP-597). */
+function GroundPicture(props: BaseMapProps) {
+    const { kind, sheet } = props;
+    if (kind === 'mesh' && props.meshPending) return null;
+    if (kind !== 'sheet' || !sheet) return <BaseMapPicture {...props} />;
+    const drawn = <MapFlatSheet sheet={sheet} view={props.view} cellView={props.cellView} />;
+    return (
+        <GroundStandIn stand={drawn}>
+            <SheetCentre sheet={sheet} onCenterYLoaded={props.onCenterYLoaded} />
+            {drawn}
+        </GroundStandIn>
     );
 }
 

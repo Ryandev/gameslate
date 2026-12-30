@@ -96,6 +96,9 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
   whose one request was lost stayed blank for good, in every mode, with no word (MAP-585, 2026-12-29).
   A saved choice (Outline) is tried on each new kind of map too: a paper sheet's was a grey box.
   An old iPad (iPadOS 16) is Playwright 1.35's WebKit 16.4, in a folder of its own, not the current one.
+  A picture drawn on the 3D card is also tried with the card refusing it: no context, the picture thrown
+  back, an error only flagged, nothing drawn and nothing said. The last left an empty Map that no
+  lost request explained, and the first fix cured only the requests (2026-12-30).
 - A core UI change is looked at on a real game's data too, on a phone and an iPad: the area name lay
   over the boss's name on the Map, found only in pictures of Castlevania (#469, 2026-12-24).
   One drawn for a single game is looked at on a second before it is shared: Castlevania's moon was on

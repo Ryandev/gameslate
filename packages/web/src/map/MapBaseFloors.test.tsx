@@ -357,6 +357,18 @@ describe('MapBaseFloors', () => {
             expect(leaving()?.classList.contains('is-fading-out')).toBe(true);
         });
 
+        it('MAP-466, MAP-597: a floor whose mesh is being read holds the old one until it is', () => {
+            const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
+            const over = (meshPending: boolean) => ({ kind: 'mesh' as const, meshPending });
+            show(floor('b1'), camera);
+            show(floor('f1'), camera, false, over(true));
+            act(() => {
+                vi.advanceTimersByTime(FADE_MS * 3);
+            });
+            expect(leaving()).not.toBeNull();
+            expect(leaving()?.classList.contains('is-fading-out')).toBe(false);
+        });
+
         it('MAP-466: a floor whose plan is being fetched holds the old one until it comes', () => {
             const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
             show(floor('b1'), camera);

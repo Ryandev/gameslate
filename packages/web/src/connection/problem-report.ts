@@ -1,4 +1,4 @@
-import type { ProblemRecord, ProblemsResponse, ProblemView } from '@gameslate/sdk';
+import type { MapNotDrawn, ProblemRecord, ProblemsResponse, ProblemView } from '@gameslate/sdk';
 import { SOURCE_URL } from './version.js';
 
 /*
@@ -40,6 +40,14 @@ const READER_REASONS: Record<Extract<ProblemRecord, { source: 'reader' }>['reaso
     'attach-failed': 'reading it through RetroArch failed',
 };
 
+const MAP_NOT_DRAWN: Record<MapNotDrawn, string> = {
+    'no-context': 'the device gave no 3D graphics',
+    'no-shader': "the device refused the Map's 3D program",
+    'upload-refused': "the device refused the Map's picture",
+    'gl-error': 'the device reported a graphics error',
+    'contexts-lost': 'the device kept taking its 3D graphics back',
+};
+
 /** What went wrong, in words (REPORTS-06). */
 export function problemWords(record: ProblemRecord): string {
     switch (record.source) {
@@ -50,6 +58,10 @@ export function problemWords(record: ProblemRecord): string {
                 ? 'GameSlate on the PC stopped with an error'
                 : 'GameSlate on the PC stopped on an unhandled error';
         case 'page':
+            if (record.kind === 'map-not-drawn')
+                return record.reason
+                    ? `The Map couldn't be drawn: ${MAP_NOT_DRAWN[record.reason]}`
+                    : "The Map couldn't be drawn";
             return record.kind === 'uncaught-error'
                 ? 'This page hit an error'
                 : 'This page hit an unhandled error';
