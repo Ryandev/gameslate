@@ -8,6 +8,7 @@ import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { recordRun } from '../assets/build-record.js';
 import { placesOfGame } from '../game-folders/agreed-folders.js';
 import { lookAtFolders, seenOnce } from '../game-folders/folder-checks.js';
+import { liveDisk } from '../game-folders/folder-disk.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { RunningFolders } from '../game-folders/running-folders.js';
 import { ASSET_CODE, grantsFor, loaded } from '../testing/plugin-control.js';
@@ -285,6 +286,47 @@ describe("SETTINGS-701: one permissions answer finds the PC's folders once", () 
         expect(made).toHaveBeenCalledTimes(1);
         permissionListing(control);
         expect(made).toHaveBeenCalledTimes(2);
+    });
+
+    it('SETTINGS-701, SETTINGS-852: the list of every game asks about each folder, listing and file once, though games share them', () => {
+        const { control } = threeGames();
+        /* game i also reads game h's folder, so a folder two games name is asked for once */
+        const shared = control
+            .manifests()
+            .flatMap(m => m.manifest.games)
+            .find(g => g.id === 'i');
+        shared?.inputs.push({ label: 'Other', folders: ['~/Games/h'], files: ['*.bin'] });
+        /* what the folder rule asks of the disk, by seam and path */
+        const asked = new Map<string, number>();
+        const counted =
+            <R>(seam: string, ask: (p: string) => R) =>
+            (p: string): R => {
+                const key = `${seam} ${p}`;
+                asked.set(key, (asked.get(key) ?? 0) + 1);
+                return ask(p);
+            };
+        vi.spyOn(control.opts, 'gameFolders').mockImplementation(() => {
+            const pc = gameFolderRoots(home, () => {});
+            const disk = pc.disk ?? liveDisk;
+            return {
+                ...pc,
+                disk: {
+                    entries: counted('entries', d => disk.entries(d)),
+                    stat: counted('stat', p => disk.stat(p)),
+                },
+                host: {
+                    ...pc.host,
+                    realFolder: counted('realFolder', f => pc.host.realFolder(f)),
+                    list: counted('list', f => pc.host.list(f)),
+                },
+            };
+        });
+        const list = permissionListing(control);
+        expect(list.games.map(g => g.gameId)).toEqual(['g', 'h', 'i']);
+        /* the folders of all three games were really looked at */
+        for (const id of ['g', 'h', 'i'])
+            expect([...asked.keys()].some(k => k.endsWith(path.join('Games', id)))).toBe(true);
+        expect([...asked].filter(([, count]) => count > 1)).toEqual([]);
     });
 
     it('SETTINGS-701: whether one game is blocked finds them once, and sees a block at once', () => {
