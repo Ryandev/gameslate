@@ -2,7 +2,7 @@
     "id": "ps3",
     "name": "PlayStation 3",
     "author": "Ryandev",
-    "version": "0.3.4",
+    "version": "0.3.5",
     "sdkApi": 5,
     "minSdk": "0.49.0",
     "credits": [
@@ -45,7 +45,7 @@
     "games": [
         {
             "id": "demons-souls",
-            "mapsSince": "0.3.2",
+            "mapsSince": "0.3.5",
             "title": "Demon's Souls",
             "aliases": [
                 "des"
@@ -99,22 +99,7 @@
                     ],
                     "partial": true,
                     "files": [
-                        "c5001/c5001.chrbnd",
-                        "c5000/c5000.chrbnd",
-                        "c5010/c5010.chrbnd",
-                        "c5020/c5020.chrbnd",
-                        "c5100/c5100.chrbnd",
-                        "c4050/c4050.chrbnd",
-                        "c6050/c6050.chrbnd",
-                        "c5060/c5060.chrbnd",
-                        "c3040/c3040.chrbnd",
-                        "c6030/c6030.chrbnd",
-                        "c5040/c5040.chrbnd",
-                        "c6020/c6020.chrbnd",
-                        "c5030/c5030.chrbnd",
-                        "c5090/c5090.chrbnd",
-                        "c5080/c5080.chrbnd",
-                        "c6040/c6040.chrbnd"
+                        "*/*.chrbnd"
                     ]
                 },
                 {
@@ -134,18 +119,7 @@
                     ],
                     "partial": true,
                     "files": [
-                        "01.tpf",
-                        "03.tpf",
-                        "05.tpf",
-                        "06.tpf",
-                        "08.tpf",
-                        "09.tpf",
-                        "10.tpf",
-                        "13.tpf",
-                        "14.tpf",
-                        "15.tpf",
-                        "16.tpf",
-                        "menu.tpf"
+                        "*.tpf"
                     ]
                 },
                 {
@@ -165,8 +139,7 @@
                     ],
                     "partial": true,
                     "files": [
-                        "gameparam/npcparam.param",
-                        "gameparam/speffectparam.param"
+                        "gameparam/*.param"
                     ]
                 }
             ]
@@ -177,10 +150,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "f90e4ef6e26dca2a671c16671fd315ce508cbcfd7620f57e0d0358b04a55ad4a"
+        "sha256": "d96f7f3aee4479390eef681814d12df34ee9d9842a056df5427765da1a46d9b8"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "b959b8ab89c2c8e3c95cb4ee6d1c6f822aea9263f34300432baa83358282b174"
+        "sha256": "4f2c32c51b22c593764f2dc38a4a5fbab6882c54fa669b26b35325d628fc0752"
     }
 }

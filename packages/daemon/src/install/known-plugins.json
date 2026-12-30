@@ -176,14 +176,14 @@
         {
             "id": "gamecube",
             "repo": "Ryandev/gameslate-gamecube",
-            "version": "0.9.0",
-            "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.9.0/gamecube-0.9.0.zip",
-            "sha256": "8bcabdf0cacbb37e170b512cf8310f6e45b9fce488b374a8420a93881198af9c",
+            "version": "0.9.1",
+            "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.9.1/gamecube-0.9.1.zip",
+            "sha256": "14494859f79fb06230837bf62bf092a18eb27fd17bac8d9438a6db9680c19793",
             "manifest": {
                 "id": "gamecube",
                 "name": "GameCube",
                 "author": "Ryandev",
-                "version": "0.9.0",
+                "version": "0.9.1",
                 "minSdk": "0.46.0",
                 "sdkApi": 5,
                 "credits": [
@@ -216,7 +216,7 @@
                 "games": [
                     {
                         "id": "wind-waker",
-                        "mapsSince": "0.8.34",
+                        "mapsSince": "0.9.1",
                         "title": "The Legend of Zelda: The Wind Waker",
                         "aliases": [
                             "tww",
@@ -249,6 +249,7 @@
                     },
                     {
                         "id": "metroid-prime",
+                        "mapsSince": "0.9.1",
                         "title": "Metroid Prime",
                         "aliases": [
                             "mp1"
@@ -284,11 +285,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "8081058fe214d4a07ce38405aadbc06194067a931d2ba10ee7468e7d43873c13"
+                    "sha256": "732abaa13cdd069136362500d6a5dbc07949fe356fa742d98ac1774cf2716803"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "0d44916f59a0f365423f369fe4e50a87bf598efe791bfbd9917c9a07bff53176"
+                    "sha256": "59b60032eb86c8cd95b896f61f0477e3ae38a7298ea774c7d69bf73dc79af0ad"
                 }
             }
         },
@@ -356,14 +357,14 @@
         {
             "id": "idtech1",
             "repo": "Ryandev/gameslate-idtech1",
-            "version": "0.11.0",
-            "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.11.0/idtech1-0.11.0.zip",
-            "sha256": "68059943208fbf7426500386e6ba7292697ecd9d0d46fde8a93ca71d22187e8c",
+            "version": "0.11.1",
+            "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.11.1/idtech1-0.11.1.zip",
+            "sha256": "c23a3ecaa896ed75e52f57bb474da9af8d6377711e0e693a5771b9552816e8b0",
             "manifest": {
                 "id": "idtech1",
                 "name": "Doom",
                 "author": "Ryandev",
-                "version": "0.11.0",
+                "version": "0.11.1",
                 "sdkApi": 5,
                 "minSdk": "0.44.0",
                 "games": [
@@ -378,17 +379,7 @@
                                     "~/Games/Doom/wads"
                                 ],
                                 "files": [
-                                    "freedoom1.wad",
-                                    "freedoom2.wad",
-                                    "doom.wad",
-                                    "doom2.wad",
-                                    "tnt.wad",
-                                    "plutonia.wad",
-                                    "nerve.wad",
-                                    "masterlevels.wad",
-                                    "sigil.wad",
-                                    "sigil2.wad",
-                                    "id1.wad",
+                                    "*.wad",
                                     "Common.kpf"
                                 ],
                                 "partial": true
@@ -400,15 +391,7 @@
                                     "~/.steam/steam/steamapps/common/Ultimate Doom/rerelease"
                                 ],
                                 "files": [
-                                    "doom.wad",
-                                    "doom2.wad",
-                                    "tnt.wad",
-                                    "plutonia.wad",
-                                    "nerve.wad",
-                                    "masterlevels.wad",
-                                    "sigil.wad",
-                                    "sigil2.wad",
-                                    "id1.wad",
+                                    "*.wad",
                                     "Common.kpf"
                                 ]
                             }
@@ -1545,14 +1528,14 @@
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.11.0",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.11.0/ps1-0.11.0.zip",
-            "sha256": "12f5c0f27bdd103c74d5583445d47208f2ff21fdd4be02373172e06bd61211aa",
+            "version": "0.12.0",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.12.0/ps1-0.12.0.zip",
+            "sha256": "8c482a5afe4976c54f302d32cb2eca70664c6717f466f326102b4980530403bb",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.11.0",
+                "version": "0.12.0",
                 "sdkApi": 5,
                 "minSdk": "0.56.0",
                 "games": [
@@ -1733,7 +1716,7 @@
                         "aliases": [
                             "ct"
                         ],
-                        "mapsSince": "0.7.0",
+                        "mapsSince": "0.12.0",
                         "inputs": [
                             {
                                 "label": "Chrono Trigger (US Disc, SLUS-01363 / Final Fantasy Chronicles)",
@@ -2028,25 +2011,25 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "0192efa4e8f0ea4574c3cc4f69db16b8f7deec9811cba9b89ba6da88672bffe9"
+                    "sha256": "a38947121d1018fba76891b3e94dc62275001a1210cdd62a5ca636aca0971a66"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "fee5ff076b3804b27146214d5357663330d677a885f123914dacb16b4b7292ea"
+                    "sha256": "348394644a194206c1533e32700385821ca47831e0d9b4cd60c5aaf5ad4c7cca"
                 }
             }
         },
         {
             "id": "ps3",
             "repo": "Ryandev/gameslate-ps3",
-            "version": "0.3.4",
-            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.3.4/ps3-0.3.4.zip",
-            "sha256": "56ca5cf8dbc6ac50e8f22a0f4157ff0e2bfd1ea32dfa424d96dcc990c1f5dceb",
+            "version": "0.3.5",
+            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.3.5/ps3-0.3.5.zip",
+            "sha256": "08eb9589e3257a7472267a4d582dc80901803fa8471d65e43db7a38d66fc5bdc",
             "manifest": {
                 "id": "ps3",
                 "name": "PlayStation 3",
                 "author": "Ryandev",
-                "version": "0.3.4",
+                "version": "0.3.5",
                 "sdkApi": 5,
                 "minSdk": "0.49.0",
                 "credits": [
@@ -2089,7 +2072,7 @@
                 "games": [
                     {
                         "id": "demons-souls",
-                        "mapsSince": "0.3.2",
+                        "mapsSince": "0.3.5",
                         "title": "Demon's Souls",
                         "aliases": [
                             "des"
@@ -2143,22 +2126,7 @@
                                 ],
                                 "partial": true,
                                 "files": [
-                                    "c5001/c5001.chrbnd",
-                                    "c5000/c5000.chrbnd",
-                                    "c5010/c5010.chrbnd",
-                                    "c5020/c5020.chrbnd",
-                                    "c5100/c5100.chrbnd",
-                                    "c4050/c4050.chrbnd",
-                                    "c6050/c6050.chrbnd",
-                                    "c5060/c5060.chrbnd",
-                                    "c3040/c3040.chrbnd",
-                                    "c6030/c6030.chrbnd",
-                                    "c5040/c5040.chrbnd",
-                                    "c6020/c6020.chrbnd",
-                                    "c5030/c5030.chrbnd",
-                                    "c5090/c5090.chrbnd",
-                                    "c5080/c5080.chrbnd",
-                                    "c6040/c6040.chrbnd"
+                                    "*/*.chrbnd"
                                 ]
                             },
                             {
@@ -2178,18 +2146,7 @@
                                 ],
                                 "partial": true,
                                 "files": [
-                                    "01.tpf",
-                                    "03.tpf",
-                                    "05.tpf",
-                                    "06.tpf",
-                                    "08.tpf",
-                                    "09.tpf",
-                                    "10.tpf",
-                                    "13.tpf",
-                                    "14.tpf",
-                                    "15.tpf",
-                                    "16.tpf",
-                                    "menu.tpf"
+                                    "*.tpf"
                                 ]
                             },
                             {
@@ -2209,8 +2166,7 @@
                                 ],
                                 "partial": true,
                                 "files": [
-                                    "gameparam/npcparam.param",
-                                    "gameparam/speffectparam.param"
+                                    "gameparam/*.param"
                                 ]
                             }
                         ]
@@ -2221,11 +2177,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "f90e4ef6e26dca2a671c16671fd315ce508cbcfd7620f57e0d0358b04a55ad4a"
+                    "sha256": "d96f7f3aee4479390eef681814d12df34ee9d9842a056df5427765da1a46d9b8"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "b959b8ab89c2c8e3c95cb4ee6d1c6f822aea9263f34300432baa83358282b174"
+                    "sha256": "4f2c32c51b22c593764f2dc38a4a5fbab6882c54fa669b26b35325d628fc0752"
                 }
             }
         },
