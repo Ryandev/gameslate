@@ -15,9 +15,10 @@ export const SCOPES = {
     daemon: 'packages/daemon',
     web: 'packages/web',
 };
-/* Jobs per scope: a part must finish from nothing inside the job's limit, because Stryker saves no
- * verdict from a run that was cut short. */
-export const PARTS = { sdk: 4, daemon: 6, web: 10 };
+/* Jobs per scope: a part must finish from nothing well inside the job's two hours, because Stryker
+ * saves no verdict from a run that was cut short. From nothing the sdk's took up to 17 minutes and
+ * the daemon's 67; in ten parts two of the web's ran out (run 52658157911, 2026-12-30). */
+export const PARTS = { sdk: 4, daemon: 6, web: 20 };
 
 /** The matrix entries for one scope, or for every scope ('' or 'all'). */
 export function partsToRun(scope) {

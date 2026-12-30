@@ -56,6 +56,8 @@ export default {
     clearTextReporter: { logTests: false, reportMutants: false },
     htmlReporter: { fileName: `${reports}/mutation.html` },
     jsonReporter: { fileName: `${reports}/mutation.json` },
+    /* the web's first plain run took 3 to 5 minutes, and Stryker's own limit is 5 */
+    dryRunTimeoutMinutes: 20,
     /* a loop a mutant makes endless ends here, not at the job's limit */
     timeoutMS: 10000,
     timeoutFactor: 2,
