@@ -111,6 +111,11 @@
       "words": ["it imports gameslate\\.input_read"]
     },
     {
+      "file": "tests/move-pc-to-mabel.test.ts",
+      "count": 47,
+      "reason": "temporary: goes with the last old name, once the gaming PC is moved"
+    },
+    {
       "file": "tests/pin-plugin.test.ts",
       "count": 9,
       "reason": "temporary: goes with the last old name, after the plugin repos are released under the new one"
@@ -141,6 +146,11 @@
       "file": "tests/rename-to-mabel.test.ts",
       "count": 94,
       "reason": "temporary: goes with the last old name, after the plugin repos are released under the new one"
+    },
+    {
+      "file": "tools/move-pc-to-mabel.mjs",
+      "count": 31,
+      "reason": "temporary: goes with the last old name, once the gaming PC is moved"
     },
     {
       "file": "tools/plugin-repo-names.mjs",
