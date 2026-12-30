@@ -93,6 +93,24 @@ async function checkFacts(page, ctx, { game, url }) {
     for (const [what, n] of Object.entries({ ...reached, ...facts })) marksReached[what] += n;
 }
 
+/* The pack and the notes file arrive by requests of their own, after the state: Ref is late on a loaded machine,
+ * so the tabs are read until they are the wanted ones (10 s); one that never comes still fails in the caller,
+ * and a tab that came and went is caught by one more read after 300 ms (#1123). */
+async function tabsWhenSettled(page, want) {
+    const same = tabs => JSON.stringify(tabs) === JSON.stringify(want);
+    const deadline = globalThis.performance.now() + 10_000;
+    let tabs = await panelTabs(page);
+    while (!same(tabs) && globalThis.performance.now() < deadline) {
+        await page.waitForTimeout(250);
+        tabs = await panelTabs(page);
+    }
+    if (same(tabs)) {
+        await page.waitForTimeout(300);
+        tabs = await panelTabs(page);
+    }
+    return tabs;
+}
+
 async function checkGame(browser, demo, { game, url }) {
     const ctx = await browser.newContext({
         viewport: { width: 360, height: 780 },
@@ -137,8 +155,8 @@ async function checkGame(browser, demo, { game, url }) {
     }
     await page.waitForTimeout(300);
 
-    const tabs = await panelTabs(page);
     const want = (GAME_CHECKS[game] ?? checkZelda).tabs;
+    const tabs = await tabsWhenSettled(page, want);
     expect(game, JSON.stringify(tabs) === JSON.stringify(want), `tabs were ${tabs}`);
     expect(
         game,
