@@ -2,8 +2,7 @@ import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react
 import { engineBridge } from './engineBridge.js';
 
 /** The keys, named plainly (DEMO-31): the game is played with the keyboard only. */
-export const KEYS_HINT =
-    'arrows or W A S D to move, Ctrl to fire, Space to open doors, Shift to run';
+export const KEYS_HINT = 'arrows or W A S D to move, Space to fire, E to open doors, Shift to run';
 
 /** The hint under the button: what the keyboard does, or how to get it (DEMO-30, DEMO-31). */
 export function keyboardHint(
