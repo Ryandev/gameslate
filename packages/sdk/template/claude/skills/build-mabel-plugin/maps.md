@@ -448,6 +448,10 @@ Anything with a place to move through, a track or a board still gets one.
 - **A flag has more than one writer.** Before a step reads one as "done", list every object on the disc that raises it and
   every one that drops it: an early elevator ride cleared Metroid Prime's hint for the Varia Suit, and Next led past it into
   the heat (2026-12-29).
+- **What there is to use in a room, for the chat** (`roomThings` and a floor's `things`, `minSdk` 0.58.0): print what every door,
+  switch and block of every room would say and read the whole list, not the room that was asked about. Say what opens a door only when it is
+  in that room (Majora's Mask's doors beneath the well open for the Gibdos, not a switch); leave out a door with a lock of its own; mark what
+  rises with `moves`; give another layout of the same place (Master Quest) a `when`.
 - **Check a route tip against the doors on the disc,** as well as two walkthroughs: a tip began in a room that doesn't lead there.
 - **Next's mark carries the place's name, as Missions says it, never the prize's:** "Go to the Burn Dome" beside "Next: Morph
   Ball Bomb" is two places to a player, and tells what is there (Metroid Prime, 2026-12-29).

@@ -4,7 +4,7 @@ import { insecureServerProblem } from '../connection/secure-page.js';
 import { useChatOff } from './chatOff.js';
 
 /*
- * Whether a button that only asks the chat may be drawn (CHAT-30): with no AI set up on this
+ * Whether a button that only asks the chat may be drawn (CHAT-13): with no AI set up on this
  * device (what Chat itself asks, `settingsProblem`) or with Chat off, such a button leads only to
  * Chat's "No AI set up yet" note. The one place that decides it: every asking button reads
  * `useCanAsk` or is drawn inside `AskOnly`; the app provides the AI's state once, at the page.

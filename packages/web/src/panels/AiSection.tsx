@@ -6,6 +6,7 @@ import { AI_KIND_INFO, hasNeededLimit, type LlmSettings } from '../ai/ai-setting
 import { modelName, suggestedIn } from '../ai/ai-models.js';
 import { lookUpPrice } from '../ai/llm-estimate.js';
 import { uncheckedReason, type FetchFn, type ModelList } from '../ai/llm-stream.js';
+import { WHAT_IS_SENT } from '../ai/what-is-sent.js';
 import type { OnReplyUsage } from '../ai/reply-count.js';
 import type { UsageRecord } from '../ai/llm-usage.js';
 import { useChatOff } from '../chat/chatOff.js';
@@ -293,6 +294,7 @@ function AiSectionBody(props: AiSectionProps) {
                 />
                 {later}
             </div>
+            <p className="ai-sends">{WHAT_IS_SENT}</p>
             {connected && AI_KIND_INFO[s.kind].fastModel && <FastToggle {...props} />}
             {(connected || used) && (
                 <UsageBlock

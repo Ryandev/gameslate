@@ -291,7 +291,7 @@
   the floor that holds it: the stop names that floor, so the route, the map and the distance
   readout place it there whether or not the walk graphs have loaded. A map the row opens shows
   that floor; a map already open (a second screen) keeps the player's floor and says where the
-  route goes by its tags (MAP-13). _(#277)_
+  route goes by its tags (MAP-13, MAP-602). _(#277)_
 - **ITEMS-75** A walkthrough or NEXT step, Ref entry or checklist row whose pin is on the map of
   another place (a place the grey text "On the map in <place>", ITEMS-50, would name, whether or
   not the player has been there) shows a "Show on map" button in its place. A place with no map,

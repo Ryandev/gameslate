@@ -12,6 +12,13 @@
     gap: 10px;
     min-width: 0;
 }
+/* CHAT-28 */
+.ai-sends {
+    margin: 12px 0;
+    font-size: 15px;
+    line-height: 1.45;
+    color: var(--muted);
+}
 .ai-step.is-done {
     gap: 4px;
     padding-bottom: 8px;

@@ -4,7 +4,6 @@ import type {
     GameState,
     LocationMapConfig,
     MapLandmark,
-    MapTrail,
     ObjectiveStatus,
     PinCategory,
     PinRule,
@@ -13,6 +12,7 @@ import type {
 } from '@mabelguide/sdk';
 import type { CameFrom } from './exitTap.js';
 import type { LocalAssets } from '../session/registryData.js';
+import type { TrailState } from '../session/sentTrails.js';
 import type { ReplyAction } from '../ai/llm.js';
 import type { ActorNotes } from '../notes/actorNotes.js';
 import type { Place } from '../app-props.js';
@@ -89,6 +89,8 @@ export interface NudgeCardState {
     loading: boolean;
     tier: 1 | 2;
     actions?: ReplyAction[];
+    /** what the answer says of itself, such as a note left out (CHAT-30) */
+    metaNote?: string;
 }
 
 export interface MapPanelProps {
@@ -169,7 +171,7 @@ export interface MapPanelProps {
         layer: { current: string | null };
     };
     spotlight?: { target: SpotlightTarget | null; seq: number } | null;
-    activeTrail?: { trail: MapTrail | null; seq: number } | null;
+    activeTrail?: TrailState;
     nudgeCard?: NudgeCardState | null;
     onDismissNudgeCard: () => void;
     onUpgradeNudge: () => void;
@@ -202,5 +204,5 @@ export interface MapPanelProps {
     onAskAiAboutSpot: (
         title: string,
         lm?: MapLandmark,
-    ) => Promise<{ text: string; actions: ReplyAction[] } | null>;
+    ) => Promise<{ text: string; actions: ReplyAction[]; metaNote?: string } | null>;
 }
