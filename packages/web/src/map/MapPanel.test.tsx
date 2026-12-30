@@ -2,6 +2,7 @@ import { act, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MapPanel } from './MapPanel.js';
 import { mapPanelProps as props } from '../testing/mapPanelProps.js';
+import { fakeGl } from '../testing/fakeGl.js';
 import { render } from '../testing/render.js';
 import { oneLayerMap, pin, pos, state } from '../testing/fixtures.js';
 import { stubFloorWidths } from '../testing/floorWidths.js';
@@ -374,5 +375,34 @@ describe("MAP-108: an objective's pin is called by the objective's numbered labe
         expect(gap(lefts(secrets, 2))).toBeGreaterThan(own);
         /* 1x: grouping off, each on its own spot */
         expect(gap(lefts(secrets, 1))).toBeCloseTo(own);
+    });
+});
+
+describe('MAP-586: the Map says why its picture is not drawn', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+    it('a mesh that did not come is said over the bottom tools', async () => {
+        vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Load failed')));
+        /* the picture beside the mesh fails at once, as jsdom loads none */
+        class NoImage {
+            onerror?: () => void;
+            set src(_: string) {
+                queueMicrotask(() => this.onerror?.());
+            }
+        }
+        vi.stubGlobal('Image', NoImage);
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(fakeGl().gl as never);
+        const [floor] = props().mapConfig.layers;
+        const r = render(
+            <MapPanel {...props({ gameId: 'g', localMeshes: new Set([floor?.id ?? '']) })} />,
+        );
+        await act(() => new Promise<void>(done => setTimeout(done, 20)));
+        const notes = [...r.container.querySelectorAll('.map-bar-bottom [role=status]')];
+        expect(notes.map(n => n.textContent)).toContain(
+            'This map’s picture couldn’t be loaded from the PC. Trying again.',
+        );
+        r.unmount();
     });
 });

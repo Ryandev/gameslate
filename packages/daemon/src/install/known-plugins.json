@@ -2175,14 +2175,14 @@
         {
             "id": "shipofharkinian",
             "repo": "Ryandev/gameslate-shipofharkinian",
-            "version": "0.8.51",
-            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.51/shipofharkinian-0.8.51.zip",
-            "sha256": "c5a7670ddab190a258f8c8ad2548a3a52bcef531465453516f0a6649720cb4de",
+            "version": "0.8.52",
+            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.52/shipofharkinian-0.8.52.zip",
+            "sha256": "28156102dba1f69aa45b10869467a3db0fd84df9343d3e99fa2e109369c73302",
             "manifest": {
                 "id": "shipofharkinian",
                 "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
                 "author": "Ryandev",
-                "version": "0.8.51",
+                "version": "0.8.52",
                 "sdkApi": 5,
                 "minSdk": "0.49.0",
                 "games": [
@@ -2401,7 +2401,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "11a40e63b00425902d78f6cebeb0656919fd7c28eef628581e51518084fbd0b9"
+                    "sha256": "6ebae8eca57d5bbfd94e4748ceedd8f58c57dc694b2e7435535b3fdeccf04725"
                 },
                 "wasm": [
                     {
