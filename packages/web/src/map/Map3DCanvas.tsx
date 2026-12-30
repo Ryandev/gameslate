@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
-import type { CellView, MapLayer } from '@gameslate/sdk';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import type { CellView, MapLayer, MapNotDrawn } from '@gameslate/sdk';
 import type { Camera3DAngles } from './map-projection.js';
 import { meshDrawn, meshDrawnKey, type ParsedMeshData } from './mesh-gl.js';
 import { keepLoadingMesh } from './mesh-load.js';
+import { keepDrawn } from './mesh-redraw.js';
 import { lossCounter, whenContextLost } from './mesh-context.js';
 import {
     clearMesh,
     createMeshGl,
+    findDrawFault,
     deleteMeshGl,
     drawMesh,
     uploadMesh,
@@ -30,8 +32,8 @@ interface Props {
     /** lighter and sharp (MAP-216) */
     lifted?: boolean;
     onCenterYLoaded?: (centerY: number) => void;
-    /** the device gives no graphics context to draw with (MAP-587) */
-    onNoGraphics?: () => void;
+    /** the device can't draw the mesh (MAP-587), and what it refused */
+    onNoGraphics?: (why: MapNotDrawn) => void;
 }
 
 /**
@@ -43,10 +45,48 @@ export function Map3DCanvas(props: Props) {
     const [canvasNo, setCanvasNo] = useState(0);
     const [tooManyLost] = useState(lossCounter);
     const onLost = () => {
-        if (tooManyLost()) props.onNoGraphics?.();
+        if (tooManyLost()) props.onNoGraphics?.('contexts-lost');
         else setCanvasNo(n => n + 1);
     };
     return <MeshCanvas key={canvasNo} {...props} onLost={onLost} />;
+}
+
+/** The canvas's graphics, made with it and let go with it, and its frame kept drawn (MAP-599). What
+ * it gives back draws once more on the next frame. */
+function useCanvasGl({
+    canvasRef,
+    glRef,
+    drawRef,
+    onNoGraphicsRef,
+    onLostRef,
+}: {
+    canvasRef: RefObject<HTMLCanvasElement | null>;
+    glRef: RefObject<MeshGl | null>;
+    drawRef: RefObject<() => void>;
+    onNoGraphicsRef: RefObject<Props['onNoGraphics']>;
+    onLostRef: RefObject<() => void>;
+}) {
+    const redrawRef = useRef<() => void>(() => undefined);
+    useEffect(() => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const st = createMeshGl(canvas);
+        if ('refused' in st) {
+            onNoGraphicsRef.current?.(st.refused);
+            return;
+        }
+        glRef.current = st;
+        const redraw = keepDrawn(canvas, () => drawRef.current());
+        redrawRef.current = redraw.soon;
+        const stopWatching = whenContextLost(canvas, () => onLostRef.current());
+        return () => {
+            stopWatching();
+            redraw.stop();
+            deleteMeshGl(st);
+            glRef.current = null;
+        };
+    }, [canvasRef, glRef, onNoGraphicsRef, onLostRef, drawRef]);
+    return redrawRef;
 }
 
 function MeshCanvas({
@@ -83,22 +123,7 @@ function MeshCanvas({
         if (st && canvas) drawMesh(st, canvas, viewRef.current);
     });
 
-    useEffect(() => {
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-        const st = createMeshGl(canvas);
-        if (!st) {
-            onNoGraphicsRef.current?.();
-            return;
-        }
-        glRef.current = st;
-        const stopWatching = whenContextLost(canvas, () => onLostRef.current());
-        return () => {
-            stopWatching();
-            deleteMeshGl(st);
-            glRef.current = null;
-        };
-    }, [onNoGraphicsRef, onLostRef]);
+    const redrawRef = useCanvasGl({ canvasRef, glRef, drawRef, onNoGraphicsRef, onLostRef });
 
     useEffect(() => {
         /* Never draw the previous layer's buffers under this layer's affine (also covers load failure) */
@@ -110,16 +135,27 @@ function MeshCanvas({
         const loaded = (data: ParsedMeshData) => {
             if (!glRef.current) return;
             loadedRef.current = { data, drawnKey: meshDrawnKey(data, cellViewRef.current) };
-            uploadMesh(
-                glRef.current,
-                meshDrawn(data, cellViewRef.current),
-                `${gameId}:${layer.id}`,
-            );
-            onCenterYLoadedRef.current?.(data.centerY);
-            drawRef.current();
+            const drawn = meshDrawn(data, cellViewRef.current);
+            const refused = findDrawFault(glRef.current, () => {
+                if (glRef.current) uploadMesh(glRef.current, drawn, `${gameId}:${layer.id}`);
+                onCenterYLoadedRef.current?.(data.centerY);
+                drawRef.current();
+            });
+            if (refused) onNoGraphicsRef.current?.(refused);
+            else redrawRef.current();
         };
         return keepLoadingMesh({ gameId, layerId: layer.id, assetRev, imageExt }, { loaded });
-    }, [gameId, layer.id, assetRev, imageExt, drawRef, onCenterYLoadedRef, cellViewRef]);
+    }, [
+        gameId,
+        layer.id,
+        assetRev,
+        imageExt,
+        drawRef,
+        onCenterYLoadedRef,
+        cellViewRef,
+        onNoGraphicsRef,
+        redrawRef,
+    ]);
 
     /* a cell explored (or the level changed) since the upload: upload the triangles now drawn */
     useEffect(() => {
