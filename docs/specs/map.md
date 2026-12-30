@@ -1884,7 +1884,8 @@ outline would lose its lines, and in places it lies apart from where the player 
   with ordinary images, at any tilt or turn, and never by the device's 3D graphics: a tilt only moves a
   flat picture's corners. It shows with 3D graphics refused, and its marks come and go by the cells they
   name as before, and pieces that meet show no gap. No 3D canvas is made until the mesh has been read:
-  while the PC doesn't give it, the Map says MAP-586's words, never that the device can't draw. _(the maintainer, 2026-12-30,
+  while the PC doesn't give it, the Map says MAP-586's words, never that the device can't draw, and
+  nothing about the device while the sheet is still being read, even when another floor's 3D was refused (#1165). _(the maintainer, 2026-12-30,
   Silent Hill on an iPad: "nothing rendered other than waypoint")_
 - **MAP-599** A mesh drawn in 3D is drawn again on the frame after it loads, when the page is seen again
   and once its size on the screen has settled: a browser may drop a drawn frame without a word, and nothing else
