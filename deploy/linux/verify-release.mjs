@@ -9,7 +9,7 @@
  * command) must equal the copies fetched from the tag.
  *
  * Node built-ins only, because install.sh fetches it alone. The signature format is a copy of
- * tools/update-signing.mjs (the bundle can't import a tool, nor can this): tests/linux-install.test.ts
+ * tools/update-signing.mjs (the bundle can't import a tool, nor can this): tests/linux-install-verify.test.ts
  * signs with that file and verifies here, so the copies fail together when they drift.
  */
 import crypto from 'node:crypto';
