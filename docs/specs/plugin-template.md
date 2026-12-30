@@ -43,3 +43,9 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   refuses a list that would pass on nothing, as one whose missing step reads done with only the others done. _(the lead session,
   2026-12-30: Castlevania's Next stayed on the Soul of Wolf to the last fight and after it, and A Link to the Past's
   went past the Ice Palace for good)_
+- **TEMPLATE-19** `mabel-plugin build` also bundles, for the sandbox, every game folder in the plugin that `live.ts` and
+  `assets.ts` don't import yet (a folder with a `pack.ts`, `source.ts`, `assets.ts` or `extractor.ts` they don't reach), and
+  throws the result away. What fails the build in a listed game (an argument list as long as an array, a type assertion, a
+  Node API) fails it there too, naming the game and every such game at once; nothing of the folder is in the build. _(the lead session,
+  2026-12-30: two games in a row, Resident Evil 4 and Metal Gear Solid, held code the sandbox refuses and passed every
+  check, for no list named them yet)_

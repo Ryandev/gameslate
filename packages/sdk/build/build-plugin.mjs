@@ -31,7 +31,9 @@ export { zipEntries } from './zip.mjs';
  * code runs outside the sandbox: an `extract.ts` (the old unsandboxed hooks) fails the build. A
  * call whose argument count is an array's length (`f(...xs)`, `.apply`) fails it too, unless its
  * site is marked as staying small: the sandbox refuses more than 65535 (spread-limit.mjs). So does
- * a type assertion other than `as const` (type-assertions.mjs).
+ * a type assertion other than `as const` (type-assertions.mjs). A game folder that neither live.ts nor
+ * assets.ts imports yet is bundled the same way and thrown away, so the same faults in it fail the build
+ * the day they are written, not the day the game is listed; nothing of it is in the build.
  *
  * With `release` (a folder), it also writes what a release uploads, side by side:
  *   <id>-<version>.zip          the built folder, under <id>/
@@ -77,6 +79,8 @@ const nodeResolution = {
 const hashOf = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
 const SANDBOX_ENTRY = 'sandbox-entry.ts';
+/* what a plugin's lists import from a game's folder */
+const GAME_ENTRIES = ['pack.ts', 'source.ts', 'assets.ts', 'extractor.ts'];
 
 /* the absolute paths of the modules an esbuild result bundled */
 const inputsOf = (srcDir, result) =>
@@ -91,21 +95,18 @@ const contributorsOf = (srcDir, result) =>
             .map(input => path.resolve(srcDir, input)),
     );
 
-/* a sandbox script: `entry`'s default export handed to the sdk's `expose` function */
-async function buildSandboxed({ srcDir, entry, expose, outfile, alias }) {
+/* Bundles `contents`, a script in `srcDir`, as the sandbox takes it: into `outfile`, or with none only
+ * to see that it would. The modules it read, and a report on each source check that failed. */
+async function bundleForSandbox({ srcDir, contents, outfile, alias }) {
     const result = await esbuild.build({
         absWorkingDir: srcDir,
         stdin: {
-            contents: [
-                `import plugin from './${entry}';`,
-                `import { ${expose} } from '@mabelguide/sdk/plugin';`,
-                `${expose}(plugin);`,
-            ].join('\n'),
+            contents: contents.join('\n'),
             resolveDir: srcDir,
             sourcefile: SANDBOX_ENTRY,
             loader: 'ts',
         },
-        outfile,
+        ...(outfile === undefined ? { write: false } : { outfile }),
         bundle: true,
         platform: 'neutral',
         mainFields: ['module', 'main'],
@@ -122,8 +123,50 @@ async function buildSandboxed({ srcDir, entry, expose, outfile, alias }) {
     const reports = [findUnboundedCalls, findTypeAssertions]
         .map(find => find(contributors, path.dirname(srcDir)))
         .filter(report => report !== undefined);
+    return { inputs: inputsOf(srcDir, result), reports };
+}
+
+/* a sandbox script: `entry`'s default export handed to the sdk's `expose` function */
+async function buildSandboxed({ srcDir, entry, expose, outfile, alias }) {
+    const contents = [
+        `import plugin from './${entry}';`,
+        `import { ${expose} } from '@mabelguide/sdk/plugin';`,
+        `${expose}(plugin);`,
+    ];
+    const { inputs, reports } = await bundleForSandbox({ srcDir, contents, outfile, alias });
     if (reports.length) throw new Error(reports.join('\n'));
-    return inputsOf(srcDir, result);
+    return inputs;
+}
+
+/* Fails on a game folder the sandbox would refuse once the plugin's lists named it. `bundled`: what
+ * the listed games already brought in, which was checked with them. */
+async function checkUnlistedGames({ srcDir, bundled, alias }) {
+    const listed = new Set(bundled);
+    const problems = [];
+    for (const { name } of fs
+        .readdirSync(srcDir, { withFileTypes: true })
+        .filter(e => e.isDirectory())) {
+        const entries = GAME_ENTRIES.map(file => `${name}/${file}`).filter(
+            file => fs.existsSync(path.join(srcDir, file)) && !listed.has(path.join(srcDir, file)),
+        );
+        if (!entries.length) continue;
+        /* kept on the global, so nothing a file exports is dropped before the checks see it */
+        const contents = entries.flatMap((file, i) => [
+            `import * as entry${i} from './${file}';`,
+            `globalThis.entry${i} = entry${i};`,
+        ]);
+        try {
+            const { reports } = await bundleForSandbox({ srcDir, contents, alias });
+            if (reports.length) problems.push(`${name}: ${reports.join('\n')}`);
+        } catch (error) {
+            /* a bundle esbuild refuses (a Node API, a missing file) is this game's problem, told with the others' */
+            problems.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+    }
+    if (problems.length)
+        throw new Error(
+            `the sandbox would refuse a game the plugin doesn't list yet:\n${problems.join('\n')}`,
+        );
 }
 
 /* Copies the plugin's prebuilt WebAssembly modules into the build; their manifest entries. The
@@ -197,6 +240,7 @@ export async function buildPlugin({ srcDir, outDir, testedWith, alias = {}, rele
         );
         built.assets = { file: ASSETS_FILE, sha256: hashOf(out) };
     }
+    await checkUnlistedGames({ srcDir, bundled, alias });
     fs.writeFileSync(
         path.join(outDir, LICENCES_FILE),
         renderLicences(`${manifest.id} ${manifest.version}: third-party licences`, bundled),
