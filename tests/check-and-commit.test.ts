@@ -786,6 +786,14 @@ describe('shouldSupervise', () => {
         expect(shouldSupervise(local, { MABEL_CHECK_REMOTE: '1' })).toBe(false);
     });
 
+    it.each([
+        ['darwin', true],
+        ['linux', true],
+        ['win32', false],
+    ] as const)('COMMIT-06: on %s a local run supervises: %s', (platform, supervises) => {
+        expect(shouldSupervise(local, {}, platform)).toBe(supervises);
+    });
+
     it('COMMIT-06: the worker, and a bad command line, do not supervise again', () => {
         expect(shouldSupervise(local, { [WORKER_ENV]: '1' })).toBe(false);
         expect(shouldSupervise(parseArgs(['a.ts']), {})).toBe(false);
@@ -847,6 +855,88 @@ describe('stopping check-and-commit while its check runs (COMMIT-06)', () => {
             await new Promise(r => setTimeout(r, 50));
         }
     }
+    /* a command that ignores SIGTERM, as does its child; it notes when it was told */
+    const STUBBORN =
+        'const {spawn}=require("child_process"),fs=require("fs");' +
+        'process.on("SIGTERM",()=>fs.writeFileSync(process.argv[1]+".term","x"));' +
+        'const c=spawn(process.execPath,["-e","process.on(\'SIGTERM\',()=>{});setInterval(()=>{},1000)"],{stdio:"ignore"});' +
+        'fs.writeFileSync(process.argv[1],JSON.stringify({pid:process.pid,child:c.pid}));' +
+        'setInterval(()=>{},1000)';
+
+    /* the real chain: this tool, its worker, `yarn run check` as the wait-for-quiet holding the command */
+    async function startChain(
+        fakeCode: string,
+        extraEnv: Record<string, string> = {},
+        innerGraceMs?: number,
+    ) {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cac-stop-'));
+        dirs.push(dir);
+        const bin = path.join(dir, 'bin');
+        const repo = path.join(dir, 'repo');
+        const quiet = path.join(dir, 'quiet');
+        const pidFile = path.join(dir, 'fake-pids.txt');
+        const workerFile = path.join(dir, 'worker-pid.txt');
+        fs.mkdirSync(bin);
+        fs.mkdirSync(repo);
+        /* the stub is run by the worker, so its parent id is the worker's pid */
+        fs.writeFileSync(
+            path.join(bin, 'yarn'),
+            `#!/bin/sh\necho $PPID > '${workerFile}'\n` +
+                /* the inner tool's own grace, which a test may make longer than the supervisor's base */
+                (innerGraceMs === undefined ? '' : `export MABEL_STOP_GRACE_MS=${innerGraceMs}\n`) +
+                `exec '${process.execPath}' '${QUIET_TOOL}' ` +
+                `--max-load 100000 --timeout-min 5 -- '${process.execPath}' -e "$FAKE_CODE" '${pidFile}'\n`,
+            { mode: 0o755 },
+        );
+        const env: Record<string, string | undefined> = {
+            ...localOnly(process.env),
+            PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+            MABEL_QUIET_DIR: quiet,
+            FAKE_CODE: fakeCode,
+            GIT_AUTHOR_NAME: 't',
+            GIT_AUTHOR_EMAIL: 't@t',
+            GIT_COMMITTER_NAME: 't',
+            GIT_COMMITTER_EMAIL: 't@t',
+            ...extraEnv,
+        };
+        delete env.MABEL_QUIET_HOLDER;
+        for (const name of Object.keys(env)) if (name.startsWith('GIT_DIR')) delete env[name];
+        fs.writeFileSync(path.join(repo, '.mailmap'), 't <t@t>\n');
+        fs.writeFileSync(path.join(repo, 'a.txt'), 'a');
+        const git = (...args: string[]) =>
+            spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+                cwd: repo,
+                encoding: 'utf8',
+                env,
+            });
+        git('init', '-q');
+        git('add', 'a.txt', '.mailmap');
+        git('commit', '-q', '-m', 'init');
+        const head = git('rev-parse', 'HEAD').stdout;
+        fs.writeFileSync(path.join(repo, 'a.txt'), 'changed');
+
+        const tool = spawn(process.execPath, [TOOL, '-m', 'msg', 'a.txt'], {
+            cwd: repo,
+            env,
+            stdio: 'ignore',
+        });
+        if (tool.pid !== undefined) pids.push(tool.pid);
+        const ended = new Promise<number | null>(resolve => tool.on('exit', code => resolve(code)));
+        await until(
+            'the fake check',
+            () => fs.existsSync(pidFile) && fs.readFileSync(pidFile, 'utf8').endsWith('}'),
+        );
+        const parsed: unknown = JSON.parse(fs.readFileSync(pidFile, 'utf8'));
+        /* the fake wrote it, in this shape */
+        const fake = parsed as { pid: number; child: number };
+        const held = fs.readdirSync(quiet).filter(f => f.endsWith('.json'));
+        expect(held).toHaveLength(1);
+        const holder = Number(held[0]?.replace('.json', ''));
+        const worker = Number(fs.readFileSync(workerFile, 'utf8'));
+        /* every process the chain made is stopped by its recorded pid if a test leaves it */
+        pids.push(fake.pid, fake.child, holder, worker);
+        return { tool, ended, quiet, git, head, fake, holder, worker };
+    }
 
     it.each([
         ['SIGTERM', 143],
@@ -855,77 +945,39 @@ describe('stopping check-and-commit while its check runs (COMMIT-06)', () => {
     ] as const)(
         'COMMIT-06: %s stops the check, what it started and its marker, and commits nothing',
         async (signal, status) => {
-            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cac-stop-'));
-            dirs.push(dir);
-            const bin = path.join(dir, 'bin');
-            const repo = path.join(dir, 'repo');
-            const quiet = path.join(dir, 'quiet');
-            const pidFile = path.join(dir, 'fake-pids.txt');
-            fs.mkdirSync(bin);
-            fs.mkdirSync(repo);
-            /* the real chain: yarn run check is the wait-for-quiet holding the long command */
-            fs.writeFileSync(
-                path.join(bin, 'yarn'),
-                `#!/bin/sh\nexec '${process.execPath}' '${QUIET_TOOL}' --max-load 100000 ` +
-                    `--timeout-min 5 -- '${process.execPath}' -e '${FAKE}' '${pidFile}'\n`,
-                { mode: 0o755 },
-            );
-            const env: Record<string, string | undefined> = {
-                ...localOnly(process.env),
-                PATH: `${bin}${path.delimiter}${process.env.PATH}`,
-                MABEL_QUIET_DIR: quiet,
-                GIT_AUTHOR_NAME: 't',
-                GIT_AUTHOR_EMAIL: 't@t',
-                GIT_COMMITTER_NAME: 't',
-                GIT_COMMITTER_EMAIL: 't@t',
-            };
-            delete env.MABEL_QUIET_HOLDER;
-            for (const name of Object.keys(env)) if (name.startsWith('GIT_DIR')) delete env[name];
-            fs.writeFileSync(path.join(repo, '.mailmap'), 't <t@t>\n');
-            fs.writeFileSync(path.join(repo, 'a.txt'), 'a');
-            const git = (...args: string[]) =>
-                spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
-                    cwd: repo,
-                    encoding: 'utf8',
-                    env,
-                });
-            git('init', '-q');
-            git('add', 'a.txt', '.mailmap');
-            git('commit', '-q', '-m', 'init');
-            const head = git('rev-parse', 'HEAD').stdout;
-            fs.writeFileSync(path.join(repo, 'a.txt'), 'changed');
-
-            const tool = spawn(process.execPath, [TOOL, '-m', 'msg', 'a.txt'], {
-                cwd: repo,
-                env,
-                stdio: 'ignore',
-            });
-            if (tool.pid !== undefined) pids.push(tool.pid);
-            const ended = new Promise<number | null>(resolve =>
-                tool.on('exit', code => resolve(code)),
-            );
-            await until(
-                'the fake check',
-                () => fs.existsSync(pidFile) && fs.readFileSync(pidFile, 'utf8').endsWith('}'),
-            );
-            const parsed: unknown = JSON.parse(fs.readFileSync(pidFile, 'utf8'));
-            /* the fake wrote it, in this shape */
-            const fake = parsed as { pid: number; child: number };
-            pids.push(fake.pid, fake.child);
-            const held = fs.readdirSync(quiet).filter(f => f.endsWith('.json'));
-            expect(held).toHaveLength(1);
-            const holder = Number(held[0]?.replace('.json', ''));
-            pids.push(holder);
-
-            tool.kill(signal);
-            expect(await ended).toBe(status);
+            const chain = await startChain(FAKE);
+            chain.tool.kill(signal);
+            expect(await chain.ended).toBe(status);
             await until(
                 'everything it started to end',
-                () => ![fake.pid, fake.child, holder].some(alive),
+                () => ![chain.fake.pid, chain.fake.child, chain.holder, chain.worker].some(alive),
             );
-            expect(fs.readdirSync(quiet).filter(f => f.endsWith('.json'))).toEqual([]);
-            expect(git('rev-parse', 'HEAD').stdout).toBe(head);
+            expect(fs.readdirSync(chain.quiet).filter(f => f.endsWith('.json'))).toEqual([]);
+            expect(chain.git('rev-parse', 'HEAD').stdout).toBe(chain.head);
         },
         90_000,
     );
+
+    it('COMMIT-09: a check whose command ignores SIGTERM is gone after both layers escalate', async () => {
+        /* the outer base is 1 s and the inner grace 3 s: the outer must wait for the inner kill */
+        const chain = await startChain(STUBBORN, { MABEL_STOP_GRACE_MS: '1000' }, 3000);
+        chain.tool.kill('SIGTERM');
+        expect(await chain.ended).toBe(143);
+        await until(
+            'everything it started to end',
+            () => ![chain.fake.pid, chain.fake.child, chain.holder, chain.worker].some(alive),
+        );
+        expect(chain.git('rev-parse', 'HEAD').stdout).toBe(chain.head);
+    }, 90_000);
+
+    it('COMMIT-11: a supervisor killed with SIGKILL leaves no worker, check or command running', async () => {
+        const chain = await startChain(FAKE, { MABEL_STOP_GRACE_MS: '1000' });
+        expect(chain.tool.kill('SIGKILL')).toBe(true);
+        await chain.ended;
+        await until(
+            'everything it started to end',
+            () => ![chain.fake.pid, chain.fake.child, chain.holder, chain.worker].some(alive),
+        );
+        expect(chain.git('rev-parse', 'HEAD').stdout).toBe(chain.head);
+    }, 90_000);
 });

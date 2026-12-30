@@ -22,7 +22,15 @@ import {
     pidExists,
     procStartOf,
     readMarkers,
+    OUTER_EXTRA_MS,
+    STOP_GRACE_ENV,
+    STOP_GRACE_MS,
+    isInteractive,
+    outerGraceMs,
+    parentWatch,
+    runGrouped,
     runHolding,
+    stopGraceMs,
     waitForQuiet,
 } from '../tools/wait-for-quiet.mjs';
 import type { Marker, Markers, QuietDeps } from '../tools/wait-for-quiet.mjs';
@@ -566,8 +574,8 @@ describe('stopping the tool (COMMIT-04, COMMIT-05)', () => {
         /* the fake wrote it, in this shape */
         return parsed as { pid: number; child: number };
     };
-    function start(args: string[], dir: string) {
-        const env = { ...process.env, [QUIET_DIR_ENV]: dir };
+    function start(args: string[], dir: string, extraEnv: Record<string, string> = {}) {
+        const env = { ...process.env, [QUIET_DIR_ENV]: dir, ...extraEnv };
         delete env[HOLDER_ENV];
         const child = spawn(process.execPath, [TOOL, ...args], {
             env,
@@ -651,7 +659,8 @@ describe('stopping the tool (COMMIT-04, COMMIT-05)', () => {
             'process.execPath,"-e","require(\'fs\').writeFileSync(process.argv[1],\'x\')",started],' +
             '{detached:true,stdio:["ignore",fd,fd]});' +
             'fs.writeFileSync(pidFile,String(c.pid));' +
-            'setTimeout(()=>process.exit(0),2500)';
+            /* ends once the tool says it waits, not after a time that a loaded machine may outrun */
+            'const t=setInterval(()=>{if(fs.readFileSync(log,"utf8").includes("waiting"))process.exit(0)},50)';
         const env = { ...process.env, [QUIET_DIR_ENV]: dir };
         delete env[HOLDER_ENV];
         const parent = spawn(
@@ -670,6 +679,139 @@ describe('stopping the tool (COMMIT-04, COMMIT-05)', () => {
         expect(log).toContain('not starting');
         expect(fs.existsSync(path.join(dir, `${toolPid}.json`))).toBe(false);
     }, 60_000);
+
+    /* a long command that ignores SIGTERM, as does its child; it notes when it was told */
+    const STUBBORN =
+        'const {spawn}=require("child_process"),fs=require("fs");' +
+        'process.on("SIGTERM",()=>fs.writeFileSync(process.argv[1]+".term","x"));' +
+        'const c=spawn(process.execPath,["-e","process.on(\'SIGTERM\',()=>{});setInterval(()=>{},1000)"],{stdio:"ignore"});' +
+        'fs.writeFileSync(process.argv[1],JSON.stringify({pid:process.pid,child:c.pid}));' +
+        'setInterval(()=>{},1000)';
+
+    async function startStubborn(graceMs: string) {
+        const dir = tempDir();
+        const pidFile = path.join(dir, 'fake-pids.txt');
+        const tool = start(['--', process.execPath, '-e', STUBBORN, pidFile, '--no-wait'], dir, {
+            [STOP_GRACE_ENV]: graceMs,
+        });
+        await until(
+            'its pids',
+            () => fs.existsSync(pidFile) && fs.readFileSync(pidFile, 'utf8').endsWith('}'),
+        );
+        const fake = readPids(pidFile);
+        pids.push(fake.pid, fake.child);
+        return { dir, pidFile, tool, fake };
+    }
+
+    it('COMMIT-04: a command that ignores SIGTERM is killed after the grace, and the tool ends', async () => {
+        const { dir, tool, fake } = await startStubborn('500');
+        tool.child.kill('SIGTERM');
+        expect(await tool.ended).toBe(143);
+        await until('both to end', () => !alive(fake.pid) && !alive(fake.child));
+        expect(fs.readdirSync(dir).filter(f => f.endsWith('.json'))).toEqual([]);
+    }, 60_000);
+
+    it('COMMIT-04: a second stop signal kills the group at once, with the grace still running', async () => {
+        const { pidFile, tool, fake } = await startStubborn('600000');
+        tool.child.kill('SIGTERM');
+        await until('the command to be told', () => fs.existsSync(`${pidFile}.term`));
+        expect(alive(fake.pid)).toBe(true);
+        tool.child.kill('SIGINT');
+        expect(await tool.ended).toBe(143);
+        await until('both to end', () => !alive(fake.pid) && !alive(fake.child));
+    }, 60_000);
+
+    it('COMMIT-05: a running tool whose parent has gone stops its command and what it started', async () => {
+        const dir = tempDir();
+        const fakePids = path.join(dir, 'fake-pids.txt');
+        const toolPidFile = path.join(dir, 'tool-pid.txt');
+        /* the parent starts the tool, lets its command settle, and ends */
+        const PARENT =
+            'const {spawn}=require("child_process"),fs=require("fs");' +
+            'const [tool,fake,fakePids,pidFile,code]=process.argv.slice(1);' +
+            'const c=spawn(process.execPath,[tool,"--",process.execPath,"-e",code,fakePids,"--no-wait"],' +
+            '{detached:true,stdio:"ignore"});' +
+            'fs.writeFileSync(pidFile,String(c.pid));' +
+            'const t=setInterval(()=>{if(fs.existsSync(fakePids)&&fs.readFileSync(fakePids,"utf8").endsWith("}"))process.exit(0)},50)';
+        const env = { ...process.env, [QUIET_DIR_ENV]: dir };
+        delete env[HOLDER_ENV];
+        const parent = spawn(
+            process.execPath,
+            ['-e', PARENT, TOOL, '', fakePids, toolPidFile, FAKE],
+            { env, stdio: 'ignore' },
+        );
+        await until('the parent to end', () => parent.exitCode !== null);
+        await until('the tool pid', () => fs.existsSync(toolPidFile));
+        const toolPid = Number(fs.readFileSync(toolPidFile, 'utf8'));
+        pids.push(toolPid);
+        const fake = readPids(fakePids);
+        pids.push(fake.pid, fake.child);
+        await until('everything to stop', () => ![toolPid, fake.pid, fake.child].some(alive));
+        expect(fs.readdirSync(dir).filter(f => f.endsWith('.json'))).toEqual([]);
+    }, 60_000);
+
+    it('COMMIT-05, COMMIT-10: the parent is read once; one that was pid 1 at the start is never gone', () => {
+        let ppid = 40;
+        const watch = parentWatch({ platform: 'linux', readPpid: () => ppid });
+        expect(watch()).toBeNull();
+        ppid = 1;
+        expect(watch()).toBe('its parent (pid 40) has gone');
+        ppid = 40;
+        expect(watch()).toBeNull();
+        /* started as an orphan already: pid 1 later is no news, and no other id is either */
+        let already = 1;
+        const orphan = parentWatch({ platform: 'linux', readPpid: () => already });
+        expect(orphan()).toBeNull();
+        already = 77;
+        expect(orphan()).toBeNull();
+        /* Windows has no such parent id to read */
+        let win = 5;
+        const windows = parentWatch({ platform: 'win32', readPpid: () => win });
+        win = 6;
+        expect(windows()).toBeNull();
+    });
+
+    it('COMMIT-09: the layer outside waits longer than the one inside', () => {
+        expect(OUTER_EXTRA_MS).toBeGreaterThanOrEqual(5000);
+        expect(stopGraceMs({})).toBe(STOP_GRACE_MS);
+        expect(outerGraceMs({})).toBe(STOP_GRACE_MS + OUTER_EXTRA_MS);
+        expect(stopGraceMs({ [STOP_GRACE_ENV]: '250' })).toBe(250);
+        expect(outerGraceMs({ [STOP_GRACE_ENV]: '250' })).toBe(250 + OUTER_EXTRA_MS);
+        for (const bad of ['0', '-1', 'x', ''])
+            expect(stopGraceMs({ [STOP_GRACE_ENV]: bad })).toBe(STOP_GRACE_MS);
+    });
+
+    it.each([
+        [true, true, true],
+        [true, false, true],
+        [false, true, true],
+        [false, false, false],
+        [undefined, undefined, false],
+    ] as const)(
+        'COMMIT-08: stdin tty %s, stdout tty %s: interactive %s',
+        (inTty, outTty, interactive) => {
+            expect(isInteractive({ isTTY: inTty }, { isTTY: outTty })).toBe(interactive);
+        },
+    );
+
+    it.each([
+        [true, false],
+        [false, true],
+    ] as const)(
+        'COMMIT-08: with a terminal %s the command is detached %s',
+        async (interactive, detached) => {
+            const seen: (boolean | undefined)[] = [];
+            const spawnChild = (_c: string, _a: string[], options: { detached?: boolean }) => {
+                seen.push(options.detached);
+                const child = Object.assign(new EventEmitter(), { kill: () => true });
+                setImmediate(() => child.emit('exit', 0, null));
+                /* the fake has only what runGrouped uses: events and kill */
+                return child as unknown as ChildProcess;
+            };
+            await runGrouped(['x'], { spawnChild, interactive, platform: 'linux' });
+            expect(seen).toEqual([detached]);
+        },
+    );
 
     it('COMMIT-05: waitForQuiet stops, naming why and giving its marker back, when orphaned', async () => {
         const { world, deps } = machine({ load: 99 });

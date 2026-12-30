@@ -71,11 +71,31 @@ export function heldAbove(
 export function parseArgs(argv: string[]): QuietOptions | string;
 export const STOP_SIGNALS: NodeJS.Signals[];
 export const STOP_GRACE_MS: number;
+export const OUTER_EXTRA_MS: number;
+export const STOP_GRACE_ENV: 'MABEL_STOP_GRACE_MS';
+export function stopGraceMs(env?: Record<string, string | undefined>): number;
+export function outerGraceMs(env?: Record<string, string | undefined>): number;
+export function isInteractive(stdin?: { isTTY?: boolean }, stdout?: { isTTY?: boolean }): boolean;
+export function parentWatch(deps?: {
+    platform?: NodeJS.Platform;
+    readPpid?: () => number;
+}): () => string | null;
+export const GUARD_FLAG: '--guard';
+export function runGuard(
+    guard: { supervisor: number; worker: number; graceMs: number },
+    deps?: { kill?: (pid: number, signal: NodeJS.Signals | 0) => unknown; pollMs?: number },
+): void;
+export function startGuard(supervisor: number, graceMs?: number): void;
 export interface GroupedDeps {
     kill?: (pid: number, signal: NodeJS.Signals | 0) => unknown;
     platform?: NodeJS.Platform;
     graceMs?: number;
     sleep?: (ms: number) => Promise<void>;
+    /** a person is at a terminal: the command stays in our group */
+    interactive?: boolean;
+    /** a reason once whoever started us has gone: stops the command */
+    orphaned?: () => string | null;
+    watchMs?: number;
 }
 type SpawnChild = (cmd: string, args: string[], options: SpawnOptions) => ChildProcess;
 export function runGrouped(

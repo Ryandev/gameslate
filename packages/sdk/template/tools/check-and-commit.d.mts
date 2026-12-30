@@ -15,6 +15,7 @@ export const WORKER_ENV: 'MABEL_CHECK_AND_COMMIT_WORKER';
 export function shouldSupervise(
     parsed: ReturnType<typeof parseArgs>,
     env: Record<string, string | undefined>,
+    platform?: NodeJS.Platform,
 ): boolean;
 export function parseArgs(
     argv: readonly string[],

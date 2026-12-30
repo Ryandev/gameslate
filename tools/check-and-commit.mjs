@@ -37,7 +37,7 @@ import {
     readDeclared,
 } from './identity-check.mjs';
 import { REMOTE_ENV, remoteCheckFromEnv } from './remote-check.mjs';
-import { runGrouped } from './wait-for-quiet.mjs';
+import { outerGraceMs, runGrouped, startGuard } from './wait-for-quiet.mjs';
 
 export const CHECKED_TREE_ENV = 'MABEL_CHECKED_TREE';
 /*
@@ -54,10 +54,11 @@ export const WORKER_ENV = 'MABEL_CHECK_AND_COMMIT_WORKER';
 /**
  * Whether this process only supervises: a local run does, so that a stop reaches the check and
  * all it started (COMMIT-06); the work needs a blocking spawn, which can't catch a signal. A
- * remote check is left as it was (COMMIT-07), and so is the worker itself.
+ * remote check is left as it was (COMMIT-07), and so is the worker itself, and so is Windows,
+ * which has no groups to stop (COMMIT-06).
  */
-export function shouldSupervise(parsed, env) {
-    if (typeof parsed === 'string') return false;
+export function shouldSupervise(parsed, env, platform = process.platform) {
+    if (typeof parsed === 'string' || platform === 'win32') return false;
     return !parsed.remote && env[REMOTE_ENV] !== '1' && env[WORKER_ENV] !== '1';
 }
 
@@ -327,8 +328,12 @@ async function main(argv) {
         process.exit(
             await runGrouped([process.execPath, fileURLToPath(import.meta.url), ...argv], {
                 env: { [WORKER_ENV]: '1' },
+                /* the check's own tool escalates first (COMMIT-09) */
+                graceMs: outerGraceMs(),
             }),
         );
+    /* the worker's blocking spawn can't see its supervisor die by SIGKILL: a guard does (COMMIT-11) */
+    if (process.env[WORKER_ENV] === '1') startGuard(process.ppid);
     const unknown = unknownPathProblem(
         parsed.paths,
         path => existsSync(path) || gitKnowsPath(path, spawnSync),
