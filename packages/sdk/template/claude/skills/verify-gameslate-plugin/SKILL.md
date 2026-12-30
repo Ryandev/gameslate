@@ -783,6 +783,10 @@ may be fixed there and only need a sync.
 For values the route doesn't show, drive to them: Luigi Raceway's first row of item boxes is on
 the start straight, so holding A long enough fetches an item to check the held-item read.
 
+**Have a page open before the game is started, and keep it open.** What a player meets in the first seconds shows nowhere else: a raw memory error
+while the emulator starts (Final Fantasy VII), another place's name for six seconds after a save loads (Chrono Trigger). A game whose "Read …?"
+question has never been answered is looked at from that question on, for it is the first thing a player sees (2026-12-30).
+
 ## 6. Record the result
 
 - In the README, list each verified build id with the date, the moments, and the emulator.

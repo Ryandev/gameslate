@@ -186,6 +186,9 @@ Read before you name anything the player may not have met: missions, checklist r
   before its time; and a section of quests all held back takes one too, or a new game shows a page of "?" (2026-12-29).
 - **A pin that names a thing not carried yet is a "?",** though Ref names the same thing: nineteen herbs and boxes of bullets on one floor of
   Resident Evil 2. Give what spoils nothing a `revealWhen` that always holds, and its label to `spoilerProblems` as `allowedNames` (2026-12-29).
+- **`allowedNames` is only for what is never held back.** Resident Evil 2's held every weapon, so the spoiler test agreed with a Manual that named
+  the whole arsenal in the first minute. Open every Ref section at the first minute and read it as a newcomer; a list with the last weapon in it,
+  or shells for a gun not found yet, is the fault (2026-12-30).
 - **A pin that opens a place carries its name:** give a dungeon's door `revealWhen` he has been in, or a new game's map names them all.
 - **A group with nothing in it outside a dungeon needs a `revealWhen` that always holds** and a `when` on each slot: gated on
   the dungeon, it leaves a "?" with a Reveal on the page all game.
