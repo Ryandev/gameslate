@@ -1,9 +1,9 @@
 import type { Cheat, CodeTarget } from './cheats.js';
 import { hexAddress, RAM_BASE, typeName, valueAt, type Snapshot } from './find.js';
 import { atFrames as atFramesOf, snapshotsAt } from './snapshot-series.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
-/* `gameslate drive codes`: each RAM value a cheat list names, read at every snapshot of a series,
+/* `mabel drive codes`: each RAM value a cheat list names, read at every snapshot of a series,
  * whichever console made them (each console reads its own lists: n64/codes-run.ts, psx/psx-codes.ts) */
 
 function describeUse(t: Exclude<CodeTarget, { kind: 'lead' }>, value: string): string {

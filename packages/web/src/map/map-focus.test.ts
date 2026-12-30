@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CustomMapPin, MapLandmark, MapLayer, MapTrail } from '@gameslate/sdk';
+import type { CustomMapPin, MapLandmark, MapLayer, MapTrail } from '@mabelguide/sdk';
 import {
     destinationLandmark,
     isSpotlit,

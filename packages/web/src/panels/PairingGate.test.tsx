@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { guardNotNull } from '@gameslate/sdk';
+import { guardNotNull } from '@mabelguide/sdk';
 import type * as SecurePage from '../connection/secure-page.js';
 import { STORAGE_KEYS } from '../settings/appConfig.js';
 import { render } from '../testing/render.js';
@@ -13,7 +13,7 @@ import { render } from '../testing/render.js';
 
 vi.mock('../connection/secure-page.js', async importOriginal => ({
     ...(await importOriginal<typeof SecurePage>()),
-    pageOriginNow: () => 'https://gameslate.local:4310',
+    pageOriginNow: () => 'https://mabel.local:4310',
 }));
 const reload = vi.hoisted(() => ({ count: 0 }));
 vi.mock('../connection/reload-document.js', () => ({
@@ -197,8 +197,8 @@ describe('PAIRING-72: a link’s code', () => {
 });
 
 describe('PAIRING-72: what an unpaired answer deletes', () => {
-    const PLAYER = [STORAGE_KEYS.lastGameId, STORAGE_KEYS.customPins, 'gameslate.chat.zelda'];
-    const DEVICE = [STORAGE_KEYS.mapOptions, 'gameslate.aiUsage'];
+    const PLAYER = [STORAGE_KEYS.lastGameId, STORAGE_KEYS.customPins, 'mabel.chat.zelda'];
+    const DEVICE = [STORAGE_KEYS.mapOptions, 'mabel.aiUsage'];
     const seed = () => {
         for (const k of [...PLAYER, ...DEVICE]) localStorage.setItem(k, 'zelda');
     };
@@ -264,14 +264,14 @@ describe('PAIRING-72: the page’s failure reports', () => {
 });
 
 describe('PAIRING-72: the page after a reset', () => {
-    it('PAIRING-72: says only that GameSlate was reset, with its Reload button, which reloads', async () => {
+    it('PAIRING-72: says only that Mabel was reset, with its Reload button, which reloads', async () => {
         stubPc(() => UNPAIRED);
         const r = door();
         await settle();
         stubPc(() => RESET);
         await after(3000);
         expect(r.text()).toBe(
-            'GameSlate was reset. Reload this page to make this device the primary device.Reload',
+            'Mabel was reset. Reload this page to make this device the primary device.Reload',
         );
         expect(r.container.querySelector('.unpaired-help')).toBeNull();
         r.container.querySelector('button')?.click();

@@ -11,7 +11,7 @@ import {
     settleAfterFailure,
 } from './bizhawk-run.js';
 import { findRunRecord, sizeOf } from './run-files.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /* the run's copies of someone else's movie and the player's game (startRun) */
 const RUN_INPUT = /^(movie\.bk2|rom\..*|resume\.state)$/;
@@ -30,7 +30,7 @@ export async function collectBizhawkMovie(opts: {
     resumeFrom?: number;
 }): Promise<Map<number, string>> {
     const { host, runId, snapshotDir } = opts;
-    const outDir = path.join(host.gameslateDir(), 'runs', runId);
+    const outDir = path.join(host.mabelDir(), 'runs', runId);
     const record = await findRunRecord(host, outDir);
     guard(
         record,

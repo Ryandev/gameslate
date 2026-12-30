@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type http from 'node:http';
 import path from 'node:path';
-import { SVG_TRUSTED_TYPES_POLICY, guard } from '@gameslate/sdk';
+import { SVG_TRUSTED_TYPES_POLICY, guard } from '@mabelguide/sdk';
 import type { Route } from './routes.js';
 import { isGuideOrigin } from '../guides/guide-url.js';
 import {
@@ -236,7 +236,7 @@ function sendPage(
     const html = fs.readFileSync(file, 'utf8');
     const at = html.indexOf('<head>');
     guard(at >= 0, `${file} has no <head> to carry the policy marker`);
-    const tag = `<meta name="gameslate-policy" content="${page.policy}" />`;
+    const tag = `<meta name="mabel-policy" content="${page.policy}" />`;
     const body = Buffer.from(html.slice(0, at + 6) + tag + html.slice(at + 6), 'utf8');
     res.writeHead(200, {
         'Content-Type': mimeTypeFor(file),

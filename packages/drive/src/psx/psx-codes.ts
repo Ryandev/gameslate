@@ -1,11 +1,11 @@
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import fs from 'node:fs';
 import { printCodes } from '../common/codes-report.js';
 import { allowsPoked, loadSeries, type SeriesReading } from '../common/snapshot-series.js';
 import { psxPokedFrames } from './psx-bizhawk.js';
 import { parsePsxCheats } from './psx-gameshark.js';
 
-/* `gameslate drive codes` over PlayStation snapshots (`drive attract` on a disc): each value a
+/* `mabel drive codes` over PlayStation snapshots (`drive attract` on a disc): each value a
  * GameShark list names, read little-endian as the console holds it */
 
 /** A PlayStation series: a BizHawk replay's pokes and presses mark it (psx-bizhawk.ts); it has only ever been filed as ram.bin. */

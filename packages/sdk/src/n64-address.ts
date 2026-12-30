@@ -1,6 +1,6 @@
 /*
  * RetroAchievements' N64 addresses and the console's own. RA (rcheevos) reads RDRAM as the
- * emulator stores it: physical offsets in little-endian 32-bit words. GameSlate reads guest
+ * emulator stores it: physical offsets in little-endian 32-bit words. Mabel reads guest
  * addresses (0x80…) in the console's big-endian order. A value's bytes keep their place within
  * its aligned word, so only the address moves: a byte by ^3, a 16-bit value by ^2, a 32-bit one
  * not at all. (Checked on 2026-11-29: 16 OoT and 16 MM save fields land on RA's notes this way.)

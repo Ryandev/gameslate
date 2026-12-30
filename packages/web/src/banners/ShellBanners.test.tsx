@@ -1,5 +1,5 @@
 import { act } from 'react';
-import type { PairingView } from '@gameslate/sdk';
+import type { PairingView } from '@mabelguide/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BuildAskedProvider } from '../panels/BuildQuestionSlot.js';
 import { CardAskProvider } from '../panels/ConnectCard.js';
@@ -11,8 +11,8 @@ import type { ConsentState } from '../session/consent-messages.js';
 import { render } from '../testing/render.js';
 import { ShellBanners } from './ShellBanners.js';
 
-const LAUNCH = "Launch Majora's Mask through GameSlate to read it: set its launch options";
-const OTHER = 'Launch Doom through GameSlate to read it: set its launch options';
+const LAUNCH = "Launch Majora's Mask through Mabel to read it: set its launch options";
+const OTHER = 'Launch Doom through Mabel to read it: set its launch options';
 
 function shell(
     consent: ConsentState | null,

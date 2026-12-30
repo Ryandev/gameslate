@@ -1,5 +1,5 @@
 import type http from 'node:http';
-import { PairingRenameBodySchema, type PairingView } from '@gameslate/sdk';
+import { PairingRenameBodySchema, type PairingView } from '@mabelguide/sdk';
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import type { Route } from '../http/routes.js';
 import { DEVICE_NAME_REFUSED, readTypedName } from './given-name.js';

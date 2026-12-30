@@ -10,7 +10,7 @@ import type {
     PinRule,
     Position3D,
     SpotlightTarget,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { CameFrom } from './exitTap.js';
 import type { LocalAssets } from '../session/registryData.js';
 import type { ReplyAction } from '../ai/llm.js';

@@ -1,6 +1,6 @@
-import { Bytes } from '@gameslate/sdk';
+import { Bytes } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
-import type { ConsoleImage, Platform } from '@gameslate/sources';
+import type { ConsoleImage, Platform } from '@mabelguide/sources';
 import { consoleImageOf, peekValue } from './console-attach.js';
 
 describe('peekValue', () => {

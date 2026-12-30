@@ -38,7 +38,7 @@ export interface LoadedSupportEntry {
 export interface VerifySupportOptions {
     /** Directory holding `<gameId>/README.md` subfolders (or `README.md` for a single-game folder). */
     gamesDir: string;
-    /** Top-level README containing `<!-- gameslate:support-table:start/end -->` markers. */
+    /** Top-level README containing `<!-- mabel:support-table:start/end -->` markers. */
     topReadmePath: string;
     /** Optional gameIds expected (e.g. from `manifest.games`); defaults to subfolders with README.md. */
     expectedGameIds?: readonly string[];
@@ -177,7 +177,7 @@ function checkReadmeBlock(
 ): string | undefined {
     const rel = relTo(place.topDir, place.readmePath);
     if (!readme.includes(GAME_SUPPORT_START) || !readme.includes(GAME_SUPPORT_END)) {
-        return `${rel}: missing ${GAME_SUPPORT_START} ... ${GAME_SUPPORT_END} markers (gameslate-plugin move-support adds the block)`;
+        return `${rel}: missing ${GAME_SUPPORT_START} ... ${GAME_SUPPORT_END} markers (mabel-plugin move-support adds the block)`;
     }
     const next = spliceGameSupportBlock(readme, file, when.today);
     if (next === readme) return undefined;
@@ -299,7 +299,7 @@ export function verifyOrWriteSupportDocs(opts: VerifySupportOptions): SupportChe
 }
 
 /**
- * `gameslate-plugin support <gamesDir> [--built <dir>]`: every game's record checked, and against
+ * `mabel-plugin support <gamesDir> [--built <dir>]`: every game's record checked, and against
  * the built plugin's code when `builtDir` is given (the games its manifest lists, their packs,
  * builds, capabilities and extractors), then the top README's table checked or rewritten.
  */

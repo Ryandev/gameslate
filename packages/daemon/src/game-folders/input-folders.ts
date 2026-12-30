@@ -9,7 +9,7 @@ import {
     patternsNameTheirFiles,
     patternSubfolders,
     type PluginManifest,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import {
     expandHome,
     judgeInputFolder,
@@ -23,7 +23,7 @@ import {
 import { liveDisk, type FolderDisk } from './folder-disk.js';
 import { judgeRunningFolder, subfolderProblem } from './running-folder.js';
 
-const debug = createDebug('gameslate:folders');
+const debug = createDebug('mabel:folders');
 
 /*
  * The folders a game's inputs offer on this PC, for the cog and `extract-assets`: those that

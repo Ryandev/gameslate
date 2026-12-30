@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { guardNotNull, type GameState } from '@gameslate/sdk';
+import { guardNotNull, type GameState } from '@mabelguide/sdk';
 import {
     CompletedPinsFileSchema,
     CustomPinsFileSchema,
@@ -19,7 +19,7 @@ import {
     type CompletedPins,
     type CustomPins,
 } from './pin-store.js';
-import { monotonicMs, wallClockMs } from '@gameslate/sources';
+import { monotonicMs, wallClockMs } from '@mabelguide/sources';
 
 /* Live samples arrive many times a second; the last session is a resume snapshot, not a log. */
 const SESSION_WRITE_INTERVAL_MS = 3000;
@@ -46,7 +46,7 @@ function playedSession(
     file: string,
 ): PersistedLastSession | null {
     if (!saved || !isTitle(saved.state)) return saved;
-    console.warn(`[gameslate] Ignoring ${file}: it holds a title screen, not a session played`);
+    console.warn(`[mabel] Ignoring ${file}: it holds a title screen, not a session played`);
     return null;
 }
 
@@ -63,7 +63,7 @@ export function sessionReader(gameId: string, reader: StateReader, packs: PackCa
 }
 
 /**
- * What the daemon keeps for the player across restarts, in ~/.config/gameslate (owner-only):
+ * What the daemon keeps for the player across restarts, in ~/.config/mabel (owner-only):
  * pins marked done, custom map notes, and the last game's state (a page that opens with no game
  * running learns which game was last played from it; it shows none of that game, SHELL-23).
  */
@@ -144,7 +144,7 @@ export class PlayerStore {
             /* Recovered: a guide icon that cannot be removed is logged; a leftover icon file is
              * harmless */
             console.error(
-                `[gameslate] Could not remove the icon of guide ${id}: ${e instanceof Error ? e.message : String(e)}`,
+                `[mabel] Could not remove the icon of guide ${id}: ${e instanceof Error ? e.message : String(e)}`,
             );
         }
     }
@@ -159,7 +159,7 @@ export class PlayerStore {
         if (read !== undefined && read.dropped.length === 0) return read.guides;
         if (!fs.existsSync(file)) return {};
         this.keepUnreadable(file, 'every guide');
-        for (const why of read?.dropped ?? []) console.warn(`[gameslate] Dropped a guide: ${why}`);
+        for (const why of read?.dropped ?? []) console.warn(`[mabel] Dropped a guide: ${why}`);
         return read?.guides ?? {};
     }
 
@@ -193,8 +193,8 @@ export class PlayerStore {
         const kept = this.keepBeside(file, '.over-cap');
         console.warn(
             kept === null
-                ? `[gameslate] ${file} held more than GameSlate keeps: the oldest were cut, and ${MAX_UNREADABLE_COPIES} copies of it are kept already, so this one is not`
-                : `[gameslate] ${file} held more than GameSlate keeps: the oldest were cut, and the file as it was is kept as ${kept}`,
+                ? `[mabel] ${file} held more than Mabel keeps: the oldest were cut, and ${MAX_UNREADABLE_COPIES} copies of it are kept already, so this one is not`
+                : `[mabel] ${file} held more than Mabel keeps: the oldest were cut, and the file as it was is kept as ${kept}`,
         );
         return bounded;
     }
@@ -205,7 +205,7 @@ export class PlayerStore {
             kept,
             `${file} could not be read and ${MAX_UNREADABLE_COPIES} copies are kept already`,
         );
-        console.warn(`[gameslate] Kept ${file} as ${kept}: not ${what} could be read`);
+        console.warn(`[mabel] Kept ${file} as ${kept}: not ${what} could be read`);
     }
 
     /** Copies the file to `file + ext`, never over a copy: a different file goes to `ext.1`, `.2`,
@@ -274,7 +274,7 @@ export class PlayerStore {
         /* once per reason: each later sample of the same game changes nothing */
         if (reader.notKept === this.notKeptReported) return;
         this.notKeptReported = reader.notKept;
-        console.error(`[gameslate] Not keeping the session: ${reader.notKept}`);
+        console.error(`[mabel] Not keeping the session: ${reader.notKept}`);
         this.lastSession = null;
         this.sessionUnwritten = false;
         try {
@@ -283,7 +283,7 @@ export class PlayerStore {
             /* Recovered: a session file that can't be removed is logged; it is replaced the next time
              * a session is saved, or left stale */
             const why = e instanceof Error ? e.message : String(e);
-            console.error(`[gameslate] Could not remove ${this.files.session}: ${why}`);
+            console.error(`[mabel] Could not remove ${this.files.session}: ${why}`);
         }
     }
 
@@ -292,7 +292,7 @@ export class PlayerStore {
     reportStaleSession(packs: PackCatalog): void {
         const stale = staleSessionReason(this.lastSession, packs);
         if (stale && stale !== this.staleReported) {
-            console.error(`[gameslate] Not showing the last session: ${stale}`);
+            console.error(`[mabel] Not showing the last session: ${stale}`);
         }
         this.staleReported = stale;
     }

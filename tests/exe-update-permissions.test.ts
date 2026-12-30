@@ -11,9 +11,9 @@ import {
     type PluginManifest,
     type PluginPermission,
     type PluginView,
-} from '@gameslate/sdk';
-import { readPluginManifest } from '@gameslate/sdk/host';
-import { osFor, startGivenOs } from '@gameslate/sources';
+} from '@mabelguide/sdk';
+import { readPluginManifest } from '@mabelguide/sdk/host';
+import { osFor, startGivenOs } from '@mabelguide/sources';
 import { FileGrants } from '../packages/daemon/src/plugins/file-grants.js';
 import { PluginInstaller } from '../packages/daemon/src/install/installer.js';
 import { pinAhead, type KnownEntry } from '../packages/daemon/src/install/known-plugins.js';
@@ -29,7 +29,7 @@ import { needsOf } from '../packages/web/src/settings/settings-needs.js';
 
 /* SETTINGS-650 to 654, through the real callers: the installer's own answer (what installs itself,
  * what the Plugins list is told), the Plugins list's and Settings' words made from that answer,
- * an index pin (a GameSlate update's own ask went with UPDATES-14, PLUGINS-71). The OS is the injected layer, never the real one. */
+ * an index pin (a Mabel update's own ask went with UPDATES-14, PLUGINS-71). The OS is the injected layer, never the real one. */
 
 /* what a plugin may do, its file grants one a line: what the player accepted when it was installed */
 const permissionsOf = (manifest: PluginManifest): PluginPermission[] => [
@@ -48,7 +48,7 @@ beforeAll(() => {
     });
 });
 
-const BASE = 'https://github.com/o/gameslate-demo/releases';
+const BASE = 'https://github.com/o/mabel-demo/releases';
 const LATEST = `${BASE}/latest/download/manifest.json`;
 const LINUX: GameBuild = { id: 'lin', name: 'game', kind: 'program' };
 const EXE: GameBuild = { id: 'exe', name: 'game.exe', kind: 'program' };
@@ -148,7 +148,7 @@ describe('SETTINGS-650: an update that only adds a Windows program installs itse
         const update = installer.info('demo', dir())?.update;
         expect(update).toMatchObject({ automatic: false });
         expect(update?.wants.map(w => w.label)).toEqual([
-            expect.stringMatching(/game\.exe .*when you start it, and GameSlate asks$/),
+            expect.stringMatching(/game\.exe .*when you start it, and Mabel asks$/),
         ]);
     });
 });
@@ -200,7 +200,7 @@ describe('an index pin', () => {
         const manifest: PluginManifest = makeRelease({ version: '1.1.0', builds }).manifest;
         return {
             id: 'demo',
-            repo: 'o/gameslate-demo',
+            repo: 'o/mabel-demo',
             version: '1.1.0',
             url: `${BASE}/download/v1.1.0/demo-1.1.0.zip`,
             sha256: 'a'.repeat(64),
@@ -295,7 +295,7 @@ describe('SETTINGS-650: what an update may not slip past a Linux player', () => 
             const had = permissionsOf(old);
             const pin: KnownEntry = {
                 id: 'demo',
-                repo: 'o/gameslate-demo',
+                repo: 'o/mabel-demo',
                 version: '1.1.0',
                 url: `${BASE}/download/v1.1.0/demo-1.1.0.zip`,
                 sha256: 'a'.repeat(40).padEnd(64, 'a'),

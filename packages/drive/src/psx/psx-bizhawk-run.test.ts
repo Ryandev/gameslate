@@ -46,7 +46,7 @@ function fakeHost(run: FakeRun) {
     let clock = 0;
     let running = false;
     const host: BizhawkHost = {
-        gameslateDir: () => path.join(root, 'GameSlate'),
+        mabelDir: () => path.join(root, 'Mabel'),
         windowsPath: p => `W:${p}`,
         release: () => {
             throw new Error('no download in a test');
@@ -91,11 +91,8 @@ function fakeHost(run: FakeRun) {
         files: nodeRunFiles,
     };
     /* a BizHawk already installed: the run only writes its config */
-    fs.mkdirSync(path.join(root, 'GameSlate', 'emulators', 'BizHawk-2.9.1'), { recursive: true });
-    fs.writeFileSync(
-        path.join(root, 'GameSlate', 'emulators', 'BizHawk-2.9.1', 'EmuHawk.exe'),
-        'MZ',
-    );
+    fs.mkdirSync(path.join(root, 'Mabel', 'emulators', 'BizHawk-2.9.1'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'Mabel', 'emulators', 'BizHawk-2.9.1', 'EmuHawk.exe'), 'MZ');
     return { host };
 }
 
@@ -117,7 +114,7 @@ function psxConsole(pokes = [] as ReturnType<typeof parsePokeIn>[]) {
 
 const snapshotDir = () => path.join(root, 'snapshots');
 const runDir = () => {
-    const runs = path.join(root, 'GameSlate', 'runs');
+    const runs = path.join(root, 'Mabel', 'runs');
     return path.join(runs, fs.readdirSync(runs)[0] ?? '');
 };
 const left = () => fs.readdirSync(runDir()).filter(f => /^(bios\.rom|rom\.|movie\.bk2)/.test(f));
@@ -153,13 +150,13 @@ describe('a PlayStation movie replayed in BizHawk', () => {
             'sample.json',
             'screen.png',
         ]);
-        const bizhawk = path.join(root, 'GameSlate', 'emulators', 'BizHawk-2.9.1');
+        const bizhawk = path.join(root, 'Mabel', 'emulators', 'BizHawk-2.9.1');
         const config: unknown = JSON.parse(
             fs.readFileSync(path.join(bizhawk, 'config.ini'), 'utf8'),
         );
         expect(config).toMatchObject({
             FirmwareUserSpecifications: {
-                'PSX+U': `W:${path.join(bizhawk, 'Firmware', `gameslate-psx-${INSTALLED.sha1}.bin`)}`,
+                'PSX+U': `W:${path.join(bizhawk, 'Firmware', `mabel-psx-${INSTALLED.sha1}.bin`)}`,
             },
         });
         expect(left()).toEqual([]);
@@ -168,7 +165,7 @@ describe('a PlayStation movie replayed in BizHawk', () => {
     it('runs on a remote host (the PC): the run copied there, what BizHawk wrote fetched back and filed, no copy left there', async () => {
         const { host: windows } = fakeHost({ frames: [600, 1200], finish: true });
         const pc = path.join(root, 'pc');
-        const local = path.join(root, 'GameSlate');
+        const local = path.join(root, 'Mabel');
         const there = (p: string) => path.join(pc, path.relative(local, p));
         const inputs = /^(movie\.bk2|rom\.|snapshots\.lua)/;
         const pulls: string[] = [];

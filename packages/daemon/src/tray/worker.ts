@@ -1,10 +1,10 @@
 import { parentPort } from 'node:worker_threads';
 import { z } from 'zod';
-import { loadKoffi } from '@gameslate/sources';
+import { loadKoffi } from '@mabelguide/sources';
 import { readStatus, TRAY_COMMANDS } from './menu.js';
 import { bindTrayHost, type TrayHost } from './user32.js';
 import { TrayWindow, WM_TRAY } from './window.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * The tray's own thread (docs/specs/windows-tray.md, TRAY-08): it owns the hidden window and runs
@@ -13,7 +13,7 @@ import { guard } from '@gameslate/sdk';
  * status line from a shared buffer and posts the commands chosen to the daemon's thread.
  */
 
-const TRAY_KIND = 'gameslate-tray';
+const TRAY_KIND = 'mabel-tray';
 
 /** What the daemon's thread gives the tray's: `title` is the hidden window's (a check finds it
  * by FindWindowW), `status` the line the daemon's thread writes (writeStatus). */
@@ -40,7 +40,7 @@ export function isTrayWorker(data: unknown): boolean {
 const HEARTBEAT_MS = 500;
 
 /** The window class: one per process, as one tray runs at a time. */
-export const TRAY_CLASS = 'GameSlateTray';
+export const TRAY_CLASS = 'MabelTray';
 
 /** What the tray's thread posts to the daemon's, checked there (it crosses threads). */
 export const TrayMessageSchema = z.discriminatedUnion('type', [

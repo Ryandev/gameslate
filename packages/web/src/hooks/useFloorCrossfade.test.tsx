@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MapLayer } from '@gameslate/sdk';
+import type { MapLayer } from '@mabelguide/sdk';
 import { renderHook } from '../testing/renderHook.js';
 import { FADE_MS, HOLD_LIMIT_MS, useFloorCrossfade } from './useFloorCrossfade.js';
 

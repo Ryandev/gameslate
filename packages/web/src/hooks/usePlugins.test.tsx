@@ -42,7 +42,7 @@ function stubFetch(routes: Record<string, { status: number; body: unknown }>) {
             calls.push({
                 url,
                 body: body === null ? null : JSON.parse(body),
-                token: headers.get('x-gameslate-token'),
+                token: headers.get('x-mabel-token'),
             });
             const route = routes[url] ?? { status: 200, body: { ok: true } };
             return Promise.resolve(

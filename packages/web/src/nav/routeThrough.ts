@@ -1,4 +1,4 @@
-import type { MapLayer, MapTrail, NavLink } from '@gameslate/sdk';
+import type { MapLayer, MapTrail, NavLink } from '@mabelguide/sdk';
 import { waypointLayer } from '../map/map-focus.js';
 import type { NavMap, Route, RouteLeg, Spot } from './navMap.js';
 

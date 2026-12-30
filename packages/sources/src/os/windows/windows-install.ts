@@ -1,17 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { guard, type UninstallInstall } from '@gameslate/sdk';
+import { guard, type UninstallInstall } from '@mabelguide/sdk';
 import type { UninstallRecord } from '../os.js';
 
-/** GameSlate's Inno Setup AppId (GameSlate.iss, `AppId={{…}`): Inno's record of an install,
+/** Mabel's Inno Setup AppId (Mabel.iss, `AppId={{…}`): Inno's record of an install,
  * `unins<NNN>.dat`, names the app it uninstalls by it. */
 export const INNO_APP_ID = '{D2D3C5E2-4180-4A75-84D4-E2C3676AC77C}';
 /* the record's header holds the AppId near its start (Inno's TUninstallLogHeader) */
 const RECORD_HEAD_BYTES = 512;
 
-/** Whether a record is GameSlate's: its header names GameSlate's AppId (as bytes, in either of
+/** Whether a record is Mabel's: its header names Mabel's AppId (as bytes, in either of
  * the encodings Inno writes text in). */
-function isGameSlates(record: UninstallRecord): boolean {
+function isMabels(record: UninstallRecord): boolean {
     return (
         record.head.includes(Buffer.from(INNO_APP_ID, 'latin1')) ||
         record.head.includes(Buffer.from(INNO_APP_ID, 'utf16le'))
@@ -19,14 +19,14 @@ function isGameSlates(record: UninstallRecord): boolean {
 }
 
 /** What `folder` says about the install: the installer's folder holds Inno's record naming
- * GameSlate, beside the uninstaller it records; another app's uninstaller in the same folder
- * (Advanced install into its folder) is never GameSlate's (UNINSTALL-03, 09). */
+ * Mabel, beside the uninstaller it records; another app's uninstaller in the same folder
+ * (Advanced install into its folder) is never Mabel's (UNINSTALL-03, 09). */
 export function installIn(
     folder: string,
     recordsIn: (folder: string) => UninstallRecord[],
 ): { install: UninstallInstall; uninstaller: string | null } {
-    const ours = recordsIn(folder).filter(isGameSlates);
-    guard(ours.length <= 1, `${folder} holds ${ours.length} uninstall records for GameSlate`);
+    const ours = recordsIn(folder).filter(isMabels);
+    guard(ours.length <= 1, `${folder} holds ${ours.length} uninstall records for Mabel`);
     const [record] = ours;
     return record
         ? { install: { kind: 'installer', folder }, uninstaller: record.exe }

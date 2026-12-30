@@ -16,12 +16,12 @@ showed an empty page with no reason.
 
 ## Criteria
 
-- **BROWSER-01** The app's page has a `<noscript>` line: GameSlate needs JavaScript; turn it on in
+- **BROWSER-01** The app's page has a `<noscript>` line: Mabel needs JavaScript; turn it on in
   the browser's settings.
 - **BROWSER-02** The app's page loads `/browser-check.js` as a plain classic script of its own,
   before the app's module script. The page holds no inline script.
 - **BROWSER-03** With any one of the needed features taken away, the check puts full-page words in
-  place of the app: "This browser is too old for GameSlate. Update it, or open this page in
+  place of the app: "This browser is too old for Mabel. Update it, or open this page in
   Chrome, Edge or Safari."
 - **BROWSER-04** With every needed feature present the check changes nothing on the page, and it
   never reads the browser's name (`userAgent`, `vendor`, `userAgentData`).

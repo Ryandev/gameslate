@@ -1,4 +1,4 @@
-import { ReferenceEntrySchema, type ReferenceEntry, type ReferenceRow } from '@gameslate/sdk';
+import { ReferenceEntrySchema, type ReferenceEntry, type ReferenceRow } from '@mabelguide/sdk';
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import { render } from '../testing/render.js';

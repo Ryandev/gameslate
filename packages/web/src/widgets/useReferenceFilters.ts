@@ -1,4 +1,4 @@
-import type { ActorFilter, GameState, ReferenceEntry, SpoilerView } from '@gameslate/sdk';
+import type { ActorFilter, GameState, ReferenceEntry, SpoilerView } from '@mabelguide/sdk';
 import {
     activeFilterWords,
     drawnFilters,

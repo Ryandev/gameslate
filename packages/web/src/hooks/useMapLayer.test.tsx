@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Condition, LocationMapConfig, Position3D } from '@gameslate/sdk';
+import type { Condition, LocationMapConfig, Position3D } from '@mabelguide/sdk';
 import { useMapLayer } from './useMapLayer.js';
 import { oneLayerMap, packData, state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';

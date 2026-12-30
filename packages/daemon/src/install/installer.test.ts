@@ -5,7 +5,7 @@ import os from 'node:os';
 import { FileGrants, GRANTS_DAMAGED, GRANTS_UNWRITABLE } from '../plugins/file-grants.js';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { loadQuickJs } from '@gameslate/sdk/host';
+import { loadQuickJs } from '@mabelguide/sdk/host';
 import { makeRelease, serve, type ReleaseOptions } from '../testing/plugin-release.js';
 import {
     BASE,
@@ -44,7 +44,7 @@ describe('PluginInstaller: adding a plugin by URL', () => {
         expect(preview.permissions.map(p => p.key)).toEqual([
             'memory:demo-game:aaaa#game.exe@program',
         ]);
-        /* the files it reads are shown apart, in GameSlate's words (FILES-06, 10) */
+        /* the files it reads are shown apart, in Mabel's words (FILES-06, 10) */
         expect(preview.files).toEqual([{ folder: '~/Games/Demo', files: 'every file' }]);
         expect(fs.existsSync(path.join(root, 'plugins'))).toBe(false);
         expect(s.net.requests).toEqual([LATEST]);
@@ -104,7 +104,7 @@ describe('PluginInstaller: adding a plugin by URL', () => {
         s.routes.set(LATEST, JSON.stringify(published));
         s.routes.set(`${BASE}/latest/download/z.zip`, other.zip);
         await expect(s.make().install(LATEST, published.bundle.sha256 ?? '')).rejects.toThrow(
-            /^1\.0\.0 couldn't be installed: it didn't pass GameSlate's checks$/,
+            /^1\.0\.0 couldn't be installed: it didn't pass Mabel's checks$/,
         );
     });
 
@@ -114,12 +114,12 @@ describe('PluginInstaller: adding a plugin by URL', () => {
             e instanceof Error ? e.message : String(e),
         );
         /* the core's words, never what the check or the plugin said (security-design.md) */
-        expect(said).toBe("1.0.0 couldn't be installed: it didn't pass GameSlate's checks");
+        expect(said).toBe("1.0.0 couldn't be installed: it didn't pass Mabel's checks");
         expect(fs.existsSync(path.join(root, 'plugins/demo'))).toBe(false);
         expect(fs.readdirSync(path.join(root, 'staging'))).toEqual([]);
         const owner = makeRelease({ id: 'owner', games: ['demo-game'] }).manifest;
         await expect(installLatest(setup({ others: [owner] }))).rejects.toThrow(
-            /couldn't be installed: it didn't pass GameSlate's checks/,
+            /couldn't be installed: it didn't pass Mabel's checks/,
         );
     });
 
@@ -155,7 +155,7 @@ describe('PluginInstaller: adding a plugin by URL', () => {
                     }),
             });
             await expect(installLatest(s, { folders: ['~/Games/Demo'] })).rejects.toThrow(
-                "1.0.0 couldn't be installed: it didn't pass GameSlate's checks",
+                "1.0.0 couldn't be installed: it didn't pass Mabel's checks",
             );
             expect(fs.existsSync(path.join(root, 'plugins/demo'))).toBe(false);
         } finally {
@@ -295,7 +295,7 @@ describe('PluginInstaller: updates', () => {
         expect(versionOn()).toBe('1.0.0');
         const update = installer.info('demo', path.join(root, 'plugins/demo'))?.update;
         expect(update?.wants.map(p => p.label)).toEqual([
-            `Read the memory of game (Game new-game, build aaaa), ${pcIsWindows() ? 'when you start it, and GameSlate asks' : 'when you launch it through GameSlate'}`,
+            `Read the memory of game (Game new-game, build aaaa), ${pcIsWindows() ? 'when you start it, and Mabel asks' : 'when you launch it through Mabel'}`,
         ]);
         expect(update?.waitingForGame).toBe(false);
         expect(update?.automatic).toBe(false);
@@ -552,9 +552,10 @@ describe('PluginInstaller: updates', () => {
     it('FILES-22: a plugin added from another URL under the id keeps nothing of the one it replaced', async () => {
         const s = setup();
         await installLatest(s, { folders: ['~/Games/Demo'] });
-        const other = 'https://github.com/x/gameslate-other/releases/latest/download/manifest.json';
+        const other =
+            'https://github.com/x/mabelguide-other/releases/latest/download/manifest.json';
         const release = makeRelease({ version: '2.0.0', folders: ['~/Games/Other'] });
-        const tag = 'https://github.com/x/gameslate-other/releases/download/v2.0.0';
+        const tag = 'https://github.com/x/mabelguide-other/releases/download/v2.0.0';
         serve(s.routes, tag, release);
         s.routes.set(
             other,
@@ -621,7 +622,7 @@ describe('PluginInstaller: updates', () => {
         s.latest({ version: '1.1.0' });
         await installer.checkForUpdates();
         const said =
-            "1.1.0 couldn't be installed: it didn't pass GameSlate's checks, 1.0.0 is still in use";
+            "1.1.0 couldn't be installed: it didn't pass Mabel's checks, 1.0.0 is still in use";
         expect(installer.info('demo', path.join(root, 'plugins/demo'))?.checkError).toBe(said);
         s.net.requests.length = 0;
         await installer.applyWaitingUpdates();
@@ -845,7 +846,7 @@ describe("PluginInstaller: a version that won't load, and no going back (PLUGINS
         await installer.checkForUpdates();
         const sha = installer.info('demo', path.join(root, 'plugins/demo'))?.update?.sha256 ?? '';
         await expect(installer.update('demo', sha)).rejects.toThrow(
-            "1.1.0 couldn't be installed: it didn't pass GameSlate's checks, 1.0.0 is still in use",
+            "1.1.0 couldn't be installed: it didn't pass Mabel's checks, 1.0.0 is still in use",
         );
         expect(versionOn()).toBe('1.0.0');
         const saved = savedState();
@@ -966,7 +967,7 @@ const pinOf = (o: ReleaseOptions = {}) => {
     const url = `${BASE}/download/v${version}/demo-${version}.zip`;
     const entry: KnownEntry = {
         id: 'demo',
-        repo: 'o/gameslate-demo',
+        repo: 'o/mabel-demo',
         version,
         url,
         sha256: createHash('sha256').update(release.zip).digest('hex'),
@@ -1069,7 +1070,7 @@ describe('PluginInstaller: known plugins (#36)', () => {
         const s = setup({ known: [lying] });
         s.routes.set(entry.url, other.zip);
         await expect(s.make().installKnown('demo', lying.sha256)).rejects.toThrow(
-            /couldn't be installed: it didn't pass GameSlate's checks/,
+            /couldn't be installed: it didn't pass Mabel's checks/,
         );
         for (const world of [wrongBytes, s]) {
             expect(world.installed()).toEqual([]);

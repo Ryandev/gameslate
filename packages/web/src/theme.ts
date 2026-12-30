@@ -1,4 +1,4 @@
-import { guard, slotMutedInk, type PackTheme, type ThemeColour } from '@gameslate/sdk';
+import { guard, slotMutedInk, type PackTheme, type ThemeColour } from '@mabelguide/sdk';
 import { useEffect } from 'react';
 
 /* the shell's CSS variables each theme colour sets (styles.css :root); the tints derived from

@@ -37,9 +37,9 @@ function trayWith(over: Partial<TrayOptions> = {}) {
     let data: TrayWorkerData | null = null;
     let status = 'Waiting for a game';
     const tray = startTray({
-        entryFile: '/home/user/GameSlate/app/gameslate.mjs',
-        koffiPath: '/home/user/GameSlate/app/koffi.node',
-        iconPath: '/home/user/GameSlate/app/gameslate.ico',
+        entryFile: '/home/user/Mabel/app/mabel.mjs',
+        koffiPath: '/home/user/Mabel/app/koffi.node',
+        iconPath: '/home/user/Mabel/app/mabel.ico',
         port: 4397,
         status: () => status,
         commands: new TrayCommands({
@@ -84,13 +84,13 @@ describe('startTray', () => {
     it("TRAY-12: starts the tray's thread with koffi, the icon and a window title naming the port", () => {
         const t = trayWith();
         expect(t.data()).toMatchObject({
-            kind: 'gameslate-tray',
-            koffiPath: '/home/user/GameSlate/app/koffi.node',
-            iconPath: '/home/user/GameSlate/app/gameslate.ico',
-            title: 'GameSlate on port 4397',
-            tip: 'GameSlate',
+            kind: 'mabel-tray',
+            koffiPath: '/home/user/Mabel/app/koffi.node',
+            iconPath: '/home/user/Mabel/app/mabel.ico',
+            title: 'Mabel on port 4397',
+            tip: 'Mabel',
         });
-        expect(trayWindowTitle(4310)).toBe('GameSlate on port 4310');
+        expect(trayWindowTitle(4310)).toBe('Mabel on port 4310');
     });
 
     it('TRAY-04: keeps the status line current for the menu, every second', () => {
@@ -102,7 +102,7 @@ describe('startTray', () => {
         expect(readStatus(t.data().status)).toBe('Watching Castlevania: Symphony of the Night');
     });
 
-    it("TRAY-04, TRAY-09: a status that throws is logged once, the menu says it's unknown (never the old line), and GameSlate runs on", () => {
+    it("TRAY-04, TRAY-09: a status that throws is logged once, the menu says it's unknown (never the old line), and Mabel runs on", () => {
         vi.useFakeTimers();
         let calls = 0;
         const status = vi.fn(() => {
@@ -127,7 +127,7 @@ describe('startTray', () => {
         t.thread.emit('message', { type: 'command', command: 'factory-reset' });
         t.thread.emit('message', { type: 'command', command: 'quit' });
         expect(t.ran).toEqual(['open', 'factory-reset', 'quit']);
-        expect(t.logs).toEqual(['[tray] GameSlate is in the tray', '[tray] hello']);
+        expect(t.logs).toEqual(['[tray] Mabel is in the tray', '[tray] hello']);
     });
 
     describe('TRAY-13: a Factory reset the player said Yes to', () => {
@@ -154,7 +154,7 @@ describe('startTray', () => {
             failed.thread.emit('message', { type: 'ready', hwnd: '4660', iconShown: true });
             failed.thread.emit('message', { type: 'command', command: 'factory-reset' });
             expect(failed.posted).toEqual([`4660 ${WM_PAIRING_NOT_RESET}`]);
-            expect(failed.logs).toEqual(['[tray] GameSlate is in the tray']);
+            expect(failed.logs).toEqual(['[tray] Mabel is in the tray']);
         });
 
         it("that fails before the tray's window is up is said in the log as that", () => {
@@ -199,11 +199,11 @@ describe('startTray', () => {
         expect(t.logs[1]).toMatch(/^\[tray\] the tray's thread sent \{"type":"ready","hwnd":"zz"/);
     });
 
-    it("TRAY-09: a tray that can't be made is logged with where to open GameSlate, and nothing throws", () => {
+    it("TRAY-09: a tray that can't be made is logged with where to open Mabel, and nothing throws", () => {
         const t = trayWith();
         t.thread.emit('error', new Error("Windows couldn't load the tray icon x (error 2)"));
         expect(t.logs).toEqual([
-            "[tray] GameSlate has no tray icon: Windows couldn't load the tray icon x (error 2). It runs on; open it at http://localhost:4397",
+            "[tray] Mabel has no tray icon: Windows couldn't load the tray icon x (error 2). It runs on; open it at http://localhost:4397",
         ]);
     });
 
@@ -261,8 +261,8 @@ parentPort.postMessage({ type: 'log', line: \`\${isMainThread ? 'main' : 'worker
         try {
             const tray = startTray({
                 entryFile: entry,
-                koffiPath: '/home/user/GameSlate/app/koffi.node',
-                iconPath: '/home/user/GameSlate/app/gameslate.ico',
+                koffiPath: '/home/user/Mabel/app/koffi.node',
+                iconPath: '/home/user/Mabel/app/mabel.ico',
                 port: 4397,
                 status: () => 'Waiting for a game',
                 commands: new TrayCommands({
@@ -277,10 +277,9 @@ parentPort.postMessage({ type: 'log', line: \`\${isMainThread ? 'main' : 'worker
                 log: line => logs.push(line),
             });
             /* room for a loaded machine to start a thread, not a budget */
-            await vi.waitFor(
-                () => expect(logs).toEqual(['worker gameslate-tray GameSlate on port 4397']),
-                { timeout: 30_000 },
-            );
+            await vi.waitFor(() => expect(logs).toEqual(['worker mabel-tray Mabel on port 4397']), {
+                timeout: 30_000,
+            });
             await tray.stop();
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
@@ -288,7 +287,7 @@ parentPort.postMessage({ type: 'log', line: \`\${isMainThread ? 'main' : 'worker
     });
 
     it('TRAY-08: the bundle runs the tray for its data and nothing else', () => {
-        expect(isTrayWorker({ kind: 'gameslate-tray' })).toBe(true);
+        expect(isTrayWorker({ kind: 'mabel-tray' })).toBe(true);
         expect(isTrayWorker({ kind: 'asset-builder' })).toBe(false);
         expect(isTrayWorker(undefined)).toBe(false);
     });

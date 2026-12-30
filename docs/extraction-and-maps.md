@@ -1,9 +1,9 @@
 # State Extraction & Renderable Map Pipelines (v2)
 
-> **Since 2026-12-05:** every game lives in a plugin repo (`gameslate-n64`, `-idtech1`,
+> **Since 2026-12-05:** every game lives in a plugin repo (`mabelguide-n64`, `-idtech1`,
 > `-perfectdark`, `-timesplitters2`, `-shipofharkinian`), and each plugin carries its registry data
 > (`plugin/registry/games/<id>/`), which the daemon serves at `/registry/games/<id>/`. The
-> `gameslate-registry` repo and the in-core `games/` folder are retired; see
+> `mabelguide-registry` repo and the in-core `games/` folder are retired; see
 > `docs/plugin-architecture.md` (Migration). Where this document says otherwise, it describes
 > the design at the time.
 
@@ -15,13 +15,13 @@
 
 ### 1. Process Privilege & Anti-Cheat Safety (`C5`, `H2`, `H12`)
 
-GameSlate **never** recommends lowering system-wide `kernel.yama.ptrace_scope = 0` on a machine running a logged-in Steam client, and **never** opens handles to unverified or anti-cheat-protected processes.
+Mabel **never** recommends lowering system-wide `kernel.yama.ptrace_scope = 0` on a machine running a logged-in Steam client, and **never** opens handles to unverified or anti-cheat-protected processes.
 
 Extraction channels in priority order:
 
 1. **Cooperative Telemetry Socket (Zero-Ptrace Gold Standard for Open-Source Ports — `H2`):**
    - Both *Perfect Dark* and *Ship of Harkinian* are open-source ports (and SoH already includes external control/Sail infrastructure). Where an existing local socket exists — or via a tiny opt-in `--state-socket` patch — the game emits frame-synchronized JSON/msgpack directly with zero `ptrace` and zero struct offset fragility.
-2. **Ancestor Launcher (`gameslate-run %command%`) Under Default `ptrace_scope=1` (`C5`):**
+2. **Ancestor Launcher (`mabel-run %command%`) Under Default `ptrace_scope=1` (`C5`):**
    - Under Linux Yama `ptrace_scope=1`, a parent/ancestor process is permitted by the kernel to read `/proc/<descendant>/mem` without root, `setcap`, or global sysctl changes.
    - Configured via Steam `LaunchOptions` / Chimera `params` (preserving the exact shortcut `cmd` string so Chimera/Steam shortcut CRC AppIDs and artwork are never orphaned!).
 3. **Strict `build-id` Identification & Anti-Cheat Denylist (`H5`, `H12`):**
@@ -56,9 +56,9 @@ During boot, menus, cutscenes, and stage transitions, pointers like `g_Vars.curr
 
 ## Part 2: Schematic Maps, Room-First Layers & Alignment (`C9`, `H6`, `M5`, `M6`)
 
-### 1. Simplified Schematic SVGs in Separate `gameslate-registry` Repo (`C9`)
+### 1. Simplified Schematic SVGs in Separate `mabelguide-registry` Repo (`C9`)
 Rather than dumping raw ROM vertex/display-list meshes verbatim into the engine repo:
-- Maps live in the separate **`gameslate-registry`** repository as **simplified architectural schematic SVGs** (clean room polygons, corridors, and doorway ticks — 3–15 KB per layer), authored using collision/walk-trace references + Ramer–Douglas–Peucker polygon simplification (`tools/map-author`).
+- Maps live in the separate **`mabelguide-registry`** repository as **simplified architectural schematic SVGs** (clean room polygons, corridors, and doorway ticks — 3–15 KB per layer), authored using collision/walk-trace references + Ramer–Douglas–Peucker polygon simplification (`tools/map-author`).
 - Separate variants are keyed by `(gameId, variant, locationId)` so *Ocarina of Time* **Vanilla** and **Master Quest** dungeons have distinct maps and hint graphs.
 
 ### 2. Room-ID-First Layer Selection (Not Naive Y-Slicing — `H6`, `M6`)

@@ -2,7 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
 import { DeviceNames } from './device-names.js';
 import { deviceName } from './names.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import { readPairingFile, type DeviceRecord, type PrimaryRecord } from './pairing-file.js';
 import { codeMsLeft, type Pending } from './pending-code.js';
 import { writePrivateJson } from './private-file.js';
@@ -10,15 +10,15 @@ import { makeShortDigits, showShortCode, typedDigits } from './short-code.js';
 
 /*
  * The devices the PC has paired (docs/specs/pairing.md, PAIRING-11..15, 18, 26). The PC's own
- * page adds them with a one-time code; each gets its own secret in the `__Host-gameslate-device`
+ * page adds them with a one-time code; each gets its own secret in the `__Host-mabel-device`
  * cookie, of which the PC keeps only the hash. Pending codes live in memory only: a restart
- * cancels them. The primary (PAIRING-59) is the first device to load GameSlate: a device's record
+ * cancels them. The primary (PAIRING-59) is the first device to load Mabel: a device's record
  * marked in the same file, or the PC's own page, which has no key.
  */
 
 /** The device cookie's name: browsers take a `__Host-` cookie only over https, with `Secure`,
  * `Path=/` and no `Domain`. */
-export const DEVICE_COOKIE = '__Host-gameslate-device';
+export const DEVICE_COOKIE = '__Host-mabel-device';
 /** How long an Add a device code works, both halves (PAIRING-11, 75). */
 export const CODE_LIFETIME_MS = 15 * 60_000;
 /** Browsers keep a cookie at most 400 days; a device unseen that long is dropped (PAIRING-15). */
@@ -41,7 +41,7 @@ const MAX_THROTTLED_ADDRESSES = 1024;
 const base64url = (bytes: Buffer) => bytes.toString('base64url');
 const hashOf = (secret: string) => createHash('sha256').update(secret, 'utf8').digest();
 
-/** A code or a secret as GameSlate makes them: base64url of its random bytes. */
+/** A code or a secret as Mabel makes them: base64url of its random bytes. */
 const tokenPattern = (bytes: number) =>
     new RegExp(`^[A-Za-z0-9_-]{${Math.ceil((bytes * 4) / 3)}}$`);
 const CODE_PATTERN = tokenPattern(CODE_BYTES);
@@ -138,7 +138,7 @@ export class PairingStore {
     }
 
     /**
-     * The PC's own page claims GameSlate (PAIRING-59): it needs no key. The first claim wins and
+     * The PC's own page claims Mabel (PAIRING-59): it needs no key. The first claim wins and
      * is written before it returns; a write that fails claims nothing and throws.
      */
     claimForPc(): ClaimOutcome {
@@ -147,7 +147,7 @@ export class PairingStore {
         return { kind: 'claimed', device: null, secret: null };
     }
 
-    /** A device on the network claims GameSlate (PAIRING-59): it gets a key as a pairing's, and
+    /** A device on the network claims Mabel (PAIRING-59): it gets a key as a pairing's, and
      * its record is the primary. A device already paired keeps its own key. */
     claimForDevice(agent: Agent, already: PairedDevice | null, touch?: boolean): ClaimOutcome {
         if (this.primary !== null) return { kind: 'taken' };
@@ -291,7 +291,7 @@ export class PairingStore {
         for (const d of this.devicesById.values()) if (timingSafeEqual(d.hash, hash)) found = d;
         if (found === undefined) return null;
         const at = this.opts.now();
-        /* the primary device never ages out: GameSlate would reopen its claim to anyone (PAIRING-59) */
+        /* the primary device never ages out: Mabel would reopen its claim to anyone (PAIRING-59) */
         if (at - found.lastSeen > DEVICE_LIFETIME_MS && !this.isMain(found.id)) {
             this.drop(found.id);
             return null;
@@ -350,7 +350,7 @@ export class PairingStore {
     }
 
     /**
-     * The one-time factory reset of a GameSlate paired before the primary device existed
+     * The one-time factory reset of a Mabel paired before the primary device existed
      * (PAIRING-66): devices, no primary device and no mark in the file that it was done (the mark is
      * written with every file from then on). Nothing else is touched: a fresh folder, one with a
      * primary device, one already migrated, and devices added since all change nothing. A file that can't
@@ -368,7 +368,7 @@ export class PairingStore {
     }
 
     /* a device goes, and with it the primary device's claim when it was the one: a primary unseen
-     * for 400 days is gone, and GameSlate is fresh again */
+     * for 400 days is gone, and Mabel is fresh again */
     private drop(id: string): boolean {
         if (!this.devicesById.delete(id)) return false;
         this.save();

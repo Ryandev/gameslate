@@ -2,7 +2,7 @@ import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { OsUnsupportedError, osFor } from '@gameslate/sources';
+import { OsUnsupportedError, osFor } from '@mabelguide/sources';
 import { demoOs } from '../tools/demo-os.js';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -20,7 +20,7 @@ async function filesOf(entry: string): Promise<{ inputs: string[]; text: string 
         write: false,
         metafile: true,
         outfile: 'out.mjs',
-        define: { __GAMESLATE_VERSION__: '"0"', __GAMESLATE_UPDATE_ROOT_KEY__: 'null' },
+        define: { __MABEL_VERSION__: '"0"', __MABEL_UPDATE_ROOT_KEY__: 'null' },
     });
     return {
         inputs: Object.keys(built.metafile.inputs),
@@ -94,7 +94,7 @@ describe('macOS stays unsupported for real use', () => {
         const platform = Object.getOwnPropertyDescriptor(process, 'platform');
         Object.defineProperty(process, 'platform', { value: 'darwin' });
         try {
-            const fresh = await import('@gameslate/sources');
+            const fresh = await import('@mabelguide/sources');
             expect(() => fresh.osFor('darwin')).toThrow(/Linux and Windows only, not darwin/);
             expect(() => fresh.startOs({ koffiPath: 'koffi.node' })).toThrow(
                 /Linux and Windows only, not darwin/,
@@ -119,12 +119,12 @@ describe('macOS stays unsupported for real use', () => {
     });
 
     /* skipped, and shown as skipped, where `yarn build` hasn't run; CI builds before it tests */
-    it.skipIf(!fs.existsSync(path.join(root, 'dist/gameslate.mjs')))(
+    it.skipIf(!fs.existsSync(path.join(root, 'dist/mabel.mjs')))(
         'OSPROC-16: the built shipped bundle holds no string only the demo OS holds',
         () => {
-            const built = read('dist/gameslate.mjs');
+            const built = read('dist/mabel.mjs');
             expect(built).not.toContain('the demo OS reads no process');
-            expect(built).not.toContain('the demo OS needs GAMESLATE_SOCK');
+            expect(built).not.toContain('the demo OS needs MABEL_SOCK');
             expect(built).not.toContain('demoProcesses');
         },
     );
@@ -136,7 +136,7 @@ describe('macOS stays unsupported for real use', () => {
             'tools/package-windows-installer.mjs',
             'tools/deploy-chimeraos.mjs',
         ]) {
-            expect(read(file), file).not.toContain('gameslate-demo');
+            expect(read(file), file).not.toContain('mabel-demo');
         }
     });
 });
@@ -144,10 +144,10 @@ describe('macOS stays unsupported for real use', () => {
 describe('the demo session', () => {
     it('OSPROC-17: starts the demo bundle, built by yarn build, and never the shipped one', () => {
         const session = read('tools/demo-session.mjs');
-        expect(session).toContain("'dist/gameslate-demo.mjs'");
-        expect(session).not.toMatch(/dist\/gameslate\.mjs/);
+        expect(session).toContain("'dist/mabel-demo.mjs'");
+        expect(session).not.toMatch(/dist\/mabel\.mjs/);
         const bundler = read('scripts/bundle-daemon.mjs');
-        expect(bundler).toContain("'tools/demo-daemon-main.ts', 'gameslate-demo.mjs'");
-        expect(bundler).toContain("'packages/daemon/src/cli/main.ts', 'gameslate.mjs'");
+        expect(bundler).toContain("'tools/demo-daemon-main.ts', 'mabel-demo.mjs'");
+        expect(bundler).toContain("'packages/daemon/src/cli/main.ts', 'mabel.mjs'");
     });
 });

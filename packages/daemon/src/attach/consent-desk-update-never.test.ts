@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { PluginManifest } from '@gameslate/sdk';
+import type { PluginManifest } from '@mabelguide/sdk';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { posixHost } from '../game-folders/folder-host.js';
@@ -26,7 +26,7 @@ const attach = (buildId: string, pid: number): Attach => ({
     program: 'g.elf',
     pid,
     buildId,
-    started: 'through-gameslate',
+    started: 'through-mabel',
 });
 
 function rigWith(first: PluginManifest) {

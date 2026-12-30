@@ -4,7 +4,7 @@ import { GameCapabilitySchema } from './types.js';
 
 /*
  * What crosses the plugin sandbox's boundary (docs/plugin-architecture.md § The sandbox). The guest
- * side (`exposeToHost` in @gameslate/sources) answers these calls with JSON; the core validates
+ * side (`exposeToHost` in @mabelguide/sources) answers these calls with JSON; the core validates
  * every answer against these schemas before it trusts it.
  */
 

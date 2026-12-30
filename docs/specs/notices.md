@@ -9,7 +9,7 @@ notices that follow come in a second change.
 
 ## The rule (it also goes in the UI checklist, `docs/game-skins.md`)
 
-1. **GameSlate is busy:** the bar in the cog's button, and a row at the top of Settings. No box,
+1. **Mabel is busy:** the bar in the cog's button, and a row at the top of Settings. No box,
    no other bar.
 2. **Something waits on you, and the game goes on:** the number on the cog, and Needs you. Never a
    line on a page.
@@ -36,7 +36,7 @@ notices that follow come in a second change.
 - **NOTICE-05** A map build of any game, not only the one on screen, is a job. A routine check
   for updates is not. _(#818)_
 - _NOTICE-06 (not built: the PC lists one job, a map build; it needs an sdk field in
-  `GET /api/plugins` that ships with the bar) A plugin being added or updated, and GameSlate's own
+  `GET /api/plugins` that ships with the bar) A plugin being added or updated, and Mabel's own
   update being fetched or installed, are jobs too, and two jobs are two rows, the map build first,
   the cog's bar being the first row's, never an average._
 - **NOTICE-07** Settings starts with the job: the home page's first row, above the header card, is
@@ -53,7 +53,7 @@ notices that follow come in a second change.
 - **NOTICE-10** The cog's name says "busy" beside how many wait. A screen reader hears the start
   and the end once each and never the count; the end of a job that didn't finish is said in words
   about the build ("Map building stopped" when it was cancelled, "Map building failed" when it
-  failed), never "GameSlate stopped", which reads as the app closing. A screen that isn't paired sees the bar and the row,
+  failed), never "Mabel stopped", which reads as the app closing. A screen that isn't paired sees the bar and the row,
   and no number. The demo website's own build uses the same bar. _(#818)_
 - **NOTICE-11** The building box (the count and its bar over the pages, and its failure line) is
   gone: nothing else says a map build is under way or that it failed. _(#818)_

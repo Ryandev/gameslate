@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { StorageResponseSchema, guard, type StorageResponse } from '@gameslate/sdk';
+import { StorageResponseSchema, guard, type StorageResponse } from '@mabelguide/sdk';
 
 export const STORAGE_UNREAD = "The PC's storage couldn't be read.";
 

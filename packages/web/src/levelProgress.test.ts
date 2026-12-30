@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { GameState } from '@gameslate/sdk';
+import type { GameState } from '@mabelguide/sdk';
 import { levelProgressFor } from './levelProgress.js';
 import { barFill, fillOf } from './map/enemyHealth.js';
 

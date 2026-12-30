@@ -1,12 +1,12 @@
 import { execFile } from 'node:child_process';
 import { isHomeAddress, isLocalDnsName } from './certificate.js';
 import type { ServerIdentity } from './certificate-store.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * The one https name a system has (docs/specs/pairing.md, "One https name per system"): the
  * `.local` name avahi actually publishes on Linux (`chimeraos.local`, or `chimeraos-2.local`
- * after another PC took the name first), else GameSlate's own mDNS name (`gameslate-<pc>.local`,
+ * after another PC took the name first), else Mabel's own mDNS name (`mabel-<pc>.local`,
  * NETWORK-07), which is what Windows and macOS have, and a Linux without avahi.
  */
 
@@ -32,7 +32,7 @@ const NO_AVAHI =
     /ENOENT|ServiceUnknown|was not provided by any \.service files|name is not activatable|activation request failed: unknown unit|Unit dbus-org\.freedesktop\.Avahi\.service not found/i;
 
 /** The name avahi publishes for this PC, asked over D-Bus, or null where there is no avahi to
- * ask (another system, or avahi not installed or running): then GameSlate's own name is the
+ * ask (another system, or avahi not installed or running): then Mabel's own name is the
  * https name. Throws when avahi couldn't be asked. */
 export async function findAvahiName(run: RunCommand): Promise<string | null> {
     let out: string;
@@ -60,7 +60,7 @@ export async function findAvahiName(run: RunCommand): Promise<string | null> {
 
 /** `find`, except that once avahi has given a name, its absence later (avahi restarting) is a
  * failure, not "no avahi": the minute's check then keeps the name and certificate in use,
- * rather than move every device to GameSlate's own name and back. */
+ * rather than move every device to Mabel's own name and back. */
 export function keptAvahiName(find: () => Promise<string | null>): () => Promise<string | null> {
     let seen = false;
     return async () => {
@@ -71,7 +71,7 @@ export function keptAvahiName(find: () => Promise<string | null>): () => Promise
     };
 }
 
-/** What the server certificate holds (PAIRING-01): the https name first, GameSlate's own mDNS
+/** What the server certificate holds (PAIRING-01): the https name first, Mabel's own mDNS
  * name, and the PC's address when it is a home network's (a public one can't go in a
  * certificate every trusting device accepts, and https by name still works without it). */
 export function serverIdentity(

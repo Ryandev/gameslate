@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { plainPluginText, type ProgramSystem, type ReaderReason } from '@gameslate/sdk';
+import { plainPluginText, type ProgramSystem, type ReaderReason } from '@mabelguide/sdk';
 import {
     currentOs,
     PLATFORMS,
@@ -7,7 +7,7 @@ import {
     type ConsoleImage,
     type GamePlugin,
     type Platform,
-} from '@gameslate/sources';
+} from '@mabelguide/sources';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { FoundVersion } from '../unsupported-version.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
@@ -15,7 +15,7 @@ import { readFailureOf, type PathRefused } from './path-refused.js';
 import { gameCodeBeside, type GameCode } from './game-code.js';
 import { isUnreadableProgram, platformsRunning } from './unreadable-programs.js';
 import {
-    isGameSlateItself,
+    isMabelItself,
     isHinted,
     neverReadRefusal,
     ownNodePath,
@@ -28,7 +28,7 @@ import {
  * `unsupportedDetail` instead (offsets are never guessed for an unverified build).
  */
 /** What the page says when a plugin's own reason is empty once cleaned (SHELL-43). */
-export const UNSUPPORTED_EXECUTABLE_SENTENCE = "GameSlate can't read this version of the game.";
+export const UNSUPPORTED_EXECUTABLE_SENTENCE = "Mabel can't read this version of the game.";
 
 /** The reason a plugin gives for not reading this executable, if it names it, as plain text of at
  * most 300 characters (SHELL-43): the plugin's words are hostile, so the core cleans them here,
@@ -486,7 +486,7 @@ export function matchPluginForPid(
         /* never read (SETTINGS-104): decided once, before any way of matching runs */
         const refusal =
             neverReadRefusal([exePath, ...images.map(img => img.exePath)], plugins) ??
-            (isGameSlateItself(pid, exePath, processes.commandLine(pid), ownNodePath())
+            (isMabelItself(pid, exePath, processes.commandLine(pid), ownNodePath())
                 ? { refused: true }
                 : null);
         if (refusal) return { kind: 'matched', match: refusal };

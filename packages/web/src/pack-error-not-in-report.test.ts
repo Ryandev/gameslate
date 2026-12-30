@@ -45,7 +45,7 @@ describe("a counter's Pack error reason", () => {
 
     it('ITEMS-46: the check finds a module that reads a counter or its reason', () => {
         expect(PACK_ERROR_NAMES.test('lines.push(view.packError);')).toBe(true);
-        expect(PACK_ERROR_NAMES.test("import { readCounterView } from '@gameslate/sdk';")).toBe(
+        expect(PACK_ERROR_NAMES.test("import { readCounterView } from '@mabelguide/sdk';")).toBe(
             true,
         );
         expect(PACK_ERROR_NAMES.test("document.querySelector('.counter-pack-reason')")).toBe(true);

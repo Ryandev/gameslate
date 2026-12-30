@@ -1,5 +1,5 @@
-import type { Condition } from '@gameslate/sdk';
-import { playAsNext } from '@gameslate/sdk/testing';
+import type { Condition } from '@mabelguide/sdk';
+import { playAsNext } from '@mabelguide/sdk/testing';
 import { describe, expect, it } from 'vitest';
 import plugin from './live.js';
 

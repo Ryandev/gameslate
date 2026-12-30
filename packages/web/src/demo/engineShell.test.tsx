@@ -51,7 +51,7 @@ beforeAll(() => {
     });
     vi.spyOn(window.parent, 'postMessage').mockImplementation(m => void posted.push(m));
     const seen = (e: KeyboardEvent) => {
-        if (Reflect.get(e, 'gameslateSent') === true)
+        if (Reflect.get(e, 'mabelSent') === true)
             sent.push({ type: e.type, code: e.code, keyCode: e.keyCode });
     };
     document.addEventListener('keydown', seen);
@@ -64,7 +64,7 @@ beforeAll(() => {
 it('DEMO-31: the engine library cannot lock the pointer: asking for it is answered with nothing, and counted for the page check', () => {
     const canvas = document.getElementById('canvas');
     if (!canvas) throw new Error('no canvas');
-    const asks = Reflect.get(window, 'gameslatePointerLockAsks') as () => number;
+    const asks = Reflect.get(window, 'mabelPointerLockAsks') as () => number;
     expect(asks()).toBe(0);
     /* a stand-in page has no lock of its own, so a function here is the shell's */
     expect(typeof canvas.requestPointerLock).toBe('function');
@@ -99,7 +99,7 @@ describe("the engine frame's script", () => {
     it('DEMO-32: an engine that stops tells its page (only that it stopped), and says why in the frame', () => {
         const onerror = Reflect.get(window, 'onerror') as (message: string) => void;
         onerror('RuntimeError: unreachable');
-        expect(posted.at(-1)).toEqual({ type: 'gameslate-demo:stopped' });
+        expect(posted.at(-1)).toEqual({ type: 'mabel-demo:stopped' });
         expect(document.getElementById('status')?.textContent).toBe(
             'The engine stopped: RuntimeError: unreachable',
         );
@@ -123,7 +123,7 @@ describe("the engine frame's script", () => {
         m.FS = { writeFile: (name, bytes) => void written.push([name, [...bytes]]) };
         m.preRun[0]?.();
         expect(deps).toEqual(['+iwad']);
-        expect(posted).toEqual([{ type: 'gameslate-demo:need-file', name: 'freedoom1.wad' }]);
+        expect(posted).toEqual([{ type: 'mabel-demo:need-file', name: 'freedoom1.wad' }]);
         const give = (data: unknown, source: unknown, origin: string) =>
             window.dispatchEvent(
                 new MessageEvent('message', {
@@ -133,7 +133,7 @@ describe("the engine frame's script", () => {
                 }),
             );
         const file = (name: string) => ({
-            type: 'gameslate-demo:file',
+            type: 'mabel-demo:file',
             name,
             bytes: new Uint8Array([1, 2]).buffer,
         });
@@ -150,12 +150,12 @@ describe("the engine frame's script", () => {
         /* a file that is not bytes stops the engine, and says so */
         m.preRun[0]?.();
         give(
-            { type: 'gameslate-demo:file', name: 'freedoom1.wad', bytes: 'AAAA' },
+            { type: 'mabel-demo:file', name: 'freedoom1.wad', bytes: 'AAAA' },
             window.parent,
             window.location.origin,
         );
         expect(written).toHaveLength(1);
-        expect(posted.at(-1)).toEqual({ type: 'gameslate-demo:stopped' });
+        expect(posted.at(-1)).toEqual({ type: 'mabel-demo:stopped' });
     });
 
     it("DEMO-33: every sound context the engine makes plays through a gate that starts shut; only its own page's message opens and shuts it, and a press or a key on the game does not", () => {
@@ -176,7 +176,7 @@ describe("the engine frame's script", () => {
         const ask = (on: unknown, source: unknown, origin: string) =>
             window.dispatchEvent(
                 new MessageEvent('message', {
-                    data: { type: 'gameslate-demo:sound', on },
+                    data: { type: 'mabel-demo:sound', on },
                     source: source as MessageEventSource,
                     origin,
                 }),
@@ -197,7 +197,7 @@ describe("the engine frame's script", () => {
         const ask = (source: unknown, origin: string) =>
             window.dispatchEvent(
                 new MessageEvent('message', {
-                    data: { type: 'gameslate-demo:start' },
+                    data: { type: 'mabel-demo:start' },
                     source: source as MessageEventSource,
                     origin,
                 }),
@@ -255,7 +255,7 @@ describe("the engine frame's script", () => {
         expect(sent).toEqual([]);
         /* the engine's own press of what W became does not come back round as W */
         const own = new KeyboardEvent('keydown', { code: 'KeyW', bubbles: true });
-        Object.defineProperty(own, 'gameslateSent', { value: true });
+        Object.defineProperty(own, 'mabelSent', { value: true });
         document.dispatchEvent(own);
         expect(sent.map(s => s.code)).toEqual(['KeyW']);
     });
@@ -264,15 +264,15 @@ describe("the engine frame's script", () => {
         document.dispatchEvent(trusted('keydown', 'KeyW'));
         window.dispatchEvent(new Event('blur'));
         expect(sent.map(s => `${s.type} ${s.code}`)).toEqual(['keydown ArrowUp', 'keyup ArrowUp']);
-        expect(posted.at(-1)).toEqual({ type: 'gameslate-demo:focus', focused: false });
+        expect(posted.at(-1)).toEqual({ type: 'mabel-demo:focus', focused: false });
         window.dispatchEvent(new Event('focus'));
-        expect(posted.at(-1)).toEqual({ type: 'gameslate-demo:focus', focused: true });
+        expect(posted.at(-1)).toEqual({ type: 'mabel-demo:focus', focused: true });
     });
 
     it('DEMO-31: the raw W, S, A, D and E never reach the engine (only what they stand for does)', () => {
         const raw: string[] = [];
         const spy = (e: KeyboardEvent) => {
-            if (Reflect.get(e, 'gameslateSent') !== true) raw.push(e.code);
+            if (Reflect.get(e, 'mabelSent') !== true) raw.push(e.code);
         };
         /* added after the script's own capture listener on window: it must have stopped them */
         document.addEventListener('keydown', spy);

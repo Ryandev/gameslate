@@ -1,4 +1,4 @@
-import { DEFAULT_SPOILER_LEVEL, SpoilerLevelSchema, type SpoilerLevel } from '@gameslate/sdk';
+import { DEFAULT_SPOILER_LEVEL, SpoilerLevelSchema, type SpoilerLevel } from '@mabelguide/sdk';
 import { z } from 'zod';
 
 /*
@@ -6,7 +6,7 @@ import { z } from 'zod';
  * A device that saved the old switches starts at the nearest level (SPOILERS-04).
  */
 
-export const SPOILERS_KEY = 'gameslate.spoilers';
+export const SPOILERS_KEY = 'mabel.spoilers';
 
 const GameSpoilersSchema = z
     .object({

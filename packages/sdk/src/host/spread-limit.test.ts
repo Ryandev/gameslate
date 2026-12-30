@@ -8,8 +8,8 @@ import { findUnboundedCalls, spreadProblems } from '../../build/spread-limit.mjs
 /* The build refuses calls the sandbox would refuse past 65535 arguments (build/spread-limit.mjs). */
 const ROOT = path.resolve(__dirname, '../../../..');
 const alias = {
-    '@gameslate/sdk/plugin': path.join(ROOT, 'packages/sdk/src/plugin/index.ts'),
-    '@gameslate/sdk': path.join(ROOT, 'packages/sdk/src/index.ts'),
+    '@mabelguide/sdk/plugin': path.join(ROOT, 'packages/sdk/src/plugin/index.ts'),
+    '@mabelguide/sdk': path.join(ROOT, 'packages/sdk/src/index.ts'),
 };
 
 const LIMIT = 'the sandbox refuses a call of more than 65535 arguments';
@@ -223,7 +223,7 @@ describe('spreadProblems', () => {
 
     it('says what to do instead', () => {
         expect(spreadProblems('t.ts', 'Math.min(...xs);')).toEqual([
-            "t.ts:1: a spread argument: the sandbox refuses a call of more than 65535 arguments: fold or append by loop (extent, append from '@gameslate/sdk'), or mark a statement whose spread stays small with /* spread-ok: <why> */ on the line directly above",
+            "t.ts:1: a spread argument: the sandbox refuses a call of more than 65535 arguments: fold or append by loop (extent, append from '@mabelguide/sdk'), or mark a statement whose spread stays small with /* spread-ok: <why> */ on the line directly above",
         ]);
     });
 });
@@ -277,7 +277,7 @@ describe('findUnboundedCalls', () => {
  * in a loaded full check (2026-12-08). The budget isn't what these test (testing.md, "Time under load"). */
 const BUILD_BUDGET_MS = 30_000;
 
-describe('gameslate-plugin build', { timeout: BUILD_BUDGET_MS }, () => {
+describe('mabel-plugin build', { timeout: BUILD_BUDGET_MS }, () => {
     const LIVE = lines(
         "import { span } from './span';",
         'export default { id: `demo-${span([1, 2])}`, packs: [], sources: [] };',

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import { ConsentAnswersSchema, type ConsentAnswers } from '../session/consent-messages.js';
 
 /*

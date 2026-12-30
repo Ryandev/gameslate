@@ -6,7 +6,7 @@ releases plugin repos and pins them, each with the notes its own repo holds. It 
 
 - **RELPLUG-01** A plugin id that `plugins.lock.json` doesn't hold is refused before the tool waits
   for a quiet machine, naming the lock's ids (and the lock's id for a repo's name, as
-  `timesplitters-2` for `gameslate-timesplitters2`). Why: on 2026-12-22 a run with `timesplitters2=…`
+  `timesplitters-2` for `mabelguide-timesplitters2`). Why: on 2026-12-22 a run with `timesplitters2=…`
   waited about 45 minutes behind other checks and then refused at once (#241).
 - **RELPLUG-02** A `--summary` that starts with "pin " or "chore(" is refused before the wait,
   saying the summary is only the note in the brackets of the pin commit's subject. Why: on

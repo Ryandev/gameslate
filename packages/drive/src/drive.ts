@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { encodePng, PLATFORMS, type ConsoleMemory } from '@gameslate/sources';
-import { findViCurr, readScreen } from '@gameslate/sources/consoles/n64';
+import { encodePng, PLATFORMS, type ConsoleMemory } from '@mabelguide/sources';
+import { findViCurr, readScreen } from '@mabelguide/sources/consoles/n64';
 import { attachConsole, peekValue } from './common/console-attach.js';
 import { n64Screen } from './n64/n64-screen.js';
 import { readBk2 } from './n64/bk2.js';
@@ -34,10 +34,10 @@ import { X11Keyboard } from './common/x11-input.js';
 import { headless } from './headless.js';
 import { ramCommand } from './common/ram-dump.js';
 import { USAGE, helpFor } from './usage.js';
-import { guard, guardNotNull } from '@gameslate/sdk';
+import { guard, guardNotNull } from '@mabelguide/sdk';
 
 /*
- * `gameslate drive …`: what an agent needs to verify a plugin against a running emulator
+ * `mabel drive …`: what an agent needs to verify a plugin against a running emulator
  * without a person (docs/emulator-driving.md). Freeze and resume the emulator, read the screen
  * the game drew (the N64's, from RDRAM), read guest values, and press keys in its window. Each
  * console's tooling is in its folder (n64/, psx/); what they share in common/.
@@ -176,7 +176,7 @@ export async function tasInBizhawk(
         resumeFrom,
         read: readText,
     });
-    const copyDir = played && fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-movie-'));
+    const copyDir = played && fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-movie-'));
     try {
         const moviePath = copyDir ? path.join(copyDir, 'movie.bk2') : run.moviePath;
         if (played) fs.writeFileSync(moviePath, played);
@@ -251,7 +251,7 @@ async function attractN64({
         const run = { retroarch, core, movieFile, rom, romSha1, targets, flags, log };
         return tasInRetroArch(retroArchPlan({ ...run, read: readText }));
     }
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-attract-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-attract-'));
     try {
         const moviePath = path.join(dir, 'attract.bk2');
         fs.writeFileSync(moviePath, movieFile);

@@ -2,7 +2,7 @@
  * NETWORK-44): the switch, Add a device and the devices, and no more. What it all means is in Help,
  * behind the i. */
 import { useEffect, useRef, useState } from 'react';
-import type { NetworkAccessResponse, PairingView } from '@gameslate/sdk';
+import type { NetworkAccessResponse, PairingView } from '@mabelguide/sdk';
 import { pageControlsOf } from '../gamepad/arrowFocus.js';
 import { usedKeys } from '../gamepad/keyedInput.js';
 import { managesDevices, type ManagingView, type PairingApi } from '../hooks/usePairing.js';
@@ -20,7 +20,7 @@ import { SettingsButton } from './SettingsButton.js';
 import { SettingsIcon } from './SettingsIcons.js';
 
 export const NO_MAIN_NOTE =
-    'GameSlate has no primary device yet: the first device to open it becomes the primary device.';
+    'Mabel has no primary device yet: the first device to open it becomes the primary device.';
 /** What a device that can't add others is told in the button's place. */
 export const ADD_ELSEWHERE = 'To add a device, use the primary device or the PC.';
 /** Said once, back on Share, when the code on screen ran out (PAIRING-141). */
@@ -80,7 +80,7 @@ function Sharing(props: {
     if (!network.lan && !network.here)
         return (
             <p className="share-note">
-                Other devices can be let in only from GameSlate on the PC itself.
+                Other devices can be let in only from Mabel on the PC itself.
             </p>
         );
     return (
@@ -96,12 +96,12 @@ function Sharing(props: {
             {network.lan ? (
                 <WithHelp says={PUBLIC_WIFI} onHelp={props.onHelp} />
             ) : (
-                <p className="share-line">Turn this on to use GameSlate on a phone or tablet.</p>
+                <p className="share-line">Turn this on to use Mabel on a phone or tablet.</p>
             )}
             {network.pcOs === 'windows' && network.here && (!network.lan || turnedOn) && (
                 <p className="share-line">
-                    Windows may ask whether to allow GameSlate on public and private networks.
-                    Choose Allow.
+                    Windows may ask whether to allow Mabel on public and private networks. Choose
+                    Allow.
                 </p>
             )}
         </div>

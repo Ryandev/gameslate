@@ -1,6 +1,6 @@
 # Licences
 
-**Decided (the maintainer, 2026-12-27):** GameSlate is GPL-3.0-or-later ("i think gpl-3 for all at the
+**Decided (the maintainer, 2026-12-27):** Mabel is GPL-3.0-or-later ("i think gpl-3 for all at the
 moment, definetly the core"), and a plugin needn't be: "I dont want plugins to have to be GPL, its a
 blob that runs with our code".
 

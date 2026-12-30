@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { StorageResponse } from '@gameslate/sdk';
+import type { StorageResponse } from '@mabelguide/sdk';
 import { render } from '../testing/render.js';
 import { NO_PLUGIN, StorageBody, StoragePage } from './StoragePage.js';
 
@@ -83,7 +83,7 @@ describe('Delete in Storage', () => {
         r.click(r.container.querySelectorAll<HTMLElement>('[role="dialog"] button')[1]);
         await settle();
         expect(r.container.querySelector('[role="dialog"]')).toBeNull();
-        expect(r.text()).toContain('GameSlate uses 298 MB');
+        expect(r.text()).toContain('Mabel uses 298 MB');
         expect(r.container.querySelectorAll('.storage-row')).toHaveLength(1);
         expect(asked.filter(u => u === '/api/storage')).toHaveLength(3);
     });

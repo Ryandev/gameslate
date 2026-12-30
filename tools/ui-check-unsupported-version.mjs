@@ -12,7 +12,7 @@ import path from 'node:path';
 const MIN_TOUCH_PX = 44;
 /* WCAG AA for body text */
 const MIN_CONTRAST = 4.5;
-const SUPPORT = 'https://github.com/Ryandev/gameslate-shipofharkinian/issues';
+const SUPPORT = 'https://github.com/mabelguide/mabelguide-shipofharkinian/issues';
 const BUILD = '0cd3fd52dd8834afa2fee593e555cb3ea893fab2';
 const TITLE = 'The Legend of Zelda: Ocarina of Time (Ship of Harkinian)';
 const SENTENCE = `We found ${TITLE}, but this version isn't supported yet.`;

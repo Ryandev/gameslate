@@ -5,7 +5,7 @@ import {
     ReleaseNotesSchema,
     Sha256Schema,
     type UpdateRefusal,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { unsafeEntryName } from '../install/zip.js';
 import { windowsManifestProblem } from '../game-folders/windows-rule.js';
 
@@ -17,12 +17,12 @@ import { windowsManifestProblem } from '../game-folders/windows-rule.js';
  */
 
 const SIGNED_KINDS = {
-    statement: 'gameslate-release-key-v1',
-    manifest: 'gameslate-update-manifest-v1',
+    statement: 'mabel-release-key-v1',
+    manifest: 'mabel-update-manifest-v1',
 } as const;
 type SignedKind = keyof typeof SIGNED_KINDS;
 
-export const PRODUCT = 'gameslate-windows-tester';
+export const PRODUCT = 'mabel-windows-tester';
 export const MAX_ZIP_BYTES = 512 * 1024 * 1024;
 const MAX_FILES = 20_000;
 const RAW_KEY_BYTES = 32;
@@ -103,7 +103,7 @@ export const UpdateManifestSchema = z
         notes: ReleaseNotesSchema,
     })
     .strict()
-    .refine(m => m.zip.name === `GameSlate-${m.version}-windows.zip`, 'the zip is named for it')
+    .refine(m => m.zip.name === `Mabel-${m.version}-windows.zip`, 'the zip is named for it')
     .refine(
         m => new Set(m.files.map(f => f.path.toLowerCase())).size === m.files.length,
         'no two paths differ only in letter case',

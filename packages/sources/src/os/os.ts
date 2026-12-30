@@ -1,5 +1,5 @@
 import type { MemoryReader } from '../memory.js';
-import type { UninstallInstall } from '@gameslate/sdk';
+import type { UninstallInstall } from '@mabelguide/sdk';
 import type { PeBinaryInfo } from '../pe.js';
 import type { GameOpener } from './windows/windows-game.js';
 import type { ProgramOpener } from './windows/windows-program.js';
@@ -34,7 +34,7 @@ export interface ProcStat {
  * Looking at other processes by pid. Each OS answers what it can: Linux everything through
  * `/proc`, Windows the process table, a known emulator's memory (kernel32, WINMEM-02) and, through
  * `Os.games`, a listed PC game's after the player's yes (WINGAME-05). What an
- * OS can't answer throws `OsUnsupportedError` (docs/specs/os-processes.md). GameSlate supports
+ * OS can't answer throws `OsUnsupportedError` (docs/specs/os-processes.md). Mabel supports
  * Linux and Windows only (decided 2026-12-18, docs/plugin-architecture.md). Each method throws,
  * naming the process, when the kernel's answer isn't one it writes, unless it says otherwise.
  */
@@ -43,7 +43,7 @@ export interface OsProcesses {
     list(): ProcessEntry[];
     /** every process id; throws when the process table can't be listed */
     listPids(): number[];
-    /** the running programs GameSlate may open as emulators, by the OS's own rule and never this
+    /** the running programs Mabel may open as emulators, by the OS's own rule and never this
      * process: Windows by executable name (WINMEM-02); Linux has none (it finds an emulator by
      * its command line, in the platform's identify) */
     emulators(): ProcessEntry[];
@@ -129,7 +129,7 @@ export interface OsNetwork {
     /** what the PC tells the page it is (the sdk's `NetworkAccessResponse.pcOs`, which the page
      * shows its Windows note by) */
     pcOs: 'windows' | 'other';
-    /** whether a game here is found running, not launched through GameSlate (Windows): the words
+    /** whether a game here is found running, not launched through Mabel (Windows): the words
      * of a program's permission and of the no-game page follow it (SETTINGS-173, OSNET-06) */
     findsRunningGames: boolean;
     /** where UDP `port` is bound on this machine now: Linux reads the kernel's tables, Windows
@@ -160,13 +160,13 @@ export interface OsDesktop {
     waitsForFileInUse: boolean;
     /** whether a tray icon can be shown (the tester's Windows build, TRAY-) */
     tray: boolean;
-    /** whether the page can run GameSlate's uninstaller (Windows' Inno one, UNINSTALL-) */
+    /** whether the page can run Mabel's uninstaller (Windows' Inno one, UNINSTALL-) */
     uninstallsFromPage: boolean;
-    /** the folder GameSlate was put in, from the running program's path (Windows: the
-     * `<folder>\\app\\GameSlate.exe` of the installer's and the zip's), or null when it isn't a
+    /** the folder Mabel was put in, from the running program's path (Windows: the
+     * `<folder>\\app\\Mabel.exe` of the installer's and the zip's), or null when it isn't a
      * bundle there. Only asked where `uninstallsFromPage`: another OS throws. */
     installFolderOf(execPath: string): string | null;
-    /** how the running GameSlate was put on the PC, and the uninstaller to run (UNINSTALL-03, 09):
+    /** how the running Mabel was put on the PC, and the uninstaller to run (UNINSTALL-03, 09):
      * Windows reads Inno's records in the install folder; an OS with no uninstaller from the page
      * says `unsupported` and reads nothing. Throws when the records are ambiguous or unreadable. */
     findInstall(execPath: string): { install: UninstallInstall; uninstaller: string | null };
@@ -176,7 +176,7 @@ export interface OsDesktop {
      * SSH session (`ssh -X` would show the page on the SSH client's screen), on Linux a
      * `DISPLAY` or `WAYLAND_DISPLAY`, and not gaming mode (PAIRING-52) */
     hasScreen(env: NodeJS.ProcessEnv): boolean;
-    /** whether GameSlate runs with more rights than the player's own session (root, `sudo`,
+    /** whether Mabel runs with more rights than the player's own session (root, `sudo`,
      * `pkexec`; a Windows administrator's elevated token): an opener would open a page the
      * player's account never loads (PAIRING-58) */
     elevated(env: NodeJS.ProcessEnv): boolean;

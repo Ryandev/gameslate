@@ -21,7 +21,7 @@ export const NEXT_DIR = 'next';
 const APP_PREFIX = 'app/';
 const INCOMING_PREFIX = 'incoming-';
 
-/** The zip's files by their path inside `GameSlate-<version>/`, each the manifest's to the byte;
+/** The zip's files by their path inside `Mabel-<version>/`, each the manifest's to the byte;
  * refused unless the zip and its files are exactly the ones the manifest names. */
 export function checkZip(zip: Buffer, manifest: UpdateManifest): Map<string, Buffer> {
     if (zip.length !== manifest.zip.size || sha256Hex(zip) !== manifest.zip.sha256)
@@ -32,7 +32,7 @@ export function checkZip(zip: Buffer, manifest: UpdateManifest): Map<string, Buf
     } catch {
         throw new UpdateRefused('zip-mismatch');
     }
-    const root = `GameSlate-${manifest.version}/`;
+    const root = `Mabel-${manifest.version}/`;
     const files = new Map<string, Buffer>();
     for (const e of entries) {
         if (!e.name.startsWith(root)) throw new UpdateRefused('files-mismatch');
@@ -94,4 +94,4 @@ export function removeStaged(updateDir: string): void {
 
 /** Whether a staged build is there. */
 export const hasStaged = (updateDir: string): boolean =>
-    fs.existsSync(path.join(updateDir, NEXT_DIR, 'gameslate.mjs'));
+    fs.existsSync(path.join(updateDir, NEXT_DIR, 'mabel.mjs'));

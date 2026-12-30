@@ -4,12 +4,12 @@ import path from 'node:path';
 import createDebug from 'debug';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { loadQuickJs, type WasmFile } from '@gameslate/sdk/host';
+import { loadQuickJs, type WasmFile } from '@mabelguide/sdk/host';
 import {
     LocalManifestSchema,
     type AssetOutputWire,
     type DeclaredPinCategories,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { readMapsBuilt, type AssetCode } from './build-record.js';
 import { runAssetJob, type JobEvent } from './job.js';
 import { isListingFailed, LISTING_FAILED } from './job-listing.js';
@@ -570,7 +570,7 @@ globalThis.__gsAssets = {
             const lines: string[] = [];
             const was = createDebug.log;
             const enabled = createDebug.disable();
-            createDebug.enable('gameslate:assets');
+            createDebug.enable('mabel:assets');
             createDebug.log = (...args: unknown[]) => lines.push(args.join(' '));
             try {
                 await runOrdered({ a: icon('a'), b: 'fails' }, { last: 'b' });

@@ -86,8 +86,8 @@ const NEVER_IN_HOME: ReadonlyArray<readonly [string, string]> = [
         [`${s}/config`, "Steam's settings and logins"] as const,
     ]),
     ...BROWSER_PROFILES.map(b => [b, "a web browser's profile"] as const),
-    ['.config/gameslate', "GameSlate's own settings"],
-    ['.local/share/gameslate', "GameSlate's own data"],
+    ['.config/mabel', "Mabel's own settings"],
+    ['.local/share/mabel', "Mabel's own data"],
 ];
 
 /** The never-readable places in `home`, as written. */

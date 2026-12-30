@@ -6,8 +6,8 @@ import type {
     RowPin,
     SpoilerLevel,
     TimelineView,
-} from '@gameslate/sdk';
-import { createEvaluationContext } from '@gameslate/sdk';
+} from '@mabelguide/sdk';
+import { createEvaluationContext } from '@mabelguide/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { guideContext, type GuideContext } from '../prompt/guide-context.js';
 import { oneLayerMap, packData, pin, state } from '../testing/fixtures.js';

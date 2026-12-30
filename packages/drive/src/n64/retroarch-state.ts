@@ -1,5 +1,5 @@
-import { Bytes, guard } from '@gameslate/sdk';
-import type { GameMemory } from '@gameslate/sources';
+import { Bytes, guard } from '@mabelguide/sdk';
+import type { GameMemory } from '@mabelguide/sources';
 
 /*
  * The console's RAM, from a RetroArch save state of mupen64plus-next or parallel-n64. The state

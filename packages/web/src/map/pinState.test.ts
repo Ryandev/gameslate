@@ -1,4 +1,4 @@
-import type { CustomMapPin } from '@gameslate/sdk';
+import type { CustomMapPin } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { deleteCustomPin, resetGamePins, setPinDone, upsertCustomPin } from './pinState.js';
 

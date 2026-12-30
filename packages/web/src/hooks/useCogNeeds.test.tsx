@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PluginsResponse } from '@gameslate/sdk';
+import type { PluginsResponse } from '@mabelguide/sdk';
 import { questionPlugin } from '../testing/buildQuestion.js';
 import { SettingsHome } from '../panels/SettingsHome.js';
 import { consentState, prompt } from '../testing/consent.js';

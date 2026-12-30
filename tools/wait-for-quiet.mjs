@@ -35,14 +35,14 @@ export const DEFAULT_TIMEOUT_MIN = 120;
 export const POLL_MS = 15_000;
 /* a reason unchanged this long is printed again, so a long wait shows it's alive */
 export const REPEAT_MS = 5 * 60_000;
-export const HOLDER_ENV = 'GAMESLATE_QUIET_HOLDER';
+export const HOLDER_ENV = 'MABEL_QUIET_HOLDER';
 export const NO_WAIT = '--no-wait';
-export const QUIET_DIR_ENV = 'GAMESLATE_QUIET_DIR';
+export const QUIET_DIR_ENV = 'MABEL_QUIET_DIR';
 
 /** The machine-wide marker folder for this user. */
 export function markerDir(platform = process.platform, uid = process.getuid?.()) {
-    if (platform === 'win32') return path.join(os.tmpdir(), 'gameslate-full-checks');
-    return `/tmp/gameslate-full-checks-${uid}`;
+    if (platform === 'win32') return path.join(os.tmpdir(), 'mabel-full-checks');
+    return `/tmp/mabel-full-checks-${uid}`;
 }
 
 /**

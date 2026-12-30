@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { codeHits } from './code-search.js';
 import type { BootCodeHit, MemoryRegion, ProcessMemory } from './console-memory.js';
 import { monotonicMs } from '../../clock.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * Searching an emulator's memory for the game's code without stalling the daemon: an emulator
@@ -167,7 +167,7 @@ try {
 }
 `;
 
-const log = createDebug('gameslate:sources:ram-search');
+const log = createDebug('mabel:sources:ram-search');
 
 const Decimal = z.string().regex(/^\d+$/).transform(BigInt);
 
@@ -212,7 +212,7 @@ export class MemorySearches {
         const known = this.searches.get(key);
         if (known?.state === 'running') return 'pending';
         if (known && this.now() - known.finishedAt < RETRY_MS) {
-            /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed job's own error; a guard() closure can't narrow it */
+            /* eslint-disable-next-line mabel/no-manual-guard -- the message is the narrowed job's own error; a guard() closure can't narrow it */
             if (known.state === 'failed') throw new Error(known.error);
             return known.hits;
         }

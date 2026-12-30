@@ -1,7 +1,7 @@
-import { ServerWsMessageSchema } from '@gameslate/sdk';
+import { ServerWsMessageSchema } from '@mabelguide/sdk';
 import debug from 'debug';
 
-const defaultLog = debug('gameslate:live');
+const defaultLog = debug('mabel:live');
 
 /** Rejected messages tolerated before the page says it doesn't understand the PC (SHELL-20). */
 export const REJECT_LIMIT = 3;

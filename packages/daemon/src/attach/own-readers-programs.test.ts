@@ -1,11 +1,11 @@
-import { gameOpener, osFor, programOpener, type Os } from '@gameslate/sources';
+import { gameOpener, osFor, programOpener, type Os } from '@mabelguide/sources';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PinnedSource } from '../config/build-pins.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { windowsHost } from '../game-folders/windows-rule.js';
 import type { ProblemLog } from '../problems/problem-log.js';
 import { ImageHashes } from '../pack/image-hashes.js';
-import type { GameSlateDaemon } from '../server.js';
+import type { MabelDaemon } from '../server.js';
 import { fakeDisk } from '../testing/fake-windows-disk.js';
 import { gameRig, GAME_BUILD } from '../testing/windows-game-rig.js';
 import { startOwnReaders } from './own-readers.js';
@@ -50,7 +50,7 @@ function start() {
         onAnswersChanged: vi.fn(),
         consent: {},
         readingNow: {},
-    } as unknown as GameSlateDaemon;
+    } as unknown as MabelDaemon;
     const pc = vi.fn(() =>
         gameFolderRoots(
             'C:\\Users\\Bob',

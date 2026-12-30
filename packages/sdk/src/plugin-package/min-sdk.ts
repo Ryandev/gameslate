@@ -17,12 +17,12 @@ export function minSdkProblem(
 ): string | null {
     const { minSdk } = manifest;
     if (minSdk === undefined || compareVersions(minSdk, coreSdk) <= 0) return null;
-    return `This plugin needs a newer GameSlate: update GameSlate and try again (it needs sdk ${minSdk} or later; this one has ${coreSdk}).`;
+    return `This plugin needs a newer Mabel: update Mabel and try again (it needs sdk ${minSdk} or later; this one has ${coreSdk}).`;
 }
 
 /**
  * `minSdkProblem` for a manifest not read by the schema yet (SETTINGS-147): a plugin made for a
- * newer GameSlate may carry a shape this core's schema refuses, and the schema's words ("games.0
+ * newer Mabel may carry a shape this core's schema refuses, and the schema's words ("games.0
  * …") would hide the one thing the player can act on. Only a plain `major.minor.patch` string is
  * taken; anything else is the schema's to judge.
  */

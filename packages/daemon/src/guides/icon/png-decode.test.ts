@@ -1,5 +1,5 @@
 import { deflateSync, inflateSync } from 'node:zlib';
-import { encodePng } from '@gameslate/sources';
+import { encodePng } from '@mabelguide/sources';
 import { describe, expect, it } from 'vitest';
 import { chunk, filteredRows, makePng, rawRows, SIGNATURE } from './png-fixtures.js';
 import { decodePng, ICON_MAX_FILE_BYTES, ICON_MAX_SIDE, type Inflate } from './png-decode.js';

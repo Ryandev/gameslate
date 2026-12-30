@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GameManifestSchema, guardNotNull, type MapLandmark, type MapLayer } from '@gameslate/sdk';
+import { GameManifestSchema, guardNotNull, type MapLandmark, type MapLayer } from '@mabelguide/sdk';
 import { MapPanel } from './MapPanel.js';
 import { withSharedFloors } from '../session/sharedLayers.js';
 import { mapPanelProps as props } from '../testing/mapPanelProps.js';

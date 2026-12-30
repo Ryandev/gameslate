@@ -1,4 +1,4 @@
-import { encodePng, type Rgba } from '@gameslate/sources';
+import { encodePng, type Rgba } from '@mabelguide/sources';
 import { pngOfIco } from './ico.js';
 import { decodePng, isPng } from './png-decode.js';
 

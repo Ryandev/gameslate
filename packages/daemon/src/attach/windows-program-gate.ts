@@ -1,10 +1,10 @@
 import path from 'node:path';
-import { isNeverRead, isWithin } from '@gameslate/sdk';
-import type { ProcessEntry } from '@gameslate/sources';
+import { isNeverRead, isWithin } from '@mabelguide/sdk';
+import type { ProcessEntry } from '@mabelguide/sources';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
 import { UnreadablePath } from '../game-folders/folder-host.js';
 import { OWN_FILES } from '../game-folders/windows-rule.js';
-import { isGameSlateItself } from './never-read.js';
+import { isMabelItself } from './never-read.js';
 import { isEmulatorName, programsNamed, type WindowsProgram } from './windows-programs.js';
 
 /*
@@ -37,7 +37,7 @@ export function listedCandidates(
     });
 }
 
-/** What the path step needs of the PC: the folder rule's view of it, and GameSlate's own Node. */
+/** What the path step needs of the PC: the folder rule's view of it, and Mabel's own Node. */
 export interface PathContext {
     pc: Pick<PcGameFolders, 'host' | 'home' | 'never'>;
     ownNode: string;
@@ -79,7 +79,7 @@ function namedProblem(rule: string): string | null {
  * Where the program at `file` (the path Windows gave) really is, or why it is not read
  * (WINGAME-04, step two): resolved once through the folder rule, links followed, and that one
  * path is what is judged and then opened. Refused when it lies inside a never-readable place
- * (Windows' own folders, `AppData`, GameSlate's own folders, Steam's), is GameSlate's own Node, or
+ * (Windows' own folders, `AppData`, Mabel's own folders, Steam's), is Mabel's own Node, or
  * is on a network share; never because its folder merely *holds* such a place. The player's
  * Downloads, Desktop and Documents are not refused: the zip is unpacked there, and no plugin is
  * handed the file.
@@ -96,8 +96,7 @@ export function programPathProblem(pid: number, file: string, ctx: PathContext):
         const share = e instanceof UnreadablePath && /share|plain/.test(e.why);
         return { refused: share ? SHARE : UNREADABLE, cause };
     }
-    if (isGameSlateItself(pid, real, [], ctx.ownNode))
-        return { refused: "GameSlate's own program" };
+    if (isMabelItself(pid, real, [], ctx.ownNode)) return { refused: "Mabel's own program" };
     let rule: string;
     try {
         rule = host.ruleForm(path.win32.dirname(real));

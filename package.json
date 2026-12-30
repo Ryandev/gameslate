@@ -1,5 +1,5 @@
 {
-  "name": "gameslate-monorepo",
+  "name": "mabel-monorepo",
   "version": "2.4.2",
   "private": true,
   "license": "GPL-3.0-or-later",
@@ -9,16 +9,16 @@
     "packages/*"
   ],
   "scripts": {
-    "build:web": "yarn workspace @gameslate/web build",
+    "build:web": "yarn workspace @mabelguide/web build",
     "build:daemon": "node scripts/bundle-daemon.mjs && node scripts/fetch-presets.mjs",
     "build": "yarn build:web && yarn build:daemon",
-    "build:demo": "node tools/build-demo-preflight.mjs && yarn workspace @gameslate/web build:demo && node tools/build-demo.mjs && node tools/build-site.mjs",
+    "build:demo": "node tools/build-demo-preflight.mjs && yarn workspace @mabelguide/web build:demo && node tools/build-demo.mjs && node tools/build-site.mjs",
     "site:shots": "node tools/site-shots.mjs",
     "demo": "node tools/demo-session.mjs",
     "deploy:chimeraos": "node tools/deploy-chimeraos.mjs",
     "package:windows": "node tools/package-windows-tester.mjs",
     "package:windows-installer": "node tools/package-windows-installer.mjs",
-    "extract-assets": "GAMESLATE_PLUGINS_DIR=${GAMESLATE_PLUGINS_DIR:-dist/plugins} node dist/gameslate.mjs extract-assets",
+    "extract-assets": "MABEL_PLUGINS_DIR=${MABEL_PLUGINS_DIR:-dist/plugins} node dist/mabel.mjs extract-assets",
     "pc": "node tools/pc.mjs",
     "test": "vitest run",
     "typecheck": "tsc -b packages/sdk packages/sources packages/drive packages/daemon packages/web && tsc -p tests",

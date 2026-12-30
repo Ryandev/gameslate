@@ -63,13 +63,13 @@ describe('the real Doom extractor check of yarn ui:demo', () => {
                     return { status: 0 };
                 },
             });
-        expect(await check({ GAMESLATE_LOCAL_PLUGINS: named })).toMatchObject({
+        expect(await check({ MABEL_LOCAL_PLUGINS: named })).toMatchObject({
             passed: false,
             reason: expect.stringMatching(/build here first/),
         });
         expect(envs).toEqual([]);
         write(path.join(root, 'dist/plugins/idtech1'), '0.11.0');
-        expect(await check({ GAMESLATE_LOCAL_PLUGINS: named })).toEqual({ passed: true });
+        expect(await check({ MABEL_LOCAL_PLUGINS: named })).toEqual({ passed: true });
         expect(envs[0]?.[BUILD_VERSION_ENV]).toBe('0.11.0');
         /* on the pins, the test holds the pin's version */
         expect(await check({})).toEqual({ passed: true });
@@ -117,7 +117,7 @@ describe('the real Doom extractor check of yarn ui:demo', () => {
             EXTRACTOR_FILTER,
         ]);
         expect(calls[0]?.env).toMatchObject({
-            GAMESLATE_FREEDOOM1_WAD: '/home/user/repo/.cache/freedoom1.wad',
+            MABEL_FREEDOOM1_WAD: '/home/user/repo/.cache/freedoom1.wad',
             [REQUIRE_ENV]: '1',
         });
         expect(result).toMatchObject({ passed: false });
@@ -168,12 +168,10 @@ describe('the real Doom extractor check of yarn ui:demo', () => {
             ['set to games', 'doom'],
             ['set and empty', ''],
         ])(
-            'DEMO-57: a run over some games (GAMESLATE_DEMO_GAMES %s) skips the check',
+            'DEMO-57: a run over some games (MABEL_DEMO_GAMES %s) skips the check',
             async (_n, games) => {
                 expect(
-                    await gate({ GAMESLATE_DEMO_GAMES: games }, () =>
-                        Promise.reject(new Error('ran')),
-                    ),
+                    await gate({ MABEL_DEMO_GAMES: games }, () => Promise.reject(new Error('ran'))),
                 ).toEqual({
                     mayRun: true,
                     exits: [],

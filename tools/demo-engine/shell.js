@@ -1,5 +1,5 @@
 /*
- * Part of GameSlate's demo page (GPL-3.0-or-later, docs/specs/demo-page.md). It runs beside the engine, which
+ * Part of Mabel's demo page (GPL-3.0-or-later, docs/specs/demo-page.md). It runs beside the engine, which
  * is GPL-2.0-or-later (see the source offer, licences/SOURCE-OFFER.txt).
  *
  * The engine's page: asks the page around it for the game's WAD (the page downloads it once, for
@@ -15,7 +15,7 @@ var pointerLockAsks = 0;
 window.Element.prototype.requestPointerLock = function () {
     pointerLockAsks += 1;
 };
-window.gameslatePointerLockAsks = function () {
+window.mabelPointerLockAsks = function () {
     return pointerLockAsks;
 };
 var statusLine = document.getElementById('status');
@@ -56,7 +56,7 @@ var say = function (text) {
  * loading bar does not wait for a game that will not run (DEMO-32) */
 var stopped = function (text) {
     say(text);
-    window.parent.postMessage({ type: 'gameslate-demo:stopped' }, window.location.origin);
+    window.parent.postMessage({ type: 'mabel-demo:stopped' }, window.location.origin);
 };
 
 /* the frame's own policy forbids an inline handler, so the right-click menu is stopped here */
@@ -93,7 +93,7 @@ var Module = {
             var onFile = function (e) {
                 if (e.source !== window.parent || e.origin !== window.location.origin) return;
                 var d = e.data;
-                if (!d || d.type !== 'gameslate-demo:file' || d.name !== name) return;
+                if (!d || d.type !== 'mabel-demo:file' || d.name !== name) return;
                 window.removeEventListener('message', onFile);
                 if (Object.prototype.toString.call(d.bytes) !== '[object ArrayBuffer]') {
                     stopped(
@@ -106,7 +106,7 @@ var Module = {
             };
             window.addEventListener('message', onFile);
             window.parent.postMessage(
-                { type: 'gameslate-demo:need-file', name: name },
+                { type: 'mabel-demo:need-file', name: name },
                 window.location.origin,
             );
         },
@@ -133,7 +133,7 @@ var Module = {
             var seconds = (at - lastAt) / 1000;
             var rate = seconds > 0 ? Math.round((now - last) / seconds) : 0;
             window.parent.postMessage(
-                { type: 'gameslate-demo:tics', tics: Math.min(1000, Math.max(0, rate)) },
+                { type: 'mabel-demo:tics', tics: Math.min(1000, Math.max(0, rate)) },
                 window.location.origin,
             );
             last = now;
@@ -179,13 +179,13 @@ function send(type, code) {
     Object.defineProperty(event, 'keyCode', { value: k.keyCode });
     Object.defineProperty(event, 'which', { value: k.keyCode });
     /* marked, so this script does not translate its own keys again */
-    event.gameslateSent = true;
+    event.mabelSent = true;
     document.dispatchEvent(event);
 }
 
 function onKey(type) {
     return function (e) {
-        if (e.gameslateSent) return;
+        if (e.mabelSent) return;
         var to = REMAP[e.code];
         if (to) {
             e.preventDefault();
@@ -221,7 +221,7 @@ window.addEventListener('keyup', onKey('keyup'), true);
 /* the page says whether the keyboard is on the game, and nothing sticks when it is given back */
 function focusMessage(focused) {
     window.parent.postMessage(
-        { type: 'gameslate-demo:focus', focused: focused },
+        { type: 'mabel-demo:focus', focused: focused },
         window.location.origin,
     );
 }
@@ -263,11 +263,11 @@ document.getElementById('canvas').addEventListener('mousedown', function () {
  * this frame is heard. */
 window.addEventListener('message', function (e) {
     if (e.source !== window.parent || e.origin !== window.location.origin) return;
-    if (e.data && e.data.type === 'gameslate-demo:sound' && typeof e.data.on === 'boolean') {
+    if (e.data && e.data.type === 'mabel-demo:sound' && typeof e.data.on === 'boolean') {
         setSound(e.data.on);
         return;
     }
-    if (!e.data || e.data.type !== 'gameslate-demo:start') return;
+    if (!e.data || e.data.type !== 'mabel-demo:start') return;
     var presses = 0;
     var timer = setInterval(function () {
         send('keydown', 'Enter');

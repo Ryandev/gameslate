@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type * as Sources from '@gameslate/sources';
+import type * as Sources from '@mabelguide/sources';
 import { describe, expect, it, vi } from 'vitest';
 import { posixHost } from '../game-folders/folder-host.js';
 import { manifestOf } from '../testing/consent.js';
@@ -11,7 +11,7 @@ import { ReadingNow } from './reading-now.js';
 /* The only thing this file replaces is the OS layer's own refusal of a program's path: the desk, the
  * wiring and `exePathReader` are the real ones, and `exePathOf` is not given (SETTINGS-542). */
 const refusal = vi.hoisted(() => ({ code: 'EACCES' }));
-vi.mock('@gameslate/sources', async importOriginal => {
+vi.mock('@mabelguide/sources', async importOriginal => {
     const real = await importOriginal<typeof Sources>();
     const linux = real.osFor('linux');
     return {

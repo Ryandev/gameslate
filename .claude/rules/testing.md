@@ -16,7 +16,7 @@ Before writing code, decide how it will be tested. If a function is hard to test
 - Co-located: `foo.ts` → `foo.test.ts`, `Widget.tsx` → `Widget.test.tsx`. Never both `x.test.ts` and
   `x.test.tsx`: the pair fails lint.
 - Plugin repos too: a game's tests sit in `plugin/<game-id>/` beside its code, not in a `test/`
-  folder. Why: until 2026-12-04 gameslate-n64 kept all 37 test files in `test/`, so a pack's
+  folder. Why: until 2026-12-04 mabelguide-n64 kept all 37 test files in `test/`, so a pack's
   folder didn't show what it tested. The bundle takes only what `live.ts` imports, so tests in
   `plugin/` never ship (`template.test.ts` checks it).
 - Cross-package integration tests (daemon + plugins + registry) live in `tests/`.
@@ -57,7 +57,7 @@ Before writing code, decide how it will be tested. If a function is hard to test
   twist); the pin went in through `check-and-commit`, which runs no demo, and `yarn ui:demo`
   failed on main until `75918c9`.
   **A plugin change to what a page lists is demoed before its tag too**: build the plugin, then
-  `GAMESLATE_LOCAL_PLUGINS=<its dist/<id>> yarn ui:demo --remote` from a core checkout (up to three at
+  `MABEL_LOCAL_PLUGINS=<its dist/<id>> yarn ui:demo --remote` from a core checkout (up to three at
   once on the PC; it never writes the pins' stamp). On the laptop, or for idtech1, run `yarn build`
   with the same variable first. Why: Zelda 0.8.30 was released, then the demo on its
   pin showed every medallion twice where a state lacks a flag; all its pictures had come from real
@@ -111,7 +111,7 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
   Zelda's pages (2026-12-26). A drawn thing with a real shape is compared with the real one's outline.
 - A before and after picture is taken on current `main`, at the spoiler level a new player has. One
   from an older build showed text that "Show how" already hid (2026-12-28).
-- A deliberate change to an approved screen: `GAMESLATE_APPROVE_BASELINES=1 yarn ui:demo`, look at
+- A deliberate change to an approved screen: `MABEL_APPROVE_BASELINES=1 yarn ui:demo`, look at
   `tests/ui-baselines/`, and commit the images with the change.
 
 ## Test if meaningful
@@ -136,21 +136,21 @@ test. Run it as `yarn check > log 2>&1; echo "exit $?"`, then read the log. In o
 with `&&`, never `;`: on 2026-12-01 `yarn check > log; echo "exit $?"; git commit … && git push`
 pushed a failing typecheck. In plugin repos run `yarn run check`: under Yarn 1 (a CI runner
 without the `packageManager` pin) plain `yarn check` is a built-in lockfile check that runs no
-tests, which kept gameslate-n64's CI green on nothing until 2026-12-01.
+tests, which kept mabelguide-n64's CI green on nothing until 2026-12-01.
 
 Commit with `yarn check-and-commit -m "<message>" <path>...` (`tools/check-and-commit.mjs`): it
 runs `yarn run check` and commits only the named paths in one process, so a commit can't follow
 anything but an exit 0. Each plugin repo carries a copy from the sdk template; the template test
 keeps new scaffolds identical to the core's, but an existing plugin repo is updated by hand.
 Why: on 2026-12-06 a commit was chained after `cat` while the check had died with 129; the rule
-above already forbade it, a tool stops it. The same evening a gameslate-n64 commit followed a
+above already forbade it, a tool stops it. The same evening a mabelguide-n64 commit followed a
 check killed with 129 through a `;`, so the plugin repos got the tool too.
 Its children get no stdin (a background shell's SIGHUP killed the check through it, 129), and it
-hands the pre-commit hook the tree it checked (`GAMESLATE_CHECKED_TREE`), so a plugin hook skips
+hands the pre-commit hook the tree it checked (`MABEL_CHECKED_TREE`), so a plugin hook skips
 its second full check for exactly that tree; a plain `git commit` still runs the whole hook.
-It also hands the check the paths it's committing (`GAMESLATE_COMMIT_PATHS`): a plugin repo's
+It also hands the check the paths it's committing (`MABEL_COMMIT_PATHS`): a plugin repo's
 `lint:caps` lints only tracked files, so a new file went in unlinted until 2026-12-12, when
-gameslate-shipofharkinian's `187a239` carried a lint error the next check caught. Plugin repos
+mabelguide-shipofharkinian's `187a239` carried a lint error the next check caught. Plugin repos
 pick this up from the template by hand, like the tool itself.
 It refuses to commit when the named files changed while the check ran: the core's hook doesn't
 check again, so on 2026-12-15 an edit made during a check went into `9165325` unchecked. To go on
@@ -159,7 +159,7 @@ It refuses too when only HEAD moved (another agent committed during the check), 
 named files are as checked, but on the new HEAD they make a tree no check saw. Run it again. Why
 (2026-12-17): it used to blame "the named files" for that, which sent agents looking for edits.
 
-`yarn check-and-commit --remote …` (or `GAMESLATE_CHECK_REMOTE=1`) runs the check on the gaming
+`yarn check-and-commit --remote …` (or `MABEL_CHECK_REMOTE=1`) runs the check on the gaming
 PC instead (`docs/remote-check.md`): it sends exactly the tree it would commit, commits here only
 on a pass the PC records for that tree, and checks here, saying so, when the PC can't be reached.
 It doesn't wait for the laptop's slot. Gated tests on local files don't run there: check a change
@@ -196,7 +196,7 @@ A test that passes on broken code holds nothing. Before calling one done, ask wh
 see if the code were wrong.
 
 - **Failed reads abort.** Block each address a decode reads, one at a time, and check every
-  failure aborts the sample (gameslate-ps1's `readsThatDontAbort` lists the ones that don't;
+  failure aborts the sample (mabelguide-ps1's `readsThatDontAbort` lists the ones that don't;
   assert the list is empty and that it read the address under test; Zelda's `failReadsInTurn` also
   checks the next sample is whole).
 - **Seed the sources apart.** Where a decoder could read one of two places (a party record and a
@@ -230,7 +230,7 @@ see if the code were wrong.
 - **A page that shows what the daemon holds is tested with it changing under an open page:** two tabs and one
   real daemon. A card with a fixed state in its tests said the network was off while it was on (#738).
 - **A process is matched by a name recorded from the real program.** The notice for a console game
-  started without GameSlate passed its tests and never showed for RPCS3, whose process is `rpcs3.AppImage`
+  started without Mabel passed its tests and never showed for RPCS3, whose process is `rpcs3.AppImage`
   (#888, 2026-12-28).
 - **What a browser does is read in that browser's source, or seen on the device,** never taken from a fake
   that agrees with the code. Keep the screen awake passed its tests and failed twice on the maintainer's iPad:
@@ -274,7 +274,7 @@ see if the code were wrong.
   only the frames it names, and takes its expectations from the input at test time: no position,
   count or total traced from the game written into the test.
 
-Why: the gameslate-ps1 v0.3.1 review (2026-12-14) found tests that passed with the read they
+Why: the mabelguide-ps1 v0.3.1 review (2026-12-14) found tests that passed with the read they
 checked removed, a `null` state or an empty tracked set.
 
 ## Policy scans
@@ -289,7 +289,7 @@ variable (`outsideGit`), which a pre-commit hook sets to the outer repo. A new f
 own git repo (a clone left in the tree) is listed as `name/` and not searched: ignore it.
 Why: on 2026-12-16 `602cbf8` added `deploy/windows/README-tester.txt` (`tracked-documents`) and
 `c6cbe34` added tests naming a home folder (`machine-paths`); both passed `check-and-commit` and
-failed on CI. New files rather than `GAMESLATE_COMMIT_PATHS` alone, so a plain `yarn check` sees
+failed on CI. New files rather than `MABEL_COMMIT_PATHS` alone, so a plain `yarn check` sees
 them too (`spec-trace` already did). The cost: another agent's new file in a shared tree can fail
 your check; commit from a worktree then (`unattended-work.md`). `lint:caps` lints new files
 too.
@@ -325,7 +325,7 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
   (`performance.now()`), never `Date.now()`: WSL steps the wall clock about 3.6 s every 36 s
   (measured 2026-12-17), which spent a 1 s budget in a sample that had run 63 ms (NETCMD-07,
   2026-12-16 and 17). Its test steps `Date.now` and checks the budget held.
-- In the core's sources, daemon and drive, time goes through `@gameslate/sources`' `clock.ts`:
+- In the core's sources, daemon and drive, time goes through `@mabelguide/sources`' `clock.ts`:
   `monotonicMs` and `deadlineIn` for a duration, `wallClockMs` for a time of day (a timestamp
   shown or stored). ESLint refuses `Date.now` anywhere else there.
 - A test waits for a process it started to be running (the exec done, the child there),
@@ -340,7 +340,7 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
 - Test files run in parallel. A daemon a test starts takes port 0 and connects to the port it
   was given (`daemon.port`); `tests/test-ports.test.ts` fails on a random port draw. Why: on
   2026-12-10 two files' overlapping ranges killed a commit's check with EADDRINUSE.
-  `yarn ui:demo` asks the system for a free port too (`GAMESLATE_DEMO_PORT` overrides): with a
+  `yarn ui:demo` asks the system for a free port too (`MABEL_DEMO_PORT` overrides): with a
   fixed one, two runs at once (a worktree beside the main tree) shared a demo daemon and failed
   on each other's notes and pins (2026-12-12).
 - **A `ui:demo` check shares its process with the other games' checks, which run beside it** (DEMO-69):

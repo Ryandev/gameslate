@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MapLayer } from '@gameslate/sdk';
+import type { MapLayer } from '@mabelguide/sdk';
 import { FADE_MS, HOLD_LIMIT_MS } from '../hooks/useFloorCrossfade.js';
 import { MapBaseFloors, leavingProps, type FloorCamera } from './MapBaseFloors.js';
 import type { BaseMapProps } from './MapLayers.js';

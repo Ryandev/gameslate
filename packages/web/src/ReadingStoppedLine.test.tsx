@@ -1,5 +1,5 @@
 import { act } from 'react';
-import type { ReadingStopped, ServerWsMessage } from '@gameslate/sdk';
+import type { ReadingStopped, ServerWsMessage } from '@mabelguide/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLiveSession } from './hooks/useLiveSession.js';
 import { ReadingStoppedLine } from './ReadingStoppedLine.js';

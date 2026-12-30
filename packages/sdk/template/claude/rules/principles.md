@@ -8,7 +8,7 @@ description: PRINCIPLES.md is the promise to players; a change that breaks it is
 > they drift. `PRINCIPLES.md` and the test it names are in the core repo; a plugin runs in the
 > core's sandbox, which has no way to write to a game.
 
-Read `PRINCIPLES.md` at the repo root. It is what GameSlate promises players, and what the code,
+Read `PRINCIPLES.md` at the repo root. It is what Mabel promises players, and what the code,
 the tests and the specs it links to hold.
 
 - A change that breaks a principle is refused and raised with the maintainer. Never work around

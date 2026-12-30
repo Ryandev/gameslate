@@ -1,4 +1,4 @@
-import type { MapsBuilder, MapsBuilt, MapsBuiltResponse } from '@gameslate/sdk';
+import type { MapsBuilder, MapsBuilt, MapsBuiltResponse } from '@mabelguide/sdk';
 
 /*
  * What the player hears when a game's maps were built by other asset code than its installed

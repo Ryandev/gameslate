@@ -1,7 +1,7 @@
 import { fakePeImage } from '../../testing/fake-pe.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { guardNotNull } from '@gameslate/sdk';
+import { guardNotNull } from '@mabelguide/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readElfBuildId } from '../../elf.js';
 import {

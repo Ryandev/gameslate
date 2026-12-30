@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /*
  * Pairing (docs/specs/pairing.md): which devices may change what the PC runs or reads. The
- * primary (the first device to load GameSlate, PAIRING-59, or the PC's own page) adds devices
+ * primary (the first device to load Mabel, PAIRING-59, or the PC's own page) adds devices
  * with a one-time code, lists them, removes them.
  */
 
@@ -32,13 +32,13 @@ const PendingCodeSchema = z
     })
     .strict();
 
-/** Whether GameSlate has a primary device, as the PC says it to the one that manages devices:
+/** Whether Mabel has a primary device, as the PC says it to the one that manages devices:
  * none yet, the PC's own page, or a device (PAIRING-59, 64). */
 export const MainDeviceSchema = z.enum(['none', 'pc', 'device']);
 export type MainDevice = z.infer<typeof MainDeviceSchema>;
 
 /** GET /api/pairing: who is asking, and, for the PC's own page and the primary device, its devices
- * and pending codes (never the codes). The others learn only whether GameSlate has a primary
+ * and pending codes (never the codes). The others learn only whether Mabel has a primary
  * device: a page that finds it has none claims it (PAIRING-59). */
 export const PairingViewSchema = z.discriminatedUnion('asker', [
     z
@@ -105,7 +105,7 @@ export const PairingSpendBodySchema = z
  * (PAIRING-120, 121). */
 export const PairingClaimBodySchema = z.object({ touch: z.boolean().optional() }).strict();
 
-/** What the connection protects and what it doesn't, said under every link to GameSlate: in
- * Share, under its QR code, and in the PC's start-up lines and `gameslate status` (PAIRING-21). */
+/** What the connection protects and what it doesn't, said under every link to Mabel: in
+ * Share, under its QR code, and in the PC's start-up lines and `mabel status` (PAIRING-21). */
 export const SECURITY_NOTICE =
-    "The connection is encrypted. On a device that installed GameSlate's certificate, your browser checks it's really your PC. On one that went past the warning instead, it can't: that keeps out other people on your Wi-Fi who are only looking, not someone set on getting in. Install the certificate only from your own Wi-Fi, and only on your own devices: a device that trusts it would trust any site the PC signs for. A device sees nothing of GameSlate until you pair it on the PC; only a paired device can open it, change pins and notes, or install plugins and build maps. If your browser warns about the certificate again when you didn't change anything, don't continue. Your AI key is never sent to the PC.";
+    "The connection is encrypted. On a device that installed Mabel's certificate, your browser checks it's really your PC. On one that went past the warning instead, it can't: that keeps out other people on your Wi-Fi who are only looking, not someone set on getting in. Install the certificate only from your own Wi-Fi, and only on your own devices: a device that trusts it would trust any site the PC signs for. A device sees nothing of Mabel until you pair it on the PC; only a paired device can open it, change pins and notes, or install plugins and build maps. If your browser warns about the certificate again when you didn't change anything, don't continue. Your AI key is never sent to the PC.";

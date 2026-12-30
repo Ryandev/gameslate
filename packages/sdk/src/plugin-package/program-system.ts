@@ -4,7 +4,7 @@ import { z } from 'zod';
  * Which system a PC game's program file belongs to, from its file name alone: the core's own
  * reading, never a word a plugin gave (docs/specs/shell.md SHELL-72, plugins-separate.md
  * PLUGINS-68). A name ending `.exe` is a Windows program; any other is a Linux one (`Game.x86_64`,
- * `Game`). GameSlate reads Linux and Windows only.
+ * `Game`). Mabel reads Linux and Windows only.
  */
 
 export const ProgramSystemSchema = z.enum(['Linux', 'Windows']);

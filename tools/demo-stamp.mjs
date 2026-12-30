@@ -23,7 +23,7 @@ export const LOCK = 'plugins.lock.json';
 const sha256 = text => createHash('sha256').update(text).digest('hex');
 
 /* What `yarn build` installed into dist/plugins (scripts/fetch-presets.mjs): each pin's sha256,
- * the ids a GAMESLATE_LOCAL_PLUGINS build replaced, and those builds' versions, which the PC's runner
+ * the ids a MABEL_LOCAL_PLUGINS build replaced, and those builds' versions, which the PC's runner
  * reads to say what a remote demo ran over (remote-check-demo.mjs). Outside dist, which the deploy copies. */
 export const INSTALLED = '.cache/presets-installed.json';
 
@@ -59,7 +59,7 @@ export function unbuiltPins(repoRoot) {
 }
 
 /* what a demo runs besides the plugins: its daemon and the web app */
-const BUILT_CORE = ['dist/gameslate-demo.mjs', 'packages/web/dist/index.html'];
+const BUILT_CORE = ['dist/mabel-demo.mjs', 'packages/web/dist/index.html'];
 
 /**
  * Why a demo can't start on this checkout, naming what isn't built and `yarn build`; undefined when
@@ -89,7 +89,7 @@ export function notBuiltHere(repoRoot, only) {
 /**
  * After a demo that passed: records the pins it ran on. Returns null, or why nothing was
  * recorded: the built plugins aren't the pinned ones (a pin since the last `yarn build`, or
- * `GAMESLATE_LOCAL_PLUGINS` builds), so the demo says nothing of the pins.
+ * `MABEL_LOCAL_PLUGINS` builds), so the demo says nothing of the pins.
  */
 export function writeDemoStamp(repoRoot) {
     const unbuilt = unbuiltPins(repoRoot);
@@ -125,9 +125,7 @@ export function endDemo({ root, outDir, failures, onlyGames }) {
         process.exit(1);
     }
     console.log(`UI demo check passed (screenshots in ${path.relative(root, outDir)}/demo-*.png)`);
-    const unrecorded = onlyGames
-        ? `GAMESLATE_DEMO_GAMES ran only ${onlyGames}`
-        : writeDemoStamp(root);
+    const unrecorded = onlyGames ? `MABEL_DEMO_GAMES ran only ${onlyGames}` : writeDemoStamp(root);
     if (unrecorded) console.log(`Pins not recorded as demoed: ${unrecorded}`);
 }
 

@@ -2,7 +2,7 @@
  * two steps. The QR code is the landing page's address alone; the eight digits are typed once the
  * new device is on the secure one (PAIRING-12, 101). */
 import { useEffect, useRef, type ReactNode } from 'react';
-import type { PairingCode } from '@gameslate/sdk';
+import type { PairingCode } from '@mabelguide/sdk';
 import { usedKeys } from '../gamepad/keyedInput.js';
 import type { ManagingView } from '../hooks/usePairing.js';
 import { LandingQr, LandingWords, type LandingAddresses } from './LandingCode.js';

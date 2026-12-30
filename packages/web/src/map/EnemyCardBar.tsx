@@ -1,5 +1,10 @@
 import { useState } from 'react';
-import { actorsInDrawnCells, type EnemyActor, type GameState, type MapLayer } from '@gameslate/sdk';
+import {
+    actorsInDrawnCells,
+    type EnemyActor,
+    type GameState,
+    type MapLayer,
+} from '@mabelguide/sdk';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import { EnemyBar } from './EnemyBar.js';
 import { amountsText, fillOf, isMaskedLabel } from './enemyHealth.js';

@@ -9,7 +9,7 @@ import type { TokenUsage } from './ai-protocols.js';
  * before every request.
  */
 
-export const AI_USAGE_KEY = 'gameslate.aiUsage';
+export const AI_USAGE_KEY = 'mabel.aiUsage';
 
 export const UsageRecordSchema = z.object({
     day: z.string(),

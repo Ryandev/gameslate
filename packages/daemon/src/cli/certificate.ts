@@ -1,7 +1,7 @@
-import { authorityText } from '@gameslate/sdk';
+import { authorityText } from '@mabelguide/sdk';
 import { askRunningCopy, type PairingCliIo } from '../pairing/cli.js';
 
-/** The terminal and loopback, as `gameslate pairing` takes them. */
+/** The terminal and loopback, as `mabel pairing` takes them. */
 export type CertificateCliIo = PairingCliIo;
 import {
     CERTIFICATE_RESET_PATH,
@@ -10,19 +10,19 @@ import {
 } from '../tls/certificate-reset.js';
 
 /*
- * `gameslate certificate reset` on the PC (docs/specs/pairing.md, PAIRING-35): asks the
- * GameSlate running on this computer, through loopback, to make a new GameSlate's certificate,
+ * `mabel certificate reset` on the PC (docs/specs/pairing.md, PAIRING-35): asks the
+ * Mabel running on this computer, through loopback, to make a new Mabel's certificate,
  * and says what each device must do about it.
  */
 
-export const CERTIFICATE_USAGE = `Usage: gameslate certificate reset [--yes]
-  certificate reset make a new GameSlate's certificate and delete the old one's key (asks first
+export const CERTIFICATE_USAGE = `Usage: mabel certificate reset [--yes]
+  certificate reset make a new Mabel's certificate and delete the old one's key (asks first
                     unless --yes); every device then installs the new one`;
 
 const QUESTION =
-    "Make a new GameSlate's certificate? Every device will warn about GameSlate until it installs the new one. [y/N] ";
+    "Make a new Mabel's certificate? Every device will warn about Mabel until it installs the new one. [y/N] ";
 
-/** Runs `gameslate certificate …`; the exit code. */
+/** Runs `mabel certificate …`; the exit code. */
 export async function runCertificate(
     args: readonly string[],
     port: number,
@@ -56,7 +56,7 @@ async function reset(port: number, yes: boolean, io: CertificateCliIo): Promise<
     if (!read.success) {
         /* another version's answer: the reset may well have happened */
         io.say(
-            `GameSlate answered on port ${port}, but not in a form this version reads: it may have made a new certificate. \`gameslate status\` shows the one in use.`,
+            `Mabel answered on port ${port}, but not in a form this version reads: it may have made a new certificate. \`mabel status\` shows the one in use.`,
         );
         return 1;
     }
@@ -69,19 +69,19 @@ async function reset(port: number, yes: boolean, io: CertificateCliIo): Promise<
 export function resetLines({ made, replaced, landing }: CertificateReset): string[] {
     const install =
         landing === null
-            ? ' from GameSlate’s link (Settings → Share with another device, on this PC)'
+            ? ' from Mabel’s link (Settings → Share with another device, on this PC)'
             : `: open ${landing} on it and follow the steps`;
-    const installLine = `Every phone, tablet and computer will warn about GameSlate until it installs the new certificate${install}.`;
+    const installLine = `Every phone, tablet and computer will warn about Mabel until it installs the new certificate${install}.`;
     const fingerprintLine = `  ${authorityText(made)}`;
     if (replaced.kind === 'none')
         return [
-            `Made GameSlate's certificate, "${made.name}". There was none before, so no device has an old one to remove.`,
+            `Made Mabel's certificate, "${made.name}". There was none before, so no device has an old one to remove.`,
             fingerprintLine,
             installLine,
         ];
-    const old = replaced.kind === 'named' ? `"${replaced.name}"` : 'the old GameSlate certificate';
+    const old = replaced.kind === 'named' ? `"${replaced.name}"` : 'the old Mabel certificate';
     return [
-        `Made a new GameSlate's certificate, "${made.name}", and deleted the old one's key from GameSlate's settings folder.`,
+        `Made a new Mabel's certificate, "${made.name}", and deleted the old one's key from Mabel's settings folder.`,
         ...(replaced.kind === 'unreadable'
             ? [`  The old certificate's file couldn't be read: ${replaced.why}`]
             : []),

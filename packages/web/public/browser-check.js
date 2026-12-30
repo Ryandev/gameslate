@@ -1,5 +1,5 @@
 /*
- * Runs before the app (BROWSER-02): a browser that can't run GameSlate gets words in place of a
+ * Runs before the app (BROWSER-02): a browser that can't run Mabel gets words in place of a
  * blank page. Plain ES5, so the browsers it turns away can read it (BROWSER-05); feature tests
  * only, never the browser's name (BROWSER-04). The page's policy allows no inline script and no
  * evaluation, so the words are set through the DOM (BROWSER-06). The block between the two marks
@@ -10,7 +10,7 @@
     'use strict';
     /* checks:begin */
     var MESSAGE =
-        'This browser is too old for GameSlate. Update it, or open this page in Chrome, Edge or Safari.';
+        'This browser is too old for Mabel. Update it, or open this page in Chrome, Edge or Safari.';
     function missingFeatures() {
         var missing = [];
         function need(name, present) {

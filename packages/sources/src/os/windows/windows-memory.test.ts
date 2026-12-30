@@ -69,7 +69,7 @@ function fakeKernel32(opts: {
 const RETROARCH: ProcessEntry = { pid: 40, parentPid: 1, exeName: 'retroarch.exe' };
 
 describe('which processes are opened (WINMEM-02)', () => {
-    it('lists only known emulators, never GameSlate itself, from a snapshot that opens none', () => {
+    it('lists only known emulators, never Mabel itself, from a snapshot that opens none', () => {
         const { k32, calls } = fakeKernel32({
             processes: [
                 { pid: 4, parentPid: 1, exeName: 'System' },
@@ -79,7 +79,7 @@ describe('which processes are opened (WINMEM-02)', () => {
                 { pid: 41, parentPid: 1, exeName: 'RetroArch.EXE' },
                 { pid: 42, parentPid: 1, exeName: 'duckstation-qt-x64-ReleaseLTCG.exe' },
                 { pid: 43, parentPid: 1, exeName: 'node.exe' },
-                /* GameSlate's own process, whatever it's called */
+                /* Mabel's own process, whatever it's called */
                 { pid: 99, parentPid: 1, exeName: 'retroarch.exe' },
             ],
         });
@@ -111,7 +111,7 @@ describe('which processes are opened (WINMEM-02)', () => {
         const { k32, calls } = fakeKernel32({});
         expect(() =>
             WindowsProcessMemory.open(k32, { pid: 7, parentPid: 1, exeName: 'lsass.exe' }),
-        ).toThrow("lsass.exe isn't an emulator GameSlate reads");
+        ).toThrow("lsass.exe isn't an emulator Mabel reads");
         expect(calls.opened).toEqual([]);
     });
 });
@@ -223,8 +223,8 @@ describe('opening and reading (WINMEM-01, 03)', () => {
 
 describe('koffi (WINMEM-09)', () => {
     it('fails loudly, naming the file, when koffi.node is missing', () => {
-        expect(() => loadKernel32('/home/user/GameSlate/app/koffi.node')).toThrow(
-            "/home/user/GameSlate/app/koffi.node isn't there: GameSlate reads emulators' memory on Windows through it",
+        expect(() => loadKernel32('/home/user/Mabel/app/koffi.node')).toThrow(
+            "/home/user/Mabel/app/koffi.node isn't there: Mabel reads emulators' memory on Windows through it",
         );
     });
 

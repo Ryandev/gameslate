@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import type { FileLine } from '@gameslate/sdk';
+import type { FileLine } from '@mabelguide/sdk';
 
 /** What was looked for and where, in the core's words, each folder in an element of its own
  * (FILES-32): its own class, since `plugin-files-folder` is the card's list of what a plugin reads

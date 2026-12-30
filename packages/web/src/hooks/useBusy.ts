@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { PluginsResponse } from '@gameslate/sdk';
+import type { PluginsResponse } from '@mabelguide/sdk';
 import { busyOf, type Busy } from '../settings/busy.js';
 
 /* NOTICE-09: a job that ends. Done: the bar fills and goes after a second, with no message.
@@ -19,9 +19,9 @@ const WINDOW_TIMERS: BusyTimers = {
 
 /** What a screen reader is told: once as a job starts, once as it ends, never the count (NOTICE-10). */
 export type BusySaid =
-    '' | 'GameSlate is busy' | 'GameSlate is done' | 'Map building stopped' | 'Map building failed';
+    '' | 'Mabel is busy' | 'Mabel is done' | 'Map building stopped' | 'Map building failed';
 
-/** What GameSlate is busy with now, from what the PC says it runs (`connected` false: the PC is out
+/** What Mabel is busy with now, from what the PC says it runs (`connected` false: the PC is out
  * of reach, and there is none). `timers` is the clock, given by tests. */
 export function useBusy(
     data: PluginsResponse | null | undefined,
@@ -51,8 +51,8 @@ export function useBusy(
         if (now === was.current) return;
         const before = was.current;
         was.current = now;
-        if (job?.state === 'running' && !before.endsWith(':running')) setSaid('GameSlate is busy');
-        else if (before.endsWith(':running') && job?.state === 'done') setSaid('GameSlate is done');
+        if (job?.state === 'running' && !before.endsWith(':running')) setSaid('Mabel is busy');
+        else if (before.endsWith(':running') && job?.state === 'done') setSaid('Mabel is done');
         else if (before.endsWith(':running') && job?.state === 'failed')
             setSaid('Map building failed');
         /* the job went (cancelled, or gone from the PC's list): the only job the bar covers is a map build */

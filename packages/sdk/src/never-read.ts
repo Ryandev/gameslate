@@ -1,6 +1,6 @@
 /*
  * The programs no plugin ever reads (docs/specs/settings.md, SETTINGS-104..106): browsers,
- * password managers and keyrings, key agents, Steam's own client, chat apps and GameSlate itself.
+ * password managers and keyrings, key agents, Steam's own client, chat apps and Mabel itself.
  * They are the core's own fixed list: it is constants here, with no way to add to it, take from it
  * or turn it off at run time, and a plugin runs in a sandbox that has no door to it. A program is
  * judged by the name of its executable file (case ignored, a `.exe` ending dropped); that is the
@@ -16,7 +16,7 @@ export interface NeverReadProgram {
 }
 
 export interface NeverReadKind {
-    id: 'browsers' | 'secrets' | 'steam' | 'chat' | 'mail' | 'gameslate';
+    id: 'browsers' | 'secrets' | 'steam' | 'chat' | 'mail' | 'mabel';
     title: string;
     programs: readonly NeverReadProgram[];
 }
@@ -85,9 +85,9 @@ export const NEVER_READ: readonly NeverReadKind[] = [
         programs: [{ label: 'Thunderbird', names: ['thunderbird'] }],
     },
     {
-        id: 'gameslate',
-        title: 'GameSlate itself',
-        programs: [{ label: 'GameSlate', names: ['gameslate'] }],
+        id: 'mabel',
+        title: 'Mabel itself',
+        programs: [{ label: 'Mabel', names: ['mabel'] }],
     },
 ];
 

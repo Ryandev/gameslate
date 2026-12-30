@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { LocalManifestSchema } from '@gameslate/sdk';
+import { LocalManifestSchema } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { FIXTURE, SKIP_REAL, openFreedoom, staleBuild } from '../testing/freedoom-extraction.js';
 import { MemoryAssetStore } from './store.js';

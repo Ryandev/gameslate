@@ -1,4 +1,4 @@
-import type { PairingView } from '@gameslate/sdk';
+import type { PairingView } from '@mabelguide/sdk';
 import { placesOf } from './readGroups.js';
 import { mayChangeOf } from '../hooks/usePairing.js';
 import { usePermissionPlace } from '../hooks/usePermissionPlace.js';

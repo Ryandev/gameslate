@@ -4,7 +4,7 @@
       "id": 1243066,
       "package": "zod",
       "reason": "Memory use while validating a huge array. In a plugin, zod runs inside the core's QuickJS sandbox, under its memory cap, on the plugin's own data; the sdk's move to zod 4 fixes it.",
-      "by": "the @gameslate/sdk template",
+      "by": "the @mabelguide/sdk template",
       "added": "{{auditAdded}}",
       "expires": "{{auditExpires}}"
     }

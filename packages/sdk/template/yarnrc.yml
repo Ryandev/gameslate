@@ -3,4 +3,4 @@
 # lockfile that already holds a young version installs as it is. Only our own sdk is exempt: a
 # new plugin asks for the sdk version just published, and plugin repos take a new one within hours.
 npmMinimalAgeGate: 10080
-npmPreapprovedPackages: ['@gameslate/sdk']
+npmPreapprovedPackages: ['@mabelguide/sdk']

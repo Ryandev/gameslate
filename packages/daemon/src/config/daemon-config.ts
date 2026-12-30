@@ -6,7 +6,7 @@ import { getPrimaryLanIp } from '../network/mdns.js';
 export function loadOrCreateDaemonConfig(configDir: string): {
     config: DaemonConfigFile;
     ipChangedFrom: string | null;
-    /** no settings were there: GameSlate's first start on this account (TRAY-07) */
+    /** no settings were there: Mabel's first start on this account (TRAY-07) */
     firstRun: boolean;
 } {
     fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });

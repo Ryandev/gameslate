@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach } from 'vitest';
-import { readPluginManifest } from '@gameslate/sdk/host';
-import { guard, type PluginManifest } from '@gameslate/sdk';
+import { readPluginManifest } from '@mabelguide/sdk/host';
+import { guard, type PluginManifest } from '@mabelguide/sdk';
 import { FileGrants } from '../plugins/file-grants.js';
 import { hiddenPresets } from '../install/install-files.js';
 import { PluginInstaller } from '../install/installer.js';
@@ -21,7 +21,7 @@ import {
  * inside a test, never at the top of a file) and an installer over a fake network.
  */
 
-export const BASE = 'https://github.com/o/gameslate-demo/releases';
+export const BASE = 'https://github.com/o/mabel-demo/releases';
 export const LATEST = `${BASE}/latest/download/manifest.json`;
 
 export let root = '';

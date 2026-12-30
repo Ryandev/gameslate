@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PSX_RAM_BYTES } from '@gameslate/sources/consoles/psx';
+import { PSX_RAM_BYTES } from '@mabelguide/sources/consoles/psx';
 import { loadSeries } from '../common/snapshot-series.js';
 import { PSX_SERIES } from './psx-codes.js';
 import {
@@ -136,7 +136,7 @@ describe("RetroArch's log", () => {
 describe('PlayStation snapshots on disk', () => {
     let root = '';
     beforeEach(() => {
-        root = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-psx-attract-'));
+        root = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-psx-attract-'));
     });
     afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -145,7 +145,7 @@ describe('PlayStation snapshots on disk', () => {
         expect(psxSnapshotRoot('SLUS-01040.1a2b3c4d', '/cores/pcsx_rearmed_libretro.so', at)).toBe(
             path.join(
                 os.homedir(),
-                '.cache/gameslate/snapshots/SLUS-01040.1a2b3c4d/attract-retroarch-pcsx_rearmed-20261211T204107Z',
+                '.cache/mabel/snapshots/SLUS-01040.1a2b3c4d/attract-retroarch-pcsx_rearmed-20261211T204107Z',
             ),
         );
     });

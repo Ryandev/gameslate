@@ -14,16 +14,16 @@ import {
 import { readZip } from '../packages/daemon/src/install/zip.js';
 import { fakeFetch, type FakeRoute } from '../packages/daemon/src/testing/plugin-release.js';
 
-/* The sdk writes a release (`gameslate-plugin build --release`) and the daemon installs it: the
+/* The sdk writes a release (`mabel-plugin build --release`) and the daemon installs it: the
  * zip writer and the zip reader, and the published manifest and the zip's own, must agree. */
 
 const ROOT = path.resolve(__dirname, '..');
 const alias = {
-    '@gameslate/sdk/plugin': path.join(ROOT, 'packages/sdk/src/plugin/index.ts'),
-    '@gameslate/sdk': path.join(ROOT, 'packages/sdk/src/index.ts'),
+    '@mabelguide/sdk/plugin': path.join(ROOT, 'packages/sdk/src/plugin/index.ts'),
+    '@mabelguide/sdk': path.join(ROOT, 'packages/sdk/src/index.ts'),
     zod: path.join(ROOT, 'node_modules/zod'),
 };
-const BASE = 'https://github.com/o/gameslate-demo/releases/latest/download';
+const BASE = 'https://github.com/o/mabel-demo/releases/latest/download';
 /* A real esbuild of the template plus a zip: under 1 s alone, but it passed vitest's 5 s
  * default twice in loaded full checks on 2026-12-12; the test is about the formats agreeing,
  * not the speed (testing.md, "Time under load"). */

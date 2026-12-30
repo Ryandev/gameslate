@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /*
- * Settings → Storage (docs/specs/settings.md, SETTINGS-410 to 414): how much disk space GameSlate
+ * Settings → Storage (docs/specs/settings.md, SETTINGS-410 to 414): how much disk space Mabel
  * uses on the PC, and each game's built maps. Sizes and game ids only: never a path, a file name
  * or text a plugin wrote.
  */
@@ -17,7 +17,7 @@ const BytesSchema = z.number().int().nonnegative();
 /** GET /api/storage, for a paired device or the PC. */
 export const StorageResponseSchema = z
     .object({
-        /** GameSlate's own folders (settings, notes, plugins, built maps); never a game's */
+        /** Mabel's own folders (settings, notes, plugins, built maps); never a game's */
         totalBytes: BytesSchema,
         /** each game with built maps, largest first */
         maps: z

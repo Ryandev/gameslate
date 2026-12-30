@@ -6,14 +6,14 @@ import type {
     PluginManifest,
     PluginView,
     ReadPlace,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { WINDOWS_PROGRAMS, type WindowsProgram } from '../attach/windows-programs.js';
 import {
     declaredFiles,
     fileLines,
     pluginPermissions,
     worksWhere as sdkWorksWhere,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
 import { folderResolver } from '../game-folders/game-folders.js';
 import { agreedLines } from '../game-folders/agreed-folders.js';

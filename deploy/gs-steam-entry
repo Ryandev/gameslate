@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# GameSlate's one entry in Steam (docs/specs/steam-entry.md, STEAMENTRY-01, 02, 07, 08).
+# Mabel's one entry in Steam (docs/specs/steam-entry.md, STEAMENTRY-01, 02, 07, 08).
 #   gs-steam-entry                  open the app at Settings, full screen (what the entry runs)
 #   gs-steam-entry shortcut add     put the entry in Steam
-#   gs-steam-entry shortcut remove  take it out again (removing GameSlate from the PC)
+#   gs-steam-entry shortcut remove  take it out again (removing Mabel from the PC)
 #   gs-steam-entry offer            ask first, then add (the Linux install)
 # On ChimeraOS the entry is ChimeraOS's own shortcut file, which it reads at Steam's next start.
 # Elsewhere it is a line of Steam's own shortcuts.vdf, written by gs-steam-entry.mjs beside this,
@@ -11,15 +11,15 @@ set -euo pipefail
 umask 077
 SELF="$(readlink -f "$0")"
 # the display name (packages/daemon/src/brand.ts; tests/steam-entry-shortcut.test.ts holds them equal)
-NAME="GameSlate"
-DATA="$HOME/.local/share/gameslate"
+NAME="Mabel"
+DATA="$HOME/.local/share/mabel"
 NODE="$DATA/node/bin/node"
-UNIT=gameslate.service
+UNIT=mabel.service
 SHORTCUTS="${XDG_DATA_HOME:-$HOME/.local/share}/chimera/shortcuts"
-SHORTCUT_FILE="$SHORTCUTS/chimera.gameslate-app.yaml"
+SHORTCUT_FILE="$SHORTCUTS/chimera.mabel-app.yaml"
 # the entry this one replaces, as gs-reset-pairing wrote it: ChimeraOS knows it by cmd and name
-OLD_FILE="$SHORTCUTS/chimera.gameslate.yaml"
-OLD_NAME="Reset GameSlate pairing"
+OLD_FILE="$SHORTCUTS/chimera.mabel.yaml"
+OLD_NAME="Reset Mabel pairing"
 OLD_CMD="$HOME/.local/bin/gs-reset-pairing"
 # the entry's pictures (tools/make-steam-art.mjs), in the web app's folder, which every install has
 ART="$DATA/web/steam"
@@ -90,19 +90,19 @@ refuse() {
   browse "file://$PROFILE/refused.html"
 }
 
-# the port GameSlate's unit listens on, from its own environment (deploy/gameslate.service); the
+# the port Mabel's unit listens on, from its own environment (deploy/mabel.service); the
 # last assignment, as systemd takes it
 unit_port() {
-  systemctl --user show -p Environment --value "$UNIT" | tr ' ' '\n' | sed -n 's/^GAMESLATE_PORT=//p' | tail -n1
+  systemctl --user show -p Environment --value "$UNIT" | tr ' ' '\n' | sed -n 's/^MABEL_PORT=//p' | tail -n1
 }
 
 open_app() {
   local port pid listeners
   port=$(unit_port) || refuse "This PC couldn't say how $NAME's service is set up."
-  [ -n "$port" ] || refuse "$NAME's service names no port (GAMESLATE_PORT in $UNIT)."
+  [ -n "$port" ] || refuse "$NAME's service names no port (MABEL_PORT in $UNIT)."
   pid=$(systemctl --user show -p MainPID --value "$UNIT") || refuse "This PC couldn't say whether $NAME is running."
   [ -n "$pid" ] && [ "$pid" != 0 ] || refuse "$NAME isn't running. Start it (or restart the PC), then try again."
-  # only GameSlate's own listener: another program on the port could fill the TV with a page of its
+  # only Mabel's own listener: another program on the port could fill the TV with a page of its
   # own. Read whole first: `ss | grep -q` under pipefail can fail on ss's SIGPIPE
   listeners=$(ss -ltnpH "sport = :$port") || refuse "This PC couldn't say which program is on port $port."
   [ -n "$listeners" ] || refuse "$NAME is still starting. Close this, then try again in a minute."

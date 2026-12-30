@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { guardNotNull } from '@gameslate/sdk';
+import { guardNotNull } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import {
     arrangeMapLabels,

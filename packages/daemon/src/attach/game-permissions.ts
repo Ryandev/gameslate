@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { PluginIdSchema } from '@gameslate/sdk';
+import { PluginIdSchema } from '@mabelguide/sdk';
 import { z } from 'zod';
 import { writePrivateFileOrThrow } from '../config/boundaries.js';
 import { PluginFeatureSchema, type PluginFeature } from '../plugins/settings.js';
@@ -15,7 +15,7 @@ import { parserWords } from './reading-consents.js';
 
 /*
  * The per-game permission store (docs/specs/settings.md, SETTINGS-264 to 271), kept in
- * `<configDir>/permissions.json`: for each game whether GameSlate may read it (the main switch),
+ * `<configDir>/permissions.json`: for each game whether Mabel may read it (the main switch),
  * follow it live, and whether its files must be agreed again; and the plugin-wide switches the old
  * `plugins.json` had off for a plugin that isn't loaded yet. Only the daemon writes it, only through
  * the write function. Read at each use. Until the file exists the old files are migrated in memory
@@ -37,7 +37,7 @@ export type GameRecord = z.infer<typeof RecordSchema>;
 /** What a game with no record has: readable, followed live, files agreed. */
 export const DEFAULT_RECORD: GameRecord = { read: true, live: true, filesAgain: false };
 
-/* What the old files held at our last write (SETTINGS-295): a change an older GameSlate makes to
+/* What the old files held at our last write (SETTINGS-295): a change an older Mabel makes to
  * them since is the difference, read once at the next start. */
 const SeenSchema = z
     .object({
@@ -69,10 +69,10 @@ export interface PermissionContent {
 }
 
 export const PERMISSIONS_UNREADABLE =
-    "Can't read what you allowed GameSlate to do with each game: permissions.json can't be read";
+    "Can't read what you allowed Mabel to do with each game: permissions.json can't be read";
 export const PERMISSIONS_DAMAGED =
-    "Can't read what you allowed GameSlate to do with each game: permissions.json is damaged";
-export const PERMISSIONS_UNWRITABLE = "Can't save what you allowed GameSlate to do with each game";
+    "Can't read what you allowed Mabel to do with each game: permissions.json is damaged";
+export const PERMISSIONS_UNWRITABLE = "Can't save what you allowed Mabel to do with each game";
 export const PERMISSIONS_FULL = `at most ${MAX_GAMES} games are kept: remove the permissions of one in Settings first`;
 
 export type PermissionsNow =
@@ -211,7 +211,7 @@ export class GamePermissions {
         return legacy.kind === 'ok' ? seenOf(legacy) : undefined;
     }
 
-    /** The old files, as they are now, are what an older GameSlate will read: record them as the
+    /** The old files, as they are now, are what an older Mabel will read: record them as the
      * baseline the next start compares against (SETTINGS-295). Called by the write function once its
      * mirror has been written. Returns why it couldn't, or null. */
     rememberLegacy(): string | null {
@@ -227,7 +227,7 @@ export class GamePermissions {
     }
 
     /**
-     * What an older GameSlate reduced since our last write: a game it blocked, a plugin switch it
+     * What an older Mabel reduced since our last write: a game it blocked, a plugin switch it
      * turned off. Only those are applied (a union would undo what was unblocked since), then the old
      * files become the baseline. A store with no record of the old files, or old files that are
      * damaged, change nothing: nothing is guessed (SETTINGS-295, 271).

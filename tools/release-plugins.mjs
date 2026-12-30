@@ -114,7 +114,7 @@ export function checkReleaseIds({ releases }, lock) {
 }
 
 /** Set on the re-run under wait-for-quiet, so arguments are checked once, before the wait. */
-export const VALIDATED_ENV = 'GAMESLATE_RELEASE_ARGS_CHECKED';
+export const VALIDATED_ENV = 'MABEL_RELEASE_ARGS_CHECKED';
 
 /** The next patch version: 0.8.18 → 0.8.19. */
 export function nextPatch(version) {

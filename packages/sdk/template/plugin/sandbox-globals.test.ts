@@ -5,13 +5,13 @@ import { describe, expect, it } from 'vitest';
 /*
  * Plugin code runs in the core's QuickJS sandbox, which has no TextDecoder or TextEncoder: decode
  * by hand. Vitest runs on Node, which has both, so only a real job shows the mistake. Why: on
- * 2026-12-10 gameslate-shipofharkinian's icons passed every test and failed their first sandboxed
+ * 2026-12-10 mabelguide-shipofharkinian's icons passed every test and failed their first sandboxed
  * run on `new TextDecoder()`. Decode UTF-8 by hand (the build skill, "No TextDecoder"), and run a
- * real job before a release: `gameslate extract-assets`.
+ * real job before a release: `mabel extract-assets`.
  *
  * It follows the imports out of the entry points the bundles are built from (live.ts, assets.ts),
  * so a test helper outside *.test.ts (a synthetic ROM, say) may use TextEncoder: it never ships.
- * Why: a scan of every plugin file flagged gameslate-n64's helpers (2026-12-10).
+ * Why: a scan of every plugin file flagged mabelguide-n64's helpers (2026-12-10).
  */
 const PLUGIN = import.meta.dirname;
 /* assets.ts is optional */

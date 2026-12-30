@@ -26,9 +26,9 @@ type Spawn = (
     stdout?: string | Buffer | null;
 };
 
-export const REMOTE_ENV: 'GAMESLATE_CHECK_REMOTE';
-export const PC_ENV: 'GAMESLATE_PC';
-export const RUNNER_DIR_ENV: 'GAMESLATE_RUNNER_DIR';
+export const REMOTE_ENV: 'MABEL_CHECK_REMOTE';
+export const PC_ENV: 'MABEL_PC';
+export const RUNNER_DIR_ENV: 'MABEL_RUNNER_DIR';
 export const SHARED_RUNNER_DIR: string;
 export function runnerDir(env: Record<string, string | undefined>): string;
 export function runnerCommand(): string;

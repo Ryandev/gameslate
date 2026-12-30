@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GamePlugin } from '@gameslate/sdk/plugin';
+import type { GamePlugin } from '@mabelguide/sdk/plugin';
 import { openPluginSession, type MemoryReader } from '../../memory.js';
 import { osFor } from '../../os/current.js';
 import type { MemoryRegion } from '../common/console-memory.js';

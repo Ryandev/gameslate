@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import { SDK_API, type GameBuild, type PluginManifest } from '@gameslate/sdk';
+import { SDK_API, type GameBuild, type PluginManifest } from '@mabelguide/sdk';
 import { zipEntries } from '../../../sdk/build/zip.mjs';
 
 /*
- * A plugin release as `gameslate-plugin build --release` makes one (the zip, the published
+ * A plugin release as `mabel-plugin build --release` makes one (the zip, the published
  * manifest naming it), served by a fake fetch: for the install tests, which never touch a network.
  */
 

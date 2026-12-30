@@ -2,7 +2,7 @@ import debug from 'debug';
 import { retryDelayMs } from '../session/retryDelay.js';
 import { loadMeshAndAtlas, type ParsedMeshData } from './mesh-gl.js';
 
-const log = debug('gameslate:map');
+const log = debug('mabel:map');
 
 export interface MeshAddress {
     gameId: string;

@@ -10,8 +10,8 @@ import {
     SDK_API,
     SDK_VERSION,
     type GamePack,
-} from '@gameslate/sdk';
-import { loadQuickJs, PluginSandbox, readPluginManifest } from '@gameslate/sdk/host';
+} from '@mabelguide/sdk';
+import { loadQuickJs, PluginSandbox, readPluginManifest } from '@mabelguide/sdk/host';
 import { assetCodeHash } from '../assets/build-record.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import {
@@ -250,23 +250,23 @@ describe('loadPlugins', () => {
         const { ids, loaded } = await load([root]);
         expect(ids).toEqual([]);
         expect(loaded.refused[0]?.reason).toBe(
-            `This plugin needs a newer GameSlate: update GameSlate and try again (it needs sdk 99.0.0 or later; this one has ${SDK_VERSION}).`,
+            `This plugin needs a newer Mabel: update Mabel and try again (it needs sdk 99.0.0 or later; this one has ${SDK_VERSION}).`,
         );
     });
 
-    it('SETTINGS-147: a plugin that needs a newer GameSlate is refused with that, not with a schema error from a newer manifest', async () => {
+    it('SETTINGS-147: a plugin that needs a newer Mabel is refused with that, not with a schema error from a newer manifest', async () => {
         const root = tmp();
         /* a folder an older core's schema refuses, as a newer manifest's new field would be */
         writePlugin(root, { minSdk: '99.0.0', folders: ['/not/a/game/folder'] });
         const { ids, loaded } = await load([root]);
         expect(ids).toEqual([]);
         const reason = loaded.refused[0]?.reason ?? '';
-        expect(reason).toContain('This plugin needs a newer GameSlate');
+        expect(reason).toContain('This plugin needs a newer Mabel');
         expect(reason).not.toContain('invalid manifest');
         expect(reason).not.toContain('games.0');
     });
 
-    it('SETTINGS-147: a manifest that is invalid without asking for a newer GameSlate still says so', async () => {
+    it('SETTINGS-147: a manifest that is invalid without asking for a newer Mabel still says so', async () => {
         const root = tmp();
         writePlugin(root, { folders: ['/not/a/game/folder'] });
         const { loaded } = await load([root]);
@@ -359,7 +359,7 @@ describe('loadPlugins', () => {
             });
             const { lines, ids } = await loadWith(root, all => all);
             expect(ids).toEqual([]);
-            expect(lines.join('\n')).toMatch(/needs a newer GameSlate/);
+            expect(lines.join('\n')).toMatch(/needs a newer Mabel/);
         });
     });
 
@@ -552,7 +552,7 @@ describe('loadPlugins', () => {
     });
 
     /* not through a loaded plugin: `mapsSince` needs minSdk 0.44.0, which this core's SDK_VERSION
-     * doesn't reach yet, so a plugin using it would be refused as needing a newer GameSlate */
+     * doesn't reach yet, so a plugin using it would be refused as needing a newer Mabel */
     it("SETTINGS-152: each game's asset code carries that game's own mapsSince", () => {
         const game = (id: string, mapsSince?: string) => ({
             id,

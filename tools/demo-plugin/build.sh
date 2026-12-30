@@ -14,13 +14,13 @@
 # alone does not prove a commit is first-party. The plugin's own lockfile pins its dependencies
 # (`yarn install --immutable`).
 #
-# For the tests: GAMESLATE_PLUGIN_REPO (the repository's address), GAMESLATE_PLUGIN_COMMIT (a
-# file holding the commit), GAMESLATE_PLUGIN_BUILD (the build command).
+# For the tests: MABEL_PLUGIN_REPO (the repository's address), MABEL_PLUGIN_COMMIT (a
+# file holding the commit), MABEL_PLUGIN_BUILD (the build command).
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-repo="${GAMESLATE_PLUGIN_REPO:-https://github.com/Ryandev/gameslate-idtech1.git}"
-commit="$(tr -d '[:space:]' < "${GAMESLATE_PLUGIN_COMMIT:-$here/COMMIT}")"
+repo="${MABEL_PLUGIN_REPO:-https://github.com/mabelguide/mabelguide-idtech1.git}"
+commit="$(tr -d '[:space:]' < "${MABEL_PLUGIN_COMMIT:-$here/COMMIT}")"
 case "$commit" in
   [0-9a-f]*) [ "${#commit}" -eq 40 ] || { echo "COMMIT is not a full sha" >&2; exit 1; } ;;
   *) echo "COMMIT is not a full sha" >&2; exit 1 ;;
@@ -37,7 +37,7 @@ git -C "$dir" merge-base --is-ancestor "$commit" refs/remotes/origin/main || {
   echo "$commit is not on the main branch of $repo: pin a commit that has been merged there" >&2
   exit 1
 }
-(cd "$dir" && eval "${GAMESLATE_PLUGIN_BUILD:-yarn install --immutable && yarn build}")
+(cd "$dir" && eval "${MABEL_PLUGIN_BUILD:-yarn install --immutable && yarn build}")
 echo "plugin built from $commit -> $dir/dist/idtech1"
 
 if [ -n "${2:-}" ]; then

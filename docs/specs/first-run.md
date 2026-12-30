@@ -18,10 +18,10 @@ inside it as not built.
 
 | Field or change | Who controls it | Who receives it, how |
 |---|---|---|
-| The network switch turning on (`lanAccess`, then a listener on `0.0.0.0`) | the player, by pressing the PC's own button or the tray's entry | every device on the network can then reach GameSlate's page (http landing page, https app); the PC's own page and the tray are the only callers |
+| The network switch turning on (`lanAccess`, then a listener on `0.0.0.0`) | the player, by pressing the PC's own button or the tray's entry | every device on the network can then reach Mabel's page (http landing page, https app); the PC's own page and the tray are the only callers |
 | The code card: the PC's network link and QR code (`link`, from `GET /api/network`) | the core (the PC's address or `.local` name, and the port) | any device that can connect already knows the address; the PC's page draws it |
-| The tray's "Connect a phone or tablet" and `gameslate connect` | the player, at the PC (the tray: a call inside the daemon; the command: the loopback route with NETWORK-03's checks) | the daemon; with a primary device it turns the network on, with none it only opens the page (FIRSTRUN-04) |
-| The card's one-time announcement: the daemon remembers that the PC just asked for the card (the tray's choice, `gameslate connect`) | the player, at the PC | only a page on this computer (`here`), once, for a minute (FIRSTRUN-04); no address asks for it |
+| The tray's "Connect a phone or tablet" and `mabel connect` | the player, at the PC (the tray: a call inside the daemon; the command: the loopback route with NETWORK-03's checks) | the daemon; with a primary device it turns the network on, with none it only opens the page (FIRSTRUN-04) |
+| The card's one-time announcement: the daemon remembers that the PC just asked for the card (the tray's choice, `mabel connect`) | the player, at the PC | only a page on this computer (`here`), once, for a minute (FIRSTRUN-04); no address asks for it |
 | The build question's words: the game's name, the plugin's name, the file lines | the game and plugin names are the plugin's manifest text (shown as text, SETTINGS-30); the file lines are the core's own words built from the declaration (FILES-06) | the player, on the PC's page or a paired device's |
 | The build question's time words | the core: fixed words, or an earlier build's own time on this PC; never a number or text from a plugin | the player, on the same screen |
 | One press of **Build maps**: the plugin's file grants (FILES-08), then its map-building switch, then the start of the build, stopping at the first refusal | the player, on a screen that may change plugins (the PC's page, a paired device, the primary: PAIRING-16) | the PC, over the three routes that exist already, each judged as today |
@@ -37,7 +37,7 @@ the PC's own disk.
   link, the PC's page shows the card with the button and changes nothing. No address, query or
   fragment turns the network on; only a click on the button on the PC's own page, or a choice in
   the tray, does. A page of another site cannot press it either: the change is refused unless it
-  comes from GameSlate's own page (`fromOwnPage`, NETWORK-03).
+  comes from Mabel's own page (`fromOwnPage`, NETWORK-03).
 - **A second device presses the button** (a phone, a paired device, the primary): it has no
   button, and the change it asks for is refused by the PC (NETWORK-03: only the PC itself turns
   the network on, judged by the socket, the Host and the lack of proxy headers). A paired device
@@ -68,7 +68,7 @@ the PC's own disk.
 | PAIRING-16 (who may use which route) | No level changes to the existing routes. `POST /api/network` stays "anyone" for off, the PC for on; the three build routes stay "paired". New rows: `POST /api/connect` and `/api/connect-card` (PC), and `POST /api/build-question` (paired; no GET: the record is in `GET /api/plugins`). |
 | PAIRING-31 (the iPhone steps) | Unchanged; the number of steps is said before the first (FIRSTRUN-09). |
 | PAIRING-59, TRAY-07 (the first load makes the primary; the first start opens the page) | Unchanged: the page the install opens is still the first load. |
-| TRAY-03 (the menu's items and order) | Gains one item (FIRSTRUN-03), after Open GameSlate. |
+| TRAY-03 (the menu's items and order) | Gains one item (FIRSTRUN-03), after Open Mabel. |
 | INSTALLER-04, 05; LINUXINSTALL-26 and its `install-open` (#194) | The install already opens the PC's page; this says the page it opens shows the Connect button (FIRSTRUN-02). LINUXINSTALL-26 (the install never opens the network) holds: the install opens nothing to the network, the player's press does. |
 | SETTINGS-107, 108 (the read question: Allow, Not now, Never) | The read question stays first and unchanged (FIRSTRUN-11). Its "Not now" is forgotten at a restart (SETTINGS-108); the build question's "Not now" is remembered per game (FIRSTRUN-12): two different answers to two different questions, said so on each. |
 | MAP-80..82, 84 (a build by itself; the Map's "Allow and build"; no route starts a build by itself) | MAP-84 holds: the question is a prompt for a press, never a build started by asking. Where this question applies (FIRSTRUN-10) it is shown in place of MAP-82's ask; MAP-82's ask stays for a plugin whose update asks for more (FILES-10), and its "Cancel" (hidden until the Map is opened again) is not "Not now". The lead answered this below. |
@@ -102,7 +102,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   button where a first-time player sees it: the page the install opens, and the empty Map while no
   other device has ever connected. The press is the yes, so beside the button, before it, the page
   says what it does: "Devices on your network will be able to connect, but only a device you pair will see your game." and NETWORK-13's
-  line about public Wi-Fi ("anyone on that network could open GameSlate: turn this off there"), and
+  line about public Wi-Fi ("anyone on that network could open Mabel: turn this off there"), and
   where to turn it off. One press lets other devices connect (the switch of NETWORK-03) and shows
   the code (the QR code and link of NETWORK-10). The code screen is kept simple (the maintainer:
   "reading our instructions is not" the way to sell it): "Scan this with your phone's camera", the
@@ -120,10 +120,10 @@ Linux the launch option is the player's yes to it, and the build question then f
   be" of a network that is on.
 - **FIRSTRUN-02** The install ends by opening that page on the PC, on Windows
   (the installer's Finish) and on Linux with a desktop (`install-open`, #194), since the website
-  says "GameSlate opens on your PC when it's installed". It opens the page and nothing more: no
+  says "Mabel opens on your PC when it's installed". It opens the page and nothing more: no
   token or secret in the address, and the network stays off (LINUXINSTALL-26).
 - **FIRSTRUN-03** The tray menu has **Connect a phone or tablet** (after Open
-  GameSlate, TRAY-03). It opens GameSlate's own page on the PC, which shows the card, so the way in
+  Mabel, TRAY-03). It opens Mabel's own page on the PC, which shows the card, so the way in
   is still there after the first day. The tray has no room for the warning, so the page it opens
   says it (FIRSTRUN-01). The same words in the page's button and the tray, and never close to "Add
   a device" (pairing). Windows only, as the tray is.
@@ -132,10 +132,10 @@ Linux the launch option is the player's yes to it, and the build question then f
   (a call inside the daemon, as Factory reset, TRAY-13) turns the network on and opens the page
   with the code. **With no primary device**, the tray turns nothing on: it opens the PC's page, which
   claims (PAIRING-59), and the page's own button does the rest, so another device on the network
-  cannot load GameSlate first and become the primary device. **The address alone never turns the
+  cannot load Mabel first and become the primary device. **The address alone never turns the
   network on**: the page opened by hand, or from a link on any website, with any query or
   fragment, shows the card with its button and changes nothing. There is no address that asks for
-  the card: the daemon remembers that the PC just asked for it (the tray's choice, or `gameslate
+  the card: the daemon remembers that the PC just asked for it (the tray's choice, or `mabel
   connect`) and tells only a page on this computer (`here`), once, for a minute, so the page shows
   the card; a page on another device is never told. The ask is spent when the empty page has
   shown the card, and the minute stops a card that has not been shown yet, so a game started later
@@ -153,9 +153,9 @@ Linux the launch option is the player's yes to it, and the build question then f
   a page on another device is told nothing, and the PC's page is told once and not again after
   the minute. With a game showing, the card comes up over it, with a Close button, only when the
   PC says it just asked; with no game the empty page holds the card already, so it is never twice.
-- **FIRSTRUN-05** On Linux the Linux installer writes no menu entry, so `gameslate
+- **FIRSTRUN-05** On Linux the Linux installer writes no menu entry, so `mabel
   connect` is the whole of this: it asks the daemon, over the loopback route with NETWORK-03's
-  checks (as `gameslate pairing reset` asks today), for the same act as the tray's choice
+  checks (as `mabel pairing reset` asks today), for the same act as the tray's choice
   (FIRSTRUN-04, including doing nothing to the network while there is no primary device), and opens
   the page. Another program running as the player could send that too; it can already edit the
   settings file, so it gains nothing.
@@ -178,7 +178,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   with an **Add a device** button. The first code only opens the set-up page on the phone
   (FIRSTRUN-08: scanning connects, it does not pair), and a phone that has not been paired shows
   "Pair this device" there (PAIRING-72); the code that pairs it is the second one, from
-  Add a device. The card is drawn only on the PC's own page once GameSlate has a primary device
+  Add a device. The card is drawn only on the PC's own page once Mabel has a primary device
   (before it, the first load claims, PAIRING-59, and the card waits), so the words are true
   wherever it is shown. The button does what Settings → Share with another device → Add a device
   does: it opens that page and makes the code there (the same `POST /api/pairing/add`, nothing new
@@ -197,7 +197,7 @@ Linux the launch option is the player's yes to it, and the build question then f
 ### Play: two questions, one after the other
 
 - **FIRSTRUN-10** When a game is being read, its plugin can build maps and none
-  are built, GameSlate asks: "Build the maps for <game>?", saying what it will read (drawn as
+  are built, Mabel asks: "Build the maps for <game>?", saying what it will read (drawn as
   FILES-34 to 38 say, by the same part of the page as the game's permissions), how long ("You can play meanwhile: each map shows as soon as it's built.", never a number: FIRSTRUN-26), and
   **Build maps** / **Not now**. It is drawn as a scrolling pop-up (a dialog
   that holds the rest of the page inert and takes the focus), so its buttons are reached by scrolling
@@ -328,7 +328,7 @@ Linux the launch option is the player's yes to it, and the build question then f
 
 - **FIRSTRUN-100** When the PC found a folder for the game and refuses to read it (the game's page
   in Settings says why in a grey line: "that's your own files", for the Desktop, say), the empty Map
-  does not say the files weren't found: it says once, in a sentence of its own, that GameSlate
+  does not say the files weren't found: it says once, in a sentence of its own, that Mabel
   found a folder (or folders) for the game and won't read it, then the PC's reason for each
   folder as its own sentence (capitalised, one full stop, whether the PC's words begin "asks to
   read ~/x: ..." or end in a stop), then the way to the game's page. Only a game with no folder
@@ -420,7 +420,7 @@ Linux the launch option is the player's yes to it, and the build question then f
   Missions) holds to what the player has found, as the level "Only what I've found" does, whatever
   the device's starting level: an open objective's name is in none of them. Once the question is answered, the player's level applies as before. Settings and
   the pop-up still show the level they would pre-select (the device's starting level).
-- **FIRSTRUN-24** `gameslate run -- <command>` that cannot start the command says why in a player's
+- **FIRSTRUN-24** `mabel run -- <command>` that cannot start the command says why in a player's
   words, once, and ends with the shell's code, never "Unhandled 'error' event" and a stack: a command
   not found is "Couldn't find <command>." with, for a bare name, "If it's in this folder, type
   ./<command>" (127); one that is not allowed to run says so and how to allow it, `chmod +x`
@@ -444,22 +444,22 @@ Linux the launch option is the player's yes to it, and the build question then f
   read. On a home folder with none of the folders the plugins look in, no plugin's patterns make
   the disc search say "couldn't read" (#870).
 - **FIRSTRUN-31** While no Windows program is listed, the first-time steps say what works there:
-  "Start a PlayStation game in RetroArch or DuckStation. The first time, GameSlate asks to read
-  it." instead of asking to start a game through GameSlate. When programs are listed the wording
+  "Start a PlayStation game in RetroArch or DuckStation. The first time, Mabel asks to read
+  it." instead of asking to start a game through Mabel. When programs are listed the wording
   of FIRSTRUN-01's steps takes over (#870).
 - **FIRSTRUN-32** On Windows, a plugin that has no game read inside an emulator and no program in
   the core's list of Windows programs says "Not read on Windows yet." on each of its games'
   permissions pages (Settings → Permissions), in place of "Follow the game live" and its on-state. The PC says it per plugin (`readsOnWindows` in
   `GET /api/plugins`); the page never decides it from the plugin's id (#870).
-- **FIRSTRUN-33** On Windows the game's page, where it says no folder was found, doesn't offer `gameslate extract-assets …`, a command that install doesn't have (#870).
+- **FIRSTRUN-33** On Windows the game's page, where it says no folder was found, doesn't offer `mabel extract-assets …`, a command that install doesn't have (#870).
 
 ## Questions for the lead, answered (the lead's review of 204d06a1, #728)
 
 1. **The network's default:** stays off until pressed, the recorded decision. The maintainer was
    told the button route is taken and has not asked for on-by-default.
-2. **Linux:** the installer writes no menu entry, so `gameslate connect` is all of FIRSTRUN-05.
+2. **Linux:** the installer writes no menu entry, so `mabel connect` is all of FIRSTRUN-05.
 3. **How the tray and the command ask:** the tray is a call inside the daemon, as Factory reset;
-   `gameslate connect` is the loopback route with NETWORK-03's checks, as `gameslate pairing
+   `mabel connect` is the loopback route with NETWORK-03's checks, as `mabel pairing
    reset` asks today (FIRSTRUN-04, 05).
 4. **A fragment that asks for the card:** none. The daemon remembers the PC just asked and tells
    only a page on this computer, once, for a minute (FIRSTRUN-04).

@@ -10,7 +10,7 @@ import {
     type PluginManifest,
     type PluginsResponse,
     type PluginView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { PinnedSource } from '../config/build-pins.js';
 import { downloadInputs, type DownloadCache } from '../assets/downloads.js';
 import { mapsShown, readMapsBuilt } from '../assets/build-record.js';
@@ -104,7 +104,7 @@ export interface PluginControlOptions {
     fileGrants: FileGrants;
     /** what the readers are reading now, and the game whose state is arriving (SETTINGS-71) */
     reading: () => ReadingSource;
-    /** what the player blocked GameSlate from reading (SETTINGS-73..79) */
+    /** what the player blocked Mabel from reading (SETTINGS-73..79) */
     blocks: ReadingBlocks;
     /** the first-time read prompt (SETTINGS-107..113); absent: no answer route, nothing asked */
     consent?: ConsentDesk;
@@ -139,7 +139,7 @@ export class PluginControl {
     /** told whenever a job has ended, whatever its outcome (the one game waiting for it, MAP-86) */
     onJobEnd: (() => void) | null = null;
     /* games whose cancelled or failed end could not be written to disk (a read-only maps folder),
-     * by asset code: still the player's no until GameSlate next runs (MAP-105) */
+     * by asset code: still the player's no until Mabel next runs (MAP-105) */
     private readonly unkeptOutcomes = new Set<string>();
     /** the games whose maps are being deleted: `startJob` refuses them (SETTINGS-714) */
     readonly deleting = new DeleteClaims(() => this.looks.invalidate());

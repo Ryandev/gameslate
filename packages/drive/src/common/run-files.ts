@@ -30,7 +30,7 @@ export interface RunReader {
     sleep: (ms: number) => Promise<void>;
 }
 
-const debug = createDebug('gameslate:drive');
+const debug = createDebug('mabel:drive');
 
 /*
  * The errno codes a read of the run folder retries. WSL 2 reaches C: over 9P, and under load a

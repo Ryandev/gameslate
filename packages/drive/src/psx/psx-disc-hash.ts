@@ -2,8 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { PSX_RAW_SECTOR_BYTES } from '@gameslate/sources/consoles/psx';
-import { guard } from '@gameslate/sdk';
+import { PSX_RAW_SECTOR_BYTES } from '@mabelguide/sources/consoles/psx';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * BizHawk's own hash of a PlayStation disc, which a movie's header keeps as `SHA1` (8 hex digits

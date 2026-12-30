@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ASSET_LIMITS } from '@gameslate/sdk/host';
+import { ASSET_LIMITS } from '@mabelguide/sdk/host';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILD_DEADLINE_MS, spawnBuilder, type ThreadBuilder } from './builder-worker.js';
 import type { AssetJob } from './job.js';

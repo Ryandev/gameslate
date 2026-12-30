@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { guardNotNull } from '@gameslate/sdk';
+import { guardNotNull } from '@mabelguide/sdk';
 import { ASKED_KEY } from '../banners/hostSwitch.js';
 import type * as HostSwitch from '../banners/hostSwitch.js';
 import type * as SecurePage from '../connection/secure-page.js';
@@ -119,7 +119,7 @@ describe('PAIRING-100: the offer on the unpaired page', () => {
         expect(calls).toEqual(['GET /api/pairing']);
     });
 
-    it('PAIRING-100: none on the page that says GameSlate was reset', async () => {
+    it('PAIRING-100: none on the page that says Mabel was reset', async () => {
         openedAt('https://192.168.1.20:4310/');
         stubPc({ nameReachable: true });
         vi.stubGlobal(
@@ -133,7 +133,7 @@ describe('PAIRING-100: the offer on the unpaired page', () => {
 
     it('PAIRING-100: Check opens the name, at the same path, with nothing of the settings in the address', async () => {
         openedAt('https://192.168.1.20:4310/');
-        localStorage.setItem('gameslate.activePanel', 'map');
+        localStorage.setItem('mabel.activePanel', 'map');
         stubPc({ nameReachable: true });
         const r = door();
         await settle();

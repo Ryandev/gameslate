@@ -86,7 +86,7 @@ own (native) memory, so a pack could place only what happens to note its positio
   for, never taken for a library without an id. That is one that names no debug directory, or whose
   directory is filled in and lists no such record.
 - **MONO-05** Mono is read only when the build id that names its exact version (its own, or, where
-  Unity's library has none, that of `UnityPlayer.so` beside it) is one GameSlate has a layout for.
+  Unity's library has none, that of `UnityPlayer.so` beside it) is one Mabel has a layout for.
   Another is refused, naming the library and the build id; no nearby layout is tried.
 - **MONO-06** Each layout's offsets agree with that library's own code (its accessor functions), or,
   for the few that none shows, with objects of known values made by that library. _Held by a test run
@@ -145,7 +145,7 @@ own (native) memory, so a pack could place only what happens to note its positio
 
 ### Where an object stands
 
-- **MONO-18** A `found` answer says where the engine keeps things only for a build of Unity GameSlate
+- **MONO-18** A `found` answer says where the engine keeps things only for a build of Unity Mabel
   has a layout for, by the build id of the file that holds the engine. For another it says why not,
   naming the file and the build id; no nearby layout is tried, and the classes are answered as ever. While that file can't be read yet the whole answer is `waiting`, as for the other files a lookup needs. On a
   core that says nothing of it, asking for places is `refused` too.
@@ -311,7 +311,7 @@ Checked 2026-12-24: `unity-2017.4` gives the whole of what was measured on Blasp
 plugin in its sandbox, about the one process it is attached to, which it can already read whole
 through `read`. What was missing was which game that process is: MONO-01 and 02 close it, for IL2CPP games
 too, which are refused. The other
-checks before attaching are untouched (launched through GameSlate, the player's consent, never-read
+checks before attaching are untouched (launched through Mabel, the player's consent, never-read
 programs).
 
 | What crosses | From, to | Who controls it |

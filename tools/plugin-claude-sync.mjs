@@ -175,9 +175,9 @@ function gitHistoryOf(rel) {
 }
 
 /* The plugin repos in `parent`: folders named as one (`plugin-repo-names.mjs`) with a plugin
- * manifest, each once. A link to another (gameslate-psx -> gameslate-ps1, an old name) is the same repo: synced
+ * manifest, each once. A link to another (mabelguide-psx -> mabelguide-ps1, an old name) is the same repo: synced
  * twice, a `--skip` of one name didn't hold for the other. Only a repo's main checkout counts:
- * a git worktree left beside it (gameslate-ps1-comp5-wt) has a `.git` file, not a folder, and
+ * a git worktree left beside it (mabelguide-ps1-comp5-wt) has a `.git` file, not a folder, and
  * `--write` wrote into its branch too (2026-12-18). */
 export function pluginReposIn(parent) {
     return fs

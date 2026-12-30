@@ -6,11 +6,11 @@ import {
     PairingSpendBodySchema,
     type PairingCode,
     type PairingView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { CROSS_ORIGIN, fromOwnPage, isThisComputer } from '../network/access.js';
 import { ZodError } from 'zod';
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
-import { monotonicMs, wallClockMs } from '@gameslate/sources';
+import { monotonicMs, wallClockMs } from '@mabelguide/sources';
 import { landingLink, secureLink, type NetworkAccess } from '../network/network-access.js';
 import { deviceCookie, deviceCookieOf } from './device-cookie.js';
 import { PairingStore, type PairedDevice } from './store.js';
@@ -40,10 +40,10 @@ export const FIRST_BOOT_PATH = '/api/first-boot';
  *   POST /api/first-boot       whether a reset started on the PC awaits its page (PAIRING-65)  the PC only
  *   GET  /reset-pairing        the Steam shortcut's Factory reset page (PAIRING-19)  the PC only
  *
- * The primary is the first device to load GameSlate (the maintainer, 2026-12-22, #194): the PC's
+ * The primary is the first device to load Mabel (the maintainer, 2026-12-22, #194): the PC's
  * own page, or a device over TLS with its own key. Only it and the PC manage devices
  * (PAIRING-27, 60): those routes are `who: 'primary'`, refused to the rest by `handleHttp`.
- * Every route is taken only from GameSlate's own page (`fromOwnPage`).
+ * Every route is taken only from Mabel's own page (`fromOwnPage`).
  */
 
 /** Who a request comes from (PAIRING-10, 16): the PC itself, a paired device over TLS, or any
@@ -57,15 +57,15 @@ export type Asker =
 export const ONLY_PAIRED = 'Only a paired device can do this';
 /** The refusal for managing devices to any but the primary device and the PC (PAIRING-27, 60). */
 export const ONLY_PRIMARY =
-    'Only the primary device, or GameSlate on the PC itself, can do this: open it there.';
+    'Only the primary device, or Mabel on the PC itself, can do this: open it there.';
 /** The one line the start prints when it removes the devices paired before the primary device
  * existed (PAIRING-66). */
 export const MIGRATED_NOTICE =
-    'GameSlate has a primary device now, so every device paired before was removed once: the first device to open GameSlate becomes the primary device.';
-/** A claim after GameSlate has a primary device (PAIRING-59). */
-export const ALREADY_CLAIMED = 'GameSlate already has a primary device.';
+    'Mabel has a primary device now, so every device paired before was removed once: the first device to open Mabel becomes the primary device.';
+/** A claim after Mabel has a primary device (PAIRING-59). */
+export const ALREADY_CLAIMED = 'Mabel already has a primary device.';
 /** The refusal for what only the PC may do: uninstalling, the certificate, the PC's page. */
-export const ONLY_PC = 'Only GameSlate on the PC itself can do this: open it in the PC’s browser.';
+export const ONLY_PC = 'Only Mabel on the PC itself can do this: open it in the PC’s browser.';
 /** A spent, cancelled, expired or wrong code (PAIRING-11): one line for all of them, so a guesser
  * learns nothing (PAIRING-132). */
 export const CODE_REFUSED =
@@ -95,7 +95,7 @@ export interface PairingOptions {
     /** the https app and landing links a new device opens, or null while other devices may not
      * connect */
     links: () => { secure: string; landing: string } | null;
-    /** the port GameSlate listens on: the Steam shortcut's page says the PC's own link */
+    /** the port Mabel listens on: the Steam shortcut's page says the PC's own link */
     port: () => number;
 }
 
@@ -278,7 +278,7 @@ export class Pairing {
         serveResetPage(res, held, noScreenSentence(this.opts.port(), this.shareLink()));
     }
 
-    /* the PC's own page asks once on opening whether GameSlate was just reset (PAIRING-65) */
+    /* the PC's own page asks once on opening whether Mabel was just reset (PAIRING-65) */
     private firstBootRoute(): Route {
         return {
             /* a POST, because answering clears the flag: a GET that carries no Origin (an <img> on
@@ -319,7 +319,7 @@ export class Pairing {
     }
 
     /** What `asker` is shown of pairing: the PC's page and the primary device see the devices and
-     * pending codes; any other device only whether GameSlate has a primary device, which tells a
+     * pending codes; any other device only whether Mabel has a primary device, which tells a
      * page that it may claim (PAIRING-59, 64). */
     viewFor(asker: Asker): PairingView {
         const main = this.opts.store.main();
@@ -367,7 +367,7 @@ export class Pairing {
         const device = asker.kind === 'paired' ? asker.device : null;
         if (asker.kind !== 'pc' && wayOf(req) !== 'tls')
             return reply(res, 403, {
-                error: 'GameSlate is claimed only over the secure address.',
+                error: 'Mabel is claimed only over the secure address.',
             });
         const outcome =
             asker.kind === 'pc'
@@ -395,7 +395,7 @@ export class Pairing {
             id: made.id,
             /* in the fragment: a browser never sends it in a request (PAIRING-12) */
             link: `${links.secure}#pair=${made.code}`,
-            /* shown only to the page that pressed Add a device, and to `gameslate pairing`
+            /* shown only to the page that pressed Add a device, and to `mabel pairing`
              * (PAIRING-76) */
             shortCode: made.shortCode,
             landingLink: links.landing,
@@ -452,7 +452,7 @@ export class Pairing {
              * sentence, never a crash of the daemon; its path stays in the PC's log, out of a
              * device's answer */
             console.warn(`pairing: ${e instanceof Error ? e.message : String(e)}`);
-            reply(res, 500, { error: "GameSlate couldn't save its paired devices." });
+            reply(res, 500, { error: "Mabel couldn't save its paired devices." });
         }
     }
 

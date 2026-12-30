@@ -1,4 +1,4 @@
-import { encodePng } from '@gameslate/sources';
+import { encodePng } from '@mabelguide/sources';
 import { describe, expect, it } from 'vitest';
 import { pngOfIco } from './ico.js';
 import { ICON_SIDE, iconFromBytes, scaleToIcon } from './icon-image.js';

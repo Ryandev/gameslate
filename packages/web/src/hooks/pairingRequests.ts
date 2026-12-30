@@ -3,7 +3,7 @@ import createDebug from 'debug';
 /* What this page asks the PC about pairing (usePairing.ts), and how a failure is told apart: no
  * answer at all, or an answer that refuses. */
 
-const debug = createDebug('gameslate:pairing');
+const debug = createDebug('mabel:pairing');
 
 /** Said when no answer came. A browser's own words for it ("Load failed") tell a player nothing. */
 export const NO_ANSWER =

@@ -25,8 +25,8 @@ function isSteamInstall(dir: string, host: FolderHost): boolean {
         .filter(n => n.toLowerCase() === 'config')
         .some(config => {
             /* A `config` that can't be listed is judged a Steam install's: the stricter verdict,
-             * since only its games stay readable. GameSlate's own service makes Steam's config
-             * inaccessible on Linux (deploy/gameslate.service), which refused every Steam game
+             * since only its games stay readable. Mabel's own service makes Steam's config
+             * inaccessible on Linux (deploy/mabel.service), which refused every Steam game
              * folder (FILES-23). */
             let inConfig: string[] | null;
             try {

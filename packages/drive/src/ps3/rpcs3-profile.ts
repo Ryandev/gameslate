@@ -2,12 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { RPCS3_KEYS } from '../common/headless-buttons.js';
 import { inside, ProfileWriter, realPathSoFar, refuseLinks } from '../common/profile-writer.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * RPCS3's own settings for headless runs on the gaming PC, so a run never touches the player's
  * (docs/emulator-driving.md, "Headless runs on the gaming PC"). RPCS3 keeps everything under
- * $XDG_CONFIG_HOME/rpcs3 and $XDG_CACHE_HOME/rpcs3; ps3-gameslate points both into the profile
+ * $XDG_CONFIG_HOME/rpcs3 and $XDG_CACHE_HOME/rpcs3; ps3-mabel points both into the profile
  * when gs-game starts a game headless. Built once, from copies of the player's:
  *
  * - config.yml and custom_configs/ as they are (a game's own settings, such as Write Color Buffers
@@ -29,7 +29,7 @@ export interface Rpcs3PlayerFolders {
     hdd0: string;
 }
 
-/** The profile's folders: what ps3-gameslate sets XDG_CONFIG_HOME and XDG_CACHE_HOME to. */
+/** The profile's folders: what ps3-mabel sets XDG_CONFIG_HOME and XDG_CACHE_HOME to. */
 export interface Rpcs3Profile {
     configHome: string;
     cacheHome: string;

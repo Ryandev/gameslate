@@ -86,7 +86,7 @@ import { MapPanel } from './packages/web/src/map/MapPanel.tsx';
 import { mapPanelProps } from './packages/web/src/testing/mapPanelProps.ts';
 import { scopeAt, underSpoilers } from './packages/web/src/testing/spoilers.tsx';
 import { pos, state } from './packages/web/src/testing/fixtures.ts';
-import { DEFAULT_SPOILER_LEVEL } from '@gameslate/sdk';
+import { DEFAULT_SPOILER_LEVEL } from '@mabelguide/sdk';
 
 const cal = ['c1', 'c2', 'c3'].map((id, n) => ({ id, label: id, kind: 'calibration', world: [n + 1, 0, n + 1] }));
 const floor = (id, name, viewBox, landmarks, shared) => ({

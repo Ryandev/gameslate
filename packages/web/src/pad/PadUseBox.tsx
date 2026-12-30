@@ -1,4 +1,4 @@
-import { PADS, buttonSummary, type PadId, type PadUse } from '@gameslate/sdk';
+import { PADS, buttonSummary, type PadId, type PadUse } from '@mabelguide/sdk';
 import { forwardRef } from 'react';
 import { PadGlyph } from './PadShapes.js';
 import { repeatsPicture } from './padPhrase.js';

@@ -1,4 +1,4 @@
-import type { GameState, PackData } from '@gameslate/sdk';
+import type { GameState, PackData } from '@mabelguide/sdk';
 import { useEffect, useMemo, useState } from 'react';
 import type { PanelId } from '../settings/appConfig.js';
 import { PANEL_ORDER, STORAGE_KEYS } from '../settings/appConfig.js';

@@ -1,5 +1,5 @@
 import { act } from 'react';
-import type { SpoilerLevel } from '@gameslate/sdk';
+import type { SpoilerLevel } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { render } from '../testing/render.js';
 import { SpoilerSection, type SpoilerSettings } from './SpoilerSection.js';

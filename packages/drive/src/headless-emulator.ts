@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { baseNameOf, XENIA_EXE } from '@gameslate/sources/consoles/xbox360';
-import { guard } from '@gameslate/sdk';
+import { baseNameOf, XENIA_EXE } from '@mabelguide/sources/consoles/xbox360';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * Which emulator a headless game runs in, from the processes under its gamescope: by each

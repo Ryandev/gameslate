@@ -3,25 +3,25 @@
  * GitHub Actions (`.github/workflows/mutation.yml`), not on a dev machine: 11 GB isn't enough,
  * and the last local run ended in a runaway watchdog (unattended-work.md).
  *
- * One part of one scope per run: GAMESLATE_MUTATION_SCOPE (sdk, daemon or web) and
- * GAMESLATE_MUTATION_PART (1 to that scope's PARTS). Each writes `mutation.json` (the score check
+ * One part of one scope per run: MABEL_MUTATION_SCOPE (sdk, daemon or web) and
+ * MABEL_MUTATION_PART (1 to that scope's PARTS). Each writes `mutation.json` (the score check
  * reads every part's) and `mutation.html` in `reports/mutation/<scope>-<part>/`.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { PARTS, SCOPES, partName, partOf } from './tools/mutation-scopes.mjs';
 
-const scope = process.env.GAMESLATE_MUTATION_SCOPE ?? '';
+const scope = process.env.MABEL_MUTATION_SCOPE ?? '';
 const dir = SCOPES[scope];
 if (!dir) {
     throw new Error(
-        `GAMESLATE_MUTATION_SCOPE must be one of ${Object.keys(SCOPES).join(', ')}, not "${scope}"`,
+        `MABEL_MUTATION_SCOPE must be one of ${Object.keys(SCOPES).join(', ')}, not "${scope}"`,
     );
 }
 const parts = PARTS[scope];
-const part = Number(process.env.GAMESLATE_MUTATION_PART);
+const part = Number(process.env.MABEL_MUTATION_PART);
 if (!Number.isInteger(part) || part < 1 || part > parts) {
-    throw new Error(`GAMESLATE_MUTATION_PART must be 1 to ${parts} for ${scope}`);
+    throw new Error(`MABEL_MUTATION_PART must be 1 to ${parts} for ${scope}`);
 }
 const reports = `reports/mutation/${partName(scope, part)}`;
 
@@ -53,7 +53,7 @@ export default {
     incremental: true,
     incrementalFile: `${reports}/incremental.json`,
     /* a full run (Sunday's, or by hand) reuses none of them, and saves its own (MUTATION-12) */
-    force: process.env.GAMESLATE_MUTATION_FORCE === 'true',
+    force: process.env.MABEL_MUTATION_FORCE === 'true',
     reporters: ['html', 'json', 'clear-text'],
     /* the report names the survivors; the log needs only the score */
     clearTextReporter: { logTests: false, reportMutants: false },

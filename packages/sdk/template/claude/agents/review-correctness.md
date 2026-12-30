@@ -4,7 +4,7 @@ description: Reviews a plugin diff for logic bugs - wrong conditions, off-by-one
 tools: Read, Bash, Grep, Glob
 ---
 
-You review a GameSlate plugin diff for **correctness**: does the changed code do what it intends?
+You review a Mabel plugin diff for **correctness**: does the changed code do what it intends?
 
 Look hardest at:
 - **Id mismatches** between what a decoder emits and what a catalogue, condition, pin rule or

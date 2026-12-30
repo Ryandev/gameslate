@@ -1,4 +1,9 @@
-import { fileLines, pluginFileGrants, pluginPermissions, type PluginPreview } from '@gameslate/sdk';
+import {
+    fileLines,
+    pluginFileGrants,
+    pluginPermissions,
+    type PluginPreview,
+} from '@mabelguide/sdk';
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
 import type { Fetched } from './fetch-plugin.js';
 

@@ -4,7 +4,7 @@ import {
     type ProgramSystem,
     type UnsupportedVersion,
     MAX_WORKING_VERSIONS,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { KNOWN_PLUGINS, type KnownEntry } from './install/known-plugins.js';
 
 /*
@@ -46,7 +46,7 @@ function otherSystemListed(
 }
 
 /** The notice for `found`, from `index` (the core's pinned plugins). A game the index doesn't
- * list has no name, no versions and no link: the page then says "a game GameSlate knows". */
+ * list has no name, no versions and no link: the page then says "a game Mabel knows". */
 export function unsupportedVersionNotice(
     found: FoundVersion,
     index: readonly KnownEntry[] = KNOWN_PLUGINS,

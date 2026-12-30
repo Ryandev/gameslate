@@ -5,7 +5,7 @@ import {
     type GameManifest,
     type MapTrail,
     type SpoilerLevel,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 import fs from 'node:fs';
 import path from 'node:path';

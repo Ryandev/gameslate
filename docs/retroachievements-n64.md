@@ -1,13 +1,13 @@
 # RetroAchievements as a source of N64 leads
 
 Status: trial done on 2026-11-29 (four games). This note covers what RetroAchievements (RA) can
-give GameSlate and what it can't, and proposes how a first-pass N64 plugin is built from it.
+give Mabel and what it can't, and proposes how a first-pass N64 plugin is built from it.
 
 ## What RA has
 
 Every RA game has **code notes**: what the community learned about the game's memory, one note
 per address ("[16-bit] Rupees", "Game State; 0x00=Menu …"). The notes cover what achievements
-need: counters, game state, level ids, flags. That's close to what a GameSlate pack needs.
+need: counters, game state, level ids, flags. That's close to what a Mabel pack needs.
 RA also publishes each game's accepted **ROM hashes**, which tell us whether a player's dump is
 one the notes were written against.
 
@@ -21,7 +21,7 @@ Fetched for this trial, cached locally and never committed (5 requests in total)
 ## Addressing: a translation is needed
 
 RA (rcheevos) reads N64 RDRAM as the emulator stores it: physical offsets, in **little-endian
-32-bit words**. GameSlate reads guest addresses (`0x80…`) in the console's big-endian order. A
+32-bit words**. Mabel reads guest addresses (`0x80…`) in the console's big-endian order. A
 value's bytes stay inside their aligned word, so only the address moves:
 
 | Value | RA address → guest address |
@@ -32,7 +32,7 @@ value's bytes stay inside their aligned word, so only the address moves:
 
 The SDK has it as `raToGuest` / `guestToRa` (`packages/sdk/src/n64-address.ts`), pinned by three
 MM save fields. RetroArch's `READ_CORE_RAM` network command uses RA's addressing too, which is
-how `gameslate-plugin verify` gets an independent reading of a value.
+how `mabel-plugin verify` gets an independent reading of a value.
 
 ## How good are the notes?
 
@@ -63,14 +63,14 @@ right moment, not the variable's exact meaning. So:
 1. A decompilation that builds byte-identical to the ROM is the source. Take addresses from its
    symbol map and offsets from an `offsetof` probe, as for OoT and MM. RA notes then point at
    what's worth reading and corroborate it.
-2. Without one, a translated note is a guess until `gameslate-plugin verify` confirms it on a
+2. Without one, a translated note is a guess until `mabel-plugin verify` confirms it on a
    moment whose values the screen shows.
 3. Sizes and signs come from a decompilation's declarations whenever one exists, even for
    another revision.
 
-## Proposal: a `gameslate-n64` plugin
+## Proposal: a `mabelguide-n64` plugin
 
-The trial built it locally: `../gameslate-n64`, not pushed. That plugin covers MK64 from the
+The trial built it locally: `../mabelguide-n64`, not pushed. That plugin covers MK64 from the
 decomp and SF64 from leads, with 17 tests and a pinned translation. The general shape:
 
 - **One plugin, one pack per game**, each source pinned to its ROM header's build id (`NKTE.0`).

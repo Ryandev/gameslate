@@ -1,4 +1,4 @@
-import type { EvaluationContext, GameState, ReferenceEntry } from '@gameslate/sdk';
+import type { EvaluationContext, GameState, ReferenceEntry } from '@mabelguide/sdk';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { IconNoteBadge, type IconNote } from '../icons.js';
 import { FactLines } from './FactLines.js';

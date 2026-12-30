@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import type { MapLayer } from '@gameslate/sdk';
+import type { MapLayer } from '@mabelguide/sdk';
 import { IconClose } from '../icons.js';
 import { OptionToggle } from '../panels/PanelChrome.js';
 import { GROUP_BELOW_ZOOM } from './map-clusters.js';

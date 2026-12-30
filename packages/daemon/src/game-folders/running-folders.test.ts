@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { guardNotNull, PluginManifestSchema, type PluginManifest } from '@gameslate/sdk';
+import { guardNotNull, PluginManifestSchema, type PluginManifest } from '@mabelguide/sdk';
 import { PluginControl } from '../plugins/control.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { ConsentDesk } from '../attach/consent-desk.js';
@@ -387,7 +387,7 @@ describe('judging a folder (GAMEDIR-03..06)', () => {
     it.each([
         ['.ssh', /SSH keys/],
         ['Downloads', /Downloads/],
-        ['.config/gameslate', /GameSlate/],
+        ['.config/mabel', /Mabel/],
     ])('GAMEDIR-03: a game folder that is a link into ~/%s is refused as that', (name, why) => {
         const { pc } = rig();
         fs.mkdirSync(path.join(home, name), { recursive: true });
@@ -612,7 +612,7 @@ describe('shown, agreed, remembered (GAMEDIR-06..11)', () => {
         expect(r.running.agreed('demo', 'g')).toEqual(dirs.slice(1));
     });
 
-    it("GAMEDIR-04: GameSlate's own folder, wherever it is kept, is never proposed", () => {
+    it("GAMEDIR-04: Mabel's own folder, wherever it is kept, is never proposed", () => {
         const r = rig();
         touch(path.join(configDir, 'oot.o2r'));
         r.run(path.join(configDir, 'soh'));
@@ -933,10 +933,10 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
         expect(r.running.agreed('demo', 'g')).toEqual([path.join(home, 'b')]);
     });
 
-    it("GAMEDIR-04: GameSlate's own folder is judged with every other, so an agreed one is refused too", () => {
+    it("GAMEDIR-04: Mabel's own folder is judged with every other, so an agreed one is refused too", () => {
         const r = rig();
         const own = judgeRunningFolder(path.join(configDir, 'x'), r.pc());
-        expect(own.kind === 'refused' && own.reason).toMatch(/GameSlate/);
+        expect(own.kind === 'refused' && own.reason).toMatch(/Mabel/);
         expect(judgeRunningFolder(path.dirname(configDir), r.pc()).kind).toBe('refused');
         touch(path.join(configDir, 'sub', 'oot.o2r'));
         fs.writeFileSync(
@@ -945,7 +945,7 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
         );
         const listed = gameFolderChoices(r.game, r.pc());
         expect(listed.sources).toEqual([]);
-        expect(listed.unoffered[0]?.reason).toMatch(/GameSlate/);
+        expect(listed.unoffered[0]?.reason).toMatch(/Mabel/);
     });
 
     it('GAMEDIR-18: a found folder is forgotten when the game stops, and when a new run finds nothing', () => {
@@ -1247,7 +1247,7 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
             program: 'soh',
             pid: 7,
             buildId: null,
-            started: 'through-gameslate',
+            started: 'through-mabel',
         });
         c.setLoaded(withPlugin);
         expect(c.list(c.pcFolders(), true)[0]?.games[0]?.found?.folder).toBe('~/Apps/soh');

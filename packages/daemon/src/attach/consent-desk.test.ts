@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { PluginManifest } from '@gameslate/sdk';
+import type { PluginManifest } from '@mabelguide/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { posixHost } from '../game-folders/folder-host.js';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
@@ -83,7 +83,7 @@ const attach = (over: Partial<Attach> = {}): Attach => ({
     program: '2s2h.elf',
     pid: 4123,
     buildId: 'b1',
-    started: 'through-gameslate',
+    started: 'through-mabel',
     ...over,
 });
 /** What the wrapper of `attach()` said it opened (SETTINGS-666): `mayRead` is told it every time. */
@@ -513,7 +513,7 @@ describe('what the prompt carries (SETTINGS-110, 111)', () => {
             program: { pid: 4123 },
             file: '~/Games/game/g.elf',
             build: { id: 'b1', name: 'One', matchedBy: 'build-id' },
-            started: 'through-gameslate',
+            started: 'through-mabel',
             warnings: [],
             canAnswer: true,
         });

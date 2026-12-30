@@ -1,6 +1,6 @@
-import { toBigEndianRom } from '@gameslate/sources/consoles/n64';
+import { toBigEndianRom } from '@mabelguide/sources/consoles/n64';
 import type { N64Button, N64Pad } from './bk2.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * mupen64-rr movies (`.m64`, TASVideos' older N64 format): a 0x400-byte header, then one 4-byte

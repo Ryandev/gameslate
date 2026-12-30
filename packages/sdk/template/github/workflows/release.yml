@@ -2,8 +2,8 @@ name: Release
 
 # Tag vX.Y.Z (matching package.json and plugin/manifest.json) to publish the built plugin. The
 # release carries {{id}}-X.Y.Z.zip, its .sha256 and manifest.json, the published manifest naming
-# the zip and its sha256. Players add the plugin in GameSlate's settings by this URL, and their
-# GameSlate checks it for updates:
+# the zip and its sha256. Players add the plugin in Mabel's settings by this URL, and their
+# Mabel checks it for updates:
 #   https://github.com/<owner>/<repo>/releases/latest/download/manifest.json
 # Its page is made from release-notes/<version>.md, which goes in before the tag (tools/release-page.mjs):
 # with no notes, or notes that don't fit what changed, nothing is released.

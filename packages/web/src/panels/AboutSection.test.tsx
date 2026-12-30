@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { PluginView } from '@gameslate/sdk';
+import type { PluginView } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { render } from '../testing/render.js';
 import { CORE_VERSION } from '../connection/version.js';
@@ -24,23 +24,23 @@ const plugin = (id: string, notices: boolean, over: Partial<PluginView> = {}): P
 });
 
 describe('Settings → About', () => {
-    it('SETTINGS-20: says in one block of text what GameSlate is, its version, that it is free, where its source is, and who owns the games', () => {
+    it('SETTINGS-20: says in one block of text what Mabel is, its version, that it is free, where its source is, and who owns the games', () => {
         const r = render(<AboutSection plugins={[]} />);
         expect(r.container.querySelectorAll('.settings-plate')).toHaveLength(1);
         const lines = [...r.container.querySelectorAll('.about-text > p')].map(c => c.textContent);
         expect(lines).toEqual([
-            "GameSlate is a second screen for PC games: maps, items, missions and help, live from the game you're playing.",
+            "Mabel is a second screen for PC games: maps, items, missions and help, live from the game you're playing.",
             `Version ${CORE_VERSION}`,
-            'Free and open source, with no warranty. If you paid for GameSlate, you were charged by someone else: ask them for a refund.',
+            'Free and open source, with no warranty. If you paid for Mabel, you were charged by someone else: ask them for a refund.',
             'Source, issues and plugins on GitHub',
             "Not made or endorsed by any game's publisher. Game names belong to their owners. Pictures are built on your PC from your own game files.",
         ]);
         expect(
-            r.container.querySelector('a[href="https://github.com/Ryandev/gameslate"]'),
+            r.container.querySelector('a[href="https://github.com/mabelguide/mabelguide"]'),
         ).not.toBeNull();
     });
 
-    it("SETTINGS-20, SETTINGS-824: credits GameSlate's own licences, and lists each plugin as a link to its page with none of its credits", () => {
+    it("SETTINGS-20, SETTINGS-824: credits Mabel's own licences, and lists each plugin as a link to its page with none of its credits", () => {
         const credited = plugin('n64', true, {
             author: 'Someone',
             credits: [
@@ -60,7 +60,7 @@ describe('Settings → About', () => {
         ]);
         expect(links).toEqual([
             /* both are files of the app's own build (tests/licences.test.ts) */
-            ['GameSlate: GNU GPL, version 3 or later', '/LICENSE.txt'],
+            ['Mabel: GNU GPL, version 3 or later', '/LICENSE.txt'],
             ['Plugins may carry any licence', '/PLUGIN-EXCEPTION.txt'],
             ['Fonts: SIL Open Font License', '/fonts/OFL.txt'],
             ['Packages in the app: their licences', '/THIRD_PARTY_LICENSES.txt'],

@@ -1,4 +1,4 @@
-import type { GameManifest, LocationMapConfig } from '@gameslate/sdk';
+import type { GameManifest, LocationMapConfig } from '@mabelguide/sdk';
 import { act, useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {

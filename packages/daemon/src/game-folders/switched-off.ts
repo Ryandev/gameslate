@@ -1,10 +1,10 @@
 import path from 'node:path';
 import createDebug from 'debug';
-import { ANY_SUBFOLDER, isWithin, type ReadPlace } from '@gameslate/sdk';
+import { ANY_SUBFOLDER, isWithin, type ReadPlace } from '@mabelguide/sdk';
 import { resolvedFolder, writtenPath, type PcGameFolders } from './game-folders.js';
 import type { ReadableInputs } from './input-folders.js';
 
-const debug = createDebug('gameslate:switched-off');
+const debug = createDebug('mabel:switched-off');
 
 /*
  * A folder the player switched off, inside one that is read (docs/specs/plugin-files.md, FILES-43): its

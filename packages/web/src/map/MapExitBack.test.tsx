@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MapLandmark } from '@gameslate/sdk';
+import type { MapLandmark } from '@mabelguide/sdk';
 import { MapPanel } from './MapPanel.js';
 import type { CameFrom } from './exitTap.js';
 import { LIT_END_MS } from '../hooks/useFloorTags.js';

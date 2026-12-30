@@ -1,7 +1,7 @@
 # Nightly mutation testing
 
 The maintainer, 2026-12-21 (#178): mutation checks run nightly in GitHub Actions, not locally.
-Why: "falsifiable" is the property GameSlate checked only by hand (`testing.md`: break the code,
+Why: "falsifiable" is the property Mabel checked only by hand (`testing.md`: break the code,
 watch the test fail); on 2026-12-20 the #137 check passed without its fix three times before that
 was caught. The dev machine has 11 GB, and the last local run (2026-12-06 to 07) ended with a
 runaway watchdog killing about 650 test runs (`unattended-work.md`).

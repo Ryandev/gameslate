@@ -1,9 +1,9 @@
 import { parentPort, Worker } from 'node:worker_threads';
 import os from 'node:os';
-import type { AssetOutputWire } from '@gameslate/sdk';
-import { ASSET_LIMITS, errorText, loadQuickJs, type BuiltAsset } from '@gameslate/sdk/host';
+import type { AssetOutputWire } from '@mabelguide/sdk';
+import { ASSET_LIMITS, errorText, loadQuickJs, type BuiltAsset } from '@mabelguide/sdk/host';
 import { renewingSandbox, threadSandbox, type AssetBuilder, type AssetJob } from './job.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * Builder threads: a job's assets built in parallel, each thread with its own sandbox over the
@@ -12,7 +12,7 @@ import { guard } from '@gameslate/sdk';
  * outputs, the binaries transferred rather than copied. The job writes everything.
  */
 
-const BUILDER_KIND = 'gameslate-asset-builder';
+const BUILDER_KIND = 'mabel-asset-builder';
 /* each builder keeps its own sandbox (up to 1 GB) and decoded textures: a few, not one per core */
 const MAX_BUILDERS = 4;
 

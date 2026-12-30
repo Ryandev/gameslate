@@ -1,22 +1,22 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { guard } from '@gameslate/sdk';
-import type * as Sources from '@gameslate/sources';
+import { guard } from '@mabelguide/sdk';
+import type * as Sources from '@mabelguide/sources';
 import { describe, expect, it, vi } from 'vitest';
 import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
 import { matchPluginForPid } from './process-match.js';
 
 /*
- * SETTINGS-104: GameSlate itself is refused by identity, not by a name the deployed layout
- * doesn't carry: the daemon and the wrappers run as `.../gameslate/node/bin/node` (or
- * `app\node\node.exe`), never as a program called `gameslate`.
+ * SETTINGS-104: Mabel itself is refused by identity, not by a name the deployed layout
+ * doesn't carry: the daemon and the wrappers run as `.../mabel/node/bin/node` (or
+ * `app\node\node.exe`), never as a program called `mabel`.
  */
 const table = new Map<number, { exe: string; args: string[] }>();
 const GAME_PE = '/home/user/pfx/drive_c/Game/game.exe';
 
-vi.mock('@gameslate/sources', async importOriginal => {
+vi.mock('@mabelguide/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     const real = actual.processesOf(actual.osFor('linux'));
     return {
@@ -55,7 +55,7 @@ const match = (pid: number) => {
     return matched.match;
 };
 
-describe('GameSlate itself, by identity', () => {
+describe('Mabel itself, by identity', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'never-read-self-'));
     const bundled = (...parts: string[]) => {
         const file = path.join(dir, ...parts);
@@ -65,9 +65,9 @@ describe('GameSlate itself, by identity', () => {
     };
 
     it.each([
-        ['the Linux layout', ['share', 'gameslate', 'node', 'bin', 'node']],
+        ['the Linux layout', ['share', 'mabel', 'node', 'bin', 'node']],
         ['the older Windows layout', ['app', 'node', 'node.exe']],
-    ])("SETTINGS-104: a process running GameSlate's bundled Node (%s) is refused", (_, parts) => {
+    ])("SETTINGS-104: a process running Mabel's bundled Node (%s) is refused", (_, parts) => {
         table.set(901, { exe: bundled(...parts), args: ['node', '/x/some-other-script.mjs'] });
         expect(match(901)).toEqual({ refused: true });
     });

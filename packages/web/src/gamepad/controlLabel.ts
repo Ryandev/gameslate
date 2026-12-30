@@ -1,5 +1,5 @@
 /**
- * A control's words, the label alone: a switch's own words ("Let GameSlate read this game"), not the
+ * A control's words, the label alone: a switch's own words ("Let Mabel read this game"), not the
  * line beside them that changes as it works ("Saving…") or the state it shows ("● On"). The Steam
  * entry's sounds and the kept focus know a control by these (STEAMENTRY-20, 22).
  */

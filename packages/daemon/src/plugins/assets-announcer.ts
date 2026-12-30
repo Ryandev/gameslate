@@ -1,4 +1,4 @@
-import { monotonicMs } from '@gameslate/sources';
+import { monotonicMs } from '@mabelguide/sources';
 
 /** How long a game's announcements are folded into one (MAP-54). */
 export const ASSETS_ANNOUNCE_WINDOW_MS = 500;

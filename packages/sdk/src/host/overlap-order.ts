@@ -1,5 +1,5 @@
 /*
- * `gameslate-plugin overlap --order`: a passage of ours that retells a source passage's points in
+ * `mabel-plugin overlap --order`: a passage of ours that retells a source passage's points in
  * the source's order, with its words swapped. The 6-word run check and `--paraphrase` (one
  * sentence against one source sentence) both miss it. docs/specs/overlap.md, OVERLAP-13 to 16.
  */

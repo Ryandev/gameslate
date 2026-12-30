@@ -40,7 +40,7 @@ async function serve(withUpdater: boolean, o: { noKey?: boolean } = {}) {
           })
         : null;
     const ctx: HttpContext = {
-        policy: { hostname: 'testhost', mdnsFqdn: 'gameslate-testhost.local', extraHosts: [] },
+        policy: { hostname: 'testhost', mdnsFqdn: 'mabel-testhost.local', extraHosts: [] },
         webDistDir: tmp,
         localAssetsDir: undefined,
         packs: new PackCatalog([], [], NO_MISSION_LABELS, new Map()),

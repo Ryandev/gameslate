@@ -1,4 +1,4 @@
-import { SEQUENCE_WORDS } from '@gameslate/sdk';
+import { SEQUENCE_WORDS } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { render } from '../testing/render.js';
 import { Sequence } from './EntryDetails.js';

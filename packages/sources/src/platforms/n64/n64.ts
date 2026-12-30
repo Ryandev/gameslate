@@ -1,5 +1,5 @@
-import { Bytes } from '@gameslate/sdk';
-import type { N64RamAnchor } from '@gameslate/sdk/plugin';
+import { Bytes } from '@mabelguide/sdk';
+import type { N64RamAnchor } from '@mabelguide/sdk/plugin';
 import { codeHits, distinctBases, oneBase, regionsAtLeast } from '../common/code-search.js';
 import {
     SIGNATURE_BYTES,

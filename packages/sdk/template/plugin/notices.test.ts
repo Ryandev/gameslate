@@ -9,7 +9,7 @@ import { COMMIT_PATHS_ENV } from '../tools/check-and-commit.mjs';
  * A file ported from another project carries a `/*! Derived from … *\/` header, and the repo's
  * THIRD_PARTY_NOTICES.md names it beside that project's licence, since a WebAssembly module
  * keeps no comments and the notices file is what ships with it (.claude/rules/data-licensing.md). Why: of
- * gameslate-n64's 70 derived files, three (CC0) weren't named in its notices (2026-12-12).
+ * mabelguide-n64's 70 derived files, three (CC0) weren't named in its notices (2026-12-12).
  */
 const ROOT = path.resolve(import.meta.dirname, '..');
 const DERIVED = /^\/\*! Derived from /m;
@@ -28,8 +28,8 @@ const CODE = /\.(ts|mts|mjs|js|c|h|rs|zig)$/;
 
 /**
  * The code files to check: the tracked ones and those check-and-commit is committing
- * (`GAMESLATE_COMMIT_PATHS`, one per line), which may be new. Why: a new derived file went in
- * unnamed until the next commit's check (gameslate-gamecube, 2026-12-15).
+ * (`MABEL_COMMIT_PATHS`, one per line), which may be new. Why: a new derived file went in
+ * unnamed until the next commit's check (mabelguide-gamecube, 2026-12-15).
  */
 export function filesToCheck(
     lsFiles: string,

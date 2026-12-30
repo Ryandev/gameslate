@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cellViewFor, meshWithCells, type GameState } from '@gameslate/sdk';
+import { cellViewFor, meshWithCells, type GameState } from '@mabelguide/sdk';
 import { meshBuffers, meshDrawn, meshDrawnKey, type ParsedMeshData } from './mesh-gl.js';
 
 /* A mesh by hand, no game data: three opaque triangles and one translucent, 12 vertices. */

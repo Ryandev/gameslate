@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { guardNotNull, neverReadableIn } from '@gameslate/sdk';
-import { osFor } from '@gameslate/sources';
+import { guardNotNull, neverReadableIn } from '@mabelguide/sdk';
+import { osFor } from '@mabelguide/sources';
 import { DATA_FOLDERS } from '../cli/uninstall.js';
 import { daemonPaths, type DaemonPaths } from './daemon-paths.js';
 
@@ -11,7 +11,7 @@ import { daemonPaths, type DaemonPaths } from './daemon-paths.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const read = (rel: string) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
-const unit = read('deploy/gameslate.service');
+const unit = read('deploy/mabel.service');
 
 const HOME = '/home/user';
 const RUNTIME = '/run/user/1000';
@@ -29,7 +29,7 @@ const paths = daemonPaths({
     home: HOME,
     uid: 1000,
     dirs: osFor('linux').dirs,
-    here: '/opt/gameslate',
+    here: '/opt/mabel',
 });
 const socketOf = (endpoint: DaemonPaths['ipcEndpoint']): string => {
     if (endpoint.kind !== 'unix-socket') throw new Error(endpoint.why);
@@ -68,29 +68,29 @@ describe('the daemon unit sandbox', () => {
     });
 
     it('keeps the launch wrappers socket in the one runtime folder it shows', () => {
-        expect(path.dirname(socketOf(paths.ipcEndpoint))).toBe(`${RUNTIME}/gameslate`);
-        expect(valuesOf('RuntimeDirectory')).toEqual(['gameslate']);
-        expect(valuesOf('BindPaths')).toEqual([`${RUNTIME}/gameslate`]);
+        expect(path.dirname(socketOf(paths.ipcEndpoint))).toBe(`${RUNTIME}/mabel`);
+        expect(valuesOf('RuntimeDirectory')).toEqual(['mabel']);
+        expect(valuesOf('BindPaths')).toEqual([`${RUNTIME}/mabel`]);
     });
 
     it("PLUGINS-70: the plugin folders are the data folder's, the player's installs and the developer's, never the bundle's", () => {
         expect(paths.pluginDirs).toEqual([
-            path.join(HOME, '.local/share/gameslate/plugins'),
-            path.join(HOME, '.local/share/gameslate/installed/plugins'),
+            path.join(HOME, '.local/share/mabel/plugins'),
+            path.join(HOME, '.local/share/mabel/installed/plugins'),
         ]);
         const dev = daemonPaths({
-            env: { GAMESLATE_PLUGINS_DIR: '/work/dist/plugins' },
+            env: { MABEL_PLUGINS_DIR: '/work/dist/plugins' },
             home: HOME,
             uid: 1000,
             dirs: osFor('linux').dirs,
-            here: '/opt/gameslate',
+            here: '/opt/mabel',
         });
         expect(dev.pluginDirs).toContain('/work/dist/plugins');
-        expect(dev.pluginDirs).not.toContain('/opt/gameslate/plugins');
+        expect(dev.pluginDirs).not.toContain('/opt/mabel/plugins');
     });
 
     it('hides every place plugins may never read, but its own folders', () => {
-        const own = [paths.configDir, path.join(HOME, '.local/share/gameslate')];
+        const own = [paths.configDir, path.join(HOME, '.local/share/mabel')];
         const never = neverReadableIn(HOME)
             .map(n => n.folder)
             .filter(f => !own.includes(f));
@@ -110,21 +110,21 @@ describe('the daemon unit sandbox', () => {
 
 describe('the daemon asks the OS for its folders and endpoint (OSDIR-01, OSDIR-03, OSDIR-05)', () => {
     const forOs = (id: 'linux' | 'win32', env: NodeJS.ProcessEnv = {}, uid?: number) =>
-        daemonPaths({ env, home: HOME, uid, dirs: osFor(id).dirs, here: '/opt/gameslate' });
+        daemonPaths({ env, home: HOME, uid, dirs: osFor(id).dirs, here: '/opt/mabel' });
 
     it("keeps systemd's /run/user/<uid> on Linux", () => {
         expect(forOs('linux', {}, 501).ipcEndpoint).toEqual({
             kind: 'unix-socket',
-            path: '/run/user/501/gameslate/gameslate.sock',
+            path: '/run/user/501/mabel/mabel.sock',
         });
     });
 
-    it('takes XDG_RUNTIME_DIR and GAMESLATE_SOCK', () => {
+    it('takes XDG_RUNTIME_DIR and MABEL_SOCK', () => {
         expect(forOs('linux', { XDG_RUNTIME_DIR: '/x' }, 1).ipcEndpoint).toEqual({
             kind: 'unix-socket',
-            path: '/x/gameslate/gameslate.sock',
+            path: '/x/mabel/mabel.sock',
         });
-        expect(forOs('linux', { GAMESLATE_SOCK: '/s' }, 1).ipcEndpoint).toEqual({
+        expect(forOs('linux', { MABEL_SOCK: '/s' }, 1).ipcEndpoint).toEqual({
             kind: 'unix-socket',
             path: '/s',
         });
@@ -134,13 +134,13 @@ describe('the daemon asks the OS for its folders and endpoint (OSDIR-01, OSDIR-0
         expect(() => forOs('linux')).toThrow(/no user id/);
     });
 
-    it('OSDIR-06: says a socket path past the limit, naming it, the limit and GAMESLATE_SOCK', () => {
+    it('OSDIR-06: says a socket path past the limit, naming it, the limit and MABEL_SOCK', () => {
         const long = '/' + 'a'.repeat(120);
-        const said = forOs('linux', { GAMESLATE_SOCK: long }, 1).ipcPathProblem;
+        const said = forOs('linux', { MABEL_SOCK: long }, 1).ipcPathProblem;
         expect(said).toMatch(/is 121 bytes, past the 107/);
         expect(said).toContain(long);
-        expect(said).toContain('GAMESLATE_SOCK');
-        expect(forOs('linux', { GAMESLATE_SOCK: '/s' }, 1).ipcPathProblem).toBeNull();
+        expect(said).toContain('MABEL_SOCK');
+        expect(forOs('linux', { MABEL_SOCK: '/s' }, 1).ipcPathProblem).toBeNull();
         expect(forOs('win32').ipcPathProblem).toBeNull();
     });
 
@@ -169,15 +169,15 @@ describe('PLUGINS-80: where the installer choice file is', () => {
             home: HOME,
             uid: undefined,
             dirs: osFor('win32').dirs,
-            here: '/opt/gameslate',
+            here: '/opt/mabel',
         });
 
     it("PLUGINS-80: beside the install's top folder when the launcher names it, else in the data folder", () => {
-        expect(forWindows({ GAMESLATE_APP_DIR: '/home/user/GameSlate' }).wantedFile).toBe(
-            path.join('/home/user/GameSlate', 'plugins-wanted.json'),
+        expect(forWindows({ MABEL_APP_DIR: '/home/user/Mabel' }).wantedFile).toBe(
+            path.join('/home/user/Mabel', 'plugins-wanted.json'),
         );
         expect(forWindows({}).wantedFile).toBe(
-            path.join(HOME, '.local', 'share', 'gameslate', 'plugins-wanted.json'),
+            path.join(HOME, '.local', 'share', 'mabel', 'plugins-wanted.json'),
         );
     });
 });

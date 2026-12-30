@@ -1,4 +1,10 @@
-import type { GameState, MapLandmark, MapTrail, Position3D, SpotlightTarget } from '@gameslate/sdk';
+import type {
+    GameState,
+    MapLandmark,
+    MapTrail,
+    Position3D,
+    SpotlightTarget,
+} from '@mabelguide/sdk';
 import type { MutableRefObject } from 'react';
 import type { PanelId, WaypointAction } from '../settings/appConfig.js';
 import type { LocationMap } from '../chat/nudge.js';
@@ -6,7 +12,7 @@ import { routeWaypoints } from '../chat/nudge.js';
 import { noteLayer } from './map-focus.js';
 import { HELD_PIN_NAME } from '../spoilers/pinSpoilers.js';
 import { routeToast, WAYFIND_WORD, type NextNaming, type PinAt } from './route-words.js';
-import type { ClientWsMessage, CustomMapPin } from '@gameslate/sdk';
+import type { ClientWsMessage, CustomMapPin } from '@mabelguide/sdk';
 
 export interface WayfindingDeps {
     gameState: GameState | null;

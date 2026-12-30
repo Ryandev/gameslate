@@ -24,7 +24,7 @@ describe('hostOf', () => {
 
 describe('isAllowedHost', () => {
     const allowed = allowedHosts(
-        ['n64mini', 'n64mini.local', 'gameslate-n64mini.local'],
+        ['n64mini', 'n64mini.local', 'mabel-n64mini.local'],
         ['192.168.1.20', 'fe80::1'],
         ['pc.lan'],
     );
@@ -35,7 +35,7 @@ describe('isAllowedHost', () => {
         ['[::1]:4310', true],
         ['n64mini:4310', true],
         ['n64mini.local:4310', true],
-        ['gameslate-n64mini.local', true],
+        ['mabel-n64mini.local', true],
         ['192.168.1.20:4310', true],
         ['[fe80::1]:4310', true],
         ['PC.LAN:4310', true],

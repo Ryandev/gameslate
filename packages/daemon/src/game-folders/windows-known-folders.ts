@@ -15,7 +15,7 @@ import { codeOf } from './folder-host.js';
 /** How long one lookup may take (FILES-19). A warm start answers in under half a second, a
  * cold one on GitHub's Windows runners took 2-6 s and once over 10 s (#77), and a tester's
  * laptop at its first start after boot may be slower: room for that. The cost is paid only by
- * a PowerShell that hangs, which still fails closed but holds GameSlate's start (and a build)
+ * a PowerShell that hangs, which still fails closed but holds Mabel's start (and a build)
  * this long before the cog says so. */
 export const KNOWN_FOLDERS_TIMEOUT_MS = 30_000;
 
@@ -130,7 +130,7 @@ export function lookupFailureText(f: LookupFailure): string {
         case 'not-a-path':
             return "it named a place that isn't a folder path";
         case 'internal':
-            return "GameSlate's own check failed";
+            return "Mabel's own check failed";
     }
 }
 

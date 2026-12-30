@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CellView, MapLayer } from '@gameslate/sdk';
-import { decodeHeights, encodeHeights } from '@gameslate/sdk';
+import type { CellView, MapLayer } from '@mabelguide/sdk';
+import { decodeHeights, encodeHeights } from '@mabelguide/sdk';
 import { parseVectorFloorplan } from './floorplan.js';
 import { groundShading, shownCells } from './height-shade.js';
 import { device } from './heights-speed.js';

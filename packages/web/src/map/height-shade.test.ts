@@ -17,7 +17,7 @@ import {
     wallNearBand,
 } from './height-shade.js';
 import type { ParsedVectorFloorplan } from './floorplan.js';
-import { contrast, type HeightsData } from '@gameslate/sdk';
+import { contrast, type HeightsData } from '@mabelguide/sdk';
 
 const REACH = 900;
 

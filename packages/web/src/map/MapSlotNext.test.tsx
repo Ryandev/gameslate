@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Walkthrough } from '@gameslate/sdk';
+import type { Walkthrough } from '@mabelguide/sdk';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { MapSlot, nextProps } from './MapSlot.js';
 import { oneLayerMap, packData, pin, state } from '../testing/fixtures.js';

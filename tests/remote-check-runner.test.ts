@@ -124,7 +124,7 @@ describe('which processes are games', () => {
     });
 
     it("REMOTE-05: passes over a check's own processes, however deep, but not a game beside them", () => {
-        const runner = proc(100, 1, '/home/user/gameslate-runner/node/bin/node');
+        const runner = proc(100, 1, '/home/user/mabel-runner/node/bin/node');
         const fake = proc(103, 102, '/tmp/x/retroarch');
         const processes = [runner, proc(101, 100, 'yarn'), proc(102, 101, 'node'), fake];
         expect(findGame(processes, new Set([100]))).toBeUndefined();
@@ -248,8 +248,8 @@ describe('whose game it is', () => {
             ...proc(6000, 1, '/usr/bin/rpcs3', [
                 'rpcs3',
                 '--no-gui',
-                'GAMESLATE_HEADLESS=1',
-                'gameslate-dev',
+                'MABEL_HEADLESS=1',
+                'mabel-dev',
             ]),
             comm: 'gamescope-wl',
             start: '777',
@@ -290,11 +290,11 @@ describe('whose game it is', () => {
         const home = '/home/user';
         const node = (pid: number, script: string) => proc(pid, 1, '/x/node', ['node', script]);
         const processes = [
-            node(1, '/home/user/gameslate-runner/lib/remote-check-runner.mjs'),
-            node(2, '/home/user/gameslate-runner-rc290/lib/remote-check-runner.mjs'),
-            node(3, '/home/user/gameslate-runner-x/../.ssh/lib/remote-check-runner.mjs'),
+            node(1, '/home/user/mabel-runner/lib/remote-check-runner.mjs'),
+            node(2, '/home/user/mabel-runner-rc290/lib/remote-check-runner.mjs'),
+            node(3, '/home/user/mabel-runner-x/../.ssh/lib/remote-check-runner.mjs'),
             node(4, '/home/user/other/lib/remote-check-runner.mjs'),
-            node(5, '/home/user/gameslate-runner/lib/remote-check-runner.mjs.bak'),
+            node(5, '/home/user/mabel-runner/lib/remote-check-runner.mjs.bak'),
         ];
         expect(runnerPids(processes, home)).toEqual([1, 2]);
         /* a dev runner's test fake named retroarch is a check, not the player's game */
@@ -729,11 +729,11 @@ describe('the laptop going away', () => {
 
 describe('parseRunnerArgs', () => {
     const id = 'a'.repeat(40);
-    const ok = ['run', 'gameslate-n64', '0123456789abcdef', id, id, id, 'YS50cw=='];
+    const ok = ['run', 'mabelguide-n64', '0123456789abcdef', id, id, id, 'YS50cw=='];
     it('REMOTE-04: takes a well-formed run, and decodes its paths', () => {
         expect(parseRunnerArgs(ok)).toMatchObject({
             kind: 'run',
-            repo: 'gameslate-n64',
+            repo: 'mabelguide-n64',
             commitPaths: 'a.ts',
         });
     });
@@ -754,7 +754,7 @@ describe('parseRunnerArgs', () => {
 
 describe('checkEnv', () => {
     it("REMOTE-06: gives the check its own home and temp folders and none of the session's variables", () => {
-        const layout = runnerLayout('/home/user/gameslate-runner');
+        const layout = runnerLayout('/home/user/mabel-runner');
         const env = checkEnv(layout, { runId: '0123456789abcdef', commitPaths: 'a.ts' });
         const home = layout.home('0123456789abcdef');
         expect(env.HOME).toBe(home);
@@ -767,7 +767,7 @@ describe('checkEnv', () => {
         ])
             expect(env[key]?.startsWith(`${home}/`)).toBe(true);
         expect(env.TMPDIR?.startsWith(`${home}/`)).toBe(false);
-        expect(env.TMPDIR?.startsWith('/home/user/gameslate-runner/')).toBe(true);
+        expect(env.TMPDIR?.startsWith('/home/user/mabel-runner/')).toBe(true);
         for (const key of [
             'DISPLAY',
             'WAYLAND_DISPLAY',
@@ -776,12 +776,12 @@ describe('checkEnv', () => {
             'USER',
         ])
             expect(env).not.toHaveProperty(key);
-        expect(env.GAMESLATE_COMMIT_PATHS).toBe('a.ts');
+        expect(env.MABEL_COMMIT_PATHS).toBe('a.ts');
     });
 });
 
 describe('the sandbox', () => {
-    const layout = runnerLayout('/home/user/gameslate-runner');
+    const layout = runnerLayout('/home/user/mabel-runner');
     const run = { repo: 'x', runId: '0123456789abcdef' };
     const ids = { uid: 1000, gid: 1000, entry: (): SystemEntry => ({ kind: 'none' }) };
     const args = sandboxed(layout, run, ['yarn', 'run', 'check'], ids);
@@ -1156,7 +1156,7 @@ describe('the run folder', () => {
         const tree = git(laptop, ['write-tree']);
         const commit = git(laptop, ['commit-tree', tree, '-p', base, '-m', 'run']);
         const runId = '0123456789abcdef';
-        git(laptop, ['push', '-q', layout.mirror('x'), `${commit}:refs/gameslate-runs/${runId}`]);
+        git(laptop, ['push', '-q', layout.mirror('x'), `${commit}:refs/mabel-runs/${runId}`]);
         fs.mkdirSync(layout.runs, { recursive: true });
         const args = {
             kind: 'run' as const,
@@ -1197,7 +1197,7 @@ describe('the run folder', () => {
         ]);
         removeWorkdir(layout, args, env);
         expect(fs.existsSync(run)).toBe(false);
-        expect(git(layout.mirror('x'), ['for-each-ref', 'refs/gameslate-runs'])).toBe('');
+        expect(git(layout.mirror('x'), ['for-each-ref', 'refs/mabel-runs'])).toBe('');
         /* the base stays, so the next push sends only what's new */
         expect(git(layout.mirror('x'), ['rev-parse', LAST_BASE_REF])).toBe(args.base);
     });
@@ -1219,7 +1219,7 @@ describe('the run folder', () => {
         };
         await prepareWorkdir(layout, args, io);
         removeWorkdir(layout, args, env);
-        git(layout.mirror('x'), ['update-ref', `refs/gameslate-runs/${args.runId}`, args.commit]);
+        git(layout.mirror('x'), ['update-ref', `refs/mabel-runs/${args.runId}`, args.commit]);
         await prepareWorkdir(layout, args, io);
         expect(said).toEqual([
             'remote check: no cache for this lockfile',

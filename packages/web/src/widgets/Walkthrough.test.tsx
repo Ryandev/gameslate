@@ -3,7 +3,7 @@ import type {
     MapLandmark,
     SpoilerLevel,
     Walkthrough as WalkthroughData,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { describe, expect, it } from 'vitest';
 import type { GuideContext } from '../prompt/guide-context.js';

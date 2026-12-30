@@ -9,7 +9,7 @@ import {
     type NetworkAccessResponse,
     type PairingView,
     type ServerWsMessage,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { accessPolicy, type AccessPolicy } from './network/access.js';
 import { GameObjectiveRules, loadGameObjectives } from './pack/game-objectives.js';
 import { serveOn, type HttpContext } from './http/http-routes.js';
@@ -49,7 +49,7 @@ import {
     type ViewsTarget,
 } from './pack/views.js';
 import { closeAllClients, sendToAll, startHeartbeat, type WsHost } from './http/ws-session.js';
-import { wallClockMs } from '@gameslate/sources';
+import { wallClockMs } from '@mabelguide/sources';
 import type { ProblemLog } from './problems/problem-log.js';
 import { ReadingStoppedState } from './reading-stopped.js';
 import { GuideRoutes } from './guides/guide-routes.js';
@@ -60,7 +60,7 @@ import { daemonUninstall, type UninstallRoutes } from './cli/uninstall.js';
 
 export type { DaemonOptions } from './daemon-options.js';
 
-export class GameSlateDaemon {
+export class MabelDaemon {
     private readonly opts: DaemonOptions;
     private readonly policy: AccessPolicy;
     private readonly store: PlayerStore;
@@ -83,7 +83,7 @@ export class GameSlateDaemon {
     private readonly network: NetworkAccess;
     /** the devices that may change what the PC runs or reads (docs/specs/pairing.md) */
     readonly pairing: Pairing;
-    /** the PC's ask for the Connect a phone or tablet card: the tray's choice, `gameslate connect` (FIRSTRUN-04) */
+    /** the PC's ask for the Connect a phone or tablet card: the tray's choice, `mabel connect` (FIRSTRUN-04) */
     readonly connect: ConnectPhone;
     /** whom the player said not now to "Build the maps for <game>?" (FIRSTRUN-12): the plugin
      * control's own, so the route that writes an answer and what reads it are one */
@@ -114,7 +114,7 @@ export class GameSlateDaemon {
     private discStatus: () => DiscStatus | null = () => null;
     /** Settings → Updates' routes (docs/specs/updates.md); the tester's build gives its updater. */
     updates = new UpdateRoutes(null);
-    /** Settings → Uninstall GameSlate (docs/specs/uninstall.md, its exit code hold UNINSTALL-06) */
+    /** Settings → Uninstall Mabel (docs/specs/uninstall.md, its exit code hold UNINSTALL-06) */
     readonly uninstall: UninstallRoutes;
     private readonly viewsSchedule: ViewsSchedule = unsentViewsSchedule();
     private heartbeatTimer: NodeJS.Timeout | null = null;

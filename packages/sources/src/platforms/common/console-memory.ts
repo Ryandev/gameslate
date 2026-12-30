@@ -1,4 +1,4 @@
-import type { GameMemory } from '@gameslate/sdk/plugin';
+import type { GameMemory } from '@mabelguide/sdk/plugin';
 
 /*
  * What every console shim works with: the emulator process's memory as regions and reads, the

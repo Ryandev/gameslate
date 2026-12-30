@@ -180,7 +180,7 @@ describe('SettingsPopup: a notice and extra content', () => {
         const r = render(
             <SettingsPopup
                 kind="notice"
-                title="Uninstall GameSlate"
+                title="Uninstall Mabel"
                 says="Do it on the PC itself."
                 onCancel={onCancel}
                 extra={extra}

@@ -10,10 +10,10 @@ import {
     zipManifest,
     zipMismatch,
 } from './fetch-plugin.js';
-import { SDK_VERSION } from '@gameslate/sdk';
+import { SDK_VERSION } from '@mabelguide/sdk';
 import { readZip } from './zip.js';
 
-const BASE = 'https://github.com/o/gameslate-demo/releases/download/v1.0.0';
+const BASE = 'https://github.com/o/mabel-demo/releases/download/v1.0.0';
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 
 describe('fetchPluginSource: a published manifest', () => {
@@ -36,7 +36,7 @@ describe('fetchPluginSource: a published manifest', () => {
      * isn't; resolving against the end of the redirects broke every install from latest/ */
     it('resolves the zip against the URL given, not where redirects ended', async () => {
         const release = makeRelease();
-        const latest = 'https://github.com/o/gameslate-demo/releases/latest/download';
+        const latest = 'https://github.com/o/mabel-demo/releases/latest/download';
         const cdn = 'https://release-assets.githubusercontent.com/asset/123/abc?X-Amz-Signature=x';
         const routes = new Map<string, FakeRoute>([
             [`${latest}/manifest.json`, { location: cdn }],
@@ -301,18 +301,18 @@ describe('parseManifest: minSdk', () => {
 
     it('SETTINGS-66: refuses, at install, a plugin that needs a newer sdk, naming both versions', () => {
         expect(() => parseManifest(manifestWith('99.0.0'), 'the manifest')).toThrow(
-            `the manifest: This plugin needs a newer GameSlate: update GameSlate and try again (it needs sdk 99.0.0 or later; this one has ${SDK_VERSION}).`,
+            `the manifest: This plugin needs a newer Mabel: update Mabel and try again (it needs sdk 99.0.0 or later; this one has ${SDK_VERSION}).`,
         );
     });
 
-    it('SETTINGS-147: refuses, before the schema is read, a manifest that needs a newer GameSlate', () => {
+    it('SETTINGS-147: refuses, before the schema is read, a manifest that needs a newer Mabel', () => {
         /* a field an older core's schema doesn't know: the schema error would hide the reason */
         const newer = { ...manifestWith('99.0.0'), aFieldFromTheFuture: { shape: 'unknown' } };
         expect(() => parseManifest(newer, 'the manifest')).toThrow(
-            /^the manifest: This plugin needs a newer GameSlate/,
+            /^the manifest: This plugin needs a newer Mabel/,
         );
         expect(() => parseManifest({ ...newer, id: 5 }, 'the manifest')).toThrow(
-            /This plugin needs a newer GameSlate/,
+            /This plugin needs a newer Mabel/,
         );
         /* without minSdk the schema's own words stand */
         expect(() => parseManifest({ id: 5 }, 'the manifest')).toThrow(

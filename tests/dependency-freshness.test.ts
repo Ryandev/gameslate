@@ -99,7 +99,7 @@ describe('the install age gate', () => {
             expect(entry, `${entry} in .yarnrc.yml`).toMatch(EXACT);
         /* the maintainer's yes of 2026-12-23: a new plugin must install the sdk it was just made for */
         expect(config('packages/sdk/template/yarnrc.yml').npmPreapprovedPackages).toEqual([
-            '@gameslate/sdk',
+            '@mabelguide/sdk',
         ]);
         /* a plugin repo links its packages as it did before the gate: Plug'n'Play stays its default */
         expect(config('packages/sdk/template/yarnrc.yml').nodeLinker).toBeUndefined();
@@ -142,7 +142,7 @@ describe('the install age gate', () => {
                 const body = tar === undefined ? undefined : tarballs.get(tar);
                 if (body) return void res.end(body);
                 /* the same two versions under two names: a plain one and the sdk's */
-                const name = ['/fresh-pkg', '/@gameslate%2Fsdk', '/@gameslate%2fsdk'].includes(
+                const name = ['/fresh-pkg', '/@mabelguide%2Fsdk', '/@mabelguide%2fsdk'].includes(
                     req.url ?? '',
                 )
                     ? decodeURIComponent((req.url ?? '').slice(1))
@@ -271,7 +271,7 @@ describe('the install age gate', () => {
 
         it('FRESH-02: a scaffolded plugin installs the sdk the day it is released, and nothing else young', async () => {
             const { dir, run } = project(read('packages/sdk/template/yarnrc.yml'));
-            const sdk = await run('add', '@gameslate/sdk@^1.1.0');
+            const sdk = await run('add', '@mabelguide/sdk@^1.1.0');
             expect(sdk.out).not.toContain('quarantined');
             expect(sdk.code).toBe(0);
             expect(fs.readFileSync(path.join(dir, 'yarn.lock'), 'utf8')).toContain(
@@ -739,7 +739,7 @@ describe('reading the workspaces', () => {
             directDependencies(
                 {
                     name: 'x',
-                    dependencies: { zod: '^3.0.0', '@gameslate/sdk': 'workspace:*' },
+                    dependencies: { zod: '^3.0.0', '@mabelguide/sdk': 'workspace:*' },
                     devDependencies: { a: '^1.1.0' },
                 },
                 lock,
@@ -1049,7 +1049,7 @@ if (bad === 'fail') {
     });
 
     it('FRESH-18: a registry that hangs is cut off at the lookup timeout, and the run goes on to its plan', () => {
-        const r = go({ FAKE_BAD: 'a', FAKE_MODE: 'hang', GAMESLATE_FRESHNESS_TIMEOUT_MS: '500' });
+        const r = go({ FAKE_BAD: 'a', FAKE_MODE: 'hang', MABEL_FRESHNESS_TIMEOUT_MS: '500' });
         expect(r.status).toBe(3);
         expect(r.result).toMatchObject({ status: 'unreachable' });
         expect(r.result?.reason).toMatch(/timed out/);

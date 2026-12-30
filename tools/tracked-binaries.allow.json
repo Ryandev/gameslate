@@ -14,7 +14,7 @@
       "why": "our own wordmark and logo, the designs the pictures in Steam are laid out from (STEAMENTRY-23); the lettering is Poppins (OFL), drawn, no font file in it"
     },
     {
-      "path": "^deploy/windows/gameslate\\.ico$",
+      "path": "^deploy/windows/mabel\\.ico$",
       "why": "the Windows installer's and tray's icon, drawn from icon.svg (TRAY-10)"
     },
     {

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { FloorplanDrawingSchema, floorplanToSvg } from '@gameslate/sdk';
+import { FloorplanDrawingSchema, floorplanToSvg } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { AssetStamps, OUTPUT_LAYOUT_VERSION, fileIdentity, runKey } from './stamps.js';
 

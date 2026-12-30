@@ -1,4 +1,4 @@
-import type { GameState } from '@gameslate/sdk';
+import type { GameState } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { holdActorGap, type ActorField } from './actor-gap.js';
 

@@ -1,6 +1,6 @@
 /* Offline check of Settings → Share with another device's network switch
  * (docs/specs/network-access.md; ui-check-specs.mjs runs it) against the demo's own PC, which
- * starts with the switch off, as every GameSlate does; the page is on 127.0.0.1, this computer. How
+ * starts with the switch off, as every Mabel does; the page is on 127.0.0.1, this computer. How
  * the page is worked is ui-check-add-device.mjs. `expect(game, ok, message)` records a failure. */
 
 import { openSettingsPage } from './ui-check-nav.mjs';
@@ -64,7 +64,7 @@ export async function checkNetworkSwitch(page, game, expect) {
     ); /* NETWORK-09 */
     expect(
         game,
-        /Turn this on to use GameSlate on a phone or tablet/.test(off.text),
+        /Turn this on to use Mabel on a phone or tablet/.test(off.text),
         'Share does not say what turning it on is for',
     ); /* NETWORK-44 */
 

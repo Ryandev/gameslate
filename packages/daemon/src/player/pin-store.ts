@@ -1,4 +1,4 @@
-import type { CustomMapPin } from '@gameslate/sdk';
+import type { CustomMapPin } from '@mabelguide/sdk';
 
 /*
  * The players' pin records, shared by every screen: pins marked done, and custom map notes. Pure:

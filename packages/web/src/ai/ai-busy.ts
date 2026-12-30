@@ -86,7 +86,7 @@ export function patience(
     stop?: AbortSignal,
 ): Patience {
     const ctl = new AbortController();
-    /* by hand: AbortSignal.any is missing from the older Safaris GameSlate runs in */
+    /* by hand: AbortSignal.any is missing from the older Safaris Mabel runs in */
     if (stop?.aborted) ctl.abort();
     else stop?.addEventListener('abort', () => ctl.abort(), { once: true });
     let heardAny = false;

@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { PLATFORMS, type Platform, type RamObject } from '@gameslate/sources';
-import { guard } from '@gameslate/sdk';
+import { PLATFORMS, type Platform, type RamObject } from '@mabelguide/sources';
+import { guard } from '@mabelguide/sdk';
 
 /*
- * `gameslate drive ram <pid> <out>`: a console's RAM, for evidence from a headless run on the
+ * `mabel drive ram <pid> <out>`: a console's RAM, for evidence from a headless run on the
  * gaming PC (docs/emulator-driving.md). Flycast and Dolphin keep the console's memory in a
  * shared-memory object they unlink once mapped but keep open, so /proc/<pid>/fd/<n> still opens
  * it. That isn't ptrace, which ptrace_scope=1 keeps to the launch wrapper. Only an object a

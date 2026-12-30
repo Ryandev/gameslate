@@ -1,4 +1,4 @@
-import { findMapPointToWorld, guard, type MapLayer } from '@gameslate/sdk';
+import { findMapPointToWorld, guard, type MapLayer } from '@mabelguide/sdk';
 import { projectOnCameraFloor, type CameraProjection } from './camera-view.js';
 
 /*

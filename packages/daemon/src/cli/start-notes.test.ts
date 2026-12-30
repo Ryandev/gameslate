@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { currentOs, osFor, startGivenOs } from '@gameslate/sources';
+import { currentOs, osFor, startGivenOs } from '@mabelguide/sources';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PortTakenError } from '../network/listeners.js';
 import { PORT_TAKEN_EXIT, startingConfig, startOrStop } from './start-notes.js';

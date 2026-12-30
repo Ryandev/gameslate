@@ -55,7 +55,7 @@ describe('the primary device has one name (PAIRING-136)', () => {
         try {
             execFileSync('git', ['init', '-q', root], { env: outsideGit() });
             fs.writeFileSync(path.join(root, 'new.ts'), text);
-            fs.writeFileSync(path.join(root, 'fine.ts'), 'gameslate pairing main <id>');
+            fs.writeFileSync(path.join(root, 'fine.ts'), 'mabel pairing main <id>');
             expect(oldWordsIn(root, outsideGit())).toEqual(['new.ts']);
         } finally {
             fs.rmSync(root, { recursive: true, force: true });

@@ -5,8 +5,8 @@ import type {
     GuideStatus,
     ReferenceEntry,
     SpoilerView,
-} from '@gameslate/sdk';
-import { getReferenceEntryStatus, spoilerKey } from '@gameslate/sdk';
+} from '@mabelguide/sdk';
+import { getReferenceEntryStatus, spoilerKey } from '@mabelguide/sdk';
 import { UnseenMark, UnseenRow } from './Spoilers.js';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { entryIconSrc } from '../prompt/guide-context.js';

@@ -1,11 +1,11 @@
 import { z } from 'zod';
 
 /*
- * Settings → Uninstall GameSlate (docs/specs/uninstall.md): what the PC tells its own page about
+ * Settings → Uninstall Mabel (docs/specs/uninstall.md): what the PC tells its own page about
  * uninstalling it, and the one choice the page sends back.
  */
 
-/** How the running GameSlate was put on the PC: by the Windows installer (its uninstaller is
+/** How the running Mabel was put on the PC: by the Windows installer (its uninstaller is
  * found), from an unpacked folder (the tester's zip), or anywhere this page can't uninstall. */
 export const UninstallInstallSchema = z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('installer'), folder: z.string() }),
@@ -16,20 +16,20 @@ export type UninstallInstall = z.infer<typeof UninstallInstallSchema>;
 
 /** GET /api/uninstall: another device learns only that it isn't the PC (UNINSTALL-02). The
  * answers are read leniently, a key this page doesn't know being ignored, so a page opened before
- * GameSlate was updated still reads what a newer one sends (SETTINGS-588); the one choice the page
+ * Mabel was updated still reads what a newer one sends (SETTINGS-588); the one choice the page
  * sends is the PC's to read strictly. */
 export const UninstallResponseSchema = z.discriminatedUnion('here', [
     z.object({ here: z.literal(false) }),
     z.object({
         here: z.literal(true),
         install: UninstallInstallSchema,
-        /** the folders GameSlate keeps its data in, as `~\…` (UNINSTALL-10) */
+        /** the folders Mabel keeps its data in, as `~\…` (UNINSTALL-10) */
         dataFolders: z.array(z.string()),
         /** data folders an environment setting moved outside them: never removed */
         movedFolders: z.array(z.string()),
-        /** whether GameSlate has made its certificates (pairing.md) */
+        /** whether Mabel has made its certificates (pairing.md) */
         certificates: z.boolean(),
-        /** whether this run of GameSlate has started its uninstaller */
+        /** whether this run of Mabel has started its uninstaller */
         started: z.boolean(),
     }),
 ]);

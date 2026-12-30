@@ -25,7 +25,7 @@ import { parsePlugins, readAll, stagePlugins } from './remote-check-plugins.mjs'
 export const BUILD_AND_DEMO = ['sh', '-c', 'yarn run build && exec node tools/ui-check-demo.mjs'];
 export const LOCK_FILE = 'plugins.lock.json';
 /* where scripts/fetch-presets.mjs looks before it downloads, given to the build by the runner */
-export const PRESETS_DIR_ENV = 'GAMESLATE_PRESETS_DIR';
+export const PRESETS_DIR_ENV = 'MABEL_PRESETS_DIR';
 /* the Playwright version yarn runner:setup installed the browsers with */
 export const BROWSERS_VERSION_FILE = '.playwright-version';
 /* what the tree's build says it installed (demo-stamp.mjs's INSTALLED; the runner's files are

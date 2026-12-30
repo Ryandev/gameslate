@@ -32,7 +32,7 @@ describe("the landing page's colours", () => {
 
     it("PAIRING-46: are dark only, as the app is (THEME-01), with the browser's bar in the page's colour", () => {
         const html = landingPage({
-            authorityName: 'GameSlate on chimeraos 2026-12-18',
+            authorityName: 'Mabel on chimeraos 2026-12-18',
             host: 'chimeraos.local:4310',
             hostname: 'chimeraos.local',
             namedHost: null,
