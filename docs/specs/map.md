@@ -1302,6 +1302,13 @@ one opened) are its state, not a spoiler: a mark is drawn when its flag is on, a
   leaves it out, no live actor is marked. A pin left out for any other reason (its category
   off, "Hide completed", the level) gets no stand-in. _(#635; the lead's trial: "Show Mido
   you're ready" never got its ring in Kokiri Forest)_
+- **MAP-597** A pin that stands for Next's goal but isn't the step's own (`goal`, MAP-442) passes its mark on in the same way when
+  it is left out because its room is live: to the live person or enemy of the pin's name in the pin's own room, "Next: <name>", with
+  the pin out. Each pin gives its mark to one and each person takes one, the nearest pair first, so a second of the same name is
+  never marked, nor is one whose own pin the save has taken away: of four prisoners, only those still to free. With nobody of its
+  name in its room the pin is drawn and marked, as it is when the live list goes. Held back, switched off or left out for another
+  reason, it marks nobody. Someone the step's words name and no pin does is not marked: only a pin says who is meant and what the
+  level holds back. _(the lead, 2026-12-30, from the two N64 Zeldas: carpenters in their cells, Kotake in the woods, the Moon's children)_
 - **MAP-426** The goal never loses its own name to its mark: where its name shows with the switch
   off, it shows with it on. A neighbour's name may give way to the goal's (that is what a mark is
   for). The label of a goal whose name the level shows takes the first of these that has a free

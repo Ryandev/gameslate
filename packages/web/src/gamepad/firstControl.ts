@@ -4,6 +4,30 @@ import { DIALOGS } from './dialogs.js';
 /** How long a page's body may take to bring a control (a page that loads what it shows). */
 const WAIT_MS = 5000;
 
+/** How long after the page itself places the focus a press is ignored: a second press of a double
+ * press must not land on the control the first one opened (STEAMENTRY-28). */
+export const PLACED_QUIET_MS = 300;
+
+/* the last control a wait (or the kept row) put the focus on, and when (monotonic clock) */
+let lastPlaced: HTMLElement | null = null;
+let lastPlacedAtMs = Number.NEGATIVE_INFINITY;
+
+/** Notes that the page itself has just put the focus on `el`. */
+export function notePlaced(el: HTMLElement): void {
+    lastPlaced = el;
+    lastPlacedAtMs = performance.now();
+}
+
+/** True for a press on the control the page itself put the focus on less than PLACED_QUIET_MS ago. */
+export function pressedTooSoon(target: EventTarget | null): boolean {
+    return (
+        lastPlaced !== null &&
+        target instanceof Node &&
+        lastPlaced.contains(target) &&
+        performance.now() - lastPlacedAtMs < PLACED_QUIET_MS
+    );
+}
+
 /* what ends the wait: any press of the player's, a controller's A being a bare click */
 const ENDS = ['keydown', 'pointerdown', 'click'];
 
@@ -41,19 +65,28 @@ export function focusFirstControlWhenReady(page: HTMLElement): () => void {
     let touched = false;
     const attempt = (): boolean => {
         if (touched) return true;
-        const mine = document.activeElement === fallback || document.activeElement === placed;
+        /* the crumb or control the previous page's wait placed is ours to take from too (#1100) */
+        const mine =
+            document.activeElement === fallback ||
+            document.activeElement === placed ||
+            document.activeElement === lastPlaced;
         if (!nobody() && !mine) return true;
         if (keeps(placed, body === null)) return true;
         const first = pageControlsOf(scope)[0];
         if (first !== undefined) {
             /* a control that arrives before the one placed (the page drew more of itself) is the first */
-            if (first !== document.activeElement) first.focus({ preventScroll: true });
+            if (first !== document.activeElement) {
+                first.focus({ preventScroll: true });
+                /* only a focus the page moved starts the quiet time: a redraw that finds it already there must not restart it */
+                notePlaced(first);
+            }
             placed = first;
             return false;
         }
         if (body !== null && fallback === null && nobody()) {
             fallback = pageControlsOf(page)[0] ?? null;
             fallback?.focus({ preventScroll: true });
+            if (fallback !== null) notePlaced(fallback);
         }
         return false;
     };

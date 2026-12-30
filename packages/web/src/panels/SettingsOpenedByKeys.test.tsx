@@ -35,8 +35,7 @@ afterEach(() => {
 });
 
 function settings() {
-    const r = render(<SettingsPage {...settingsProps()} />);
-    document.body.append(r.container);
+    const r = render(<SettingsPage {...settingsProps()} />, { attached: true });
     return r;
 }
 
@@ -298,8 +297,8 @@ describe('STEAMENTRY-17: a held Enter presses nothing the page has just put in f
         const onChangeLlmSettings = vi.fn();
         const r = render(
             <SettingsPage {...settingsProps()} onChangeLlmSettings={onChangeLlmSettings} />,
+            { attached: true },
         );
-        document.body.append(r.container);
         keys();
         r.click(r.container.querySelector<HTMLElement>('[data-page="ai"]') ?? undefined);
         const row = document.activeElement;
