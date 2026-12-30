@@ -144,7 +144,8 @@ went in anyway (mabelguide-n64, 2026-12-06). Two traps: when a parent folder has
   (no `any`, no `as` outside tests, no `!`, exhaustive switches) and its ratchet. `check` runs
   `yarn lint:caps`, which lints the tracked files and fails when a top folder's errors or warnings
   rise above its cap. With new files, run `yarn eslint <folder>` and `yarn build` before the first
-  `check-and-commit`: the caps skip them, and only the build finds an unbounded spread.
+  `check-and-commit`: the caps skip them, and only the build finds an unbounded spread,
+  in a game no list names yet too.
   A new scaffold is at 0/0, so keep it there. After fixing warnings, `yarn
   lint:caps --update` lowers the caps; commit `lint-caps.json` with the fix. Caps never rise. A
   cast goes away through a zod parse or a type guard, never through a different cast. Why: until
