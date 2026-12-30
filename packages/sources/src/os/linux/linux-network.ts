@@ -1,4 +1,5 @@
-import type { OsNetwork, PortExposure } from '../os.js';
+import { readFile } from 'node:fs/promises';
+import type { DefaultRoute, OsNetwork, PortExposure } from '../os.js';
 import { linuxProcesses } from './linux-processes.js';
 
 /* "0100007F:D83B" (Linux's little-endian hex IPv4) and its IPv6 form, for 127.0.0.1 / ::1 */
@@ -20,18 +21,44 @@ export function linuxPortExposure(tables: readonly string[], port: number): Port
     return binds.every(a => LINUX_LOOPBACK.has(a.toUpperCase())) ? 'loopback' : 'network';
 }
 
-/** Linux's own adapters a phone can't reach: loopback and the container bridges and tunnel. */
+/* loopback, the bridges containers and virtual machines sit on, and tunnels. A `br0` stays: it is how
+ * a PC's own Ethernet is bridged */
+const LINUX_VIRTUAL =
+    /^(lo$|docker|podman|cni|flannel|br-|veth|vnet|virbr|lxcbr|lxdbr|incusbr|vboxnet|vmnet|tailscale|zt|wg|tun|tap|ppp|nordlynx|nordtun|proton|pvpn|mullvad|surfshark|cloudflare|ham\d)/;
+
+/** Whether a phone could reach this adapter: Linux's own that it can't are left out. */
 export function linuxIsLanAddress(adapter: string): boolean {
-    return !(
-        adapter === 'lo' ||
-        adapter.startsWith('docker') ||
-        adapter.startsWith('podman') ||
-        adapter.startsWith('tailscale')
-    );
+    return !LINUX_VIRTUAL.test(adapter);
+}
+
+/* /proc/net/route's flags: the route is up, goes to a router (a tunnel's goes straight into the
+ * tunnel, whatever its adapter is called), and doesn't refuse what it matches */
+const RTF_UP = 0x1;
+const RTF_GATEWAY = 0x2;
+const RTF_REJECT = 0x200;
+const ANYWHERE = '00000000';
+
+/** From /proc/net/route's text: the adapters whose route is for every address, lowest metric first. */
+export function linuxDefaultRoutes(table: string): DefaultRoute[] {
+    return table
+        .split('\n')
+        .slice(1)
+        .flatMap(line => {
+            const [name, destination, , flags = '', , , metric, mask] = line.trim().split(/\s+/);
+            const set = parseInt(flags, 16);
+            const usable =
+                (set & RTF_UP) !== 0 && (set & RTF_GATEWAY) !== 0 && (set & RTF_REJECT) === 0;
+            return name && destination === ANYWHERE && mask === ANYWHERE && usable
+                ? [{ name, metric: Number(metric) }]
+                : [];
+        })
+        .sort((a, b) => a.metric - b.metric)
+        .map(({ name }) => ({ by: 'adapter', name }));
 }
 
 export const linuxNetwork: OsNetwork = {
     isLanAddress: linuxIsLanAddress,
+    defaultRoutes: async () => linuxDefaultRoutes(await readFile('/proc/net/route', 'utf8')),
     pcOs: 'other',
     findsRunningGames: false,
     udpPortExposure: port =>

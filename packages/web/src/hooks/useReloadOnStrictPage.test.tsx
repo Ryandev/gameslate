@@ -34,7 +34,7 @@ describe('a page served the strict policy that finds itself paired loads again o
         expect(reload).toHaveBeenCalledTimes(1);
     });
 
-    it('PAIRING-70: the device that claims after a reset reloads once it is the main device', () => {
+    it('PAIRING-70: the device that claims after a reset reloads once it is the primary device', () => {
         servedPolicy('strict');
         const reload = vi.fn();
         const view = render(<Probe asker="unpaired" reload={reload} />);

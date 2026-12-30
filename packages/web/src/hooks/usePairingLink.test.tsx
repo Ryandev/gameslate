@@ -66,7 +66,7 @@ describe('usePairingLink', () => {
 
     it.each([
         ['paired', { asker: 'paired', name: NAME, hasMain: true }, null],
-        ['the main one', { asker: 'primary', name: NAME, devices: [], pending: [] }, null],
+        ['the primary one', { asker: 'primary', name: NAME, devices: [], pending: [] }, null],
         ['not paired', { asker: 'unpaired', hasMain: true }, REFUSED],
     ])(
         'PAIRING-81: a used code opened again, as an icon added from the link does: a device that is %s',

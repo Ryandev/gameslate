@@ -52,10 +52,10 @@ describe('the toast that says a game needs its maps rebuilt', () => {
         }
     });
 
-    it('SHELL-53: a page that may not change plugins is told the main device can, with no Rebuild', () => {
+    it('SHELL-53: a page that may not change plugins is told the primary device can, with no Rebuild', () => {
         const t = render(<RebuildStripSlot m={model().m} mayChange={false} />);
         expect(t.text()).toContain('Castlevania has an update.');
-        expect(t.text()).toContain('the main device can do it');
+        expect(t.text()).toContain('the primary device can do it');
         expect(t.container.textContent).not.toMatch(/Rebuild$/);
         expect([...t.container.querySelectorAll('button')].map(b => b.textContent)).toEqual(['×']);
     });

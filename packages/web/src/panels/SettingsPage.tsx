@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { SpoilerLevel, UpdatesResponse } from '@gameslate/sdk';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { postConsentAnswer } from '../session/consent-answer.js';
@@ -38,9 +38,11 @@ import { useKeptPlace } from './useKeptPlace.js';
 import { ReportSection } from './ReportSection.js';
 import { StoragePage } from './StoragePage.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
-import { ShareSheet } from './ShareSheet.js';
+import { HelpPage } from './HelpPage.js';
+import { SharePage } from './SharePage.js';
 import { SettingsBreadcrumbs } from './SettingsBreadcrumbs.js';
-import { shareAddressLink, shareLink, useNetwork } from './NetworkSwitch.js';
+import { useNetwork } from './NetworkSwitch.js';
+import { useShareStep } from '../hooks/useShareStep.js';
 import { SettingsHome, type HomeRow } from './SettingsHome.js';
 import { CORE_VERSION } from '../connection/version.js';
 import { useNeedsYou } from '../hooks/useNeedsYou.js';
@@ -53,7 +55,6 @@ import { mayChangeOf } from '../hooks/usePairing.js';
 import { updateBadge } from '../connection/updates.js';
 import {
     AiSection,
-    ShareSection,
     StatusSummary,
     type ConnStatus,
     type SettingsPageProps,
@@ -94,18 +95,11 @@ const CONN_BADGE: Record<ConnStatus, string> = {
     offline: 'Offline',
 };
 
-/** Share with another device's state: the switch, the links another device opens, and whether
- * the QR code's pop-up is open. */
+/** Share with another device's state: the switch, and which page under Share is open. */
 function useShare() {
-    const [showQr, setShowQr] = useState(false);
     const { network, set: setNetwork } = useNetwork();
-    const link = shareLink(network.view);
-    const addressLink = shareAddressLink(network.view);
-    /* a sheet closed by the switch going off doesn't open again by itself when it's back on */
-    useEffect(() => {
-        if (link === null) setShowQr(false);
-    }, [link]);
-    return { network, setNetwork, link, addressLink, showQr, setShowQr };
+    const { step, go } = useShareStep();
+    return { network, setNetwork, step, go };
 }
 
 /** A page's row in the home list and what it opens: a word beside the title, with a mark when it
@@ -223,7 +217,13 @@ export function SettingsPage(props: SettingsPageProps) {
     useKeptGameRow(permissions.place.gameId, place === 'permissions', page);
     const row = place === null ? undefined : rows.get(place);
     const { busy } = useBusy(props.plugins.data, props.connStatus === 'live');
-    const later = laterCrumbs(place, { plugin, game, permissions, data: props.plugins.data });
+    const later = laterCrumbs(place, {
+        plugin,
+        game,
+        permissions,
+        share,
+        data: props.plugins.data,
+    });
     useKeptPlace(place, later, page);
     useSettingsInput(page, { place, later, go });
     const heading = headingOf(place, later, row);
@@ -231,13 +231,6 @@ export function SettingsPage(props: SettingsPageProps) {
         <PermissionStates.Provider value={permissions.api.data}>
             <div className="settings-page settings-own" ref={page}>
                 {props.titleStrip}
-                {share.showQr && share.link !== null && (
-                    <ShareSheet
-                        url={share.link}
-                        addressLink={share.addressLink}
-                        onClose={() => share.setShowQr(false)}
-                    />
-                )}
                 {/* the home is titled once, by the shell's heading (SETTINGS-300): crumbs lead back to it */}
                 {place !== null && row && (
                     <PageCrumbs place={place} title={row.title} later={later} go={go} />
@@ -346,9 +339,11 @@ function firstRows(
             title: 'Share with another device',
             badge: props.connStatus === 'live' ? String(props.connectedClients) : undefined,
             body: (
-                <ShareSection
-                    {...share}
-                    onShowQr={() => share.setShowQr(true)}
+                <SharePage
+                    network={share.network}
+                    setNetwork={share.setNetwork}
+                    step={share.step}
+                    goStep={share.go}
                     disc={disc}
                     pairing={props.pairing}
                 />
@@ -363,7 +358,9 @@ function firstRows(
 }
 
 /** Chat AI to About (Updates is its own). */
-function lastRows(p: SettingsPageProps): RowsOf<'ai' | 'reading' | 'storage' | 'report' | 'about'> {
+function lastRows(
+    p: SettingsPageProps,
+): RowsOf<'ai' | 'help' | 'reading' | 'storage' | 'report' | 'about'> {
     return {
         ai: {
             title: 'Chat AI',
@@ -371,6 +368,7 @@ function lastRows(p: SettingsPageProps): RowsOf<'ai' | 'reading' | 'storage' | '
             isState: true,
             body: <AiSection {...p} />,
         },
+        help: { title: 'Help', body: <HelpPage open={null} /> },
         reading: { title: `How to read ${PRODUCT_NAME}`, body: <ReadingKeySection /> },
         storage: {
             title: 'Storage',

@@ -9,8 +9,8 @@ import { GameSlateDaemon } from '../server.js';
 import { ONLY_PC } from './pairing.js';
 
 /*
- * PAIRING-79 over a running daemon with other devices let in: Make main is the PC's alone, and
- * moves the main device in one write. A connection to this machine's network address stands in
+ * PAIRING-79 over a running daemon with other devices let in: Make primary is the PC's alone, and
+ * moves the primary device in one write. A connection to this machine's network address stands in
  * for a phone, as pairing.test.ts does.
  */
 
@@ -213,7 +213,7 @@ const makeMain = (id: string, as: 'pc' | 'device' = 'pc', cookie?: string) =>
         : fromDevice('/api/pairing/main', { id }, cookie);
 
 describe('POST /api/pairing/main (PAIRING-79)', () => {
-    it('PAIRING-79: only the PC may use it: an unpaired device, a paired device and the main device are each refused', async () => {
+    it('PAIRING-79: only the PC may use it: an unpaired device, a paired device and the primary device are each refused', async () => {
         const first = await fromDevice('/api/pairing/claim', {});
         expect(first.status).toBe(200);
         const other = await pairDevice();
@@ -232,7 +232,7 @@ describe('POST /api/pairing/main (PAIRING-79)', () => {
         await fromPc('/api/pairing/reset', {});
     });
 
-    it("PAIRING-79: the PC makes a device the main one: the record moves in one answer, codes are cancelled, both devices' connections close and the old main stays paired", async () => {
+    it("PAIRING-79: the PC makes a device the primary one: the record moves in one answer, codes are cancelled, both devices' connections close and the old main stays paired", async () => {
         const first = await fromDevice('/api/pairing/claim', {});
         const oldId = (await listed()).devices.find(d => d.main)?.id ?? '';
         const next = await pairDevice();
@@ -243,7 +243,7 @@ describe('POST /api/pairing/main (PAIRING-79)', () => {
         const closed = Promise.all([closes(oldWs), closes(newWs)]);
         const done = await makeMain(next.id);
         expect(done.status).toBe(200);
-        /* PAIRING-111: the answer names who the main device was, by id and name only */
+        /* PAIRING-111: the answer names who the primary device was, by id and name only */
         const answer = json(done) as { view: { asker: string }; before: unknown };
         expect(answer.view.asker).toBe('pc');
         expect(Object.keys(answer).sort()).toEqual(['before', 'view']);
@@ -277,7 +277,7 @@ describe('POST /api/pairing/main (PAIRING-79)', () => {
         await fromPc('/api/pairing/reset', {});
     });
 
-    it('PAIRING-79: with no main device yet, the chosen device takes the claim', async () => {
+    it('PAIRING-79: with no primary device yet, the chosen device takes the claim', async () => {
         const first = await fromDevice('/api/pairing/claim', {});
         const second = await pairDevice();
         await fromPc('/api/pairing/reset', {});
@@ -290,7 +290,7 @@ describe('POST /api/pairing/main (PAIRING-79)', () => {
         await fromPc('/api/pairing/reset', {});
     });
 
-    it('PAIRING-79: the device that already is the main device is answered 409 in the PC’s words, and nothing changes', async () => {
+    it('PAIRING-79: the device that already is the primary device is answered 409 in the PC’s words, and nothing changes', async () => {
         const first = await fromDevice('/api/pairing/claim', {});
         const mainId = (await listed()).devices.find(d => d.main)?.id ?? '';
         await pairDevice();
@@ -298,7 +298,7 @@ describe('POST /api/pairing/main (PAIRING-79)', () => {
         const refused = await makeMain(mainId);
         expect(first.status).toBe(200);
         expect(refused.status).toBe(409);
-        expect(json(refused)).toEqual({ error: 'That device is already the main device.' });
+        expect(json(refused)).toEqual({ error: 'That device is already the primary device.' });
         const after = await listed();
         expect(after.devices.find(d => d.main)?.id).toBe(mainId);
         expect(after.pending).toHaveLength(1);
@@ -322,7 +322,7 @@ describe('POST /api/pairing/main (PAIRING-79)', () => {
         await fromPc('/api/pairing/reset', {});
     });
 
-    it('PAIRING-113: a request the old main device began before the move, its body still coming, makes no code when it arrives', async () => {
+    it('PAIRING-113: a request the old primary device began before the move, its body still coming, makes no code when it arrives', async () => {
         const first = await fromDevice('/api/pairing/claim', {});
         const next = await pairDevice();
         const held = holdBody('/api/pairing/add', first.cookie);

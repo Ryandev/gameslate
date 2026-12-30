@@ -42,14 +42,13 @@
   silent video is for plain http pages, where there is none. Safari refuses the lock until a tap, plays a silent video
   without one, and lets the screen sleep all the same, so the app took itself for awake and no tap asked again.
   _(#838, the maintainer on an iPad, 2026-12-28: "keep awake fails")_
-- **SETTINGS-08** Share offers "Show QR code", a pop-up with a large QR code and the link that
-  closes with ✕, Esc or a tap outside, and "Copy link". The link opens the landing page, whose
-  steps install GameSlate's certificate and then continue to the whole app on https (PAIRING-04,
-  05). _(the maintainer, 2026-12-09; the landing page, the maintainer 2026-12-18, `pairing.md`:
-  "Can the http link read like instructions prompting the user to install and trust the
-  certificate before clicking the redirect link?")_ While other devices may not connect, Share
-  offers the network switch in their place (`network-access.md`, NETWORK-09, 10). _(the
-  maintainer, 2026-12-18)_
+- **SETTINGS-08** The address another device opens leads to the landing page, whose steps install
+  GameSlate's certificate and then continue to the whole app on https (PAIRING-04, 05). _(the
+  maintainer, 2026-12-09; the landing page, the maintainer 2026-12-18, `pairing.md`: "Can the http
+  link read like instructions prompting the user to install and trust the certificate before
+  clicking the redirect link?")_ Share has no page switches, no "Show QR code" pop-up and no "Copy
+  link" (until 2026-12-29 it had the last two: Add a device's own page shows the one code there is,
+  PAIRING-141).
 - **SETTINGS-09** A map build shows its state: the button says Build or Rebuild, and while a
   build runs it shows progress and can't be pressed again. _(the maintainer, 2026-12-06)_
 - **SETTINGS-10** A map build is offered only folders holding a file the game takes, so an
@@ -1318,8 +1317,8 @@ no sub-pages" (`docs/game-skins.md`).
   tabs (SHELL-01 to 06, unchanged).
 - **SETTINGS-157** Settings opens at a list of its pages, one row each, in four groups: This
   device (Spoilers, Chat AI, then the Keep the screen awake switch, SETTINGS-553), Your PC (Connection, Plugins, Share with another
-  device, Updates in the tester's build only, UPDATES-08), Help (How to read GameSlate, Storage, Report a problem, About: SETTINGS-410, 820)
-  and Danger zone (Uninstall GameSlate). A row says a state or a count in a word beside the
+  device, Updates in the tester's build only, UPDATES-08), Help (Help, SETTINGS-846, How to read GameSlate, Storage, Report a problem, About: SETTINGS-410, 820)
+  and Danger zone (Factory reset, Uninstall GameSlate). A row says a state or a count in a word beside the
   title (Connected, Offline, Awake, Limit needed, a number of plugins). A page is shown alone,
   under breadcrumbs: Settings, then the page's title. The step Settings returns to the list.
   There is no back button. The page the shell asks for (a stopped line's Details: Report a problem, REPORTS-25;
@@ -1329,7 +1328,8 @@ no sub-pages" (`docs/game-skins.md`).
   `#settings`. Going to a page adds a history step, a reload or a link opens Settings at the page (a pairing link or an older link's hash is no Settings address and is left as it is), and
   leaving Settings takes the address off. The address is read against the closed list of pages:
   anything else (an unknown page, a path, markup) opens the list, and is never used to build a
-  path or HTML; the one exception is a plugin's own page under Plugins (SETTINGS-313). A page that is not there (Updates outside the tester's build) opens the list and the
+  path or HTML; the exceptions are a plugin's own page under Plugins (SETTINGS-313) and
+  Share's two, `#settings/share/add` and `#settings/share/help` (PAIRING-141, SETTINGS-846), from a closed list too. A page that is not there (Updates outside the tester's build) opens the list and the
   address says so. Back and Forward follow the address: a Settings address opens Settings at
   that page, an empty one (a Settings address going to none: Back out of Settings) closes it, and any other
   (a pairing link's, which its own reader takes) leaves Settings, and the page it is on, as it is.
@@ -2276,15 +2276,14 @@ no longer a page. _(Restart GameSlate is in the ticket's table but is **not buil
   itself again (exit 75 is the Windows launcher's convention, not a daemon feature), so the
   Danger zone shows no Restart row and no Restart button. It is built when a restart exists on
   every OS GameSlate runs on.
-- **SETTINGS-422** **Factory reset** is a row only where this device may reset (the main device or
-  the PC: PAIRING-60); anywhere else the page says "Factory reset is
-  only on the main device and on the PC itself." in its place (the maintainer, 2026-12-28: "Factory
+- **SETTINGS-422** **Factory reset** resets only where this device may (the primary device or
+  the PC: PAIRING-60); anywhere else its row is there, greyed (SETTINGS-848; the maintainer, 2026-12-28: "Factory
   reset option from settings has gone?", on an icon added again, which is a new device). Its popup says what goes ("Every device
-  is removed, the main one too. The next device to open GameSlate becomes the main device.", as
+  is removed, the primary one too. The next device to open GameSlate becomes the primary device.", as
   PAIRING-18 and 62 say) and what stays ("Your maps, notes, plugins and permissions. Your games and
   saves are never touched."), then asks with **Factory reset** (a red outline) and **Cancel**,
   which has the focus. The popup is the only confirmation: its button resets; Cancel and Escape
-  do nothing. The button on the main device's page (PAIRING-18) stays.
+  do nothing.
 - **SETTINGS-423** **Uninstall GameSlate**, on the PC's own browser with the installer's
   GameSlate: its popup asks "Uninstall GameSlate from this computer?", says what goes (the
   folder, the tray icon, the Start menu entry and the desktop icon, its entry in Windows' Apps
@@ -2376,7 +2375,9 @@ Settings' busy row goes to the game (#842, #865).
   box and Test are 44 px high.
 - **SETTINGS-582** When two steps of a breadcrumb line are long and one must give way, the earlier one
   keeps its words and the last one is cut: on a game's page under Permissions at 390 px the line
-  reads "Settings > Permissions > " and the game's title with an ellipsis, never "Per...".
+  reads "Settings > Permissions > " and the game's title with an ellipsis, never "Per...". The one
+  exception is Add a device: it keeps its words and "Share with another device" is the one cut (the
+  maintainer's picture, 2026-12-29).
 - **SETTINGS-583** On the Permissions list and a game's page, "Asks first" is in the page's ordinary
   colour: it is what most games say, and amber means only "waiting on you". It is amber only for a
   game with a question waiting for the player (the one Remove leaves, to agree to its plugin's files
@@ -2589,11 +2590,11 @@ blocks are on the game's permissions page, the build is on the game's page under
   the same value the front page's Spoilers row shows.
 - **SETTINGS-662** A game that already has its own level keeps it when the starting level is changed with no game
   playing, and so do its reveals; only games not yet chosen for start at the new one.
-- **SETTINGS-700** The page an unpaired device is shown (PAIRING-72), with a main device existing, says in its
+- **SETTINGS-700** The page an unpaired device is shown (PAIRING-72), with a primary device existing, says in its
   help (PAIRING-134) that a Home Screen icon deleted and added again counts as a new device. The page never names
-  Factory reset there: the PC's own page adds a device with no main device in hand (PAIRING-10), and **Make main**
-  beside the new device in the PC's own Settings (PAIRING-79) replaces a lost main one (#928, the maintainer on an
-  iPad, 2026-12-28; the lead's review of #970). The page named Make main too until the maintainer cut its help to
+  Factory reset there: the PC's own page adds a device with no primary device in hand (PAIRING-10), and **Make primary**
+  beside the new device in the PC's own Settings (PAIRING-79) replaces a lost primary one (#928, the maintainer on an
+  iPad, 2026-12-28; the lead's review of #970). The page named Make primary too until the maintainer cut its help to
   pairing (2026-12-29). Items 2 and 3 of #928 hold already: an
   unpaired device is shown no Settings (PAIRING-72), and the Spoilers page is SETTINGS-660 to 662.
 - **SETTINGS-620** The offer of a folder the PC found for a game ("Use this folder", GAMEDIR-07) lists
@@ -2662,32 +2663,32 @@ blocks are on the game's permissions page, the build is on the game's page under
 
 ## Settings → Share with another device: the paired devices' list (#983 items 4 to 6)
 
-The list on the PC's own page and the main device's. Item 5's other half (an iPad that calls
+The list on the PC's own page and the primary device's. Item 5's other half (an iPad that calls
 itself a Mac reading "iPad") needs the device to tell the PC it has a touch screen, a change to
 what the pairing request carries; it is not built here and waits for a decision.
 
 - **SETTINGS-740** Each paired device is a settings row, like the Plugins and Games rows: its name,
-  with "Main device" as a pill beside it when it is the main device, and when it was last seen on
-  a line below the name, never run on after it. Remove and Make main are Settings buttons on the
-  row, 44 px or more to touch, and the row wraps them under the text where they don't fit
-  (#983 item 4).
-- **SETTINGS-743** On a narrow screen a device row never squeezes its text: the name and the last
-  seen line keep a width of their own (200 px) and the buttons wrap under them as soon as both
-  don't fit the row, at any width, not at one screen size: a 390 px phone showed "Mac · Safari 2"
-  over two lines and the last seen line over four (#983 item 4, a real-browser finding). Proved
-  by: a web test that reads the stylesheet's rules for the row: the row wraps, the text's basis is
-  200 px with a minimum width, and the buttons wrap; the layout itself is checked in a browser.
+  the "Primary device" pill at the row's end when it is the primary device, and when it was last seen
+  on a line below the name, never run on after it. Remove and Make primary are Settings buttons,
+  44 px or more to touch, under the row once it is opened (SETTINGS-844; until 2026-12-29 they
+  stood on it, #983 item 4).
+- **SETTINGS-743** On a narrow screen a device's buttons never squeeze its text: they are under it,
+  and wrap where a word of theirs would be cut; beside the text are only the pill and the chevron,
+  which keep their own width, and a long name breaks rather than push them off the row. (Until
+  2026-12-29 the buttons stood beside the text: a 390 px phone showed "Mac · Safari 2" over two
+  lines and the last seen line over four, #983 item 4.) Proved by: a web test that reads the
+  stylesheet's rules for the row; the layout itself is checked in a browser.
 - **SETTINGS-741** Two devices the PC has given the same name are told apart by number, in the
   order of the devices' ids, which doesn't change, while the list stays drawn by last seen: a
-  device keeps its number when the list reorders, and a question or the offer after Make main that
+  device keeps its number when the list reorders, and a question or the offer after Make primary that
   is open names its device by id from the list as it is now, so it never gives the words of another
   device ("Mac · Safari", "Mac · Safari 2"). A name nobody else has is left as it is. The
-  number is in the list, the Remove and Make main questions, and the line naming the main device
-  (#983 item 5). Proved by: a test that swaps the list's order while each popup is open and finds
+  number is in the list and in the Remove and Make primary questions (#983 item 5); two devices given
+  one typed name are numbered alike. Proved by: a test that swaps the list's order while each popup is open and finds
   the name still that of the same id.
 - **SETTINGS-742** Remove asks first, in the app's own popup, naming the device ("Remove iPad ·
   Safari?"), with Cancel on the left and Remove on the right. Nothing is removed until Remove is
-  pressed: Cancel, Escape and a tap outside remove nothing (#983 item 6). The main device has no
+  pressed: Cancel, Escape and a tap outside remove nothing (#983 item 6). The primary device has no
   Remove, as before (PAIRING-60).
 
 ### Report a problem is its own page, and About is short (#895 items 9 and 10)
@@ -2862,12 +2863,11 @@ only hex, from the plugin's list or from the player's own file, is ever shown.)_
   `SH@image:A` can't share a key, and the second is no update to the first. _(the lead,
   2026-12-29, #1067: the second would read a game by its header alone, under an allowance for one
   exact image)_
-- **SETTINGS-834** The QR code in Share's "Show QR code" pop-up keeps a size that can be scanned at
-  every window the pop-up opens in: a square at least 180 px a side (the floor is also the pairing
-  code's in Settings, STEAMENTRY-15), on a phone on its side (932 x 430, 844 x 390, 667 x 375) as
-  on a phone upright or a Steam Deck; where the window is too short for the whole pop-up, the pop-up
-  scrolls and the code does not shrink. _(the lead, 2026-12-29, #1096: on a phone on its side the
-  code was 0 px high, so there was nothing to scan)_
+- **SETTINGS-834** The QR code of Add a device keeps a size that can be scanned at every window: a
+  square at least 180 px a side (STEAMENTRY-15), on a phone on its side (932 x 430, 844 x 390,
+  667 x 375) as on a phone upright or a Steam Deck; where the window is too short the page scrolls
+  and the code does not shrink. _(the lead, 2026-12-29, #1096, on the pop-up it was in then: on a
+  phone on its side the code was 0 px high, so there was nothing to scan)_
 
 ## Setting up Chat AI in steps
 
@@ -2945,3 +2945,41 @@ What goes out: the key, to its own provider only (SETTINGS-25), in requests that
   measured. The models suggested are Haiku 5.5 and Sonnet 5.6, which a device with no model starts on;
   one saved before stays as it was chosen. _(the lead, 2026-12-29: Opus 5.5 was sent a word for it that
   the documentation says it refuses)_
+
+## Share, Help and the Danger zone (the maintainer, 2026-12-29)
+
+From an approved picture: "I dont want the help dumped here, do we have a help page where you can
+place your accordian & maybe we add an i button next to 'Turn this off on public WiFi'".
+
+- **SETTINGS-843** Share with another device holds, in this order
+  and no more: the switch, one line under it with an i (NETWORK-44), **Add a device**, and **Your
+  devices**. No QR code, link, certificate, explanation or Factory reset is on it; what is wrong
+  (the PC's own words, the disc's) is still said there. A device that can't add others (paired, not
+  the primary) has "To add a device, use the primary device or the PC." in place of the button, and
+  **This device**, its own row.
+- **SETTINGS-844** A device is a row that opens on a press and closes on the next: its name, the
+  guessed kind under a typed name, "Connected now" or when it was last seen ("Last seen yesterday,
+  18:18"), the **Primary device** pill, a chevron. Open, it has **Rename**, and for a device that
+  isn't the primary **Remove** and, on the PC, **Make primary** between them; each still asks as
+  before (SETTINGS-742, PAIRING-79). When the PC's own browser is the primary the list starts with
+  a row **This PC** that has the pill and does not open.
+- **SETTINGS-845** Rename puts a field, **Name**, in place of the buttons, holding the typed
+  name or nothing, with the guess as its hint, and the focus in it. Save or Enter sends it; the
+  field stays with what was typed and the PC's words under it when the PC refuses; Cancel or Escape
+  puts it away. The focus then goes back to **Rename**. An answer to a Save that comes after Cancel
+  touches no field opened since; a refusal is then said on the device's row until the next Rename. The field and the buttons are 44 px or
+  more, and the field's text 16 px or more, so iOS doesn't zoom.
+- **SETTINGS-846** **Help** is a page of Settings, first in the Help group, `#settings/help`. Under
+  "Sharing with other devices" it has three questions, all closed, one answered at a time: "Is it
+  safe on public Wi-Fi?", "It won't connect", "What is the primary device?". The i of Share opens it
+  a step under Share, `#settings/share/help`, with the first question open and in view; the step
+  before returns to Share. GameSlate's certificate to compare is in the first answer on the PC's own
+  page only, while other devices may connect (PAIRING-20). The answers hold on every device that can
+  read them: a new code is made "on the PC or the primary device".
+- **SETTINGS-847** The i is a link of 44 x 44 px or more, named "Is it safe on public Wi-Fi?", that no
+  part of the switch's own row covers: a press on it never turns sharing off, by touch, key or
+  controller.
+- **SETTINGS-848** Factory reset is in the Danger zone and nowhere else in the app. Where the device may
+  not reset, its row keeps its place, icon and chevron, greyed, and a press says under it "Only the
+  primary device or the PC can do this." and opens nothing; that line is there, empty, before the
+  press, so a screen reader reads the words out. Replaces SETTINGS-422's sentence.

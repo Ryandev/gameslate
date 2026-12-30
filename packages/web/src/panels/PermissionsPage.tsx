@@ -9,7 +9,7 @@ import { usePcOs } from '../hooks/usePcOs.js';
 import { hashOfGamePlace } from '../settings/game-hash.js';
 import { hashOfPluginPlace } from '../settings/plugin-hash.js';
 import { FilesAsk } from './PluginFiles.js';
-import { UNPAIRED_NOTE } from './PairingSection.js';
+import { UNPAIRED_NOTE } from './pairing-notes.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import type { FileGrant, PluginsResponse, PluginView, ReadPlace } from '@gameslate/sdk';
 import { FilesSection } from './PermissionDetails.js';

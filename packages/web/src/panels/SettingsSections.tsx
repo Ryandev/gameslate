@@ -1,23 +1,13 @@
 /* The sections of Settings (SettingsPage.tsx lays them out as cards). */
 import type { ReactNode } from 'react';
 import type { ChatOptions } from '../settings/appConfig.js';
-import { IconQr } from '../icons.js';
 import type { LlmSettings } from '../ai/ai-settings.js';
 import type { UsageRecord } from '../ai/llm-usage.js';
 import type { OnReplyUsage } from '../ai/reply-count.js';
-import { DiscLine, type DiscRead } from './DiscLine.js';
 import type { PairingApi } from '../hooks/usePairing.js';
 import type { ProblemFocus } from '../problem-focus.js';
 import type { PluginFocus } from '../hooks/useShellState.js';
 import type { ConsentAnswer, ConsentState } from '../session/consent-messages.js';
-import { PairingSection } from './PairingSection.js';
-import {
-    AddressFallback,
-    AuthorityFingerprint,
-    CopyLinkButton,
-    SecurityNote,
-} from './ShareSheet.js';
-import { authorityOf, NetworkSwitch, type NetworkRead } from './NetworkSwitch.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import type { SpoilerSettings } from './SpoilerSection.js';
 
@@ -78,47 +68,6 @@ export function StatusSummary(props: SettingsPageProps) {
             <span className="screens-count-mono">
                 {connectedClients} {connectedClients === 1 ? 'screen' : 'screens'}
             </span>
-        </div>
-    );
-}
-
-/** Share with another device: the network switch, then, while other devices may connect, the
- * QR code and the link (NETWORK-09, 10). */
-export function ShareSection(props: {
-    onShowQr: () => void;
-    disc: DiscRead;
-    network: NetworkRead;
-    setNetwork: (lan: boolean) => void;
-    /** the link another device opens (`shareLink`), or null while none can */
-    link: string | null;
-    /** the same by the PC's address (`shareAddressLink`) */
-    addressLink: string | null;
-    /** who this page is to the PC, and on the PC its devices (PAIRING-11..18) */
-    pairing: PairingApi;
-}) {
-    const { link } = props;
-    return (
-        <div className="settings-section share-section">
-            <DiscLine disc={props.disc} show="problems" />
-            <NetworkSwitch network={props.network} set={props.setNetwork} />
-            {link !== null && (
-                <>
-                    <p className="qr-help">
-                        Open GameSlate on a phone or tablet by scanning a code.
-                    </p>
-                    <div className="qr-actions-row">
-                        <button type="button" className="tool-btn" onClick={props.onShowQr}>
-                            <IconQr />
-                            <span>Show QR code</span>
-                        </button>
-                        <CopyLinkButton url={link} />
-                    </div>
-                    <AddressFallback link={props.addressLink} />
-                    <AuthorityFingerprint authority={authorityOf(props.network.view)} />
-                    <PairingSection api={props.pairing} />
-                    <SecurityNote />
-                </>
-            )}
         </div>
     );
 }

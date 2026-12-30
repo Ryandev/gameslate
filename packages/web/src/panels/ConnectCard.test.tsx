@@ -37,7 +37,7 @@ const OFF: NetworkAccessResponse = {
 const ON: NetworkAccessResponse = {
     lan: true,
     fixed: false,
-    link: 'https://gamingpc.local:4310/',
+    link: 'http://gamingpc.local:4310/',
     addressLink: 'http://192.168.1.20:4310/',
     secureLink: 'https://gamingpc.local:4310/',
     authority: null,
@@ -153,7 +153,9 @@ describe('the press and the code card', () => {
         ]);
         expect(said(r)).toContain(CONNECT_AFTER.replace(/'/g, '’'));
         expect(r.container.querySelector('.share-qr')).not.toBeNull();
-        expect(r.container.querySelector('.share-url')?.textContent).toBe(ON.link);
+        expect(r.container.querySelector('.add-address')?.textContent).toBe(
+            'http://192.168.1.20:4310',
+        );
         expect(r.button('Turn off')).toBeDefined();
         r.click(r.button('Turn off'));
         await settle();
@@ -347,7 +349,7 @@ describe('where the page shows it', () => {
     const shell = (streaming: boolean, pairing: PairingView | undefined = PC) =>
         render(shellOf(streaming ? 'streaming' : 'not-streaming', pairing));
 
-    it('FIRSTRUN-03, 04: with a game showing, the card comes up over it only when the PC says it just asked, and can be closed', async () => {
+    it('FIRSTRUN-03, FIRSTRUN-04: with a game showing, the card comes up over it only when the PC says it just asked, and can be closed', async () => {
         const asked: Pc = { network: ON, asked: true, calls: [] };
         stubPc(asked);
         const r = shell(true);
@@ -453,19 +455,30 @@ describe('the card’s other looks', () => {
         const { r } = await card({ network: ON, calls: [] });
         expect(said(r)).toContain('Scan this with your phone’s camera');
         const side = r.container.querySelector('.connect-code .connect-side');
-        expect(side?.querySelector('.share-url')?.textContent).toBe(ON.link);
+        expect(side?.querySelector('.add-address')?.textContent).toBe('http://192.168.1.20:4310');
         expect(side?.querySelector('button')?.textContent).toBe('Turn off');
         const about = r.container.querySelector('details.connect-about');
         expect(about?.hasAttribute('open')).toBe(false);
         expect(about?.querySelector('summary')?.textContent).toBe('About this connection');
-        /* the long text (the security note, the address by number) is inside it, nothing of it outside */
+        /* the long text (what the connection means) is inside it, nothing of it outside */
         expect(about?.textContent).toContain(CONNECT_AFTER.replace(/'/g, '’'));
         expect(
             r.container.querySelector('.connect-card > .qr-help, .connect-card > .security-note'),
         ).toBeNull();
     });
 
-    it('FIRSTRUN-03, 01: the code screen says the public Wi-Fi line and Windows’ own question, in one short line', async () => {
+    it('FIRSTRUN-103: the QR code is the PC’s address, with the name to try under it; with no address it is the name alone', async () => {
+        const qr = (r: ReturnType<typeof render>) =>
+            r.container.querySelector('.share-qr')?.getAttribute('aria-label');
+        const { r } = await card({ network: ON, calls: [] });
+        expect(qr(r)).toBe('QR code for http://192.168.1.20:4310/');
+        expect(said(r)).toContain('Doesn’t open? Try http://gamingpc.local:4310');
+        const none = await card({ network: { ...ON, addressLink: null }, calls: [] });
+        expect(qr(none.r)).toBe('QR code for http://gamingpc.local:4310/');
+        expect(said(none.r)).not.toContain('Doesn’t open?');
+    });
+
+    it('FIRSTRUN-03, FIRSTRUN-01: the code screen says the public Wi-Fi line and Windows’ own question, in one short line', async () => {
         const { r } = await card({ network: ON, calls: [] });
         expect(r.container.querySelector('.connect-wifi')?.textContent).toBe(
             'On public Wi-Fi, turn this off. Windows may ask whether to allow GameSlate: choose Allow.',
@@ -518,12 +531,12 @@ describe('the card’s other looks', () => {
         }
     });
 
-    it('FIRSTRUN-04: a press the PC refuses for want of a main device (its code) reads who the page is again, so a reset under an open page is claimed', async () => {
+    it('FIRSTRUN-04: a press the PC refuses for want of a primary device (its code) reads who the page is again, so a reset under an open page is claimed', async () => {
         const recheck = vi.fn();
         const pc: Pc = {
             network: OFF,
-            refuse: 'GameSlate has no main device yet',
-            refuseCode: 'no-main-device',
+            refuse: 'GameSlate has no primary device yet',
+            refuseCode: 'no-primary-device',
             calls: [],
         };
         stubPc(pc);
@@ -539,7 +552,7 @@ describe('the card’s other looks', () => {
         const recheck = vi.fn();
         const pc: Pc = {
             network: OFF,
-            refuse: 'GameSlate has no main device yet',
+            refuse: 'GameSlate has no primary device yet',
             calls: [],
         };
         stubPc(pc);
@@ -556,7 +569,7 @@ describe('the card’s other looks', () => {
         stubPc({ network: OFF, unreadable: true, calls: [] });
         render(<ConnectCard pairing={PHONE} away={0} recheck={recheck} />);
         await settle();
-        stubPc({ network: OFF, refuse: 'x', refuseCode: 'no-main-device', calls: [] });
+        stubPc({ network: OFF, refuse: 'x', refuseCode: 'no-primary-device', calls: [] });
         const phone = render(<ConnectCard pairing={PHONE} away={0} recheck={recheck} />);
         await settle();
         phone.unmount();

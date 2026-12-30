@@ -14,7 +14,7 @@ import { CROSS_ORIGIN, fromOwnPage, isThisComputer, type AskingRequest } from '.
 import { readRequestBody } from '../config/boundaries.js';
 import { saveLanAccess } from '../config/daemon-config.js';
 import { isLoopbackAddress, Listeners, listenAddresses } from './listeners.js';
-import { getPrimaryLanIp, startMdnsResponder } from './mdns.js';
+import { findPrimaryLanIp, getPrimaryLanIp, startMdnsResponder } from './mdns.js';
 import type { Route } from '../http/routes.js';
 import type { DaemonOptions } from '../server.js';
 import { currentOs, wallClockMs, type OsNetwork } from '@gameslate/sources';
@@ -56,15 +56,15 @@ export function fixedOnByEnv(env: Readonly<Record<string, string | undefined>>):
 
 const MAX_BODY_CHARS = 100;
 
-/** The code the refusal for want of a main device carries, for the PC's own page to act on (it
+/** The code the refusal for want of a primary device carries, for the PC's own page to act on (it
  * reads who it is again and claims): never the words, which are the player's. */
-export const NO_MAIN_CODE = 'no-main-device';
+export const NO_PRIMARY_CODE = 'no-primary-device';
 
-/** Why the network is not turned on while GameSlate has no main device (FIRSTRUN-04): the first
+/** Why the network is not turned on while GameSlate has no primary device (FIRSTRUN-04): the first
  * device to claim would become it, and that must be the PC's own page, not whoever is on the
  * network first. The page claims, then its button does the rest. */
 export const NO_MAIN_TO_LET_IN =
-    "GameSlate has no main device yet, so it can't let other devices in: open GameSlate on this computer first.";
+    "GameSlate has no primary device yet, so it can't let other devices in: open GameSlate on this computer first.";
 
 /** The link another device opens (PAIRING-05): the landing page on the one https name, plain
  * http, which every device can open before it has GameSlate's certificate. Throws before https
@@ -105,7 +105,7 @@ export function daemonHttps(
         opts.pcNames ??
         (async () => ({
             httpsName: (await avahi()) ?? daemon.mdnsFqdn,
-            ip: getPrimaryLanIp(),
+            ip: await findPrimaryLanIp(),
         }));
     return new HttpsService({
         store: new CertificateStore({
@@ -127,7 +127,7 @@ export function daemonNetwork(
     daemon: {
         serve: (server: EventEmitter) => void;
         mdnsFqdn: string;
-        /** whether GameSlate has a main device (PAIRING-59) */
+        /** whether GameSlate has a primary device (PAIRING-59) */
         hasMain?: () => boolean;
     },
     /** the core's list of Windows games: a test gives its own */
@@ -170,7 +170,7 @@ export interface NetworkAccessOptions {
     fixed: boolean;
     /** never on: the developer build (this computer only) */
     loopbackOnly?: boolean;
-    /** whether GameSlate has a main device: other devices are let in only then (FIRSTRUN-04).
+    /** whether GameSlate has a primary device: other devices are let in only then (FIRSTRUN-04).
      * Unset where pairing is not part of what is run. */
     hasMain?: () => boolean;
     listeners: SwitchListeners;
@@ -396,7 +396,7 @@ export class NetworkAccess {
         if (refused !== null)
             return reply(res, 500, {
                 error: refused,
-                ...(refused === NO_MAIN_TO_LET_IN ? { code: NO_MAIN_CODE } : {}),
+                ...(refused === NO_MAIN_TO_LET_IN ? { code: NO_PRIMARY_CODE } : {}),
             });
         reply(res, 200, this.view(req));
     }

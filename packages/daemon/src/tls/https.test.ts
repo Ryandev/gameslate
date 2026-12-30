@@ -260,13 +260,13 @@ describe('plain http from the network', () => {
     it('PAIRING-36: opened by address, tries the one name first and tells an iPhone or iPad to use it', async () => {
         const byAddress = (await plain(LAN, { path: '/' })).body.toString();
         expect(byAddress).toContain(`data-named="https://${HTTPS_NAME}:${port}/"`);
-        expect(byAddress).toContain('On iPhone and iPad, GameSlate works only by its name');
+        expect(byAddress).toContain('iPhone and iPad open GameSlate by its name');
         expect(byAddress).toContain(`href="http://${HTTPS_NAME}:${port}/"`);
         const byName = (
             await plain(LAN, { path: '/', headers: { host: `${HTTPS_NAME}:${port}` } })
         ).body.toString();
         expect(byName).not.toContain('data-named="');
-        expect(byName).not.toContain('works only by its name');
+        expect(byName).not.toContain('One more tap');
     });
 
     it.each([
@@ -297,7 +297,7 @@ describe('plain http from the network', () => {
         expect(res.status).toBe(404);
     });
 
-    it('PAIRING-03, 69: refuses the live socket to plain http from the network and to an unpaired device; loopback and a paired device on https open', async () => {
+    it('PAIRING-03, PAIRING-69: refuses the live socket to plain http from the network and to an unpaired device; loopback and a paired device on https open', async () => {
         const outcome = async (url: string, options: object = {}) => {
             const ws = new WebSocket(url, options);
             const said = await new Promise<string>(resolve => {

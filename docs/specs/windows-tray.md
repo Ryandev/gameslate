@@ -148,11 +148,11 @@ the browser page stays the only real UI. The tray is a way in, and a way to rest
 
 - **TRAY-13** The menu offers **Factory reset…** (PAIRING-18). Chosen, or posted to the tray's
   window, it first asks in a Windows message box, "Factory reset": "Factory reset GameSlate?
-  Every device is removed, including the main one. The next device to open GameSlate becomes the
-  main device.", with Yes and No, No the default. Yes removes every paired device, the primary
+  Every device is removed, including the primary one. The next device to open GameSlate becomes the
+  primary device.", with Yes and No, No the default. Yes removes every paired device, the primary
   and every pending code and closes their connections, as the page's Factory reset does
   (PAIRING-62); GameSlate is then fresh, and the next device to load it becomes the primary
-  (PAIRING-59): every entry point resets the same way, the main device too (the maintainer,
+  (PAIRING-59): every entry point resets the same way, the primary device too (the maintainer,
   2026-12-22, decision 7). It needs no device's page: it is for a player who has no access to the primary.
   No changes nothing, and so does GameSlate stopping while the box is open. A reset whose file can't be written
   changes nothing either: every device stays paired and connected. A second reset while the box is open asks
@@ -192,8 +192,8 @@ Nothing new leaves the laptop. What crosses a boundary:
   Factory reset: its message box guards against a mistaken click, not against a program, which
   can answer the box as well. A program running as the player can do all of that already (end
   the process, open a URL, post to `/api/pairing/reset` on loopback, which is the PC), so this
-  opens nothing new. The reset removes every device, the main one too, and lets none in; the
-  next device to load GameSlate becomes the main device (PAIRING-59, and "Not covered" in
+  opens nothing new. The reset removes every device, the primary one too, and lets none in; the
+  next device to load GameSlate becomes the primary device (PAIRING-59, and "Not covered" in
   `pairing.md`).
 
 ## Not in this slice

@@ -113,7 +113,7 @@ describe('TrayCommands', () => {
         commands.run('open');
         expect(did).toEqual([
             'factory-reset',
-            '[tray] Factory reset: every device, the main one too, and every pending code is removed',
+            '[tray] Factory reset: every device, the primary one too, and every pending code is removed',
             'open',
         ]);
     });

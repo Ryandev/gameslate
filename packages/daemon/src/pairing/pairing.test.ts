@@ -880,7 +880,7 @@ describe("the first-boot answer for the PC's page (PAIRING-65)", () => {
         await fromPc({ path: FIRST_BOOT, body: {} });
     });
 
-    it("PAIRING-65: a reset from the main device's own page cannot open the PC's browser, so it tells the PC's page nothing", async () => {
+    it("PAIRING-65: a reset from the primary device's own page cannot open the PC's browser, so it tells the PC's page nothing", async () => {
         await resetOnPc();
         await fromPc({ path: FIRST_BOOT, body: {} });
         const claimed = await fromDevice({ path: '/api/pairing/claim', body: {} });
@@ -909,7 +909,7 @@ describe("the first-boot answer for the PC's page (PAIRING-65)", () => {
         await pairDevice();
         const page = await fromPc({ path: RESET_PAGE_PATH });
         expect(page.body).toContain(
-            `No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its main device. On this PC, open http://localhost:${port}/ in its browser; on another device, open http://${HTTPS_NAME}:${port}/.`,
+            `No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its primary device. On this PC, open http://localhost:${port}/ in its browser; on another device, open http://${HTTPS_NAME}:${port}/.`,
         );
     });
 });

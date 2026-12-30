@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEVICE_LIFETIME_MS, PairingStore } from './store.js';
 
-/* PAIRING-79: the PC moves the main device to another paired device, in one write. */
+/* PAIRING-79: the PC moves the primary device to another paired device, in one write. */
 
 const IPAD =
     'Mozilla/5.0 (iPad; CPU OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1';
@@ -39,7 +39,7 @@ const fileOf = (configDir: string) =>
         primary?: { kind: string; id?: string };
     };
 
-/** A store whose main device is the first of two paired devices. */
+/** A store whose primary device is the first of two paired devices. */
 function twoDevices() {
     const s = storeIn();
     const first = s.store.claimForDevice(IPAD, null);
@@ -48,8 +48,8 @@ function twoDevices() {
     return { ...s, first: first.device.id, second };
 }
 
-describe('Make main (PAIRING-79)', () => {
-    it('PAIRING-79: the chosen device becomes the main device in one write, and the old one stays paired without it', () => {
+describe('Make primary (PAIRING-79)', () => {
+    it('PAIRING-79: the chosen device becomes the primary device in one write, and the old one stays paired without it', () => {
         const s = twoDevices();
         expect(s.store.makeMain(s.second)).toEqual({
             kind: 'made',
@@ -95,7 +95,7 @@ describe('Make main (PAIRING-79)', () => {
         expect(s.store.spendCode(code, '192.168.1.50', IPAD)).toEqual({ kind: 'refused' });
     });
 
-    it('PAIRING-79: a write that fails changes nothing: the old main device and the pending codes stay', () => {
+    it('PAIRING-79: a write that fails changes nothing: the old primary device and the pending codes stay', () => {
         const s = twoDevices();
         s.store.addCode();
         fs.chmodSync(s.configDir, 0o500);
@@ -116,14 +116,14 @@ describe('Make main (PAIRING-79)', () => {
         expect(s.store.pendingCodes()).toHaveLength(1);
     });
 
-    it('PAIRING-79: the device that already is the main device is told so, and nothing is written', () => {
+    it('PAIRING-79: the device that already is the primary device is told so, and nothing is written', () => {
         const s = twoDevices();
         s.store.addCode();
         expect(s.store.makeMain(s.first)).toEqual({ kind: 'already' });
         expect(s.store.pendingCodes()).toHaveLength(1);
     });
 
-    it("PAIRING-79: with the PC's own browser as the main device, the chosen device takes over and the PC still manages", () => {
+    it("PAIRING-79: with the PC's own browser as the primary device, the chosen device takes over and the PC still manages", () => {
         const s = storeIn();
         s.store.claimForPc();
         const id = pair(s.store, '192.168.1.41');
@@ -131,7 +131,7 @@ describe('Make main (PAIRING-79)', () => {
         expect(s.store.main()).toEqual({ kind: 'device', id });
     });
 
-    it('PAIRING-110: an old main device unseen for over 400 days stays paired after the move, in the file too, and a later read does not write', () => {
+    it('PAIRING-110: an old primary device unseen for over 400 days stays paired after the move, in the file too, and a later read does not write', () => {
         const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-main-'));
         folders.push(configDir);
         const clock = { wall: Date.UTC(2026, 11, 28, 21) };
@@ -157,7 +157,7 @@ describe('Make main (PAIRING-79)', () => {
         expect(saved.devices.map(d => d.id)).toContain(first.device.id);
     });
 
-    it('PAIRING-79: with no main device yet, the chosen device takes the claim', () => {
+    it('PAIRING-79: with no primary device yet, the chosen device takes the claim', () => {
         const s = storeIn();
         const id = pair(s.store, '192.168.1.41');
         expect(s.store.main()).toEqual({ kind: 'none' });

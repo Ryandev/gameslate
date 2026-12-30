@@ -201,13 +201,14 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/network': 'paired',
             'POST /api/certificate/reset': 'pc',
             'GET /api/pairing': 'anyone',
-            /* PAIRING-60: the main device or the PC */
+            /* PAIRING-60: the primary device or the PC */
             'POST /api/pairing/add': 'primary',
             'POST /api/pairing/cancel': 'primary',
             'POST /api/pairing/remove': 'primary',
             'POST /api/pairing/reset': 'primary',
-            /* PAIRING-79: the PC moves the main device */
+            /* PAIRING-79: the PC moves the primary device */
             'POST /api/pairing/main': 'pc',
+            'POST /api/pairing/rename': 'paired',
             'POST /api/pairing/pair': 'anyone',
             /* PAIRING-59: the first load's claim */
             'POST /api/pairing/claim': 'anyone',

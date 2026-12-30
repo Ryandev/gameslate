@@ -8,7 +8,7 @@ import { CONNECT_LABEL } from '../tray/menu.js';
  * `gameslate connect` (docs/specs/first-run.md, FIRSTRUN-05): the same act as the tray's
  * "Connect a phone or tablet", for a PC with no tray (Linux). It asks the GameSlate running here
  * over the loopback route, which takes it only from the PC itself (NETWORK-03's checks), then opens
- * the PC's page, which shows the card. With no main device GameSlate turns nothing on: the page
+ * the PC's page, which shows the card. With no primary device GameSlate turns nothing on: the page
  * claims, and its button does the rest.
  */
 
@@ -18,7 +18,7 @@ const OutcomeSchema = z.object({
 });
 
 export const CONNECT_NO_MAIN =
-    'GameSlate has no main device yet, so nothing was turned on: the page on this PC becomes the main device, and its button then lets a phone or tablet connect.';
+    'GameSlate has no primary device yet, so nothing was turned on: the page on this PC becomes the primary device, and its button then lets a phone or tablet connect.';
 
 /** Runs `gameslate connect`; the exit code. Opening nothing is not a failure: the link is
  * printed where there is no screen or the opener won't start. */
