@@ -206,11 +206,10 @@ lines of FILES-06 stay for the terminal, an install's preview and a game's page.
   What stands beside a yes is true once it is given: where that yes ends a hold (SETTINGS-671), the
   question says of each folder what will be so then. A folder switched off by its own name stays off
   and says so; one that was only held and isn't here is on when it appears, and nothing is said of it.
-- **FILES-43** A file whose real place is inside a folder the player switched off is never read through a
-  folder around it: `~/Games/x` with `mods/*.bin` reads nothing in `~/Games/x/mods` while that is off,
+- **FILES-43** A file whose real place is inside a folder the player switched off is never read for maps
+  through a folder around it: `~/Games/x` with `mods/*.bin` reads nothing in `~/Games/x/mods` while that is off,
   nor does a `*` that reaches it, nor a subfolder that is a link into it. It is left out of what a build
-  is handed, in the app and in `extract-assets`, of the search for a disc (DISC-23), and of what the
-  list says is read. The bullet of a named
+  is handed, in the app and in `extract-assets`, and of what the list says is read. The bullet of a named
   subfolder that is off carries its own switch, or, where this game has none for it, no switch and
   "Found on this PC, and switched off", never the switch of the folder around it, which is on; a folder
   read both by its own name and through the one around it is one bullet, with its own switch;

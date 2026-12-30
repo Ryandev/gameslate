@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { offDirs } from './switched-off.js';
 import { discMessage, type PluginManifest } from '@gameslate/sdk';
 import type { ConsoleImage, Platform } from '@gameslate/sources';
 import type { PinnedSource } from '../config/build-pins.js';
@@ -75,11 +74,7 @@ function write(rel: string, text: string): string {
 
 function search(log: (line: string) => void = () => {}) {
     const pc = (): PcGameFolders => gameFolderRoots(home, () => {});
-    const discs = new DiscSearch({
-        platforms: [fakeConsole],
-        log,
-        switches: () => ({ off: [], held: () => false }),
-    });
+    const discs = new DiscSearch({ platforms: [fakeConsole], log });
     return {
         pc,
         s: {
@@ -97,78 +92,6 @@ beforeEach(() => {
     identified = [];
 });
 afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
-
-describe('DISC-23, FILES-43, 44: a disc in a folder the player switched off', () => {
-    const within = () => [game('g', ['~/Games/x', '~/Games/x/mods'])];
-    const patterns = () => {
-        const [g] = within();
-        g!.inputs = [
-            { label: 'a', folders: ['~/Games/x'], files: ['*.bin', '*/*.bin', 'mods/*.bin'] },
-            { label: 'b', folders: ['~/Games/x/mods'], files: ['*.bin'] },
-        ];
-        return [g!];
-    };
-    const look = (
-        over: { off?: string[]; held?: boolean; problem?: string },
-        games: Game[] = patterns(),
-        blocked: PinnedSource[] = [],
-    ) => {
-        const pc = gameFolderRoots(home, () => {});
-        const { off = [], held = false, problem } = over;
-        const discs = new DiscSearch({
-            platforms: [fakeConsole],
-            log: () => {},
-            switches: () =>
-                problem === undefined ? { off: offDirs(off, pc), held: () => held } : { problem },
-        });
-        const found = discs.look(games, [reader('g')], pc, blocked);
-        return { found, says: discMessage(discStatusOf(found, pc)) };
-    };
-
-    it('DISC-23, FILES-43: is not opened through the folder around it, and is not said to be missing', () => {
-        const file = write('Games/x/mods/M.bin', `DISC:${BUILD}`);
-        expect(look({}).found).toMatchObject({ kind: 'found', disc: { file } });
-        identified = [];
-        const off = look({ off: ['~/Games/x/mods'] });
-        expect(off.found).toMatchObject({ kind: 'none', switchedOff: ['~/Games/x/mods'] });
-        expect(identified).toEqual([]);
-        expect(off.says).toBe(
-            "GameSlate didn't find a game disc. Put your disc's files in ~/Games/x, and it finds it by itself. It didn't look in folders switched off in Permissions: ~/Games/x/mods.",
-        );
-    });
-
-    it('DISC-23, FILES-44: a folder with its own switch on is searched though the one around it is off', () => {
-        const file = write('Games/x/mods/M.bin', `DISC:${BUILD}`);
-        write('Games/x/O.bin', `DISC:${OTHER}`);
-        const { found } = look({ off: ['~/Games/x'] });
-        expect(found).toMatchObject({ kind: 'found', disc: { file } });
-        expect(identified).toEqual([file]);
-    });
-
-    it('DISC-23: with every folder off, or the game’s maps held, it says it did not look there', () => {
-        write('Games/x/A.bin', `DISC:${BUILD}`);
-        const only = [game('g', ['~/Games/x', '~/Games/gone'])];
-        for (const over of [{ off: ['~/Games/x', '~/Games/gone'] }, { held: true }]) {
-            const { says } = look(over, only);
-            expect(says).toBe(
-                "GameSlate didn't look for a game disc in folders switched off in Permissions: ~/Games/x.",
-            );
-        }
-        expect(identified).toEqual([]);
-        /* a blocked game's look, which would find nothing either, never takes its place */
-        const other = [...only, game('b', ['~/Games/Other'])];
-        fs.mkdirSync(path.join(home, 'Games/Other'));
-        expect(
-            look({ off: ['~/Games/x', '~/Games/gone'] }, other, [reader('b', [OTHER])]).says,
-        ).toContain('~/Games/x.');
-    });
-
-    it('DISC-23, SETTINGS-78: nothing is searched while the switches can’t be read', () => {
-        write('Games/x/A.bin', `DISC:${BUILD}`);
-        expect(look({ problem: 'Damaged.' }).says).toBe('Damaged.');
-        expect(identified).toEqual([]);
-    });
-});
 
 describe('the disc search', () => {
     describe('SETTINGS-75: with a game blocked', () => {
@@ -416,11 +339,7 @@ describe("the disc search when Windows can't say where the player's own files ar
         write('Games/PSX/Game.bin', `DISC:${BUILD}`);
         write('Games/PSX/Game.cue', 'FILE "Game.bin" BINARY\n');
         const lines: string[] = [];
-        const discs = new DiscSearch({
-            platforms: [fakeConsole],
-            log: l => lines.push(l),
-            switches: () => ({ off: [], held: () => false }),
-        });
+        const discs = new DiscSearch({ platforms: [fakeConsole], log: l => lines.push(l) });
         const cantTell = { ...gameFolderRoots(home, () => {}), buildFoldersProblem: 'no answer' };
         const games = [game('g', ['~/Games/PSX'])];
         const look = discs.look(games, [reader('g')], cantTell);

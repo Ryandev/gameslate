@@ -249,9 +249,6 @@ export class PluginControl {
         return now.kind === 'ok' && mapsHeldFor(now, of.pluginId, of.gameId);
     }
 
-    /** What the player switched off now, for a search that reads files by itself (DISC-23). */
-    folderSwitches = (pc: PcGameFolders) => perm.folderSwitches(this, pc);
-
     /** Records the grants the page showed for a loaded or hidden plugin (FILES-08, 11). */
     acceptFiles(pluginId: string, shown: readonly FileGrant[], gameId?: string): string | null {
         return perm.acceptFiles(this, { pluginId, shown, gameId });

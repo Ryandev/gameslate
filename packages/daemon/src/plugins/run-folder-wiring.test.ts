@@ -10,6 +10,7 @@ import { RunningFolders } from '../game-folders/running-folders.js';
 import { grantsFor, loaded } from '../testing/plugin-control.js';
 import type { ReadPlace } from '@gameslate/sdk';
 import { PluginControl } from './control.js';
+import { reconcilePermissions } from './permission-host.js';
 import { foundFolderPosts } from './found-folders.js';
 
 /* GAMEDIR-40..43 over the real parts: the consent desk the daemon makes (`daemonConsent`), the
@@ -317,20 +318,28 @@ describe('FILES-43, 44: a switched-off folder inside one that is read', () => {
             'Files in a folder you switched off were not read. If the maps need them, switch it on in Permissions.',
         );
     });
+});
 
-    it('DISC-23: the control says which folders are off, and why nothing can tell', () => {
-        const w = world();
-        w.off(MODS);
-        const pc = w.control.pcFolders();
-        const now = w.control.folderSwitches(pc);
-        expect(now).toMatchObject({ off: [path.join(home, 'Games/x/mods')] });
-        expect('held' in now && now.held(w.gameId)).toBe(false);
-        w.off(X);
-        const held = w.control.folderSwitches(pc);
-        expect('held' in held && held.held(w.gameId)).toBe(true);
-        expect('held' in held && held.held('another')).toBe(false);
-        fs.writeFileSync(path.join(home, 'cfg', 'reading-blocks.json'), '{broken');
-        expect(w.control.folderSwitches(pc)).toEqual({ problem: expect.stringMatching(/blocked/) });
+describe('SETTINGS-297: a folder switched off by a link’s name before its real path was saved beside it', () => {
+    it('SETTINGS-297: gets its real path when the plugins load, so it stays off when the link goes', () => {
+        const [link, real] = ['link', 'real'].map(n => path.join(home, 'Games', n)) as [
+            string,
+            string,
+        ];
+        const r = rig([{ ...main, folders: ['~/Games/link', '~/Games/real'] }]);
+        r.put('Games/real', 'a.o2r');
+        fs.symlinkSync(real, link);
+        const file = path.join(home, 'cfg', 'reading-blocks.json');
+        fs.writeFileSync(file, JSON.stringify({ games: [], folders: ['~/Games/link'] }));
+        reconcilePermissions(r.control);
+        fs.unlinkSync(link);
+        expect(r.control.startJob(r.gameId, '~/Games/real')).toBe(
+            'that folder is blocked in Settings',
+        );
+        /* a second pass adds nothing */
+        const before = fs.readFileSync(file, 'utf8');
+        reconcilePermissions(r.control);
+        expect(fs.readFileSync(file, 'utf8')).toBe(before);
     });
 });
 

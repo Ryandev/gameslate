@@ -201,24 +201,3 @@ describe('SETTINGS-297: a folder switched off by a link’s name stays off when 
         expect(savedFolders()).toEqual([LINK, dirA()]);
     });
 });
-
-describe('SETTINGS-297: a folder switched off by a link’s name before its real path was saved beside it', () => {
-    it('SETTINGS-297: gets its real path when the plugins load, so it stays off when the link goes', () => {
-        const [link, real] = [path.join(home, 'Games', 'link'), path.join(home, 'Games', 'real')];
-        fs.mkdirSync(real, { recursive: true });
-        fs.symlinkSync(real, link);
-        fs.writeFileSync(
-            path.join(cfg, 'reading-blocks.json'),
-            JSON.stringify({ games: [], folders: ['~/Games/link'] }),
-        );
-        const names = ['~/Games/link', '~/Games/real'];
-        start(names).writer.reconcile(false);
-        fs.unlinkSync(link);
-        const later = start(names);
-        expect(later.isOff('~/Games/real')).toBe(true);
-        /* a second pass adds nothing */
-        const before = blocksFile();
-        later.writer.reconcile(false);
-        expect(blocksFile()).toBe(before);
-    });
-});

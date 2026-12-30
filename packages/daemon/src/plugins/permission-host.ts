@@ -1,9 +1,8 @@
-import { mapsHeldFor } from '../attach/reading-blocks.js';
-import { offDirs, type FolderSwitchesNow } from '../game-folders/switched-off.js';
 import type { PluginControl } from './control.js';
 import { gameFolderChoices } from '../game-folders/agreed-folders.js';
 import { seenOnce } from '../game-folders/folder-checks.js';
 import { hasDiscToFind } from '../game-folders/disc-search.js';
+import { saveLinkTargets } from '../attach/link-targets.js';
 import type { PermissionHost } from '../attach/permission-writes.js';
 import { isWindowsProgram } from '../attach/consent-decision.js';
 import { pcIsWindows } from '../config/build-pins.js';
@@ -269,24 +268,6 @@ export function setPluginFeature(
         : control.permissions.setPluginMaps(pluginId, gameIds, on);
 }
 
-/** What the player switched off now, or why nothing can tell. */
-export function folderSwitches(
-    control: PluginControl,
-    pc: PcGameFolders,
-): FolderSwitchesNow | { problem: string } {
-    const now = control.opts.blocks.now();
-    if (now.kind === 'problem') return { problem: now.reason };
-    const owners = new Map(
-        control
-            .loadedPlugins()
-            .plugins.flatMap(p => p.manifest.games.map(g => [g.id, p.manifest.id] as const)),
-    );
-    return {
-        off: offDirs(now.folders, pc),
-        held: gameId => mapsHeldFor(now, owners.get(gameId) ?? '', gameId),
-    };
-}
-
 /** Moves what the old plugin-wide switches held to each game, as far as it can now; a reason it
  * couldn't goes to the journal, and the held switches keep their games off until it can. */
 export function reconcilePermissions(control: PluginControl): void {
@@ -295,6 +276,12 @@ export function reconcilePermissions(control: PluginControl): void {
     if (control.opts.consents !== undefined) return;
     const why = control.permissions.reconcile(false);
     if (why !== null) control.opts.log(`[permissions] not moved to each game yet: ${why}`);
+    const now = control.opts.blocks.now();
+    /* while the switches can't be read nothing is added to them: every folder is off (SETTINGS-78) */
+    if (now.kind === 'problem') return;
+    const pc = control.opts.gameFolders();
+    const { blocks, log } = control.opts;
+    saveLinkTargets({ blocks, log, linkTarget: f => linkTarget(f, pc) }, now.folders);
 }
 
 /** Why a build of `gameId` from `folder` may not start, or null: maps held, the first-time prompt

@@ -9,13 +9,6 @@ import type { ReadableInputs } from './input-folders.js';
  * one is read through its own switch (FILES-44): only what lies inside the folder read from counts here.
  */
 
-/** What the player switched off now: the folders by where they lead (`offDirs`), and the games whose
- * folders are all off (SETTINGS-286). */
-export interface FolderSwitchesNow {
-    off: readonly string[];
-    held: (gameId: string) => boolean;
-}
-
 /** Why a build from a folder is refused when every file it would read is in a switched-off one. */
 export const ALL_INSIDE_OFF =
     'every file maps would be built from there is in a folder that is switched off';

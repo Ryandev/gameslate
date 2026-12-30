@@ -633,7 +633,7 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
 - **SETTINGS-76** Each folder offered for a game's maps has a switch on the game's permissions page (SETTINGS-590 moved it from the plugin's page): Block folder / Allow folder. A blocked
   folder is refused when a build starts (checked again at that start, not only when listed): "blocked
   in Settings", and its row says so; a build already running isn't stopped; the game's other folders
-  and its live reading are unchanged, but for the search for a disc on Windows, which doesn't look in it (DISC-23). A block is stored as the folder is named to the screens
+  and its live reading are unchanged. A block is stored as the folder is named to the screens
   (`~/…`, SETTINGS-43) and only a folder the cog offers (SETTINGS-40..43) can be blocked; a folder
   that is refused for leading somewhere never readable isn't offered, so isn't blockable.
   The block is kept as named, but a folder is also blocked when it is the same real folder under
