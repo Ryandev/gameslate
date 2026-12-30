@@ -349,6 +349,8 @@ async function measureInner(page) {
         .catch(() => false);
     if (!found) return { found, focus: 'none', pressed: false, kept: false, left: true };
     await game.focus();
+    /* the list has just put this row in focus: a press inside the quiet time after that is held */
+    await page.waitForTimeout(QUIET_MS);
     await page.keyboard.press('Enter');
     await page.waitForTimeout(900);
     const { focus } = await page.evaluate(readControls);
