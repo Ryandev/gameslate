@@ -2,7 +2,7 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.9.1",
+    "version": "0.10.0",
     "sdkApi": 5,
     "minSdk": "0.54.0",
     "games": [
@@ -84,7 +84,7 @@
             "aliases": [
                 "lom"
             ],
-            "mapsSince": "0.9.1",
+            "mapsSince": "0.10.0",
             "inputs": [
                 {
                     "label": "Legend of Mana (US Disc, SLUS-01013)",
@@ -255,7 +255,7 @@
             "aliases": [
                 "ff7"
             ],
-            "mapsSince": "0.6.0",
+            "mapsSince": "0.10.0",
             "inputs": [
                 {
                     "label": "Final Fantasy VII (US Discs 1 to 3, SCUS-94163 / 94164 / 94165)",
@@ -421,10 +421,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "1031e11271da0f577c8fad8c7961f538576b89ddeda308d64e536f1b42906899"
+        "sha256": "7c236904a07fe299ced0199895520c442129697bb754596f82a54b5ac4f02b0a"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "b2e5f2fe9d899d020c648d22c1b3792cb97870141cb3fda0c4917791bfadc42a"
+        "sha256": "3c364e34854ab89f8b25d00ab96dc24101e19f4962a1b3ab15406776555ff6dd"
     }
 }
