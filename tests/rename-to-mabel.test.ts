@@ -292,6 +292,19 @@ describe('a whole repo', () => {
         expect(filesOf(dir)[ALLOWED_FILE]).toBe(JSON.stringify(list));
     });
 
+    it('leaves the old owner alone too in what the list keeps, though it doesn’t say the old name', async () => {
+        const said = String.raw`/github\.com\/(Ryandev|jrsoftware)/`;
+        const list = { on: false, stays: [{ file: 'kept.ts', count: 1, reason: 'x' }] };
+        const dir = repo({
+            'kept.ts': `gameslate ${said}\n`,
+            'other.ts': `${said}\n`,
+            [ALLOWED_FILE]: JSON.stringify(list),
+        });
+        await rename(dir);
+        expect(filesOf(dir)['kept.ts']).toBe(`gameslate ${said}\n`);
+        expect(filesOf(dir)['other.ts']).toBe(`${said.replace('Ryandev', 'mabelguide')}\n`);
+    });
+
     it('leaves the import released plugins ask for, by the list this repo has', async () => {
         const core = 'packages/sdk/src/host/wasm-core.ts';
         const real = (file: string) => fs.readFileSync(path.join(ROOT, file), 'utf8');

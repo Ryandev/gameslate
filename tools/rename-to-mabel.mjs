@@ -344,11 +344,14 @@ export function planRename(root, env = process.env) {
         const entry = stays.find(s => s.file === file);
         const name = sortPlaces(file);
         const kept = new Set(entry ? excusedPlaces(text, entry) : []);
+        const spans = keptSpans(text, entry);
         const said = sortPlaces(text, kept);
+        /* a place that names only the old owner is kept by where it stands */
+        said.taken = said.taken.filter(t => !spans.some(k => t.start >= k.start && t.end <= k.end));
         plan.unknown.push(
             ...name.unknown.map(() => `${file}: the file's own name`),
             ...said.unknown.map(at => placeOf(file, text, at)),
-            ...ownersLeft(text, said.taken, keptSpans(text, entry)).map(
+            ...ownersLeft(text, said.taken, spans).map(
                 at => `the old owner: ${placeOf(file, text, at)}`,
             ),
             ...unkeptQuotes(text, kept).map(at => `a dated quote: ${placeOf(file, text, at)}`),
