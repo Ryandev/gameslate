@@ -81,8 +81,16 @@ const publicTexts = notes => [
     ...notes.sections.flatMap(s => s.bullets),
 ];
 
+/* a number after a noun a player knows ("Player #1") is a place in a list, not a ticket */
+const ORDINAL_NOUNS =
+    'player|slot|track|level|stage|round|lap|cup|disc|disk|save|file|channel|port|controller|pad|rank|place|position|world|chapter|mission|act|part|number|no';
+const TICKET = new RegExp(`(?<!\\b(?:${ORDINAL_NOUNS})\\s)#\\d|\\bGH-\\d`, 'i');
+
+const SITE = /:\/\/|\bwww\.|\b[\w-]+\.(?:com|org|net|io|dev|gg)\b/i;
+const PATH = /\b[\w-]+\.[a-z]{2,}\/\w/;
+
 const NOT_FOR_PLAYERS = [
-    ['a ticket number', /#\d|\bGH-\d/],
+    ['a ticket number', TICKET],
     [
         'a file name',
         /\b[\w-]+\.(?:[cm]?[jt]sx?|json|md|ya?ml|toml|sh|css|html|py|wasm|cpp|hpp|cc|cs|rs|go|lua|java|glsl|hlsl|frag|vert)\b|\b(?:plugin|packages|tools|docs|src)\/\w/,
@@ -95,8 +103,12 @@ const NOT_FOR_PLAYERS = [
     ],
     ['a commit', /\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/],
     /* a site by its ending, or any name with a dot and a path: "mabel.local" is what a player types */
-    ['a link', /:\/\/|\bwww\.|\b[\w-]+\.(?:(?:com|org|net|io|dev|gg)\b|[a-z]{2,}\/\w)/i],
-    ['Markdown', /[`*]|~~|^\s*[#>]|\]\(|(?:^|\s)_\w/],
+    [
+        'a link',
+        /* the path form is for lower case names: "Dr.Mario/Luigi" is a pair, not a site */
+        { test: t => SITE.test(t) || PATH.test(t) },
+    ],
+    ['Markdown', /[`*]|~~|^\s*[#>]|\]\(|(?<!\w)_\w/],
 ];
 
 /* a criterion's id, by the prefixes this repo's specs and log use: "AK-47" is a gun */

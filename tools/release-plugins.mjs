@@ -30,7 +30,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lockEntry } from './pin-plugin.mjs';
 import { NEVER_RELEASED, notesFile } from './release-page.mjs';
-import { checkNotes, releaseSubject } from './release-plugins-notes.mjs';
+import { checkFirst, checkNotes, releaseSubject } from './release-plugins-notes.mjs';
 import { folderNamesOf, sameRepoName } from './plugin-repo-names.mjs';
 import {
     checkMapsAgainstManifest,
@@ -244,7 +244,7 @@ export async function releasePlugins(
         pull(repo, must);
         refuseUncommitted(repo, must);
         const { version } = JSON.parse(readFile(path.join(repo.dir, VERSIONED_FILES[0])));
-        checkNotes({ ...repo, version: nextPatch(version), maps }, { must, coreDir });
+        checkFirst({ ...repo, version: nextPatch(version), maps }, { must, coreDir, log });
     }
     const released = [];
     try {
@@ -381,7 +381,7 @@ async function releaseOne(
         );
     const version = nextPatch(from);
     /* again: the pull may have brought more than the notes were checked on */
-    checkNotes({ id, dir, version, maps }, { must, coreDir });
+    checkNotes({ id, dir, version, maps }, { must, coreDir, log });
     const bumped = VERSIONED_FILES.map((f, i) =>
         withVersion(texts[i], from, version, `${id}'s ${f}`),
     );
@@ -414,7 +414,9 @@ async function releaseOne(
     const conclusion = await waitForRelease(slug, `v${version}`, dir, { must, sleep, now });
     if (conclusion !== 'success')
         throw new Error(
-            `${id} ${version}: the release run ended ${conclusion} (gh run list --repo ${slug})`,
+            `${id} ${version}: the release run ended ${conclusion} (gh run list --repo ${slug}). ` +
+                `Nobody got v${version}: once it is dealt with, list it with why in ${NEVER_RELEASED} ` +
+                'so the next release counts its changes',
         );
     log(`${id} ${version}: released`);
     return { id, version, raised };
