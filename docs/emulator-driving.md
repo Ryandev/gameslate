@@ -1380,6 +1380,15 @@ run found:
   `MESA_SHADER_CACHE_DIR` moves it, not `XDG_CACHE_HOME`.
 - ChimeraOS's launcher rewrites `retroarch-core-options.cfg` at each PS1 or N64 launch.
 
+### RetroArch with a config of its own, and a game loaded again (2026-12-30)
+
+- A run with its own config file still writes core options, cheats and playlists into the default profile. Set
+  `rgui_config_directory`, `cheat_database_path`, `playlist_directory` and `input_remapping_directory` too.
+- RetroArch's own screenshots leave its menu out. Xvfb's `-fbdir <folder>` has the whole screen: it showed "No Cores
+  Available" after a reload that was taken for working.
+- To close a game and load it again over network commands: `CLOSE_CONTENT` twice, `LOAD_CORE <path>`, then the menu, where
+  `MENU_B` is OK. Snes9x's cartridge moved in memory; its RAM didn't.
+
 ## What didn't
 
 - **RetroArch's N64 core (mupen64plus-next) segfaulted on this machine** as its CPU core started,

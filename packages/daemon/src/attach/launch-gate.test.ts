@@ -10,7 +10,12 @@ import { WrappedGame, WrapperProblems } from './launch-wrapper.js';
  * on any OS */
 
 const closed: string[] = [];
-const session = { poll: () => ({ position: 1 }), close: () => closed.push('closed') };
+const ram = { gone: false };
+const session = {
+    gone: () => ram.gone,
+    poll: () => ({ position: 1 }),
+    close: () => closed.push('closed'),
+};
 vi.mock('@gameslate/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     return {
@@ -71,6 +76,29 @@ describe("the launch wrapper's gate", () => {
         game.tick(100);
         expect(closed).toEqual(['closed']);
         expect(sent.map(m => m.type)).toEqual(['bridge:reading', 'bridge:state', 'bridge:stopped']);
+    });
+
+    it('SETTINGS-856: a console whose RAM is gone ends the session with no more state, and is looked for again', () => {
+        closed.length = 0;
+        const { game, sent } = wrapped(() => false);
+        game.tick(100);
+        game.tick(100);
+        ram.gone = true;
+        try {
+            game.tick(100);
+        } finally {
+            ram.gone = false;
+        }
+        expect(closed).toEqual(['closed']);
+        game.tick(100);
+        game.tick(100);
+        expect(sent.map(m => m.type)).toEqual([
+            'bridge:reading',
+            'bridge:state',
+            'bridge:stopped',
+            'bridge:reading',
+            'bridge:state',
+        ]);
     });
 
     it('SETTINGS-75: a game blocked again after being allowed is told once more', () => {

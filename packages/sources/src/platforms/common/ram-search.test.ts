@@ -125,9 +125,10 @@ async function runSearch(
     memPath: string,
     regions: MemoryRegion[],
     unreadablePages: bigint[],
+    mapsPath?: string,
 ): Promise<bigint[] | Error> {
     const searches = new MemorySearches();
-    const job = () => searchJob(memPath, regions, NEEDLE, { unreadablePages });
+    const job = () => searchJob(memPath, regions, NEEDLE, { unreadablePages, mapsPath });
     searches.hits('k', job);
     let outcome: bigint[] | Error | undefined;
     await vi.waitFor(() => {
@@ -156,6 +157,46 @@ async function runFileSearch(
 }
 
 const WHOLE = { start: 0n, end: BigInt(PAGE * 4) };
+
+describe('a region freed while the search runs', () => {
+    /* the needle in the first page, and in the third, past the region that is gone */
+    const regions = [
+        { start: 0n, end: BigInt(PAGE) },
+        { start: BigInt(PAGE), end: BigInt(PAGE * 2) },
+        { start: BigInt(PAGE * 2), end: BigInt(PAGE * 4) },
+    ];
+    const mapped = (...lines: string[]) => [...lines, ''].join('\n');
+    const search = async (maps: string | undefined) => {
+        const { memPath, cleanup } = pagedFile();
+        const mapsPath = `${memPath}.maps`;
+        if (maps !== undefined) fs.writeFileSync(mapsPath, maps);
+        try {
+            return await runSearch(memPath, regions, [BigInt(PAGE)], maps && mapsPath);
+        } finally {
+            cleanup();
+        }
+    };
+
+    it.each([
+        ['unmapped', mapped('0-1000 rw-p 0 00:00 0', '2000-4000 rw-p 0 00:00 0')],
+        ['no longer readable', mapped('0-1000 rw-p 0 00:00 0', '1000-2000 ---p 0 00:00 0')],
+    ])('WINMEM-17: is left out when asked for: %s', async (_, maps) => {
+        expect(await search(maps)).toEqual([8n, BigInt(PAGE * 2 + 8)]);
+    });
+
+    it.each([
+        ['still mapped', mapped('0-4000 rw-p 0 00:00 0')],
+        ['shorter than it was', mapped('0-1800 rw-p 0 00:00 0')],
+        ['only its end left', mapped('0-1000 rw-p 0 00:00 0', '1800-4000 rw-p 0 00:00 0')],
+        [
+            'split in two',
+            mapped('0-1400 rw-p 0 00:00 0', '1400-1800 ---p 0 00:00 0', '1800-4000 rw-p 0 00:00 0'),
+        ],
+        ['with no list of mappings to ask', undefined],
+    ])('WINMEM-17: fails the search otherwise: %s', async (_, maps) => {
+        expect(String(await search(maps))).toMatch(/could not read the emulator memory at 0x1000/);
+    });
+});
 
 describe('a search over a page the kernel will not read (WINMEM-14 to 16, #849)', () => {
     it('WINMEM-14: skips one unreadable page of a private anonymous region and finds the RAM on both sides', async () => {
@@ -400,6 +441,38 @@ describe('a search through the process reader (WINMEM-04)', () => {
         const hits = searches.hits('k', job);
         expect(hits === 'pending' ? hits : hits.map(h => h.at)).toEqual([0x10000040n]);
     });
+
+    it.each([
+        ['its end freed', [[0n, SLICE]]],
+        ['its start freed', [[BigInt(SLICE), SLICE]]],
+        [
+            'its middle freed',
+            [
+                [0n, 4096],
+                [BigInt(SLICE * 2 - 4096), 4096],
+            ],
+        ],
+    ] as Array<[string, Array<[bigint, number]>]>)(
+        'WINMEM-17: fails on a region part of which is still there: %s',
+        async (_, left) => {
+            const start = 0x100000n;
+            const { mem } = fakeProcess([{ start, bytes: new Uint8Array(SLICE * 2) }]);
+            const whole = mem.regions();
+            mem.regions = () =>
+                left.map(([at, size]) => ({ start: start + at, end: start + at + BigInt(size) }));
+            mem.read = () => null;
+            const searches = new MemorySearches();
+            const job = () => memoryJob(mem, whole, NEEDLE);
+            searches.hits('k', job);
+            await vi.waitFor(
+                () =>
+                    expect(() => searches.hits('k', job)).toThrow(
+                        "could not read the emulator's memory at 0x100000",
+                    ),
+                SEARCH_WAIT,
+            );
+        },
+    );
 
     it("fails on a region still there that can't be read: skipping it could make a copy look unique", async () => {
         const { mem } = fakeProcess([{ start: 0x100000n, bytes: new Uint8Array(4096) }]);

@@ -100,7 +100,8 @@ All additions are optional, so no plugin needs a change.
 - `ReferenceEntry.needs`: item ids needed first.
 - `ReferenceEntry.pinId`: the pin to show on the map.
 - `catalogue.walkthrough`: `{ chapters: [{ id, title, locationId?, steps: [{ id, text, done,
-  needs?, pinId?, locationId? }] }] }`. A chapter is done when every tracked step is.
+  needs?, pinId?, locationId? }] }] }`. A chapter is done when every tracked step is. A chapter and a
+  step may carry `when`, the story they belong to: unmet or unread, they aren't there (MISSIONS-67).
 - Later: `catalogue.theme` (the per-game skin, below).
 
 The web draws all of it with generic widgets. Nothing in the core knows Ocarina of Time.

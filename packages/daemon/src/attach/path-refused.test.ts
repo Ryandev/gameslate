@@ -301,6 +301,10 @@ const EMULATOR_NAMES = [
     'rpcs3-v0.0.34-17240-d5b1f54a_linux64.AppImage',
     'xenia.exe',
     'xenia_canary.exe',
+    'snes9x',
+    'snes9x-gtk',
+    'snes9x-qt',
+    'snes9x-x64.exe',
 ];
 
 describe('platformsRunning: an emulator is known by its base name on either separator', () => {

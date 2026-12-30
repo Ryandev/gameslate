@@ -367,3 +367,45 @@ Read before you write the plugin's tests.
 - **Search every source for a tip's facts before calling it held by one:** two of ours said one only because the key words differed.
 - **A Windows build id is the raw bytes, not the GUID as printed:** its first three fields are the other way round.
   Read it with the core's own parser on the real exe; a test that only strips the dashes proves nothing (Twilight Princess, 2026-12-29).
+- **A search cut short by `head` can't say "nothing clears it":** count the matches first, then read them all (2026-12-29).
+- **A game kept out of the lists has never been through the build.** Copy the plugin to a scratch folder, list the game there, and build,
+  validate and open it in the core's demo daemon. Resident Evil 2's code was refused for its spread calls after eight commits, and it had no
+  registry entry; a test now runs the build's own checks over the game's folder (2026-12-29).
+- **The gaming PC's check has no `node_modules` folder:** a test that needs a file of the sdk asks `createRequire(...).resolve` for it (2026-12-29).
+- **A mutation that passes may not have been made:** nine did, run from the wrong folder. Have the script stop when its text isn't found (2026-12-29).
+- **A last step the save has no mark for needs a `done` that can't hold while its story is played,** where detours come after it in the list: with no
+  `done` at all, Next loses it once a detour is done (Resident Evil 2, 2026-12-29).
+- **Tally keys against locks over recorded saves:** keys taken less doors opened must be the game's own count. It found a door
+  listed twice and a kind of key left out, which every other test had passed (A Link to the Past, 2026-12-29).
+- **Run the steps over a whole recorded game:** what is next may only move on, and must be the last step at the end.
+- **Run `yarn support` before a remote check:** the README's Limitations labels and order fail only there. After taking main
+  in, typecheck and lint here first too.
+- **A saved state goes on playing:** one left beside an enemy read 0 hearts a minute later, and was right. Take the game's
+  screen and the app's in the same seconds before calling a value wrong.
+- **A test save isn't done until the game itself has loaded it,** and the load list has been looked at as the player sees it: Chrono
+  Trigger refused one that every reader of ours took, and Final Fantasy VII's stood under empty rows (2026-12-29).
+- **Real saves find what built states hide.** Load a few beside the app and read every tab: a chapter's last step rested on the *next*
+  chapter's start, so Next sent a player back for a sword they carried. A step is done when its own work ends (2026-12-29).
+- **Check a recording for its player's own memory writes before calling a count wrong:** a key given by a debugging command made
+  one dungeon's doors one too many (A Link to the Past, 2026-12-29).
+- **Find the scene that sets each story number before a step is done at one.** A chapter's first number as a save's title gives it isn't the end of
+  the job before it: Chrono Trigger's sword step stayed until Magus's Castle, two scenes after the sword was handed over (2026-12-29). Look for every
+  order that can write the word, not only the usual one, and past where a script's lengths are lost.
+- **Two jobs in one step hide the second.** One step ran over five trips between three eras. When a story number changes in the middle of a
+  step and sends the player elsewhere, it is two steps.
+- **"Next never goes back" passes on wrong numbers.** The app takes the furthest step done, so a step that ticks late swallows the next one's turn
+  instead. Sweep every story number and also assert that each step gets its turn as Next, against a table of which step each number is in.
+- **An exit is read from where the player stands.** Sweep every exit for one named after its own place ("To North Corel", in North Corel: 420 of
+  1,036) and for two in one place with the same words.
+- **Read a disc's path with `node --env-file=.env.local`, never by sourcing the file in a shell:** a path with a space in it is run as a command, and
+  the error prints it (2026-12-29).
+- **A memory is played in the real place's own rooms.** A place's number there says when it may be spoken of, not when the way to it opens: Nibelheim
+  stood on the World Map as the player left Midgar. Hold every name on a map to the first step that sends the player there, and one the story never
+  sends to is named only once this device has seen it (Final Fantasy VII, 2026-12-30).
+- **A step ends by what the next scene's script asks for, not by the item.** A shop sold the same Jerky the Chef gives, and the bridge asks for the
+  Chef's own mark: holding the item sent the player on for nothing. A story number set before a fight isn't the fight won either; look for the mark
+  the script sets after it (Chrono Trigger, 2026-12-30).
+- **A prize is where it is handed over, not where it is won.** The tent only marks the Clone as won, and another room gives it: two steps, two places.
+  Search every script for what sets the mark and what gives the item (Chrono Trigger, 2026-12-30).
+- **The place Next marks is where its text sends the player first.** Sweep it at every story number: a step that began "call on Tata in Porre"
+  marked the woods after it, where the chest can't be opened yet (Chrono Trigger, 2026-12-30).

@@ -433,3 +433,5 @@ bundles; a package without a licence file fails the build) and copies the repo's
 - **Look at every icon the build makes, on one sheet, beside its name.** Chrono Trigger's "star", "katana" and "item"
   icons were a "#", a ")" and a "x" of the menu's font: the cells were guessed, and the tests checked only that
   each had pixels (gameslate-ps1, 2026-12-29).
+- **Cut a thing's picture out of the game's screen:** its frame and plain background make a frame in a frame in the Inventory. Test that nearly all
+  of the edge is clear for every picture: one of 96 had its frame a dot further in (Resident Evil 2, 2026-12-29).

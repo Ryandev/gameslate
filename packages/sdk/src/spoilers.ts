@@ -4,10 +4,12 @@ import type { MissionSection } from './catalogue/missions.js';
 import type { Condition, ConditionResult, EvaluationContext } from './condition.js';
 import { evaluate } from './condition.js';
 import type { ReferenceEntry, Walkthrough } from './guide.js';
-import { findNextStep, getReferenceEntryStatus, getStepStatus } from './guide.js';
+import { getReferenceEntryStatus } from './guide.js';
 import type { LocationMeta, MapLayer } from './registry.js';
 import { getMissionReach } from './status.js';
 import type { GameState } from './types.js';
+import { chapterThere } from './walkthrough-now.js';
+import { walkthroughReach } from './walkthrough-reach.js';
 
 /*
  * How much of a game the app draws before the player has seen it (docs/specs/spoilers.md, design
@@ -114,12 +116,16 @@ const withoutArticle = (name: string) => {
     return /\s/u.test(rest) ? rest : name;
 };
 
+const tidyName = (name: string) => withoutArticle(foldQuotes(name.trim()));
+/** A name as `namesMatcher` tells names apart: quotes, a leading article and case left aside. */
+const foldName = (name: string) => tidyName(name).toLowerCase();
+
 /**
  * Whether a text names one of `names`: a whole-word match, any case, so "Bow" names "the Fairy
  * Bow" but not "Bowser" (SPOILERS-07). Built once per set of names.
  */
 export function namesMatcher(names: Iterable<string>): (text: string) => boolean {
-    const usable = [...new Set([...names].map(n => withoutArticle(foldQuotes(n.trim()))))]
+    const usable = [...new Set([...names].map(tidyName))]
         .filter(n => n.length >= MIN_NAME_CHARS && !BARE_ARTICLE.test(n))
         /* longest first, so a longer name wins where one holds another */
         .sort((a, b) => b.length - a.length)
@@ -140,46 +146,6 @@ export function referenceFound(
     const status = getReferenceEntryStatus(entry, state, ctx);
     if (status === 'done') return 'met';
     return status === 'not_done' ? 'unmet' : 'unknown';
-}
-
-export interface WalkthroughReach {
-    chapter: (id: string) => ConditionResult;
-    step: (id: string) => ConditionResult;
-}
-
-/**
- * Which chapters and steps the player has reached: done, or at or before the next step
- * (`findNextStep`). With no next step, every one is reached once any is done, and unknown while
- * none is (a title screen reads nothing).
- */
-export function walkthroughReach(
-    walkthrough: Walkthrough,
-    state: GameState,
-    ctx: EvaluationContext,
-): WalkthroughReach {
-    const flat = walkthrough.chapters.flatMap((chapter, ci) =>
-        chapter.steps.map(step => ({ ci, step, status: getStepStatus(step, state, ctx) })),
-    );
-    const anyDone = flat.some(s => s.status === 'done');
-    const next = findNextStep(walkthrough, state, ctx);
-    const nextAt = next ? flat.findIndex(s => s.step.id === next.step.id) : -1;
-    const nextChapter = next ? walkthrough.chapters.findIndex(c => c.id === next.chapter.id) : -1;
-    const step = (id: string): ConditionResult => {
-        const at = flat.findIndex(s => s.step.id === id);
-        const s = flat[at];
-        if (!s) return 'unknown';
-        if (s.status === 'done' || (next && at <= nextAt)) return 'met';
-        if (!next) return anyDone ? 'met' : 'unknown';
-        return s.status === 'untracked' ? 'unknown' : 'unmet';
-    };
-    const chapter = (id: string): ConditionResult => {
-        const ci = walkthrough.chapters.findIndex(c => c.id === id);
-        if (ci < 0) return 'unknown';
-        if (!next) return anyDone ? 'met' : 'unknown';
-        if (ci <= nextChapter || flat.some(s => s.ci === ci && s.status === 'done')) return 'met';
-        return 'unmet';
-    };
-    return { chapter, step };
 }
 
 /**
@@ -254,7 +220,6 @@ export function unseenNames(p: UnseenInput): string[] {
             revealed: p.isRevealed(key),
             saveRead: saveReadIn(state),
         }) !== 'shown';
-    const reach = cat.walkthrough ? walkthroughReach(cat.walkthrough, state, ctx) : null;
     const reachOf = (r: string): ConditionResult =>
         r === 'reached' ? 'met' : r === 'ahead' ? 'unmet' : 'unknown';
     return [
@@ -283,15 +248,7 @@ export function unseenNames(p: UnseenInput): string[] {
                     }),
             )
             .map(m => m.title),
-        ...(cat.walkthrough?.chapters ?? [])
-            .filter(c =>
-                unseen(spoilerKey.chapter(c.id), {
-                    found: reach ? reach.chapter(c.id) : 'unknown',
-                    safe: safeOf(c.revealWhen, state, ctx),
-                    kind: 'title',
-                }),
-            )
-            .map(c => c.title),
+        ...(cat.walkthrough ? unseenChapters(cat.walkthrough, state, ctx, unseen) : []),
         ...cat.reference.flatMap(sec =>
             sec.entries
                 .filter(e =>
@@ -314,6 +271,36 @@ export function unseenNames(p: UnseenInput): string[] {
         ),
         ...p.unvisitedAreas,
     ];
+}
+
+/**
+ * The chapter titles kept back. One left out by its `when` is another story's: not reached, unless
+ * a chapter that is there says the same title (MISSIONS-71).
+ */
+function unseenChapters(
+    walkthrough: Walkthrough,
+    state: GameState,
+    ctx: EvaluationContext,
+    unseen: (key: string, facts: SpoilerFacts) => boolean,
+): string[] {
+    const reach = walkthroughReach(walkthrough, state, ctx);
+    /* left out, its story another or unread, is not reached; a title screen knows nothing */
+    const leftOut = saveReadIn(state) ? 'unmet' : 'unknown';
+    const chapters = walkthrough.chapters.map(c => {
+        const there = chapterThere(c, state, ctx);
+        const isUnseen = unseen(spoilerKey.chapter(c.id), {
+            found: there === 'met' ? reach.chapter(c.id) : leftOut,
+            safe: safeOf(c.revealWhen, state, ctx),
+            kind: 'title',
+        });
+        return { title: c.title, isThere: there === 'met', isUnseen };
+    });
+    const said = new Set(
+        chapters.filter(c => c.isThere && !c.isUnseen).map(c => foldName(c.title)),
+    );
+    return chapters
+        .filter(c => c.isUnseen && (c.isThere || !said.has(foldName(c.title))))
+        .map(c => c.title);
 }
 
 interface Gated {
@@ -372,10 +359,23 @@ function gatedNames(cat: Catalogue, entryNames: boolean): Gated[] {
     ];
 }
 
+const gate = (c: Condition | undefined): Condition[] => (c ? [c] : []);
+
+/* a chapter's and a step's title: drawn only in its own story (MISSIONS-71), under its reveals */
+function walkthroughTexts(walkthrough: Walkthrough | undefined): Drawn[] {
+    const drawn = (key: string, text: string, ...gates: Array<Condition | undefined>) => {
+        return { key, text, gates: gates.flatMap(gate) };
+    };
+    return (walkthrough?.chapters ?? []).flatMap(c => [
+        drawn(`chapter ${c.id}`, c.title, c.when, c.revealWhen),
+        ...c.steps.map(s =>
+            drawn(`step ${s.id}`, s.title, c.when, c.revealWhen, s.when, s.revealWhen),
+        ),
+    ]);
+}
+
 /* Text a pack's pages draw by name, each with the reveals it is drawn under. */
 function drawnTexts(cat: Catalogue): Drawn[] {
-    const gate = (c: Condition | undefined) => (c ? [c] : []);
-    const chapters = cat.walkthrough?.chapters ?? [];
     /* a section's heading and note are drawn over its quests whatever they gate, under the
      * section's own reveal (SPOILERS-29) */
     const sections = [...new Set(cat.missions.flatMap(m => (m.section ? [m.section] : [])))];
@@ -401,14 +401,7 @@ function drawnTexts(cat: Catalogue): Drawn[] {
                 }),
             ),
         ),
-        ...chapters.flatMap(c => [
-            { key: `chapter ${c.id}`, text: c.title, gates: gate(c.revealWhen) },
-            ...c.steps.map(s => ({
-                key: `step ${s.id}`,
-                text: s.title,
-                gates: [...gate(c.revealWhen), ...gate(s.revealWhen)],
-            })),
-        ]),
+        ...walkthroughTexts(cat.walkthrough),
         ...cat.reference.flatMap(sec => [
             ...[sec.title, ...(sec.intro ? [sec.intro] : [])].map(text => ({
                 key: `reference section ${sec.id}`,

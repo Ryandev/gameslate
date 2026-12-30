@@ -8,9 +8,9 @@ import {
     type OpenRefused,
     type Platform,
     type ProcessEntry,
+    type ReadingSession,
 } from '@gameslate/sources';
 import { isNeverRead, type ProblemRecord } from '@gameslate/sdk';
-import type { PluginSession } from '@gameslate/sdk/plugin';
 import type { PinnedSource } from '../config/build-pins.js';
 import { isPlainWindowsPath } from '../game-folders/windows-rule.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
@@ -63,7 +63,7 @@ interface DiscGame {
 
 interface Streaming {
     plugin: PinnedSource;
-    session: PluginSession;
+    session: ReadingSession;
     emulator: OpenEmulator;
     run: RunIdentity;
     exeName: string;
@@ -401,7 +401,7 @@ export class ProcessAttach {
             this.host.log(`${s.plugin.gameId}: ${s.exeName} exited`);
             return this.stop('stopped');
         }
-        let state: ReturnType<PluginSession['poll']>;
+        let state: ReturnType<ReadingSession['poll']>;
         try {
             state = s.session.poll();
         } catch (e) {
@@ -412,6 +412,8 @@ export class ProcessAttach {
             return;
         }
         s.failures = 0;
+        /* closed in the emulator, or another loaded: looked for afresh at the next look */
+        if (s.session.gone()) return this.stop('stopped');
         if (state) {
             this.daemon.ingestGameState(
                 s.plugin.gameId,

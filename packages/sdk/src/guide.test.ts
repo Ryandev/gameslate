@@ -4,7 +4,6 @@ import { checkCatalogue } from './catalogue/catalogue.js';
 import type { Condition, EvaluationContext } from './condition.js';
 import type { ReferenceEntry, Walkthrough, WalkthroughChapter } from './guide.js';
 import {
-    findNextStep,
     getChapterStatus,
     getReferenceEntryStatus,
     getStepStatus,
@@ -14,6 +13,7 @@ import {
     WalkthroughChapterSchema,
     WalkthroughStepSchema,
 } from './guide.js';
+import { findNextStep } from './next-step.js';
 import type { GameState } from './types.js';
 
 const state: GameState = {

@@ -812,6 +812,7 @@ describe('programs a plugin never reads', () => {
         ['gamecube', 'Dolphin.exe'],
         ['dreamcast', 'flycast'],
         ['xbox360', 'xenia_canary.exe'],
+        ['snes', 'snes9x-x64.exe'],
     ])('SETTINGS-70: the %s platform names its emulator %s', (id, name) => {
         const platform = PLATFORMS.find(p => p.id === id);
         expect(platform?.emulatorPrograms?.some(re => re.test(name))).toBe(true);
@@ -820,7 +821,7 @@ describe('programs a plugin never reads', () => {
 
     it('SETTINGS-70: every platform names an emulator', () => {
         expect(PLATFORMS.map(p => p.id).sort()).toEqual(
-            ['dreamcast', 'gamecube', 'n64', 'ps3', 'psx', 'xbox360'].sort(),
+            ['dreamcast', 'gamecube', 'n64', 'ps3', 'psx', 'snes', 'xbox360'].sort(),
         );
         for (const platform of PLATFORMS)
             expect(platform.emulatorPrograms?.length, platform.id).toBeGreaterThan(0);

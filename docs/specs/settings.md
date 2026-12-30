@@ -474,6 +474,20 @@
   disc's (its PE checksum and timestamp); a plugin reads it by 32-bit guest address, big-endian,
   0xE0000000 up where Xenia keeps it. Another executable there (a title update) and two guests
   are refused, never guessed between. _(#34, gameslate-xbox360#1, 2026-12-14)_
+- **SETTINGS-854** A Super Nintendo game run in Snes9x is identified by its `.sfc` or `.smc`'s own
+  header: the title, checksum and version (`SNES-<title>.<checksum>.v<version>`), the same with or
+  without a copier's 512 bytes in front, and its sha1 too; a file whose checksum doesn't match its
+  complement is no game, and a cartridge with a second processor (Super FX, SA-1) is refused by its
+  name. _(#34, 2026-12-29)_
+- **SETTINGS-855** The core finds a running Super Nintendo game's work RAM (128 KB) through Snes9x's
+  own table of the console's addresses, found by the cartridge's header, never by a copy of RAM no
+  table names; a plugin reads it by `0x7E0000` address, little-endian, and nothing outside it. Two
+  consoles running the cartridge are refused, never guessed between. The emulator's memory is
+  searched for one thing at a time. _(#34, 2026-12-30)_
+- **SETTINGS-856** A Super Nintendo game closed and loaded again in the same emulator is read on,
+  wherever the emulator put the cartridge this time. While the table names other RAM, or leads to
+  another game or none, nothing is read; after five seconds of that in a row the game is said to
+  have stopped, and is looked for afresh. _(#34, 2026-12-30)_
 - **SETTINGS-63** "How to read GameSlate", closed at first like every section, explains each mark
   the app uses in one short line beside the mark itself, drawn by the app's own code: the green
   tick (done), the to-do ring, the unknown mark (not tracked), a picture in colour, dimmed and

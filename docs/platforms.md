@@ -117,6 +117,9 @@ interface ConsoleImage {
   `unit_only` as verified.
 - **Adding a console touches only `platforms/<id>/` and one line in the list.** If it needs more,
   the interface is missing something: extend it, with a test, as the pack boundary does.
+  Two of the daemon's attach tests also list every platform, so that none is forgotten:
+  `EMULATOR_NAMES` in `path-refused.test.ts`, a name for each of its programs, and the platform
+  rows and ids in `process-match.test.ts`. Both fail until the new one is added.
 - **The contract test** runs every platform against a fake emulator: identifies its own image and
   no other platform's, attaches to RAM placed at a random offset, refuses an ambiguous or missing
   match loudly. A new platform gets these for free.
@@ -315,3 +318,38 @@ installs it, started through `deploy/xbox360-gameslate`. One game proves it: Son
   and GameCube pattern: no decomp exists, so Unleashed Recompiled's reverse-engineered symbols
   and community cheat tables are leads, each address confirmed on the game's own screen in three
   snapshots from shared saves; attract demos count too.
+
+## Super Nintendo (Snes9x): a proposal
+
+`platforms/snes/` reads the console's 128 KB of work RAM inside Snes9x, RetroArch's core:
+
+- **Which game** (`snes-platform.ts`, `snes-rom.ts`): the `.sfc` or `.smc` on the command line,
+  known by the header at 00:FFC0 (its checksum beside the checksum's complement), with or without a
+  copier's 512 bytes in front. The build id is `SNES-<title>.<checksum>.v<version>`; the sha1 leaves
+  a copier's header out.
+- **Its memory** (`snes-memory.ts`): a cartridge runs from ROM, so RAM holds no code to search for.
+  Snes9x keeps a table of pointers for the console's address space, and that table is found
+  through the cartridge's own header: its blocks for 00:8000 to 00:FFFF must lead to the bytes the
+  header was found in. The table then names RAM three ways (7E, 7F and 00:0000 to 00:1FFF), which
+  must agree. It is the table the emulator itself reads through, so it names the live RAM, not a copy.
+- **Another game loaded**, or the same one again, in the same RetroArch: every read checks that the
+  table still names the same RAM and leads to this cartridge's header, wherever that is now. It reads
+  on when only the cartridge moved. Otherwise it gives nothing, and after five seconds in a row says
+  it is gone (`ConsoleMemory.isGone`): the launch wrapper and the Windows reader end the session and
+  look for the game afresh. No other console says so yet.
+- **Checked** on 2026-12-29 in RetroArch 1.22.2 with Snes9x 1.63 on Linux, paused, against
+  RetroArch's own `READ_CORE_RAM`: A Link to the Past and Super Metroid, all 128 KB equal in each.
+  Snes9x keeps 8 MB for a cartridge of any size, so its header is looked for only in regions as large.
+- **Checked** on 2026-12-30, the same RetroArch on Linux: a game closed and loaded again. The cartridge
+  moved and the work RAM didn't. The session ended about five seconds after the close, and the game
+  was read again about five seconds after it was back.
+- **Not checked:** RetroArch on Windows, standalone Snes9x on Linux, a HiROM cartridge in a real
+  emulator (a fake one only).
+- **Not read:** standalone Snes9x on Windows, though its program's name is known, so that no plugin takes it
+  for a game.
+- **Not handled:** other emulators (bsnes, Mesen), cartridges in a `.zip` or `.7z`, attaching over
+  network commands, SA-1 and Super FX cartridges (refused, by the header's chips byte), ExHiROM (its
+  header is elsewhere in the file), a HiROM cartridge of 256 KB or less (its address repeats in the
+  table more often than a search may answer), and RetroArch's run-ahead with a second instance: the
+  game then runs in two cores, and the message says so.
+- Its row in `memory-offsets.md` is a draft and waits on the maintainer; until then no Super Nintendo plugin ships.
