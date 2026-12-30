@@ -257,7 +257,7 @@ see if the code were wrong.
 - **A test that mounts a page with `createRoot` unmounts it in `afterEach`.** A mounted hook that polls
   (the pad's) went on pressing Escape into later tests (#1029, 2026-12-29).
 - **A test of a page that places focus mounts it attached to the document** (`render(..., { attached: true })`,
-  `packages/web/src/testing/render.ts`): in a detached tree focus lands nowhere, and the test passes on
+  `packages/web/src/testing/render.tsx`): in a detached tree focus lands nowhere, and the test passes on
   nothing. Prove it: break the code and see it fail. Why: #1148's first test for a redraw inside the quiet
   time passed vacuously on the old code (2026-12-30).
 - **A changed criterion is looked for by id in `tools/` and `tests/`** (`git grep MAP-578 tools tests`): the
