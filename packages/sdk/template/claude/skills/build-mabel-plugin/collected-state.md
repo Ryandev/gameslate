@@ -283,3 +283,8 @@ Read before you decide from a save bit, a spawn mark or a freed object that some
 - **A list of things had reads the mark the game leaves as it gives the thing, never the bag:** a key used up or put away lost its tick in
   Resident Evil 3, then in Resident Evil 2 and Xenogears. Read every branch to the mark too: one of Xenogears' is set on the way where nothing
   was given. And send a plain true or false: a `has` or a counter left out is "not tracked" and draws no circle (2026-12-30).
+- **"Held" means the bag and what is worn or in hand,** in every role-playing game: worn gear leaves the bag's list and read as not found
+  (Final Fantasy IX, 2026-12-30).
+- **A deed is ticked by the mark its own script sets, not by owning its prize:** the mark is set beside the give order.
+- **What the story shuts is checked by walking the disc's own ways in,** and what is behind a shut way reads as missed, never as next
+  (Final Fantasy IX, Metal Gear Solid, 2026-12-30).

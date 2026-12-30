@@ -368,3 +368,5 @@ just the slot list (mabelguide-n64, 2026-12-07).
 - **A decomp of a debug build can still serve the shop's version:** look first for a public table of addresses made for the disc's own program,
   then list every load and store through each pointer, where a field that moved shows at once (Resident Evil 4, 2026-12-30).
 - **"Builds byte for byte" is written only of a build you ran,** never from the decomp's readme (2026-12-30).
+- **Search for a decompilation by the serial as code writes it,** not only by the game's name: `gh api -X GET search/code -f q='BASLUS-01251'` found one, byte for byte
+  the player's disc, that a search by name had missed after every address was worked out by hand (Final Fantasy IX, 2026-12-30).

@@ -42,8 +42,8 @@ app's Settings.
 
 ## Install
 
-The first release called Mabel is on its way, and these are its steps. The releases up to 2.4.2 are
-early builds under the old name: please wait for the new one.
+Get it from the [latest release](https://github.com/mabelguide/mabelguide/releases/latest). The releases up
+to 2.4.2 are early builds under the old name.
 
 Both Linux and Windows are supported. The phone or tablet must be on the same network as the PC.
 
@@ -53,7 +53,7 @@ you alone, with no administrator prompt, puts Mabel in the tray and opens it in 
 The installer is not code-signed, so Windows shows "Windows protected your PC"; check the
 `.sha256` file beside the download, then choose "More info" and "Run anyway". On Windows,
 Mabel reads PlayStation games in RetroArch or DuckStation, and only Castlevania: Symphony of the
-Night has been tried there. Releases after 2.4.2 also read Ship of Harkinian 9.3.3 and
+Night has been tried there. It also reads Ship of Harkinian 9.3.3 and
 2 Ship 2 Harkinian 4.0.2 and 5.0.1, as their official Windows downloads; any other version is
 refused, and the other PC ports are read on Linux only.
 

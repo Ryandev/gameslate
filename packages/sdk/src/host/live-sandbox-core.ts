@@ -180,7 +180,8 @@ export class PluginSandbox {
     }
 
     describe(): SandboxDescription {
-        const raw = this.call('describe', []);
+        /* once, as the plugin loads, and it grows with the games in it: the load's budget (REPORTS-57) */
+        const raw = this.call('describe', [], {}, SANDBOX_LIMITS.loadMs);
         guard(typeof raw === 'string', `${this.name}: describe() returned no text`);
         return SandboxDescriptionSchema.parse(JSON.parse(raw));
     }
@@ -204,11 +205,12 @@ export class PluginSandbox {
         fn: ProblemContext['call'],
         args: ReadonlyArray<string | number>,
         served: Omit<ProblemContext, 'call'> = {},
+        budgetMs: number = SANDBOX_LIMITS.callMs,
     ): unknown {
         const at: ProblemContext = { ...served, call: fn };
         let result: unknown;
         try {
-            result = this.guest.call(fn, args);
+            result = this.guest.call(fn, args, budgetMs);
         } catch (e) {
             if (e instanceof PluginFault) this.record(e, at);
             throw e;

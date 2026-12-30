@@ -617,6 +617,12 @@ Script the route per game as inputs plus checks, such as "Start until game state
 - **PC games:** a save file at that moment, loaded by hand. Then the tool only reads; leave
   `retroarch` out of the spec.
 
+- **A shared save is proof before any run.** The game's own save routine says which memory goes where, so the real decoder can read the save on the laptop. Try the
+  card as it is first; a changed one keeps its block and file name, or the game hangs while checking it. A save names its disc. A story number set back
+  leaves a late game's other marks behind: clear them, or say so (Final Fantasy IX, 2026-12-30).
+- **Before the machine is given back, tick off a list of every group the run must show,** written before it. Keep the memory pictures of the whole run
+  (every 3 s, packed): faults were found and proved fixed on them later, without the PC.
+
 ## 3. Write `verify.json`
 
 An emulator, the route to the moment (`steps`), and what the moment must read. This one passed on
