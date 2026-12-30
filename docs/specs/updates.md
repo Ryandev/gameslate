@@ -222,8 +222,8 @@ From then on, only builds that the root key's chain signs are installed.
   - every file in the zip, by path, with its size and sha256;
   - the Node pin (version and sha256);
   - the release notes as plain text of at most 4,000 characters, taken from the tag's
-    annotation (its subject and body, not a signature block). A lightweight tag, or an empty
-    message, fails the release.
+    annotation (its subject and body, not a signature block). A lightweight tag, an empty
+    message, or one that isn't what `release-notes/<version>.md` says (RELPAGE-11) fails the release.
 - **UPDATES-06** The release carries these, and the publish job fails when one is missing:
   - the zip and its `.sha256`;
   - `update-manifest.json` and `update-manifest.json.sig`;
@@ -232,7 +232,8 @@ From then on, only builds that the root key's chain signs are installed.
   - the Linux tarball, as before.
 - **UPDATES-28** The release workflow rehearses itself: a pull request to `main`, or a push to
   `main`, that changes the release tooling (`release.yml`, `tools/package-*.mjs`,
-  `tools/release-manifest.mjs`, `tools/remove-after-exit.mjs`, `tools/update-signing.mjs`, `tools/windows-exe.mjs`,
+  `tools/release-manifest.mjs`, the page's `tools/release-page.mjs`, `tools/release-notes.mjs`,
+  `tools/release-private.mjs`, `tools/release-draft.mjs`, `tools/secret-patterns.ere` and `release-notes/**`, `tools/remove-after-exit.mjs`, `tools/update-signing.mjs`, `tools/windows-exe.mjs`,
   `deploy/windows/**` with the Node pin, `deploy/update-keys/**`, `plugins.lock.json`, which the
   manifest names, and every file of the repo's those scripts import), or a manual run, runs the build, installer and vouch jobs for real. So a release
   that would break is seen before anyone tags it. _(2026-12-19: v2.4.0 and v2.4.1 failed in
@@ -241,8 +242,9 @@ From then on, only builds that the root key's chain signs are installed.
     output, which a dependency the build job ran could write. The build job writes the event
     expression out where it decides, rather than reading the workflow's `RELEASE`, which a
     dependency could change for its later steps through `GITHUB_ENV`.
-  - A rehearsal runs the same steps as a release but for the tag's three: fetching the tag
-    object, the `vX.Y.Z`-matches-the-version check and the tag's notes. In their place, the
+  - A rehearsal runs the same steps as a release but for the tag's: fetching the tag
+    object, the `vX.Y.Z`-matches-the-version check, the tag's notes, and the page on GitHub, which a
+    rehearsal makes (RELPAGE-12) and doesn't upload. In their place, the
     manifest takes `package.json`'s version and the fixed notes "Rehearsal build: not a
     release." (`release-manifest.mjs build --rehearsal`), and the vouch job names the zip by the
     manifest's version and heads its summary "Rehearsal: not a release". A release still runs

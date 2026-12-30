@@ -69,8 +69,7 @@ describe('Settings by keys alone, with no pad listed (STEAMENTRY-03)', () => {
     it.each(SETTINGS_PAGES)(
         'STEAMENTRY-03: the %s page: the arrows reach every control, Enter is left to the control, Escape goes back to the list',
         async place => {
-            const r = render(<SettingsPage {...settingsProps()} />);
-            document.body.append(r.container);
+            const r = render(<SettingsPage {...settingsProps()} />, { attached: true });
             window.location.hash = `#settings/${place}`;
             await act(async () => {
                 window.dispatchEvent(new HashChangeEvent('hashchange'));

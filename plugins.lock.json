@@ -18,9 +18,9 @@
     {
       "id": "gamecube",
       "repo": "Ryandev/gameslate-gamecube",
-      "version": "0.9.0",
-      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.9.0/gamecube-0.9.0.zip",
-      "sha256": "8bcabdf0cacbb37e170b512cf8310f6e45b9fce488b374a8420a93881198af9c"
+      "version": "0.9.1",
+      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.9.1/gamecube-0.9.1.zip",
+      "sha256": "14494859f79fb06230837bf62bf092a18eb27fd17bac8d9438a6db9680c19793"
     },
     {
       "id": "hollow-knight",
@@ -32,9 +32,9 @@
     {
       "id": "idtech1",
       "repo": "Ryandev/gameslate-idtech1",
-      "version": "0.11.0",
-      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.11.0/idtech1-0.11.0.zip",
-      "sha256": "68059943208fbf7426500386e6ba7292697ecd9d0d46fde8a93ca71d22187e8c"
+      "version": "0.11.1",
+      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.11.1/idtech1-0.11.1.zip",
+      "sha256": "c23a3ecaa896ed75e52f57bb474da9af8d6377711e0e693a5771b9552816e8b0"
     },
     {
       "id": "n64",
@@ -53,16 +53,16 @@
     {
       "id": "ps1",
       "repo": "Ryandev/gameslate-ps1",
-      "version": "0.11.0",
-      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.11.0/ps1-0.11.0.zip",
-      "sha256": "12f5c0f27bdd103c74d5583445d47208f2ff21fdd4be02373172e06bd61211aa"
+      "version": "0.12.0",
+      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.12.0/ps1-0.12.0.zip",
+      "sha256": "8c482a5afe4976c54f302d32cb2eca70664c6717f466f326102b4980530403bb"
     },
     {
       "id": "ps3",
       "repo": "Ryandev/gameslate-ps3",
-      "version": "0.3.4",
-      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.3.4/ps3-0.3.4.zip",
-      "sha256": "56ca5cf8dbc6ac50e8f22a0f4157ff0e2bfd1ea32dfa424d96dcc990c1f5dceb"
+      "version": "0.3.5",
+      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.3.5/ps3-0.3.5.zip",
+      "sha256": "08eb9589e3257a7472267a4d582dc80901803fa8471d65e43db7a38d66fc5bdc"
     },
     {
       "id": "shipofharkinian",

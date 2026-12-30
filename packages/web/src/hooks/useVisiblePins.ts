@@ -15,6 +15,7 @@ import type { MapPanelProps } from '../map/map-types.js';
 import { noteLandmark } from '../map/MapPins.js';
 import type { MapView3D } from '../map/map-projection.js';
 import { nextLiveActor } from '../map/nextMark.js';
+import { goalStandIns } from '../map/nextStandIns.js';
 import { placeMarksOf } from '../map/placeMarks.js';
 import {
     categoryShownFor,
@@ -214,6 +215,7 @@ export function useVisiblePins(
         [gameState?.partners, p.locationId, activeLayer, ownCount],
     );
     const { categoryShown, cellView } = usePinFilters(p, activeLayer);
+    const { scope } = useSpoilers();
     /* Opened chests and marked pins stay, greyed out, unless the player hides completed ones. */
     const ctx: PinVisibilityContext = {
         gameState,
@@ -229,7 +231,16 @@ export function useVisiblePins(
         pinCategories: p.pinCategories,
     };
     const { goal, carrier, kept } = nextStandIn(p, activeLayer, ctx, { ...actors, view: v.view3d });
-    const passed = activeLayer.landmarks.filter(lm => lm === kept || isPinVisible(lm, ctx));
+    const standIns = goalStandIns({
+        landmarks: activeLayer.landmarks.filter(lm => lm !== goal),
+        nextGoal: scope.nextGoal,
+        leftOutForLive: lm => hiddenByLiveActors(lm, ctx),
+        ...actors,
+        taken: carrier,
+    });
+    const passed = activeLayer.landmarks.filter(
+        lm => lm === kept || standIns.kept.has(lm) || isPinVisible(lm, ctx),
+    );
     /* A pin in a cell the level leaves out is held back by `usePinsAsSeen` (MAP-99), the one
      * place that also keeps it from links and the chat; `isPinVisible` doesn't ask twice. */
     const seen = usePinsAsSeen(passed, p, isSpotlighted, cellView);
@@ -244,10 +255,15 @@ export function useVisiblePins(
     const waypoints = useMemo(() => routeWaypointsFor(trail, view3d), [trail, view3d]);
     /* the held-back rule is the pin's: a pin the level draws "?" or leaves out marks no one */
     const nextActorId = goal && carrier && seen.viewOf(goal) === 'shown' ? carrier.id : undefined;
+    const goalActorIds = standIns.carried
+        .filter(({ pin }) => seen.viewOf(pin) === 'shown')
+        .map(({ actor }) => actor.id);
     return {
         ...seen,
-        /** the live actor that carries the Next mark in the goal pin's place (MAP-399) */
-        nextActorId,
+        /** the live actors that carry the Next mark in a left-out pin's place (MAP-399, MAP-597) */
+        nextActorIds: new Set(
+            nextActorId === undefined ? goalActorIds : [nextActorId, ...goalActorIds],
+        ),
         /** the pin that carries it: none while a live actor does */
         nextPinId: goal && nextActorId === undefined ? goal.id : undefined,
         /* the pin a nudge points at, as its card may say it (MAP-103) */

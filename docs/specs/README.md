@@ -22,7 +22,8 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 - **A criterion changes only when the maintainer changes it.** Replace its text and say when; retire
   an id by deleting it with its tests, never by reusing it.
 - **Take a new id from `yarn spec:next-id ITEMS`** (its own prefix), after `git fetch`: it skips those open pull requests
-  took. A new prefix also goes into `SPEC_PREFIXES`
+  took. Run `yarn spec:next-id --check` just before pushing too: another branch can take the id while you
+  build (two clashes on 2026-12-30). A new prefix also goes into `SPEC_PREFIXES`
   (`packages/sdk/src/game-support/support-text.ts`), or SUPPORT-27 fails.
 - **A promise not built yet** is recorded in italics, not bold, with "(not built: why)" after
   its id: `- _SETTINGS-44 (not built: …) …_`. The trace reads only bold ids, so it asks no test
@@ -81,6 +82,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [identity-check.md](identity-check.md) | `IDENT-`: `tools/identity-check.mjs`, the commit identities `.mailmap` declares (#224) |
 | [plugins-separate.md](plugins-separate.md) | `PLUGINS-`: our plugins leave the core and come with the installer as separate downloads (#547, #36; design only, not built) |
 | [release-plugins.md](release-plugins.md) | `RELPLUG-`: what `yarn release-plugins` refuses before it waits for a quiet machine (#241, #245) |
+| [release-page.md](release-page.md) | `RELPAGE-`: a release's page on GitHub, from notes written before the tag, and what stops a release whose notes don't fit it |
 | [remote-check.md](remote-check.md) | `REMOTE-`: `check-and-commit --remote`, the full check on the gaming PC |
 | [named-conditions.md](named-conditions.md) | `NAMEDCOND-`: a pack's named conditions and `{ ref }` (#242) |
 | [result.md](result.md) | `RESULT-`: the sdk's shared `Success`/`Failure` and `guardSuccess` (#235) |

@@ -1,4 +1,6 @@
-export type BaseMapKind = 'mesh' | 'rendered' | 'rendered-cells' | 'vector' | 'raw' | 'none';
+/* 'sheet': a mesh that is a flat picture (MAP-598), which useBaseMap knows once it is read */
+export type BaseMapKind =
+    'mesh' | 'sheet' | 'rendered' | 'rendered-cells' | 'vector' | 'raw' | 'none';
 
 interface BaseMapFacts {
     hasMesh: boolean;

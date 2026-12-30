@@ -1,0 +1,116 @@
+# A release's page on GitHub
+
+What a player reads on a release's page, every plugin's and the core's, from the next releases on; pages
+already out stay as they are. Until 2026-12-30 each was a "Full Changelog" link and nothing else.
+
+**Decided (the maintainer, 2026-12-30):** "can we have a series of bullet points per game? if nothing changed
+for that game, just dont show the game", with the full change log on the page too, drafted by a small model
+from the change log ("yes").
+
+How it goes (`tools/release-page.mjs`, `tools/release-notes.mjs`, `tools/release-draft.mjs`, each plugin
+repo's copies of them):
+
+1. `node tools/release-page.mjs gather <version> --out <new file>` writes the log and the changed games to a
+   file and prints a prompt (with `--maps-changed <game id>` for each game whose maps the release will say
+   changed). The lead gives both to a small model (Haiku), then checks each line of its
+   draft against the changes.
+2. The notes go in as `release-notes/<version>.md`, before the tag. They are the one source: the page is
+   made from them, and so is the core's tag message.
+3. `node tools/release-page.mjs check <version>` says everything that would stop the release.
+   `yarn release-plugins` runs it before the first release (RELPLUG-10).
+4. The release workflow makes the page from the notes, and its publish job uploads it.
+
+The notes:
+
+```
+# What is new, in one line
+
+Do this first: Build the maps of Xenogears again from the cog.
+
+## Xenogears
+
+- Each of the 15 Gears has its picture.
+
+Left out: plugin/psx-gpu.ts: only Xenogears draws with it
+Lessons: tests.md
+```
+
+"Left out" and "Lessons" are for us, and stay off the page. A line indented by two spaces carries on the one
+above.
+
+## Security design (`.claude/rules/security-design.md`)
+
+| What goes out | Controlled by | Goes to, through |
+|---|---|---|
+| The notes' title, first step and bullets | whoever writes them; read by the lead and the check | the release's page, public |
+| The subjects of the commits since the last release, and their range | whoever committed: already public in the repo | the same page, folded |
+| The gathered file: commit subjects, bodies and file names of a public repo | the same | the model the lead drafts with, given by hand |
+
+No workflow calls a model or holds a key for one, and nothing is published that nobody read. A commit's
+subject and the notes are text nobody trusts: never written into a script (RELPAGE-12) nor read as markup
+(RELPAGE-08). The page is made before any dependency has run, in a job of its own, and the notes in
+the signed manifests are held to the repo's by the job that signs (RELPAGE-11, 12).
+
+## Criteria
+
+- **RELPAGE-01** A release with no `release-notes/<version>.md` is refused, saying where they go and how to
+  start them. The file holds a title, "Do this first", a heading per game with its bullets, "Nothing you'll
+  notice", "Left out" and "Lessons"; any other line is refused, naming it.
+- **RELPAGE-02** Every game whose shipped files changed since the last release (the highest `vX.Y.Z` below
+  this one that its commit holds and players got, RELPAGE-13) has a heading, or a "Left out: <its id>: <why>". A heading for a game that
+  didn't change is refused, and so is a "Left out" for one, whatever else the notes say. Tests, tools, fixtures, docs and `support.json`
+  aren't shipped. A game's own entry in the plugin's manifest is.
+- **RELPAGE-03** A changed file that every game shares (a console's reader, the sdk in `package.json`, the
+  manifest's own lines) needs the heading "All games", or a "Left out: <path>: <why>". When only one game
+  gets it, that line names the game in full ("Mario Party 3" doesn't name "Mario Party"), which may then have
+  its heading. In a plugin of one game, whatever ships
+  is that game's.
+- **RELPAGE-04** A heading is a game's full name from the manifest, once, with 1 to 5 bullets.
+- **RELPAGE-05** The title, "Do this first", the bullets and "Nothing you'll notice" hold no criterion id (by
+  the prefixes the repo's specs and log use, so a gun called AK-47 is none; a release's own subject, which holds
+  these words, isn't read for them), no `#` with a number, commit type, commit or Markdown, no source file's name
+  by the endings the check lists (a player's own `.wad` or `.exe` may be named), and no link: anything with
+  `://` or `www.`, a site ending in com, org, net, io, dev or gg, or any name with a dot and a path. Nor what is
+  private (`tools/release-private.mjs`): a token, a home folder on Linux, macOS or Windows whatever the case of
+  its name, a mounted drive's or a drive letter's path, an IPv4 or IPv6 address, a machine's name (`.lan`,
+  `.local`), or `name@host`. `mabel.local` and version numbers (`sdk@0.8.0`) are neither. Marks that show
+  nothing are dropped before any of it is looked for.
+- **RELPAGE-06** When a game's `mapsSince` moved, "Do this first" says "maps" and names the game (a plugin's
+  one game needs no name), each in full. A game the last release didn't have asks for nothing, even when the
+  release command is told its maps changed: nobody has built them.
+- **RELPAGE-07** A release in which nobody notices anything says "Nothing you'll notice: <why>", in place of
+  every heading.
+- **RELPAGE-08** The page: its title is "<the plugin's name> <version>: <what's new>"; then what to do first,
+  in bold, only when there is something; the games by name, alphabetically, with their bullets; and, folded, the
+  subjects of the commits since the last release with the link that compares the two. In all of it HTML and
+  Markdown show as they were written (a bullet of a bullet, `:word:` and `$` too), an `@name` calls nobody, and a
+  subject naming anything private (RELPAGE-05) is replaced by a line saying so. A log too long for GitHub (125,000 characters) is cut,
+  saying how many changes are left.
+- **RELPAGE-09** `gather` writes the changed games, those whose maps have to be built again, and each commit's
+  subject, body and files into a new file, never over one, with lines naming anything private left out, and prints a prompt for the drafting model with the
+  rules one a line: only what the log says, no judgement words, no story secrets, what the player notices and
+  not how, nothing about what did not change, and careful counting. `--maps-changed <game id>`, for `gather` and
+  `check`, says before the release commit whose maps it will say changed. An option a command doesn't use is
+  refused, as is an id that is no game's.
+- **RELPAGE-10** The core's headings are areas of the app, from `release-notes/areas.json`, each with the
+  folders that ask for it when they change. A change elsewhere in what ships (`packages/` and `deploy/`, less the
+  developer tools and the plugin template) may be named under "Everywhere in Mabel", and never must be; with no
+  such change that heading is refused.
+- **RELPAGE-11** The core's `v*` tag message is `release-page.mjs tag-message <version>`: the same words as
+  plain text, at most 4,000 characters, without the log (UPDATES-05, 19). The release is refused when the tag
+  says anything else, and the job that holds the key signs neither manifest unless its notes are those words,
+  read from its own checkout.
+- **RELPAGE-12** In the core's `.github/workflows/release.yml`, and every plugin repo's (the sdk template's), a
+  job of its own makes the page before any other runs: a checkout and the repo's own tool, a token that only
+  reads, nothing installed. (`koffi-release.yml` releases a build dependency, not something a player reads
+  about: it has no such page.) The publish job checks nothing out and runs nothing of the repo's: it hands `gh` the title and the page
+  from files, so nothing in them reaches a shell as code. The core's rehearsal (UPDATES-28) makes a page too:
+  from the next release's own notes once they and its version are in, with stand-in words until then.
+- **RELPAGE-13** A tag whose release failed reached nobody, so its changes, and the maps it asked for, belong to
+  the next release that players get. Such tags are listed in the repo's `release-notes/never-released.json`, each
+  with why (`{ "v2.4.0": "…" }`), and counting passes over them; it is read as committed, which is what the release's own run sees. A name
+  that is no `vX.Y.Z`, or names no tag of the repo, is refused. `check` says which tag it counts from, and prints
+  every "Left out" line, so whoever releases sees what the page won't say.
+- **RELPAGE-14** A plugin whose zip would hold no licence is refused before the tag: its repo has no `LICENSE`, or its
+  sdk is from before 0.52.0, the first whose build copies it in. The core refuses to pin such a zip (LICENCE-05), when
+  the release is already public. _(2026-12-30: TimeSplitters 2 0.4.14)_

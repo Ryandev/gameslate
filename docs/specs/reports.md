@@ -354,6 +354,15 @@ Beside REPORTS-25, from its security review (#137):
   the scroller's `scrollTop`, `scrollHeight` and `clientHeight`, how long it waited, whether About
   was open and the row marked and focused, and the settle limit (#373). It passes on no less.
 
+### A Map a device can't draw
+
+- **REPORTS-56** When a device refuses the Map's 3D picture, its page tells the PC `map-not-drawn` and one
+  word of the core's own, once each in a page's life: `no-context`, `no-shader`, `upload-refused`,
+  `gl-error` or `contexts-lost`. The PC keeps it as a page problem, and a report says it in words. The
+  error's text, the device, the game and the floor are not sent. Goes out: the word alone, chosen by the
+  core's code; to: the player's PC, and to GameSlate's tracker only in a report the player sends.
+  _(2026-12-30: a Map stood empty on an iPad and nothing on the PC could say why)_
+
 ### Not built yet
 
 - _REPORTS-23 (not built: needs the manifest's `issues` field, an `SDK_API` bump) A plugin's

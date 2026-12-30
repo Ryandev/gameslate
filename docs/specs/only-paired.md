@@ -346,7 +346,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   PAIRING-72's page, and the release notes say so. Such a device holds no record (a viewer was
   never paired: no cookie, nothing in `pairing.json`), so nothing is migrated and nothing is
   removed: it is unpaired by the new rule, and its next request is refused. The line the build adds
-  to the release's notes (the tag's message, `.claude/rules/commits-and-releases.md`) is: "Open
+  to the release's notes (`release-notes/<version>.md`, `.claude/rules/commits-and-releases.md`) is: "Open
   GameSlate on the PC first. Only a paired device can open GameSlate now. A phone or tablet that
   only looked, with no pairing, now shows 'Pair this device': on the PC choose Settings,
   Share with another device, Add a device, and scan the code or type its short code." An installed
@@ -354,7 +354,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   Proved by: a daemon test with a `pairing.json` from the previous version (a device, a primary
   device) in which the paired device still works and a request with no cookie does not
   (`http/only-paired-update.test.ts`). **The line is a step done by hand**: the person who cuts the
-  first release that holds this rule puts it in the tag's message. No check in
+  first release that holds this rule puts it in its notes. No check in
   `tools/release-manifest.mjs` requires it, because a check on every tag message would hold every
   later release to a line that is only true of this one.
 - **PAIRING-79** The primary device can be moved to another paired device

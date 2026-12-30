@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
-import { focusFirstControlWhenReady } from '../gamepad/firstControl.js';
+import { focusFirstControlWhenReady, notePlaced } from '../gamepad/firstControl.js';
 import { usedKeys } from '../gamepad/keyedInput.js';
 import { isSteamEntry } from '../gamepad/steamEntry.js';
 import type { SettingsPageId, SettingsPlace } from '../settings/settings-route.js';
@@ -55,6 +55,7 @@ export function useKeptPlace(
                 el.scrollTop = kept.scrollTop;
                 const row = el.querySelector<HTMLElement>(`[data-page="${kept.from}"]`);
                 row?.focus({ preventScroll: true });
+                if (row !== null) notePlaced(row);
                 /* a page that was short or long leaves the row off screen: the ring must show (STEAMENTRY-03) */
                 row?.scrollIntoView({ block: 'nearest' });
             } else if (started) focusFirst();

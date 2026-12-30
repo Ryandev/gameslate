@@ -112,6 +112,19 @@ export const SourcePositionSchema = z
     .strict();
 export type SourcePosition = z.infer<typeof SourcePositionSchema>;
 
+/**
+ * What a device refused when the Map's 3D picture couldn't be drawn (REPORTS-56): no graphics
+ * context, its shader, the picture's upload, an error while drawing, or context after context lost.
+ */
+export const MapNotDrawnSchema = z.enum([
+    'no-context',
+    'no-shader',
+    'upload-refused',
+    'gl-error',
+    'contexts-lost',
+]);
+export type MapNotDrawn = z.infer<typeof MapNotDrawnSchema>;
+
 export const ProblemRecordSchema = z.discriminatedUnion('source', [
     z
         .object({
@@ -137,7 +150,9 @@ export const ProblemRecordSchema = z.discriminatedUnion('source', [
     z
         .object({
             source: z.literal('page'),
-            kind: z.enum(['uncaught-error', 'unhandled-rejection']),
+            kind: z.enum(['uncaught-error', 'unhandled-rejection', 'map-not-drawn']),
+            /** why, for a map not drawn */
+            reason: MapNotDrawnSchema.optional(),
             /** named through the web build's map when the record was written */
             at: SourcePositionSchema.optional(),
         })
@@ -239,14 +254,17 @@ export const ProblemMessagesResponseSchema = z
     .strict();
 export type ProblemMessagesResponse = z.infer<typeof ProblemMessagesResponseSchema>;
 
-/** POST /api/problems/page: all the page may say about its own failure (REPORTS-18). */
-export const PageProblemBodySchema = z
-    .object({
-        kind: z.enum(['uncaught-error', 'unhandled-rejection']),
-        script: PageScriptSchema.optional(),
-        at: CodePositionSchema.optional(),
-    })
-    .strict();
+/** POST /api/problems/page: all the page may say about its own failure (REPORTS-18, REPORTS-56). */
+export const PageProblemBodySchema = z.union([
+    z
+        .object({
+            kind: z.enum(['uncaught-error', 'unhandled-rejection']),
+            script: PageScriptSchema.optional(),
+            at: CodePositionSchema.optional(),
+        })
+        .strict(),
+    z.object({ kind: z.literal('map-not-drawn'), reason: MapNotDrawnSchema }).strict(),
+]);
 export type PageProblemBody = z.infer<typeof PageProblemBodySchema>;
 
 /** POST /api/problems/reported: the records the tester just opened or copied a report of. */
