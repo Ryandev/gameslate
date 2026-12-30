@@ -10,6 +10,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const CRITERION_LINE = /^- \*\*([A-Z]+-\d{2,})\*\* /;
+/* a promise not built yet, in italics: no test holds it, but its file is no empty one */
+const PLANNED_LINE = /^- _[A-Z]+-\d{2,}\b/m;
+/* a list line whose bold words start like an id, however it is written; a date has no letter */
+const ID_LIKE_LINE =
+    /^\s*(?:[-*+]|\d+\.) +\*\*((?=[\d-]*[A-Za-z])[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*-\d+)\b/;
 
 /** The criteria a spec file defines, in order. */
 export function criteriaIn(markdown) {
@@ -21,6 +26,19 @@ export function criteriaIn(markdown) {
     return ids;
 }
 
+/**
+ * The list lines that look like a criterion and aren't read as one, as "file:line: text". A line
+ * about a criterion some spec defines ("**DEMO-01, 02:** how it is tested") is no fault. Why:
+ * criteria named RE2-01 were passed over in silence, a whole file of them at a time (2026-12-30).
+ */
+function unreadableIn(spec, defined) {
+    return spec.text.split('\n').flatMap((line, i) => {
+        if (CRITERION_LINE.test(line)) return [];
+        const id = ID_LIKE_LINE.exec(line)?.[1];
+        return id && !defined.has(id) ? [`${spec.file}:${i + 1}: ${line.trim()}`] : [];
+    });
+}
+
 /** Ids in a file's text whose prefix is one the specs use (`ITEMS-03`), so other ids don't count. */
 export function referencesIn(text, prefixes) {
     if (prefixes.length === 0) return [];
@@ -30,7 +48,8 @@ export function referencesIn(text, prefixes) {
 
 /**
  * specs: { file, text }[]; holders: { file, text }[]. Returns criteria no holder names, ids a
- * holder names that no spec defines, and ids two spec lines define.
+ * holder names that no spec defines, ids two spec lines define, id-like lines it can't read, and
+ * the spec files that hold no criterion, built or planned.
  */
 export function traceSpecs(specs, holders) {
     const defined = new Map();
@@ -51,7 +70,11 @@ export function traceSpecs(specs, holders) {
         }
     }
     const unheld = [...defined.keys()].filter(id => !heldBy.has(id));
-    return { defined, heldBy, unheld, unknown, duplicated };
+    const unreadable = specs.flatMap(spec => unreadableIn(spec, defined));
+    const empty = specs
+        .filter(spec => criteriaIn(spec.text).length === 0 && !PLANNED_LINE.test(spec.text))
+        .map(spec => spec.file);
+    return { defined, heldBy, unheld, unknown, duplicated, unreadable, empty };
 }
 
 /* Files that may hold a criterion: vitest files and the offline/live UI checks; not this tool's

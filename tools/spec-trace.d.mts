@@ -8,6 +8,8 @@ export interface SpecTrace {
     unheld: string[];
     unknown: string[];
     duplicated: string[];
+    unreadable: string[];
+    empty: string[];
 }
 export function criteriaIn(markdown: string): string[];
 export function referencesIn(text: string, prefixes: readonly string[]): string[];

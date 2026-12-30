@@ -23,7 +23,7 @@ Read before you write the plugin's tests.
 - **Every bug fix gets a test that fails without the fix.** Break the code, watch it fail, restore.
 - **Acceptance criteria:** what the maintainer asks of this game (a floor's name, a song's colour,
   a count) goes in `docs/specs/<area>.md` as `- **AREA-NN** one checkable promise` (the prefix is
-  letters only: the trace reads no `TS2-01`, and finds no criteria at all), before it's built, and the test that holds it names the id in its title (`it('BOTTLES-02: …')`).
+  capital letters only: the trace fails on a `TS2-01`), before it's built, and the test that holds it names the id in its title (`it('BOTTLES-02: …')`).
   `plugin/spec-trace.test.ts` (the core's, unchanged) fails on a criterion no test names.
   Measure a claim on the disc before it becomes a criterion: "a portal's two sides line up" wasn't always so (2026-12-30).
   After a fetch, take an id free on every open branch, not only yours

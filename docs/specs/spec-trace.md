@@ -8,3 +8,10 @@ never counted.
 - **TRACE-01** An id with three or more digits (`MAP-103`) is a criterion like any other: one no
   test names is reported untraced, a test naming it holds it, and its prefix is read the same
   as a two-digit id's.
+- **TRACE-02** A list line in a spec that starts with a bold id the trace can't read (`RE4-01`, `demo-01`,
+  `DEMO-1`, a colon inside the bold) fails the check, named by file, line and text. A line about a
+  criterion that is defined elsewhere, and a date, are left alone. Why: every criterion of Resident Evil 2,
+  Silent Hill, Final Fantasy VII and nine Nintendo 64 games was passed over in silence, for their ids
+  hold a digit. _(the lead session, 2026-12-30)_
+- **TRACE-03** A spec file with no criterion fails the check by name. The README holds none, and a file
+  that has only promises not built yet (in italics) isn't empty. _(the lead session, 2026-12-30)_
