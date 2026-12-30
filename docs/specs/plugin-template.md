@@ -49,6 +49,10 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   Node API) fails it there too, naming the game and every such game at once; nothing of the folder is in the build. _(the lead session,
   2026-12-30: two games in a row, Resident Evil 4 and Metal Gear Solid, held code the sandbox refuses and passed every
   check, for no list named them yet)_
+- **TEMPLATE-20** The sdk's `prepack` empties `packages/sdk/lib` before it compiles, so a package holds only files whose
+  source exists: a `lib/old.js` left from an earlier build is not in it, and nothing outside `packages/sdk/lib` is
+  removed (#1180). _(the lead session, 2026-12-30: 0.58.0 packed from a checkout built before held 534 files, among them
+  `lib/plugins-api.js` and `lib/min-sdk.js`, which have no source any more; a fresh checkout held 476)_
 - **TEMPLATE-21** `@mabelguide/sdk/testing` exports `unseenRows(catalogue, story?)`: it plays the pack with every item held, then every
   mission and Ref entry done (a done condition that takes an item away wins) and every Missions section's reveal holding, and gives a
   line for each Missions or Ref row that the strictest spoiler level (Only what I’ve found) still draws as "Not seen yet", read as the
