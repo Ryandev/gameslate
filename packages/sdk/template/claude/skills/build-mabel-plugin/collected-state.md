@@ -280,3 +280,6 @@ Read before you decide from a save bit, a spawn mark or a freed object that some
   (Resident Evil 3, 2026-12-30).
 - **A thing whose mark the save doesn't tell can tick on what came of it,** the lock it opened or the room behind it. A lock's number in a script
   isn't proof that the save ever keeps it: one never was, in any save past it (Resident Evil 3, 2026-12-30).
+- **A list of things had reads the mark the game leaves as it gives the thing, never the bag:** a key used up or put away lost its tick in
+  Resident Evil 3, then in Resident Evil 2 and Xenogears. Read every branch to the mark too: one of Xenogears' is set on the way where nothing
+  was given. And send a plain true or false: a `has` or a counter left out is "not tracked" and draws no circle (2026-12-30).
