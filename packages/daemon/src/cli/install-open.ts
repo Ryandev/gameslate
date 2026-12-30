@@ -8,13 +8,13 @@ import { localPage } from './commands.js';
 /*
  * What the install does about opening GameSlate's own page (docs/specs/pairing.md, PAIRING-47..49,
  * 52..55, 58): `gameslate install-open`, the install's last step. It opens
- * `http://localhost:<port>/` in the PC's browser once, and only when GameSlate has no main device
+ * `http://localhost:<port>/` in the PC's browser once, and only when GameSlate has no primary device
  * yet, the session has a screen and is the player's own, and no game runs. In every other case it
  * opens nothing and prints the link. It claims nothing: a device's own load does (PAIRING-61), so
  * it only asks.
  */
 
-/** Whether GameSlate has a main device, as the PC's own view says it (PAIRING-59, 64); `unknown`
+/** Whether GameSlate has a primary device, as the PC's own view says it (PAIRING-59, 64); `unknown`
  * when no answer says: that is never taken for `none`. */
 export type MainState = 'none' | 'pc' | 'device' | 'unknown';
 
@@ -50,7 +50,7 @@ function printing(why: string, facts: Pick<InstallFacts, 'port' | 'shareLink'>):
     return {
         kind: 'print',
         lines: [
-            `${why} ${SO_NOTHING} The first device to open GameSlate becomes its main device. On this PC, open ${here} in its browser${there}.`,
+            `${why} ${SO_NOTHING} The first device to open GameSlate becomes its primary device. On this PC, open ${here} in its browser${there}.`,
         ],
     };
 }
@@ -139,7 +139,7 @@ async function askFacts(
     justReset: boolean,
 ): Promise<InstallFacts> {
     const ask = (route: string) => askRunningCopy(port, route, io.fetch);
-    /* a reset just written left no main device, as the tray's facts say: a device that claimed
+    /* a reset just written left no primary device, as the tray's facts say: a device that claimed
      * in the meantime is told by the page that opens (PAIRING-65), never "already set up" */
     const main = justReset
         ? ({ success: true, data: { main: 'none' } } as const)

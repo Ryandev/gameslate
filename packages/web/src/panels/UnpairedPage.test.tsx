@@ -131,7 +131,7 @@ afterEach(() => {
 });
 
 describe('PAIRING-72: the page an unpaired device is shown', () => {
-    it('PAIRING-72: with a main device, the page is the head, the code field, then the help, with no app, no bar and no request but /api/pairing', async () => {
+    it('PAIRING-72: with a primary device, the page is the head, the code field, then the help, with no app, no bar and no request but /api/pairing', async () => {
         const pc = stubPc(() => UNPAIRED);
         const r = door();
         await settle();
@@ -361,12 +361,14 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         expect(pc.calls).toEqual(['GET /api/pairing']);
     });
 
-    it('PAIRING-134: no answer speaks of turning sharing off, Make main or a factory reset (SETTINGS-700)', async () => {
+    it('PAIRING-134: no answer speaks of turning sharing off, Make primary or a factory reset (SETTINGS-700)', async () => {
         stubPc(() => UNPAIRED);
         const r = door();
         await settle();
         for (const question of ['How do I pair?', WHY, STOP])
-            expect(answerTo(r, question)).not.toMatch(/sharing off|make main|factory reset/i);
+            expect(answerTo(r, question)).not.toMatch(
+                /sharing off|make (main|primary)|factory reset/i,
+            );
     });
 
     it('SETTINGS-700: the help says a re-added icon counts as a new device', async () => {
@@ -407,7 +409,7 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         expect(r.text()).not.toContain(CODE_HINT);
         const how = answerTo(r, 'How do I pair?');
         expect(how).toContain('Settings→Share');
-        /* there are no boxes "here": the PC's page gives an address and steps (PairingSection) */
+        /* there are no boxes "here": the PC's page gives an address and steps (AddDevice) */
         expect(how).not.toContain('Type the code here');
         expect(how).toMatch(
             /Open the address it shows, follow the steps, and type the code there$/,
@@ -502,7 +504,7 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         expect(reload.count).toBe(0);
     });
 
-    it('PAIRING-72: with no main device when the page opens, the app is let in (its opening claims, PAIRING-59)', async () => {
+    it('PAIRING-72: with no primary device when the page opens, the app is let in (its opening claims, PAIRING-59)', async () => {
         stubPc(() => RESET);
         const r = door();
         await settle();

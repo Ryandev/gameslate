@@ -1,7 +1,7 @@
 import type { JobStatus } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { startedStatus } from '../assets/job-spec.js';
-import { applyJobEvent } from './job-status.js';
+import { applyJobEvent, LEFT_OUT_WORDS, sayLeftOut } from './job-status.js';
 
 describe('the status of a running job, event by event', () => {
     const status = (): JobStatus => startedStatus(1, 'g', 'f');
@@ -36,5 +36,20 @@ describe('the status of a running job, event by event', () => {
         applyJobEvent(s, { kind: 'failed', id: 'a', label: 'A', error: 'x', done: 1, total: 2 });
         expect(s.failed).toBe(1);
         expect(s.failures).toEqual([{ label: 'A', error: 'x' }]);
+    });
+
+    it('FILES-43: files left out are said beside a real failure, and not after a build that went well or was cancelled', () => {
+        const ended = (over: Partial<JobStatus>) => {
+            const s = { ...status(), ...over };
+            sayLeftOut(s, 'G');
+            return s.error;
+        };
+        expect(ended({ state: 'failed', error: 'out of memory.' })).toBe(
+            `out of memory. ${LEFT_OUT_WORDS}`,
+        );
+        expect(ended({ state: 'failed', error: "This isn't a G file." })).toBe(LEFT_OUT_WORDS);
+        expect(ended({ state: 'done', built: 2, failed: 1 })).toBe(LEFT_OUT_WORDS);
+        expect(ended({ state: 'done', built: 2 })).toBeUndefined();
+        expect(ended({ state: 'cancelled', failed: 1 })).toBeUndefined();
     });
 });

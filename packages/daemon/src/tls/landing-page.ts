@@ -344,10 +344,14 @@ export const LANDING_CSP = [
 
 /* iPhone and iPad: GameSlate's certificate is required (PAIRING-31), and how many steps there are
  * is said before the first (FIRSTRUN-09) */
+/* beside every Download (PAIRING-21): what trusting the certificate gives away */
+const OWN_DEVICES =
+    'Install it only on your own devices: a device that has it trusts any site this PC signs for.';
+
 const appleSteps = (name: string, download: string, goOn: string) => `<section data-for="apple">
 <p>On iPhone and iPad, install ${PRODUCT_NAME}'s certificate first: Safari won't open the secure app without it. There are 4 short steps.</p>
 <ol>
-<li>Tap ${download}. When Safari asks to allow a configuration profile download, tap Allow, then Close.</li>
+<li>Tap ${download}. When Safari asks to allow a configuration profile download, tap Allow, then Close. ${OWN_DEVICES}</li>
 <li>Open Settings and tap Profile Downloaded, near the top. Check it is "${name}" and that Contains lists only a certificate; if it lists anything else, tap Cancel. Tap Install, enter your passcode, tap Install again, then Done.</li>
 <li>Go to Settings → General → About → Certificate Trust Settings and turn on "${name}", then tap Continue.</li>
 <li>Come back here. The page goes on by itself, or tap "Continue to the secure app".</li>
@@ -356,12 +360,16 @@ const appleSteps = (name: string, download: string, goOn: string) => `<section d
 ${goOn}
 </section>`;
 
-/* Opened by address on an iPhone or iPad (PAIRING-36): https by address fails on iPadOS even
- * with the certificate trusted (#17's spike), so the steps would lead nowhere. */
+/* Opened by address on an iPhone or iPad (PAIRING-36, 144), as Add a device's QR code opens it:
+ * https by address fails on iPadOS even with the certificate trusted (#17's spike), so the steps
+ * would lead nowhere here. The link is the landing page's own on the name, and carries nothing. */
 const appleByName = (namedHost: string) => {
     const landing = escapeHtml(`http://${namedHost}/`);
     return `<section data-for="apple">
-<p>On iPhone and iPad, ${PRODUCT_NAME} works only by its name: open <a class="continue" href="${landing}">${landing}</a></p>
+<p>One more tap: iPhone and iPad open ${PRODUCT_NAME} by its name.</p>
+<a class="continue" href="${landing}">Continue</a>
+<p>It opens ${landing}, which has 4 short steps.</p>
+<p>If that doesn't open, check this device is on the same Wi-Fi as the PC and turn off any VPN, then tap Continue again.</p>
 </section>`;
 };
 
@@ -416,7 +424,7 @@ ${namedHost === null ? appleSteps(name, download, goOn) : appleByName(namedHost)
 ${goOn}
 <p>Your browser will warn once. In Chrome: "Your connection is not private", then Advanced, then "Proceed to ${escapeHtml(hostname)} (unsafe)".</p>
 <h2>Stop the warning coming back</h2>
-<p>${download}, then install and trust it:</p>
+<p>${download}, then install and trust it. ${OWN_DEVICES}</p>
 <ul>
 <li><strong>Android:</strong> open Settings and search for "CA certificate" (it is under Security, then Encryption &amp; credentials, on most phones), tap Install anyway, and choose the downloaded file.</li>
 <li><strong>Windows:</strong> open the downloaded file, choose Install Certificate, then Current User, then "Place all certificates in the following store", Browse, Trusted Root Certification Authorities, then Next, Finish and Yes.</li>

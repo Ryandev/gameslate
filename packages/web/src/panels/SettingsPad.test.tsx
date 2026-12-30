@@ -5,7 +5,6 @@ import { pairingApi } from '../testing/pairing.js';
 import { settingsProps } from '../testing/settingsProps.js';
 import { render } from '../testing/render.js';
 import { ReportSheet } from './ProblemReport.js';
-import { ShareSheet } from './ShareSheet.js';
 import { SettingsPopup } from './SettingsPopup.js';
 import { SettingsPage, type SettingsPageProps } from './SettingsPage.js';
 import { readFileSync } from 'node:fs';
@@ -113,7 +112,7 @@ describe('Settings by keyboard (STEAMENTRY-03)', () => {
         expect(onList.defaultPrevented).toBe(false);
     });
 
-    it('STEAMENTRY-03, 04: a question opens on its safe answer, the arrows reach its other button, Escape closes it and resets nothing', () => {
+    it('STEAMENTRY-03, STEAMENTRY-04: a question opens on its safe answer, the arrows reach its other button, Escape closes it and resets nothing', () => {
         const reset = vi.fn(() => Promise.resolve(null));
         const r = shown({ pairing: pairingApi({ reset }) });
         r.click(r.button('Factory reset'));
@@ -163,11 +162,8 @@ describe('Settings by keyboard (STEAMENTRY-03)', () => {
 });
 
 describe('a sheet over Settings (STEAMENTRY-03)', () => {
-    it('STEAMENTRY-03: Escape (a pad’s B) closes the share sheet and the report sheet and does not leave Settings, which the shell does on an Escape nobody stopped', () => {
+    it('STEAMENTRY-03: Escape (a pad’s B) closes the report sheet and does not leave Settings, which the shell does on an Escape nobody stopped', () => {
         for (const sheet of [
-            (close: () => void) => (
-                <ShareSheet url="https://pc.local:4310/" addressLink={null} onClose={close} />
-            ),
             (close: () => void) => <ReportSheet data={null} onClose={close} onSent={() => {}} />,
         ]) {
             const closed = vi.fn();
@@ -191,26 +187,12 @@ describe('a sheet over Settings (STEAMENTRY-03)', () => {
             r.unmount();
         }
     });
-
-    it('STEAMENTRY-03, 04: the share sheet is a modal, so the arrows stay inside it, and it opens on its Close', () => {
-        const host = document.createElement('div');
-        document.body.append(host);
-        const root = createRoot(host);
-        act(() =>
-            root.render(
-                <ShareSheet url="https://pc.local:4310/" addressLink={null} onClose={() => {}} />,
-            ),
-        );
-        expect(host.querySelector('[role="dialog"]')?.getAttribute('aria-modal')).toBe('true');
-        expect(document.activeElement?.getAttribute('aria-label')).toBe('Close');
-        act(() => root.unmount());
-    });
 });
 
 describe('every question starts on its safe answer (STEAMENTRY-04)', () => {
     it.each([
         ['a danger question (Remove, Factory reset, Delete maps, Uninstall)', 'danger', 'Cancel'],
-        ['a next-step question (Update, Install, Make main)', 'next', 'Cancel'],
+        ['a next-step question (Update, Install, Make primary)', 'next', 'Cancel'],
         ['a notice', 'notice', 'Close'],
     ] as const)(
         'STEAMENTRY-04: %s opens with the focus on %s, which answers no',

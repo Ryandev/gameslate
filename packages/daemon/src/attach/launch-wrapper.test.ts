@@ -139,10 +139,17 @@ describe('runLaunchWrapper', () => {
             /* REPORTS-25: each connection lets a failed read be told again */
             expect(relinked).toHaveBeenCalledTimes(2);
         } finally {
-            process.kill(sleepChild() ?? 0, 'SIGTERM');
-            await run;
-            await ipc.stop();
-            fs.rmSync(dir, { recursive: true, force: true });
+            /* no sleep when the wrapper never started it: the failure above is then the one to see */
+            const sleep = sleepChild();
+            try {
+                if (sleep !== undefined) {
+                    process.kill(sleep, 'SIGTERM');
+                    await run;
+                }
+            } finally {
+                await ipc.stop();
+                fs.rmSync(dir, { recursive: true, force: true });
+            }
         }
         /* and so does the game's end (its session stops) */
         expect(tellAgain).toHaveBeenCalledTimes(1);

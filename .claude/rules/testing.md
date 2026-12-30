@@ -338,9 +338,12 @@ The report (an artifact) and the job summary name each one, with its file and li
 
 - **Kill it with a test**: one that fails on the mutant and passes on the code (break the code by
   hand as above, watch it fail). Never lower `mutation-score-floor.json` to make a night green.
-- The floor per scope only rises: after a better run, `yarn mutation:floor <scope> --update` on
-  that run's downloaded `mutation.json` (in `reports/mutation/<scope>/`) raises it, never lowers it.
-- Spec: `docs/specs/mutation.md` (MUTATION-01 to 05).
+- The floor per scope only rises: after a better run, `gh run download <run> -D reports/mutation`,
+  then `yarn mutation:floor <scope> --update` raises it, never lowers it.
+- A red night opens the issue "mutation: the nightly run is red"; the next green one closes it. A new
+  scheduled job tells someone when it fails, in the change that adds it. Why: this one failed every
+  night for its first eight and nobody knew (#1121).
+- Spec: `docs/specs/mutation.md` (MUTATION-01 to 12).
 
 ## Coverage
 

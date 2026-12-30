@@ -116,20 +116,21 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   seen: a key press (a controller's moves are key presses) or the controller's A (`data-input`);
   a touch or a mouse press says otherwise. A page whose body is still loading puts the first
   control in focus when it comes, and the breadcrumb never has it. _(the lead, #1073, 2026-12-29)_
-- **STEAMENTRY-15** When a pairing code comes up in Share ("Add a device"), the QR, the typed code,
-  its words and Done are wholly on the screen at **1280 x 800 and on a phone (390 wide)** at once:
-  Settings is one column (SETTINGS-156), so the QR is sized by the height of the screen as well as
-  its width (never under 180 px, so it scans, the page scrolling where it must), and the block is scrolled into view when it appears;
-  the block ends clear of the bottom of the window, Done at least 8 px above it (12 px of room is left), never flush on the edge; for a key or a
-  controller Done is in focus with its ring. Held by the page's tests and
-  `tools/ui-check-pair-code.mjs` (both sizes, both engines; its judge is tested in `tests/ui-check-pair-code.test.ts`).
-  _(the lead, #1073, 2026-12-29; the room at the bottom, #1075, 2026-12-29)_
+- **STEAMENTRY-15** When a pairing code comes up in Share ("Add a device", PAIRING-141), the QR
+  code, the eight digits, their words and Done are wholly on the screen at **1280 x 800** at once,
+  its two steps side by side: Done ends at least 8 px above the bottom of the window, never flush on
+  the edge. On a phone (390 wide) the steps are one over the other and the page scrolls: opened, it
+  shows the first step whole, and Done scrolled to is clear of the edge. The QR code is never under
+  180 px a side, so it scans. For a key or a controller Done is in focus with its ring; with the
+  digits used up (PAIRING-142) it is **Make a new code**. Held by the page's tests and
+  `tools/ui-check-add-device.mjs` (both engines; its judge is tested in
+  `tests/ui-check-add-device.test.ts`).
+  _(the lead, #1073, 2026-12-29; the room at the bottom, #1075; the two steps, the maintainer,
+  2026-12-29)_
 - **STEAMENTRY-16** An arrow key moves the focus to the nearest row (or column) in its direction,
-  and in it to the control nearest across: from "Copy link", Down is "Add a device" on the next row,
-  to its left, never "Factory reset…" below it. Up and Down never move to a control beside the one
-  in focus (on the same line, a few px taller or shorter) while any control lies on another line that way. "Factory reset…" and the other links of the pairing
-  group are drawn in the link colour of Settings' cards, readable on the dark card, and no nearer
-  to land on than any other control. Right and Left move along their line only: with nothing beside the
+  and in it to the control nearest across: from the second of two buttons on a row,
+  Down is the button under them, to its left, never a wider one below that. Up and Down never move to a control beside the one
+  in focus (on the same line, a few px taller or shorter) while any control lies on another line that way. Right and Left move along their line only: with nothing beside the
   control in focus they move nowhere, not to a button on a lower line. _(the lead, #1073, 2026-12-29; #1088 round 4)_
 
 - **STEAMENTRY-17** A held Enter (or Space) presses nothing in Settings after its first press: a
@@ -162,17 +163,6 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   and one redrawn) and check (the network switch, its answer from the PC). _(the maintainer, #1088,
   2026-12-29)_
 
-- **STEAMENTRY-21** The QR pop-up ("Show QR code" in Share with another device) is centred on the
-  screen and sized for it at 1280 x 800 and at 1920 x 1080: the dim overlay covers all of the screen
-  (it covered only the left 560 px, the width of Settings' column), the pop-up is centred, the code is
-  large enough to scan from a sofa (sized by the height as well as the width, over 280 px at
-  1280 x 800 and over 380 px at 1920 x 1080), and every part of it (title, close button, code, link,
-  notice, Copy link) is wholly on the screen with no scroll. The maintainer's words: "the show qr code
-  on the tv, shows a popup with dim overlay, however its designed for phone only (shows left side
-  of screen only)". Held by `packages/web/src/panels/ShareSheetTv.test.tsx` (the rules) and
-  `tools/ui-check-steam-qr.mjs` (both sizes, both engines, by keys alone; its judge is tested in
-  `tests/ui-check-steam-qr.test.ts`). _(the maintainer, #1088, 2026-12-29)_
-
 - **STEAMENTRY-22** In the Steam entry (`?steam`) a short, quiet sound plays when a switch goes on and
   a different one when it goes off: two notes rising for on, two falling for off, made in the page
   (WebAudio, no sound file), at about a twentieth of full volume. It plays when the switch is drawn
@@ -187,6 +177,12 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   replaces the page's before it starts. Not claimed to be heard until the maintainer has heard it in
   Steam: that a controller's A alone lets WebKitGTK play it is not proved (#1088). _(the maintainer,
   #1088, 2026-12-29)_
+- **STEAMENTRY-27** Share, Add a device and Help are worked by the
+  arrows and Enter, and so by a controller: from the switch, Down reaches the i, then Add a device,
+  then each device; an opened device's buttons are reached and pressed; in the name field Escape or
+  B puts the field away with nothing saved, and the page stays. The digits on Add a device are
+  larger on a TV (1920 x 1080) than on a small screen. Held by page tests and
+  `tools/ui-check-add-device.mjs`. (the maintainer, 2026-12-29)
 - **STEAMENTRY-27** **A double press never does what wasn't asked.** A press of Enter, Space or a
   controller's A on the control the page itself has just put in focus (the first control of a page a
   key opened, or the row a page going back returns to) is ignored for 300 ms after the page placed
@@ -316,7 +312,7 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   and loads itself again when GameSlate answers; if it has not come back within a minute it says
   so. The row is shown on the PC's own page on Linux; Windows has the tray's Restart and gets no
   row (SETTINGS-421 is amended when this is built). Held by: a route test (level PC and the
-  refusals for a phone, a paired device and the main device; the answer then the exit with the
+  refusals for a phone, a paired device and the primary device; the answer then the exit with the
   restart's status on a fake exit; nothing run, nothing spawned; refused with no unit; **a
   foreign Origin and a foreign Host each refused with nothing restarted**), a popup test
   (Cancel first, nothing sent on Cancel, the post on yes, the refusal said), and
@@ -324,15 +320,15 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
 
 ## The first pairing, and a reset, from the TV
 
-- _STEAMENTRY-11 (not built: #1025) **The PC opening the app makes the PC the main device**
+- _STEAMENTRY-11 (not built: #1025) **The PC opening the app makes the PC the primary device**
   (PAIRING-59: the first to load claims): the entry's own page is the first load, so on a new PC
   it claims, which lets the network be turned on and the code be shown (FIRSTRUN-04), by Share
   with another device → Add a device on the page, worked by the pad. **A phone then becomes
-  the main device by Make main** (PAIRING-79, on the PC's own page, pad-reachable and asking
-  first, Cancel focused); until then the PC's own browser is the main device and still manages
-  everything (PAIRING-10). The page says this where the code is shown ("This PC is the main
-  device until you make a phone the main one"). Held by: the Settings tests with a fake pad that
-  take a new PC from the claim, through the network on and Add a device's code, to Make main on
+  the primary device by Make primary** (PAIRING-79, on the PC's own page, pad-reachable and asking
+  first, Cancel focused); until then the PC's own browser is the primary device and still manages
+  everything (PAIRING-10). The page says this where the code is shown ("This PC is the primary
+  device until you make a phone the primary one"). Held by: the Settings tests with a fake pad that
+  take a new PC from the claim, through the network on and Add a device's code, to Make primary on
   a paired phone, each press by the pad; and the existing pairing tests, which this changes
   none of._
 - _STEAMENTRY-12 (not built: #1025) **After a Factory reset from the TV the page ends where a
@@ -341,8 +337,8 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   run for it (that is for the tray, `gameslate pairing reset` and the old Steam shortcut, and
   the old shortcut's page, which is retired with this entry), so **no second window opens and
   nothing loads a page after 8 seconds**. The page stays on Settings, claims again as the PC
-  as any load with no main device does (PAIRING-59, 72), and says PAIRING-65's own first-boot
-  words ("GameSlate was reset. This device is now the main device.", or that another device
+  as any load with no primary device does (PAIRING-59, 72), and says PAIRING-65's own first-boot
+  words ("GameSlate was reset. This device is now the primary device.", or that another device
   claimed first). Held by: a test that the page's reset opens nothing (a fake opener records
   none), a Settings test that after the reset the page is still Settings, claims, and shows the
   notice, with the pad alone; and PAIRING-65's own tests, unchanged for the entry points it

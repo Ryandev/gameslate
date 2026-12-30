@@ -1574,7 +1574,7 @@ select {
 .unpaired-help section + section {
     border-top: 1px solid var(--border);
 }
-.unpaired-help h2 {
+.unpaired-help :is(h2, h4) {
     margin: 0;
 }
 .unpaired-question {
@@ -1659,8 +1659,7 @@ select {
     flex-direction: column;
     gap: 6px;
 }
-.connect-card .qr-help,
-.connect-card .share-url {
+.connect-card .qr-help {
     color: var(--muted);
 }
 .connect-card .tool-btn {
@@ -1723,7 +1722,7 @@ select {
     margin: 12px 0 0;
     min-height: 44px;
 }
-/* over a running game the card is the share sheet's scrolling pop-up (FIRSTRUN-01) */
+/* over a running game the card is a scrolling pop-up (FIRSTRUN-01) */
 .connect-modal .connect-card {
     max-width: none;
     margin: 0;
@@ -4757,36 +4756,15 @@ select {
 .settings-card .disc-line-problem {
     font-weight: 700;
 }
-/* the share pop-up: a QR code large enough to scan across a room */
-.share-sheet {
-    max-width: 420px;
-    align-items: center;
-    text-align: center;
-}
-.share-sheet .modal-header {
-    align-self: stretch;
-}
-/* SETTINGS-834: the code keeps a size that scans. The sheet is a flex column with a max-height, and an
- * image in it is a flex item that shrinks to nothing when the window is short (a phone on its side), so
- * it is not allowed to shrink (`flex: none`), is square by its own ratio, and has a floor in width; the
- * sheet scrolls instead (`overflow-y: auto` on .settings-modal). */
+/* SETTINGS-834: the code keeps a size that scans. In a flex column it would shrink to nothing where
+ * the room is short (a phone on its side), so it is not allowed to (`flex: none`), is square by its
+ * own ratio, and has a floor in width; the page scrolls instead. */
 .share-qr {
     width: max(180px, min(78vw, 320px));
     height: auto;
     aspect-ratio: 1;
     flex: none;
     border-radius: var(--radius-sm);
-}
-.share-url {
-    margin: 0;
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--muted);
-    overflow-wrap: anywhere;
-}
-.share-address-url {
-    font-family: var(--font-mono);
-    overflow-wrap: anywhere;
 }
 
 .ai-fields {
@@ -6266,23 +6244,6 @@ button.guide-need {
     border: 1px solid var(--border-strong);
     border-radius: 16px;
     padding: 12px 14px;
-}
-/* Share's network switch: its note and its lines on dark plates (NETWORK-13) */
-.settings-page .share-section .settings-plate {
-    margin: 0;
-    font-size: 13px;
-    line-height: 1.45;
-    color: var(--ink);
-}
-/* a refusal stays the warning red the note's ink would otherwise take (NETWORK-09) */
-.settings-page .share-section .update-warning {
-    color: var(--danger-text);
-}
-.network-note p {
-    margin: 0 0 6px;
-}
-.network-note p:last-child {
-    margin-bottom: 0;
 }
 /* Settings → How to read GameSlate: each mark in one column, its line beside it (SETTINGS-63) */
 .reading-key {

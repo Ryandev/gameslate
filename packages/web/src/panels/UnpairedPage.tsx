@@ -13,10 +13,10 @@ import { PairingHelp } from './PairingHelp.js';
 
 export const NEEDS_HTTPS_LINE = 'Open this page at its secure address to type a code.';
 export const WAS_RESET_LINE =
-    'GameSlate was reset. Reload this page to make this device the main device.';
+    'GameSlate was reset. Reload this page to make this device the primary device.';
 
 export function UnpairedPage(props: {
-    /** false: GameSlate has no main device, so it was reset (PAIRING-73) */
+    /** false: GameSlate has no primary device, so it was reset (PAIRING-73) */
     hasMain: boolean;
     /** the page is https: only there may a code be typed */
     secure: boolean;

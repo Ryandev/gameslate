@@ -16,7 +16,7 @@ import { downloadInputs, type DownloadCache } from '../assets/downloads.js';
 import { mapsShown, readMapsBuilt } from '../assets/build-record.js';
 import type { AssetJob, JobEvent } from '../assets/job.js';
 import { announcesAssets, hasMaps } from '../assets/job-format.js';
-import { applyJobEvent, endStatus, jobFailureWords } from './job-status.js';
+import { applyJobEvent, endStatus, jobFailureWords, sayLeftOut } from './job-status.js';
 import { startAssetJob } from '../assets/job-worker.js';
 import { DeleteClaims } from './delete-claims.js';
 import type { ActiveJob } from './active-job.js';
@@ -287,11 +287,19 @@ export class PluginControl {
         const game = owner.games.find(g => g.id === gameId);
         if (!game) return `nothing extracts assets for ${gameId}`;
         if (pc.buildFoldersProblem !== null) return pc.buildFoldersProblem;
-        const read = jobInputsFor(game, folder, pc, owner.id);
+        const all = jobInputsFor(game, folder, pc, owner.id);
+        if (typeof all === 'string') return all;
+        /* the files in a folder switched off inside this one are not handed over (FILES-43) */
+        const read = this.opts.blocks.withoutOff(all, pc);
         if (typeof read === 'string') return read;
         const { location, dir, inputs, checkedDirs } = read;
         const status = startedStatus(this.nextJobId++, gameId, folder);
-        const job: ActiveJob = { status, running: null, cancelled: false };
+        const job: ActiveJob = {
+            status,
+            running: null,
+            cancelled: false,
+            leftOut: read.leftOut,
+        };
         this.job = job;
         const spec = assetJobFor({
             coreVersion: this.opts.coreVersion,
@@ -321,6 +329,7 @@ export class PluginControl {
                 status.error = jobFailureWords(e, game.title);
             })
             .finally(() => {
+                if (job.leftOut) sayLeftOut(status, game.title);
                 if (keepOutcome(spec, status.state, this.opts.log) === 'not kept')
                     this.unkeptOutcomes.add(unkeptKey(gameId, spec.assetCode.sha256));
                 /* the finished build shows in the next list (SETTINGS-643) */

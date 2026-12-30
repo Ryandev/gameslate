@@ -125,6 +125,7 @@ function rig(
         ],
         resolveFolder: f => opts.links?.[f] ?? f,
         nameOnScreen: d => d,
+        linkTarget: f => opts.links?.[f] ?? null,
         foldersKnown: () => opts.foldersKnown ?? true,
         forgetFolders: id => {
             if (opts.forgetFoldersThrows) throw new Error('the folders record broke');
@@ -1168,6 +1169,7 @@ function hostOf(blocks: ReadingBlocks, changed: () => void): PermissionHost {
         foldersOf: () => [],
         resolveFolder: f => f,
         nameOnScreen: d => d,
+        linkTarget: () => null,
         loadedGames: () => [],
         foldersKnown: () => true,
         forgetFolders: undefined,

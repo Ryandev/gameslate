@@ -28,7 +28,7 @@ function connectWith(over: Partial<ConstructorParameters<typeof ConnectPhone>[0]
 }
 
 describe('the ask (FIRSTRUN-04)', () => {
-    it('FIRSTRUN-04: with a main device the network is turned on, and the PC’s page is told once', async () => {
+    it('FIRSTRUN-04: with a primary device the network is turned on, and the PC’s page is told once', async () => {
         const { phone, turnOn } = connectWith();
         expect(await phone.fromPc()).toEqual({ network: 'on', problem: null });
         expect(turnOn).toHaveBeenCalledOnce();
@@ -36,14 +36,14 @@ describe('the ask (FIRSTRUN-04)', () => {
         expect(phone.take()).toBe(false);
     });
 
-    it('FIRSTRUN-04: with no main device it turns nothing on, and the PC’s page is still told, so its button does the rest', async () => {
+    it('FIRSTRUN-04: with no primary device it turns nothing on, and the PC’s page is still told, so its button does the rest', async () => {
         const { phone, turnOn } = connectWith({ main: () => 'none' });
         expect(await phone.fromPc()).toEqual({ network: 'left-off', problem: null });
         expect(turnOn).not.toHaveBeenCalled();
         expect(phone.take()).toBe(true);
     });
 
-    it('FIRSTRUN-04: with no main device and the network on already, the answer says it is on and nothing is turned on', async () => {
+    it('FIRSTRUN-04: with no primary device and the network on already, the answer says it is on and nothing is turned on', async () => {
         const { phone, turnOn } = connectWith({ main: () => 'none', isOn: () => true });
         expect(await phone.fromPc()).toEqual({ network: 'on', problem: null });
         expect(turnOn).not.toHaveBeenCalled();
@@ -206,7 +206,7 @@ describe('against a daemon whose network is off (FIRSTRUN-04, 05, 06)', () => {
         expect(parsed(await fromPc('/api/connect-card'))).toEqual({ asked: false, problem: null });
     });
 
-    it('FIRSTRUN-04: with no main device, `gameslate connect` turns nothing on, and the PC’s page is told once', async () => {
+    it('FIRSTRUN-04: with no primary device, `gameslate connect` turns nothing on, and the PC’s page is told once', async () => {
         expect(daemon.pairing.viewFor({ kind: 'pc' })).toMatchObject({ main: 'none' });
         expect(parsed(await fromPc('/api/connect'))).toEqual({
             network: 'left-off',
@@ -217,7 +217,7 @@ describe('against a daemon whose network is off (FIRSTRUN-04, 05, 06)', () => {
         expect(parsed(await fromPc('/api/connect-card'))).toEqual({ asked: false, problem: null });
     });
 
-    it('FIRSTRUN-04, 05: with a main device, `gameslate connect` turns the network on, and the PC’s page is told once', async () => {
+    it('FIRSTRUN-04, 05: with a primary device, `gameslate connect` turns the network on, and the PC’s page is told once', async () => {
         expect((await fromPc('/api/pairing/claim')).status).toBe(200);
         expect(parsed(await fromPc('/api/connect'))).toEqual({ network: 'on', problem: null });
         expect(daemon.lanAccess).toBe(true);

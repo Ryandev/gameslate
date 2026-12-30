@@ -11,7 +11,7 @@ const RELOADED_KEY = 'gameslate-strict-reload';
 const servedPolicy = (): string | null =>
     document.querySelector('meta[name="gameslate-policy"]')?.getAttribute('content') ?? null;
 
-/** Reloads the page once when it is paired (a paired device or the main device) on a strict page.
+/** Reloads the page once when it is paired (a paired device or the primary device) on a strict page.
  * `reload` is the page's own reload; a test passes its own. */
 export function useReloadOnStrictPage(
     asker: PairingView['asker'] | undefined,

@@ -14,6 +14,9 @@ import { isSteamEntry } from '../gamepad/steamEntry.js';
  * list of pages leaves Settings on Escape as the shell does (a page's back is its previous crumb).
  */
 
+/* a part of a page whose Escape is its own Cancel */
+const ESCAPE_CANCELS = '[data-escape-cancels]';
+
 /** One step back from the page shown: the crumb before the last one, else the page's own list, else
  * Settings' list; none on the list itself, where the shell's Escape leaves Settings. */
 function backFrom(
@@ -85,6 +88,14 @@ export function useSettingsInput(
                 return;
             }
             const at = document.activeElement;
+            /* a field that stands in place of a row's buttons (Rename, SETTINGS-845): Escape and B
+             * put it away, nothing saved, and the page stays */
+            const inPlace = at?.closest(ESCAPE_CANCELS) ?? null;
+            if (inPlace !== null) {
+                ev.preventDefault();
+                pressAway(inPlace);
+                return;
+            }
             const typed =
                 at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement
                     ? at.value !== ''

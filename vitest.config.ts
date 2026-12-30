@@ -46,7 +46,7 @@ export default defineConfig({
         testTimeout: 30_000,
         /* its own default is 10 s: a setup that searches a memory image ran past it (#248) */
         hookTimeout: 30_000,
-        setupFiles: ['packages/web/src/testing/jsdom-setup.ts'],
+        setupFiles: ['tests/safe-kill-setup.ts', 'packages/web/src/testing/jsdom-setup.ts'],
         /* node by default; component tests (.tsx) need a DOM */
         projects: [
             {

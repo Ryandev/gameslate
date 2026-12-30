@@ -61,7 +61,7 @@ const printed = (f: InstallFacts) => {
 };
 
 describe('the install opens GameSlate’s own page', () => {
-    it('PAIRING-47: on a PC with a screen, a session of the player’s and no main device, it opens the page once and says so', () => {
+    it('PAIRING-47: on a PC with a screen, a session of the player’s and no primary device, it opens the page once and says so', () => {
         const r = installOpening(facts());
         expect(r).toEqual({
             kind: 'open',
@@ -95,7 +95,7 @@ describe('the install opens GameSlate’s own page', () => {
     });
 
     it.each(['pc', 'device'] as const)(
-        'PAIRING-49: with a main device (%s) it opens nothing and says the PC is set up, with the page’s address',
+        'PAIRING-49: with a primary device (%s) it opens nothing and says the PC is set up, with the page’s address',
         main => {
             const r = installOpening(facts({ main }));
             expect(r).toEqual({
@@ -105,7 +105,7 @@ describe('the install opens GameSlate’s own page', () => {
         },
     );
 
-    it('PAIRING-49: a main device it cannot read is not taken for none: nothing is opened', () => {
+    it('PAIRING-49: a primary device it cannot read is not taken for none: nothing is opened', () => {
         const text = printed(facts({ main: 'unknown' }));
         expect(text).toContain('nothing was opened');
         expect(text).toContain(HERE);
@@ -123,7 +123,7 @@ describe('when the install prints the link instead (PAIRING-52)', () => {
         (_why, over) => {
             const text = printed(facts(over));
             expect(text).toBe(
-                `No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its main device. On this PC, open ${HERE} in its browser.`,
+                `No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its primary device. On this PC, open ${HERE} in its browser.`,
             );
         },
     );
@@ -131,7 +131,7 @@ describe('when the install prints the link instead (PAIRING-52)', () => {
     it('PAIRING-52: while other devices may connect, Share’s link is printed too, and only then', () => {
         const text = printed(facts({ env: SSH, shareLink: LINK }));
         expect(text).toBe(
-            `No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its main device. On this PC, open ${HERE} in its browser; on another device, open ${LINK}.`,
+            `No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its primary device. On this PC, open ${HERE} in its browser; on another device, open ${LINK}.`,
         );
         expect(printed(facts({ env: SSH }))).not.toContain('another device');
     });
@@ -161,7 +161,7 @@ describe('PAIRING-54: never while a game runs', () => {
     it('opens nothing and prints the lines, naming the game as the reason', () => {
         const text = printed(facts({ gameRunning: true, shareLink: LINK }));
         expect(text).toContain('A game is running, so nothing was opened.');
-        expect(text).toContain('The first device to open GameSlate becomes its main device.');
+        expect(text).toContain('The first device to open GameSlate becomes its primary device.');
         expect(text).toContain(HERE);
         expect(text).toContain(LINK);
     });
@@ -213,7 +213,7 @@ describe("the Steam shortcut's page says PAIRING-52's words (PAIRING-65)", () =>
             expect(noScreenSentence(PORT, shareLink)).toBe(printed(facts({ env: {}, shareLink })));
         }
         expect(noScreenSentence(PORT, LINK)).toBe(
-            `No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its main device. On this PC, open ${HERE} in its browser; on another device, open ${LINK}.`,
+            `No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its primary device. On this PC, open ${HERE} in its browser; on another device, open ${LINK}.`,
         );
     });
 });
@@ -251,7 +251,7 @@ describe('runInstallOpen asks the running GameSlate and opens through the OS’s
         };
     }
 
-    it('PAIRING-47, 53: with no main device and no game it hands the opener the one address, once, and exits 0', async () => {
+    it('PAIRING-47, 53: with no primary device and no game it hands the opener the one address, once, and exits 0', async () => {
         const c = copy();
         expect(await runInstallOpen(PORT, c.io)).toBe(0);
         expect(c.open).toHaveBeenCalledTimes(1);
@@ -259,7 +259,7 @@ describe('runInstallOpen asks the running GameSlate and opens through the OS’s
         expect(c.lines).toEqual(['Opening GameSlate in your browser to set up this PC.']);
     });
 
-    it('PAIRING-49: a PC with a main device is asked nothing more and opened nothing', async () => {
+    it('PAIRING-49: a PC with a primary device is asked nothing more and opened nothing', async () => {
         const c = copy({ pairing: { asker: 'pc', devices: [], pending: [], main: 'device' } });
         expect(await runInstallOpen(PORT, c.io)).toBe(0);
         expect(c.open).not.toHaveBeenCalled();
@@ -385,7 +385,7 @@ describe('PAIRING-47: against a started daemon, with nothing stubbed', () => {
         fs.rmSync(dir, { recursive: true, force: true });
     });
 
-    it('PAIRING-47: a fresh daemon says it has no main device, so the opener is handed its page', async () => {
+    it('PAIRING-47: a fresh daemon says it has no primary device, so the opener is handed its page', async () => {
         const lines: string[] = [];
         const open = vi.fn((_program: string, _url: string) => Promise.resolve(true));
         const code = await runInstallOpen(daemon.port, {

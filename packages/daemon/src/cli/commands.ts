@@ -33,7 +33,7 @@ export const USAGE = `Usage: gameslate [command]
   install-open      what an install ends with: open GameSlate's page for setting up this PC, or print its link
   connect           open GameSlate's page on this computer with the code a phone or tablet scans
   pairing [reset]   add a device that may install plugins and build maps, or remove them all
-  pairing list|main list the paired devices, or make one the main device
+  pairing list|main list the paired devices, or make one the primary device
   certificate reset make a new GameSlate's certificate: every device then installs it again
   run -- <game>     run a game under the launch wrapper
   extract-assets <game> [--input <file> ... | --input-dir <folder>] [--out-dir <folder>]
@@ -92,18 +92,18 @@ export function statusLines(
     ];
 }
 
-/** Who the main device is, or that there is none and how one becomes it (PAIRING-64). The
+/** Who the primary device is, or that there is none and how one becomes it (PAIRING-64). The
  * name is the core's own words from the device's browser, never what the device sent. */
 function mainDeviceLine(pairing: PcPairing, port: number): string {
     switch (pairing.main) {
         case 'none':
-            return `No main device yet: the first device to open GameSlate becomes it. Open ${localPage(port)}.`;
+            return `No primary device yet: the first device to open GameSlate becomes it. Open ${localPage(port)}.`;
         case 'pc':
-            return "Main device: this PC's own browser";
+            return "Primary device: this PC's own browser";
         case 'device': {
             const main = pairing.devices.find(d => d.main);
-            guard(main !== undefined, 'GameSlate has a main device its list does not show.');
-            return `Main device: ${main.name}`;
+            guard(main !== undefined, 'GameSlate has a primary device its list does not show.');
+            return `Primary device: ${main.name}`;
         }
     }
 }

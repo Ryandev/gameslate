@@ -2,6 +2,7 @@ import {
     MakeMainAnswerSchema,
     PairingCodeSchema,
     PairingViewSchema,
+    deviceLabel,
     guard,
     type PairingView,
 } from '@gameslate/sdk';
@@ -31,11 +32,11 @@ export interface PairingRunIo extends PairingCliIo {
 
 export const PAIRING_USAGE = `Usage: gameslate pairing [reset [--yes] | list | main [<id> [--yes]]]
   pairing           add a device: prints a link that pairs it, once, for 15 minutes
-  pairing reset     Factory reset: remove every device, the main one too, and every pending code
+  pairing reset     Factory reset: remove every device, the primary one too, and every pending code
                     (asks first unless --yes)
-  pairing list      the paired devices: name, when last seen, the main device, and each id
+  pairing list      the paired devices: name, when last seen, the primary device, and each id
   pairing main [<id> [--yes]]
-                    make a paired device the main device (asks first unless --yes); with no id,
+                    make a paired device the primary device (asks first unless --yes); with no id,
                     prints the list`;
 
 /** Runs `gameslate pairing …`; the exit code. */
@@ -138,6 +139,16 @@ async function reset(port: number, yes: boolean, io: PairingRunIo): Promise<numb
 type PcView = Extract<PairingView, { asker: 'pc' }>;
 type Device = PcView['devices'][number];
 
+/* a quote of its own can't end the quotes early and write a kind of its own after them */
+const quoted = (name: string) => `"${name.replace(/["\\]/g, '\\$&')}"`;
+
+/* a typed name is in quotes and always has the PC's guess after it (PAIRING-139): it passed the
+ * PC's rule, so it holds no escape code to rewrite this line with (PAIRING-138) */
+const called = (d: Device) =>
+    d.givenName === undefined
+        ? d.name
+        : deviceLabel({ name: d.name, givenName: quoted(d.givenName) });
+
 /* the devices as the PC lists them, asked through loopback as the PC's own page does */
 async function pcViewOf(port: number, io: PairingCliIo): Promise<PcView> {
     const view = PairingViewSchema.parse(await askRunningCopy(port, '/api/pairing', io.fetch));
@@ -163,10 +174,10 @@ async function list(port: number, io: PairingCliIo, choosing: boolean): Promise<
         );
         for (const d of devices)
             io.say(
-                `  ${d.id}  ${d.name}  last seen ${seenAt(d.lastSeen)}${d.main ? '  main device' : ''}`,
+                `  ${d.id}  ${called(d)}  last seen ${seenAt(d.lastSeen)}${d.main ? '  primary device' : ''}`,
             );
         if (choosing && devices.length > 0)
-            io.say('Make one the main device with: gameslate pairing main <id>');
+            io.say('Make one the primary device with: gameslate pairing main <id>');
         return 0;
     } catch (e) {
         /* Recovered: the failure is shown to the person running the command and the command
@@ -180,14 +191,14 @@ const askedAbout = (device: Device, view: PcView) => {
     const old = view.devices.find(d => d.main);
     const then =
         old !== undefined
-            ? `${old.name} stays paired but is no longer the main device.`
+            ? `${called(old)} stays paired but is no longer the primary device.`
             : view.main === 'pc'
-              ? 'The PC’s own browser stops being the main device.'
-              : 'GameSlate has no main device yet: this one becomes it.';
-    return `Make ${device.name} (last seen ${seenAt(device.lastSeen)}) the main device? ${then} [y/N] `;
+              ? 'The PC’s own browser stops being the primary device.'
+              : 'GameSlate has no primary device yet: this one becomes it.';
+    return `Make ${called(device)} (last seen ${seenAt(device.lastSeen)}) the primary device? ${then} [y/N] `;
 };
 
-/** `gameslate pairing main <id>`: the PC alone moves the main device (PAIRING-79). */
+/** `gameslate pairing main <id>`: the PC alone moves the primary device (PAIRING-79). */
 async function makeMain(port: number, id: string, yes: boolean, io: PairingCliIo): Promise<number> {
     try {
         const view = await pcViewOf(port, io);
@@ -197,7 +208,7 @@ async function makeMain(port: number, id: string, yes: boolean, io: PairingCliIo
             return 1;
         }
         if (chosen.main) {
-            io.say(`${chosen.name} is already the main device.`);
+            io.say(`${called(chosen)} is already the primary device.`);
             return 0;
         }
         if (!yes) {
@@ -209,7 +220,7 @@ async function makeMain(port: number, id: string, yes: boolean, io: PairingCliIo
         }
         const moved = MakeMainAnswerSchema.parse(await post(port, '/api/pairing/main', io, { id }));
         guard(moved.view.asker === 'pc', 'GameSlate didn’t take this as the PC itself.');
-        io.say(`${chosen.name} is the main device now.`);
+        io.say(`${called(chosen)} is the primary device now.`);
         return 0;
     } catch (e) {
         /* Recovered: the failure is shown to the person running the command and the command

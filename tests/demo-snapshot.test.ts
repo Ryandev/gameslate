@@ -113,6 +113,18 @@ describe('the demo snapshot tool', () => {
         expect(() => demoPluginList(list(), 'absent')).toThrow(/does not list/);
     });
 
+    it("FILES-38: the recording PC's home folder is not in the demo, which keeps the ~", () => {
+        const body = JSON.stringify({
+            home: '/home/user',
+            plugins: [{ id: 'idtech1', files: { places: [{ folder: '~/Games/Doom' }] } }],
+            blocks: { problem: null, games: [], folders: [] },
+        });
+        const kept = demoPluginList(body);
+        expect(kept).toContain('~/Games/Doom');
+        expect(kept).not.toContain('/home/user');
+        expect(JSON.parse(kept)).not.toHaveProperty('home');
+    });
+
     it("DEMO-75: a refusal for this machine's state says which plugin and why, cut short", () => {
         const base = {
             plugins: [{ id: 'idtech1' }],

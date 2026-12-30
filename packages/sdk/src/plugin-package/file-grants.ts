@@ -7,6 +7,7 @@ import {
 } from './files.js';
 import type { PluginManifest } from './manifest.js';
 import type { PluginPermission } from './permissions.js';
+import { ReadPlaceSchema } from './read-places.js';
 
 /*
  * What a plugin reads, in GameSlate's own words (FILES-06..10, docs/specs/plugin-files.md): each
@@ -124,9 +125,9 @@ export const PluginFilesSchema = z.object({
     /** why the player's record of allowed files can't be read (a fixed sentence), or null:
      * while set, no build starts and no yes is taken (FILES-07) */
     problem: z.string().nullable(),
-    /** the folders of `lines` that are not on this PC, over all the plugin's games (FIRSTRUN-95);
-     * absent when the PC cannot say, which is not "none are missing" */
-    notHere: z.array(z.string()).optional(),
+    /** the same, folder by folder, each marked with whether it is on this PC (FILES-34, 37), over all
+     * the plugin's games and with the folders the player agreed to: what the pages draw */
+    places: z.array(ReadPlaceSchema).optional(),
 });
 export type PluginFiles = z.infer<typeof PluginFilesSchema>;
 

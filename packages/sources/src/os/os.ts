@@ -112,12 +112,20 @@ export class OsUnsupportedError extends Error {
  * nowhere (NETCMD-18). */
 export type PortExposure = 'network' | 'loopback' | 'unbound';
 
+/** An adapter this machine reaches the outside through: the OS's route table names it by its name
+ * (Linux) or by its address (Windows). */
+export type DefaultRoute = { by: 'adapter'; name: string } | { by: 'address'; address: string };
+
 /** What differs per OS about the network (docs/specs/os-network.md). */
 export interface OsNetwork {
     /** whether a phone on the Wi-Fi may be given this adapter's address as the PC's: Windows
-     * leaves out its virtual, VPN and link-local ones (WINDOWS-13), Linux its loopback and
-     * container bridges (the caller has already left out internal and non-IPv4 addresses) */
+     * leaves out its virtual, VPN and link-local ones (WINDOWS-13), Linux its loopback, bridges
+     * and tunnels (the caller has already left out internal and non-IPv4 addresses) */
     isLanAddress(adapter: string, address: string): boolean;
+    /** the adapters that hold a default route now, the one the OS prefers first (OSNET-07): the one a
+     * phone's router is on, among several. Linux reads the kernel's table, Windows asks its own
+     * netstat by full path; rejects when it can't be read */
+    defaultRoutes(): Promise<DefaultRoute[]>;
     /** what the PC tells the page it is (the sdk's `NetworkAccessResponse.pcOs`, which the page
      * shows its Windows note by) */
     pcOs: 'windows' | 'other';

@@ -36,7 +36,7 @@ function localAssetProps(a: AppModel['localAssets']) {
 function buildButtonOf(
     mayChange: boolean,
     own: { kind: string } | null,
-    ask: { lines: unknown } | null,
+    ask: { places: unknown } | null,
     declined: boolean,
 ) {
     if (!mayChange) return 'elsewhere';
@@ -254,7 +254,8 @@ export function NoMap({
             {ask && !declined && press.held === null && (
                 <div className="empty-panels-card">
                     <FilesAsk
-                        lines={ask.lines}
+                        places={ask.places}
+                        home={ask.home}
                         grants={ask.grants}
                         problem={ask.problem}
                         allowLabel="Allow and build"

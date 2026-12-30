@@ -123,10 +123,10 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
     GameSlate update records no grant, so that plugin's next build still asks (FILES-09);
   - a version on the PC whose grants weren't all accepted (one a GameSlate update installed) is
     held by FILES-09 at its next build.
-- **FILES-11** A game's permissions page lists its plugin's FILES-06 lines under "Exact details"
-  (SETTINGS-592) whenever the plugin has files to read, so what it reads can be looked at any time
-  (a plugin of several games says it is for all of them). Showing a hidden built-in plugin again, or
-  pressing Build, while any of its grants isn't accepted shows the lines with "Allow" first
+- **FILES-11** A game's permissions page lists the files its maps are built from and every folder they
+  are read from (FILES-34, SETTINGS-857), whenever its plugin has files to read, so what is read can be
+  looked at any time. Showing a hidden built-in plugin again, or
+  pressing Build, while any of its grants isn't accepted shows everything the plugin reads with "Allow" first
   ("Review files", SETTINGS-377); "Cancel" leaves the plugin hidden, or builds nothing.
 
 - **FILES-22** A yes belongs to the plugin it was given to. Removing a plugin added by URL
@@ -142,6 +142,95 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   refuses the removal before anything goes, saying why (FILES-07). (Decided here, 2026-12-19,
   from the security audit's Note 1: the yes was kept per id, so a plugin from another URL under
   a removed plugin's id could add that plugin's lines in an update that installed itself.)
+
+### The files and folders, written out (the maintainer, 2026-12-29)
+
+A game's permissions page and the question before a build show what is read as FILES-34 to 38 say. The
+lines of FILES-06 stay for the terminal, an install's preview and a game's page.
+
+- **FILES-34** What a plugin reads is drawn as the kinds of file, then the folders they are read from:
+  "Reads .bin, .cue, .iso and .img files from:" with a bullet for each folder. Every kind, every named
+  file and every folder is on the page: none is counted ("8 more"), folded behind a press or cut. The
+  words are built by one rule from the manifest's patterns and fixed words, never written for a
+  folder, so the same patterns always read the same: `*.ext` is ".ext files", a bare `*` is "every
+  file", a name is itself, and any other pattern is "files named like <pattern>". Kinds of
+  file read from exactly the same folders share one heading. What takes files of any type is never below what
+  names its type: a heading of every file comes first, then one with a pattern ending in `*` (`*.*`, `level*`),
+  and inside a heading they are said first too. ("do not
+  hide file extensions under '8 more' here, these could be serious!")
+- **FILES-35** A pattern in a subfolder is drawn as that folder's own full path
+  (`mods/*.o2r` in `~/Games/X` is a bullet ending `/Games/X/mods`), and one in any subfolder (`*/*.gdi`,
+  FILES-24) as "Each folder inside <path>": never a star.
+- **FILES-36** Where a plugin names several folders beside each other that are read for different
+  files (a disc's `map`, `chr`, `menu`), and names the same set in other places, the set is written
+  out in full once for every place where any of it is on this PC (for the first place, when it is
+  nowhere), and each other place is one bullet under "Reads the same folders and files as in <the first written-out
+  place>, from:". So the page says all of it, and says it once.
+- **FILES-37** A folder is marked "Found on this PC" or "Not found on this PC" by the PC's own look at
+  that very folder, a named subfolder (`mods`) included, and is drawn dimmer when it is not found.
+  A bullet that stands
+  for several folders (FILES-36) says "None of these found on this PC", and only when that is so.
+  Nothing is claimed where the PC has not looked: while it can't say where it looks (FILES-19), or
+  inside a folder still to be agreed to (GAMEDIR-07).
+- **FILES-38** The folders are drawn in full, never with `~`. The PC names its home folder once, in
+  `GET /api/plugins` (`home`), to a paired screen only, and only the element that draws a folder's
+  path puts it in place of the `~`. Agreements, blocks, the log, problem reports, the AI's prompt and
+  the demo's recording keep `~/…`: none of them carries the home folder's name. A folder outside
+  the home folder is still named by its last part (WINDOWS-08).
+- **FILES-39** A folder that is on the PC and that no map is built from says so on its bullet, with no tick:
+  "Found on this PC, but GameSlate found nothing to read in it" when the PC looked and found none of the
+  files the plugin reads there that it may read (a link of the name, or a hidden file, is not one, so the
+  page does not say the files aren't there), else "Found on this PC, but not read" (the folder rule refuses
+  it, or it can't be opened). The reason is "not read" too where the plugin's games differ in why. So a found folder with no switch never looks like one that is read. When one of the files is
+  put in it, it is offered, with its switch. (The lead's review of the built page, 2026-12-29.)
+  One exception: the folders of a hidden plugin, and of a game no map is built for, never say whether they
+  hold anything to read; a folder or game switched off is still said (FILES-41). The PC looks no further into them:
+  a full look at every hidden plugin's folders would be made for each list, for a question that is
+  seldom opened (SETTINGS-655). Once a hidden plugin is shown, its page says the rest.
+- **FILES-40** One folder with two names is one folder. A folder the player agreed to that a folder of the
+  manifest leads to (a link), and that the manifest's own name offers, is listed once, by the manifest's
+  name and with its switch; no folder is said to be found but not read, or not offered, while the maps
+  are built from it under another name. A folder agreed to before and asked about again (GAMEDIR-46) is
+  listed once in the question, as read, whether its old files are still there or gone: the PC names both
+  the same and joins them.
+- **FILES-41** The PC says of each folder what of the player's answers keeps it from being read, on the PC or
+  not (`blocked`, with the `places` of `GET /api/plugins`): the `folder` is switched off, by any name
+  it has or by the game's maps held (SETTINGS-670), or only the `game` is blocked. They are read as the
+  list is made, never with the look at the disk (SETTINGS-644). A missing folder that is switched off says
+  "Not found on this PC, and switched off"; where only its game is blocked, "Not found on this PC" and no
+  more. A found one with no switch on its bullet (a question draws none) has no tick: "Found on this PC, and
+  switched off", or, with its game blocked, "Found on this PC, but not read".
+  "Folders not found on this PC are allowed too, if they appear later." is said only while some missing
+  folder is not off and is not a subfolder of one that is refused (FILES-39).
+  In a plugin's whole list a folder is off when it is for every game that reads it.
+  What stands beside a yes is true once it is given: where that yes ends a hold (SETTINGS-671), the
+  question says of each folder what will be so then. A folder switched off by its own name stays off
+  and says so; one that was only held and isn't here is on when it appears, and nothing is said of it.
+- **FILES-43** A file whose real place is inside a folder the player switched off is never read for maps
+  through a folder around it: `~/Games/x` with `mods/*.bin` reads nothing in `~/Games/x/mods` while that is off,
+  nor does a `*` that reaches it, nor a subfolder that is a link into it. It is left out of what a build
+  is handed, in the app and in `extract-assets`, and of what the list says is read. The bullet of a named
+  subfolder that is off carries its own switch, or, where this game has none for it, no switch and
+  "Found on this PC, and switched off", never the switch of the folder around it, which is on; a folder
+  read both by its own name and through the one around it is one bullet, with its own switch;
+  that of "Each folder inside" adds
+  "Folders inside it that are switched off are not read". A folder whose every file is in switched-off
+  ones counts as off: no build is offered from it, and the game's maps are said to be paused, never that
+  its files are not found. A build that ends badly after files were left out says "Files in a folder you
+  switched off were not read. If the maps need them, switch it on in Permissions.", in place of
+  "isn't a file of the game". A folder the player names to `extract-assets --input-dir` is theirs and isn't
+  filtered (SETTINGS-76). A folder that is off only because another game's folders are all held
+  (SETTINGS-670) is still read for this one until the plugins are next loaded, which switches it off by name.
+- **FILES-44** The other way round, a folder with a switch of its own follows its own, whatever the folder
+  around it says, as the page shows: with `~/Games/x` off and `~/Games/x/mods` on, maps are still built
+  from `mods`, and only as that folder itself, never through `x`; a link in `mods` that leads back into
+  the rest of `x` is not read.
+- **FILES-42** A folder in a manifest holds no character that a screen draws as nothing (Unicode's
+  default-ignorable ones: a filler, a joiner, a variation selector), as FILES-27 refuses them in a folder a
+  `*` reaches, so no folder looks like another. Where a folder is drawn, every space in it shows, and
+  none of its characters reorders the words around it.
+
+  _(FILES-40 to 42, and every sentence true or not drawn: the security review of the built page, 2026-12-29)_
 
 ### Plugins already out there (`packages/sdk/src/plugin-package/manifest.ts`)
 
@@ -283,8 +372,8 @@ form:** one wildcard, `*` as the whole folder part, one level, and nothing else 
   a pattern names that is a link gets only the patterns naming it, never a `*` one. A `*`
   folder is recorded as checked at the real path the folder rule judged, and one that no longer
   leads there when listed is left out. The folder each file was listed from is checked again when it is opened, as now.
-- **FILES-26** The player is shown it in FILES-06's words: "in each folder inside it: every
-  .gdi file, every .bin file". The grant is the folder and the pattern word for word (FILES-07,
+- **FILES-26** In FILES-06's lines it reads "in each folder inside it: every
+  .gdi file, every .bin file" (on the pages, FILES-35's words). The grant is the folder and the pattern word for word (FILES-07,
   10), so a plugin gaining `*/*.gdi` asks like any new pattern.
 
 ### A disc folder named the way a disc is named (#551)
@@ -445,6 +534,11 @@ Nothing new leaves the PC. What moves, who controls it, and where it goes:
   a hard link the player makes (SETTINGS-52); a Windows file hidden by its attribute rather
   than its name is handed over when a pattern matches it; Linux's moved folders (XDG's
   `user-dirs.dirs`) aren't on the never-readable list (follow-up below).
+
+**The home folder's path (FILES-38).** One field goes out, `home`: the PC's own word, no plugin's and
+no player's text. It often holds the player's name. It goes to paired screens and the PC's own page
+only, over the answer that already lists the folders, and is drawn as text. It isn't in any POST the
+page sends, so an agreement can't carry it, and the demo's recorder drops it.
 
 ## Decided here (2026-12-18, writing the spec, for review)
 
