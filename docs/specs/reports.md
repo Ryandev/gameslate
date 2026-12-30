@@ -363,6 +363,19 @@ Beside REPORTS-25, from its security review (#137):
   core's code; to: the player's PC, and to Mabel's tracker only in a report the player sends.
   _(2026-12-30: a Map stood empty on an iPad and nothing on the PC could say why)_
 
+### The load's time budget
+
+- **REPORTS-57** A plugin's `describe`, called once as the plugin is loaded, is held to the load's time
+  budget (3 s, `SANDBOX_LIMITS.loadMs`), not to a live poll's (250 ms): how long it takes grows with the
+  games in the plugin, and on a busy PC a plugin was refused with every one of its games.
+  - **A `describe` that takes 1 s** loads the plugin, which stays on, with no problem recorded.
+  - **One past 3 s** is refused with the reason it has always had (`describe` interrupted, and the
+    plugin switched off).
+  - **Every other call keeps its budget:** a poll of 600 ms still switches the plugin off.
+  - **The asset sandbox:** its first call (`listAssets`) is held to `ASSET_LIMITS.callMs` (600 s), far
+    above its load's 10 s, so it has no such problem and is unchanged.
+  - _(#1200, 2026-12-30: a laptop at a load of 18 measured the call at 143 to 166 ms, and once at 577 ms)_
+
 ### Not built yet
 
 - _REPORTS-23 (not built: needs the manifest's `issues` field, an `SDK_API` bump) A plugin's
