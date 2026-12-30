@@ -104,4 +104,30 @@ describe('CHAT-31: the room in the ready questions and the prompt', () => {
         expect(JSON.parse(stateBlock([12], 90210))).not.toHaveProperty('roomId');
         expect(JSON.parse(stateBlock([12], undefined))).not.toHaveProperty('roomId');
     });
+
+    it('a listed room 0 read at a real position is still named', () => {
+        const prompts = promptsOf([0], 0);
+        expect(prompts).toHaveLength(2);
+        for (const p of prompts) expect(p).toContain('Room 0');
+    });
+
+    it('a room listed only on a floor of another place is left out', () => {
+        const manifest = manifestListing([12]);
+        const temple = manifest.locations.temple;
+        if (!temple) throw new Error('no temple');
+        const other: GameManifest = {
+            ...manifest,
+            locations: { temple: { name: 'Temple' }, cave: temple },
+        };
+        const out = buildContextualChatPrompts({
+            pack,
+            manifest: other,
+            state: stateIn(12),
+            chatCount: 0,
+            currentTier: 1,
+            categoryShown: () => true,
+            spoilers: EVERYTHING_SCOPE,
+        });
+        for (const c of out) expect(c.prompt).not.toContain('Room 12');
+    });
 });
