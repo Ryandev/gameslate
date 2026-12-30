@@ -217,6 +217,11 @@ Three new data sections, picked on the player's device: GUIDE, ROOM and REF.
   saved that it won't be sent. There is no switch for notes. A question the player types goes as
   written, whatever it holds. (The security review of this section, 2026-12-30: a key pasted into a
   note went with every question.)
+- **CHAT-31** No ready-made question says a room number: "Where is a Small Key?" and "Next step here"
+  name the place alone. A game's room number means something in some games and nothing in others
+  (a spot code, an internal id), and no pack says which, so nothing is made up and nothing is guessed:
+  there is never a "Room 0". The prompt's state block still carries `roomId` as the game gave it.
+  _(#1198; the lead, 2026-12-30: "no ready-made question says a room number at all")_
 
 ### Everything a question sends, who writes it, who gets it
 
