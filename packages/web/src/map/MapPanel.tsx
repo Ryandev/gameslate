@@ -3,7 +3,7 @@ import { layerViewBox } from '@mabelguide/sdk';
 import { useOwnFloor } from '../hooks/useSharedFloorFollow.js';
 import { withOwnPlaceOpening } from './openPlace.js';
 import { useFloorTags } from '../hooks/useFloorTags.js';
-import { routeDestination, waypointLayer } from './map-focus.js';
+import { routeDestination, waypointFocus } from './map-focus.js';
 import { restoreFollow, takeReturnLayer, useMirrorFollow } from '../hooks/useFollowMemo.js';
 import { useOnPlaceChange } from '../hooks/useOnPlaceChange.js';
 import { useMapGestures } from '../hooks/useMapGestures.js';
@@ -190,8 +190,8 @@ export function MapPanel(props: MapPanelProps) {
     /* Tapping the banner centres the map on the destination; for a nudge, reopens its hint card. */
     const centerOnRouteDestination = () => {
         if (routeDest) {
-            const at = waypointLayer(routeDest, p.mapConfig.layers, activeLayer, routing.nav);
-            v.centerCameraOnWorld({ world: routeDest.world, layer: at }, BANNER_FOCUS_ZOOM);
+            const at = waypointFocus(routeDest, p.mapConfig.layers, activeLayer, routing.nav);
+            v.centerCameraOnWorld(at, BANNER_FOCUS_ZOOM);
         } else if (trail?.nudgeOnly) {
             pop.showSpotHint(p.getSpotHint(pins.destination()));
         }

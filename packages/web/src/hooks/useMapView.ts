@@ -4,7 +4,7 @@ import { goalPinVisible, resolveLayerSvgUrl, type MapLayer, type MapTrail } from
 import {
     spotlightFocus,
     trailDestination,
-    waypointLayer,
+    waypointFocus,
     type FocusPoint,
 } from '../map/map-focus.js';
 import { planKind, type PlanKind } from '../map/plan-lines.js';
@@ -236,7 +236,7 @@ export function useFocusOnArrival(
         const trail = activeTrail?.trail ?? null;
         const dest = trailDestination(trail);
         if (!trail || !dest || activeTrail?.fromAnotherScreen) return;
-        const focus = { world: dest.world, layer: waypointLayer(dest, layers, activeLayer, nav) };
+        const focus = waypointFocus(dest, layers, activeLayer, nav);
         /* the route's first stretch and its "Up to" tag are on this floor */
         const elsewhere = focus.layer.id !== activeLayer.id;
         if (elsewhere && !trail.nudgeOnly && focusRef.current.routeChangesFloor(trail)) return;
