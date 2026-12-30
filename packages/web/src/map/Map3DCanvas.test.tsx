@@ -172,7 +172,7 @@ describe('MAP-587: a graphics context the device takes back', () => {
     });
 });
 
-describe('MAP-599: a device that refuses the picture says so instead of a blank canvas', () => {
+describe('MAP-600: a device that refuses the picture says so instead of a blank canvas', () => {
     const shown = cellViewFor(layer, state(1), 'found');
     it.each([
         ['no-shader', { compiles: false }],
@@ -200,7 +200,7 @@ describe('MAP-599: a device that refuses the picture says so instead of a blank 
     });
 });
 
-describe('MAP-598: a drawn frame that may be gone is drawn again', () => {
+describe('MAP-599: a drawn frame that may be gone is drawn again', () => {
     const shown = cellViewFor(layer, state(1), 'found');
     let resized: () => void = () => undefined;
     beforeEach(() => {

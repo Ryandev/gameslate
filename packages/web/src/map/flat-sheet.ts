@@ -2,7 +2,7 @@ import { GS3D_VERTEX_BYTES } from '@gameslate/sdk';
 import type { ParsedMeshData } from './mesh-gl.js';
 
 /*
- * A mesh that is only a picture lying flat (MAP-597): Silent Hill's paper maps, a sheet with the
+ * A mesh that is only a picture lying flat (MAP-598): Silent Hill's paper maps, a sheet with the
  * marks drawn on it. Tilting or turning a flat picture only moves its corners, so it is drawn with
  * ordinary images and never needs the device's 3D graphics.
  */

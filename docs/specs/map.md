@@ -1876,15 +1876,15 @@ outline would lose its lines, and in places it lies apart from where the player 
 - **MAP-593** `opensAs` takes `outline` alone; the registry refuses any other value.
 - **MAP-595** A floor the Map is holding for `hysteresisMs` is held only if it is one of this map's floors: a floor the map doesn't have (left from another place) is replaced at once by the one the player's room and height give. _(#1114)_
 - **MAP-596** A floor change the hold put off is made when the hold ends, though the player has stood still since (no new room or height): the Map doesn't stay on the old floor until they move. _(#1114)_
-- **MAP-597** A floor whose mesh is only a picture lying flat (rectangles of its picture, untinted, not
+- **MAP-598** A floor whose mesh is only a picture lying flat (rectangles of its picture, untinted, not
   repeated, no higher than 1% of their width: Silent Hill's paper maps and the marks on them) is drawn
   with ordinary images, at any tilt or turn, and never by the device's 3D graphics: a tilt only moves a
   flat picture's corners. It shows with 3D graphics refused, and its marks come and go by the cells they
   name as before. No 3D canvas is made while the mesh is still being read. _(the maintainer, 2026-12-30,
   Silent Hill on an iPad: "nothing rendered other than waypoint")_
-- **MAP-598** A mesh drawn in 3D is drawn again on the frame after it loads, when the page is seen again
+- **MAP-599** A mesh drawn in 3D is drawn again on the frame after it loads, when the page is seen again
   and once its size on the screen has settled: a browser may drop a drawn frame without a word, and nothing else
   redraws a Map whose player stands still.
-- **MAP-599** A device that gives no context, refuses the shader or the picture, or reports an error on
+- **MAP-600** A device that gives no context, refuses the shader or the picture, or reports an error on
   the first frame gets MAP-587's words and Retry over the plan, never a blank canvas, and the PC is told
   which it was (REPORTS-56). The card is asked once a load, not each frame.

@@ -1,5 +1,5 @@
 /*
- * The flat sheet check's page (MAP-597): the real MapPanel over one floor whose only picture is a
+ * The flat sheet check's page (MAP-598): the real MapPanel over one floor whose only picture is a
  * mesh, its files asked for from the page's own origin as the app asks for them. Split from
  * ui-check-flat-sheet.mjs so another page of files can be put behind the same Map.
  */

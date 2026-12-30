@@ -32,7 +32,7 @@ type MeshRead = { cells: boolean; sheet: FlatSheet | null } | { problem: MeshPro
 
 /**
  * The layer's local mesh as read so far (null: not yet, or not wanted): whether it names cells
- * (GS3D version 3, MAP-97) and is a flat picture (MAP-597), or why it isn't here. The read is the one Map3DCanvas then reuses.
+ * (GS3D version 3, MAP-97) and is a flat picture (MAP-598), or why it isn't here. The read is the one Map3DCanvas then reuses.
  */
 function useMeshRead(p: MapPartProps['p'], layer: MapLayer, wanted: boolean): MeshRead | null {
     const { gameId, localAssetsRev: rev = '', localImageExt: ext } = p;

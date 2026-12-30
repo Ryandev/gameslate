@@ -17,7 +17,7 @@ const loaded = (bytes: Uint8Array): ParsedMeshData => ({
 const sheetOf = (pieces: readonly TestPiece[]) => findFlatSheet(loaded(sheetMesh(pieces)));
 const paper: TestPiece = { at: [0, 0, 200, 150], tile: [0, 0, 200, 150] };
 
-describe('MAP-597: a mesh that is only a picture lying flat', () => {
+describe('MAP-598: a mesh that is only a picture lying flat', () => {
     it('is read as the picture’s rectangles, bottom to top, each with its cell', () => {
         const mesh = loaded(sheetMesh([...PAPER].reverse()));
         const sheet = findFlatSheet(mesh);
@@ -57,7 +57,7 @@ describe('MAP-597: a mesh that is only a picture lying flat', () => {
     });
 });
 
-describe('MAP-597: a flat picture lies where the pins are, however the Map is tilted', () => {
+describe('MAP-598: a flat picture lies where the pins are, however the Map is tilted', () => {
     const layer = { affine: [2, 0, 5, 0, 3, 7] } as unknown as MapLayer;
     it.each([
         [0, 90],

@@ -1344,7 +1344,7 @@ select {
     pointer-events: none;
 }
 
-/* a paper map's pieces stay sharp close up, as a lifted mesh's texels do (MAP-216, MAP-597); a blend
+/* a paper map's pieces stay sharp close up, as a lifted mesh's texels do (MAP-216, MAP-598); a blend
  * would also draw a line of the next piece's pixels along each edge */
 .map-flat-sheet image {
     image-rendering: pixelated;

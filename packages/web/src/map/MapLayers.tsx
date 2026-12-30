@@ -198,7 +198,7 @@ export type BaseMapProps = {
     onCenterYLoaded: (y: number) => void;
     /** the device can't draw the mesh (MAP-587) */
     onNoGraphics?: (why: MapNotDrawn) => void;
-    /** the floor's mesh where it is a flat picture, drawn as one (MAP-597) */
+    /** the floor's mesh where it is a flat picture, drawn as one (MAP-598) */
     sheet?: FlatSheet | null;
     /** the mesh is still being read: whether it is a flat picture isn't known yet */
     meshPending?: boolean;
@@ -221,7 +221,7 @@ function GroundStandIn({ stand, children }: { stand: ReactNode; children: ReactN
     );
 }
 
-/** The ground's picture; none while its mesh is being read, for no 3D canvas is made for what may be a flat sheet (MAP-597). */
+/** The ground's picture; none while its mesh is being read, for no 3D canvas is made for what may be a flat sheet (MAP-598). */
 function GroundPicture(props: BaseMapProps) {
     const { kind, sheet } = props;
     if (kind === 'mesh' && props.meshPending) return null;

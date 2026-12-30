@@ -51,7 +51,7 @@ export function Map3DCanvas(props: Props) {
     return <MeshCanvas key={canvasNo} {...props} onLost={onLost} />;
 }
 
-/** The canvas's graphics, made with it and let go with it, and its frame kept drawn (MAP-598). What
+/** The canvas's graphics, made with it and let go with it, and its frame kept drawn (MAP-599). What
  * it gives back draws once more on the next frame. */
 function useCanvasGl({
     canvasRef,

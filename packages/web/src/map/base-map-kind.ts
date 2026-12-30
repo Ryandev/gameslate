@@ -1,4 +1,4 @@
-/* 'sheet': a mesh that is a flat picture (MAP-597), which useBaseMap knows once it is read */
+/* 'sheet': a mesh that is a flat picture (MAP-598), which useBaseMap knows once it is read */
 export type BaseMapKind =
     'mesh' | 'sheet' | 'rendered' | 'rendered-cells' | 'vector' | 'raw' | 'none';
 

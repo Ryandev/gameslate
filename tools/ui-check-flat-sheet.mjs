@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Offline check of a paper map (docs/specs/map.md, MAP-597): the real MapPanel over a made-up flat
+ * Offline check of a paper map (docs/specs/map.md, MAP-598): the real MapPanel over a made-up flat
  * sheet, in the real built CSS, at an old iPad's 1080 x 810, in Chromium and WebKit. The paper and
  * the mark drawn on it are read off the screen, the mark the game hasn't drawn yet is not there,
  * and all of it stands with the device's 3D graphics refused, flat and tilted. No screenshot is
@@ -204,7 +204,7 @@ async function main() {
         process.exit(1);
     }
     console.log(
-        `ui-check-flat-sheet: ${engines.map(([e]) => e).join(' and ')}, a paper map and the marks on it are drawn, flat and tilted, with 3D graphics or none (MAP-597)`,
+        `ui-check-flat-sheet: ${engines.map(([e]) => e).join(' and ')}, a paper map and the marks on it are drawn, flat and tilted, with 3D graphics or none (MAP-598)`,
     );
 }
 

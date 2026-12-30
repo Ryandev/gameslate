@@ -2,7 +2,7 @@
 const SETTLED_MS = 150;
 
 /**
- * Draws a canvas again whenever its last frame may be gone (MAP-598): the page seen again, the
+ * Draws a canvas again whenever its last frame may be gone (MAP-599): the page seen again, the
  * canvas laid out at another size, and, by `soon`, on the next frame. Several asks in one frame
  * draw once. A browser may drop a drawn frame without a word, and nothing else redraws a map whose
  * player stands still.

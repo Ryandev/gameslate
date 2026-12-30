@@ -200,7 +200,7 @@ describe('MAP-585, MAP-586: a picture that does not load is asked for again, and
 
 /* Silent Hill on an old iPad showed Next's mark and no map: a 3D canvas that drew nothing and said
  * nothing (2026-12-30) */
-describe('MAP-597: a mesh that is a flat picture is drawn as one, never by the 3D canvas', () => {
+describe('MAP-598: a mesh that is a flat picture is drawn as one, never by the 3D canvas', () => {
     const paper = (): ParsedMeshData => ({
         ...meshBuffers(sheetMesh(PAPER)),
         atlasBitmap: { src: 's.webp', naturalWidth: 200, naturalHeight: 170 } as HTMLImageElement,
