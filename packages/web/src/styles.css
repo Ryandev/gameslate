@@ -7311,6 +7311,10 @@ button.guide-need {
     flex: 1 1 0;
     min-width: 44px;
 }
+/* a game with no logo gives that room to the tabs, so five fit on a phone (SHELL-74) */
+.fm-topbar-logo:empty {
+    min-width: 0;
+}
 /* on a phone the row scrolls: its edges fade to say there is more */
 @media (max-width: 600px) {
     .fm-panel-tabs {

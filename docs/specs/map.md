@@ -52,7 +52,8 @@
   Tapping a tag shows the floor it names, until the player reaches that floor; then the map follows
   their floor again. A stop that names no floor is on the floor whose walk data holds it, for the
   route, the map and the distance readout alike. A route the walk data can't take between floors
-  (data that doesn't join them) goes straight and shows the destination's floor, as before. The
+  (data that doesn't join them) goes straight and shows the destination's floor, as before, on the
+  screen that asked (MAP-602). The
   tags and the distance readout name each floor as its button does (MAP-15: "Up to Gallows" under
   "Wine Cellar", not "Up to Wine Cellar - Gallows"). _(the maintainer, 2026-12-12, #13; the three
   sentences before the last from the review of nav-floors, the last from the review of the floor
@@ -1893,3 +1894,12 @@ outline would lose its lines, and in places it lies apart from where the player 
   which it was (REPORTS-56). A refused picture or an error while drawing is that floor's alone: another
   floor or game is still drawn in 3D. No context, no shader and contexts taken back are the device's,
   for every floor until Retry. The card is asked once a load, not each frame.
+- **MAP-601** Follow, tapped while the Map shows another floor than the player's (picked by hand, by a
+  tag or by "Show on map"), shows the player's own floor again, with Follow on afterwards: lit
+  already, it stays lit. On the player's own floor it turns on and off as before. _(2026-12-30: Follow
+  lit up over a floor the player wasn't on, and only the floor's own button led back)_
+- **MAP-602** A route or nudge another screen set draws its line and its banner here and moves
+  neither the floor nor the camera, whether the Map is open when it comes or opened later; the
+  banner's tap goes to it. The screen that asked moves as before (MAP-13), and the PC telling it of its
+  own route changes nothing on it. _(2026-12-30: "Show on map" on a phone moved the iPad beside it to a
+  floor the player wasn't on; ITEMS-51 already said it keeps the player's floor)_

@@ -1007,7 +1007,7 @@ globalThis.__gsAssets = {
             expect(codeAfter(path.join(dir, 'out'))).toEqual({ state: 'older', builtWith: null });
         });
 
-        it('not a partial run over maps other code built, nor a failed one', async () => {
+        it('a partial run that rebuilt every map other code built', async () => {
             const dir = tmp();
             await run({ dir, code: WHOLE_GUEST });
             const partial = await run({
@@ -1017,13 +1017,18 @@ globalThis.__gsAssets = {
                 partial: true,
                 input: [7],
             });
-            /* kept older for being partial, not for failing */
+            /* every part rebuilt, and nothing of the other code left: this code's (SETTINGS-190) */
             expect(partial.result).toMatchObject({ built: 3, failed: 0, cancelled: false });
+            expect(codeAfter(path.join(dir, 'out'))).toEqual({ state: 'current' });
+        });
+
+        it('not a failed run over maps other code built', async () => {
+            const dir = tmp();
+            await run({ dir, code: WHOLE_GUEST });
             const older = {
                 state: 'older',
                 builtWith: { pluginId: 'p', name: 'P', version: '1.0.0' },
             };
-            expect(codeAfter(path.join(dir, 'out'))).toEqual(older);
             await run({ dir, assetCode: OTHER, input: [8] });
             expect(codeAfter(path.join(dir, 'out'))).toEqual(older);
             await run({ dir, code: WHOLE_GUEST, assetCode: OTHER, input: [9] });
@@ -1160,7 +1165,7 @@ globalThis.__gsAssets = {
             expect(codeAfter(out)).toEqual({ state: 'older', builtWith: null });
         });
 
-        it('a partial retry that keeps nothing (another code, all rebuilt) leaves it to SETTINGS-46', async () => {
+        it('a partial run by another code that rebuilt every part records it', async () => {
             const { dir, out } = await afterOnePartFailed({ partial: true });
             const retry = await run({
                 dir,
@@ -1169,7 +1174,22 @@ globalThis.__gsAssets = {
                 partial: true,
             });
             expect(retry.result).toMatchObject({ upToDate: 0, built: 3, failed: 0 });
-            expect(codeAfter(out)).toEqual({ state: 'older', builtWith: null });
+            expect(codeAfter(out)).toEqual({ state: 'current' });
+        });
+
+        it('a partial run that rebuilt all its own parts beside a map it does not list keeps the earlier record', async () => {
+            const first = await run({ code: places(ALL) });
+            const partial = await run({
+                dir: first.dir,
+                code: places(ALL.slice(1)),
+                assetCode: OTHER,
+                partial: true,
+            });
+            expect(partial.result).toMatchObject({ upToDate: 0, built: 2, failed: 0 });
+            expect(codeAfter(first.out)).toEqual({
+                state: 'older',
+                builtWith: { pluginId: 'p', name: 'P', version: '1.0.0' },
+            });
         });
     });
 

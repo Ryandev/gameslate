@@ -9,6 +9,10 @@
   replaces 2026-12-09's "the current tab adds its name, a tablet names every tab")_
 - **SHELL-04** At 360 px wide the logo, the tabs and the cog all show, and no tab runs under
   the cog. _(2026-12-10; replaces 2026-12-09's "the logo goes first", which tab names needed)_
+- **SHELL-74** In a game with no logo to show, the logo's empty place gives its room to the tabs, so the
+  five pages' icons all stand whole in the bar at 360 px and at 390 px, with no guide open. A
+  game with a logo is still short of room there (Chat is cut off at the edge until the bar is scrolled):
+  known, and waiting for the maintainer's choice. _(2026-12-30)_
 - **SHELL-05** A tab shows the game's icon where the theme names one, and the app's own icon
   where it doesn't or the art isn't built. _(the maintainer, 2026-12-09)_
 - **SHELL-06** Settings is a plain cog with no name beside it. _(the maintainer, 2026-12-09)_

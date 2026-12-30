@@ -41,7 +41,9 @@ export function useCentreOnWorld(o: {
         const [x, y, z] = world;
         const uv = findProjectWorldToMap3D(view, { x, y, z, headingDeg: 0 });
         const switching = layer.id !== activeLayer.id;
-        if (switching) o.setManualLayerId(layer.id);
+        /* also for the floor shown: a Map just opened shows its first floor until it finds the
+         * player's. A pick of the player's own is dropped again (useMapLayer). */
+        o.setManualLayerId(layer.id);
         /* behind a camera floor's camera there is nowhere on its picture to centre on (MAP-549):
          * the floor still shows, where it was */
         if (!uv) return;

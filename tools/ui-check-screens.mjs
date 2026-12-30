@@ -17,6 +17,7 @@ import { checkSlotGeometry } from './ui-check-slots.mjs';
 import { checkRefRows } from './ui-check-ref-rows.mjs';
 import { checkPad } from './ui-check-pad.mjs';
 import { checkFloorList } from './ui-check-floors.mjs';
+import { checkTwoScreens } from './ui-check-two-screens.mjs';
 import { checkPluginWords, checkReportCopies } from './ui-check-reports.mjs';
 import { checkUninstallCovers } from './ui-check-uninstall.mjs';
 import { checkPairingRefused } from './ui-check-pairing-refused.mjs';
@@ -76,6 +77,7 @@ async function checkGameScreens({ browser, safari, game, port, expect, root, out
         if (game in DEMO_LOCAL_ASSETS)
             await checkMapRoom({ browser: b, engine, game, url, ready, expect });
         await checkFloorList({ browser: b, engine, game, url, ready, expect, outDir });
+        await checkTwoScreens({ browser: b, engine, game, url, ready, expect });
         await checkReportCopies({ browser: b, engine, game, url, expect });
     }
 }

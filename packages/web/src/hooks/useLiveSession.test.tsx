@@ -588,3 +588,28 @@ describe('useLiveSession unsupported game', () => {
         hook.unmount();
     });
 });
+
+describe('useLiveSession and whose a route is (MAP-602)', () => {
+    const say = (msg: object) =>
+        act(() => FakeSocket.last.onmessage?.({ data: JSON.stringify(msg) }));
+    const heard = (trail: object | null) => say({ type: 'ui:trail', timestamp: 1, trail });
+    const to = (x: number) => ({
+        label: 'Wayfind',
+        waypoints: [{ world: [x, 0, 0] as [number, number, number] }],
+    });
+
+    it("this screen's own stays its own when the PC tells it back; the next is another screen's", () => {
+        const hook = renderHook(() => useLiveSession());
+        act(() => hook.result.current.broadcastTrail(to(1)));
+        const own = hook.result.current.activeTrail;
+        expect(own).toEqual({ trail: to(1), seq: 1 });
+        heard(to(1));
+        expect(hook.result.current.activeTrail).toBe(own);
+        heard(to(2));
+        expect(hook.result.current.activeTrail).toMatchObject({
+            trail: to(2),
+            fromAnotherScreen: true,
+        });
+        hook.unmount();
+    });
+});
