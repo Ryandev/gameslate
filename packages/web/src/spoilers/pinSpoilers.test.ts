@@ -286,8 +286,21 @@ describe('MAP-99: a pin in a cell the level leaves out is kept back with it', ()
         expect(pinAsNamed(inB, 'temple', inLayer(sc('found'), layer), false)).toBeUndefined();
     });
 
-    it('stays when it is found (done)', () => {
+    it('#1197: a pin the game ticked goes with its room too, and is drawn the moment the room is', () => {
         const done = pin('in_b', { cell: 'b', collectedBy: { flag: 'opened' } });
+        const ticked = state({ locationId: 'temple', flags: { opened: true, b: false } });
+        expect(
+            pinSpoilerView(done, 'temple', inLayer({ ...sc('found'), state: ticked }, layer)),
+        ).toBe('withheld');
+        expect(at('left', done)).toBe('shown');
+        const entered = state({ locationId: 'temple', flags: { opened: true, b: true } });
+        expect(
+            pinSpoilerView(done, 'temple', inLayer({ ...sc('found'), state: entered }, layer)),
+        ).toBe('shown');
+    });
+
+    it('#1197: with no state read, a ticked pin in an unread cell is still drawn (unknown is not "left out")', () => {
+        const done = pin('in_b', { cell: 'zzz', collectedBy: { flag: 'opened' } });
         expect(at('found', done)).toBe('shown');
     });
 
