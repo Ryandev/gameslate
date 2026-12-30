@@ -49,7 +49,7 @@ describe('SPOILERS-85: findCellAt', () => {
 
     it('SPOILERS-85: a shape naming no cell names none', () => {
         expect(
-            findCellAt(plan('<rect x="0" y="0" width="50" height="50"/>'), 5, 5),
+            findCellAt(plan('<rect x="0" y="0" width="50" height="50"/>'), 5, 5, all),
         ).toBeUndefined();
     });
 

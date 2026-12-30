@@ -239,7 +239,7 @@ describe('SPOILERS-85: the spot is kept only where the pin’s own room is drawn
             [rect('a', 0), rect('b', 30), rect('c', 60)].join('') +
                 '<g data-cell-areas="1"><rect data-cell="sq-9" x="30" y="0" width="30" height="100"/></g>',
         );
-        for (const flags of [{ a: true }, { a: true, b: true }]) {
+        for (const flags of [{ a: true }, { a: true, b: true }] as Record<string, boolean>[]) {
             const { r } = await draw({ wide: true, flags, noPinCell: true, svg });
             /* the pin's point lies in room b: found through b, so the view is pinned on it */
             expect(cells(r, '.step-grid')).toEqual(['a', 'b']);
