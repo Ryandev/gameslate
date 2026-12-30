@@ -3,7 +3,7 @@
  * `yarn run check`, then `git commit` of only the named paths, in one process, so a commit can
  * only follow a check that exited 0. Why: shell chains let a commit follow something other than
  * the check (a `;` after `echo "exit $?"` on 2026-12-01; a commit chained after `cat`, and in
- * gameslate-n64 after a `;`, on 2026-12-06 while the check had died with 129). Naming the paths
+ * mabelguide-n64 after a `;`, on 2026-12-06 while the check had died with 129). Naming the paths
  * keeps other agents' staged work out of the commit. `run check`, not `check`: under Yarn 1
  * `yarn check` is a lockfile check that runs no tests.
  *
@@ -18,7 +18,7 @@
  * The same file is the core's `tools/check-and-commit.mjs` and the plugin template's; the
  * template test fails when they differ.
  *
- * With `--remote` (or GAMESLATE_CHECK_REMOTE=1) the check runs on the gaming PC instead
+ * With `--remote` (or MABEL_CHECK_REMOTE=1) the check runs on the gaming PC instead
  * (`remote-check.mjs`; `docs/specs/remote-check.md` (in the core repo)): the tree about to be committed is pushed
  * there and checked, and the commit is made here as before, only on its exit 0.
  *
@@ -38,13 +38,13 @@ import {
 } from './identity-check.mjs';
 import { REMOTE_ENV, remoteCheckFromEnv } from './remote-check.mjs';
 
-export const CHECKED_TREE_ENV = 'GAMESLATE_CHECKED_TREE';
+export const CHECKED_TREE_ENV = 'MABEL_CHECKED_TREE';
 /*
  * The paths about to be committed, one per line, for the check: a lint that reads only tracked
- * files lints the new ones among them too. Why: on 2026-12-12 a new file in gameslate-shipofharkinian
+ * files lints the new ones among them too. Why: on 2026-12-12 a new file in mabelguide-shipofharkinian
  * was committed with a lint error, because the check hadn't linted it yet.
  */
-export const COMMIT_PATHS_ENV = 'GAMESLATE_COMMIT_PATHS';
+export const COMMIT_PATHS_ENV = 'MABEL_COMMIT_PATHS';
 
 export const REMOTE_FLAG = '--remote';
 
@@ -196,7 +196,7 @@ export function exitStatus({ status, error }) {
 /**
  * `run` over `spawn` (spawnSync's shape): no stdin, output inherited, `env` added. A checked tree
  * inherited from our own environment never reaches a child: only one this run read is passed on.
- * Nor does GAMESLATE_CHECK_REMOTE.
+ * Nor does MABEL_CHECK_REMOTE.
  */
 export function inheritedRunner(spawn) {
     return (cmd, args, env = {}) => {

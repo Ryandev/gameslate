@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /*
- * Runs deploy/windows/GameSlate.cmd on Windows over a made-up tester folder (docs/specs/updates.md,
- * UPDATES-16): the launcher's hidden copy (GameSlate.cmd --hidden, TRAY-01) swaps a staged build
+ * Runs deploy/windows/Mabel.cmd on Windows over a made-up tester folder (docs/specs/updates.md,
+ * UPDATES-16): the launcher's hidden copy (Mabel.cmd --hidden, TRAY-01) swaps a staged build
  * in before starting, starts again only on exit code 75, leaves the running build in place when it
  * can't move it, puts the build before back when a swapped-in build ends before it answers
- * (UPDATES-21, 27), and works in a folder whose name holds a space and parentheses. The "builds" are a GameSlate.exe made from this Node as the
+ * (UPDATES-21, 27), and works in a folder whose name holds a space and parentheses. The "builds" are a Mabel.exe made from this Node as the
  * zip's is (tools/windows-exe.mjs, WINDOWS-27), beside a script that logs which build ran and exits
  * with the next code from codes.txt. CI's `windows-launcher` job runs it.
  */
@@ -28,7 +28,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const buildScript = (name, { broken = false, heldSeconds = 0 } = {}) => `import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-const top = process.env.GAMESLATE_APP_DIR;
+const top = process.env.MABEL_APP_DIR;
 fs.appendFileSync(path.join(top, 'log.txt'), '${name}\\n');
 const trial = path.join(top, 'update', 'trial');
 if (fs.existsSync(trial)) fs.appendFileSync(path.join(top, 'trials.txt'), '${name}\\n');
@@ -46,15 +46,15 @@ process.exit(Number(codes[0] ?? 0));
 `;
 
 let exe = null;
-/* this Node made into GameSlate.exe once: the blob must come from the Node it goes into */
-function gameSlateExe() {
+/* this Node made into Mabel.exe once: the blob must come from the Node it goes into */
+function mabelExe() {
     exe ??= seaExe(
         fs.readFileSync(process.execPath),
         seaBlob(process.execPath, path.join(REPO, 'deploy/windows/sea-main.cjs')),
         {
             version: '9.9.9',
             nodeVersion: process.version,
-            icon: fs.readFileSync(path.join(REPO, 'deploy/windows/gameslate.ico')),
+            icon: fs.readFileSync(path.join(REPO, 'deploy/windows/mabel.ico')),
         },
     );
     return exe;
@@ -62,12 +62,12 @@ function gameSlateExe() {
 
 function makeBuild(dir, name, opts) {
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'GameSlate.exe'), gameSlateExe());
-    fs.writeFileSync(path.join(dir, 'gameslate.mjs'), buildScript(name, opts));
+    fs.writeFileSync(path.join(dir, 'Mabel.exe'), mabelExe());
+    fs.writeFileSync(path.join(dir, 'mabel.mjs'), buildScript(name, opts));
 }
 
 /*
- * One temp folder holds a run's tester folders, each with its own GameSlate.exe (about 87 MB). A
+ * One temp folder holds a run's tester folders, each with its own Mabel.exe (about 87 MB). A
  * passing run removes it; a failing one keeps it to look at and says where. Why: until 2026-12-18
  * every run left its folders behind, and a laptop that ran it during the tray work held 10 GB.
  */
@@ -89,12 +89,9 @@ let run = null;
 /* a fresh tester folder: the launcher, app = "old", and update\next = "new" when `staged` is
  * true, or a broken build of that name when it's a name (`heldSeconds` as buildScript's) */
 function testerFolder(staged, heldSeconds = 0) {
-    const top = path.join(run.folder(), 'GameSlate-9.9.9 (1)');
+    const top = path.join(run.folder(), 'Mabel-9.9.9 (1)');
     fs.mkdirSync(top, { recursive: true });
-    fs.copyFileSync(
-        path.join(REPO, 'deploy/windows/GameSlate.cmd'),
-        path.join(top, 'GameSlate.cmd'),
-    );
+    fs.copyFileSync(path.join(REPO, 'deploy/windows/Mabel.cmd'), path.join(top, 'Mabel.cmd'));
     makeBuild(path.join(top, 'app'), 'old');
     if (staged === true) makeBuild(path.join(top, 'update', 'next'), 'new');
     else if (staged)
@@ -105,10 +102,10 @@ function testerFolder(staged, heldSeconds = 0) {
 function launch(top, codes) {
     fs.writeFileSync(path.join(top, 'codes.txt'), codes.join('\n'));
     /* the hidden copy a double-click starts (TRAY-01), run here in the open so its exit code is
-     * read; it writes what it says to GameSlate.log (TRAY-11) */
+     * read; it writes what it says to Mabel.log (TRAY-11) */
     const r = spawnSync(
         'cmd.exe',
-        ['/d', '/s', '/c', `""${path.join(top, 'GameSlate.cmd')}" --hidden"`],
+        ['/d', '/s', '/c', `""${path.join(top, 'Mabel.cmd')}" --hidden"`],
         {
             windowsVerbatimArguments: true,
             stdio: ['ignore', 'pipe', 'pipe'],
@@ -119,7 +116,7 @@ function launch(top, codes) {
     const log = fs.existsSync(path.join(top, 'log.txt'))
         ? fs.readFileSync(path.join(top, 'log.txt'), 'utf8').trim().split('\n')
         : [];
-    const said = path.join(top, 'GameSlate.log');
+    const said = path.join(top, 'Mabel.log');
     const out = fs.existsSync(said) ? fs.readFileSync(said, 'utf8') : '';
     return { status: r.status, log, out: `${out}${r.stdout}${r.stderr}` };
 }
@@ -147,9 +144,9 @@ const trialsIn = top => linesOf(path.join(top, 'trials.txt'));
 const there = (top, rel) => fs.existsSync(path.join(top, rel));
 /* the build in a folder by its logged name; undefined when there's none, so a failed case says so */
 const buildIn = (top, rel) =>
-    !fs.existsSync(path.join(top, rel, 'gameslate.mjs'))
+    !fs.existsSync(path.join(top, rel, 'mabel.mjs'))
         ? undefined
-        : fs.readFileSync(path.join(top, rel, 'gameslate.mjs'), 'utf8').match(/'(\w+)\\n'/)?.[1];
+        : fs.readFileSync(path.join(top, rel, 'mabel.mjs'), 'utf8').match(/'(\w+)\\n'/)?.[1];
 const previousIs = top => buildIn(top, path.join('update', 'previous'));
 const appIs = top => buildIn(top, 'app');
 
@@ -192,7 +189,7 @@ function checkLauncher() {
     );
     expect(
         'UPDATES-16: the build before it is kept',
-        fs.existsSync(path.join(top, 'update', 'previous', 'gameslate.mjs')),
+        fs.existsSync(path.join(top, 'update', 'previous', 'mabel.mjs')),
         true,
     );
     expect(
@@ -205,7 +202,7 @@ function checkLauncher() {
     makeBuild(path.join(top, 'stash'), 'new');
     /* exit 75 from the old build after it staged the new one */
     fs.writeFileSync(
-        path.join(top, 'app', 'gameslate.mjs'),
+        path.join(top, 'app', 'mabel.mjs'),
         buildScript('old').replace(
             'process.exit(',
             "if (codes[0] === '75') fs.cpSync(path.join(top, 'stash'), path.join(top, 'update', 'next'), { recursive: true });\nprocess.exit(",
@@ -250,7 +247,7 @@ function checkLauncher() {
     expect('UPDATES-16: and says so', /The update waits/.test(r.out), true);
     expect(
         'UPDATES-16: the staged build is still there',
-        fs.existsSync(path.join(top, 'update', 'next', 'gameslate.mjs')),
+        fs.existsSync(path.join(top, 'update', 'next', 'mabel.mjs')),
         true,
     );
 }
@@ -273,7 +270,7 @@ function checkPutBack() {
         [true, false, 'broken'],
     );
     expect(
-        'UPDATES-21: and says so in GameSlate.log',
+        'UPDATES-21: and says so in Mabel.log',
         [
             /The update didn't start \(exit code 1,/.test(r.out),
             /The build before it was put back\./.test(r.out),

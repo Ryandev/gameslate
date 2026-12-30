@@ -5,7 +5,7 @@ import {
     type CustomMapPin,
     type MapLayer,
     type Position3D,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { noteLayer } from '../map/map-focus.js';
 import { findUnprojectMap3DToWorld, type MapView3D } from '../map/map-projection.js';
 

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AssetStore } from '@gameslate/sdk/assets-core';
-import { guard } from '@gameslate/sdk';
+import type { AssetStore } from '@mabelguide/sdk/assets-core';
+import { guard } from '@mabelguide/sdk';
 import {
     MAP_IN_USE_TEXT,
     replaceFile,
@@ -9,7 +9,7 @@ import {
     type ReplaceIo,
 } from '../config/replace-file.js';
 
-export { MemoryAssetStore, type AssetStore } from '@gameslate/sdk/assets-core';
+export { MemoryAssetStore, type AssetStore } from '@mabelguide/sdk/assets-core';
 
 /* The daemon's store: a folder on disk (the interface and the memory store are the sdk's,
  * node-free, so the browser demo writes the same way). */

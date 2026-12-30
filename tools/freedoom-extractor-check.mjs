@@ -19,14 +19,14 @@ export const EXTRACTOR_TESTS = [
 ];
 /* DEMO-51 holds the whole run's checks (no map fails), which DEMO-07's first-map test no longer builds */
 export const EXTRACTOR_FILTER = 'DEMO-07|DEMO-51|DEMO-57';
-export const REQUIRE_ENV = 'GAMESLATE_REQUIRE_FREEDOOM1';
+export const REQUIRE_ENV = 'MABEL_REQUIRE_FREEDOOM1';
 /* the unreleased build's version the test takes in place of the pin's */
-export const BUILD_VERSION_ENV = 'GAMESLATE_EXTRACTOR_VERSION';
+export const BUILD_VERSION_ENV = 'MABEL_EXTRACTOR_VERSION';
 
-/* the extractor's own unreleased build, when GAMESLATE_LOCAL_PLUGINS names one: `{ version }` once
+/* the extractor's own unreleased build, when MABEL_LOCAL_PLUGINS names one: `{ version }` once
  * the copy here, which the test runs, is that build; `{ why }` when it isn't */
 function namedBuild(root, env) {
-    const value = findLocalEnv('GAMESLATE_LOCAL_PLUGINS', env, path.join(root, '.env.local'));
+    const value = findLocalEnv('MABEL_LOCAL_PLUGINS', env, path.join(root, '.env.local'));
     const dir = localPluginDirs(value).find(d => readBuild(d).id === EXTRACTOR_PLUGIN);
     if (dir === undefined) return {};
     const why = notInstalled([dir], path.join(root, 'dist/plugins'));
@@ -59,7 +59,7 @@ export async function freedoomExtractorCheck(
             stdio: 'inherit',
             env: {
                 ...env,
-                GAMESLATE_FREEDOOM1_WAD: wad,
+                MABEL_FREEDOOM1_WAD: wad,
                 [REQUIRE_ENV]: '1',
                 ...(build.version === undefined ? {} : { [BUILD_VERSION_ENV]: build.version }),
             },
@@ -74,12 +74,12 @@ export async function freedoomExtractorCheck(
 }
 
 /**
- * Whether `yarn ui:demo` may go on: a full demo (no `GAMESLATE_DEMO_GAMES`, even an empty one,
+ * Whether `yarn ui:demo` may go on: a full demo (no `MABEL_DEMO_GAMES`, even an empty one,
  * is a run over some games) runs `check` first and `exit(1)`s, saying why, when it fails.
  * `check` and `exit` are injected by tests.
  */
 export async function gateDemo(env, check, exit = code => process.exit(code)) {
-    if (env.GAMESLATE_DEMO_GAMES !== undefined) return true;
+    if (env.MABEL_DEMO_GAMES !== undefined) return true;
     const result = await check();
     if (result.passed) return true;
     console.error(`ui:demo: ${result.reason}`);

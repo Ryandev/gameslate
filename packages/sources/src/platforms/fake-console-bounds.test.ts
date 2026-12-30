@@ -1,4 +1,4 @@
-import { CONSOLE_RAM, fakeConsoleMemory, type FakeConsoleId } from '@gameslate/sdk/host';
+import { CONSOLE_RAM, fakeConsoleMemory, type FakeConsoleId } from '@mabelguide/sdk/host';
 import { describe, expect, it } from 'vitest';
 import type { ConsoleMemory, ProcessMemory } from './common/console-memory.js';
 import { N64Memory, RDRAM_BYTES } from './n64/n64.js';

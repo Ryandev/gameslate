@@ -60,7 +60,7 @@ describe("the ChimeraOS installer's Node download", () => {
         const { run, root, work } = install(Buffer.from('not node'), '0'.repeat(64));
         expect(run.status).not.toBe(0);
         expect(run.stderr).toContain("doesn't match its pinned sha256");
-        expect(fs.existsSync(path.join(root, 'home/.local/share/gameslate/node'))).toBe(false);
+        expect(fs.existsSync(path.join(root, 'home/.local/share/mabel/node'))).toBe(false);
         expect(fs.readdirSync(work)).toEqual([]);
     });
 
@@ -74,25 +74,23 @@ describe("the ChimeraOS installer's Node download", () => {
         const { run, root } = install(bytes, createHash('sha256').update(bytes).digest('hex'));
         expect(run.stderr).toBe('');
         expect(run.status).toBe(0);
-        expect(fs.existsSync(path.join(root, 'home/.local/share/gameslate/node/bin/node'))).toBe(
-            true,
-        );
+        expect(fs.existsSync(path.join(root, 'home/.local/share/mabel/node/bin/node'))).toBe(true);
     });
 });
 
 describe("the ChimeraOS installer's last step", () => {
-    it('PAIRING-52: ends by asking `gameslate install-open`, over its own SSH session, so it prints the link and opens nothing', () => {
+    it('PAIRING-52: ends by asking `mabel install-open`, over its own SSH session, so it prints the link and opens nothing', () => {
         const remote = SCRIPT.slice(SCRIPT.indexOf("<<'REMOTE'"));
         const lines = remote.split('\n');
         const status = lines.findIndex(l => l.trim() === '[ "$answered" = 1 ]');
         expect(status).toBeGreaterThan(-1);
-        /* after GameSlate answered, and the last thing the remote script does */
+        /* after Mabel answered, and the last thing the remote script does */
         const after = lines
             .slice(status + 1)
             .filter(l => l.trim() !== '' && l.trim() !== 'REMOTE' && !l.startsWith('#'));
         /* a daemon that stops answering after the status loop must not fail the whole install */
         expect(after).toEqual([
-            '"$HOME/.local/bin/gameslate" install-open || echo "GameSlate couldn\'t say whether to open its page: open http://localhost:4310/ on this PC, or the link above."',
+            '"$HOME/.local/bin/mabel" install-open || echo "Mabel couldn\'t say whether to open its page: open http://localhost:4310/ on this PC, or the link above."',
         ]);
     });
 });

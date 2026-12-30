@@ -61,13 +61,13 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
   Documents, Downloads, Desktop, Pictures, Music, Videos, Public and Templates folders and
   everything inside them (on Windows where Windows says they are, FILES-18; on Linux by their
   English names and by the names `~/.config/user-dirs.dirs` gives them, in any letter case);
-  every never-readable place and any folder holding one (SETTINGS-41); GameSlate's own config
+  every never-readable place and any folder holding one (SETTINGS-41); Mabel's own config
   folder wherever it is kept, and any folder holding it; a Steam install wherever it is
   (FILES-21); a hidden folder in the home folder (`~/.config`, `~/.local/share`; on Windows too),
   but for a game in Steam's own `steamapps/common/<game>`; a Wine prefix's user and Steam folders;
   a folder that isn't a folder. The names `user-dirs.dirs` gives may be nested
   (`$HOME/Media/Filme`) or absolute, and a personal folder that is itself a link is refused where
-  it leads as well as where it is. GameSlate's own folder is part of the same judgement
+  it leads as well as where it is. Mabel's own folder is part of the same judgement
   (`judgeRunningFolder`), so an agreed folder is judged against it at each listing too.
 - **GAMEDIR-05** Linux proposes only inside the home folder, `/opt/<name>`, or a mounted volume
   (`/mnt/<volume>/…`, `/media/<user>/<volume>/…`, `/run/media/<user>/<volume>/…`) and below the
@@ -94,7 +94,7 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
 
 - **GAMEDIR-07** Nothing in the folder is read, listed to the player or counted before the player
   agrees; "No game files found in the usual places" isn't said above the offer. The game's permissions page says, under "Folder found" (SETTINGS-594), "Found a folder for <game>: <folder>. Build maps
-  from it?" and "GameSlate remembers this folder for <game>." (on a device that may change plugins, PAIRING-16) with the one line of the files the game's maps are built from under that folder, and no other game's or folder's (SETTINGS-620), and the buttons "Use this
+  from it?" and "Mabel remembers this folder for <game>." (on a device that may change plugins, PAIRING-16) with the one line of the files the game's maps are built from under that folder, and no other game's or folder's (SETTINGS-620), and the buttons "Use this
   folder" and "Not this one". The PC names the folder as `shown` names every path (`~/…` inside the
   home folder, else only its last part, WINDOWS-08), and the page draws the `~` in full (FILES-38); the full path goes to the log only.
 - **GAMEDIR-08** The answer is one POST, `/api/plugins/game-folder`, from the PC's page or a paired

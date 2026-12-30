@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { GameManifest, PlaceName, SpoilerLevel } from '@gameslate/sdk';
+import type { GameManifest, PlaceName, SpoilerLevel } from '@mabelguide/sdk';
 import { MapPanel } from './MapPanel.js';
 import { placeNamesToDraw } from './MapPlaceNames.js';
 import { playerPlaceOf } from '../spoilers/spoiler-scope.js';

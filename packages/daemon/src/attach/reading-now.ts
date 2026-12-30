@@ -1,4 +1,4 @@
-import { plainPluginText } from '@gameslate/sdk';
+import { plainPluginText } from '@mabelguide/sdk';
 
 /*
  * What the daemon is reading now (docs/specs/settings.md, SETTINGS-71): one record per game, made

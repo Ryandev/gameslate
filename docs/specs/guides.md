@@ -1,7 +1,7 @@
 # Guides: the player's own guide tab (#29)
 
 The player brings their own guide: a web address saved for a game, shown as a tab. The idea is the
-maintainer's (2026-12-13, #29). Rules held across it: GameSlate is served over https (so a guide
+maintainer's (2026-12-13, #29). Rules held across it: Mabel is served over https (so a guide
 is too); it never works round a site's refusal to be framed (no proxying the page, no stripped
 headers); the AI chat never reads a guide; nothing is bundled or committed.
 
@@ -38,7 +38,7 @@ headers); the AI chat never reads a guide; nothing is bundled or committed.
   doesn't, or more than five hops, is `unknown`. _(#29)_
 
 - **GUIDES-10** Guides are saved on the PC, so every device sees them, and survive a restart: a
-  save is a request from GameSlate's own page, to this machine's own names, that checks the
+  save is a request from Mabel's own page, to this machine's own names, that checks the
   address (GUIDES-01), asks the site once whether it can be framed (GUIDES-07..09) and keeps
   the guide with what the site said; a remove, a list and a refusal of another site's page
   complete it. Saving and removing are for a paired device or the PC (PAIRING-16); reading is
@@ -53,8 +53,8 @@ headers); the AI chat never reads a guide; nothing is bundled or committed.
   `/favicon.ico` (nothing else is asked, and no page is read for a `<link>`), through the same
   public-only fetch and held to GUIDES-01 at every redirect, taken only if it is a PNG or an ICO
   holding one, square, and re-encoded as a 64-pixel PNG made from its pixels alone (the site's
-  bytes, text chunks and all, are never kept or served). It is served from GameSlate's own
-  address to GameSlate's own page, and `img-src` gains no site. A site with no icon, or one that
+  bytes, text chunks and all, are never kept or served). It is served from Mabel's own
+  address to Mabel's own page, and `img-src` gains no site. A site with no icon, or one that
   can't be read, leaves the guide without one, and its tab shows a letter. _(#29: "decoded and
   re-encoded as PNG, and served from our own origin")_
 - **GUIDES-19** An icon file is read only if it is exactly what it says: at most 256 KB and 512

@@ -1,5 +1,5 @@
-import type { CatalogueMission, GameState, ObjectiveMeta } from '@gameslate/sdk';
-import { createEvaluationContext } from '@gameslate/sdk';
+import type { CatalogueMission, GameState, ObjectiveMeta } from '@mabelguide/sdk';
+import { createEvaluationContext } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { render } from '../testing/render.js';
 import { packData, state } from '../testing/fixtures.js';

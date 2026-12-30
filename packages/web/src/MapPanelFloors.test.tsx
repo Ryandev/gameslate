@@ -1,5 +1,5 @@
 import { act } from 'react';
-import type { LocationMapConfig, MapTrail, NavGraph, NavLink, Position3D } from '@gameslate/sdk';
+import type { LocationMapConfig, MapTrail, NavGraph, NavLink, Position3D } from '@mabelguide/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MapPanel } from './map/MapPanel.js';
 import type { MapPanelProps } from './map/map-types.js';

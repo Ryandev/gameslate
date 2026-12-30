@@ -1,4 +1,4 @@
-import type { PlacedActor } from '@gameslate/sdk';
+import type { PlacedActor } from '@mabelguide/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MapPanel } from './MapPanel.js';
 import { mapPanelProps as props } from '../testing/mapPanelProps.js';

@@ -2,18 +2,18 @@ import { describe, expect, it, vi } from 'vitest';
 import { runCertificate, type CertificateCliIo } from './certificate.js';
 import type { CertificateReset } from '../tls/certificate-reset.js';
 
-/* `gameslate certificate reset` against a stand-in for the running GameSlate (PAIRING-35). */
+/* `mabel certificate reset` against a stand-in for the running Mabel (PAIRING-35). */
 
 const FINGERPRINT =
     'AAAA BBBB CCCC DDDD EEEE FFFF 0000 1111 2222 3333 4444 5555 6666 7777 8888 9999';
 const MADE: CertificateReset = {
     made: {
-        name: 'GameSlate on chimeraos 2026-12-19',
+        name: 'Mabel on chimeraos 2026-12-19',
         fingerprint: FINGERPRINT,
         validUntil: '2046-12-14',
         endsEarly: false,
     },
-    replaced: { kind: 'named', name: 'GameSlate on chimeraos 2026-12-18' },
+    replaced: { kind: 'named', name: 'Mabel on chimeraos 2026-12-18' },
     landing: 'http://chimeraos.local:4310/',
 };
 
@@ -36,13 +36,13 @@ function io(answer: { status: number; body: unknown } | null, typed = '') {
     return { deps, lines, asked, fetch };
 }
 
-describe('gameslate certificate reset', () => {
+describe('mabel certificate reset', () => {
     it('PAIRING-35: asks y/N first, and anything but yes sends nothing', async () => {
         for (const typed of ['', 'n', 'no', 'maybe']) {
             const t = io({ status: 200, body: MADE }, typed);
             expect(await runCertificate(['reset'], 4310, t.deps)).toBe(1);
             expect(t.asked).toEqual([
-                "Make a new GameSlate's certificate? Every device will warn about GameSlate until it installs the new one. [y/N] ",
+                "Make a new Mabel's certificate? Every device will warn about Mabel until it installs the new one. [y/N] ",
             ]);
             expect(t.fetch).not.toHaveBeenCalled();
             expect(t.lines).toEqual(['Nothing changed.']);
@@ -50,7 +50,7 @@ describe('gameslate certificate reset', () => {
     });
 
     it.each([['y'], ['Yes'], [' YES ']])(
-        "PAIRING-35: %j asks the running GameSlate through this computer's loopback",
+        "PAIRING-35: %j asks the running Mabel through this computer's loopback",
         async typed => {
             const t = io({ status: 200, body: MADE }, typed);
             expect(await runCertificate(['reset'], 4310, t.deps)).toBe(0);
@@ -67,12 +67,12 @@ describe('gameslate certificate reset', () => {
         expect(await runCertificate(['reset', '--yes'], 4310, t.deps)).toBe(0);
         expect(t.asked).toEqual([]);
         expect(t.lines).toEqual([
-            `Made a new GameSlate's certificate, "GameSlate on chimeraos 2026-12-19", and deleted the old one's key from GameSlate's settings folder.`,
-            `  GameSlate's certificate: SHA-256 ${FINGERPRINT}, valid until 2046-12-14`,
-            'Every phone, tablet and computer will warn about GameSlate until it installs the new certificate: open http://chimeraos.local:4310/ on it and follow the steps.',
-            'Then remove "GameSlate on chimeraos 2026-12-18" from each device: until it\'s removed, that device trusts anything signed with the old key.',
-            '  iPhone and iPad: Settings → General → VPN & Device Management, tap "GameSlate on chimeraos 2026-12-18", then Remove Profile.',
-            '  Android, Windows and macOS: remove "GameSlate on chimeraos 2026-12-18" from the certificates you trusted it in.',
+            `Made a new Mabel's certificate, "Mabel on chimeraos 2026-12-19", and deleted the old one's key from Mabel's settings folder.`,
+            `  Mabel's certificate: SHA-256 ${FINGERPRINT}, valid until 2046-12-14`,
+            'Every phone, tablet and computer will warn about Mabel until it installs the new certificate: open http://chimeraos.local:4310/ on it and follow the steps.',
+            'Then remove "Mabel on chimeraos 2026-12-18" from each device: until it\'s removed, that device trusts anything signed with the old key.',
+            '  iPhone and iPad: Settings → General → VPN & Device Management, tap "Mabel on chimeraos 2026-12-18", then Remove Profile.',
+            '  Android, Windows and macOS: remove "Mabel on chimeraos 2026-12-18" from the certificates you trusted it in.',
         ]);
     });
 
@@ -84,10 +84,10 @@ describe('gameslate certificate reset', () => {
         expect(await runCertificate(['reset', '--yes'], 4310, t.deps)).toBe(0);
         const said = t.lines.join('\n');
         expect(said).toContain(
-            'until it installs the new certificate from GameSlate’s link (Settings → Share with another device, on this PC).',
+            'until it installs the new certificate from Mabel’s link (Settings → Share with another device, on this PC).',
         );
         expect(said).toContain("  The old certificate's file couldn't be read: bad PEM");
-        expect(said).toContain('Then remove the old GameSlate certificate from each device:');
+        expect(said).toContain('Then remove the old Mabel certificate from each device:');
         expect(said).not.toContain('same name');
     });
 
@@ -106,18 +106,18 @@ describe('gameslate certificate reset', () => {
         const t = io({ status: 200, body: { ...MADE, replaced: { kind: 'none' } } });
         expect(await runCertificate(['reset', '--yes'], 4310, t.deps)).toBe(0);
         expect(t.lines[0]).toBe(
-            `Made GameSlate's certificate, "GameSlate on chimeraos 2026-12-19". There was none before, so no device has an old one to remove.`,
+            `Made Mabel's certificate, "Mabel on chimeraos 2026-12-19". There was none before, so no device has an old one to remove.`,
         );
         expect(t.lines.join('\n')).not.toMatch(/deleted|Remove Profile/);
     });
 
-    it("says GameSlate's own refusal, or that nothing answered, and exits 1", async () => {
+    it("says Mabel's own refusal, or that nothing answered, and exits 1", async () => {
         const refused = io({
             status: 403,
-            body: { error: 'Only GameSlate on the PC itself can do this.' },
+            body: { error: 'Only Mabel on the PC itself can do this.' },
         });
         expect(await runCertificate(['reset', '--yes'], 4310, refused.deps)).toBe(1);
-        expect(refused.lines).toEqual(['Only GameSlate on the PC itself can do this.']);
+        expect(refused.lines).toEqual(['Only Mabel on the PC itself can do this.']);
         const down = io(null);
         expect(await runCertificate(['reset', '--yes'], 4310, down.deps)).toBe(1);
         expect(down.lines[0]).toMatch(/didn't answer on this computer's port 4310/);
@@ -128,7 +128,7 @@ describe('gameslate certificate reset', () => {
         const t = io({ status: 200, body: { ...MADE, made: olderMade } });
         expect(await runCertificate(['reset', '--yes'], 4310, t.deps)).toBe(1);
         expect(t.lines).toEqual([
-            'GameSlate answered on port 4310, but not in a form this version reads: it may have made a new certificate. `gameslate status` shows the one in use.',
+            'Mabel answered on port 4310, but not in a form this version reads: it may have made a new certificate. `mabel status` shows the one in use.',
         ]);
     });
 
@@ -137,7 +137,7 @@ describe('gameslate certificate reset', () => {
         async args => {
             const t = io({ status: 200, body: MADE });
             expect(await runCertificate(args, 4310, t.deps)).toBe(2);
-            expect(t.lines[0]).toMatch(/^Usage: gameslate certificate reset \[--yes\]/);
+            expect(t.lines[0]).toMatch(/^Usage: mabel certificate reset \[--yes\]/);
             expect(t.fetch).not.toHaveBeenCalled();
         },
     );

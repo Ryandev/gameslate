@@ -1,4 +1,4 @@
-import type { MapLandmark, PinCategory } from '@gameslate/sdk';
+import type { MapLandmark, PinCategory } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import {
     getLandmarkDoneState,

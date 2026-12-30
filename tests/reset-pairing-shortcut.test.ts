@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RESET_PAGE_PATH } from '../packages/daemon/src/pairing/reset-page.js';
 
 /*
- * The gaming PC's "Reset GameSlate pairing" Steam shortcut (PAIRING-19): deploy/gs-reset-pairing
+ * The gaming PC's "Reset Mabel pairing" Steam shortcut (PAIRING-19): deploy/gs-reset-pairing
  * marks its shortcut deleted (gs-steam-entry replaced it) and opens the Reset page in GNOME Web, run here with a scratch
  * HOME and stand-ins for systemctl, ss and epiphany on PATH.
  */
@@ -18,8 +18,7 @@ const SCRIPT = fileURLToPath(new URL('../deploy/gs-reset-pairing', import.meta.u
 const DAEMON_PID = 4242;
 let root = '';
 const home = () => path.join(root, 'home');
-const shortcutFile = () =>
-    path.join(home(), '.local/share/chimera/shortcuts/chimera.gameslate.yaml');
+const shortcutFile = () => path.join(home(), '.local/share/chimera/shortcuts/chimera.mabel.yaml');
 
 interface Unit {
     /** the unit's Environment line */
@@ -29,7 +28,7 @@ interface Unit {
     listenerPid: number;
 }
 const RUNNING: Unit = {
-    environment: 'GAMESLATE_PORT=4399 GAMESLATE_NETWORK_ACCESS=always',
+    environment: 'MABEL_PORT=4399 MABEL_NETWORK_ACCESS=always',
     mainPid: DAEMON_PID,
     listenerPid: DAEMON_PID,
 };
@@ -80,13 +79,13 @@ beforeEach(() => {
 
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
-describe('the "Reset GameSlate pairing" shortcut (PAIRING-19)', () => {
+describe('the "Reset Mabel pairing" shortcut (PAIRING-19)', () => {
     it('PAIRING-19: `shortcut remove` marks the shortcut deleted, which ChimeraOS drops from Steam', () => {
         expect(run(['shortcut', 'remove']).status).toBe(0);
         /* ChimeraOS matches a shortcut by its name and command */
         expect(parse(fs.readFileSync(shortcutFile(), 'utf8'))).toEqual([
             {
-                name: 'Reset GameSlate pairing',
+                name: 'Reset Mabel pairing',
                 cmd: `"${home()}/.local/bin/gs-reset-pairing"`,
                 dir: home(),
                 hidden: false,
@@ -104,7 +103,7 @@ describe('the "Reset GameSlate pairing" shortcut (PAIRING-19)', () => {
             `http://localhost:4399${RESET_PAGE_PATH}`,
             '',
         ]);
-        const config = path.join(home(), '.local/share/gameslate/reset-browser');
+        const config = path.join(home(), '.local/share/mabel/reset-browser');
         expect(fs.readFileSync(path.join(root, 'epiphany-env'), 'utf8').trim()).toBe(
             `keyfile ${config}`,
         );
@@ -114,11 +113,11 @@ describe('the "Reset GameSlate pairing" shortcut (PAIRING-19)', () => {
     });
 
     it.each([
-        ['the port has another listener', { ...RUNNING, listenerPid: 999 }, "isn't GameSlate's"],
-        ['GameSlate is stopped', { ...RUNNING, mainPid: 0 }, "GameSlate isn't running"],
+        ['the port has another listener', { ...RUNNING, listenerPid: 999 }, "isn't Mabel's"],
+        ['Mabel is stopped', { ...RUNNING, mainPid: 0 }, "Mabel isn't running"],
         [
             'the unit names no port',
-            { ...RUNNING, environment: 'GAMESLATE_NETWORK_ACCESS=always' },
+            { ...RUNNING, environment: 'MABEL_NETWORK_ACCESS=always' },
             'names no port',
         ],
     ])('PAIRING-19: when %s, says why on the TV and opens no page', (_, unit, why) => {
@@ -126,7 +125,7 @@ describe('the "Reset GameSlate pairing" shortcut (PAIRING-19)', () => {
         expect(refused.stderr).toContain(why);
         const [, url, end] = fs.readFileSync(path.join(root, 'epiphany-args'), 'utf8').split('\n');
         expect(end).toBe('');
-        const page = path.join(home(), '.local/share/gameslate/reset-browser/refused.html');
+        const page = path.join(home(), '.local/share/mabel/reset-browser/refused.html');
         expect(url).toBe(`file://${page}`);
         const shown = fs.readFileSync(page, 'utf8');
         expect(shown).toContain(why);
@@ -135,7 +134,7 @@ describe('the "Reset GameSlate pairing" shortcut (PAIRING-19)', () => {
     });
 
     it('PAIRING-19: the port is the last the unit sets, as systemd takes it', () => {
-        run([], { ...RUNNING, environment: 'GAMESLATE_PORT=1 GAMESLATE_PORT=4399' });
+        run([], { ...RUNNING, environment: 'MABEL_PORT=1 MABEL_PORT=4399' });
         expect(fs.readFileSync(path.join(root, 'epiphany-args'), 'utf8')).toContain(
             `http://localhost:4399${RESET_PAGE_PATH}`,
         );

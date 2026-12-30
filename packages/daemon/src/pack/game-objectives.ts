@@ -11,7 +11,7 @@ import {
     type GameState,
     type LocalManifest,
     type ObjectiveMeta,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { ObjectiveRules } from './views.js';
 
 /*

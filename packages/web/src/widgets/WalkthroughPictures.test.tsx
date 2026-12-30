@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { SpoilerLevel, Walkthrough as WalkthroughData } from '@gameslate/sdk';
+import type { SpoilerLevel, Walkthrough as WalkthroughData } from '@mabelguide/sdk';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GuideContext } from '../prompt/guide-context.js';

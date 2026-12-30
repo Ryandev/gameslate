@@ -72,10 +72,7 @@ describe('DER writer', () => {
         expect(hex(ipAddressBytes(address))).toBe(bytes);
     });
 
-    it.each(['gameslate.local', '1.2.3', 'fe80::1%eth0', ''])(
-        'refuses %j as an address',
-        address => {
-            expect(() => ipAddressBytes(address)).toThrow(/not an IP address/);
-        },
-    );
+    it.each(['mabel.local', '1.2.3', 'fe80::1%eth0', ''])('refuses %j as an address', address => {
+        expect(() => ipAddressBytes(address)).toThrow(/not an IP address/);
+    });
 });

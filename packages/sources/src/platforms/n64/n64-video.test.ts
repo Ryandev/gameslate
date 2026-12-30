@@ -1,5 +1,5 @@
-import { Bytes } from '@gameslate/sdk';
-import type { GameMemory } from '@gameslate/sdk/plugin';
+import { Bytes } from '@mabelguide/sdk';
+import type { GameMemory } from '@mabelguide/sdk/plugin';
 import { describe, expect, it } from 'vitest';
 import { findViCurr, findViCurrIfSet, readScreen } from './n64-video.js';
 

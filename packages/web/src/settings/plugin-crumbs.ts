@@ -1,4 +1,4 @@
-import type { PluginsResponse } from '@gameslate/sdk';
+import type { PluginsResponse } from '@mabelguide/sdk';
 import { hashOfPluginPlace } from './plugin-hash.js';
 import type { PluginPlace } from './settings-route.js';
 

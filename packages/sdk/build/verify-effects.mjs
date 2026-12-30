@@ -5,9 +5,9 @@ import path from 'node:path';
 import { firstBusyUdpPort, launchPrefixFor, RETROARCH_UDP_PORTS } from '../lib/host/index.js';
 
 /*
- * The real effects of `gameslate-plugin verify` (src/host/verify.ts has the steps and their
+ * The real effects of `mabel-plugin verify` (src/host/verify.ts has the steps and their
  * tests): RetroArch started on a save state, its network commands over UDP, the daemon's state
- * over its WebSocket, and screenshots (RetroArch's own; the GameSlate page through Playwright
+ * over its WebSocket, and screenshots (RetroArch's own; the Mabel page through Playwright
  * when it's installed).
  */
 
@@ -67,7 +67,7 @@ function emulatorPid(child) {
 
 async function launchEmulator(spec, at, log) {
     const { command, launchPrefix } = spec.emulator;
-    const prefix = launchPrefixFor(launchPrefix, gameslatePath(spec, at), process.execPath);
+    const prefix = launchPrefixFor(launchPrefix, mabelPath(spec, at), process.execPath);
     const [first, ...rest] = [...prefix, ...command];
     const child = spawn(first, rest, { stdio: 'ignore', cwd: at('.') });
     log(`started ${path.basename(command[0])} (pid ${child.pid})`);
@@ -75,23 +75,18 @@ async function launchEmulator(spec, at, log) {
     return { pid: emulatorPid(child), stop: () => child.kill('SIGTERM') };
 }
 
-/* the spec's dist/gameslate.mjs, resolved beside the spec */
-const gameslatePath = (spec, at) => (spec.gameslate ? at(spec.gameslate) : undefined);
+/* the spec's dist/mabel.mjs, resolved beside the spec */
+const mabelPath = (spec, at) => (spec.mabel ? at(spec.mabel) : undefined);
 
-/* a `gameslate drive` command; a frame's file goes beside the spec */
+/* a `mabel drive` command; a frame's file goes beside the spec */
 function drive(spec, at, args) {
-    if (!spec.gameslate) throw new Error('steps need "gameslate": the path to dist/gameslate.mjs');
+    if (!spec.mabel) throw new Error('steps need "mabel": the path to dist/mabel.mjs');
     const resolved = args[0] === 'frame' ? [args[0], args[1], at(args[2])] : args;
     return new Promise((resolve, reject) => {
-        execFile(
-            process.execPath,
-            [at(spec.gameslate), 'drive', ...resolved],
-            (err, stdout, stderr) =>
-                err
-                    ? reject(
-                          new Error(`gameslate drive ${args[0]}: ${stderr.trim() || err.message}`),
-                      )
-                    : resolve(stdout),
+        execFile(process.execPath, [at(spec.mabel), 'drive', ...resolved], (err, stdout, stderr) =>
+            err
+                ? reject(new Error(`mabel drive ${args[0]}: ${stderr.trim() || err.message}`))
+                : resolve(stdout),
         );
     });
 }
@@ -101,7 +96,7 @@ function launchRetroArch(spec, at, log) {
     if (!ra) return Promise.resolve({ stop: () => undefined });
     const args = ['-L', at(ra.core), at(ra.rom), '-e', String(ra.stateSlot)];
     if (ra.config) args.push('--appendconfig', at(ra.config));
-    const prefix = launchPrefixFor(ra.launchPrefix, gameslatePath(spec, at), process.execPath);
+    const prefix = launchPrefixFor(ra.launchPrefix, mabelPath(spec, at), process.execPath);
     const [first, ...rest] = [...prefix, at(ra.binary), ...args];
     const child = spawn(first, rest, { stdio: 'ignore' });
     log(`started RetroArch (pid ${child.pid}) on state slot ${ra.stateSlot}`);
@@ -174,7 +169,7 @@ async function screenshots(spec, at, log) {
     if (spec.ui) {
         const playwright = await import('playwright').catch(() => null);
         if (!playwright) {
-            log('Playwright is not installed: no screenshot of the GameSlate page');
+            log('Playwright is not installed: no screenshot of the Mabel page');
             return files;
         }
         const browser = await playwright.chromium.launch();
@@ -191,7 +186,7 @@ async function screenshots(spec, at, log) {
             for (const tab of spec.ui.tabs) {
                 const button = page.locator(`.fm-tab:has-text(${JSON.stringify(tab)})`);
                 if ((await button.count()) === 0) {
-                    log(`the GameSlate page has no "${tab}" tab for ${spec.game}`);
+                    log(`the Mabel page has no "${tab}" tab for ${spec.game}`);
                     continue;
                 }
                 await button.first().click();

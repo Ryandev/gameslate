@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { posixHost } from '../game-folders/folder-host.js';
 import { manifestOf } from '../testing/consent.js';
 import createDebug from 'debug';
-import { OsUnsupportedError } from '@gameslate/sources';
+import { OsUnsupportedError } from '@mabelguide/sources';
 import type { ConsentDesk, ExeRead } from './consent-desk.js';
 import { daemonConsent, exePathReader } from './consent-wiring.js';
 import { ReadingNow } from './reading-now.js';
@@ -22,7 +22,7 @@ const windowsRefuses = (): string => {
 function journaled(run: () => void): string[] {
     const lines: string[] = [];
     const was = createDebug.log;
-    createDebug.enable('gameslate:consent');
+    createDebug.enable('mabel:consent');
     createDebug.log = (...args: unknown[]) => void lines.push(args.map(String).join(' '));
     try {
         run();
@@ -165,7 +165,7 @@ describe('SETTINGS-368: the program file the OS will not give', () => {
     it('SETTINGS-368: a refusal is journaled once per process id, with no path and no OS text', () => {
         const lines: string[] = [];
         const was = createDebug.log;
-        createDebug.enable('gameslate:consent');
+        createDebug.enable('mabel:consent');
         createDebug.log = (...args: unknown[]) => void lines.push(args.map(String).join(' '));
         try {
             const read = exePathReader(failing('EACCES'));

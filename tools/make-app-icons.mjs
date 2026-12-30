@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * Draws the raster copies of the web app's own icon (packages/web/public/icon.svg), so every place
- * shows the icon the page does: the Windows tray and app icon (deploy/windows/gameslate.ico,
+ * shows the icon the page does: the Windows tray and app icon (deploy/windows/mabel.ico,
  * docs/specs/windows-tray.md, TRAY-10), and the 180 px PNG an iPhone or iPad puts on its home
  * screen (packages/web/public/apple-touch-icon.png, SHELL-18: iOS ignores an SVG there). The PNG is
  * opaque, on the SVG's own outer colour: iOS rounds the corners itself and fills transparent ones
@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const ICON_SVG = 'packages/web/public/icon.svg';
-export const ICON_ICO = 'deploy/windows/gameslate.ico';
+export const ICON_ICO = 'deploy/windows/mabel.ico';
 export const ICON_RECORD = 'deploy/app-icons.json';
 export const ICON_SIZES = [16, 20, 24, 32, 40, 48, 64, 256];
 export const TOUCH_ICON_PNG = 'packages/web/public/apple-touch-icon.png';

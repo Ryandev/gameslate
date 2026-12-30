@@ -4,7 +4,7 @@ Agents' full checks can run on the gaming PC (16 cores, 30 GB) instead of queuei
 laptop's one slot: `yarn check-and-commit --remote -m "<message>" <path>...`, in the core or any
 plugin repo, and the core's demo too (`yarn ui:demo --remote`, below). The criteria are
 `docs/specs/remote-check.md` (REMOTE-01 to 13). Decided by the
-maintainer, 2026-12-23: "yes", to the runner in `~/gameslate-runner` on the PC, with Node there,
+maintainer, 2026-12-23: "yes", to the runner in `~/mabel-runner` on the PC, with Node there,
 and checks pausing whenever a game runs.
 
 ## Using it
@@ -12,10 +12,10 @@ and checks pausing whenever a game runs.
 ```sh
 yarn check-and-commit --remote -m "fix(x): what changes" path/one path/two
 # or, for every check-and-commit in this shell:
-export GAMESLATE_CHECK_REMOTE=1
+export MABEL_CHECK_REMOTE=1
 ```
 
-It needs `GAMESLATE_PC` (the PC as an ssh target): from the environment, the checkout's
+It needs `MABEL_PC` (the PC as an ssh target): from the environment, the checkout's
 `.env.local`, or the main checkout's `.env.local` when run from a worktree. With none it stops
 before checking anything.
 
@@ -26,11 +26,11 @@ What happens, in order:
    no untracked file, no staged file that isn't named, no ignored file (`.env.local`,
    `node_modules`, `dist`). The hook's secret check (`tools/secret-check.sh range`) reads the
    change first; on a token, nothing is sent.
-2. `ssh <pc> gameslate-runner/bin/gs-check prepare <repo>`. If ssh can't connect, the check runs
+2. `ssh <pc> mabel-runner/bin/gs-check prepare <repo>`. If ssh can't connect, the check runs
    on the laptop instead, and says so. If the runner doesn't answer `ready`, it stops.
-3. `git push` of that commit to the PC's mirror of the repo (`~/gameslate-runner/repos/<repo>.git`),
-   as `refs/gameslate-runs/<run>`, with ssh's agent, X11 and port forwarding off. The mirror
-   keeps the last run's base (`refs/gameslate/last-base`), so only the objects it lacks travel.
+3. `git push` of that commit to the PC's mirror of the repo (`~/mabel-runner/repos/<repo>.git`),
+   as `refs/mabel-runs/<run>`, with ssh's agent, X11 and port forwarding off. The mirror
+   keeps the last run's base (`refs/mabel/last-base`), so only the objects it lacks travel.
 4. `gs-check run …` on the PC, its output streamed back. The runner waits while a game runs and
    for one of three slots, makes a clone of the mirror (`--shared`, borrowing its objects) with
    HEAD at the laptop's HEAD and the index and files at the pushed tree (and checks that it is
@@ -40,14 +40,14 @@ What happens, in order:
    commit is made on the laptop, with the usual refusals (the named files or HEAD moved during
    the check). The core's pre-commit hook then runs its token and pin checks but not its lint
    caps, which the check already ran on that tree (it skips them only for the tree
-   `check-and-commit` hands it in `GAMESLATE_CHECKED_TREE`).
+   `check-and-commit` hands it in `MABEL_CHECKED_TREE`).
 
 Differences from a local check, on purpose:
 
 - Only the tree being committed is checked, not the whole working tree: another agent's
   unstaged edit in a shared checkout can't fail (or pass) your check.
 - The environment is the runner's, not your shell's: a test gated on a variable for a local file
-  (`describe.runIf(process.env.DEMO_ROM)`, `GAMESLATE_NETCMD_LIVE`) is skipped on the PC as it is
+  (`describe.runIf(process.env.DEMO_ROM)`, `MABEL_NETCMD_LIVE`) is skipped on the PC as it is
   in any shell without the variable. A change to what such a test covers is checked locally,
   with the files set (`testing.md`).
 - The check runs in a bubblewrap sandbox (`tools/remote-check-sandbox.mjs`, REMOTE-06) that
@@ -55,9 +55,9 @@ Differences from a local check, on purpose:
   runner's git identity, yarn's cache and the repo's mirror read-only, and the run's folder, home
   and temp folder read-write. Nothing else of the host's root: ChimeraOS mounts the btrfs top
   level, every home in it, at /frzr_root. It has namespaces of its own for processes, IPC and the
-  network. So no test and no dependency's install script can read the player's GameSlate
+  network. So no test and no dependency's install script can read the player's Mabel
   settings, paired devices, Steam login or `~/.ssh`, signal their games, read their shared memory,
-  or reach the PC's loopback services (the GameSlate daemon treats a loopback caller as the player).
+  or reach the PC's loopback services (the Mabel daemon treats a loopback caller as the player).
   Offline it has its own loopback and one made-up address, 192.0.2.1 (a documentation range),
   for the tests that need an address on the network; it reaches nothing. To make that address
   the outer sandbox is root of a user namespace of its own (which owns nothing of the host's);
@@ -118,15 +118,15 @@ before: that is a bug of its own to ticket, not a flake to rerun (REMOTE-30; the
 
 Only the player's games pause (REMOTE-14, #290). An agent's own `gs-game headless` run, in the dev
 profiles, doesn't: it is known by proof, not by name. gs-game writes its gamescope's pid
-(`~/.cache/gameslate/headless/<appid>.pid`) and that process's start time beside it
+(`~/.cache/mabel/headless/<appid>.pid`) and that process's start time beside it
 (`<appid>.start`), and a game counts as an agent's only when it runs under a live gamescope
 whose start time matches. Anything else, a stale or reused record included, is the player's
 and pauses. While an agent's headless game runs, at most two checks run instead of three; a
 running check is never stopped for it. A gs-game from before this (no `.start`) proves
 nothing, so its games still pause until gs-game is deployed again.
 
-To try a runner change before it lands, set `GAMESLATE_RUNNER_DIR=gameslate-runner-<name>` for
-`yarn runner:setup` and the `--remote` command: the runner goes into `~/gameslate-runner-<name>`
+To try a runner change before it lands, set `MABEL_RUNNER_DIR=mabel-runner-<name>` for
+`yarn runner:setup` and the `--remote` command: the runner goes into `~/mabel-runner-<name>`
 and the shared one is left alone. `yarn runner:setup` refuses to put unlanded runner files in the
 shared folder, and unlanded sandbox code (`remote-check-sandbox.mjs`) in any. Both runners claim
 slots in the shared folder's `slots/`, so the PC's limit of three (two beside an agent's headless
@@ -141,14 +141,14 @@ yarn verify --remote             # verify's check and demo on the PC; audit, bui
 yarn release-plugins --remote …  # the demo on the pins and the pin commit's check on the PC
 ```
 
-`GAMESLATE_CHECK_REMOTE=1` does the same for `yarn ui:demo`. A demo over some games
-(`GAMESLATE_DEMO_GAMES`) or approving screenshots (`GAMESLATE_APPROVE_BASELINES`) runs here, and
+`MABEL_CHECK_REMOTE=1` does the same for `yarn ui:demo`. A demo over some games
+(`MABEL_DEMO_GAMES`) or approving screenshots (`MABEL_APPROVE_BASELINES`) runs here, and
 says so; so does one whose PC can't be reached.
 
 **In parts** (#914, DEMO-69 to 74, `tools/demo-parts.mjs`): the demo, here and there, runs each game
 as a part beside the others, with a demo daemon, a port and a Chromium of its own, over one build
 and one WebKit. Four run at once on the PC, fewer on a smaller or busier machine (a part for every 4
-threads and 2.5 GB free); `GAMESLATE_DEMO_PARTS=1` runs a demo here in turn, to tell a check that minds
+threads and 2.5 GB free); `MABEL_DEMO_PARTS=1` runs a demo here in turn, to tell a check that minds
 company from one that is broken. The log's `part <name> ended after N s` lines say where the time
 went. What the parts share is a trap for a new check: WebKit's clipboard (take it through
 `withClipboard`), and a module's own variables, which every part writes.
@@ -157,7 +157,7 @@ went. What the parts share is a trap for a new check: WebKit's clipboard (take i
 checkout:
 
 ```sh
-GAMESLATE_LOCAL_PLUGINS=/home/user/gameslate-ps3/dist/ps3 yarn ui:demo --remote
+MABEL_LOCAL_PLUGINS=/home/user/mabelguide-ps3/dist/ps3 yarn ui:demo --remote
 ```
 
 The files of each `dist/<id>` named go with the tree (nothing else of the plugin's repo) into the
@@ -186,7 +186,7 @@ first (it refuses otherwise, and so does a demo that falls back to here with the
    plugin releases the tree's `plugins.lock.json` pins (read from the mirror; only GitHub release
    URLs, each kept only on the lock's sha256, cached in `presets/`), into a folder of its own
    (`run-presets/<run>`) that the sandbox sees read-only and the build reads through
-   `GAMESLATE_PRESETS_DIR`. Then, in the offline sandbox, `yarn run build` and
+   `MABEL_PRESETS_DIR`. Then, in the offline sandbox, `yarn run build` and
    `node tools/ui-check-demo.mjs` (once: the laptop's WebKit takes one connection, so a demo that failed after a pause for a game says to run it again). Only that step is told
    the socket and the path; the install before it never is. The demo reaches the laptop's WebKit through the socket (`tools/demo-webkit.mjs`),
    which loads the demo's pages from the sandbox's loopback through that connection.
@@ -223,23 +223,23 @@ runner's files (`tools/remote-check-runner.mjs` and the modules it imports, `too
 there, which ends by asking the runner itself (`gs-check ping`) and fails unless it answers, and:
 
 - fetches Node 24.5.0 from nodejs.org, checked against the sha256 pinned in the script and the
-  published `SHASUMS256.txt`, into `~/gameslate-runner/node` (only when the version differs);
-- enables corepack's `yarn` shim in `~/gameslate-runner/shims` and fetches yarn 4.14.1 into
-  `~/gameslate-runner/corepack`;
-- writes a git identity for the checks' own test commits into `~/gameslate-runner/gitconfig`
+  published `SHASUMS256.txt`, into `~/mabel-runner/node` (only when the version differs);
+- enables corepack's `yarn` shim in `~/mabel-runner/shims` and fetches yarn 4.14.1 into
+  `~/mabel-runner/corepack`;
+- writes a git identity for the checks' own test commits into `~/mabel-runner/gitconfig`
   (the player's `~/.gitconfig` is never read by a check);
 - puts a `shasum` shim on the checks' PATH (ChimeraOS has no perl `shasum`; the demo engine's
   scripts call it), and a `busctl` that answers as a system bus with no avahi (the sandbox has no
   system bus; the daemon asks avahi for the PC's name before it lets the network in);
-- installs the demo's Chromium into `~/gameslate-runner/browsers` with the laptop's own Playwright
-  (`node_modules/playwright-core`, copied across to `~/gameslate-runner/playwright-core`). Run the
+- installs the demo's Chromium into `~/mabel-runner/browsers` with the laptop's own Playwright
+  (`node_modules/playwright-core`, copied across to `~/mabel-runner/playwright-core`). Run the
   setup again after a Playwright upgrade: a demo on a newer Playwright fails naming the browser
   it lacks.
 
-Run it again after changing any runner file. No sudo, nothing outside `~/gameslate-runner`:
+Run it again after changing any runner file. No sudo, nothing outside `~/mabel-runner`:
 deleting that folder undoes it all.
 
-## What's in `~/gameslate-runner`
+## What's in `~/mabel-runner`
 
 | Folder | What |
 |---|---|
@@ -258,13 +258,13 @@ deleting that folder undoes it all.
 | `sockets/<run>.sock` | a demo's forwarded socket to the laptop's WebKit, while it runs |
 
 A runner killed outright leaves its run folders behind; the next run removes any no live slot
-holds once they're ten minutes old. The folder is the player's alone (0700). A push whose `run` never started leaves a ref under `refs/gameslate-runs/` in the mirror;
+holds once they're ten minutes old. The folder is the player's alone (0700). A push whose `run` never started leaves a ref under `refs/mabel-runs/` in the mirror;
 the next `prepare` removes those a week old.
 
 ## When something goes wrong
 
 - `the PC's runner didn't answer "ready"`: run `yarn runner:setup`.
-- A check failing only on the PC: read its log, `ssh "$GAMESLATE_PC" cat gameslate-runner/logs/<run>.log`,
+- A check failing only on the PC: read its log, `ssh "$MABEL_PC" cat mabel-runner/logs/<run>.log`,
   and look for what the PC lacks (a tool on PATH, as `shasum` was). Add it to the runner's
   folder (a shim, as `deploy/gs-runner-shasum`) rather than to the system.
 - `waiting for a slot`: three checks are running there already; it waits.

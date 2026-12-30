@@ -1,8 +1,8 @@
-import type { CustomMapPin } from '@gameslate/sdk';
+import type { CustomMapPin } from '@mabelguide/sdk';
 import type { ChatTurn } from '../ai/llm.js';
 
 /*
- * A note, or a question GameSlate wrote around one, that holds something like a key is never sent
+ * A note, or a question Mabel wrote around one, that holds something like a key is never sent
  * (CHAT-30). What counts as one is asked of `holdsKey` (ai-settings.ts), which knows this device's.
  */
 

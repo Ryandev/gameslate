@@ -1,5 +1,5 @@
 import { PAD_UNITS } from './padLayout.js';
-import { PADS, guardNotNull, type PadButton, type PadId, type PadUse } from '@gameslate/sdk';
+import { PADS, guardNotNull, type PadButton, type PadId, type PadUse } from '@mabelguide/sdk';
 
 /* The labels of a pad (PADREF-01, PADREF-02): one per button that does something, buttons whose
  * lines end at the same place sharing one (the N64's left and right C). The sdk holds the pad and

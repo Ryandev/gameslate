@@ -4,7 +4,7 @@ import {
     type GameManifest,
     type MapLandmark,
     type Position3D,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { boundedName, isSendableId } from './prompt-limits.js';
 
 /*

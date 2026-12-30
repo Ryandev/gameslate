@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { logUnnamedCell, logUnnamedCells } from './unnamed-cell-log.js';
 
 describe('MAP-153: an actor cell no layer names is logged once on the PC', () => {
-    it('says it once per cell under gameslate:map', () => {
+    it('says it once per cell under mabel:map', () => {
         const lines: string[] = [];
         const before = debug.log;
         debug.log = (...args: unknown[]) => void lines.push(args.join(' '));
-        debug.enable('gameslate:map');
+        debug.enable('mabel:map');
         try {
             logUnnamedCell('dungeon-9');
             logUnnamedCell('dungeon-9');

@@ -9,7 +9,7 @@
  * its name on the page, and nothing runs off the screen. No baseline is touched.
  * Run `yarn build:web` first, then `node tools/ui-check-pad-phone.mjs [--shots=DIR]` (the pictures:
  * i540-pad-phone.png and i540-pad-ipad.png, with a button tapped and its box open).
- * GAMESLATE_PAD_PHONE_CSS appends CSS to the built sheet: the check must fail on breakage.
+ * MABEL_PAD_PHONE_CSS appends CSS to the built sheet: the check must fail on breakage.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -191,7 +191,7 @@ async function checkSize(opts, failures) {
 }
 
 async function main() {
-    const sheet = builtStylesheet(ASSETS, SRC_CSS) + (process.env.GAMESLATE_PAD_PHONE_CSS ?? '');
+    const sheet = builtStylesheet(ASSETS, SRC_CSS) + (process.env.MABEL_PAD_PHONE_CSS ?? '');
     const shots = process.argv.find(a => a.startsWith('--shots='))?.slice('--shots='.length);
     const script = await bundle();
     const failures = [];

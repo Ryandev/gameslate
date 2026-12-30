@@ -9,7 +9,7 @@ import {
     type Os,
     type Platform,
     type ProcessMemory,
-} from '@gameslate/sources';
+} from '@mabelguide/sources';
 import { argumentsAsPaths } from './process-match.js';
 
 /*
@@ -20,7 +20,7 @@ import { argumentsAsPaths } from './process-match.js';
  * (the launchers turn it on; Steam's launch option doesn't), as the log is all it produces.
  */
 
-const log = createDebug('gameslate:unclaimed');
+const log = createDebug('mabel:unclaimed');
 
 /** An emulator process's memory, as a platform attaches to it, and how to let go of it. */
 export interface OpenedProcess {

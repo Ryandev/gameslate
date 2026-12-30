@@ -13,7 +13,7 @@ import {
     NetworkAccessResponseSchema,
     type AuthorityCheck,
     type NetworkAccessResponse,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /** What the PC said about the switch (`undefined` while asked), and why the last ask or change
  * failed, in the PC's own words when it said them. */
@@ -40,7 +40,7 @@ class Refused extends Error {
 export const NETWORK_SWITCH_LABEL = 'Let other devices on this network connect';
 const UNREAD = "The PC didn't say whether other devices may connect.";
 
-/** GameSlate's certificate to compare (PAIRING-20): the PC gives it only to its own page,
+/** Mabel's certificate to compare (PAIRING-20): the PC gives it only to its own page,
  * and only while other devices may connect. */
 export function authorityOf(view: NetworkAccessResponse | undefined): AuthorityCheck | null {
     if (view === undefined || !view.lan) return null;
@@ -163,13 +163,13 @@ export function NetworkNote(props: { pcOs: NetworkAccessResponse['pcOs'] }) {
         <div className="settings-plate network-note">
             {props.pcOs === 'windows' && (
                 <p>
-                    Windows may ask whether to allow GameSlate on public and private networks.
-                    Choose Allow.
+                    Windows may ask whether to allow Mabel on public and private networks. Choose
+                    Allow.
                 </p>
             )}
             <p>
-                On public Wi-Fi (a café, a hotel, a train), anyone on that network could open
-                GameSlate: turn this off there.
+                On public Wi-Fi (a café, a hotel, a train), anyone on that network could open Mabel:
+                turn this off there.
             </p>
         </div>
     );

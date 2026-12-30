@@ -26,20 +26,20 @@ describe('isStaleHash', () => {
     );
 
     it("SHELL-01: strips an older link's #panels= from the address, and keeps no choice of pages", () => {
-        localStorage.setItem('gameslate.panels', '{"map":false}');
+        localStorage.setItem('mabel.panels', '{"map":false}');
         history.replaceState(null, '', '/?x=1#panels=map');
         applyInitialUrl();
         expect(window.location.hash).toBe('');
         expect(window.location.search).toBe('?x=1');
-        expect(localStorage.getItem('gameslate.panels')).toBeNull();
+        expect(localStorage.getItem('mabel.panels')).toBeNull();
     });
 
     it("PAIRING-23: strips an old pairing link's #token= and drops a saved token", () => {
-        localStorage.setItem('gameslate.pairingToken', 'abc123');
+        localStorage.setItem('mabel.pairingToken', 'abc123');
         history.replaceState(null, '', '/#token=abc123');
         applyInitialUrl();
         expect(window.location.hash).toBe('');
-        expect(localStorage.getItem('gameslate.pairingToken')).toBeNull();
+        expect(localStorage.getItem('mabel.pairingToken')).toBeNull();
     });
 });
 

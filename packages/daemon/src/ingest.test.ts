@@ -2,9 +2,9 @@ import fs from 'node:fs';
 import { wireAllowed } from './testing/consent.js';
 import os from 'node:os';
 import path from 'node:path';
-import { GameManifestSchema, type GameState, type ServerWsMessage } from '@gameslate/sdk';
+import { GameManifestSchema, type GameState, type ServerWsMessage } from '@mabelguide/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GameSlateDaemon } from './server.js';
+import { MabelDaemon } from './server.js';
 
 const base: GameState = {
     phase: 'in_stage',
@@ -19,9 +19,9 @@ const base: GameState = {
 };
 
 let tmp = '';
-function daemonWithFrames(): { daemon: GameSlateDaemon; frames: ServerWsMessage[] } {
+function daemonWithFrames(): { daemon: MabelDaemon; frames: ServerWsMessage[] } {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-ingest-'));
-    const daemon = new GameSlateDaemon({
+    const daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         localAssetsDir: tmp,
@@ -52,7 +52,7 @@ describe('a blocked game (SETTINGS-74, 78)', () => {
         pid: 1,
         buildId: null,
     };
-    const fromWrapper = (daemon: GameSlateDaemon) =>
+    const fromWrapper = (daemon: MabelDaemon) =>
         (daemon as unknown as { handleIpcMessage: (m: object) => void }).handleIpcMessage(reading);
 
     /* the daemon asks the file itself, with no plugin control wired in yet (the window while it
@@ -95,7 +95,7 @@ describe("a launch wrapper's reading record (SETTINGS-71)", () => {
         pid: 4123,
         buildId: 'abc',
     } as const;
-    const handle = (d: GameSlateDaemon, m: object) =>
+    const handle = (d: MabelDaemon, m: object) =>
         (d as unknown as { handleIpcMessage: (m: object) => void }).handleIpcMessage(m);
 
     it('is kept, with the name cleaned, until the game stops', () => {
@@ -187,7 +187,7 @@ describe('ingestGameState item events with an unread inventory', () => {
             f.type === 'event' && f.event.kind === 'item_gained' ? [f.event.key] : [],
         );
     /* a sample is taken twice: discrete changes wait for two samples that agree */
-    const ingestTwice = (daemon: GameSlateDaemon, state: GameState) => {
+    const ingestTwice = (daemon: MabelDaemon, state: GameState) => {
         daemon.ingestGameState('g', 2, ['location'], state);
         daemon.ingestGameState('g', 2, ['location'], state);
     };

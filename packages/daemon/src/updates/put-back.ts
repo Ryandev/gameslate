@@ -4,10 +4,10 @@ import path from 'node:path';
 
 /*
  * A build that doesn't start after an update is put back by the launcher (docs/specs/updates.md,
- * UPDATES-21, 24, 25). GameSlate.cmd marks a swapped-in build's first start with update/trial;
+ * UPDATES-21, 24, 25). Mabel.cmd marks a swapped-in build's first start with update/trial;
  * the new daemon removes it once it answers its own /healthz. A process that ends with the mark
  * still there is put back, and the launcher leaves update/put-back for the build before, which
- * records it. These names are written in GameSlate.cmd too (put-back.test.ts holds them equal).
+ * records it. These names are written in Mabel.cmd too (put-back.test.ts holds them equal).
  */
 
 export const TRIAL_FILE = 'trial';
@@ -70,7 +70,7 @@ async function removeTrial(trial: string, opts: ConfirmStartOptions): Promise<St
             }
             if (!refused)
                 opts.log(
-                    `[updates] update\\trial couldn't be removed, tried again every ${ASK_AGAIN_MS / 1000} s; until it goes, GameSlate will put the build before it back when it stops (${String(e)})`,
+                    `[updates] update\\trial couldn't be removed, tried again every ${ASK_AGAIN_MS / 1000} s; until it goes, Mabel will put the build before it back when it stops (${String(e)})`,
                 );
             refused = true;
             await opts.wait(ASK_AGAIN_MS);

@@ -11,14 +11,13 @@ import { NotFoundNote } from './NotFoundNote.js';
  * reads. A later `notHere` field slots in where `lookedFor` is read.
  */
 
-/* FIRSTRUN-33: a Windows install has no `gameslate` command to offer */
+/* FIRSTRUN-33: a Windows install has no `mabel` command to offer */
 function ExtractCommand({ gameId }: { gameId: string }) {
     if (usePcOs(true)?.pcOs === 'windows') return null;
     return (
         <p className="plugin-job-note">
             {/* a command, in the body font (THEME-06: monospace is for versions and paths), unquoted so it copies whole */}
-            Or build them on the PC with: gameslate extract-assets {gameId} --input-dir
-            &lt;folder&gt;
+            Or build them on the PC with: mabel extract-assets {gameId} --input-dir &lt;folder&gt;
         </p>
     );
 }

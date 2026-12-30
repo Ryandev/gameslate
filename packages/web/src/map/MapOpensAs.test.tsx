@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MapLayer } from '@gameslate/sdk';
+import type { MapLayer } from '@mabelguide/sdk';
 import { MapPanel } from './MapPanel.js';
 import type { MapOptions } from './map-types.js';
 import { mapPanelProps } from '../testing/mapPanelProps.js';

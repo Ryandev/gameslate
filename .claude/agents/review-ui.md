@@ -23,7 +23,7 @@ is next to it, green used for something that isn't on or done, a word or abbrevi
 picture exists, the words "Not tracked" anywhere, and not tracked drawn like missing. For
 consistency (design rules 7 to 9): one thing drawn two ways on different screens, a row in a list
 shaped unlike its neighbours (a round dot among square pictures), a dashed outline that doesn't
-mean "not tracked", and a new mark missing from Settings → "How to read GameSlate". For design
+mean "not tracked", and a new mark missing from Settings → "How to read Mabel". For design
 rule 10: an entry's where, needs and reward (a checklist row, an item's details, a Ref entry, a
 timeline entry)
 drawn as one paragraph, out of the Where, Needs, Reward order, or by anything but the shared
@@ -50,7 +50,7 @@ its icon and switch against the card's edges (#874, 2026-12-28). Measure a colou
 really sit on, across the packs' themes: an ink measured on the page made finished steps dark on dark in
 41 of 45 games (#862).
 
-Check the change against `PRINCIPLES.md` too: an unspoiled screen that shows more than the player chose, a tick drawn for something GameSlate can't read (principle 11, "not tracked"), or a message that doesn't say what happened and what to do next (principle 12).
+Check the change against `PRINCIPLES.md` too: an unspoiled screen that shows more than the player chose, a tick drawn for something Mabel can't read (principle 11, "not tracked"), or a message that doesn't say what happened and what to do next (principle 12).
 
 ## Output
 

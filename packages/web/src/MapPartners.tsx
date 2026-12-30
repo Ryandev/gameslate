@@ -8,7 +8,7 @@ import { partnerHue, partnerLabel, type PartnerOnMap } from './partners.js';
 /*
  * A co-op partner's mark (COOP-05): the player's own arrow, in the partner's colour, edged in
  * white so it reads on the floor as on the dark; a dot where the game doesn't say which way they
- * face. Also drawn by Settings → How to read GameSlate, so the key is the Map's own mark.
+ * face. Also drawn by Settings → How to read Mabel, so the key is the Map's own mark.
  */
 export function PartnerMark(props: { player: number; screenHeadingDeg: number | null }) {
     return (

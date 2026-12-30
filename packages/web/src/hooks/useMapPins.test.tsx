@@ -1,4 +1,4 @@
-import type { CustomMapPin } from '@gameslate/sdk';
+import type { CustomMapPin } from '@mabelguide/sdk';
 import { act } from 'react';
 import { expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';

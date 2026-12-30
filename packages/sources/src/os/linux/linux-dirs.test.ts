@@ -3,9 +3,9 @@ import { linuxDirs } from './linux-dirs.js';
 
 describe('Linux behind Os.dirs', () => {
     it('OSDIR-02: keeps config, data and cache under the home folder', () => {
-        expect(linuxDirs.configDir('/home/user')).toBe('/home/user/.config/gameslate');
-        expect(linuxDirs.dataDir('/home/user')).toBe('/home/user/.local/share/gameslate');
-        expect(linuxDirs.cacheDir('/home/user')).toBe('/home/user/.cache/gameslate');
+        expect(linuxDirs.configDir('/home/user')).toBe('/home/user/.config/mabel');
+        expect(linuxDirs.dataDir('/home/user')).toBe('/home/user/.local/share/mabel');
+        expect(linuxDirs.cacheDir('/home/user')).toBe('/home/user/.cache/mabel');
     });
 
     it('OSDIR-03: the runtime folder is $XDG_RUNTIME_DIR, else /run/user/<uid>', () => {
@@ -18,12 +18,12 @@ describe('Linux behind Os.dirs', () => {
         expect(() => linuxDirs.runtimeDir({}, undefined)).toThrow(/no user id/);
     });
 
-    it('OSDIR-05: the endpoint is gameslate.sock in its own folder, GAMESLATE_SOCK overriding', () => {
+    it('OSDIR-05: the endpoint is mabel.sock in its own folder, MABEL_SOCK overriding', () => {
         expect(linuxDirs.ipcEndpoint('/run/user/1', {})).toEqual({
             kind: 'unix-socket',
-            path: '/run/user/1/gameslate/gameslate.sock',
+            path: '/run/user/1/mabel/mabel.sock',
         });
-        expect(linuxDirs.ipcEndpoint('/run/user/1', { GAMESLATE_SOCK: '/s' })).toEqual({
+        expect(linuxDirs.ipcEndpoint('/run/user/1', { MABEL_SOCK: '/s' })).toEqual({
             kind: 'unix-socket',
             path: '/s',
         });

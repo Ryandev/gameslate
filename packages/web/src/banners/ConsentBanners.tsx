@@ -25,17 +25,17 @@ function SettingsLink({
     );
 }
 
-/* A COPY of the opening of the daemon's `launchThroughGameSlate` (attach/direct-attach.ts), which
+/* A COPY of the opening of the daemon's `launchThroughMabel` (attach/direct-attach.ts), which
  * has no game id yet: the whole title between these words is what is compared.
  * tests/consent-launch-line.test.ts fails when either side's words change. */
-const launchLine = (title: string) => `Launch ${title} through GameSlate to read it`;
+const launchLine = (title: string) => `Launch ${title} through Mabel to read it`;
 
 /* A COPY of the daemon's `notReadNotice` (attach/reading-blocks.ts) for a game blocked in Settings
  * with no problem to tell: tests/consent-launch-line.test.ts fails when either side's words change. */
 const blockedLine = (title: string) => `Not read: ${title} is blocked in Settings.`;
 
 /** Whether a banner here is about the game a notice names, and so stands in its place: a paused
- * game's "Launch it through GameSlate" (SETTINGS-115), and a blocked game that still has an Allow's
+ * game's "Launch it through Mabel" (SETTINGS-115), and a blocked game that still has an Allow's
  * "blocked in Settings" (SETTINGS-826), which its own banner says better. The notice carries no
  * game id, only the game's title; a paused game sends no state, so the page's own game says
  * nothing about it. */
@@ -64,7 +64,7 @@ export const consentReadingGame = (consent: ConsentState | null | undefined): st
 };
 
 /** SETTINGS-115, 117: one permanent line a paused game and one a blocked-but-allowed game; no
- * close button. `skipGameId` is a game whose own "Launch it through GameSlate" line it replaces. */
+ * close button. `skipGameId` is a game whose own "Launch it through Mabel" line it replaces. */
 export function ConsentBanners({
     consent,
     onOpenPlugin,

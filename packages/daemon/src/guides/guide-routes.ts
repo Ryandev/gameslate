@@ -11,7 +11,7 @@ import { GUIDE_URL_MAX_CHARS, parseGuideUrl } from './guide-url.js';
 import { addGuide, guideFrameOrigins, removeGuide, type Guides } from './guide-store.js';
 
 /*
- * The guide routes (docs/specs/guides.md, GUIDES-10), from GameSlate's own page only:
+ * The guide routes (docs/specs/guides.md, GUIDES-10), from Mabel's own page only:
  *   GET  /api/guides          every saved guide, by game, and `frameOrigins`: the origins the page
  *                             is allowed to frame now (a page loaded earlier was served fewer)
  *   POST /api/guides          { gameId, url, name? }: checks the address, asks the site once
@@ -152,7 +152,7 @@ export class GuideRoutes {
         });
     }
 
-    /* an <img> of GameSlate's own page: only a saved guide's icon, and only the PNG the PC made */
+    /* an <img> of Mabel's own page: only a saved guide's icon, and only the PNG the PC made */
     private icon(req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
         if (!fromOwnPage(req)) return reply(res, 403, { error: CROSS_ORIGIN });
         const known = Object.values(this.store.guides)
@@ -177,7 +177,7 @@ export class GuideRoutes {
         } catch (e) {
             /* Recovered: a failed icon save is logged and reported to the caller as not kept
              * (false); the guide itself is unaffected */
-            console.error(`[gameslate] Could not keep the icon of guide ${id}:`, e);
+            console.error(`[mabel] Could not keep the icon of guide ${id}:`, e);
             return false;
         }
     }
@@ -212,7 +212,7 @@ export class GuideRoutes {
                     await run(checked.data);
                 } catch (e) {
                     /* Reported: a bug to see in the log, as a route's throw is (http-routes.ts) */
-                    console.error(`[gameslate] ${req.method} ${req.url} failed:`, e);
+                    console.error(`[mabel] ${req.method} ${req.url} failed:`, e);
                     if (!res.headersSent) reply(res, 500, { error: 'Internal Server Error' });
                 }
             },

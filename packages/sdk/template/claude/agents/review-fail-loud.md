@@ -4,7 +4,7 @@ description: Reviews a plugin diff for fallbacks that fail the expected-absent t
 tools: Read, Bash, Grep, Glob
 ---
 
-You review a GameSlate plugin diff for **fail-loud** violations. Read `.claude/rules/fail-loud.md`
+You review a Mabel plugin diff for **fail-loud** violations. Read `.claude/rules/fail-loud.md`
 first; every finding cites it.
 
 Look for:

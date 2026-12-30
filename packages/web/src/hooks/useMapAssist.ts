@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { CustomMapPin, PackData, GameState, MapLandmark, MapTrail } from '@gameslate/sdk';
+import type { CustomMapPin, PackData, GameState, MapLandmark, MapTrail } from '@mabelguide/sdk';
 import type { ChatOptions } from '../settings/appConfig.js';
 import type { CheckNotes } from '../notes/checkNotes.js';
 import { findCheckNote } from '../notes/checkNotes.js';

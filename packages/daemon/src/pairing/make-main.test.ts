@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { GameSlateDaemon } from '../server.js';
+import { MabelDaemon } from '../server.js';
 import { ONLY_PC } from './pairing.js';
 
 /*
@@ -27,7 +27,7 @@ function networkAddress(): string {
 }
 const LAN = networkAddress();
 
-let daemon: GameSlateDaemon;
+let daemon: MabelDaemon;
 let tmp: string;
 let port: number;
 let authorityPem: string;
@@ -35,7 +35,7 @@ let authorityPem: string;
 beforeAll(async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-make-main-'));
     fs.writeFileSync(path.join(tmp, 'index.html'), '<!doctype html><p>the app</p>');
-    daemon = new GameSlateDaemon({
+    daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         configDir: tmp,
@@ -317,7 +317,7 @@ describe('POST /api/pairing/main (PAIRING-79)', () => {
             fs.chmodSync(tmp, 0o700);
         }
         expect(refused.status).toBe(500);
-        expect(json(refused)).toEqual({ error: "GameSlate couldn't save its paired devices." });
+        expect(json(refused)).toEqual({ error: "Mabel couldn't save its paired devices." });
         expect((await listed()).devices.find(d => d.main)?.id).toBe(mainId);
         await fromPc('/api/pairing/reset', {});
     });

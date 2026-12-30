@@ -20,7 +20,7 @@ packages/*/*.tsbuildinfo
 .DS_Store
 # editor swap files
 *.swp
-# frames from `gameslate-plugin verify` runs: game-derived, local tier (data-licensing.md)
+# frames from `mabel-plugin verify` runs: game-derived, local tier (data-licensing.md)
 **/verify/*.png
 __pycache__/
 *.pyc

@@ -53,11 +53,11 @@ is the source of each criterion below.
      asked for.
 
    Only then does it write the new build, to `update/next/` beside the running `app/`.
-3. **The swap** (`GameSlate.cmd`). The daemon never overwrites its own files. When it is time to
+3. **The swap** (`Mabel.cmd`). The daemon never overwrites its own files. When it is time to
    install, the daemon stops with exit code 75. The launcher then moves `app` to
    `update\previous` and `update\next` to `app`, and starts the new build. It does the same at
    any start that finds `update\next` waiting.
-4. **The put back** (`GameSlate.cmd`, UPDATES-21). The new build's first start is a trial: the
+4. **The put back** (`Mabel.cmd`, UPDATES-21). The new build's first start is a trial: the
    launcher marks it (`update\trial`), and only the new daemon answering its own `/healthz`
    clears the mark. If the new build's process ends with the mark still there, the launcher
    moves `update\previous` back to `app`, leaves a note for it (`update\put-back`), and starts
@@ -67,26 +67,26 @@ is the source of each criterion below.
 The tester's folder, unpacked from the zip by hand:
 
 ```
-GameSlate-<first version>\
-  GameSlate.cmd  Setup-GameSlate.ps1  README-tester.txt  LICENSE  PLUGIN-EXCEPTION.md
+Mabel-<first version>\
+  Mabel.cmd  Setup-Mabel.ps1  README-tester.txt  LICENSE  PLUGIN-EXCEPTION.md
   THIRD_PARTY_NOTICES.md
-  app\       GameSlate.exe, LICENSE, PLUGIN-EXCEPTION.md, gameslate.mjs, web\, plugins\, …   the running build
+  app\       Mabel.exe, LICENSE, PLUGIN-EXCEPTION.md, mabel.mjs, web\, plugins\, …   the running build
   update\    state.json, next\ (a verified build waiting), previous\ (the build before),
              trial (a new build's first start), put-back and failed\ (a build that didn't start)
 ```
 
 The launcher, the setup script and the README sit outside `app`, and an update never changes
 them. A batch file that rewrites itself while it runs breaks. The firewall rule Windows makes
-for `app\GameSlate.exe` (WINDOWS-27) when the player allows it (NETWORK-13; an earlier setup's, WINDOWS-17
+for `app\Mabel.exe` (WINDOWS-27) when the player allows it (NETWORK-13; an earlier setup's, WINDOWS-17
 until 2026-12-18) names a path that stays the same across updates.
 
 ## Security design (`.claude/rules/security-design.md`)
 
 | What | Controlled by | Goes to, through |
 |---|---|---|
-| The update check (an HTTPS GET for each of 4 release assets, with no query): the laptop's IP address, Node's own User-Agent, the time | the core (fixed URLs on `github.com/Ryandev/gameslate`) | GitHub, about once a day while the switch is on, or when the tester taps Check now or Install now |
+| The update check (an HTTPS GET for each of 4 release assets, with no query): the laptop's IP address, Node's own User-Agent, the time | the core (fixed URLs on `github.com/mabelguide/mabelguide`) | GitHub, about once a day while the switch is on, or when the tester taps Check now or Install now |
 | The zip download: the same, plus which version was fetched | the core (the URL is built from the signed manifest's version and fixed name) | GitHub's release asset hosts |
-| Redirect targets | GitHub (a `Location` header) | followed only to `github.com/Ryandev/gameslate/releases/…`, `objects.githubusercontent.com` or `release-assets.githubusercontent.com`, over https, at most 5 hops |
+| Redirect targets | GitHub (a `Location` header) | followed only to `github.com/mabelguide/mabelguide/releases/…`, `objects.githubusercontent.com` or `release-assets.githubusercontent.com`, over https, at most 5 hops |
 | `release-key.json` and its signature | the maintainer (signed with the root key on their machine) | the updater, which checks it against the built-in root key |
 | `update-manifest.json` and its signature | the release job (signed with the release key) | the updater, which checks it against the statement's release key |
 | `linux-manifest.json` and its signature (the Linux install's own entry, LINUXINSTALL-20) | the release job (signed with the release key, under its own kind) | the Linux install's check (`verify-release.mjs`), never the updater |
@@ -94,8 +94,8 @@ until 2026-12-18) names a path that stays the same across updates.
 | The release's own body, title and tag on GitHub | anyone with write access to the repo (not signed) | never read |
 | The zip and every file in it | the release job's build, which the manifest pins by sha256 | `update\next`, after every check |
 | What the new build's plugins ask for | the plugin authors, through pins the maintainer chose | Settings, as the cog's permission labels, before the tester says yes |
-| The Updates switch, Check now, Install now, and the yes to new permissions | the PC's own page, or a device it paired (PAIRING-16, since pairing came back on 2026-12-18, as for plugin installs by URL; under the trusted-network decision of 2026-12-12 it was anyone on the home network who could open GameSlate's page) | the daemon, through POSTs from GameSlate's own page (`fromOwnPage`, `allowsHost`, the routes' `who: 'paired'`) |
-| The release key's private half | the maintainer (made on their machine) | the `GAMESLATE_RELEASE_KEY` secret in the `release` environment, used by one step |
+| The Updates switch, Check now, Install now, and the yes to new permissions | the PC's own page, or a device it paired (PAIRING-16, since pairing came back on 2026-12-18, as for plugin installs by URL; under the trusted-network decision of 2026-12-12 it was anyone on the home network who could open Mabel's page) | the daemon, through POSTs from Mabel's own page (`fromOwnPage`, `allowsHost`, the routes' `who: 'paired'`) |
+| The release key's private half | the maintainer (made on their machine) | the `MABEL_RELEASE_KEY` secret in the `release` environment, used by one step |
 | The root key's private half | the maintainer | nowhere: it stays on their machine, encrypted with a passphrase only they type |
 | A put back's marks, `update\trial` and `update\put-back` (UPDATES-21, 24, 25) | the launcher writes them; the new build's daemon removes the first, the old build's the second | nobody: only whether they're there is read, never what they hold; nothing leaves the laptop, and the launcher moves only its own folders, by names it holds |
 | Plugins added by URL: their manifest URLs | the plugin's author | **never re-read on a timer in the tester's build** (UPDATES-17); re-read when someone opens the cog, as before, which tells the author's server the laptop's address |
@@ -107,7 +107,7 @@ receiver is GitHub, not a plugin author: no plugin text or state goes into any r
 **Assumptions** (`.claude/rules/security-design.md`):
 
 - **Anything a plugin controls is hostile.** A plugin can't reach the updater:
-  - the updater's folder lies under `GAMESLATE_APP_DIR`, which no plugin may read (WINDOWS-07);
+  - the updater's folder lies under `MABEL_APP_DIR`, which no plugin may read (WINDOWS-07);
   - no plugin may run code outside its sandbox;
   - a build holds no plugin, so an update can't change what one may do (PLUGINS-71); a plugin's
     new permissions wait for the tester at its own update (SETTINGS-95).
@@ -142,7 +142,7 @@ From then on, only builds that the root key's chain signs are installed.
 - **The check can be blocked.** A network that blocks GitHub stops updates; it can't install
   anything.
 - **A release can be held back.** Anything that ends a new build before it answers (a program
-  running as the tester posting Quit to the tray, or a bug that lets a plugin crash GameSlate
+  running as the tester posting Quit to the tray, or a bug that lets a plugin crash Mabel
   while plugins load) has it put back and held. It goes back one step only, to the build that
   ran before; Settings says "Put back", and Install now installs it. _(code review 2026-12-19,
   security 1)_
@@ -169,8 +169,8 @@ From then on, only builds that the root key's chain signs are installed.
   statement. It never prints a private key, only public keys. `root-key` refuses when
   `deploy/update-keys/root.json` already names a key. _(spec review 2026-12-17, security 2)_
 - **UPDATES-02** Every signature covers a label for its kind with the file's exact bytes:
-  `gameslate-release-key-v1` for a statement, `gameslate-update-manifest-v1` for a manifest and
-  `gameslate-linux-manifest-v1` for the Linux install's own entry (LINUXINSTALL-20).
+  `mabel-release-key-v1` for a statement, `mabel-update-manifest-v1` for a manifest and
+  `mabel-linux-manifest-v1` for the Linux install's own entry (LINUXINSTALL-20).
   So a manifest's signature never verifies as a statement's, nor the other way round. A
   signature file names its key by id (the first 16 hex digits of the sha256 of the raw public
   key). A signature by any other key is refused. The formatter never touches
@@ -193,7 +193,7 @@ From then on, only builds that the root key's chain signs are installed.
     - fails unless the tagged commit is on `main` (a guard against mistakes: see the accepted
       risk);
     - runs in the `release` environment;
-    - is the only job that names the `GAMESLATE_RELEASE_KEY` secret;
+    - is the only job that names the `MABEL_RELEASE_KEY` secret;
     - names it in exactly one step. That step has no `uses:` and runs only
       `node tools/release-manifest.mjs sign` on the downloaded files;
     - uses only first-party pinned actions (`actions/checkout`, `actions/download-artifact`),
@@ -216,7 +216,7 @@ From then on, only builds that the root key's chain signs are installed.
     names any plugin (PLUGINS-71).
 - **UPDATES-05** `update-manifest.json` holds the following, and the builder refuses a zip
   that holds a plugin folder (PLUGINS-71; it held the lock's plugins until #547, (the maintainer, 2026-12-25 and 2026-12-28, #547)):
-  - the product (`gameslate-windows-tester`);
+  - the product (`mabel-windows-tester`);
   - the version: the root `package.json`'s, which the tag must match;
   - the zip's name, size and sha256;
   - every file in the zip, by path, with its size and sha256;
@@ -276,7 +276,7 @@ From then on, only builds that the root key's chain signs are installed.
 ### The updater (`packages/daemon/src/updates/`)
 
 - **UPDATES-08** The updater exists only in the tester's build: the daemon started by
-  `GameSlate.cmd`, with `GAMESLATE_APP_DIR` set to the top folder (holding `app\` and
+  `Mabel.cmd`, with `MABEL_APP_DIR` set to the top folder (holding `app\` and
   `update\`, so no plugin may read either: WINDOWS-07). Elsewhere, Settings shows no Updates
   section.
   - Settings → Updates has a switch, "Check for updates and install them", **off by default**.
@@ -295,18 +295,18 @@ From then on, only builds that the root key's chain signs are installed.
   switch is turned on) and every 24 hours after that, and stages what it finds. A check that
   couldn't finish (GitHub unreachable, the disk) is tried again an hour later. **Check now** checks once, whatever the switch: with
   the switch on it stages too; with it off it fetches only the statement and the manifest and
-  shows "GameSlate <version> is available" with its notes, staging nothing (the launcher
+  shows "Mabel <version> is available" with its notes, staging nothing (the launcher
   installs whatever is staged, so staging is installing). Two checks never run at once.
   _(spec review 2026-12-17, correctness 9)_
 - **UPDATES-10** The updater fetches only these URLs:
-  - `https://github.com/Ryandev/gameslate/releases/latest/download/` followed by
+  - `https://github.com/mabelguide/mabelguide/releases/latest/download/` followed by
     `release-key.json`, `release-key.json.sig`, `update-manifest.json` or
     `update-manifest.json.sig`;
-  - `https://github.com/Ryandev/gameslate/releases/download/v<version>/GameSlate-<version>-windows.zip`
+  - `https://github.com/mabelguide/mabelguide/releases/download/v<version>/Mabel-<version>-windows.zip`
     for the manifest's version.
 
   The first request is always to one of those two addresses. It follows at most 5 redirects,
-  each over https, and each only to `github.com` under `/Ryandev/gameslate/releases/` or under
+  each over https, and each only to `github.com` under `/mabelguide/mabelguide/releases/` or under
   another owner's releases (UPDATES-29), to `objects.githubusercontent.com` or to
   `release-assets.githubusercontent.com`. Any other target is refused. It refuses:
   - a statement or signature over 4 KiB;
@@ -322,11 +322,11 @@ From then on, only builds that the root key's chain signs are installed.
   3. The manifest is parsed. Its product must be this one.
   4. The zip is downloaded. Its size and sha256 must be the manifest's before it is opened.
   5. The zip's files must be exactly the manifest's: the same paths, sizes and sha256s, and all
-     under `GameSlate-<version>/`. This is checked in memory, before anything is written. A
+     under `Mabel-<version>/`. This is checked in memory, before anything is written. A
      path is refused when it is absolute or holds `..`, a backslash, a colon, a name ending in
      a dot or a space, or a device's name (`NUL`, `COM1.txt`), and when two paths differ only
      in letter case.
-  6. `GameSlate-<version>/app/` is written into a new folder under `update/`. That folder is
+  6. `Mabel-<version>/app/` is written into a new folder under `update/`. That folder is
      renamed to `update/next` once it is whole, replacing a staged build only after the new one
      is whole.
 
@@ -376,7 +376,7 @@ From then on, only builds that the root key's chain signs are installed.
 
   The installed build's plugins are the record of what the tester accepted: the build they
   unpacked, or the one they said yes to. Permissions are compared by key (`addedPermissions`),
-  hidden plugins included. A plugin whose new manifest the running GameSlate can't read in
+  hidden plugins included. A plugin whose new manifest the running Mabel can't read in
   full (a field it doesn't know, a newer contract) counts as asking for everything, said as
   such. A plugin added by URL that replaces a preset of the same id isn't compared: its own
   updates follow the cog's rules. The yes ("Allow and install") checks again at once, stages
@@ -394,7 +394,7 @@ From then on, only builds that the root key's chain signs are installed.
   wait for it, then run their own. _(#37: "never while a game is being read";
   review, finding 7: "Install now"; spec review 2026-12-17, correctness 4, 8)_
 - **UPDATES-16** The daemon writes only under `update/`, never under `app/`. Before it starts
-  the daemon, `GameSlate.cmd` does this when `update\next` holds a build:
+  the daemon, `Mabel.cmd` does this when `update\next` holds a build:
   1. it removes `update\previous`, and stops (starting the build it has) if that folder is
      still there;
   2. it moves `app` to `update\previous`, trying 30 times a second apart (a build that has
@@ -405,7 +405,7 @@ From then on, only builds that the root key's chain signs are installed.
 
   It starts the daemon again only when the daemon exits with code 75 exactly (read once, right
   after it exits), and uses no parenthesised block around a path, so a folder named
-  `GameSlate-2.4.0 (1)` works. The `windows-launcher` job in `ci.yml` runs the launcher on
+  `Mabel-2.4.0 (1)` works. The `windows-launcher` job in `ci.yml` runs the launcher on
   Windows over these cases (`tools/check-windows-launcher.mjs`). _(spec review 2026-12-17,
   correctness 5, 6, 14)_
 - **UPDATES-17** In the tester's build, plugins added by URL are never re-read on a timer and
@@ -418,27 +418,27 @@ From then on, only builds that the root key's chain signs are installed.
   - `POST /api/updates/install` `{}`;
   - `POST /api/updates/accept` `{ manifestSha256 }`.
 
-  They answer only GameSlate's own page (`fromOwnPage`) on this machine's names
+  They answer only Mabel's own page (`fromOwnPage`) on this machine's names
   (`allowsHost`), and their bodies are checked by bounded zod schemas. None takes a URL, a
   path, a version or text. _(#37 review, finding 15)_
 - **UPDATES-19** The page shows the release notes only as plain text (no Markdown and no links),
   and only from the signed manifest. What Settings says about a check comes from a closed list
   of outcomes in the core's words, never from text in a download. A check that failed for a
-  reason other than the network or a refused write says it failed inside GameSlate, and the
+  reason other than the network or a refused write says it failed inside Mabel, and the
   window says why. _(#37 review, finding 6)_
 - **UPDATES-20** A missing `update/state.json` is the first start: switch off, no serial seen.
   One that is there but can't be read refuses every check and install, and Settings says
   "Updates are off: the update record can't be read". It is never reset by itself
   (`fail-loud.md`), and a build waiting in `update/next` is removed, since the launcher would
   swap it in with no record of it. A record the disk refuses to write (at the start, after a
-  check, or when handing a build over) never stops GameSlate: the check or hand-over ends as
+  check, or when handing a build over) never stops Mabel: the check or hand-over ends as
   "couldn't be written to this PC's disk", and nothing is restarted. _(code review 2026-12-17 of
   the rebase, fail-loud 1, 2; correctness 1)_ It is written to a new file and renamed over the old, so a power cut leaves
   the old or the new. _(spec review 2026-12-17, correctness 10)_
 
 - **UPDATES-23** Turning the switch off means nothing installs. A build staged in `update/next`
   is removed, and the record stops naming it, so the launcher has nothing to swap in at the next
-  start. Settings then says "Updates are off, so the downloaded GameSlate <version> was
+  start. Settings then says "Updates are off, so the downloaded Mabel <version> was
   discarded. Nothing will install." Whatever is in `update/next` goes, even a build the record
   doesn't name (a check whose record write failed after staging). A daily check running when
   the switch goes off downloads and stages nothing more, and leaves "discarded" in place.
@@ -454,7 +454,7 @@ From then on, only builds that the root key's chain signs are installed.
 
 ### A build that doesn't start is put back (UPDATES-21, 24..27)
 
-The launcher puts it back, not the new build and not a tray or supervisor: `GameSlate.cmd` is
+The launcher puts it back, not the new build and not a tray or supervisor: `Mabel.cmd` is
 the old code that is still running (it sits outside `app`, and no update changes it), and it
 sees the new build's process end whatever that build does. The new build is the release key's
 build, checked by UPDATES-11 before it was staged; what's guarded against here is a build that's
@@ -476,14 +476,14 @@ its absence is a failure: a build too broken to clear the mark is put back.
     before; it moves `app` to `update\failed` and `update\previous` to `app`, each tried 30
     times a second apart (the build that failed has only just exited, and `app` stayed held
     past 3 tries on a CI runner on 2026-12-19); it writes `update\put-back`, then removes
-    `update\trial`. It says in `GameSlate.log` "The update didn't start (exit code N, <date
+    `update\trial`. It says in `Mabel.log` "The update didn't start (exit code N, <date
     and time>)." and "The build before it was put back.", and starts the build now in `app`,
     which is no trial.
   - **A start that finds `update\trial`** (the launcher itself was stopped during a trial: the
     laptop shut down or signed out) puts back the same way before it starts anything. With no
     `update\previous` there is nothing to put back: the mark is removed and the log says so.
     A double-click that finds a mark starts the hidden copy at once, without asking `app`'s
-    build whether GameSlate runs (TRAY-14), since that build may be the one that can't start;
+    build whether Mabel runs (TRAY-14), since that build may be the one that can't start;
     and with `app` already moved aside (a power cut mid put back) it finishes the put back
     rather than saying `app` is missing.
   - **When a step fails:** if `app` can't be moved aside, nothing starts, the log says so, and
@@ -501,8 +501,8 @@ its absence is a failure: a build too broken to clear the mark is put back.
   daemon asks nothing. An answer that doesn't come is asked for again every 5 seconds while the
   daemon runs; each new reason is logged once. A mark the disk won't remove is tried again
   every 5 seconds while the daemon runs, said once as "update\trial couldn't be removed, tried
-  again every 5 s; until it goes, GameSlate will put the build before it back when it stops",
-  and never stops GameSlate.
+  again every 5 s; until it goes, Mabel will put the build before it back when it stops",
+  and never stops Mabel.
 - **UPDATES-25** The build put back records it at its start, from `update\put-back`:
   - The version that didn't start is the staged build the record names, when it's above the
     running one; else the newest version that ever ran here, when that's above it (it recorded
@@ -523,7 +523,7 @@ its absence is a failure: a build too broken to clear the mark is put back.
     A test lists the record's fields and outcome kinds, so changing them is a choice made with
     this in mind.
 - **UPDATES-26** Settings → Updates says so, in the warning colour, with the badge "Put back":
-  - "GameSlate <version> didn't start, so the version before it was put back. It won't install
+  - "Mabel <version> didn't start, so the version before it was put back. It won't install
     by itself again: Install now tries it again."
   - With no version to name (the switch turned off): "An update didn't start, so the version
     before it was put back. Updates were turned off so it doesn't install again."
@@ -541,7 +541,7 @@ its absence is a failure: a build too broken to clear the mark is put back.
   one with no `update\previous` only removes it; an `app` that can't be moved aside starts
   nothing and keeps the mark; a build before that can't be moved back starts nothing, and the
   next start finishes the put back. The `windows` job's live installer test
-  (`tests/windows-installer.test.ts`) installs GameSlate, stages a build that exits at once,
+  (`tests/windows-installer.test.ts`) installs Mabel, stages a build that exits at once,
   and checks the real launcher puts it back and the real daemon records it, then that the next
   start runs the version installed; then it stages a copy of the installed build, and checks
   the real daemon ends its trial and the copy stays.
@@ -580,19 +580,19 @@ makes an update ours is the signature (UPDATES-11, UPDATES-13), never the addres
 ## Moving the first tester to this layout
 
 The tester's zip from before this change has no `app\` and no updater. They unpack the new zip
-by hand once, and run `Setup-GameSlate.ps1` again so the phone rule names `app\GameSlate.exe`.
+by hand once, and run `Setup-Mabel.ps1` again so the phone rule names `app\Mabel.exe`.
 The launcher, the setup script and the README are never updated by an update: a change to them
 needs a new zip by hand, said in its release notes.
 
 ## What the maintainer does once (`docs/signing.md`)
 
 1. Make the root key on your own machine, outside the repo, at a terminal (it asks for a
-   passphrase twice): `node tools/signing-keys.mjs root-key ~/.gameslate-keys/root.key`.
+   passphrase twice): `node tools/signing-keys.mjs root-key ~/.mabel-keys/root.key`.
    Commit the `deploy/update-keys/root.json` it writes (the public key). Back the key file up
    offline, with its passphrase kept apart.
-2. Make the release key: `node tools/signing-keys.mjs release-key ~/.gameslate-keys/release.key`
+2. Make the release key: `node tools/signing-keys.mjs release-key ~/.mabel-keys/release.key`
    (it prints the public key).
-3. Sign the statement: `node tools/signing-keys.mjs statement --root ~/.gameslate-keys/root.key
+3. Sign the statement: `node tools/signing-keys.mjs statement --root ~/.mabel-keys/root.key
    --release <the printed public key> --serial 1` (it asks for the passphrase). Commit
    `deploy/update-keys/release-key.json` and `.sig`. Sign a new one (the next serial, the same
    key) before it expires: a release fails when it has under 30 days left.
@@ -603,7 +603,7 @@ needs a new zip by hand, said in its release notes.
    And a tag ruleset (Settings → Rules → Rulesets → New tag ruleset) on `v*` that restricts
    creation, update and deletion to you.
 5. Set the secret in that environment, from the key file, so it never shows on screen:
-   `gh secret set GAMESLATE_RELEASE_KEY --env release < ~/.gameslate-keys/release.key`.
+   `gh secret set MABEL_RELEASE_KEY --env release < ~/.mabel-keys/release.key`.
    Then delete the release key file, or keep it offline.
 
 To revoke the release key (it leaked): sign a statement with the next serial naming a new

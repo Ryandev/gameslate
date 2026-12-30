@@ -1,4 +1,4 @@
-import type { ActorFacts, GameState } from '@gameslate/sdk';
+import type { ActorFacts, GameState } from '@mabelguide/sdk';
 import type { ActorNotes } from '../notes/actorNotes.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { actorMet } from './ActorFactsCard.js';

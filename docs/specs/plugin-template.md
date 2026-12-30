@@ -3,7 +3,7 @@
 What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
 
 - **TEMPLATE-01** A new plugin repo's README carries, in one row under its title, a CI badge and a
-  Release badge, each linking to its own workflow's runs (`Ryandev/gameslate-<id>`), as the core's
+  Release badge, each linking to its own workflow's runs (`mabelguide/mabelguide-<id>`), as the core's
   README does (#179).
 - **TEMPLATE-11** A new plugin repo's README carries the disclaimer of the core's README (unofficial,
   not affiliated, trademarks of their owners, no games, ROMs or copied artwork or audio) and a link
@@ -17,10 +17,10 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
 - **TEMPLATE-14** A new plugin repo has a `vitest.config.ts` setting `testTimeout` and `hookTimeout`
   to 30 000 ms, as the core's has since #248, so `yarn test` doesn't fail an ordinary test on
   vitest's 5 s default on a slow runner.
-- **TEMPLATE-15** `@gameslate/sdk/testing` exports `playAsNext`, the walk a plugin's tests use to
+- **TEMPLATE-15** `@mabelguide/sdk/testing` exports `playAsNext`, the walk a plugin's tests use to
   play a pack's walkthrough as the Next step (what Next shows, in order, and each held-back thing a
   step's title names), so the template's next-step test and a pack's own tests import one copy.
-  Nothing a plugin's `live.ts` imports from `@gameslate/sdk` or `@gameslate/sdk/plugin` reaches it,
+  Nothing a plugin's `live.ts` imports from `@mabelguide/sdk` or `@mabelguide/sdk/plugin` reaches it,
   and the template's next-step test carries no copy of the walk.
 - **TEMPLATE-16** The core and every new plugin repo carry a test that fails on a tracked file, or a new
   one git doesn't ignore, whose first bytes say image, audio, archive, ROM or PDF (PNG, JPEG, GIF, ICO,
@@ -35,7 +35,7 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   `issues: write` only, every action pinned to the commit the core pins, no secrets), the
   `tools/audit-issues.mjs` and `tools/audit-sync.mjs` it runs, as the core's copies, and its
   README shows the Audit badge beside the CI and Release badges, linking to its own runs.
-- **TEMPLATE-18** `@gameslate/sdk/testing` exports `playOutOfOrder(catalogue, needed, story?)`. A pack's test lists the
+- **TEMPLATE-18** `@mabelguide/sdk/testing` exports `playOutOfOrder(catalogue, needed, story?)`. A pack's test lists the
   steps its story can't go on without, each with those that must be done before it, from the game's scripts. It plays
   each one missing in turn, every needed step that doesn't wait for it done and the rest left out, and gives a line for each time
   Next isn't in that step's chapter: held by a chapter that ends on a step the player can leave out, or gone past it

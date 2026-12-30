@@ -1,8 +1,8 @@
-import type { SpoilerLevel } from '@gameslate/sdk';
+import type { SpoilerLevel } from '@mabelguide/sdk';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { describe, expect, it } from 'vitest';
-import type { CatalogueMission } from '@gameslate/sdk';
-import { createEvaluationContext } from '@gameslate/sdk';
+import type { CatalogueMission } from '@mabelguide/sdk';
+import { createEvaluationContext } from '@mabelguide/sdk';
 import { render, spokenText } from '../testing/render.js';
 import { packData, state } from '../testing/fixtures.js';
 import type { GuideContext } from '../prompt/guide-context.js';
@@ -348,7 +348,7 @@ describe('SPOILERS-10: quests not reached yet', () => {
         ]);
     });
 
-    /* gameslate-gamecube 2318b9d: a shared counter read the Master Sword quest reached at one
+    /* mabelguide-gamecube 2318b9d: a shared counter read the Master Sword quest reached at one
      * pearl. Progress above nought is a sign of reach; the build skill's fix is the quest's real
      * start as its availableWhen, which this holds. */
     it('SPOILERS-23: a quest whose progress counter has begun is kept back while its availableWhen is unmet', () => {

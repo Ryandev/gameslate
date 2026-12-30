@@ -6,7 +6,7 @@ import { printCodes } from '../common/codes-report.js';
 import { allowsPoked, loadSeries, type SeriesReading } from '../common/snapshot-series.js';
 import { N64_OLD_RAM_FORMATS } from './n64-snapshots.js';
 import { pokedFrames } from './poke.js';
-import { toBigEndianRom } from '@gameslate/sources/consoles/n64';
+import { toBigEndianRom } from '@mabelguide/sources/consoles/n64';
 import { parseCheats } from './gameshark.js';
 import { isProject64, parseProject64, romCountry, romCrcPair } from './project64.js';
 import {
@@ -18,9 +18,9 @@ import {
     parseScriptHawk,
 } from './scripthawk.js';
 import { sha1 } from './tas-run.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
-/* `gameslate drive codes`: each RAM value a cheat list names, read at every snapshot of a series */
+/* `mabel drive codes`: each RAM value a cheat list names, read at every snapshot of a series */
 
 const SHA1 = /^[0-9a-f]{40}$/;
 

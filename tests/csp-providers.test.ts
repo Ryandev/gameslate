@@ -1,4 +1,4 @@
-import { SVG_TRUSTED_TYPES_POLICY } from '@gameslate/sdk';
+import { SVG_TRUSTED_TYPES_POLICY } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { AI_PROVIDER_ORIGINS, STRICT_CSP } from '../packages/daemon/src/http/file-routes.js';
 import { AI_KIND_INFO, AI_KINDS } from '../packages/web/src/ai/ai-settings.js';

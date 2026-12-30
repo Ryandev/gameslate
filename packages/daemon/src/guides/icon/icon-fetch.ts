@@ -4,7 +4,7 @@ import { parseGuideUrl } from '../guide-url.js';
 import { iconFromBytes } from './icon-image.js';
 import { ICON_MAX_FILE_BYTES } from './png-decode.js';
 
-const log = createDebug('gameslate:guides');
+const log = createDebug('mabel:guides');
 
 /* a site's icon is at /favicon.ico or it is not found here: no page is read to look for a <link>,
  * so no stranger's HTML is parsed (#29) */

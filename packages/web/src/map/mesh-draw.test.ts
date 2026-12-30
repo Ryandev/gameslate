@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { MapLayer } from '@gameslate/sdk';
-import { indexMesh } from '@gameslate/sdk';
+import type { MapLayer } from '@mabelguide/sdk';
+import { indexMesh } from '@mabelguide/sdk';
 import { clearMesh, drawMesh, uploadMesh, type MeshGl, type MeshView } from './mesh-draw.js';
 import { meshBuffers } from './mesh-gl.js';
 

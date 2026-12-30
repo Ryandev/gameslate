@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 /*
  * Every machine setting the repo's code reads is listed in `.env.local.example`, so the next
- * person (or agent) can set it up from that file alone. Why: gameslate-n64's tests read about 40
+ * person (or agent) can set it up from that file alone. Why: mabelguide-n64's tests read about 40
  * variables (BK_ROM, CVLOD_SNAPSHOTS, D64_LUMPS…) while its README named 8, and it had no example
  * file (2026-12-12).
  */
@@ -18,7 +18,7 @@ const NOT_MACHINE_SETTINGS = new Set([
     'HOME',
     'CI',
     /* tools/check-and-commit.mjs sets it for the pre-commit hook it starts */
-    'GAMESLATE_CHECKED_TREE',
+    'MABEL_CHECKED_TREE',
     /* a git hook's own variable: remote-check.test.ts compares it to tell the throwaway index the
      * tools under test set from the one a hook hands in */
     'GIT_INDEX_FILE',

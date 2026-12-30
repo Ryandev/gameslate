@@ -1,4 +1,4 @@
-import type { SessionEvent } from '@gameslate/sdk';
+import type { SessionEvent } from '@mabelguide/sdk';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { renderHook } from '../testing/renderHook.js';
 import { playerPlaceOf } from '../spoilers/spoiler-scope.js';

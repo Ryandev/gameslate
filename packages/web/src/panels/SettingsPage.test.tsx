@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type NetworkAccessResponse, type UpdatesResponse } from '@gameslate/sdk';
+import { type NetworkAccessResponse, type UpdatesResponse } from '@mabelguide/sdk';
 import { settingsForKind } from '../ai/ai-settings.js';
 import { emptyUsage } from '../ai/llm-usage.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
@@ -336,10 +336,10 @@ describe('SettingsPage', () => {
             );
             expect(dangerRows(r)).toEqual([
                 ['BUTTON', 'Factory reset', 'dialog'],
-                ['BUTTON', 'Uninstall GameSlate', 'dialog'],
+                ['BUTTON', 'Uninstall Mabel', 'dialog'],
             ]);
             const before = window.location.hash;
-            r.click(r.button('Uninstall GameSlate'));
+            r.click(r.button('Uninstall Mabel'));
             expect(r.container.querySelector('[role="dialog"]')).not.toBeNull();
             expect(window.location.hash).toBe(before);
             expect(r.container.querySelector('nav[aria-label="Breadcrumbs"]')).toBeNull();
@@ -351,10 +351,10 @@ describe('SettingsPage', () => {
             expect(shown(r)).toBeNull();
             expect(window.location.hash).toBe('#settings');
             open(r, 'About');
-            expect(r.text()).not.toContain('Uninstall GameSlate');
+            expect(r.text()).not.toContain('Uninstall Mabel');
         });
 
-        it('SETTINGS-421: there is no Restart GameSlate row or button', () => {
+        it('SETTINGS-421: there is no Restart Mabel row or button', () => {
             const r = settings();
             expect(r.text()).not.toMatch(/restart/i);
         });
@@ -446,7 +446,7 @@ describe('SettingsPage', () => {
             'Share with another device',
             'Updates',
             'Help',
-            'How to read GameSlate',
+            'How to read Mabel',
             'Storage',
             'Report a problem',
             'About',
@@ -476,7 +476,7 @@ describe('SettingsPage', () => {
             ['Permissions', null],
             ['Share with another device', '1'],
             ['Help', null],
-            ['How to read GameSlate', null],
+            ['How to read Mabel', null],
             ['Storage', null],
             ['Report a problem', null],
             ['About', CORE_VERSION],
@@ -554,7 +554,7 @@ describe('SettingsPage', () => {
         );
         expect(
             [...(help?.querySelectorAll('.settings-row-title') ?? [])].map(t => t.textContent),
-        ).toEqual(['Help', 'How to read GameSlate', 'Storage', 'Report a problem', 'About']);
+        ).toEqual(['Help', 'How to read Mabel', 'Storage', 'Report a problem', 'About']);
         open(r, 'Storage');
         await act(async () => {
             await new Promise(resolve => setTimeout(resolve, 0));
@@ -565,7 +565,7 @@ describe('SettingsPage', () => {
             'Settings',
             'Storage',
         ]);
-        expect(r.text()).toContain('GameSlate uses 5.0 MB on your PC.');
+        expect(r.text()).toContain('Mabel uses 5.0 MB on your PC.');
         expect(fetcher).toHaveBeenCalledWith('/api/storage', expect.anything());
     });
 
@@ -1065,7 +1065,7 @@ describe('SettingsPage', () => {
 
     it('MAP-29, MAP-30: explains the map’s veil, dashed edge and gold edge, by the map’s own classes', () => {
         const r = settings();
-        open(r, 'How to read GameSlate');
+        open(r, 'How to read Mabel');
         const marks = [...r.container.querySelectorAll('#settings-reading .reading-key-mark')];
         expect(
             marks.slice(11, 14).map(m => m.querySelector('rect')?.getAttribute('class')),
@@ -1074,7 +1074,7 @@ describe('SettingsPage', () => {
 
     it('MAP-19: explains the map’s fog over places not explored, by the map’s own class', () => {
         const r = settings();
-        open(r, 'How to read GameSlate');
+        open(r, 'How to read Mabel');
         const rows = [...r.container.querySelectorAll('#settings-reading .reading-key li')];
         expect(rows[14]?.querySelector('.reading-key-mark g.map-unexplored rect')).not.toBeNull();
         expect(rows[14]?.textContent).toBe(
@@ -1084,7 +1084,7 @@ describe('SettingsPage', () => {
 
     it('COOP-05: explains a co-op partner by the Map’s own partner mark', () => {
         const r = settings();
-        open(r, 'How to read GameSlate');
+        open(r, 'How to read Mabel');
         const rows = [...r.container.querySelectorAll('#settings-reading .reading-key li')];
         expect(rows[15]?.querySelector('.reading-key-mark svg.partner-mark')).not.toBeNull();
         expect(rows[15]?.textContent).toBe(
@@ -1094,7 +1094,7 @@ describe('SettingsPage', () => {
 
     it('MAP-50: says lighter ground is higher, beside a light and a dark swatch, not as the veil', () => {
         const r = settings();
-        open(r, 'How to read GameSlate');
+        open(r, 'How to read Mabel');
         const rows = [...r.container.querySelectorAll('#settings-reading .reading-key li')];
         const fills = [...(rows[16]?.querySelectorAll('.reading-key-mark rect') ?? [])].map(x =>
             x.getAttribute('fill'),
@@ -1107,7 +1107,7 @@ describe('SettingsPage', () => {
     it('SETTINGS-63: explains each mark beside the mark itself, drawn by the screens’ own code', () => {
         const r = settings();
         expect(r.container.querySelector('#settings-reading')).toBeNull();
-        open(r, 'How to read GameSlate');
+        open(r, 'How to read Mabel');
         const rows = [...r.container.querySelectorAll('#settings-reading .reading-key li')];
         const mark = (i: number) => rows[i]?.querySelector('.reading-key-mark') ?? null;
         const said = rows.map(li => {
@@ -1162,7 +1162,7 @@ describe('SettingsPage', () => {
 
     it('SETTINGS-63: the empty slot, and count lines that say what the totals leave out', () => {
         const r = settings();
-        open(r, 'How to read GameSlate');
+        open(r, 'How to read Mabel');
         const rows = [...r.container.querySelectorAll('#settings-reading .reading-key li')];
         /* design rule 9: the empty slot level 1 draws (SPOILERS-08), as a slot grid's, and the "?"
          * level 2 draws, with how to reveal it */
@@ -1641,7 +1641,7 @@ describe('Settings → Permissions, through the page (SETTINGS-390, 392, 394, 39
         expect(crumbs).toEqual(['Settings', 'Permissions', 'Ocarina of Time']);
         const read = [
             ...r.container.querySelectorAll<HTMLButtonElement>('button[role="switch"]'),
-        ].find(b => b.textContent?.includes('Let GameSlate read this game'));
+        ].find(b => b.textContent?.includes('Let Mabel read this game'));
         expect(read?.getAttribute('aria-checked')).toBe('true');
         r.click(read);
         await settle();
@@ -1747,7 +1747,7 @@ describe('Settings → Permissions, through the page (SETTINGS-390, 392, 394, 39
         window.location.hash = '#settings/permissions';
         const r = settings({ pairing: unpaired });
         await settle();
-        expect(r.text()).toContain('Add this device from GameSlate on the PC');
+        expect(r.text()).toContain('Add this device from Mabel on the PC');
         expect(fetched.mock.calls.some(c => String(c[0]).startsWith('/api/permissions'))).toBe(
             false,
         );

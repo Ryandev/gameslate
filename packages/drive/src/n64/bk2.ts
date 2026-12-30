@@ -1,5 +1,5 @@
 import { readZipEntry } from '../common/zip.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * BizHawk movies (`.bk2`, TASVideos' format for N64 runs): a zip holding `Header.txt` and an

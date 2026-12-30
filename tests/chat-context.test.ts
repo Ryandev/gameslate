@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { guardNotNull } from '@gameslate/sdk';
+import { guardNotNull } from '@mabelguide/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { promptParts } from '../packages/web/src/testing/chatCase.js';
 import { CHAT_CASES } from '../packages/web/src/testing/chatCases.js';

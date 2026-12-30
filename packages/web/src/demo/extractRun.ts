@@ -4,8 +4,8 @@ import {
     MemoryAssetStore,
     openExtraction,
     type ExtractSession,
-} from '@gameslate/sdk/assets-core';
-import { guard } from '@gameslate/sdk';
+} from '@mabelguide/sdk/assets-core';
+import { guard } from '@mabelguide/sdk';
 import { LevelRequestSchema, MapJobRequestSchema, type MapJobReply } from './mapJob.js';
 import { encodePngStored } from './pngStored.js';
 

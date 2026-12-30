@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavGraphSchema, type MapLayer, type NavGraph } from '@gameslate/sdk';
+import { NavGraphSchema, type MapLayer, type NavGraph } from '@mabelguide/sdk';
 import { NavMap } from '../nav/navMap.js';
 import { NavFetchFailed, navProblemOf, type NavProblem } from '../nav/navProblem.js';
 

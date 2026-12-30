@@ -7,7 +7,7 @@
 
 import { withRoom } from './demo-room.mjs';
 
-export const SPOILERS_KEY = 'gameslate.spoilers';
+export const SPOILERS_KEY = 'mabel.spoilers';
 
 /** The saved spoiler settings with every game in `games` at `level`, reveals as given. */
 export function spoilerPrefs(games, level, reveals = []) {

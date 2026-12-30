@@ -1,5 +1,5 @@
-import type { GameState, ServerWsMessage } from '@gameslate/sdk';
-import { loadQuickJs } from '@gameslate/sdk/host';
+import type { GameState, ServerWsMessage } from '@mabelguide/sdk';
+import { loadQuickJs } from '@mabelguide/sdk/host';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { engineBridge } from './engineBridge.js';

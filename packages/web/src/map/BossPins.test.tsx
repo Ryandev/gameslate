@@ -1,4 +1,4 @@
-import { guardNotNull, type PinCategory, type PlacedActor } from '@gameslate/sdk';
+import { guardNotNull, type PinCategory, type PlacedActor } from '@mabelguide/sdk';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { oneLayerMap, pin } from '../testing/fixtures.js';

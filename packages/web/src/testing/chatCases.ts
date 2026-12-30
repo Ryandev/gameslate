@@ -5,7 +5,7 @@ import type {
     PackData,
     RoomThing,
     WalkthroughStep,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { ChatCase } from './chatCase.js';
 import { oneLayerMap, packData, pin, pos, state } from './fixtures.js';
 

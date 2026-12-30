@@ -1,6 +1,6 @@
 /*
  * At most MAX_SLOTS checks at once on the gaming PC, held by marker files like wait-for-quiet's
- * (its own folder, `~/gameslate-runner/slots`), live only while the runner that wrote one is. A
+ * (its own folder, `~/mabel-runner/slots`), live only while the runner that wrote one is. A
  * runner claims, looks again, and withdraws if it isn't among the first MAX_SLOTS claims, so two
  * runners that saw a free slot together don't both take it.
  */

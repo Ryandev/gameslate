@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { NavGraph, NavLink } from '@gameslate/sdk';
+import type { NavGraph, NavLink } from '@mabelguide/sdk';
 import { NavMap, type Route, type Spot } from './navMap.js';
 
 const square = ([x0, z0, x1, z1]: [number, number, number, number], floor = 0) => ({

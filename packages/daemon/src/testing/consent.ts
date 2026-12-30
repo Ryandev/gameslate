@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { PluginManifestSchema, SDK_API, type PluginManifest } from '@gameslate/sdk';
-import { GameSlateDaemon } from '../server.js';
+import { PluginManifestSchema, SDK_API, type PluginManifest } from '@mabelguide/sdk';
+import { MabelDaemon } from '../server.js';
 import type { PluginControl } from '../plugins/control.js';
 import type { LoadedPlugins } from '../plugins/loader.js';
 import type { EmulatorDesk } from '../attach/emulator-question.js';
@@ -48,7 +48,7 @@ export function writeAllow(dir: string, gameId: string, builds: string[], listed
     );
 }
 
-export function wireAllowed(daemon: GameSlateDaemon, dir: string, gameId = 'g'): void {
+export function wireAllowed(daemon: MabelDaemon, dir: string, gameId = 'g'): void {
     writeAllow(dir, gameId, [BUILD_ID]);
     const control = emptyPluginControl(dir, undefined, daemon.consent);
     control.setLoaded(pluginListing(gameId, [{ id: BUILD_ID, name: 'Build' }]));
@@ -103,11 +103,11 @@ export function readerDaemon(
     dir: string,
     builds: ListedBuild[],
 ): {
-    daemon: GameSlateDaemon;
+    daemon: MabelDaemon;
     control: PluginControl;
     update: (builds: ListedBuild[]) => void;
 } {
-    const daemon = new GameSlateDaemon({
+    const daemon = new MabelDaemon({
         port: 0,
         webDistDir: dir,
         configDir: dir,

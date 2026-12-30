@@ -131,7 +131,7 @@ describe('downloadInputs', () => {
     });
 });
 
-/* Review fix: `gameslate extract-assets` turned a failed download into "Fatal GameSlate error"
+/* Review fix: `mabel extract-assets` turned a failed download into "Fatal Mabel error"
  * and a stack */
 describe('downloadInputsOrReport', () => {
     const failing = {

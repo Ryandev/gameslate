@@ -10,7 +10,7 @@ import { CHECK_FOR_MS, LANDING_CSP, PROBE_EVERY_MS, landingPage } from './landin
  * touch points. The probe image (PAIRING-33) is a stand-in the test loads or fails on cue.
  */
 
-const AUTHORITY = 'GameSlate on chimeraos 2026-12-18';
+const AUTHORITY = 'Mabel on chimeraos 2026-12-18';
 const HOST = 'chimeraos.local:4310';
 
 const UA = {
@@ -161,7 +161,7 @@ describe('the landing page', () => {
             li => li.textContent,
         );
         expect(steps).toEqual([
-            `Tap Download GameSlate's certificate. When Safari asks to allow a configuration profile download, tap Allow, then Close. ${OWN_DEVICES}`,
+            `Tap Download Mabel's certificate. When Safari asks to allow a configuration profile download, tap Allow, then Close. ${OWN_DEVICES}`,
             `Open Settings and tap Profile Downloaded, near the top. Check it is "${AUTHORITY}" and that Contains lists only a certificate; if it lists anything else, tap Cancel. Tap Install, enter your passcode, tap Install again, then Done.`,
             `Go to Settings → General → About → Certificate Trust Settings and turn on "${AUTHORITY}", then tap Continue.`,
             'Come back here. The page goes on by itself, or tap "Continue to the secure app".',
@@ -215,7 +215,7 @@ describe('the landing page', () => {
             a.getAttribute('href'),
         );
         expect(downloads.length).toBeGreaterThan(0);
-        expect(new Set(downloads)).toEqual(new Set(['/gameslate.crt']));
+        expect(new Set(downloads)).toEqual(new Set(['/mabel.crt']));
     });
 
     it('PAIRING-34: "Not this device?" switches the steps', () => {
@@ -274,7 +274,7 @@ describe('the landing page', () => {
     it('PAIRING-36, PAIRING-144: opened by address on an iPhone or iPad, says one tap is left and where it goes, not the steps', () => {
         openAs(UA.ipadAsMac, 5, true);
         const text = shown();
-        expect(text).toContain('One more tap: iPhone and iPad open GameSlate by its name.');
+        expect(text).toContain('One more tap: iPhone and iPad open Mabel by its name.');
         expect(text).toContain(`It opens http://${HOST}/, which has 4 short steps.`);
         expect(text).toContain("If that doesn't open, check this device is on the same Wi-Fi");
         const goOn = document.querySelector('[data-for="apple"] a.continue');
@@ -464,7 +464,7 @@ describe('the landing page', () => {
         vm.runInThisContext(scriptOf(html));
         const alert = document.querySelector('[role="alert"]');
         expect(alert?.textContent).toBe(
-            'This browser is too old for GameSlate. Update it, or open this page in Chrome, Edge or Safari.',
+            'This browser is too old for Mabel. Update it, or open this page in Chrome, Edge or Safari.',
         );
         expect(painted()).toBe('neither');
         await vi.advanceTimersByTimeAsync(CHECK_FOR_MS * 3);

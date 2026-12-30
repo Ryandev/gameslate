@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react';
-import type { KnownPlugin } from '@gameslate/sdk';
+import type { KnownPlugin } from '@mabelguide/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { PermissionList } from './PluginInstall.js';
 import { FileLines, MayChange } from './PluginFiles.js';
@@ -94,7 +94,7 @@ export function KnownPluginPage(props: { known: KnownPlugin; api: PluginsApi }) 
                     {problem}
                 </p>
             )}
-            <p className="plugin-job-note">GameSlate asks before it reads anything.</p>
+            <p className="plugin-job-note">Mabel asks before it reads anything.</p>
         </div>
     );
 }

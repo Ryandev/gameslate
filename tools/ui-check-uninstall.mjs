@@ -1,4 +1,4 @@
-/* Offline check of Settings → Uninstall GameSlate's cover (docs/specs/uninstall.md, UNINSTALL-04).
+/* Offline check of Settings → Uninstall Mabel's cover (docs/specs/uninstall.md, UNINSTALL-04).
  * The cover only shows on the PC's own browser, so it is checked in a desktop window and in a
  * short one (a 1080p screen at 400% zoom), by mouse and keyboard:
  *   - from the tap on Uninstall ("it is starting.", the POST held open) it spans the window,
@@ -9,7 +9,7 @@
  * (UninstallSection.test.tsx) see only that it is in the document.
  *
  * The page's /api/uninstall is answered here, never by the demo daemon: the GET as a PC the
- * installer put GameSlate on, the POST as an uninstaller started. Nothing is uninstalled.
+ * installer put Mabel on, the POST as an uninstaller started. Nothing is uninstalled.
  * Screenshots land in `.harness/demo-uninstall-*.png`. */
 
 import path from 'node:path';
@@ -33,16 +33,16 @@ const WINDOWS = [
 
 const INSTALLED_VIEW = UninstallResponseSchema.parse({
     here: true,
-    install: { kind: 'installer', folder: 'C:\\Program Files\\GameSlate' },
-    dataFolders: ['~\\.config\\gameslate', '~\\.local\\share\\gameslate', '~\\.cache\\gameslate'],
+    install: { kind: 'installer', folder: 'C:\\Program Files\\Mabel' },
+    dataFolders: ['~\\.config\\mabel', '~\\.local\\share\\mabel', '~\\.cache\\mabel'],
     movedFolders: [],
     certificates: true,
     started: false,
 });
 const STARTED = UninstallPostResponseSchema.parse({ kind: 'started' });
 
-const STARTING = 'Uninstalling GameSlate: it is starting.';
-const STOPPED = 'GameSlate has stopped';
+const STARTING = 'Uninstalling Mabel: it is starting.';
+const STOPPED = 'Mabel has stopped';
 /* the last screen's last line, with certificates */
 const LAST_LINE = 'remove it from its trusted certificates.';
 /* Tab presses: more than the cover could hold, so focus leaving it would show */
@@ -104,14 +104,14 @@ export async function checkUninstallCovers(engines, port, expect) {
  * the answer comes (SETTINGS-424). The answer is held until the notice is seen, so which comes
  * first is never up to the machine's load. */
 async function openQuestion(card, answer) {
-    const row = card.getByRole('button', { name: 'Uninstall GameSlate', exact: true });
-    const notice = card.getByRole('dialog', { name: 'Uninstall GameSlate', exact: true });
+    const row = card.getByRole('button', { name: 'Uninstall Mabel', exact: true });
+    const notice = card.getByRole('dialog', { name: 'Uninstall Mabel', exact: true });
     await row.click();
     await notice.waitFor();
     answer();
     await notice.waitFor({ state: 'detached' });
     await row.click();
-    return card.getByRole('dialog', { name: 'Uninstall GameSlate from this computer?' });
+    return card.getByRole('dialog', { name: 'Uninstall Mabel from this computer?' });
 }
 
 async function checkInWindow(browser, { win, url, label, engine, expect }) {
@@ -158,7 +158,7 @@ async function checkInWindow(browser, { win, url, label, engine, expect }) {
             posts.length === 1 && posts[0] === JSON.stringify({ keepData: true }),
             `the page sent ${JSON.stringify(posts)}, not one POST keeping the data`,
         );
-        /* GameSlate stops answering: the last screen */
+        /* Mabel stops answering: the last screen */
         await page.route('**/healthz', route => route.abort());
         release();
         await cover.getByText(STOPPED).waitFor();

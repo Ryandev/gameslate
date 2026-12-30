@@ -1,5 +1,5 @@
-import { Bytes, SignatureSchema } from '@gameslate/sdk';
-import type { GameMemory, GamePlugin, PluginSession } from '@gameslate/sdk/plugin';
+import { Bytes, SignatureSchema } from '@mabelguide/sdk';
+import type { GameMemory, GamePlugin, PluginSession } from '@mabelguide/sdk/plugin';
 import type { ElfSymbol, LoadedBuild } from './elf.js';
 import { monotonicMs } from './clock.js';
 import { currentOs } from './os/current.js';

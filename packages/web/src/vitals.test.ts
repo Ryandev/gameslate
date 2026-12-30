@@ -1,4 +1,4 @@
-import type { PackData } from '@gameslate/sdk';
+import type { PackData } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { state } from './testing/fixtures.js';
 import { vitalsFor } from './vitals.js';

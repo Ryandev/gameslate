@@ -9,7 +9,7 @@ import { UpdateRefused } from './signed-files.js';
  * What makes an update ours is its signature (UPDATES-11), never the address it came from.
  */
 
-const REPO_RELEASES_PATH = '/Ryandev/gameslate/releases/';
+const REPO_RELEASES_PATH = '/mabelguide/mabelguide/releases/';
 const RELEASES = `https://github.com${REPO_RELEASES_PATH}`;
 /* where github.com sends a release asset's download */
 const ASSET_HOSTS: ReadonlySet<string> = new Set([
@@ -35,7 +35,7 @@ export const latestAssetUrl = (name: LatestAsset): string => `${RELEASES}latest/
 
 /** The tester zip of a version the signed manifest named (its form checked by the schema). */
 export const zipUrl = (version: string): string =>
-    `${RELEASES}download/v${version}/GameSlate-${version}-windows.zip`;
+    `${RELEASES}download/v${version}/Mabel-${version}-windows.zip`;
 
 const isPlainHttps = (url: URL): boolean =>
     url.protocol === 'https:' && url.port === '' && !url.username && !url.password;

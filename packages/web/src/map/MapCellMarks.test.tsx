@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MapLayer } from '@gameslate/sdk';
+import type { MapLayer } from '@mabelguide/sdk';
 import { parseVectorFloorplan, type ParsedVectorFloorplan } from './floorplan.js';
 import { cellShapes, cellsBounds, MapCellMarks } from './MapCellMarks.js';
 import { cellFocusStep, cellFocusZoom } from '../hooks/useCellFocus.js';

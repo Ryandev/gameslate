@@ -1,4 +1,4 @@
-import type { NextStep } from '@gameslate/sdk';
+import type { NextStep } from '@mabelguide/sdk';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 /** The step's area, or its chapter's, or where the player stands, and whether it may be named:

@@ -6,7 +6,7 @@ import type {
     MapLandmark,
     PackData,
     SessionEvent,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { CategoryShown } from '../map/pinVisibility.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 

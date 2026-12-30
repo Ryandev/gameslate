@@ -9,14 +9,14 @@ import {
     type GameState,
     type ProblemRecord,
     type ServerWsMessage,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { attachProblems, problemsFor } from './problems/daemon-problems.js';
 import { ProblemLog } from './problems/problem-log.js';
 import { ProblemRoutes } from './problems/problem-routes.js';
 import { readingStoppedOf } from './reading-stopped.js';
-import { GameSlateDaemon } from './server.js';
+import { MabelDaemon } from './server.js';
 import { emptyPluginControl, loaded } from './testing/plugin-control.js';
 
 /*
@@ -102,9 +102,9 @@ describe("REPORTS-25: the line's words", () => {
 });
 
 let tmp = '';
-function daemonWithFrames(): { daemon: GameSlateDaemon; frames: ServerWsMessage[] } {
+function daemonWithFrames(): { daemon: MabelDaemon; frames: ServerWsMessage[] } {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-reading-stopped-'));
-    const daemon = new GameSlateDaemon({
+    const daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         configDir: tmp,
@@ -209,7 +209,7 @@ async function framesUntil(
 describe('REPORTS-25: what a screen and a launch wrapper tell', () => {
     it('a screen that connects while the line is up is told it in hello', async () => {
         tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-reading-stopped-'));
-        const daemon = new GameSlateDaemon({
+        const daemon = new MabelDaemon({
             port: 0,
             webDistDir: tmp,
             configDir: tmp,

@@ -1,5 +1,5 @@
 import createDebug from 'debug';
-import { guard, type PluginManifest } from '@gameslate/sdk';
+import { guard, type PluginManifest } from '@mabelguide/sdk';
 import { downloadKnownZip, NetworkFailure, type FetchFn } from './fetch-plugin.js';
 import { RejectedVersion } from './install-rejected.js';
 import type { InstallState } from './install-state.js';
@@ -18,7 +18,7 @@ import { readWantedFile } from './wanted-file.js';
  * runs these one at a time (its `serial`), through what it lends in `WantedHost`.
  */
 
-const log = createDebug('gameslate:install');
+const log = createDebug('mabel:install');
 
 /** What one try at a wanted plugin came to (PLUGINS-64, 65): `network` is the only kind tried
  * again by itself. */
@@ -78,7 +78,7 @@ export async function tryWanted(
     if (!pin) {
         /* a newer core's index no longer holds it: nothing can be fetched, and no reason would
          * be kept to say so */
-        log('%s is wanted but this GameSlate no longer holds it: dropped', id);
+        log('%s is wanted but this Mabel no longer holds it: dropped', id);
         host.write(withoutWanted(host.state(), id));
         return { kind: 'failed', reason: NOT_INSTALLED };
     }

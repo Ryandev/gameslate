@@ -1,10 +1,10 @@
-import type { Catalogue, GameState, PackData, ReferenceSection } from '@gameslate/sdk';
+import type { Catalogue, GameState, PackData, ReferenceSection } from '@mabelguide/sdk';
 import {
     collectReferences,
     createEvaluationContext,
     referenceNow,
     slotItemIds,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { PanelId } from '../settings/appConfig.js';
 import type { LocalAssets } from '../session/registryData.js';
 

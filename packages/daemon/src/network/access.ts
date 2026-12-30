@@ -13,7 +13,7 @@ import { isLoopbackAddress } from './listeners.js';
 export interface AccessPolicy {
     hostname: string;
     mdnsFqdn: string;
-    /** Host names to answer to besides this machine's own (`GAMESLATE_ALLOWED_HOSTS`). */
+    /** Host names to answer to besides this machine's own (`MABEL_ALLOWED_HOSTS`). */
     extraHosts: readonly string[];
     /** The https name avahi publishes, when it isn't `<hostname>.local` (`chimeraos-2.local`
      * after another PC took the name: tls/https-name.ts), or null before https starts. */
@@ -21,7 +21,7 @@ export interface AccessPolicy {
 }
 
 /** The refusal for a change sent from another site's page (`fromOwnPage`). */
-export const CROSS_ORIGIN = "refused: changes are taken only from GameSlate's own page";
+export const CROSS_ORIGIN = "refused: changes are taken only from Mabel's own page";
 
 /** The daemon's policy: this machine's names from its host name, the player's extra hosts, and
  * the https name as it is now. */
@@ -49,7 +49,7 @@ export function allowsHost(policy: AccessPolicy, req: http.IncomingMessage): boo
 }
 
 /**
- * Whether a request comes from GameSlate's own page, or from no page at all (a tool, curl). This
+ * Whether a request comes from Mabel's own page, or from no page at all (a tool, curl). This
  * stays without the token: it guards against websites open in the player's own browser, which can
  * reach the PC whatever the transport. A browser always sends the page's Origin on a cross-site
  * POST or WebSocket, so a site posting to the PC (or upgrading to /ws) is refused here; a site
@@ -100,7 +100,7 @@ function namesLoopback(header: string | undefined): boolean {
 }
 
 /**
- * Whether a request comes from GameSlate on the PC itself (NETWORK-03, #46): its socket is
+ * Whether a request comes from Mabel on the PC itself (NETWORK-03, #46): its socket is
  * loopback, its Host is a loopback name, and it carries no proxy header. The socket alone isn't
  * enough: a proxy on the PC forwards other devices' requests from loopback, under their Host and
  * with its own headers. Headers alone prove nothing either: the socket is the only thing a

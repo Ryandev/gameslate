@@ -99,12 +99,12 @@ describe('the cached Freedoom WAD', () => {
         ]);
     });
 
-    it('DEMO-57: a GAMESLATE_FREEDOOM_ZIP that is not the pinned release is refused: nothing is extracted or cached', async () => {
+    it('DEMO-57: a MABEL_FREEDOOM_ZIP that is not the pinned release is refused: nothing is extracted or cached', async () => {
         const root = tmp();
         const file = path.join(tmp(), 'freedoom.zip');
         fs.writeFileSync(file, 'not freedoom');
         const calls = { fetched: 0, unzipped: 0 };
-        await expect(run(root, calls, { GAMESLATE_FREEDOOM_ZIP: file })).rejects.toThrow(/sha256/);
+        await expect(run(root, calls, { MABEL_FREEDOOM_ZIP: file })).rejects.toThrow(/sha256/);
         expect(calls).toEqual({ fetched: 0, unzipped: 0 });
         expect(fs.existsSync(path.join(root, '.cache/freedoom'))).toBe(false);
     });

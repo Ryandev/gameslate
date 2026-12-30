@@ -1,12 +1,12 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PairingView } from '@gameslate/sdk';
+import type { PairingView } from '@mabelguide/sdk';
 import { renderHook } from '../testing/renderHook.js';
 import type { ConnStatus } from '../session/liveMessages.js';
 import { usePairing } from './usePairing.js';
 
 /* PAIRING-72 (#929, slice C): the app's own claim is not thrown out by its own reads, and only a
- * gate that saw GameSlate with no primary device lets it claim. */
+ * gate that saw Mabel with no primary device lets it claim. */
 
 const UNCLAIMED: PairingView = { asker: 'unpaired', hasMain: false };
 const CLAIMED: PairingView = {

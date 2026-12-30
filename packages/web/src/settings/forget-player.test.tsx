@@ -28,22 +28,22 @@ describe('PAIRING-72: what a device found unpaired forgets', () => {
             STORAGE_KEYS.lastGameId,
             STORAGE_KEYS.completedPins,
             STORAGE_KEYS.customPins,
-            'gameslate.chat.zelda',
-            'gameslate.events.zelda',
-            'gameslate.visited.zelda',
-            'gameslate.rebuildDismissed.zelda',
+            'mabel.chat.zelda',
+            'mabel.events.zelda',
+            'mabel.visited.zelda',
+            'mabel.rebuildDismissed.zelda',
         ];
-        const device = [STORAGE_KEYS.mapOptions, 'gameslate.aiUsage', 'gameslate.spoilers'];
+        const device = [STORAGE_KEYS.mapOptions, 'mabel.aiUsage', 'mabel.spoilers'];
         for (const k of [...player, ...device]) localStorage.setItem(k, '1');
-        sessionStorage.setItem('gameslate.viewedArea', '{}');
+        sessionStorage.setItem('mabel.viewedArea', '{}');
         forgetPlayer();
         expect(player.filter(k => localStorage.getItem(k) !== null)).toEqual([]);
         expect(device.filter(k => localStorage.getItem(k) === null)).toEqual([]);
-        expect(sessionStorage.getItem('gameslate.viewedArea')).toBeNull();
+        expect(sessionStorage.getItem('mabel.viewedArea')).toBeNull();
         expect(caches).toEqual({ packs: 1, meshes: 1 });
     });
 
-    it('PAIRING-72: every gameslate. key the page writes is named as the player’s or the device’s', () => {
+    it('PAIRING-72: every mabel. key the page writes is named as the player’s or the device’s', () => {
         const root = join(__dirname, '..');
         const files: string[] = [];
         const walk = (dir: string) => {
@@ -56,15 +56,15 @@ describe('PAIRING-72: what a device found unpaired forgets', () => {
         walk(root);
         const found = new Set<string>();
         for (const f of files)
-            for (const m of readFileSync(f, 'utf8').matchAll(/['"`](gameslate\.[A-Za-z.]*)/g))
+            for (const m of readFileSync(f, 'utf8').matchAll(/['"`](mabel\.[A-Za-z.]*)/g))
                 if (m[1] !== undefined) found.add(m[1]);
-        found.delete('gameslate.local');
+        found.delete('mabel.local');
         /* the bare prefix of a message or a comment, and the tab's own saved area, which
          * forgetPlayer clears from the session */
-        found.delete('gameslate.');
-        found.delete('gameslate.viewedArea');
+        found.delete('mabel.');
+        found.delete('mabel.viewedArea');
         /* the AI settings: named only by their own door (ai-settings.ts), never deleted */
-        found.delete(['gameslate', 'llmSettings'].join('.'));
+        found.delete(['mabel', 'llmSettings'].join('.'));
         const unnamed = [...found].filter(
             k => !isPlayerKey(k) && !DEVICE_KEYS.includes(k) && !isPlayerKey(`${k}x`),
         );

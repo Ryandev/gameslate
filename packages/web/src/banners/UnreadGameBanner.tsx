@@ -1,5 +1,5 @@
 /**
- * Why a running game isn't read (launched outside GameSlate, or a build no plugin reads), as the
+ * Why a running game isn't read (launched outside Mabel, or a build no plugin reads), as the
  * daemon words it: shown instead of nothing, and gone once a game streams.
  */
 export function UnreadGameBanner({

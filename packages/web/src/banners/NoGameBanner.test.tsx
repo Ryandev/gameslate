@@ -13,10 +13,9 @@ import { PlaceCaption } from '../panels/PlaceCaption.js';
 import type { ConnStatus } from '../session/liveMessages.js';
 import { render } from '../testing/render.js';
 
-const NO_GAME =
-    'No game streaming. Launch a game through GameSlate to start. How to set up GameSlate';
+const NO_GAME = 'No game streaming. Launch a game through Mabel to start. How to set up Mabel';
 const LAST_PLAYED = 'Last played: Test Game';
-const UNREACHABLE = "Can't reach GameSlate on your PC. Trying again…";
+const UNREACHABLE = "Can't reach Mabel on your PC. Trying again…";
 
 const banner = (
     over: Partial<{
@@ -107,7 +106,7 @@ describe('NoGameBanner', () => {
         expect(r.text()).toBe(NO_GAME + LAST_PLAYED);
     });
 
-    it("doesn't say no game streams when one runs that GameSlate can't read", () => {
+    it("doesn't say no game streams when one runs that Mabel can't read", () => {
         expect(render(banner({ gameUnread: true })).text()).toBe(LAST_PLAYED);
     });
 
@@ -390,15 +389,15 @@ describe('SHELL-58: the no-game line on a Windows PC', () => {
         return r.text();
     };
 
-    it('SHELL-58: windows with listed games says to start a game GameSlate supports, which asks the first time', async () => {
+    it('SHELL-58: windows with listed games says to start a game Mabel supports, which asks the first time', async () => {
         expect(await line('windows')).toBe(
-            'No game streaming. Start a game GameSlate supports. The first time, it asks to read it. How to set up GameSlate',
+            'No game streaming. Start a game Mabel supports. The first time, it asks to read it. How to set up Mabel',
         );
     });
 
     it('SHELL-58: another system, a Windows PC with no listed game, and a PC that does not say, keep the launch line', async () => {
         const linux =
-            'No game streaming. Launch a game through GameSlate to start. How to set up GameSlate';
+            'No game streaming. Launch a game through Mabel to start. How to set up Mabel';
         expect(await line('other')).toBe(linux);
         expect(await line('windows', false)).toBe(linux);
         expect(await line(null)).toBe(linux);

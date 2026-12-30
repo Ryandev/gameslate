@@ -7,7 +7,7 @@ import {
     type PackData,
     type SessionEvent,
     type SpoilerLevel,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { LlmSettings } from '../ai/ai-settings.js';
 import { emptyUsage } from '../ai/llm-usage.js';
 import type { OnReplyUsage } from '../ai/reply-count.js';

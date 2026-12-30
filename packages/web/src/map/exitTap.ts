@@ -1,4 +1,4 @@
-import { effectiveLandmarkKind, type GameManifest, type MapLandmark } from '@gameslate/sdk';
+import { effectiveLandmarkKind, type GameManifest, type MapLandmark } from '@mabelguide/sdk';
 
 /*
  * Tapping an exit opens the map it leads to (MAP-518), and the exit there that leads back lights

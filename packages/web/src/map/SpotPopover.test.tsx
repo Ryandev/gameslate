@@ -1,4 +1,4 @@
-import type { PinCategory } from '@gameslate/sdk';
+import type { PinCategory } from '@mabelguide/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';

@@ -1,5 +1,5 @@
-import type { GameOpener, GameRefused, MemoryReader } from '@gameslate/sources';
-import { guard } from '@gameslate/sdk';
+import type { GameOpener, GameRefused, MemoryReader } from '@mabelguide/sources';
+import { guard } from '@mabelguide/sdk';
 import { Identified } from './windows-program-identity.js';
 
 /*

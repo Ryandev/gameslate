@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `yarn pc <command>` — Local Closed-Loop PC Feedback CLI for GameSlate.
+ * `yarn pc <command>` — Local Closed-Loop PC Feedback CLI for Mabel.
  *
  * Commands:
  *   yarn pc status
@@ -33,10 +33,10 @@ const HARNESS_OUT_DIR = path.join(ROOT, '.harness');
 const TRAIL_FILE = path.join(HARNESS_OUT_DIR, 'trail.json');
 const REMOTE_AGENT_LOCAL = path.join(ROOT, 'tools/harness/remote-agent.py');
 const HOST = requireLocalEnv(
-    'GAMESLATE_PC',
+    'MABEL_PC',
     'the gaming PC as an ssh target, e.g. gamer@gaming-pc.local',
 );
-const DAEMON_PORT = Number(process.env.GAMESLATE_PORT ?? 4310);
+const DAEMON_PORT = Number(process.env.MABEL_PORT ?? 4310);
 
 fs.mkdirSync(HARNESS_OUT_DIR, { recursive: true });
 
@@ -55,15 +55,15 @@ function sshRun(remoteCmd) {
 }
 
 function ensureRemoteAgentSynced() {
-    spawnSync('ssh', ['-o', 'ConnectTimeout=5', HOST, 'mkdir -p ~/.local/share/gameslate'], {
+    spawnSync('ssh', ['-o', 'ConnectTimeout=5', HOST, 'mkdir -p ~/.local/share/mabel'], {
         stdio: 'inherit',
     });
     execFileSync('scp', [
         '-q',
         REMOTE_AGENT_LOCAL,
-        `${HOST}:~/.local/share/gameslate/harness-agent.py`,
+        `${HOST}:~/.local/share/mabel/harness-agent.py`,
     ]);
-    sshRun('chmod +x ~/.local/share/gameslate/harness-agent.py');
+    sshRun('chmod +x ~/.local/share/mabel/harness-agent.py');
 }
 
 /* through an SSH tunnel to the PC's loopback: from the network, plain ws is refused (PAIRING-03) */
@@ -213,7 +213,7 @@ comp.save(out_path, quality=90)
 
 /* the game's screen right now, copied here; null when the harness has no frame */
 function fetchFrame() {
-    const frameRes = JSON.parse(sshRun('python3 ~/.local/share/gameslate/harness-agent.py frame'));
+    const frameRes = JSON.parse(sshRun('python3 ~/.local/share/mabel/harness-agent.py frame'));
     if (!frameRes.ok) return null;
     const localFrame = path.join(HARNESS_OUT_DIR, 'latest.jpg');
     execFileSync('scp', ['-q', `${HOST}:${frameRes.framePath}`, localFrame]);
@@ -264,15 +264,15 @@ async function doObserve(withOverlay) {
     printJson({ frame: localFrame, composite, ...daemonSummary(wsSnap) });
 }
 
-const harness = cmd => sshRun(`python3 ~/.local/share/gameslate/harness-agent.py ${cmd}`);
+const harness = cmd => sshRun(`python3 ~/.local/share/mabel/harness-agent.py ${cmd}`);
 const printJson = v => console.log(JSON.stringify(v, null, 2));
 const forgetTrail = () => fs.existsSync(TRAIL_FILE) && fs.unlinkSync(TRAIL_FILE);
 
 function cmdStatus() {
-    const daemonActive = sshRun('systemctl --user is-active gameslate.service || true');
+    const daemonActive = sshRun('systemctl --user is-active mabel.service || true');
     printJson({
         host: HOST,
-        gameslateService: daemonActive,
+        mabelService: daemonActive,
         harness: JSON.parse(harness('status')),
     });
 }

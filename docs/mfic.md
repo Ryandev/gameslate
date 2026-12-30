@@ -19,7 +19,7 @@ the wrong behaviour. A check is only as trustworthy as the weakest of four prope
 
 ## The independence ladder (strongest first)
 
-1. **An oracle:** a source of truth that exists apart from the code under test. GameSlate's:
+1. **An oracle:** a source of truth that exists apart from the code under test. Mabel's:
    - a field's offset from the decomp's own `offsetof`/`sizeof` (`memory-offsets.md`);
    - a value counts once the game's own screen shows it (the verify skill, the `evidence` lens);
    - a gated test against the player's own disc or save, never a number traced into the test;

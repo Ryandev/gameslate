@@ -38,7 +38,7 @@ function fakeHost(written: { log: string; frames: string }, others: number[] = [
     };
     let running = false;
     const host: BizhawkHost = {
-        gameslateDir: () => path.join(root, 'GameSlate'),
+        mabelDir: () => path.join(root, 'Mabel'),
         windowsPath: p => `W:${p}`,
         release: tag => ({
             tag_name: tag,

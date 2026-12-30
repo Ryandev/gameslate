@@ -1,4 +1,4 @@
-import { actorLabelToSlug, type ActorFacts, type MapLandmark } from '@gameslate/sdk';
+import { actorLabelToSlug, type ActorFacts, type MapLandmark } from '@mabelguide/sdk';
 import { isBossPin } from './bossPins.js';
 import { findActorFacts, makeActorPictureSrc } from '../notes/actorNotes.js';
 import type { MapPanelProps } from './map-types.js';

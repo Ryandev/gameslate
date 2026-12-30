@@ -50,7 +50,7 @@ at the declared Claude address is accepted (`Claude (thinkpad)` is not).
   address) is accepted as an author, and only with GitHub as committer, the shape of Dependabot's
   pull requests (`.github/dependabot.yml`). As a committer, beside another committer, or with
   either part changed, it is refused like any undeclared identity.
-- **IDENT-13** A plugin made by `gameslate-plugin init` declares in its `.mailmap` the git config
+- **IDENT-13** A plugin made by `mabel-plugin init` declares in its `.mailmap` the git config
   identity (`user.name <user.email>`) of the person who ran it, plus Claude, never this project's
   maintainer, and `init` prints that it did, since the address is published with the repository. That
   person's commits pass its hook. Chosen over shipping the check switched off: an off check protects

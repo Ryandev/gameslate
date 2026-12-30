@@ -13,7 +13,7 @@ import './panels/settings-plugins.css';
 import './panels/needs-you.css';
 import './panels/file-groups.css';
 import './panels/settings-share.css';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 const rootElement = document.getElementById('app');
 guard(rootElement, 'index.html is missing the #app mount element');

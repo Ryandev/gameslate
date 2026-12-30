@@ -1,5 +1,5 @@
-import { guard, type HeightsData } from '@gameslate/sdk';
-import type { CellView } from '@gameslate/sdk';
+import { guard, type HeightsData } from '@mabelguide/sdk';
+import type { CellView } from '@mabelguide/sdk';
 import type { ParsedVectorFloorplan } from './floorplan.js';
 
 /*

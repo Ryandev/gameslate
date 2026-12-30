@@ -26,9 +26,9 @@ import {
     snapshotsAt,
     type SeriesReading,
 } from './snapshot-series.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
-/* `gameslate drive find`: loads a snapshot series, searches it, and names the code that touches each hit */
+/* `mabel drive find`: loads a snapshot series, searches it, and names the code that touches each hit */
 
 const DEFAULT_LIMIT = 20;
 const OBJDUMP = 'mips-linux-gnu-objdump';

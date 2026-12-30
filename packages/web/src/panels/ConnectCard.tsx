@@ -8,7 +8,7 @@ import {
     type ReactNode,
 } from 'react';
 import { z } from 'zod';
-import { SECURITY_NOTICE, type PairingView } from '@gameslate/sdk';
+import { SECURITY_NOTICE, type PairingView } from '@mabelguide/sdk';
 import { LandingQr, LandingWords } from './LandingCode.js';
 import { CodeNote, ConnectThen } from './ConnectThen.js';
 import {
@@ -42,7 +42,7 @@ export const CONNECT_KEPT =
     'Devices on your network can connect, but only a device you pair sees your game: this PC keeps it that way.';
 export const CONNECT_JOINED = 'A device connected.';
 
-/* the PC's one-time word that it was just asked for the card (the tray's choice, `gameslate
+/* the PC's one-time word that it was just asked for the card (the tray's choice, `mabel
  * connect`): a POST, as answering clears it (FIRSTRUN-04). No address, query or fragment asks. */
 const AskedSchema = z.object({ asked: z.boolean(), problem: z.string().nullable().optional() });
 
@@ -326,7 +326,7 @@ function PcCard(props: {
     /* a press the PC refused for want of a primary device, by its code and not its words */
     const noMain = network.code === NO_PRIMARY_CODE;
     /* a press the PC refused for want of a primary device: who this page is is read again, and the
-     * claim made if GameSlate has none now (once for each refusal) */
+     * claim made if Mabel has none now (once for each refusal) */
     const recheck = useRef(props.recheck);
     recheck.current = props.recheck;
     useEffect(() => {

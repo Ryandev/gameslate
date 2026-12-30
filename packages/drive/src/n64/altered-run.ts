@@ -19,7 +19,7 @@ import {
 } from './poke.js';
 import { pressedMovie } from './press.js';
 import { sha1 } from './tas-run.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /* what `drive tas --emulator bizhawk` plays and where it files, with its pokes and presses */
 

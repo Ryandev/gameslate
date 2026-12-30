@@ -1,4 +1,4 @@
-/* The PlayStation's own modules (`@gameslate/sources/consoles/psx`), for drive's PS1 tooling and
+/* The PlayStation's own modules (`@mabelguide/sources/consoles/psx`), for drive's PS1 tooling and
  * the tests. drive's other console folders may not import it (docs/platforms.md). */
 export * from '../platforms/psx/psx-disc.js';
 export * from '../platforms/psx/psx.js';

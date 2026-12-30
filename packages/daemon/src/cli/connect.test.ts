@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { OsDesktop } from '@gameslate/sources';
+import type { OsDesktop } from '@mabelguide/sources';
 import { CONNECT_NO_MAIN, runConnect } from './connect.js';
 import type { InstallOpenIo } from './install-open.js';
 
-/* `gameslate connect` against an answer of the test's own (FIRSTRUN-05): its exit code and what it
+/* `mabel connect` against an answer of the test's own (FIRSTRUN-05): its exit code and what it
  * says and opens, which the running daemon's tests don't reach. */
 
 const desktop: OsDesktop = {
@@ -41,7 +41,7 @@ function ran(answer: object | null, over: Partial<InstallOpenIo> = {}) {
     return runConnect(4310, io).then(exit => ({ exit, lines, open }));
 }
 
-describe('gameslate connect (FIRSTRUN-05)', () => {
+describe('mabel connect (FIRSTRUN-05)', () => {
     it('FIRSTRUN-05: a problem the PC gives is said, and the exit is 1, though the page still opens', async () => {
         const r = await ran({ network: 'left-off', problem: 'no certificate' });
         expect(r.exit).toBe(1);

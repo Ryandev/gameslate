@@ -15,7 +15,7 @@ import {
     type PadId,
     type ReferenceEntry,
     type ReferenceRow,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { padNeedName, rowRevealed } from '../pad/padSpoilers.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { sectionViews } from '../widgets/ReferenceSections.js';

@@ -5,7 +5,7 @@ import type { PermissionHost } from './permission-writes.js';
  * Which games and plugins cover a folder, and the game's own "build no maps" hold
  * (docs/specs/settings.md, SETTINGS-599, 670): what the permission writer asks when a folder
  * is switched off or on. The writer passes how a folder is blocked and how a change is mirrored for
- * an older GameSlate, so this holds no write path of its own.
+ * an older Mabel, so this holds no write path of its own.
  */
 
 export interface HoldActions {

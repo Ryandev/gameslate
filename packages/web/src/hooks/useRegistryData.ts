@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { GameManifest, HintGraph } from '@gameslate/sdk';
+import type { GameManifest, HintGraph } from '@mabelguide/sdk';
 import type { LocalAssets, RegistrySink } from '../session/registryData.js';
 import { emptyLocalAssets, loadRegistryData } from '../session/registryData.js';
 import { retryDelayMs } from '../session/retryDelay.js';

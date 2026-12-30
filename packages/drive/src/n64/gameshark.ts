@@ -1,5 +1,5 @@
 /*
- * N64 GameShark / Action Replay codes as address leads for `gameslate drive codes`: what each
+ * N64 GameShark / Action Replay codes as address leads for `mabel drive codes`: what each
  * type byte of a `TTAAAAAA VVVV` line means (common/code-lines.ts reads the lines). Enablers and
  * boot patches are listed as skipped. docs/emulator-driving.md, "Leads from cheat codes".
  */

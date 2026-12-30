@@ -5,7 +5,7 @@ import {
     PluginManifestSchema,
     pluginFileGrants,
     pluginPermissions,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { permissionContextFor } from '../config/build-pins.js';
 import { commandOf, USAGE } from '../cli/commands.js';
 import { pinFor } from '../testing/first-start-rig.js';
@@ -72,14 +72,14 @@ describe('PLUGINS-84: the installer offer', () => {
         const said: string[] = [];
         const code = await runLoopbackCommand('installer-offer', [], 1, {
             appDir: undefined,
-            configDir: '/home/user/.config/gameslate',
+            configDir: '/home/user/.config/mabel',
             say: line => said.push(line),
         });
         expect(code).toBe(0);
         expect(JSON.parse(said.join('\n'))).toEqual(installerOffer(KNOWN_PLUGINS));
     });
 
-    it('PLUGINS-84: `gameslate installer-offer` is a command, listed in the usage', () => {
+    it('PLUGINS-84: `mabel installer-offer` is a command, listed in the usage', () => {
         expect(commandOf(['installer-offer'])).toBe('installer-offer');
         expect(USAGE).toContain('installer-offer');
     });

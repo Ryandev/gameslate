@@ -2,13 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { XENIA_KEYS } from '../common/headless-buttons.js';
 import { inside, ProfileWriter, realPathSoFar, refuseLinks } from '../common/profile-writer.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * Xenia's own copy for headless runs on the gaming PC, so a run never touches the player's
  * settings or saves (docs/emulator-driving.md, "Headless runs on the gaming PC"). EmuDeck installs
  * Xenia Canary portable (`portable.txt` beside the executable: its config, content and cache live
- * in its own folder), so the profile is a second portable Xenia: xbox360-gameslate runs the
+ * in its own folder), so the profile is a second portable Xenia: xbox360-mabel runs the
  * profile's executable, under Proton, with its own Wine prefix (`pfx/`), when gs-game starts a
  * game headless. Built once, from copies of the player's:
  *

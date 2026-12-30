@@ -1,14 +1,14 @@
-import type { MapsBuilt } from '@gameslate/sdk';
+import type { MapsBuilt } from '@mabelguide/sdk';
 
 /* What the Delete popup says (SETTINGS-697, 698): the sentences, apart from the popup that shows them. */
 
 export const DELETE_STAYS = 'Your game’s files and saves, and your notes and pins.';
 const BUILD_AGAIN =
-    'Build makes the maps again. GameSlate won’t build them by itself while you play, until its plugin is updated.';
+    'Build makes the maps again. Mabel won’t build them by itself while you play, until its plugin is updated.';
 
 /** What the popup says when the maps went but some files couldn't be removed yet (SETTINGS-722). */
 export const LEFTOVER_SAYS =
-    'The maps are gone, but some files couldn’t be removed yet. GameSlate removes them when it next starts.';
+    'The maps are gone, but some files couldn’t be removed yet. Mabel removes them when it next starts.';
 
 /** Why the maps can't be built again, for a leftover whose plugin isn't installed or is hidden. */
 export const PLUGIN_GONE = 'Its plugin isn’t installed or is hidden.';
@@ -19,9 +19,7 @@ export const goesOf = (size: string | null): string =>
 
 /** What the popup says under what goes and stays: that Build makes them again, or why it can't. */
 export function rebuildWords(why: string | null): string {
-    return why === null
-        ? BUILD_AGAIN
-        : `${why} GameSlate can’t build them again until that changes.`;
+    return why === null ? BUILD_AGAIN : `${why} Mabel can’t build them again until that changes.`;
 }
 
 /** Whether a game's page offers Delete: maps built, a stopped build's parts there (`someBuilt`), or the PC can't tell and they may be there. */

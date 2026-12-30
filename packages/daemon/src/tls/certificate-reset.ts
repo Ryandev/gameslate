@@ -1,14 +1,14 @@
 import type http from 'node:http';
 import { z } from 'zod';
-import { AuthorityCheckSchema } from '@gameslate/sdk';
+import { AuthorityCheckSchema } from '@mabelguide/sdk';
 import { CROSS_ORIGIN, fromOwnPage, isThisComputer } from '../network/access.js';
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
 import { ONLY_PC } from '../pairing/pairing.js';
 import type { Route } from '../http/routes.js';
 
 /*
- * `gameslate certificate reset` (docs/specs/pairing.md, PAIRING-35): the command asks the
- * GameSlate running on this computer through loopback, as `gameslate pairing reset` does, and
+ * `mabel certificate reset` (docs/specs/pairing.md, PAIRING-35): the command asks the
+ * Mabel running on this computer through loopback, as `mabel pairing reset` does, and
  * the running copy makes the new certificates and serves them at once, with no restart. Only the
  * PC itself may ask (`isThisComputer`): never a device on the network, paired or not.
  */
@@ -16,7 +16,7 @@ import type { Route } from '../http/routes.js';
 export const CERTIFICATE_RESET_PATH = '/api/certificate/reset';
 const MAX_BODY_CHARS = 100;
 
-/** The answer to a reset: the new GameSlate's certificate as a device lists and checks it,
+/** The answer to a reset: the new Mabel's certificate as a device lists and checks it,
  * what it replaced (ReplacedAuthority: none, one that couldn't be read, or its name), and the
  * landing link a device opens to install the new one (null while other devices can't
  * connect). */
@@ -77,7 +77,7 @@ async function answer(
     } catch (e) {
         /* Reported: the answer goes only to the PC (loopback), so the reason may name its files */
         const why = e instanceof Error ? e.message : String(e);
-        console.warn(`[gameslate] the certificate reset failed: ${why}`);
+        console.warn(`[mabel] the certificate reset failed: ${why}`);
         return reply(res, 500, { error: why });
     }
     reply(res, 200, made);

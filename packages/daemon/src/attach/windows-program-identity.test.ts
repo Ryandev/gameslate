@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { programOpener } from '@gameslate/sources';
+import { programOpener } from '@mabelguide/sources';
 import { fakePe } from '../../../sources/src/testing/fake-pe.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { windowsHost } from '../game-folders/windows-rule.js';
@@ -33,7 +33,7 @@ const ctx: PathContext = {
             }),
         ),
     ),
-    ownNode: 'c:\\gameslate\\node.exe',
+    ownNode: 'c:\\mabel\\node.exe',
 };
 const candidate = { process: { pid: 77, parentPid: 1, exeName: 'soh.exe' }, entries: [entry] };
 

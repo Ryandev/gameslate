@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Interactive Multi-Screen Demo Simulator (`yarn demo`):
- * Starts the bundled GameSlate daemon on `:4310` (or `GAMESLATE_PORT`) and streams
+ * Starts the bundled Mabel daemon on `:4310` (or `MABEL_PORT`) and streams
  * realistic 5 Hz player movement, multi-floor room transitions, inventory, and objectives
  * so you can test Tablet Map Kiosk + Split Deck + Phone Hints side-by-side without launching a game.
  *
@@ -45,24 +45,24 @@ process.on('SIGUSR2', () => {
 });
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const port = Number(process.env.GAMESLATE_PORT ?? 4310);
+const port = Number(process.env.MABEL_PORT ?? 4310);
 const gameArg = (
     process.argv[2] && !process.argv[2].startsWith('-') ? process.argv[2] : 'timesplitters-2'
 ).toLowerCase();
 const onceCheck = process.argv.includes('--smoke');
 
-const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-demo-'));
-const sockPath = path.join(tmpHome, 'gameslate.sock');
+const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-demo-'));
+const sockPath = path.join(tmpHome, 'mabel.sock');
 /* Maps come from the player's own files (local assets), which the demo has none of: it installs
  * stand-ins for the games that have them (demo-games.mjs). */
 if (DEMO_LOCAL_ASSETS[gameArg]) {
-    const outDir = path.join(tmpHome, '.local/share/gameslate/local-assets', gameArg);
+    const outDir = path.join(tmpHome, '.local/share/mabel/local-assets', gameArg);
     fs.cpSync(path.join(ROOT, DEMO_LOCAL_ASSETS[gameArg]), outDir, { recursive: true });
     writeBuildRecord(ROOT, outDir, gameArg);
 }
 
 /* the guides the demo PC has saved, where the daemon reads them at start (demo-games.mjs) */
-const configDir = path.join(tmpHome, '.config/gameslate');
+const configDir = path.join(tmpHome, '.config/mabel');
 fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
 fs.writeFileSync(
     path.join(configDir, 'guides.json'),
@@ -96,15 +96,15 @@ const readingOf = new Map();
     fs.writeFileSync(path.join(configDir, 'reading-consents.json'), JSON.stringify({ entries }));
 }
 
-const daemon = spawn(process.execPath, [path.join(ROOT, 'dist/gameslate-demo.mjs'), 'daemon'], {
+const daemon = spawn(process.execPath, [path.join(ROOT, 'dist/mabel-demo.mjs'), 'daemon'], {
     env: {
         ...process.env,
         HOME: tmpHome,
-        GAMESLATE_PORT: String(port),
-        GAMESLATE_SOCK: sockPath,
+        MABEL_PORT: String(port),
+        MABEL_SOCK: sockPath,
         /* hermetic: never attach to a real game running on this machine */
-        GAMESLATE_DIRECT_ATTACH: '0',
-        GAMESLATE_WEB_DIR: path.join(ROOT, 'packages/web/dist'),
+        MABEL_DIRECT_ATTACH: '0',
+        MABEL_WEB_DIR: path.join(ROOT, 'packages/web/dist'),
     },
     stdio: 'inherit',
 });
@@ -154,7 +154,7 @@ for (;;) {
 
 const baseUrl = `http://localhost:${port}`;
 console.log('\n================================================================');
-console.log(`GameSlate Multi-Screen Demo Running (${gameArg})`);
+console.log(`Mabel Multi-Screen Demo Running (${gameArg})`);
 console.log('Open two browser windows side-by-side to test live sync:');
 console.log(`  1. Tablet (Map Kiosk):   ${baseUrl}/#role=map-kiosk`);
 console.log(`  2. Tablet (Split Deck):  ${baseUrl}/#role=split`);

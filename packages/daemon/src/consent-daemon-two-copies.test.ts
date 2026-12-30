@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { deadlineIn } from '@gameslate/sources';
+import { deadlineIn } from '@mabelguide/sources';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { GameState } from '@gameslate/sdk';
-import { GameSlateDaemon } from './server.js';
+import type { GameState } from '@mabelguide/sdk';
+import { MabelDaemon } from './server.js';
 import { pluginListing, writeAllow } from './testing/consent.js';
 import { emptyPluginControl } from './testing/plugin-control.js';
 
@@ -16,13 +16,13 @@ const ALLOWED = 'abc';
 const UNANSWERED = 'def';
 
 let tmp = '';
-let daemon: GameSlateDaemon;
+let daemon: MabelDaemon;
 let heard = 0;
 const wrappers: net.Socket[] = [];
 beforeEach(async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-two-copies-'));
     heard = 0;
-    daemon = new GameSlateDaemon({
+    daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         configDir: tmp,

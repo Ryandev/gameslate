@@ -1,4 +1,4 @@
-import type { CustomMapPin, GameManifest } from '@gameslate/sdk';
+import type { CustomMapPin, GameManifest } from '@mabelguide/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { settingsForKind } from '../ai/ai-settings.js';
 import type { ChatTurn } from '../ai/llm.js';

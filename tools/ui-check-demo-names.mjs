@@ -1,6 +1,6 @@
 /*
  * DEMO-41 in the demo page check (tools/ui-check-demo-page.mjs): the page plays Freedoom, so the
- * app's Inventory names its things as Freedoom does (gameslate-idtech1 0.10.4, DOOM-18): the
+ * app's Inventory names its things as Freedoom does (mabelguide-idtech1 0.10.4, DOOM-18): the
  * marine's starting Handgun, never Doom's Pistol, and none of Doom's names on any slot.
  */
 

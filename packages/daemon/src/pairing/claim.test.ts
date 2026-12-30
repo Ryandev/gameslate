@@ -5,8 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import WebSocket from 'ws';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { wallClockMs } from '@gameslate/sources';
-import { GameSlateDaemon } from '../server.js';
+import { wallClockMs } from '@mabelguide/sources';
+import { MabelDaemon } from '../server.js';
 import { runPairing } from './cli.js';
 import { runStatus } from '../cli/status.js';
 import { CROSS_ORIGIN } from '../network/access.js';
@@ -14,7 +14,7 @@ import { ALREADY_CLAIMED, ONLY_PAIRED, ONLY_PRIMARY } from './pairing.js';
 import { RESET_PAGE_PATH } from './reset-page.js';
 
 /*
- * The first device to load GameSlate claims the primary (PAIRING-59..61, 63, 64), against a
+ * The first device to load Mabel claims the primary (PAIRING-59..61, 63, 64), against a
  * running daemon with other devices let in. A connection to this machine's own network address
  * comes from that address, not loopback: the test's stand-in for a phone. A claim can't be
  * undone but by the factory reset, so each describe has a daemon of its own and its tests run in
@@ -66,7 +66,7 @@ function collect(resolve: (a: Answer) => void) {
 async function startDaemon() {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-claim-'));
     fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><p>the app</p>');
-    const daemon = new GameSlateDaemon({
+    const daemon = new MabelDaemon({
         port: 0,
         webDistDir: dir,
         configDir: dir,
@@ -180,7 +180,7 @@ describe('a device claims, over https (PAIRING-59)', () => {
         vi.restoreAllMocks();
     });
 
-    it('PAIRING-59, 61: a fresh GameSlate has no primary device, and the PC and a device are both told so', async () => {
+    it('PAIRING-59, 61: a fresh Mabel has no primary device, and the PC and a device are both told so', async () => {
         expect(await mainSeenByPc(s)).toBe('none');
         expect(json(await s.fromDevice({ path: '/api/pairing' }))).toEqual({
             asker: 'unpaired',
@@ -196,13 +196,13 @@ describe('a device claims, over https (PAIRING-59)', () => {
             'the landing page’s check of the https address',
             () => s.fromDevice({ path: '/tls-probe.png' }),
         ],
-        ['the certificate’s download over https', () => s.fromDevice({ path: '/gameslate.crt' })],
-        ['the certificate’s download over http', () => s.overHttp({ path: '/gameslate.crt' })],
+        ['the certificate’s download over https', () => s.fromDevice({ path: '/mabel.crt' })],
+        ['the certificate’s download over http', () => s.overHttp({ path: '/mabel.crt' })],
         ['the landing page over http', () => s.overHttp({ path: '/' })],
         ['/healthz', () => s.fromDevice({ path: '/healthz' })],
         ['the port probe: a HEAD of the app', () => s.fromDevice({ path: '/', method: 'HEAD' })],
         [
-            'gameslate status',
+            'mabel status',
             async () => {
                 const lines: string[] = [];
                 await runStatus(s.port, { fetch, say: l => void lines.push(l) });
@@ -210,7 +210,7 @@ describe('a device claims, over https (PAIRING-59)', () => {
             },
         ],
         [
-            'gameslate pairing (Add a device)',
+            'mabel pairing (Add a device)',
             async () => {
                 const lines: string[] = [];
                 await runPairing([], s.port, {
@@ -274,7 +274,7 @@ describe('a device claims, over https (PAIRING-59)', () => {
         try {
             const res = await s.fromDevice(CLAIM);
             expect(res.status).toBe(500);
-            expect(json(res)).toEqual({ error: "GameSlate couldn't save its paired devices." });
+            expect(json(res)).toEqual({ error: "Mabel couldn't save its paired devices." });
             expect(res.headers['set-cookie']).toBeUndefined();
         } finally {
             fs.chmodSync(s.dir, 0o700);
@@ -322,7 +322,7 @@ describe('the primary device, as a phone (PAIRING-59, 60, 63, 64)', () => {
     it('PAIRING-59: the claim sets the device cookie as a pairing does, and the answer is the primary device’s view', async () => {
         const again = await s.fromDevice({ path: '/api/pairing' }, cookie);
         expect(again.headers['set-cookie']?.[0]).toMatch(
-            /^__Host-gameslate-device=[A-Za-z0-9_-]{43}; Secure; HttpOnly; SameSite=Strict; Path=\/; Max-Age=34560000$/,
+            /^__Host-mabel-device=[A-Za-z0-9_-]{43}; Secure; HttpOnly; SameSite=Strict; Path=\/; Max-Age=34560000$/,
         );
         expect(json(again)).toMatchObject({
             asker: 'primary',
@@ -342,13 +342,13 @@ describe('the primary device, as a phone (PAIRING-59, 60, 63, 64)', () => {
     it('PAIRING-59: every later claim is refused: from another device, from the same one, and from the PC', async () => {
         const other = await s.fromDevice(CLAIM, undefined, ANDROID);
         expect(other.status).toBe(409);
-        expect(json(other)).toEqual({ error: 'GameSlate already has a primary device.' });
+        expect(json(other)).toEqual({ error: 'Mabel already has a primary device.' });
         expect((await s.fromDevice(CLAIM, cookie)).status).toBe(409);
         expect((await s.fromPc(CLAIM)).status).toBe(409);
         expect(await mainSeenByPc(s)).toBe('device');
     });
 
-    it('PAIRING-59, 64: a device that did not claim is told GameSlate has a primary device', async () => {
+    it('PAIRING-59, 64: a device that did not claim is told Mabel has a primary device', async () => {
         expect(json(await s.fromDevice({ path: '/api/pairing' }, undefined, ANDROID))).toEqual({
             asker: 'unpaired',
             hasMain: true,
@@ -490,7 +490,7 @@ describe('the primary device, as a phone (PAIRING-59, 60, 63, 64)', () => {
         expect(json(await s.fromPc({ path: '/api/network' }))).toMatchObject({ here: true });
     });
 
-    it('PAIRING-64: the PC’s own view names the primary device, and `gameslate status` prints it', async () => {
+    it('PAIRING-64: the PC’s own view names the primary device, and `mabel status` prints it', async () => {
         expect(await mainSeenByPc(s)).toBe('device');
         const lines: string[] = [];
         expect(await runStatus(s.port, { fetch, say: l => void lines.push(l) })).toBe(0);
@@ -539,7 +539,7 @@ describe('the primary device, as the PC’s own page (PAIRING-59, 60, 64)', () =
         expect((await s.fromPc(CLAIM)).status).toBe(409);
     });
 
-    it("PAIRING-64: the PC's own page is the primary device in `gameslate status`", async () => {
+    it("PAIRING-64: the PC's own page is the primary device in `mabel status`", async () => {
         const lines: string[] = [];
         expect(await runStatus(s.port, { fetch, say: l => void lines.push(l) })).toBe(0);
         expect(lines).toContain("  Primary device: this PC's own browser");
@@ -563,11 +563,11 @@ describe('a claim only a load makes (PAIRING-59, 61)', () => {
         vi.restoreAllMocks();
     });
 
-    /* Held here: the daemon's start and restart, `gameslate status` and `gameslate pairing`. The
+    /* Held here: the daemon's start and restart, `mabel status` and `mabel pairing`. The
      * install's opening of the page (PR #221), an update, the tray's Open and
-     * `gameslate open` have no code that claims: they open a page or touch nothing of pairing,
+     * `mabel open` have no code that claims: they open a page or touch nothing of pairing,
      * so there is nothing for a test to run until the page loads. */
-    it('PAIRING-61: a start, a restart and the commands the player runs leave GameSlate with no primary device', async () => {
+    it('PAIRING-61: a start, a restart and the commands the player runs leave Mabel with no primary device', async () => {
         expect(s.daemon.pairing.viewFor({ kind: 'pc' })).toMatchObject({
             asker: 'pc',
             main: 'none',
@@ -583,7 +583,7 @@ describe('a claim only a load makes (PAIRING-59, 61)', () => {
         expect(said.join('\n')).toContain('No primary device yet');
         /* a restart over the same folder: the daemon starts again, still with none */
         await s.daemon.stop();
-        const again = new GameSlateDaemon({
+        const again = new MabelDaemon({
             port: 0,
             webDistDir: s.dir,
             configDir: s.dir,
@@ -602,7 +602,7 @@ describe('a claim only a load makes (PAIRING-59, 61)', () => {
     });
 });
 
-describe('the start of a GameSlate paired before the primary device (PAIRING-66)', () => {
+describe('the start of a Mabel paired before the primary device (PAIRING-66)', () => {
     const OLD_DEVICE = {
         id: '0123456789abcdef',
         secretHash: 'a'.repeat(64),
@@ -611,7 +611,7 @@ describe('the start of a GameSlate paired before the primary device (PAIRING-66)
         lastSeen: wallClockMs(),
     };
     const newDaemon = (dir: string) =>
-        new GameSlateDaemon({
+        new MabelDaemon({
             port: 0,
             webDistDir: dir,
             configDir: dir,
@@ -764,7 +764,7 @@ describe('a reset by who asks it (PAIRING-18, 62)', () => {
             () => s.fromPc({ path: '/api/pairing/reset', body: {} }),
         ],
         [
-            '`gameslate pairing reset`',
+            '`mabel pairing reset`',
             () =>
                 runPairing(['reset', '--yes'], s.port, {
                     fetch,

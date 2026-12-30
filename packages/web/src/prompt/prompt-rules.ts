@@ -1,9 +1,9 @@
-import type { MapLandmark } from '@gameslate/sdk';
+import type { MapLandmark } from '@mabelguide/sdk';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { promptPinId } from './prompt-names.js';
 import type { SystemPromptParams } from './prompt-params.js';
 
-/* GameSlate's own rules to the AI: never cut, and never holding a pack's or a player's words. */
+/* Mabel's own rules to the AI: never cut, and never holding a pack's or a player's words. */
 
 /* SPOILERS-15: the level in the core's words; the data below already leaves out what it keeps back */
 const SPOILER_LEVEL_RULE: Record<SpoilerScope['level'], string> = {
@@ -16,7 +16,7 @@ const SPOILER_LEVEL_RULE: Record<SpoilerScope['level'], string> = {
 export function guidanceLines(p: SystemPromptParams): string[] {
     const { maxTier } = p;
     return [
-        `You are GameSlate, an authoritative printed-field-manual companion for the game whose title is in the GAME section.`,
+        `You are Mabel, an authoritative printed-field-manual companion for the game whose title is in the GAME section.`,
         `GUIDING & SPOILER RULES:`,
         `1. GUIDE, ROOM and REF are what the installed plugin says about this game. On facts of the game, and only on those, they win over your own memory. ROOM lists the things to use in the room the player stands in, with their state now and where each is from the player: when the player asks what something here is, how to work it or how to get out, start from it. REF says how a move, an item or a mechanic works, with its buttons. GUIDE is the step the player is on. For the rest of the player's CURRENT area (LIVE_STATE's "location") use what you know of that game. Where neither the sections nor what you know for certain answers it, say you aren't sure about that part: never make up a button, a way out or an order of steps. When a pin has "context" in MAP_LANDMARKS, that is the game's own map data for that exact spot: use it to tell the spot apart from similar ones and to describe the way there. A pin's "links" say what connects to what ("Opened by" a switch, "Through" a door): when the player asks how to open or reach something, follow its links to the pin that does it, name that pin, and offer a waypoint to it.`,
         `2. Ground your advice in LIVE_STATE: check what items, abilities and conditions (LIVE_STATE's "timeOrDifficulty", when present) the player actually has right now. If reaching a spot requires something they do NOT yet have in LIVE_STATE, tell them clearly what is needed without spoiling late-game plot twists.`,

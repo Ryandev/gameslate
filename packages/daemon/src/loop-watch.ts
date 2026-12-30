@@ -1,4 +1,4 @@
-import { monotonicMs } from '@gameslate/sources';
+import { monotonicMs } from '@mabelguide/sources';
 
 /*
  * The daemon serves every page, socket and /healthz from one event loop, so a timer's work that
@@ -86,5 +86,5 @@ export class LoopWatch {
     }
 }
 
-/** The daemon's watch: its timers run their work through it, and `gameslate daemon` starts it. */
+/** The daemon's watch: its timers run their work through it, and `mabel daemon` starts it. */
 export const daemonLoop = new LoopWatch(line => console.error(line));

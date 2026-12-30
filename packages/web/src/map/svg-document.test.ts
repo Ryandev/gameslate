@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SVG_TRUSTED_TYPES_POLICY } from '@gameslate/sdk';
+import { SVG_TRUSTED_TYPES_POLICY } from '@mabelguide/sdk';
 import { parseSvgDocument } from './svg-document.js';
 import { parseVectorFloorplan } from './floorplan.js';
 

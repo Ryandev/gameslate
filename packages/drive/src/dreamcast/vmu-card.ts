@@ -12,7 +12,7 @@
  * its mode at 0x64 (bit 0 copy-protected, bit 1 a game) and its size in bytes at 0x68.
  */
 
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 export const VMU_BLOCK = 512;
 export const VMU_BLOCKS = 256;

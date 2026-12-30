@@ -36,7 +36,7 @@ function writeAtomically(file, bytes) {
 
 /**
  * Where freedoom1.wad is, fetching it on first use into `<root>/.cache/freedoom/`.
- * `GAMESLATE_FREEDOOM_ZIP` names a copy of the archive already downloaded (still checked).
+ * `MABEL_FREEDOOM_ZIP` names a copy of the archive already downloaded (still checked).
  * The release pins the archive's sha256, not the WAD's, so the extracted WAD's own sha256 is
  * recorded beside it (from the checked archive) and a cached file is trusted only while it matches.
  * `fetchZip`, `pinned` and `unzip` are injected by tests.
@@ -59,7 +59,7 @@ export async function freedoom1Wad(
         /* a cache that is not what was extracted is fetched again, never used */
         console.error(`ui:demo: ${wad} does not match its recorded sha256: fetching it again`);
     }
-    const file = env.GAMESLATE_FREEDOOM_ZIP;
+    const file = env.MABEL_FREEDOOM_ZIP;
     const zip = checkedFreedomZip(file ? fs.readFileSync(file) : await fetchZip(), pinned);
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-freedoom-wad-'));
     try {

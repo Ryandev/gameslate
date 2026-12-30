@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
-import { Sha1Schema } from '@gameslate/sdk';
-import { monotonicMs, type ConsoleImage } from '@gameslate/sources';
+import { Sha1Schema } from '@mabelguide/sdk';
+import { monotonicMs, type ConsoleImage } from '@mabelguide/sources';
 import { replaceFile } from '../config/replace-file.js';
 
 /*
@@ -192,7 +192,7 @@ export class ImageHashes {
         if (file === null) return;
         try {
             const saved = this.readSaved();
-            /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed string's own field; a guard() closure can't narrow it */
+            /* eslint-disable-next-line mabel/no-manual-guard -- the message is the narrowed string's own field; a guard() closure can't narrow it */
             if (typeof saved === 'string') throw new Error(saved);
             const images = [
                 ...saved.images.filter(i => i.path !== filePath),

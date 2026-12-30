@@ -5,7 +5,7 @@ import type {
     VariantShuffling,
     Walkthrough as WalkthroughData,
     WalkthroughChapter,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import {
     chapterUnread,
     getChapterStatus,
@@ -16,7 +16,7 @@ import {
     walkthroughReach,
     type NextReading,
     type WalkthroughReach,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { useState } from 'react';
 import { DoneMark } from './GuideBits.js';
 import { NextCard, useGoToNext } from './NextCard.js';

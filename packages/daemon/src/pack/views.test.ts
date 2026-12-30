@@ -1,4 +1,4 @@
-import type { GameState, ObjectiveMeta, ServerWsMessage, SessionEvent } from '@gameslate/sdk';
+import type { GameState, ObjectiveMeta, ServerWsMessage, SessionEvent } from '@mabelguide/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PackCatalog } from './pack-views.js';
 import {

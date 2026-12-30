@@ -11,7 +11,7 @@ import {
     type GameState,
     type MapLandmark,
     type VariantShuffling,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { logUnnamedCells } from '../map/unnamed-cell-log.js';
 import { pinAsShownOnMap } from '../spoilers/pinSpoilers.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
@@ -127,7 +127,7 @@ export interface Droppable {
     reference: PromptEntry[];
 }
 
-/* A section with GameSlate's own line over it, or nothing. */
+/* A section with Mabel's own line over it, or nothing. */
 const titled = (name: string, says: string, value: unknown): string[] => [
     ``,
     `${name} (${says}):`,

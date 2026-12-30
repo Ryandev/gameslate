@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Platform } from '@gameslate/sources';
+import type { Platform } from '@mabelguide/sources';
 import { CODES_FLAGS } from './common/codes-report.js';
 import { FIND_FLAGS, runFind } from './common/find-run.js';
 import { platformOfSeries, type SeriesReading } from './common/snapshot-series.js';
 import { withoutPath } from './common/without-path.js';
-import { guard, guardNotNull } from '@gameslate/sdk';
+import { guard, guardNotNull } from '@mabelguide/sdk';
 
 /*
  * What drive does for each console, in one table the commands look up by platform id (drive.ts

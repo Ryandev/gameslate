@@ -9,7 +9,7 @@ import {
     readMonoString,
     type MonoAnswer,
     type MonoQuery,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { gameMemoryOf, type MemoryReader } from '../memory.js';
 import { MonoReader } from './mono-reader.js';

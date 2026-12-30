@@ -9,7 +9,7 @@
  *   build --rehearsal      the same with no tag (a rehearsal run of the workflow, UPDATES-28):
  *                          package.json's version and REHEARSAL_NOTES, which the signer refuses
  *   sign <dir>             in the signing job: checks the committed release-key statement against
- *                          the built-in root key and the GAMESLATE_RELEASE_KEY secret, signs
+ *                          the built-in root key and the MABEL_RELEASE_KEY secret, signs
  *                          <dir>/update-manifest.json and <dir>/linux-manifest.json (the build
  *                          job's files, outside the checkout), and puts the statement beside them
  * Node built-ins only: the signing job installs nothing.
@@ -36,7 +36,7 @@ import {
     verifyFile,
 } from './update-signing.mjs';
 
-export const SECRET = 'GAMESLATE_RELEASE_KEY';
+export const SECRET = 'MABEL_RELEASE_KEY';
 export const MANIFEST = 'update-manifest.json';
 /** The Linux install's own entry, beside the Windows manifest (LINUXINSTALL-20). */
 export const LINUX_MANIFEST = 'linux-manifest.json';
@@ -100,7 +100,7 @@ export function manifestNotes(repoRoot, args) {
 /** Writes release/update-manifest.json for the built zip; returns its path. */
 export function buildManifest(repoRoot, notes) {
     const { version } = JSON.parse(read(repoRoot, 'package.json').toString('utf8'));
-    const zipName = `GameSlate-${version}-windows.zip`;
+    const zipName = `Mabel-${version}-windows.zip`;
     const text = manifestText({
         version,
         zipName,
@@ -117,7 +117,7 @@ export function buildManifest(repoRoot, notes) {
  * release-key statement; returns its path. */
 export function buildLinuxManifest(repoRoot, notes) {
     const { version } = JSON.parse(read(repoRoot, 'package.json').toString('utf8'));
-    const tarName = `gameslate-${version}.tar.gz`;
+    const tarName = `mabel-${version}.tar.gz`;
     const { serial } = parseStatement(read(repoRoot, `${KEYS_DIR}/${STATEMENT}`).toString('utf8'));
     const text = linuxManifestText({
         version,
@@ -166,7 +166,7 @@ export function checkLinuxManifestIsOurs(repoRoot, manifestBytes, tag) {
 
 /* the tarball's own name and address for this release, and a size and sha256 in the right shape */
 function isOurTarball(tarball, version, tag) {
-    const name = `gameslate-${version}.tar.gz`;
+    const name = `mabel-${version}.tar.gz`;
     return (
         tarball?.name === name &&
         tarball?.url === `${RELEASE_DOWNLOADS}/${tag}/${name}` &&

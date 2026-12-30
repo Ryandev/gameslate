@@ -10,8 +10,8 @@ import type {
     MapTrail,
     ObjectiveMeta,
     SessionEvent,
-} from '@gameslate/sdk';
-import { filterHintGraph, guard, variantShuffling } from '@gameslate/sdk';
+} from '@mabelguide/sdk';
+import { filterHintGraph, guard, variantShuffling } from '@mabelguide/sdk';
 import type { ChatOptions } from '../settings/appConfig.js';
 import type { ChatTurn, ReplyAction } from '../ai/llm.js';
 import {

@@ -26,7 +26,7 @@ describe('the first-time read dialog', () => {
                 'Program: 2s2h.elf · process 4123' +
                 'File: ~/Games/2ship/2s2h.elf' +
                 'Build: 1.1.2 (matched by its build id)' +
-                'Started: through GameSlate' +
+                'Started: through Mabel' +
                 'Allow Not now Never',
         );
     });
@@ -101,7 +101,7 @@ describe('the first-time read dialog', () => {
             'Build: 1.1.2 (matched by its build id)',
             "This build isn't one Ship of Harkinian lists for Majora's Mask.",
             'Started: found running',
-            "This program was already running; GameSlate didn't start it.",
+            "This program was already running; Mabel didn't start it.",
         ]);
         expect(d.container.querySelectorAll('.consent-warning.is-error')).toHaveLength(4);
     });
@@ -148,7 +148,7 @@ describe('the first-time read dialog', () => {
                 e.textContent,
                 e.classList.contains('is-error'),
             ]),
-        ).toEqual([["GameSlate couldn't check whether this file is in your game folders.", true]]);
+        ).toEqual([["Mabel couldn't check whether this file is in your game folders.", true]]);
     });
 
     it('SETTINGS-368: a path the daemon could not see is one sentence where the File line would be', () => {
@@ -162,7 +162,7 @@ describe('the first-time read dialog', () => {
             e => e.textContent,
         );
         expect(lines[1]).toBe(
-            "GameSlate can't see which file this is, so it can't tell whether it is in your game folders.",
+            "Mabel can't see which file this is, so it can't tell whether it is in your game folders.",
         );
         expect(d.text()).not.toContain('File:');
     });

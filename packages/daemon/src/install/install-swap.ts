@@ -1,13 +1,13 @@
 import fs from 'node:fs';
 import createDebug from 'debug';
-import { guard, type PluginManifest } from '@gameslate/sdk';
-import { readPluginManifest } from '@gameslate/sdk/host';
+import { guard, type PluginManifest } from '@mabelguide/sdk';
+import { readPluginManifest } from '@mabelguide/sdk/host';
 import { RejectedVersion } from './install-rejected.js';
 import { settleInstall } from './install-recovery.js';
 import type { InstallState } from './install-state.js';
 import { currentDir, dropWorkingCopy, loadedFrom, swapIn } from './install-files.js';
 
-const log = createDebug('gameslate:install');
+const log = createDebug('mabel:install');
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

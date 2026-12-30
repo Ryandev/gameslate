@@ -1,6 +1,6 @@
 import { RAM_BASE, type Width } from './find.js';
 import { newCheat, type Cheat, type CodeTarget, type Use } from './cheats.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * GameShark-style code lines, as the N64's and the PlayStation's devices both write them:

@@ -20,7 +20,7 @@ try {
         format: 'esm',
         jsx: 'automatic',
         loader: { '.css': 'empty' },
-        alias: { '@gameslate/sdk': path.join(root, 'packages/sdk/src/index.ts') },
+        alias: { '@mabelguide/sdk': path.join(root, 'packages/sdk/src/index.ts') },
         banner: {
             js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);",
         },

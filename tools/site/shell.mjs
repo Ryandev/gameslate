@@ -6,7 +6,7 @@
 import { PRODUCT_NAME } from '../brand.mjs';
 
 export const DEMO_PATH = 'demo/';
-export const REPO_URL = 'https://github.com/Ryandev/gameslate';
+export const REPO_URL = 'https://github.com/mabelguide/mabelguide';
 export const RELEASES_URL = `${REPO_URL}/releases/latest`;
 export const INSTALL_URL = `${REPO_URL}#install`;
 export const PLUGIN_DOCS_URL = `${REPO_URL}/blob/main/docs/plugin-architecture.md`;

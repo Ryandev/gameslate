@@ -1,6 +1,6 @@
 import os from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
-import { currentOs, osFor } from '@gameslate/sources';
+import { currentOs, osFor } from '@mabelguide/sources';
 import {
     decodeQName,
     findPrimaryLanIp,
@@ -10,7 +10,7 @@ import {
     primaryLanIp,
 } from './mdns.js';
 
-const NAME = 'gameslate-chimera.local';
+const NAME = 'mabel-chimera.local';
 const label = (s: string) => [s.length, ...Buffer.from(s)];
 const qname = (name: string) => [...name.split('.').flatMap(label), 0];
 function query(name: string, qtype = 1, flags = 0, id = 0): Buffer {
@@ -20,9 +20,9 @@ function query(name: string, qtype = 1, flags = 0, id = 0): Buffer {
 
 describe('decodeQName', () => {
     it('reads labels, lower-cased', () => {
-        const name = 'GameSlate-X.Local';
+        const name = 'Mabel-X.Local';
         expect(decodeQName(Buffer.from(qname(name)), 0)).toEqual({
-            name: 'gameslate-x.local',
+            name: 'mabel-x.local',
             /* a length byte before the first label, one for the dot, and the zero that ends it */
             nextOffset: name.length + 2,
         });
@@ -49,7 +49,7 @@ describe('mdnsAnswerFor', () => {
         expect(answer?.readUInt32BE(answer.length - 10)).toBe(120);
     });
     it('answers ANY, matches case-insensitively', () => {
-        expect(mdnsAnswerFor(query('GAMESLATE-chimera.LOCAL', 255), NAME, ip)).not.toBeNull();
+        expect(mdnsAnswerFor(query('MABEL-chimera.LOCAL', 255), NAME, ip)).not.toBeNull();
     });
     it.each([
         ['another name', query('printer.local')],

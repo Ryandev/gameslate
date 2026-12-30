@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef } from 'react';
-import { layerViewBox } from '@gameslate/sdk';
+import { layerViewBox } from '@mabelguide/sdk';
 import { useOwnFloor } from '../hooks/useSharedFloorFollow.js';
 import { withOwnPlaceOpening } from './openPlace.js';
 import { useFloorTags } from '../hooks/useFloorTags.js';

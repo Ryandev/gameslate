@@ -8,7 +8,7 @@ import type {
     MapLayer,
     PinCategory,
     PinRule,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { IconChat, IconCheck, IconClose, IconRoute } from '../icons.js';
 import { getLandmarkDoneState, isDonePlace, type ReplyAction } from '../ai/llm.js';
 import type { MapPanelProps, SpotHintPayload } from './map-types.js';

@@ -1,5 +1,5 @@
 /*
- * The unreleased plugin builds a remote demo runs over (GAMESLATE_LOCAL_PLUGINS; REMOTE-32, 33):
+ * The unreleased plugin builds a remote demo runs over (MABEL_LOCAL_PLUGINS; REMOTE-32, 33):
  * how they cross from the laptop to the PC's runner. One line of JSON on the run's stdin, after
  * the WebKit token: `[{ id, files: [{ path, base64 }] }]`. It can only say plain files at plain
  * paths, so nothing here has to defend against a tar's links, and it lives in the runner's memory
@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /* the variable the build reads (scripts/fetch-presets.mjs) */
-export const LOCAL_PLUGINS_ENV = 'GAMESLATE_LOCAL_PLUGINS';
+export const LOCAL_PLUGINS_ENV = 'MABEL_LOCAL_PLUGINS';
 /* a built plugin is 1 to 4 MB (2026-12-28): this is room for all of them, not a target */
 export const MAX_PLUGINS_BYTES = 64 * 1024 * 1024;
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;

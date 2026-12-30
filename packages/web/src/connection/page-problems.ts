@@ -1,4 +1,4 @@
-import { PageProblemBodySchema, type MapNotDrawn, type PageProblemBody } from '@gameslate/sdk';
+import { PageProblemBodySchema, type MapNotDrawn, type PageProblemBody } from '@mabelguide/sdk';
 
 /*
  * The page's own failures, sent to the PC as numbers only (docs/specs/reports.md, REPORTS-18):

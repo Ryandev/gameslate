@@ -1,6 +1,6 @@
-import type { KoffiModule } from '@gameslate/sources';
+import type { KoffiModule } from '@mabelguide/sources';
 import type { MenuEntry, TrayApi } from './window.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * user32's and shell32's calls for the tray icon, bound through koffi (docs/specs/windows-tray.md).
@@ -70,7 +70,7 @@ const NIF_ICON = 0x2;
 const NIF_TIP = 0x4;
 const NIF_SHOWTIP = 0x80;
 const NOTIFYICON_VERSION_4 = 4;
-/* GameSlate has one icon on its window */
+/* Mabel has one icon on its window */
 const ICON_ID = 1;
 const MF_STRING = 0x0;
 const MF_GRAYED = 0x1;

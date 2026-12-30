@@ -6,7 +6,7 @@ import {
     type MapLandmark,
     type MapLayer,
     type PinRule,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { getLandmarkDoneState, isDonePlace, isLandmarkHidden, makePinKey } from '../ai/llm.js';
 import { inShownCategory, leftOutOfList } from '../map/pinVisibility.js';
 import { noteLayer } from '../map/map-focus.js';

@@ -3,8 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import createDebug from 'debug';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import type { AssetOutputWire } from '@gameslate/sdk';
-import { loadQuickJs } from '@gameslate/sdk/host';
+import type { AssetOutputWire } from '@mabelguide/sdk';
+import { loadQuickJs } from '@mabelguide/sdk/host';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { builtEvent } from './job-format.js';
 import { runAssetJob, type JobEvent } from './job.js';
@@ -174,7 +174,7 @@ describe('the log line of a failed build', () => {
         const lines: string[] = [];
         const was = createDebug.log;
         const enabled = createDebug.disable();
-        createDebug.enable('gameslate:assets');
+        createDebug.enable('mabel:assets');
         createDebug.log = (...args: unknown[]) => lines.push(args.join(' '));
         try {
             await f();

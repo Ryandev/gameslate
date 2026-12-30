@@ -9,7 +9,7 @@ import {
     meshProblem,
     type AssetOutputWire,
     type ImagePurpose,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadWebpEncoder, type WebpEncoder } from './webp.js';
 import { AssetWriter } from './writer.js';

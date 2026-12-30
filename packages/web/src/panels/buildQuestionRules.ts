@@ -5,7 +5,7 @@ import {
     type PluginsResponse,
     type PluginView,
     type ReadPlace,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { placesOf } from './readGroups.js';
 
@@ -44,15 +44,15 @@ export type BuildQuestionFacts =
 /** The core's words for a game whose files are not found: nothing the plugin wrote but the game's
  * name, and where to look (FIRSTRUN-15, FILES-32). */
 export const FILES_NOT_FOUND =
-    "GameSlate couldn't find this game's files on this PC, so there is nothing to build maps from yet. The game's page in Settings says where it looks.";
+    "Mabel couldn't find this game's files on this PC, so there is nothing to build maps from yet. The game's page in Settings says where it looks.";
 
 /** The core's words for a game whose folder the PC found and won't read (FIRSTRUN-100): said once,
  * whatever the number of folders, with each folder's reason as its own sentence beneath
  * (`refusalSentence`) and the way to the game's page after them (`FOLDERS_REFUSED_MORE`). */
 export const foldersRefusedLead = (folders: number): string =>
     folders === 1
-        ? "GameSlate found a folder for this game but won't read it."
-        : "GameSlate found folders for this game but won't read them.";
+        ? "Mabel found a folder for this game but won't read it."
+        : "Mabel found folders for this game but won't read them.";
 
 export const FOLDERS_REFUSED_MORE = "The game's page in Settings says more.";
 

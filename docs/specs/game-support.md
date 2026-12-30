@@ -5,7 +5,7 @@ against the built code (#427, part A). The maintainer decided on 2026-12-26 "go 
 as proposed, pictures field empty". Part B (what the website and the app draw from it) is not here.
 
 - **SUPPORT-01** A game's support record is one file, `plugin/<game>/support.json`, read by
-  `gameslate-plugin support` in place of the YAML at the top of the game's README. A feature it
+  `mabel-plugin support` in place of the YAML at the top of the game's README. A feature it
   marks `yes` that the built code doesn't have fails the check, as the README's YAML did.
 - **SUPPORT-02** While a plugin repo has not moved, the check still reads the README's YAML. When a
   game has both, the file is read and the YAML ignored, and the check says which it read for each
@@ -28,10 +28,10 @@ as proposed, pictures field empty". Part B (what the website and the app draw fr
   and it is empty: no screenshot of a commercial game is committed anywhere, so the check refuses
   any element in it.
 - **SUPPORT-08** The README's support table is generated from the record: a game's README carries a
-  block between `<!-- gameslate:game-support:start -->` and `<!-- gameslate:game-support:end -->`
+  block between `<!-- mabel:game-support:start -->` and `<!-- mabel:game-support:end -->`
   made from its file, the check fails when it is out of date, and `--write` rewrites it. The top
   README's table is made from the same records.
-- **SUPPORT-09** `gameslate-plugin move-support <gamesDir>` moves a README's YAML into the game's
+- **SUPPORT-09** `mabel-plugin move-support <gamesDir>` moves a README's YAML into the game's
   `support.json` (each true flag the old 27 map onto an id as `yes`, every other id `no`: it can't know `na`; a `yes` no pack can show carries a `seen` saying it was moved, not looked at again),
   takes the YAML off the README and puts the generated block in its place. Run again it changes
   nothing, and it never overwrites a `support.json` that exists (the file is created, not
@@ -70,7 +70,7 @@ typed in". One sdk function, `supportStars`, serves the site, the README table a
   and line breaks collapse to a space, and backslash, `|`, `[`, `]`, `<`, `>` and the backtick each
   get a backslash (the backslash first), in a table cell, the "Not in this game" line, a link's
   label and the game's name in the table, so no text starts a cell, heading, link or tag of its own.
-- **SUPPORT-18** No text field holds the block's markers (anything with `gameslate:game-support`),
+- **SUPPORT-18** No text field holds the block's markers (anything with `mabel:game-support`),
   so the block can always be found and replaced whole.
 - **SUPPORT-19** Every text field has a cap, named in `support-text.ts`: 120 characters for names,
   labels, versions, what it runs in and vitals, 400 for a reason.

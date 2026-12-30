@@ -7,7 +7,7 @@ import type {
     RoomThing,
     SpoilerLevel,
     WalkthroughStep,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { promptParts } from '../testing/chatCase.js';
 import { oneLayerMap, packData, pin, pos, state } from '../testing/fixtures.js';
@@ -895,7 +895,7 @@ describe('limits', () => {
             });
         });
 
-        it('CHAT-24: a name or an id over its limit is not sent, in GameSlate’s words', () => {
+        it('CHAT-24: a name or an id over its limit is not sent, in Mabel’s words', () => {
             const named = tapped({ label: wide(600), context: 'By the wheel.' });
             expect(size(named)).toBeLessThanOrEqual(PROMPT_LIMITS.focusedPin);
             expect(json(named, 'FOCUSED_PIN')).toMatchObject({

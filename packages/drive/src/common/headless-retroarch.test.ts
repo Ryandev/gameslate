@@ -19,7 +19,7 @@ let launcherCfg: string;
 
 beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'headless-retroarch-'));
-    root = path.join(dir, 'gameslate-dev/retroarch-headless');
+    root = path.join(dir, 'mabel-dev/retroarch-headless');
     playerConfig = path.join(dir, '.config/retroarch');
     fs.mkdirSync(playerConfig, { recursive: true });
     fs.writeFileSync(path.join(playerConfig, 'retroarch.cfg'), 'input_player1_start = "enter"\n');

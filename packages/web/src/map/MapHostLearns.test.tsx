@@ -1,4 +1,4 @@
-import type { EnemyActor, GameState } from '@gameslate/sdk';
+import type { EnemyActor, GameState } from '@mabelguide/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { state } from '../testing/fixtures.js';

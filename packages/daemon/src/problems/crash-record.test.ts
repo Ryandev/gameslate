@@ -8,7 +8,7 @@ import { crashRecord, type DaemonBundle } from './crash-record.js';
 /* a bundle of three lines, each mapped to the same line of one source, and its map beside it */
 function bundleWithMap(sources = ['../packages/daemon/src/cli/cli.ts']): DaemonBundle {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-bundle-'));
-    const file = path.join(dir, 'gameslate.mjs');
+    const file = path.join(dir, 'mabel.mjs');
     fs.writeFileSync(file, 'a();\nb();\nc();\n');
     fs.writeFileSync(
         `${file}.map`,
@@ -73,7 +73,7 @@ describe('a daemon crash record', () => {
             kind: 'uncaught-exception',
             frames: [],
         });
-        expect(said).toEqual([expect.stringContaining('gameslate.mjs.map')]);
+        expect(said).toEqual([expect.stringContaining('mabel.mjs.map')]);
     });
 
     it('REPORTS-17: a stack that does not start with its own header gives no frames', () => {

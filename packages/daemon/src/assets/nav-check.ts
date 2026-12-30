@@ -6,7 +6,7 @@ import {
     NavGraphSchema,
     type LocalManifest,
     type NavGraph,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { z } from 'zod';
 
 /*

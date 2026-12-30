@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { MapLayer, MapTrail, NavLink, Position3D } from '@gameslate/sdk';
+import type { MapLayer, MapTrail, NavLink, Position3D } from '@mabelguide/sdk';
 import type { FloorChange, NavMap, Route } from '../nav/navMap.js';
 import { nextTurn, routeStops, routeThrough, startingAt } from '../nav/routeThrough.js';
 import { MARKER_EASE } from '../map/height-shade.js';

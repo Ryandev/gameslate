@@ -1,4 +1,4 @@
-import type { MapTrail, Position3D } from '@gameslate/sdk';
+import type { MapTrail, Position3D } from '@mabelguide/sdk';
 import { AskOnly } from './canAsk.js';
 import { IconChat, IconClose, IconRoute } from '../icons.js';
 import type { ReplyAction } from '../ai/llm.js';

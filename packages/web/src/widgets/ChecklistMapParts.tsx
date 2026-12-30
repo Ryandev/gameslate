@@ -1,4 +1,4 @@
-import { mapCellMarks, type CollectibleEntry, type SpoilerLevel } from '@gameslate/sdk';
+import { mapCellMarks, type CollectibleEntry, type SpoilerLevel } from '@mabelguide/sdk';
 import type { ReactNode } from 'react';
 import { IconMap } from '../icons.js';
 import type { ChecklistRow } from './checklist-rows.js';

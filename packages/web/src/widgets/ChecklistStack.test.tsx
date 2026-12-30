@@ -3,7 +3,7 @@ import {
     type CollectibleEntry,
     type CollectibleSet,
     type SpoilerLevel,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { packData, state } from '../testing/fixtures.js';

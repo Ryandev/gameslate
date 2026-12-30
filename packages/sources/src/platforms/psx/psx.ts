@@ -1,4 +1,4 @@
-import { Bytes, guard } from '@gameslate/sdk';
+import { Bytes, guard } from '@mabelguide/sdk';
 import { codeHits, distinctBases, oneBase, regionsAtLeast } from '../common/code-search.js';
 import {
     isDistinctive,

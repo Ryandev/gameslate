@@ -1,5 +1,5 @@
 ---
-description: Run the GameSlate review lenses over a change and report ranked findings
+description: Run the Mabel review lenses over a change and report ranked findings
 argument-hint: '[git range, default: uncommitted changes, or e.g. main~3..HEAD; or #<issue> for a design]'
 ---
 

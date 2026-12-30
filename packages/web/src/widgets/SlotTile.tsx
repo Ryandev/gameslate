@@ -1,5 +1,5 @@
-import type { Catalogue, CollectibleStatus, GameState, SlotView } from '@gameslate/sdk';
-import { findItemCount } from '@gameslate/sdk';
+import type { Catalogue, CollectibleStatus, GameState, SlotView } from '@mabelguide/sdk';
+import { findItemCount } from '@mabelguide/sdk';
 import type { IconUrl } from './common.js';
 
 const SLOT_CLASS: Record<CollectibleStatus, string> = {

@@ -120,8 +120,8 @@ export async function checkTitleStrips(page, game, expect) {
     );
     expect(
         game,
-        settings?.title === 'GameSlate settings',
-        `Settings is titled "${settings?.title}", not "GameSlate settings" (SETTINGS-300)`,
+        settings?.title === 'Mabel settings',
+        `Settings is titled "${settings?.title}", not "Mabel settings" (SETTINGS-300)`,
     );
     expect(
         game,

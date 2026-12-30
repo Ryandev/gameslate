@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GameManifest, MapTrail, SpoilerLevel } from '@gameslate/sdk';
+import type { GameManifest, MapTrail, SpoilerLevel } from '@mabelguide/sdk';
 import { resolveTrailFromReplyOrQuery } from './ai/reply-actions.js';
 import { MapPanel } from './map/MapPanel.js';
 import { routeBanner, type NextNaming } from './map/route-words.js';

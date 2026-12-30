@@ -1,5 +1,5 @@
 {
-  "name": "@gameslate/daemon",
+  "name": "@mabelguide/daemon",
   "version": "0.1.0",
   "private": true,
   "license": "GPL-3.0-or-later",
@@ -8,14 +8,14 @@
     ".": "./src/index.ts"
   },
   "bin": {
-    "gameslate": "./dist/cli/cli.js"
+    "mabel": "./dist/cli/cli.js"
   },
   "dependencies": {
-    "@gameslate/drive": "workspace:^",
-    "@gameslate/sdk": "workspace:^",
-    "@gameslate/sources": "workspace:^",
     "@jitl/quickjs-wasmfile-release-sync": "0.31.0",
     "@jsquash/webp": "1.5.0",
+    "@mabelguide/drive": "workspace:^",
+    "@mabelguide/sdk": "workspace:^",
+    "@mabelguide/sources": "workspace:^",
     "debug": "^4",
     "quickjs-emscripten-core": "0.31.0",
     "ws": "^8.18.0",

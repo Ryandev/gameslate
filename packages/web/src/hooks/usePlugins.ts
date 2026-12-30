@@ -10,7 +10,7 @@ import {
     type PluginPreview,
     type PluginsResponse,
     guard,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /*
  * The cog's view of the daemon's plugins: what's installed, the feature switches, and the
@@ -22,7 +22,7 @@ const PreviewResponseSchema = z.object({ preview: PluginPreviewSchema });
 
 /** Said after a change this page made, so every reader of the PC's plugins here reads again now
  * (a Not now on the pop-up is a button on the Map a moment later), not at its next poll. */
-export const CHANGED = 'gameslate:plugins-changed';
+export const CHANGED = 'mabel:plugins-changed';
 
 const JOB_POLL_MS = 1000;
 const IDLE_POLL_MS = 5000;

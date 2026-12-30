@@ -37,7 +37,7 @@ describe('the engine build is pinned', () => {
         const check = read('tools/ui-check-demo-page.mjs');
         expect(check).not.toMatch(/devNull|\/dev\/null/);
         expect(check).toMatch(
-            /if \(process\.env\.GAMESLATE_DEMO_SHOT\) \{\s*await [\w.]+\.screenshot\(\{ path: process\.env\.GAMESLATE_DEMO_SHOT \}\)/,
+            /if \(process\.env\.MABEL_DEMO_SHOT\) \{\s*await [\w.]+\.screenshot\(\{ path: process\.env\.MABEL_DEMO_SHOT \}\)/,
         );
     });
 
@@ -125,8 +125,8 @@ echo "stub build $n"
                 encoding: 'utf8',
                 env: {
                     ...process.env,
-                    GAMESLATE_ENGINE_PINNED: pinned,
-                    GAMESLATE_ENGINE_CACHE: path.join(dir, 'cache'),
+                    MABEL_ENGINE_PINNED: pinned,
+                    MABEL_ENGINE_CACHE: path.join(dir, 'cache'),
                 },
             },
         );
@@ -222,7 +222,7 @@ describe.skipIf(process.platform === 'win32')('verifying an engine another job b
             const verify = () =>
                 spawnSync('bash', [path.join(ENGINE, 'verify-engine.sh'), engine], {
                     encoding: 'utf8',
-                    env: { ...process.env, GAMESLATE_ENGINE_PINNED: pinned },
+                    env: { ...process.env, MABEL_ENGINE_PINNED: pinned },
                 });
             expect(verify().status).toBe(0);
             fs.writeFileSync(path.join(engine, 'websockets-doom.js'), 'tampered');

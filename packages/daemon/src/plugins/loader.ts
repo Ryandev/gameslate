@@ -9,7 +9,7 @@ import {
     type GamePack,
     type PluginManifest,
     type RefusedPlugin,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import {
     type WasmFile,
     inspectPlugin,
@@ -18,7 +18,7 @@ import {
     REGISTRY_DIR,
     type InspectedPlugin,
     type InspectOptions,
-} from '@gameslate/sdk/host';
+} from '@mabelguide/sdk/host';
 import { assetCodeHash, type InstalledAssetCode } from '../assets/build-record.js';
 import { pinnedSources, type PinnedSource } from '../config/build-pins.js';
 import { pluginFolderProblem, type PcGameFolders } from '../game-folders/game-folders.js';
@@ -34,7 +34,7 @@ import { releasePinned } from './release-pin.js';
  * in the cog (`refused`). Folders later in the list override earlier ones (a player's install
  * over the presets).
  *
- * The checks and the sandboxes are the sdk's (`@gameslate/sdk/host`, the same ones plugin repos
+ * The checks and the sandboxes are the sdk's (`@mabelguide/sdk/host`, the same ones plugin repos
  * test with): live code (packs and memory sources) runs in a QuickJS sandbox per plugin.
  * Asset code runs in its own sandbox, in a worker, when an extraction job runs (assets/). No
  * plugin code runs anywhere else.

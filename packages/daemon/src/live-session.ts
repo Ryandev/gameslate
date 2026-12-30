@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { wallClockMs } from '@gameslate/sources';
+import { wallClockMs } from '@mabelguide/sources';
 import type {
     GameCapability,
     GameState,
@@ -9,7 +9,7 @@ import type {
     SessionEvent,
     SpotlightTarget,
     UnsupportedVersion,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /** What every screen is shown now: the daemon's one live record, shared by the ingest path and
  * the WebSocket sessions so a new screen's welcome matches what the others already have. */

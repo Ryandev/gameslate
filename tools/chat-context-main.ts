@@ -14,7 +14,7 @@ import {
     SpoilerLevelSchema,
     type GameManifest,
     type ServerWsMessage,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { z } from 'zod';
 import {
     hideKey,

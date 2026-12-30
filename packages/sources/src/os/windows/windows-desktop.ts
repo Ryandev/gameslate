@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import type { OsDesktop, UninstallRecord } from '../os.js';
 import { installIn, readUninstallRecords } from './windows-install.js';
 
@@ -14,11 +14,11 @@ export function windowsExplorerPath(env: NodeJS.ProcessEnv): string {
 
 const set = (value: string | undefined): boolean => value !== undefined && value !== '';
 
-/** `<folder>` of `<folder>\\app\\GameSlate.exe`, or null for any other program (UNINSTALL-09). */
+/** `<folder>` of `<folder>\\app\\Mabel.exe`, or null for any other program (UNINSTALL-09). */
 export function windowsInstallFolder(execPath: string): string | null {
     const appDir = path.win32.dirname(execPath);
     const isBundle =
-        path.win32.basename(execPath).toLowerCase() === 'gameslate.exe' &&
+        path.win32.basename(execPath).toLowerCase() === 'mabel.exe' &&
         path.win32.basename(appDir).toLowerCase() === 'app';
     return isBundle ? path.win32.dirname(appDir) : null;
 }

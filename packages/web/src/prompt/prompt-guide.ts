@@ -15,7 +15,7 @@ import {
     type PackData,
     type WalkthroughChapter,
     type WalkthroughStep,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { nextPlace } from '../widgets/next-place.js';
 import { stepHowOpen } from '../widgets/step-how.js';
@@ -29,7 +29,7 @@ import { promptJson } from './prompt-data.js';
  * it, no more of each than Missions draws at the player's level.
  */
 
-/** GameSlate's own words where the directions wait for Show how (CHAT-15). */
+/** Mabel's own words where the directions wait for Show how (CHAT-15). */
 export const UNOPENED =
     'The guide has directions for this step and the player has not opened them (Show how): do not present your own as the guide’s.';
 const FINISHED = 'Every step the game tracks is done.';

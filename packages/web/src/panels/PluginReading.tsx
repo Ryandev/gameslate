@@ -1,10 +1,10 @@
 import { useContext } from 'react';
-import { NEVER_READ, type PluginsResponse, type PluginView } from '@gameslate/sdk';
+import { NEVER_READ, type PluginsResponse, type PluginView } from '@mabelguide/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { MayChange } from './PluginFiles.js';
 
 /*
- * What GameSlate reads, in Settings → Plugins (docs/specs/settings.md, SETTINGS-71 to 79): the
+ * What Mabel reads, in Settings → Plugins (docs/specs/settings.md, SETTINGS-71 to 79): the
  * games being read now, what each plugin may read, Block / Allow for each game, and the blocks
  * that name nothing offered now. Every word from a manifest or a game is shown as text; the
  * labels are the core's.
@@ -88,7 +88,7 @@ export function BlocksNotOffered({
         <>
             {blocks.problem && (
                 <p className="plugin-job-note is-error" role="alert">
-                    {blocks.problem}: GameSlate reads no game and builds no maps until the file
+                    {blocks.problem}: Mabel reads no game and builds no maps until the file
                     reading-blocks.json in its config folder is fixed or removed.
                 </p>
             )}

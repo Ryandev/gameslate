@@ -1,5 +1,5 @@
 import { act } from 'react';
-import type { GameState, ServerWsMessage } from '@gameslate/sdk';
+import type { GameState, ServerWsMessage } from '@mabelguide/sdk';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LiveTransport } from '../session/liveSocket.js';
@@ -131,12 +131,12 @@ describe('useLiveSession keeps no game', () => {
     beforeEach(() => localStorage.clear());
 
     it("SHELL-23: a game's state is neither restored from an old visit nor stored; its id is, for Last played", () => {
-        localStorage.setItem('gameslate.lastState', JSON.stringify(STATE));
-        localStorage.setItem('gameslate.lastGameId', 'old-game');
+        localStorage.setItem('mabel.lastState', JSON.stringify(STATE));
+        localStorage.setItem('mabel.lastGameId', 'old-game');
         const hook = renderHook(() => useLiveSession());
         expect(hook.result.current.gameState).toBeNull();
         expect(hook.result.current.gameId).toBe('old-game');
-        expect(localStorage.getItem('gameslate.lastState')).toBeNull();
+        expect(localStorage.getItem('mabel.lastState')).toBeNull();
         act(() =>
             FakeSocket.last.onmessage?.({
                 data: JSON.stringify({
@@ -153,8 +153,8 @@ describe('useLiveSession keeps no game', () => {
         );
         expect(hook.result.current.gameId).toBe('new-game');
         expect(hook.result.current.gameState?.locationId).toBe('temple');
-        expect(localStorage.getItem('gameslate.lastGameId')).toBe('new-game');
-        expect(localStorage.getItem('gameslate.lastState')).toBeNull();
+        expect(localStorage.getItem('mabel.lastGameId')).toBe('new-game');
+        expect(localStorage.getItem('mabel.lastState')).toBeNull();
         hook.unmount();
     });
 });

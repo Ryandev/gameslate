@@ -22,8 +22,7 @@ import {
  */
 
 const SCRIPT = fileURLToPath(new URL('../deploy/gs-steam-entry', import.meta.url));
-const NO_BROWSER =
-    "This PC has no browser GameSlate can use, so it can't be opened from Steam here.\n";
+const NO_BROWSER = "This PC has no browser Mabel can use, so it can't be opened from Steam here.\n";
 
 const z = (text: string) => Buffer.from(`${text}\0`);
 const i32 = (value: number) => {
@@ -73,9 +72,9 @@ let root = '';
 const home = () => path.join(root, 'home');
 const config = (user = '1234') => path.join(home(), '.local/share/Steam/userdata', user, 'config');
 const file = (user?: string) => path.join(config(user), 'shortcuts.vdf');
-const backup = () => `${file()}.gameslate-backup`;
+const backup = () => `${file()}.mabel-backup`;
 const proc = () => path.join(root, 'proc');
-const art = () => path.join(home(), '.local/share/gameslate/web/steam');
+const art = () => path.join(home(), '.local/share/mabel/web/steam');
 
 const makeSteam = (bytes: Buffer | null = TWO, user?: string) => {
     fs.mkdirSync(config(user), { recursive: true });
@@ -87,7 +86,7 @@ const startProgram = (name: string) => {
 };
 
 function run(args: string, options: { browser?: boolean; os?: string } = {}) {
-    const node = path.join(home(), '.local/share/gameslate/node/bin/node');
+    const node = path.join(home(), '.local/share/mabel/node/bin/node');
     if (!fs.existsSync(node)) {
         fs.mkdirSync(path.dirname(node), { recursive: true });
         fs.symlinkSync(process.execPath, node);
@@ -128,12 +127,12 @@ describe("adding it to Steam's list", () => {
         fs.chmodSync(file(), 0o640);
         const added = add();
         expect(added.stderr).toBe('');
-        expect(added.stdout).toContain('Added GameSlate to Steam');
+        expect(added.stdout).toContain('Added Mabel to Steam');
         const now = fs.readFileSync(file());
         /* the old file but for its two closing bytes, then our entry, then the closing bytes */
         expect(now.subarray(0, TWO.length - 2).equals(TWO.subarray(0, -2))).toBe(true);
         expect([...now.subarray(-2)]).toEqual([8, 8]);
-        expect(readShortcuts(now).map(s => s.name)).toEqual(['One', 'Two', 'GameSlate']);
+        expect(readShortcuts(now).map(s => s.name)).toEqual(['One', 'Two', 'Mabel']);
         expect(readShortcuts(now)[2]).toMatchObject({
             exe: `"${SCRIPT}"`,
             startDir: `"${home()}"`,
@@ -144,7 +143,7 @@ describe("adding it to Steam's list", () => {
         expect(fs.readdirSync(config()).sort()).toEqual([
             'grid',
             'shortcuts.vdf',
-            'shortcuts.vdf.gameslate-backup',
+            'shortcuts.vdf.mabel-backup',
         ]);
     });
 
@@ -170,7 +169,7 @@ describe("adding it to Steam's list", () => {
         makeSteam(TWO, '99');
         fs.mkdirSync(config('0'), { recursive: true });
         add();
-        expect(readShortcuts(fs.readFileSync(file())).map(s => s.name)).toEqual(['GameSlate']);
+        expect(readShortcuts(fs.readFileSync(file())).map(s => s.name)).toEqual(['Mabel']);
         expect(readShortcuts(fs.readFileSync(file('99')))).toHaveLength(3);
         expect(fs.existsSync(file('0'))).toBe(false);
         expect(fs.existsSync(backup())).toBe(false);
@@ -219,14 +218,14 @@ describe('taking it out', () => {
     it('STEAMENTRY-07: added then removed, the file is as it was, byte for byte', () => {
         makeSteam();
         add();
-        expect(remove().stdout).toContain('Took GameSlate out of Steam');
+        expect(remove().stdout).toContain('Took Mabel out of Steam');
         expect(fs.readFileSync(file()).equals(TWO)).toBe(true);
         expect(remove().stdout).toContain("isn't in Steam");
     });
 
     it('STEAMENTRY-07: from the middle, the others keep their bytes and their order, numbered as Steam does', () => {
-        const alike = game('GameSlate', '"/games/other/gs-steam-entry"');
-        makeSteam(listOf(game('One'), game('GameSlate', `"${SCRIPT}"`), alike, game('Two')));
+        const alike = game('Mabel', '"/games/other/gs-steam-entry"');
+        makeSteam(listOf(game('One'), game('Mabel', `"${SCRIPT}"`), alike, game('Two')));
         remove();
         const now = fs.readFileSync(file());
         expect(now.equals(listOf(game('One'), alike, game('Two')))).toBe(true);
@@ -237,7 +236,7 @@ describe('taking it out', () => {
 describe("the entry's pictures", () => {
     const grid = (user?: string) => path.join(config(user), 'grid');
     const inGrid = (name: string, user?: string) => path.join(grid(user), name);
-    const record = () => path.join(home(), '.local/share/gameslate/steam-pictures.json');
+    const record = () => path.join(home(), '.local/share/mabel/steam-pictures.json');
     /* each file there and what it holds; a link shows as one */
     const pictures = (user?: string) =>
         Object.fromEntries(
@@ -293,7 +292,7 @@ describe("the entry's pictures", () => {
         makeSteam();
         startProgram('steam');
         /* shortcuts.py: crc32(cmd + name) | 0x80000000 */
-        const id = (crc32(`"${SCRIPT}"GameSlate`) | 0x80000000) >>> 0;
+        const id = (crc32(`"${SCRIPT}"Mabel`) | 0x80000000) >>> 0;
         const added = run('shortcut add', { os: 'chimeraos' });
         expect([added.status, added.stderr]).toEqual([0, '']);
         expect(pictures()).toEqual(four(id));
@@ -342,7 +341,7 @@ describe("the entry's pictures", () => {
         name => {
             withOurs();
             fs.mkdirSync(grid());
-            const id = name === 'debian' ? ID : (crc32(`"${SCRIPT}"GameSlate`) | 0x80000000) >>> 0;
+            const id = name === 'debian' ? ID : (crc32(`"${SCRIPT}"Mabel`) | 0x80000000) >>> 0;
             fs.symlinkSync(path.join(art(), 'poster.png'), inGrid(`${id}p.png`));
             fs.symlinkSync(path.join(art(), 'poster.png'), inGrid('7p.png'));
             run('shortcut add', { os: name });
@@ -387,7 +386,7 @@ describe("the entry's pictures", () => {
             const added = run('shortcut add', { os: name });
             expect([added.status, added.stderr]).toEqual([0, '']);
             expect(added.stdout).toContain(
-                "GameSlate's pictures were left as they are for the Steam account 1234: ",
+                "Mabel's pictures were left as they are for the Steam account 1234: ",
             );
             expect(Object.keys(pictures('99'))).toHaveLength(5);
             const removed = run('shortcut remove', { os: name });
@@ -447,8 +446,8 @@ describe("the entry's pictures", () => {
         fs.writeFileSync(path.join(`${record()}.damaged`, 'keep'), 'x');
         const added = add();
         expect([added.status, added.stderr]).toEqual([0, '']);
-        expect(added.stdout).toContain("GameSlate's pictures were left as they are: ");
-        expect(readShortcuts(fs.readFileSync(file())).map(x => x.name)).toContain('GameSlate');
+        expect(added.stdout).toContain("Mabel's pictures were left as they are: ");
+        expect(readShortcuts(fs.readFileSync(file())).map(x => x.name)).toContain('Mabel');
     });
 
     it('STEAMENTRY-25: a damaged record is replaced by the next update, which writes a good one', () => {
@@ -497,11 +496,11 @@ describe("the entry's pictures", () => {
     it('STEAMENTRY-26: on ChimeraOS an uninstall whose Node can’t run still takes ours out, and not the player’s', () => {
         makeSteam();
         run('shortcut add', { os: 'chimeraos' });
-        const id = (crc32(`"${SCRIPT}"GameSlate`) | 0x80000000) >>> 0;
+        const id = (crc32(`"${SCRIPT}"Mabel`) | 0x80000000) >>> 0;
         fs.writeFileSync(inGrid(`${id}p.png`), 'mine');
         fs.writeFileSync(inGrid('77_logo.jpg'), 'our logo');
         fs.writeFileSync(inGrid('notes.png'), 'our logo');
-        const node = path.join(home(), '.local/share/gameslate/node/bin/node');
+        const node = path.join(home(), '.local/share/mabel/node/bin/node');
         fs.rmSync(node);
         fs.writeFileSync(node, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
         const removed = run('shortcut remove', { os: 'chimeraos' });
@@ -515,12 +514,12 @@ describe("the entry's pictures", () => {
 
     it('STEAMENTRY-23: on ChimeraOS an uninstall with no program left to do it with still ends well', () => {
         run('shortcut add', { os: 'chimeraos' });
-        const node = path.join(home(), '.local/share/gameslate/node/bin/node');
+        const node = path.join(home(), '.local/share/mabel/node/bin/node');
         fs.rmSync(node);
         fs.writeFileSync(node, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
         const removed = run('shortcut remove', { os: 'chimeraos' });
         expect(removed.status).toBe(0);
-        expect(removed.stdout).toContain("GameSlate's pictures in Steam were left as they are.");
+        expect(removed.stdout).toContain("Mabel's pictures in Steam were left as they are.");
         expect(removed.stdout).toContain('goes from Steam');
     });
 
@@ -529,13 +528,13 @@ describe("the entry's pictures", () => {
         add();
         newArt();
         /* the third picture can't be written: two are new, three old */
-        fs.mkdirSync(`${inGrid(`${ID}p.png`)}.gameslate-new`);
+        fs.mkdirSync(`${inGrid(`${ID}p.png`)}.mabel-new`);
         expect(add().stdout).toContain('left as they are');
         expect(
             new Set(Object.values(four(ID))).has(fs.readFileSync(inGrid(`${ID}_logo.png`), 'utf8')),
         ).toBe(true);
         expect(fs.readFileSync(inGrid(`${ID}.png`), 'utf8')).toBe('new banner');
-        fs.rmdirSync(`${inGrid(`${ID}p.png`)}.gameslate-new`);
+        fs.rmdirSync(`${inGrid(`${ID}p.png`)}.mabel-new`);
         remove();
         expect(pictures()).toEqual({});
     });
@@ -554,7 +553,7 @@ describe('when the list is left alone', () => {
             );
             expect(fs.readFileSync(file()).equals(TWO)).toBe(true);
             expect(fs.readdirSync(config())).toEqual(['shortcuts.vdf']);
-            const ours = listOf(game('One'), game('GameSlate', `"${SCRIPT}"`));
+            const ours = listOf(game('One'), game('Mabel', `"${SCRIPT}"`));
             fs.writeFileSync(file(), ours);
             expect(remove().stderr).toContain('shortcut remove');
             expect(fs.readFileSync(file()).equals(ours)).toBe(true);
@@ -679,7 +678,7 @@ describe("the Linux install's offer", () => {
         name => {
             makeSteam();
             answer('y\n');
-            expect(run('offer', { os: name }).stdout).toContain('Add GameSlate to Steam');
+            expect(run('offer', { os: name }).stdout).toContain('Add Mabel to Steam');
             expect(scanShortcuts(fs.readFileSync(file())).entries).toHaveLength(3);
             expect(run('offer', { os: name }).stdout).toBe('');
         },

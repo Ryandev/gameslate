@@ -5,7 +5,7 @@ import {
     type ActorDrop,
     type ActorFacts,
     type GameState,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { ReactNode } from 'react';
 import { DoneMark } from './GuideBits.js';
 import { RevealButton, UnseenMark, useSpoilers } from './Spoilers.js';

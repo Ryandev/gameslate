@@ -3,8 +3,8 @@ import type {
     GameState,
     WalkthroughChapter,
     WalkthroughStep,
-} from '@gameslate/sdk';
-import { evaluate, spoilerKey, type SpoilerView, type WalkthroughReach } from '@gameslate/sdk';
+} from '@mabelguide/sdk';
+import { evaluate, spoilerKey, type SpoilerView, type WalkthroughReach } from '@mabelguide/sdk';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { UnseenRow, useSpoilers } from './Spoilers.js';
 

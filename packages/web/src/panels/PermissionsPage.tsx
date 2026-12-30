@@ -11,7 +11,7 @@ import { hashOfPluginPlace } from '../settings/plugin-hash.js';
 import { FilesAsk } from './PluginFiles.js';
 import { UNPAIRED_NOTE } from './pairing-notes.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
-import type { FileGrant, PluginsResponse, PluginView, ReadPlace } from '@gameslate/sdk';
+import type { FileGrant, PluginsResponse, PluginView, ReadPlace } from '@mabelguide/sdk';
 import { FilesSection } from './PermissionDetails.js';
 import { SwitchRow } from './PermissionSwitch.js';
 import { AskAgain } from './AskAgain.js';
@@ -95,7 +95,7 @@ function GameSwitches(props: {
         <>
             <div className="settings-section">
                 <SwitchRow
-                    label="Let GameSlate read this game"
+                    label="Let Mabel read this game"
                     on={read.on}
                     usable={usable(read)}
                     saving={api.isSaving(savingKey({ route: 'read', gameId, on: !read.on }))}
@@ -145,7 +145,7 @@ function RemoveButton(props: { game: GamePermissions; api: PermissionsApi }) {
                     : 'Remove permissions'}
             </SettingsButton>
             <p className="plugin-row-line">
-                GameSlate stops reading this game, and asks you next time.
+                Mabel stops reading this game, and asks you next time.
             </p>
             {asking && (
                 <SettingsPopup
@@ -341,7 +341,7 @@ export function PermissionsPage(props: {
             </>
         );
     if (api.data === null && api.error === null)
-        return <p className="plugin-row-line">Reading what GameSlate may do…</p>;
+        return <p className="plugin-row-line">Reading what Mabel may do…</p>;
     return (
         <div className="plugins-page">
             {api.data !== null && api.data.problem !== null && (

@@ -25,7 +25,7 @@ export {
 } from './reading-blocks-file.js';
 
 /*
- * What the player blocked GameSlate from reading (docs/specs/settings.md, SETTINGS-73..77, 264):
+ * What the player blocked Mabel from reading (docs/specs/settings.md, SETTINGS-73..77, 264):
  * a game's switches are in the per-game store (`permissions.json`), and the folders map builds may
  * not use, as the cog offers them, are in `<configDir>/reading-blocks.json`. Both are read at each
  * use so a fix by hand takes effect at once; either one that can't be used blocks everything

@@ -115,7 +115,7 @@ describe('WINGAME-07: the game is opened for reading only as the run that was al
         expect(reader.pid).toBe(700);
     });
 
-    it('WINGAME-07: a process running with more rights than GameSlate is said as access denied', () => {
+    it('WINGAME-07: a process running with more rights than Mabel is said as access denied', () => {
         const r = openGame(k32Of(layout(), { refuse: 5 }).k32, run);
         expect(r).toEqual({ refused: 'access-denied', code: 5 });
     });

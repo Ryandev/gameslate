@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { PLATFORMS, type ConsoleImage, type Platform } from '@gameslate/sources';
+import { PLATFORMS, type ConsoleImage, type Platform } from '@mabelguide/sources';
 import { storedZip } from './n64/m64-bk2.js';
 import { movieSyncSettings } from './n64/bk2-settings.js';
 import {
@@ -24,7 +24,7 @@ import { tasInput } from './n64/altered-run.js';
 import { frameDir, writeRamSnapshot } from './common/snapshot-series.js';
 import { type DriveConsole, imagePinOf, platformOfGame, tasOfGame } from './drive-consoles.js';
 
-describe('gameslate drive', () => {
+describe('mabel drive', () => {
     it.each([
         [undefined, undefined],
         ['5000', 5000],
@@ -55,7 +55,7 @@ describe('gameslate drive', () => {
             throw new Error(`--collect ${what} BizHawk`);
         };
         const host: BizhawkHost = {
-            gameslateDir: () => path.join(root, 'GameSlate'),
+            mabelDir: () => path.join(root, 'Mabel'),
             windowsPath: p => `W:${p}`,
             release: never('fetched'),
             install: never('installed'),
@@ -103,7 +103,7 @@ describe('gameslate drive', () => {
         process.env.HOME = root;
         let script = '';
         const host: BizhawkHost = {
-            gameslateDir: () => path.join(root, 'GameSlate'),
+            mabelDir: () => path.join(root, 'Mabel'),
             windowsPath: p => `W:${p}`,
             release: tag => ({
                 tag_name: tag,
@@ -164,7 +164,7 @@ describe('gameslate drive', () => {
                 log: () => undefined,
             };
             expect(await tasInBizhawk(run, host)).toBe(0);
-            const runs = path.join(root, 'GameSlate', 'runs');
+            const runs = path.join(root, 'Mabel', 'runs');
             const record: unknown = JSON.parse(
                 fs.readFileSync(path.join(runs, fs.readdirSync(runs)[0] ?? '', 'run.json'), 'utf8'),
             );
@@ -193,7 +193,7 @@ describe('gameslate drive', () => {
         let script = '';
         let played = Buffer.alloc(0);
         const host: BizhawkHost = {
-            gameslateDir: () => path.join(root, 'GameSlate'),
+            mabelDir: () => path.join(root, 'Mabel'),
             windowsPath: p => `W:${p}`,
             release: tag => ({
                 tag_name: tag,
@@ -253,7 +253,7 @@ describe('gameslate drive', () => {
                 log: () => undefined,
             };
             expect(await tasInBizhawk(run, host)).toBe(0);
-            const runs = path.join(root, 'GameSlate', 'runs');
+            const runs = path.join(root, 'Mabel', 'runs');
             const record: unknown = JSON.parse(
                 fs.readFileSync(path.join(runs, fs.readdirSync(runs)[0] ?? '', 'run.json'), 'utf8'),
             );
@@ -361,8 +361,8 @@ describe('gameslate drive', () => {
         } finally {
             process.stdout.write = original;
         }
-        expect(out[0]).toMatch(/^usage: gameslate drive tas /);
-        expect(out[1]).toMatch(/^usage: gameslate drive freeze /);
+        expect(out[0]).toMatch(/^usage: mabel drive tas /);
+        expect(out[1]).toMatch(/^usage: mabel drive freeze /);
     });
 
     it('prints its usage for an unknown or incomplete command', async () => {
@@ -377,7 +377,7 @@ describe('gameslate drive', () => {
         } finally {
             console.error = original;
         }
-        expect(errors[0]).toMatch(/usage: gameslate drive/);
+        expect(errors[0]).toMatch(/usage: mabel drive/);
     });
 
     it('splits --flags from the arguments in order', () => {
@@ -403,7 +403,7 @@ describe('drive find and codes, by the console that made the series', () => {
         }
     };
     const series = (write: (dir: string, frame: number, value: number) => void) => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-drive-series-'));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-drive-series-'));
         [5, 9, 12].forEach((value, i) => write(dir, (i + 1) * 600, value));
         return dir;
     };

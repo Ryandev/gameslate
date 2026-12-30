@@ -1,4 +1,4 @@
-import type { NavLink } from '@gameslate/sdk';
+import type { NavLink } from '@mabelguide/sdk';
 
 /*
  * Pulling a route tight through a row of openings (the funnel algorithm), so it reads like a walk,

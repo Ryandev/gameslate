@@ -18,7 +18,7 @@ function fakeHost() {
     const releases: string[] = [];
     const host: BizhawkHost = {
         ...windowsBizhawkHost,
-        gameslateDir: () => path.join(root, 'GameSlate'),
+        mabelDir: () => path.join(root, 'Mabel'),
         release: tag => {
             releases.push(tag);
             return {

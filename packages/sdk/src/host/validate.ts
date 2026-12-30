@@ -11,7 +11,7 @@ import type { WasmFile } from './wasm-host.js';
 import { registryPinCategoryProblems, registryPinCellProblems } from './plugin-registry.js';
 
 /*
- * `gameslate-plugin validate`: the core's own checks (inspect.ts), then the author's, which the
+ * `mabel-plugin validate`: the core's own checks (inspect.ts), then the author's, which the
  * core doesn't refuse a plugin over (registry pins in a category their pack doesn't declare, a
  * manifest build no source reads, a WebAssembly import whose `minSdk` is missing).
  * The bin prints `report` and `problems` and exits 1 when there are problems.
@@ -173,7 +173,7 @@ export function missingMapProblems(
 /**
  * Builds a game's manifest entry lists that none of its sources reads. The core refuses the other
  * way (code reading a build the manifest lacks); a listed build nothing reads still asks every
- * player for a permission it never uses (gameslate-n64's manifest test, now here).
+ * player for a permission it never uses (mabelguide-n64's manifest test, now here).
  */
 export function unreadBuildProblems(
     manifest: Pick<PluginManifest, 'games'>,

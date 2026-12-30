@@ -12,7 +12,7 @@ import {
     type Position3D,
     type RoomThing,
     type RoomThingKind,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import createDebug from 'debug';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { promptJson } from './prompt-data.js';
@@ -21,10 +21,10 @@ import { PROMPT_LIMITS, PROMPT_TEXT_MAX } from './prompt-limits.js';
 /*
  * The prompt's ROOM section (CHAT-21, CHAT-22): the things to use in the room the player stands in.
  * Their words are the catalogue's; what is where, the built map's; the state, distance and direction
- * GameSlate's own words.
+ * Mabel's own words.
  */
 
-const debug = createDebug('gameslate:prompt');
+const debug = createDebug('mabel:prompt');
 
 const MAX_THINGS = 16;
 /* what the section's keys and its "not shown" line may take of the limit */

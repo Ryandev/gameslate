@@ -5,7 +5,7 @@ import type {
     MapLandmark,
     MapTrail,
     SpoilerLevel,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { resolveTrailFromReplyOrQuery } from './ai/reply-actions.js';
 import { MapPanel } from './map/MapPanel.js';
 import { routeBanner } from './map/route-words.js';

@@ -3,7 +3,7 @@ import { HIDDEN, hideKeyShapes, holdsKeyShape, wrongAiForKey } from './key-shape
 import { limitMessage, limitState, type UsageRecord } from './llm-usage.js';
 import { isOwnNetworkAddress } from '../connection/own-network.js';
 import * as page from '../connection/secure-page.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * Which AI the chat talks to, set per device in Settings → Chat AI and kept in its localStorage
@@ -53,7 +53,7 @@ export interface AiKindInfo {
      * other type spends the player's money, so chat needs a limit before it sends anything. */
     noCharge?: string;
     /** where a dollar estimate's prices come from (SETTINGS-37): the provider's model list,
-     * GameSlate's own price table (ai-prices.ts), or nowhere */
+     * Mabel's own price table (ai-prices.ts), or nowhere */
     prices: PriceSource;
 }
 
@@ -288,7 +288,7 @@ export function modelFor(s: LlmSettings, fast: boolean): string {
 /* ---- The one door (SETTINGS-24) ---- */
 
 /** Where this device keeps its AI settings: read and written only here. */
-const LLM_SETTINGS_KEY = 'gameslate.llmSettings';
+const LLM_SETTINGS_KEY = 'mabel.llmSettings';
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -376,7 +376,7 @@ export function keyDestinationProblem(
     const target = originOf(url);
     const allowed = keyOrigin(e);
     if (target === null || allowed === null || target !== allowed) {
-        return `Your AI key only goes to ${allowed ?? 'the address in Settings'}, so GameSlate didn't send this request to ${target ?? url}.`;
+        return `Your AI key only goes to ${allowed ?? 'the address in Settings'}, so Mabel didn't send this request to ${target ?? url}.`;
     }
     const otherAi = otherAiKeyProblem(e);
     if (otherAi !== null) return otherAi;
@@ -385,12 +385,12 @@ export function keyDestinationProblem(
         return `${new URL(target).hostname} is a paid provider, not a server of your own: choose its own type in Settings → Chat AI.`;
     }
     if (target.startsWith('https:') && !HTTPS_ORIGINS.has(target)) {
-        return `GameSlate reaches a server of your own only by an http:// address on your network: the page may use https only for ${HTTPS_PROVIDERS}. Change the address in Settings → Chat AI.`;
+        return `Mabel reaches a server of your own only by an http:// address on your network: the page may use https only for ${HTTPS_PROVIDERS}. Change the address in Settings → Chat AI.`;
     }
     /* the daemon answers on its port under every name it has (IP, .local), so the port is what
      * marks it, not the exact origin (SETTINGS-26) */
     if (e.apiKey.trim() && pageOrigin && portOf(target) === portOf(pageOrigin)) {
-        return "Your AI key is never sent to the gaming PC: this AI's address is GameSlate's own. Change the address in Settings → Chat AI.";
+        return "Your AI key is never sent to the gaming PC: this AI's address is Mabel's own. Change the address in Settings → Chat AI.";
     }
     return page.mixedContentProblem(target, pageOrigin);
 }
@@ -479,7 +479,7 @@ export function keyedHeaders(
 ): Record<string, string> {
     guard(
         isFreeRequest(req),
-        'GameSlate sends a request that may cost money only once a usage limit is checked.',
+        'Mabel sends a request that may cost money only once a usage limit is checked.',
     );
     return headersFor(e, req.url, pageOrigin);
 }

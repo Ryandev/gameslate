@@ -1,4 +1,4 @@
-import type { JobStatus, MapsBuilder, MapsBuilt } from '@gameslate/sdk';
+import type { JobStatus, MapsBuilder, MapsBuilt } from '@mabelguide/sdk';
 import {
     buildFailureWhy,
     failureAfterWhy,

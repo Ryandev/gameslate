@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { MapLandmark } from '@gameslate/sdk';
+import type { MapLandmark } from '@mabelguide/sdk';
 import { backExitsOf, type CameFrom } from '../map/exitTap.js';
 import { LIT_END_MS } from './useFloorTags.js';
 

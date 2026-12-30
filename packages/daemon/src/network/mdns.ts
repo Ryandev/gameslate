@@ -1,9 +1,9 @@
 import dgram from 'node:dgram';
 import os from 'node:os';
 import createDebug from 'debug';
-import { currentOs, type DefaultRoute, type OsNetwork } from '@gameslate/sources';
+import { currentOs, type DefaultRoute, type OsNetwork } from '@mabelguide/sources';
 
-const debug = createDebug('gameslate:network');
+const debug = createDebug('mabel:network');
 
 type Nets = Readonly<
     Record<
@@ -177,7 +177,7 @@ export function mdnsReplyTo(from: { address: string; port: number }): {
 
 /**
  * Minimal zero-dependency mDNS responder answering IPv4 `A` queries
- * for `gameslate-<hostname>.local` on UDP 224.0.0.251:5353 (C2).
+ * for `mabel-<hostname>.local` on UDP 224.0.0.251:5353 (C2).
  */
 export function startMdnsResponder(fqdn: string, getIp: () => string | null): () => void {
     const targetName = fqdn.toLowerCase().replace(/\.$/, '');
@@ -203,7 +203,7 @@ export function startMdnsResponder(fqdn: string, getIp: () => string | null): ()
                 /* Recovered: no multicast membership means mDNS is off, said in the log; the LAN
                  * URL still works */
                 console.warn(
-                    `[gameslate] mDNS off (${e instanceof Error ? e.message : String(e)}); use the LAN URL.`,
+                    `[mabel] mDNS off (${e instanceof Error ? e.message : String(e)}); use the LAN URL.`,
                 );
             }
         });

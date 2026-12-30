@@ -1,4 +1,4 @@
-# Adversarial Design Review — GameSlate
+# Adversarial Design Review — Mabel
 
 > **Status:** Red-team review of the design docs as written (`README.md`, `docs/architecture.md`,
 > `docs/extraction-and-maps.md`, `docs/verification-and-runbooks.md`), checked against the actual
@@ -135,7 +135,7 @@ home-screen icon still points at `.37` and now shows a browser error page.
    warn loudly when it detects that its address is DHCP-assigned and has changed since the last
    run. Do the reservation for `chimeraos` now; it's already an open item.
 2. **Use a stable hostname instead of the IP.** Have the daemon advertise
-   `gameslate-<hostname>.local` over mDNS (a pure-JS responder such as `multicast-dns`, so there's
+   `mabel-<hostname>.local` over mDNS (a pure-JS responder such as `multicast-dns`, so there's
    no dependency on Avahi being in the immutable image). The QR code should encode the hostname.
    iOS resolves `.local` natively. Android resolution is inconsistent across versions and vendors
    **(verify on target phones)**, so treat mDNS as an improvement on top of the reservation, never
@@ -166,7 +166,7 @@ Workers are missing but underestimates what that costs, and doesn't list the oth
 
 **Failure scenarios:**
 
-- The PC is off. The user taps the GameSlate home-screen icon to reread last night's hint. There's
+- The PC is off. The user taps the Mabel home-screen icon to reread last night's hint. There's
   no Service Worker and no HTTP cache entry the browser is willing to use for a navigation to an
   unreachable host, so they get "This site can't be reached". The *"phone retains last known
   state"* promise only holds while the tab happens to still be alive in memory.
@@ -216,7 +216,7 @@ Workers are missing but underestimates what that costs, and doesn't list the oth
 
 **Reality:** The key never rests on the PC, but **the PC controls every byte of JavaScript that
 handles the key.** It serves that JavaScript over unauthenticated, unencrypted HTTP on a Wi-Fi
-LAN. The real trust boundary is "anything that can modify `~/.local/share/gameslate/`, or sit on
+LAN. The real trust boundary is "anything that can modify `~/.local/share/mabel/`, or sit on
 the LAN path, owns your key". That set includes:
 
 - any process running as `gamer`, which with `ptrace_scope=0` (C5) means any compromised game,
@@ -238,7 +238,7 @@ surface.
 2. **WebSocket hardening:** reject upgrades whose `Origin` doesn't match the daemon's own
    origin(s). Require a pairing token: put a random 128-bit token in the QR URL fragment
    (`#t=…`); the client stores it and sends it as the first WS message. Rotate it with
-   `gameslate pair --reset`.
+   `mabel pair --reset`.
 3. **Serve `/dev-registry/` only when the daemon runs with `--dev`.** Bind it to a fixed directory,
    use `realpath` containment checks, and serve it read-only.
 4. **Use SRI and hashed filenames** for the app bundle, and publish the release hashes. That makes
@@ -276,14 +276,14 @@ surface.
   `sudo` on a box where **PAM faillock locks the account after 3 wrong attempts** (`notes.md`).
   Auto-update plus setcap becomes a loop of support tickets.
 - Run `findmnt /home` and check for `nosuid`. If `/home` (where the binary would live under
-  `~/.local/share/gameslate`) is mounted `nosuid`, file capabilities are silently ignored
+  `~/.local/share/mabel`) is mounted `nosuid`, file capabilities are silently ignored
   **(verify on ChimeraOS)**.
 
 **Fixes (in priority order):**
 
 1. **Launcher-as-ancestor (no sysctl, no caps).** Under `ptrace_scope=1`, Yama allows an *ancestor*
-   to read its descendants. Ship `gameslate-run`, set as the Steam launch option or the Chimera
-   YAML `cmd` (`gameslate-run %command%`). It spawns the game as its child and either reads memory
+   to read its descendants. Ship `mabel-run`, set as the Steam launch option or the Chimera
+   YAML `cmd` (`mabel-run %command%`). It spawns the game as its child and either reads memory
    itself and streams decoded state to the daemon over a Unix socket, or is the daemon's attach
    point. Ancestry holds through `reaper` and `steam-launch-wrapper` because the game is still a
    descendant **(verify that the Steam Linux Runtime / pressure-vessel doesn't put the game in a
@@ -466,7 +466,7 @@ incompatible with being merged into an MIT tree.
 1. **Generate maps locally, on the user's machine, from the user's own data.** The reference box
    already holds `pd.pal-final.z64` and `oot.o2r`. Ship `tools/extract-map` as part of the daemon
    (pure JS, no compiler; that fits the box). On first attach, the daemon extracts floorplans from
-   the user's ROM or `.o2r` and caches them in `~/.local/share/gameslate/maps/`. This also:
+   the user's ROM or `.o2r` and caches them in `~/.local/share/mabel/maps/`. This also:
    - eliminates region and version skew between maps and the ROM (PAL vs NTSC, debug vs retail,
      MQ vs vanilla; see H6), and
    - takes the heaviest assets out of the CDN.
@@ -731,7 +731,7 @@ fills a disk that is already at 93%.
 3. Downscale at capture (`-vf scale=960:-1`) and save JPEG, not PNG. Rotate and delete artifacts
    automatically.
 4. Don't depend on `ffmpeg` and `xdotool` being in the immutable image. A frzr update can drop
-   them. Use a pinned Flatpak or distrobox, or a static `ffmpeg` in `~/.local/share/gameslate/bin`.
+   them. Use a pinned Flatpak or distrobox, or a static `ffmpeg` in `~/.local/share/mabel/bin`.
 
 ---
 
@@ -801,7 +801,7 @@ them:
    `requiresStateSchema: ">=2 <3"`. The client picks the newest registry manifest compatible with
    the connected daemon's declared version.
 2. **Version the registry paths** (`registry/v2/games/...`) and **pin by release tag or commit
-   SHA** (`cdn.jsdelivr.net/gh/<org>/gameslate@registry-2026.11.26/...`). Publish a small
+   SHA** (`cdn.jsdelivr.net/gh/<org>/mabel@registry-2026.11.26/...`). Publish a small
    `channels.json` (`stable` → tag) with a short TTL, so updates are deliberate and atomic.
 3. **Bundle a registry snapshot inside the daemon release** and serve it from `/registry/` as the
    fallback. Online fetch becomes an upgrade, not a dependency. It also means the dev override and
@@ -828,7 +828,7 @@ alone. Let plugins declare negative matches (for example `notIf: { cmdlineContai
 
 ### H13. Pairing and lifecycle on an appliance: there's nowhere to show the QR code
 
-**Claim under review:** *"QR-code output in daemon logs/CLI (`gameslate status`)."*
+**Claim under review:** *"QR-code output in daemon logs/CLI (`mabel status`)."*
 
 **Reality:** ChimeraOS boots straight into the Gamescope session on a TV. No terminal is visible,
 and nobody reads daemon logs from the sofa. The design also never says **how the daemon starts**:
@@ -838,10 +838,10 @@ Gamescope restarts, the user switches to desktop mode, or HA powers the box off 
 
 **Fixes:**
 
-1. Ship a **`systemd --user` unit** (`~/.config/systemd/user/gameslate.service`, `Restart=on-failure`,
+1. Ship a **`systemd --user` unit** (`~/.config/systemd/user/mabel.service`, `Restart=on-failure`,
    `WantedBy=default.target`, `loginctl enable-linger gamer` documented). It survives frzr updates
    because it lives in `$HOME`.
-2. **Pairing surface:** register a **"GameSlate Pairing" non-Steam shortcut** via the Chimera YAML
+2. **Pairing surface:** register a **"Mabel Pairing" non-Steam shortcut** via the Chimera YAML
    mechanism already used for PD. Launching it shows a full-screen QR code (from a tiny SDL or
    browser kiosk page) on the TV. Alternatively, expose the pairing URL as an HA sensor or
    dashboard card, since HA is already integrated.
@@ -886,7 +886,7 @@ Service Worker to cache it (C3). There is one screen with tabs; nothing about it
 **Fixes:**
 
 1. **Linux:** no native code is needed (`/proc` via `node:fs`). Ship a **portable Node runtime plus
-   `gameslate.cjs`** in `~/.local/share/gameslate/`, or an SEA *without* any addons.
+   `mabel.cjs`** in `~/.local/share/mabel/`, or an SEA *without* any addons.
 2. **Windows:** ship Node, the bundle and `koffi`'s prebuilt `.node` side by side in a zip or MSI,
    rather than as an SEA. **Code-sign** the release. Submit binaries to Microsoft's false-positive
    portal before every release.
@@ -907,7 +907,7 @@ unsigned `koffi.node`; Defender said nothing in the spikes (Windows 11, 2026-12-
 isn't, for a 50–200 MB Proton game in JavaScript; expect hundreds of ms. The numbers are harmless
 until they become a promise in the README.
 
-**Fix:** Replace estimates with a measured `gameslate bench` result from the reference box, and
+**Fix:** Replace estimates with a measured `mabel bench` result from the reference box, and
 publish those numbers with hardware attached.
 
 ---
@@ -1020,16 +1020,16 @@ there is no way to bind it to loopback before RetroArch master's unreleased
 or crash RetroArch (`GET_STATUS` segfaults 1.22.2), read folder paths that name the user
 (`GET_CONFIG_PARAM`), load a core from any path (`LOAD_CORE`; on Windows a `\\host\share` DLL, by
 source reading), and read RetroArch's own memory past the console's RAM (`READ_CORE_RAM 1ffff0 48`
-returned an ELF header). Who: a device on the player's network. GameSlate doesn't open the port;
+returned an ELF header). Who: a device on the player's network. Mabel doesn't open the port;
 the tester's setup turns it on.
 
-**Fix** (`docs/specs/netcmd.md`, #20). Built: GameSlate sends only `VERSION`,
+**Fix** (`docs/specs/netcmd.md`, #20). Built: Mabel sends only `VERSION`,
 `READ_CORE_MEMORY` and `READ_CORE_RAM` (never `GET_STATUS`), to `127.0.0.1` only, each read
 bounded to the console's RAM and its core's regions (NETCMD-01..04, 09), and the daemon logs a
 warning while the port listens beyond the machine (NETCMD-18). Not built: the tester's setup
 (#23, step 5), which adds, with the player's yes, a Windows Firewall inbound **block** rule for
 UDP 55355 on every profile (block wins over an earlier "Allow" click's rule; loopback isn't
-filtered, so GameSlate still reads) and writes `network_cmd_bind_address = "127.0.0.1"` on a
+filtered, so Mabel still reads) and writes `network_cmd_bind_address = "127.0.0.1"` on a
 RetroArch that has it. The port stays on while the player plays. Until that setup exists the
 tester's build isn't handed over without the rule's command
 (`New-NetFirewallRule -DisplayName "RetroArch command port (block)" -Direction Inbound -Protocol
@@ -1055,13 +1055,13 @@ to put an earlier setup's change back, the rules coming off only after the port 
 classified as **Public**, inbound is blocked even after the user clicks Allow on the wrong
 checkbox. The phone gets a silent timeout, and the user blames the app.
 
-**Fix:** The installer adds a scoped firewall rule (Private profile, TCP 4310). `gameslate doctor`
+**Fix:** The installer adds a scoped firewall rule (Private profile, TCP 4310). `mabel doctor`
 checks the network profile and reachability, and prints a specific fix.
 
 **Built for the tester (2026-12-16, WINDOWS-17):** the setup script allows TCP 4310 for the zip's
 own `node.exe` on Private networks from the local subnet only, blocks that `node.exe` on Public
 and Domain networks, lists earlier rules Windows' own prompt made for it, and says when the
-network is Public. `gameslate doctor` isn't built.
+network is Public. `mabel doctor` isn't built.
 
 ---
 
@@ -1084,10 +1084,10 @@ network is Public. `gameslate doctor` isn't built.
 
 ```text
 ┌──────────────────────────── Gaming PC ────────────────────────────┐
-│ gameslate-run %command%  (ancestor launcher; no ptrace_scope=0)   │
+│ mabel-run %command%  (ancestor launcher; no ptrace_scope=0)       │
 │   └─ game (child)  ── optional upstream --state-socket (H2) ──┐   │
 │                                                               ▼   │
-│ gameslate daemon (systemd --user, portable Node, no koffi on Linux)│
+│ mabel daemon (systemd --user, portable Node, no koffi on Linux)    │
 │   • identify by /proc/<pid>/exe build-id  (H1, H5, H12)           │
 │   • offset tables keyed by build-id+region; refuse unknown (H1)   │
 │   • phase model + seqlock reads + plausibility gates (H3, H4)     │
@@ -1118,7 +1118,7 @@ Ordered so that the riskiest unknowns get answered first. Each one is half a day
 
 1. **Save freshness:** does SoH write `.sav` on item pickup? Is the write atomic? What's the actual
    path? (C6)
-2. **Ancestor read:** does `gameslate-run` read `/proc/<child>/mem` under `ptrace_scope=1` when
+2. **Ancestor read:** does `mabel-run` read `/proc/<child>/mem` under `ptrace_scope=1` when
    launched from Steam/Chimera? Is the game in a separate PID namespace? (C5)
 3. **Gamescope capture:** `x11grab` vs PipeWire vs the built-in screenshot. Which one returns real
    pixels? (H8)

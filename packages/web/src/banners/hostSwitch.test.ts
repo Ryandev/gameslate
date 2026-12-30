@@ -14,7 +14,7 @@ import {
 } from './hostSwitch.js';
 
 /* where the AI settings are kept (ai-settings.ts, the one door for the key) */
-const LLM = 'gameslate.llmSettings';
+const LLM = 'mabel.llmSettings';
 
 function memoryStore(init: Record<string, string> = {}) {
     const m = new Map(Object.entries(init));
@@ -120,7 +120,7 @@ describe('carrying settings to the new origin', () => {
     it("moves this device's settings, and not its caches", () => {
         const from = memoryStore({
             /* an old device's pairing token (dropped 2026-12-12) stays behind */
-            'gameslate.pairingToken': 'abc123',
+            'mabel.pairingToken': 'abc123',
             [STORAGE_KEYS.activePanel]: 'map',
             [LLM]: JSON.stringify({ ...settingsForKind('openrouter', 'pc'), apiKey: 'sk-or-x' }),
             [STORAGE_KEYS.lastState]: '{"big":"cache"}',
@@ -146,7 +146,7 @@ describe('carrying settings to the new origin', () => {
         expect(to.all()).toEqual({});
     });
     it('refuses a carry with a key it does not move (it never writes arbitrary storage)', () => {
-        const hash = `#carry=${encodeURIComponent(JSON.stringify({ 'gameslate.other': 'x' }))}`;
+        const hash = `#carry=${encodeURIComponent(JSON.stringify({ 'mabel.other': 'x' }))}`;
         const to = memoryStore();
         expect(() => importCarried(hash, to, 'pc')).toThrow();
         expect(to.all()).toEqual({});
@@ -277,7 +277,7 @@ describe('a #carry= link from an older version', () => {
         const to = memoryStore();
         const replaceState = vi.fn<History['replaceState']>();
         const hash = old({
-            'gameslate.pairingToken': 'abc123',
+            'mabel.pairingToken': 'abc123',
             [LLM]: JSON.stringify({
                 ...settingsForKind('anthropic', 'pc'),
                 apiKey: 'sk-ant-api03-old',
@@ -312,7 +312,7 @@ describe('a #carry= link from an older version', () => {
 
     it.each([
         ['not JSON', '#carry=%7Bnope'],
-        ['an unknown key', old({ 'gameslate.other': 'x' })],
+        ['an unknown key', old({ 'mabel.other': 'x' })],
         [
             'AI settings of no known shape, beside a good entry',
             old({ [STORAGE_KEYS.activePanel]: 'map', ai: '{"kind":"x"}' }),

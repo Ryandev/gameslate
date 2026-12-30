@@ -5,14 +5,14 @@ import {
     type FileLine,
     type PluginsResponse,
     type ReadPlace,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { FileGroups, NOT_FOUND_ALLOWED } from './FileGroups.js';
 import { laterRead, placesOf } from './readGroups.js';
 
 /*
  * The files a plugin reads (docs/specs/plugin-files.md). Before an install, one line per folder in
- * GameSlate's words, the folder in an element of its own so its text can't read as part of them
+ * Mabel's words, the folder in an element of its own so its text can't read as part of them
  * (FILES-06). Asked about before a build, or a hidden plugin shown again, while any isn't accepted,
  * the kinds of file and then every folder (FILES-09, 11, 34).
  */

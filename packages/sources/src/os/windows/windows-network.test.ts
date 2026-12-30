@@ -74,7 +74,7 @@ describe('Windows behind Os.network', () => {
         expect(windowsNetwork.pcOs).toBe('windows');
     });
 
-    it('OSNET-06: a game is found running here, not launched through GameSlate', () => {
+    it('OSNET-06: a game is found running here, not launched through Mabel', () => {
         expect(windowsNetwork.findsRunningGames).toBe(true);
     });
 

@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import createDebug from 'debug';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { MemoryRegion, ProcessMemory } from './console-memory.js';
@@ -202,7 +202,7 @@ describe('a search over a page the kernel will not read (WINMEM-14 to 16, #849)'
     it('WINMEM-14: skips one unreadable page of a private anonymous region and finds the RAM on both sides', async () => {
         const lines: string[] = [];
         const saved = createDebug.log;
-        createDebug.enable('gameslate:sources:ram-search');
+        createDebug.enable('mabel:sources:ram-search');
         createDebug.log = (...args: unknown[]) => lines.push(args.join(' '));
         try {
             expect(

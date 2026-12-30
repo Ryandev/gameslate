@@ -291,7 +291,7 @@ export interface InputFile {
     readonly name: string;
     readonly size: number;
     read(offset: number, length: number): Uint8Array;
-    /** what the plugin's WebAssembly passes to `gameslate.input_read` to read this file straight
+    /** what the plugin's WebAssembly passes to `mabel.input_read` to read this file straight
      * into its memory. Set by the core; a test's hand-made input has none. */
     readonly handle?: number;
 }
@@ -305,7 +305,7 @@ const BINARY_REF_STANDIN = 0;
  * reference, so an output straight from `buildAsset` never passes it; this checks the bytes by
  * the core's own rules (an image's pixels fill width × height × 4, a mesh is GS3D: `meshProblem`,
  * which the core's writer runs) and the rest by the schema. Why:
- * gameslate-n64's first helper checked an image's bytes alone and let through images the core
+ * mabelguide-n64's first helper checked an image's bytes alone and let through images the core
  * refuses, a bad id or 0 × 0 (2026-12-11).
  */
 export function isValidAssetOutput(output: AssetOutput): boolean {

@@ -25,12 +25,12 @@ The N64 is a special case written into shared code, not a plugged-in platform:
 |---|---|
 | `packages/sources/src/` | `n64.ts`, `n64-search.ts`, `n64-process.ts`, `n64-live-copy.ts`, `n64-video.ts` beside the generic `memory.ts`, `elf.ts`, `pe.ts` |
 | `packages/daemon/src/attach/process-match.ts` | `matchN64Rom`, an `n64Rom` field on every match |
-| `attach/direct-attach.ts`, `attach/launch-wrapper.ts` | pass `n64Rom` into `openPluginSession`; the launcher hint `n64-gameslate` |
+| `attach/direct-attach.ts`, `attach/launch-wrapper.ts` | pass `n64Rom` into `openPluginSession`; the launcher hint `n64-mabel` |
 | `packages/sdk/src/plugin/contract.ts` | `N64RamAnchor` as `BuildSupport.ramAnchor` |
 | `packages/drive/src/drive.ts` | the `peek` path |
 
 Adding the PS1 (Gemini's branch `psx-core`) had to edit every row: a `psxDisc` field threaded
-beside `n64Rom` through matching, both attach paths and session opening, `launchThroughGameSlate`
+beside `n64Rom` through matching, both attach paths and session opening, `launchThroughMabel`
 grown from a boolean to `boolean | 'n64' | 'psx'`, and the shared `memory.ts` and N64 search
 changed to fit the PS1's mirrored RAM. A third console would add a third field to each, and any
 of those edits can break the N64 games.
@@ -65,7 +65,7 @@ image's own type for a caller holding one platform (`Platform<N64Image>` gives `
 interface Platform<I extends ConsoleImage = ConsoleImage> {
     id: string;                         /* "n64", "psx" */
     label: string;                      /* "Nintendo 64", for notices */
-    launcherHint?: string;              /* "for ChimeraOS's N64 launcher, use ~/.local/bin/n64-gameslate" */
+    launcherHint?: string;              /* "for ChimeraOS's N64 launcher, use ~/.local/bin/n64-mabel" */
     /** the game an emulator was started with, from its arguments; null when none is this
      *  platform's; throws, naming the file, when one is there but can't be read */
     identify(args: readonly string[]): I | null;
@@ -89,12 +89,12 @@ interface ConsoleImage {
   mismatch), one field however many consoles there are. A platform that can't read its file
   doesn't stop the others: a later verified match wins, else its detail is said.
 - `openPluginSession` calls `match.console.attach(…)`. The daemon never names a console.
-- **Two entry points.** `@gameslate/sources` has the generic modules, `platforms/common/`, the
-  interface and `PLATFORMS`; each console's own modules are `@gameslate/sources/consoles/<id>`
-  (`consoles/n64`, `consoles/psx`), for `drive` and tests, and `@gameslate/sources/consoles` has
+- **Two entry points.** `@mabelguide/sources` has the generic modules, `platforms/common/`, the
+  interface and `PLATFORMS`; each console's own modules are `@mabelguide/sources/consoles/<id>`
+  (`consoles/n64`, `consoles/psx`), for `drive` and tests, and `@mabelguide/sources/consoles` has
   them all (for the daemon's tests and drive's commands). ESLint refuses every consoles entry in
   `packages/daemon/src` outside tests.
-- The notice uses `platform.launcherHint`; `launchThroughGameSlate` loses its flag.
+- The notice uses `platform.launcherHint`; `launchThroughMabel` loses its flag.
 - `BuildSupport.ramAnchor` becomes per-platform data the sdk types by platform
   (`{ platform: 'n64', romOffset, ramAddress }`), so a PS1 anchor can't be given to the N64 shim.
   **Not done:** it is an sdk change, which needs a publish; steps 1-3 left the sdk alone and
@@ -161,7 +161,7 @@ interface ConsoleImage {
    stay in `src/*.ts`, and look a console up in one table (`DriveConsole`, `drive-consoles.ts`:
    its attract, its cheat lists, how its series reads, the flags it takes); a console with no
    entry is refused by name. ESLint, from the same folder lists, keeps drive's console folders
-   importing only their own console's sources (`@gameslate/sources/consoles/<id>`), never each
+   importing only their own console's sources (`@mabelguide/sources/consoles/<id>`), never each
    other or the commands, and `common/` from importing a console's folder or sources or naming
    a console; dynamic `import()`s too, in tests as well (`tests/platform-lint.test.ts`). What
    only one console uses stays in its folder until a second needs it (the Windows host and run
@@ -193,7 +193,7 @@ directly through `/proc`, with no RPCS3 config change (PINE, which needs RPCS3's
 comes later, to make it easier for the player). `platforms/ps3/`:
 
 - **Which game** (`ps3-platform.ts`): the `EBOOT.BIN` in a `USRDIR` on RPCS3's command line
-  (`deploy/ps3-gameslate` starts `rpcs3 --no-gui <game>/PS3_GAME/USRDIR/EBOOT.BIN`), and the
+  (`deploy/ps3-mabel` starts `rpcs3 --no-gui <game>/PS3_GAME/USRDIR/EBOOT.BIN`), and the
   `PARAM.SFO` beside that `USRDIR` (`param-sfo.ts`). The build id is its `TITLE_ID` and
   `APP_VER` (`BLES00932.01.00`); the image's sha1 is the `EBOOT.BIN`'s. The id comes from the
   file, never from memory: RPCS3's heap holds about 136 copies of it. The `EBOOT.BIN` must
@@ -213,9 +213,9 @@ comes later, to make it easier for the player). `platforms/ps3/`:
   (`ProcessMemory.refreshMappings`).
 - **Which process**: the one holding the guest is `AppRun.wrapped`, a child of the AppImage's
   runtime; both carry the game on their command line, and only the first finds its memory.
-- **No plugin yet** (gameslate-ps3#1): a game no plugin reads stays quiet in the app, as on
-  every console. The launch log (`~/.local/share/gameslate/ps3-launch.log`, on while `DEBUG`
-  names `gameslate:*`) says what the core made of it (`attach/unclaimed-console.ts`, any console): the
+- **No plugin yet** (mabelguide-ps3#1): a game no plugin reads stays quiet in the app, as on
+  every console. The launch log (`~/.local/share/mabel/ps3-launch.log`, on while `DEBUG`
+  names `mabel:*`) says what the core made of it (`attach/unclaimed-console.ts`, any console): the
   game's build id, and whether its RAM was found. For an N64 or PS1 game that means one
   background RAM search at launch, as a plugin's would.
 - **Not decided yet**: the PS3's row in `memory-offsets.md` (the verification route). Until the
@@ -224,7 +224,7 @@ comes later, to make it easier for the player). `platforms/ps3/`:
 ## GameCube (RetroArch's Dolphin core)
 
 **#34, 2026-12-14**: the first step reads RetroArch's Dolphin core (ChimeraOS's `/usr/bin/ngc`,
-started through `deploy/ngc-gameslate`), the way N64 and PS1 games are read. `platforms/gamecube/`:
+started through `deploy/ngc-mabel`), the way N64 and PS1 games are read. `platforms/gamecube/`:
 
 - **Which game** (`gamecube-platform.ts`, `gamecube-disc.ts`): the disc image on RetroArch's
   command line (`.iso`, `.gcm`) whose header carries the GameCube magic word (0xc2339f3d at 0x1c).
@@ -252,8 +252,8 @@ started through `deploy/ngc-gameslate`), the way N64 and PS1 games are read. `pl
 
 ## Dreamcast (RetroArch's Flycast core)
 
-**#34, gameslate-dreamcast#1, 2026-12-14**: RetroArch's Flycast core (ChimeraOS's
-`/usr/bin/dreamcast`, started through `deploy/dreamcast-gameslate`). `platforms/dreamcast/`:
+**#34, mabelguide-dreamcast#1, 2026-12-14**: RetroArch's Flycast core (ChimeraOS's
+`/usr/bin/dreamcast`, started through `deploy/dreamcast-mabel`). `platforms/dreamcast/`:
 
 - **Which game** (`dreamcast-platform.ts`, `dreamcast-disc.ts`): the `.gdi` on RetroArch's
   command line. Its high-density area starts at sector 45000 with IP.BIN, whose product number
@@ -283,8 +283,8 @@ started through `deploy/ngc-gameslate`), the way N64 and PS1 games are read. `pl
 
 ## Xbox 360 (Xenia under Proton)
 
-**#34, gameslate-xbox360#1, 2026-12-14**: Xenia Canary's Windows build under Proton, as EmuDeck
-installs it, started through `deploy/xbox360-gameslate`. One game proves it: Sonic Unleashed
+**#34, mabelguide-xbox360#1, 2026-12-14**: Xenia Canary's Windows build under Proton, as EmuDeck
+installs it, started through `deploy/xbox360-mabel`. One game proves it: Sonic Unleashed
 (the maintainer: "keep to xenia emulator for now"). `platforms/xbox360/`:
 
 - **Which process** (`xbox360-platform.ts`): Xenia itself, whose command line starts with its
@@ -293,7 +293,7 @@ installs it, started through `deploy/xbox360-gameslate`. One game proves it: Son
   guest, and a search there would end in "not found" while Xenia ran fine.
 - **The launch wrapper's reach**: Wine starts each Windows program with a double fork, so Xenia's
   parent becomes the nearest subreaper (Steam's `reaper`, a headless gamescope's
-  `gamescopereaper`), not `gameslate run`, and `ptrace_scope=1` refused the read. The wrapper
+  `gamescopereaper`), not `mabel run`, and `ptrace_scope=1` refused the read. The wrapper
   runs the launcher under its own `gamescopereaper`, which makes Xenia its descendant again
   (seen on the PC, 2026-12-14). The same holds for any Proton game read through the wrapper.
 - **Which game** (`xbox360-disc.ts`, `xdvdfs.ts`, `xex.ts`): the `.iso` after Xenia's executable.

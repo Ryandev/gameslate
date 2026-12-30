@@ -1,12 +1,12 @@
 /*
- * `yarn ui:demo --remote` (or GAMESLATE_CHECK_REMOTE=1): the whole demo on the gaming PC's runner
+ * `yarn ui:demo --remote` (or MABEL_CHECK_REMOTE=1): the whole demo on the gaming PC's runner
  * (docs/remote-check.md, REMOTE-08 to 12), so it stops queueing on the laptop's one slot.
  *
  * What leaves the laptop, and only to the maintainer's own PC over ssh (security-design.md): a
  * commit of the tree the demo here would build from (the working tree's tracked and new files git
  * doesn't ignore, as the policy scans see it; never an ignored file, so no .env.local), with
  * HEAD's history the PC's mirror lacks; a token that opens this laptop's WebKit server; and the
- * files of the unreleased plugin builds GAMESLATE_LOCAL_PLUGINS names (dist/<id>, REMOTE-32). What
+ * files of the unreleased plugin builds MABEL_LOCAL_PLUGINS names (dist/<id>, REMOTE-32). What
  * comes back: the log, the PC's record of the run, and its screenshots (plain PNG names only).
  *
  * WebKit runs here, Chromium there: the PC's WebKit won't start (no EGL driver for its software
@@ -420,7 +420,7 @@ export function scanPlugins(patterns) {
  * its ssh gone, stops the run and frees its slot (watchForAbandon) */
 export const DEMO_WAIT_MS = 3 * 3_600_000;
 
-/** The demo on the PC from this checkout: the PC from GAMESLATE_PC, real ssh, git and tar. */
+/** The demo on the PC from this checkout: the PC from MABEL_PC, real ssh, git and tar. */
 export function remoteDemoFromEnv({ root, outDir, fallback, writeStamp, localPlugins }) {
     const git = localGit();
     const { pc, repo } = findPcAndRepo(git);
@@ -444,7 +444,7 @@ export function remoteDemoFromEnv({ root, outDir, fallback, writeStamp, localPlu
             };
         return ran(r);
     };
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-remote-demo-'));
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-remote-demo-'));
     const fetchShots = (runId, into) => {
         const unpack = fs.mkdtempSync(path.join(tmpDir, 'shots-'));
         const tar = spawnSync('ssh', [...SSH_OPTIONS, pc, runnerCommand(), 'shots', runId], {

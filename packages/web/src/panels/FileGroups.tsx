@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import type { ReadPlace } from '@gameslate/sdk';
+import type { ReadPlace } from '@mabelguide/sdk';
 import { IconCheck } from '../icons.js';
 import { fullPath, readGroups, type ReadGroup, type ReadRow } from './readGroups.js';
 
@@ -43,8 +43,7 @@ export const OFF_INSIDE = 'Folders inside it that are switched off are not read'
 /* why nothing is read from a folder that is here (FILES-39, 41), or null: one with a switch on its
  * bullet has its answer there */
 function whyNotRead(row: ReadRow, of: FolderSwitch | undefined): string | null {
-    if (row.unused === 'empty')
-        return 'Found on this PC, but GameSlate found nothing to read in it';
+    if (row.unused === 'empty') return 'Found on this PC, but Mabel found nothing to read in it';
     if (row.unused === 'other') return 'Found on this PC, but not read';
     if (of || row.blocked === undefined) return null;
     return row.blocked === 'folder'

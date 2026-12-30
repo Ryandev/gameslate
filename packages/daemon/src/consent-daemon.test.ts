@@ -2,28 +2,28 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { deadlineIn } from '@gameslate/sources';
+import { deadlineIn } from '@mabelguide/sources';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import type { GameState } from '@gameslate/sdk';
+import type { GameState } from '@mabelguide/sdk';
 import { ReadingAnnouncer } from './attach/launch-wrapper.js';
 import {
     ConsentAnswersSchema,
     ConsentStateSchema,
     type ConsentState,
 } from './attach/consent-messages.js';
-import { GameSlateDaemon } from './server.js';
+import { MabelDaemon } from './server.js';
 import { BUILD_ID, pluginListing, writeAllow } from './testing/consent.js';
 import { emptyPluginControl } from './testing/plugin-control.js';
 
 /* The daemon as a launch wrapper and a screen meet it: the first-time prompt end to end. */
 
 let tmp = '';
-let daemon: GameSlateDaemon;
+let daemon: MabelDaemon;
 let wrapper: net.Socket;
 beforeEach(async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-consent-d-'));
-    daemon = new GameSlateDaemon({
+    daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         configDir: tmp,
@@ -140,7 +140,7 @@ describe('the first-time read prompt, end to end (SETTINGS-107, 108)', () => {
         expect(JSON.parse(fs.readFileSync(file, 'utf8')).entries).toHaveLength(1);
         wrapper.destroy();
         await daemon.stop();
-        daemon = new GameSlateDaemon({
+        daemon = new MabelDaemon({
             port: 0,
             webDistDir: tmp,
             configDir: tmp,
@@ -167,7 +167,7 @@ describe('the first-time read prompt, end to end (SETTINGS-107, 108)', () => {
         await until(() => daemon.activeGame() === 'g');
         wrapper.destroy();
         await daemon.stop();
-        daemon = new GameSlateDaemon({
+        daemon = new MabelDaemon({
             port: 0,
             webDistDir: tmp,
             configDir: tmp,

@@ -1,11 +1,11 @@
 import { parentPort, Worker } from 'node:worker_threads';
-import { loadQuickJs } from '@gameslate/sdk/host';
+import { loadQuickJs } from '@mabelguide/sdk/host';
 import { runAssetJob, type AssetJob, type JobEvent, type JobResult } from './job.js';
 import { builderCount, spawnBuilder } from './builder-worker.js';
 import { errorFromWorker, errorToWorker, type WorkerFailure } from './job-listing.js';
 import { placeMessage, readPlaceMessage } from './job-priority.js';
 import { loadWebpEncoder } from './webp.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * Extraction runs in a worker thread, so a long build never blocks the daemon (or the live
@@ -13,7 +13,7 @@ import { guard } from '@gameslate/sdk';
  * workerData; cancelling sets a shared flag the job checks between assets.
  */
 
-const JOB_KIND = 'gameslate-asset-job';
+const JOB_KIND = 'mabel-asset-job';
 
 interface WorkerJob {
     kind: typeof JOB_KIND;

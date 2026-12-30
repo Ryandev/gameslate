@@ -1,4 +1,4 @@
-import { guardNotNull } from '@gameslate/sdk';
+import { guardNotNull } from '@mabelguide/sdk';
 import type {
     GameState,
     HintGraph,
@@ -7,7 +7,7 @@ import type {
     MapLandmark,
     PackData,
     Position3D,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /* Small builders for web unit tests: a state, pins, a pack and a one-layer map. */
 

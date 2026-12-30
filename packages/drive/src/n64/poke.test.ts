@@ -175,7 +175,7 @@ describe('the pokes of a run', () => {
 });
 
 describe('planning a poked run', () => {
-    const root = '/home/user/.cache/gameslate/snapshots/sha/movie-bizhawk-2.9.1';
+    const root = '/home/user/.cache/mabel/snapshots/sha/movie-bizhawk-2.9.1';
 
     it('changes nothing without pokes', () => {
         expect(planPokedRun({ root, pokes: [], targets: [9, 3], resumeFrom: undefined })).toEqual({
@@ -388,7 +388,7 @@ describe('presses filed as pokes are', () => {
     });
 
     it("plans a pressed run apart, with each press's frames", () => {
-        const root = '/home/user/.cache/gameslate/snapshots/sha/movie-bizhawk-2.9.1';
+        const root = '/home/user/.cache/mabel/snapshots/sha/movie-bizhawk-2.9.1';
         const plan = planPokedRun({
             root,
             pokes: [gold],
@@ -458,7 +458,7 @@ describe('quiet windows filed as pokes are', () => {
     });
 
     it('planned with its own snapshots', () => {
-        const root = '/home/user/.cache/gameslate/snapshots/sha/movie-bizhawk-2.9.1';
+        const root = '/home/user/.cache/mabel/snapshots/sha/movie-bizhawk-2.9.1';
         const plan = planPokedRun({
             root,
             pokes: [],

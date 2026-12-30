@@ -6,7 +6,7 @@ import {
     getObjectiveStatus,
     type Catalogue,
     type GameState,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { GameObjectiveRules, loadGameObjectives, STALE_MAPS } from './game-objectives.js';
 

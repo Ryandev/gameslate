@@ -76,7 +76,7 @@ const manifest = (version: string, maps: Record<string, string>, more = {}) =>
         ...more,
     });
 const TWO = { red: '1.0.0', blue: '1.0.0' };
-const sdkAt = (range: string) => JSON.stringify({ dependencies: { '@gameslate/sdk': range } });
+const sdkAt = (range: string) => JSON.stringify({ dependencies: { '@mabelguide/sdk': range } });
 
 /* two games and what they share, released as 1.0.0 */
 function released(maps: Record<string, string> = TWO) {
@@ -336,7 +336,7 @@ describe("a release's notes", () => {
             expect(refusal(RED)).not.toContain('LICENSE');
         }
         commit('chore: no sdk', { 'package.json': '{"dependencies":{}}' });
-        expect(refusal(RED)).toContain('name no version of @gameslate/sdk');
+        expect(refusal(RED)).toContain('name no version of @mabelguide/sdk');
         commit('chore: sdk back', { 'package.json': sdkAt('^0.52.0') });
         git('rm', '-q', 'LICENSE');
         commit('chore: the licence goes');
@@ -538,10 +538,10 @@ feat(red): doors (RED-01)
         for (const text of [
             'at 10:30:45, or 1:2',
             'a std::string, and ::1',
-            '@gameslate/sdk@0.8.0 and actions/checkout@v7',
+            '@mabelguide/sdk@0.8.0 and actions/checkout@v7',
             'gamecube@0.8.18',
             '/home/user/ROMS and 192.168.1.250',
-            'the .local offer, at mabel.local or gameslate.local',
+            'the .local offer, at mabel.local or mabel.local',
             '.env.local and settings.local.json',
             'Missions/home and and/or',
             'https://example.com/media/x',

@@ -351,7 +351,7 @@ async function mouseDoesNotTurn(page) {
     );
     const asks = await page.evaluate(() => {
         const w = document.querySelector('iframe.demo-engine-frame')?.contentWindow;
-        const count = w ? Reflect.get(w, 'gameslatePointerLockAsks') : undefined;
+        const count = w ? Reflect.get(w, 'mabelPointerLockAsks') : undefined;
         return typeof count === 'function' ? count() : null;
     });
     expect(asks === 0, `DEMO-31: the engine asked to lock the pointer (${asks} times)`);

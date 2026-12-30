@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PackTheme } from '@gameslate/sdk';
+import type { PackTheme } from '@mabelguide/sdk';
 import type { AppModel } from './hooks/useAppModel.js';
 import {
     contextNotInStrip,

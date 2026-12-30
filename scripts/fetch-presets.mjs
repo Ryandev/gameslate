@@ -11,7 +11,7 @@ import { unpackPreset } from '../tools/unpack-preset.mjs';
  * Preset plugins that live in their own repositories (plugins.lock.json): downloads each pinned
  * release once into .cache/presets/, refuses it unless its sha256 matches the lock, and unpacks it
  * into dist/plugins/<id>/ with the daemon's zip reader (tools/unpack-preset.mjs). Then the plugins
- * built from local checkouts that GAMESLATE_LOCAL_PLUGINS names go over them
+ * built from local checkouts that MABEL_LOCAL_PLUGINS names go over them
  * (tools/local-plugins.mjs). What it installed is recorded for the demo stamp
  * (tools/demo-stamp.mjs), which takes only a demo run on the pins' own releases.
  */
@@ -20,7 +20,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const lock = JSON.parse(fs.readFileSync(path.join(root, 'plugins.lock.json'), 'utf8'));
 /* the gaming PC's runner fetches a remote demo's releases itself and names its folder here
  * (tools/remote-check-demo.mjs): the build there has no network */
-const cache = process.env.GAMESLATE_PRESETS_DIR ?? path.join(root, '.cache/presets');
+const cache = process.env.MABEL_PRESETS_DIR ?? path.join(root, '.cache/presets');
 const outRoot = path.join(root, 'dist/plugins');
 fs.mkdirSync(cache, { recursive: true });
 clearInstalled(root);
@@ -54,7 +54,7 @@ for (const preset of lock.plugins) {
 }
 
 const localIds = installLocalPlugins(
-    localPluginDirs(findLocalEnv('GAMESLATE_LOCAL_PLUGINS')),
+    localPluginDirs(findLocalEnv('MABEL_LOCAL_PLUGINS')),
     outRoot,
     line => console.log(line),
 );

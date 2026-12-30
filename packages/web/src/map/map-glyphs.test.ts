@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PIN_GLYPHS, type PinCategory } from '@gameslate/sdk';
+import { PIN_GLYPHS, type PinCategory } from '@mabelguide/sdk';
 import { GLYPH_SHAPES, glyphFor } from './map-glyphs.js';
 
 const pin = (category?: string) => ({

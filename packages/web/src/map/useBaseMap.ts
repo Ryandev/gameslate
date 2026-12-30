@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { cellViewFor, layerHidesCells, type MapLayer, type MapNotDrawn } from '@gameslate/sdk';
+import { cellViewFor, layerHidesCells, type MapLayer, type MapNotDrawn } from '@mabelguide/sdk';
 import { useHeights } from '../hooks/useHeights.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import { baseMapKind } from './base-map-kind.js';

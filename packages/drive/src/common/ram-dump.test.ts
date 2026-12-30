@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PLATFORMS, type Platform } from '@gameslate/sources';
+import { PLATFORMS, type Platform } from '@mabelguide/sources';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dumpRam, findOpenRam, ramCommand, type ProcFds } from './ram-dump.js';
 
