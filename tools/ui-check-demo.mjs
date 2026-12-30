@@ -137,8 +137,18 @@ async function checkGame(browser, demo, { game, url }) {
     }
     await page.waitForTimeout(300);
 
-    const tabs = await panelTabs(page);
     const want = (GAME_CHECKS[game] ?? checkZelda).tabs;
+    /* the pack and the built-notes file arrive by requests of their own, after the state this check waited for:
+     * a tab that depends on them (Ref) is late on a loaded machine, so the tabs are read until they are the
+     * wanted ones, up to 10 s, and a tab that never comes still fails below with what was there (#1123) */
+    let tabs = await panelTabs(page);
+    for (
+        const deadline = Date.now() + 10_000;
+        JSON.stringify(tabs) !== JSON.stringify(want) && Date.now() < deadline;
+    ) {
+        await page.waitForTimeout(250);
+        tabs = await panelTabs(page);
+    }
     expect(game, JSON.stringify(tabs) === JSON.stringify(want), `tabs were ${tabs}`);
     expect(
         game,
