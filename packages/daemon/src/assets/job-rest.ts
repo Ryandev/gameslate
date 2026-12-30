@@ -1,4 +1,4 @@
-import { monotonicMs } from '@gameslate/sources';
+import { monotonicMs } from '@mabelguide/sources';
 
 /** How long a builder rests after a part (MAP-86): as long as the part took, when gentle, and
  * not after the last one, which nothing follows (MAP-104). */

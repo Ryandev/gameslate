@@ -15,17 +15,17 @@ import { readZip, sha256Of } from './package-windows-tester.mjs';
 /** What each signature covers besides the file's bytes, so one kind never verifies as another
  * (UPDATES-02). */
 export const SIGNED_KINDS = {
-    statement: 'gameslate-release-key-v1',
-    manifest: 'gameslate-update-manifest-v1',
+    statement: 'mabel-release-key-v1',
+    manifest: 'mabel-update-manifest-v1',
     /* the Linux install's own entry: its signature never verifies as the Windows manifest's, nor
      * the other way (LINUXINSTALL-20) */
-    linuxManifest: 'gameslate-linux-manifest-v1',
+    linuxManifest: 'mabel-linux-manifest-v1',
 };
 
-export const PRODUCT = 'gameslate-windows-tester';
-export const LINUX_PRODUCT = 'gameslate-linux';
+export const PRODUCT = 'mabel-windows-tester';
+export const LINUX_PRODUCT = 'mabel-linux';
 /** Where a release's files are: the Linux entry names its tarball by this address (LINUXINSTALL-20). */
-export const RELEASE_DOWNLOADS = 'https://github.com/Ryandev/gameslate/releases/download';
+export const RELEASE_DOWNLOADS = 'https://github.com/mabelguide/mabelguide/releases/download';
 export const MAX_NOTES_CHARS = 4000;
 const RAW_KEY_BYTES = 32;
 
@@ -156,9 +156,9 @@ export function checkNoPlugins(files, root) {
 
 /** The update manifest's text for a tester zip (UPDATES-05). */
 export function manifestText({ version, zipName, zip, nodePin, notes }) {
-    if (zipName !== `GameSlate-${version}-windows.zip`)
-        throw new Error(`the zip is ${zipName}, not GameSlate-${version}-windows.zip`);
-    const root = `GameSlate-${version}`;
+    if (zipName !== `Mabel-${version}-windows.zip`)
+        throw new Error(`the zip is ${zipName}, not Mabel-${version}-windows.zip`);
+    const root = `Mabel-${version}`;
     const files = readZip(zip);
     const outside = [...files.keys()].filter(n => !n.startsWith(`${root}/`));
     if (outside.length > 0) throw new Error(`files outside ${root}/: ${outside.join(', ')}`);
@@ -184,8 +184,8 @@ export function manifestText({ version, zipName, zip, nodePin, notes }) {
 /** The Linux install's signed entry for a release's tarball (LINUXINSTALL-20): its own file,
  * separate from the Windows manifest. `serial` is the committed release-key statement's. */
 export function linuxManifestText({ version, tarName, tar, serial, notes }) {
-    if (tarName !== `gameslate-${version}.tar.gz`)
-        throw new Error(`the tarball is ${tarName}, not gameslate-${version}.tar.gz`);
+    if (tarName !== `mabel-${version}.tar.gz`)
+        throw new Error(`the tarball is ${tarName}, not mabel-${version}.tar.gz`);
     if (!Number.isSafeInteger(serial) || serial < 1) throw new Error('a serial is 1 or more');
     const manifest = {
         format: 1,

@@ -269,7 +269,7 @@ async function checkWithoutScript(browser, { mod, html, expect, label, isDark })
 export async function checkLanding(engines, { expect, outDir }) {
     const mod = await landingModule();
     const facts = {
-        authorityName: 'GameSlate on chimeraos 2026-12-18',
+        authorityName: 'Mabel on chimeraos 2026-12-18',
         host: HOST,
         hostname: 'chimeraos.local',
         namedHost: null,

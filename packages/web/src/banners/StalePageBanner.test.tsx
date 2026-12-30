@@ -6,7 +6,7 @@ describe('StalePageBanner', () => {
     it("SHELL-20: asks for a reload when the page doesn't understand the PC", () => {
         const r = render(<StalePageBanner stale />);
         expect(r.container.querySelector('[role="alert"]')?.textContent).toBe(
-            'This page doesn’t understand the PC’s GameSlate (updated?). Reload the page.',
+            'This page doesn’t understand the PC’s Mabel (updated?). Reload the page.',
         );
     });
 

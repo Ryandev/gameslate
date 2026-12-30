@@ -50,7 +50,7 @@ export function parseGuideUrl(raw: string): GuideUrlResult {
         /* Recovered: an unparseable address is refused with a problem the player can read */
         return { ok: false, problem: "that isn't a web address" };
     }
-    /* GameSlate is served over https, which a browser won't let frame plain http */
+    /* Mabel is served over https, which a browser won't let frame plain http */
     if (url.protocol !== 'https:')
         return { ok: false, problem: 'a guide address starts with https://' };
     if (url.username !== '' || url.password !== '')

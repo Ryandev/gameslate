@@ -43,9 +43,9 @@ import {
     type LoadedPlugins,
     type LoadOptions,
 } from '../plugins/loader.js';
-import { loadQuickJs } from '@gameslate/sdk/host';
+import { loadQuickJs } from '@mabelguide/sdk/host';
 import type { DaemonConfigFile } from '../config/boundaries.js';
-import { GameSlateDaemon } from '../server.js';
+import { MabelDaemon } from '../server.js';
 import { runLoopbackCommand } from '../loopback-commands.js';
 import { fixedOnByEnv } from '../network/network-access.js';
 import { commandOf, directAttachOn } from './commands.js';
@@ -55,17 +55,17 @@ import { extraAllowedHosts } from '../network/host-allowlist.js';
 import type { DaemonPaths as Paths } from '../config/daemon-paths.js';
 import { devLoad, networkOf, startPaths, type DevWindows } from './dev-windows.js';
 import { announceStart } from './announce.js';
-import { currentOs, processesOf, wallClockMs, type Os } from '@gameslate/sources';
+import { currentOs, processesOf, wallClockMs, type Os } from '@mabelguide/sources';
 import { startTesterUpdates } from '../updates/tester-updater.js';
 import type { Tray } from '../tray/tray.js';
 import { startWindowsTray } from '../tray/windows-tray.js';
 import { schedulePluginUpdates } from '../install/update-timers.js';
 
-declare const __GAMESLATE_VERSION__: string | undefined;
+declare const __MABEL_VERSION__: string | undefined;
 /* injected by the bundle; an unbundled run (tests, tsc output) has no release version */
-const CORE_VERSION = typeof __GAMESLATE_VERSION__ === 'string' ? __GAMESLATE_VERSION__ : 'dev';
-/* the tester's build: started by GameSlate.cmd, which names the folder it was unpacked to */
-const TESTER = { appDir: process.env.GAMESLATE_APP_DIR, installed: CORE_VERSION };
+const CORE_VERSION = typeof __MABEL_VERSION__ === 'string' ? __MABEL_VERSION__ : 'dev';
+/* the tester's build: started by Mabel.cmd, which names the folder it was unpacked to */
+const TESTER = { appDir: process.env.MABEL_APP_DIR, installed: CORE_VERSION };
 /* where `open`, `status`, `pairing`, `certificate` and `install-open` print (loopback-commands.ts) */
 const terminalFor = (paths: Paths) => ({
     appDir: TESTER.appDir,
@@ -110,7 +110,7 @@ function resolveGame(plugins: LoadedPlugins, name: string) {
 
 /** The daemon's look at running games; `control` is read only once the daemon runs. */
 function newDirectAttach(
-    daemon: GameSlateDaemon,
+    daemon: MabelDaemon,
     control: () => PluginControl,
     hashes: ImageHashes,
 ): DirectAttach {
@@ -147,7 +147,7 @@ const downloadCache = (paths: Paths) =>
     publicDownloadCache(paths.downloadsDir, lookupAll, line => console.error(line));
 
 /**
- * `gameslate extract-assets <id|alias> [--input <file> ... | --input-dir <folder>] [--out-dir]`:
+ * `mabel extract-assets <id|alias> [--input <file> ... | --input-dir <folder>] [--out-dir]`:
  * a sandboxed extraction job, with the game's declared downloads fetched first. Without files,
  * the folder its plugin offers (as the cog does). Returns the exit code.
  */
@@ -245,7 +245,7 @@ function pluginControl(
  * change (a plugin whose folder didn't change keeps its loaded code), and its routes. */
 async function pluginInstaller(
     paths: Paths,
-    daemon: GameSlateDaemon,
+    daemon: MabelDaemon,
     control: () => PluginControl,
     loading: Pick<LoadOptions, 'onProblem' | 'known' | 'only'>,
 ): Promise<{ installer: PluginInstaller; routes: InstallRoutes }> {
@@ -295,13 +295,13 @@ async function pluginInstaller(
 function daemonOptionsOf(paths: Paths, config: DaemonConfigFile, dev?: DevWindows) {
     return {
         ...paths,
-        extraHosts: extraAllowedHosts(process.env.GAMESLATE_ALLOWED_HOSTS),
+        extraHosts: extraAllowedHosts(process.env.MABEL_ALLOWED_HOSTS),
         network: networkOf(config.lanAccess ?? false, fixedOnByEnv(process.env), dev),
         guideFetch: publicFetchFor(GUIDE_CHECK_TIMEOUT_MS),
     };
 }
 
-/** `gameslate run -- <game>`: the game's exit code. */
+/** `mabel run -- <game>`: the game's exit code. */
 async function runWrapped(
     args: string[],
     paths: Paths,
@@ -324,10 +324,10 @@ async function runWrapped(
     });
 }
 
-/* GAMESLATE_DIRECT_ATTACH=0: only launch wrappers stream, and the daemon neither fills their
+/* MABEL_DIRECT_ATTACH=0: only launch wrappers stream, and the daemon neither fills their
  * stats nor reports games running outside one (demo runs mustn't touch the machine's games) */
 function startDirectAttach(
-    daemon: GameSlateDaemon,
+    daemon: MabelDaemon,
     direct: DirectAttach,
 ): ReturnType<typeof setInterval> | undefined {
     if (!directAttachOn(process.env, currentOs().desktop)) return undefined;
@@ -343,7 +343,7 @@ function startDirectAttach(
 /* the daemon's own timers: the watch on its event loop (REPORTS-28), direct attach, and the block
  * file's watch (SETTINGS-73), and what an interrupted delete of maps left (SETTINGS-721) */
 function startDaemonTimers(
-    daemon: GameSlateDaemon,
+    daemon: MabelDaemon,
     readers: { direct: DirectAttach; own: ReturnType<typeof startOwnReaders> },
     control: PluginControl,
 ): () => void {
@@ -359,7 +359,7 @@ function startDaemonTimers(
     };
 }
 
-/* this PC's game folders as GameSlate starts: on Windows, once Windows has said where the
+/* this PC's game folders as Mabel starts: on Windows, once Windows has said where the
  * player's own files are, before any folder is judged (FILES-19). The launch wrapper builds
  * nothing and starts with every game, so it doesn't wait for Windows. */
 async function startingFolders(sub: string) {
@@ -399,7 +399,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     const { config, firstRun } = await startingConfig(paths.configDir);
     const daemonOptions = daemonOptionsOf(paths, config, dev);
 
-    const daemon = new GameSlateDaemon(daemonOptions);
+    const daemon = new MabelDaemon(daemonOptions);
     const problemLog = attachProblems(daemon, problems, paths.webDistDir, CORE_VERSION);
 
     daemon.setPacks(packCatalogOf(plugins, paths));

@@ -21,11 +21,11 @@ import { loadSteps, type StepId } from './loadSteps.js';
 import type { MapBuilder } from './buildMap.js';
 import { staticTransport } from './staticTransport.js';
 import type { LiveTransportFactory } from '../session/liveSocket.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
-const log = debug('gameslate:demo');
+const log = debug('mabel:demo');
 const CHAT_OFF =
-    'The AI chat is off in the demo: it would send your questions to an AI provider, and this page sends nothing anywhere. Install GameSlate to chat about your own game.';
+    'The AI chat is off in the demo: it would send your questions to an AI provider, and this page sends nothing anywhere. Install Mabel to chat about your own game.';
 
 /** The game's files, downloaded once (DEMO-35), and QuickJS's WebAssembly (DEMO-34). */
 export interface MapInputs {
@@ -165,7 +165,7 @@ function buildBehindTheApp(
                 updated();
             } catch (e) {
                 /* Reported: a listener's fault is not a failed build; the map is built but the app was not told, so the step says it failed */
-                console.error('[gameslate] the map was built but the app was not told:', e);
+                console.error('[mabel] the map was built but the app was not told:', e);
                 loadSteps.set('map', 'failed');
             }
         },

@@ -1,5 +1,10 @@
 import { useCallback, useMemo } from 'react';
-import { actorsInDrawnCells, type EnemyActor, type GameState, type MapLayer } from '@gameslate/sdk';
+import {
+    actorsInDrawnCells,
+    type EnemyActor,
+    type GameState,
+    type MapLayer,
+} from '@mabelguide/sdk';
 import { actorsOnFloor, roomsCoveredLive } from '../map/liveActors.js';
 import type { MapOptions } from '../map/map-types.js';
 import { logUnnamedCells } from '../map/unnamed-cell-log.js';

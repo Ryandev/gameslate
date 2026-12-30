@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
-import type { PluginsResponse } from '@gameslate/sdk';
+import type { PluginsResponse } from '@mabelguide/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { usePluginPlace } from '../hooks/usePluginPlace.js';
 import type { PluginPlace } from '../settings/settings-route.js';

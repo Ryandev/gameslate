@@ -1,4 +1,4 @@
-import type { ReadingStopped } from '@gameslate/sdk';
+import type { ReadingStopped } from '@mabelguide/sdk';
 
 /**
  * REPORTS-25: the plugin reading the game failed, so the page has stopped changing. Under the

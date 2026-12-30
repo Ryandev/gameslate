@@ -41,12 +41,12 @@ async function promptSeenBy(asker: Asker) {
         program: 'g.elf',
         pid: 4123,
         buildId: 'b1',
-        started: 'through-gameslate',
+        started: 'through-mabel',
     });
     const host: WsHost = {
         live: newLiveSession(),
         clients: new Set(),
-        policy: { hostname: 'testhost', mdnsFqdn: 'gameslate-testhost.local', extraHosts: [] },
+        policy: { hostname: 'testhost', mdnsFqdn: 'mabel-testhost.local', extraHosts: [] },
         store: new PlayerStore(tmp),
         packs: () => new PackCatalog([], [], NO_MISSION_LABELS, new Map()),
         broadcast: () => {},

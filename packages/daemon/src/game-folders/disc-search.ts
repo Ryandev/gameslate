@@ -7,8 +7,8 @@ import {
     patternSubfolders,
     type DiscStatus,
     type PluginManifest,
-} from '@gameslate/sdk';
-import type { Platform } from '@gameslate/sources';
+} from '@mabelguide/sdk';
+import type { Platform } from '@mabelguide/sources';
 import type { PinnedSource } from '../config/build-pins.js';
 import {
     judgeInputFolder,
@@ -21,7 +21,7 @@ import { folderInputs } from './input-folders.js';
 
 /*
  * The disc found by itself on Windows (docs/specs/windows-installer.md, DISC-01..06): a browser
- * can't hand GameSlate a path, so it looks in the folders the loaded plugins declare for their
+ * can't hand Mabel a path, so it looks in the folders the loaded plugins declare for their
  * games, judged by the folder rule first, and identifies each disc image by its header only. The
  * whole image is hashed later, for the one disc kept (process-match.ts's pin check).
  */

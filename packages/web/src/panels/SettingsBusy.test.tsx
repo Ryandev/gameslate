@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { JobStatus } from '@gameslate/sdk';
+import type { JobStatus } from '@mabelguide/sdk';
 import { settingsForKind } from '../ai/ai-settings.js';
 import { emptyUsage } from '../ai/llm-usage.js';
 import { pairingApi } from '../testing/pairing.js';

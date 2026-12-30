@@ -1,7 +1,7 @@
 export const BUILD_AND_DEMO: readonly string[];
 export const FETCH_TIMEOUT_MS: number;
 export const LOCK_FILE: 'plugins.lock.json';
-export const PRESETS_DIR_ENV: 'GAMESLATE_PRESETS_DIR';
+export const PRESETS_DIR_ENV: 'MABEL_PRESETS_DIR';
 export const BROWSERS_VERSION_FILE: string;
 export const DEMO_STAMP: string;
 export const INSTALLED_FILE: string;

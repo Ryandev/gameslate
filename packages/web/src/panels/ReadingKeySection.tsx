@@ -1,4 +1,4 @@
-/* Settings → How to read GameSlate (SETTINGS-63): every mark the app uses, drawn by the same
+/* Settings → How to read Mabel (SETTINGS-63): every mark the app uses, drawn by the same
  * components and CSS the screens use, so the key can't drift from them. The one place the marks
  * are explained: no mark is tappable for help (the maintainer, 2026-12-15). */
 import type { ReactNode } from 'react';
@@ -23,7 +23,7 @@ const KEY: readonly { mark: ReactNode; text: string }[] = [
     { mark: <StatusMark status="not_done" kind="step" />, text: 'Still to do.' },
     {
         mark: <UnknownMark />,
-        text: "Not tracked: GameSlate can't read it, so it may be done or not.",
+        text: "Not tracked: Mabel can't read it, so it may be done or not.",
     },
     {
         mark: <CollectPicture src={KEY_PICTURE} status="collected" />,

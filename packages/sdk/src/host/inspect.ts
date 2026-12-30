@@ -15,12 +15,12 @@ import type { ProblemRecord } from '../problems.js';
 import type { SandboxCall } from './sandbox-problems.js';
 
 /*
- * Checks a built plugin folder exactly as the GameSlate core does before running it: the manifest
+ * Checks a built plugin folder exactly as the Mabel core does before running it: the manifest
  * against its schema, the contract version, each code file and WebAssembly module against its
  * hash (and each module against the import allow-list, wasm-host.ts), then the live code and the
  * asset code loaded in their sandboxes and checked against what the manifest declares, and the
  * registry data it carries against its schemas (plugin-registry.ts).
- * The core's loader and `gameslate-plugin validate` both use this.
+ * The core's loader and `mabel-plugin validate` both use this.
  */
 
 export type ManifestResult = { manifest: PluginManifest } | { problem: string };

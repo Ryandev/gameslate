@@ -1,5 +1,5 @@
 /*
- * Writes tools/site/support.json: the support data of the plugins a GameSlate release carries,
+ * Writes tools/site/support.json: the support data of the plugins a Mabel release carries,
  * for the front page's "Does it work for me?" table (docs/specs/site.md, SITE-10). Each plugin
  * repository's game folders hold a `README.md` whose YAML frontmatter is the game's support data
  * (`GameSupportSchema`, packages/sdk/src/game-support/game-support.ts). For the release `<tag>`

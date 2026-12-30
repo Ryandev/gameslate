@@ -1,4 +1,4 @@
-import type { MapLandmark, PlacedActor } from '@gameslate/sdk';
+import type { MapLandmark, PlacedActor } from '@mabelguide/sdk';
 import type { MapView3D } from './map-projection.js';
 import { drawOrder } from './enemyHealth.js';
 import { LiveActorPin } from './MapPins.js';

@@ -1,4 +1,4 @@
-import { PADS, type PadId, type PadUse } from '@gameslate/sdk';
+import { PADS, type PadId, type PadUse } from '@mabelguide/sdk';
 
 /* What a use needs, in words for the box (PADREF-02, PADREF-06): "By itself", "In the air", and
  * buttons pressed together as "L1 + R1" (not "L1 while holding R1") unless the row says `held`. */

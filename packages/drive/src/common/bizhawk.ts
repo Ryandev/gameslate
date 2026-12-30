@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * Replaying a TAS in BizHawk, the emulator nearly every TASVideos movie was made on
@@ -255,7 +255,7 @@ export function bizhawkSnapshotLua(
     const { ram, resume } = script;
     const sorted = [...new Set(frames)].sort((a, b) => a - b);
     const reads = watches.map(w => luaRead(ram, w));
-    return `-- written by gameslate drive tas; outputs go to ${outDir}
+    return `-- written by mabel drive tas; outputs go to ${outDir}
 local dir = ${luaString(withSeparator(outDir))}
 local targets = { ${sorted.map(f => `[${f}] = true`).join(', ')} }
 -- with watches, play the whole movie and snapshot whenever one changes, and at the end

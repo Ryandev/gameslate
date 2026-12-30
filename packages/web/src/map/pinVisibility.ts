@@ -1,4 +1,4 @@
-import { effectiveLandmarkKind, goalPinVisible } from '@gameslate/sdk';
+import { effectiveLandmarkKind, goalPinVisible } from '@mabelguide/sdk';
 import type {
     GameState,
     NextGoal,
@@ -6,7 +6,7 @@ import type {
     PackData,
     PinCategory,
     PinRule,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { getLandmarkDoneState, isDonePlace, isLandmarkHidden } from '../ai/llm.js';
 import type { MapOptions, MapPanelProps } from './map-types.js';
 

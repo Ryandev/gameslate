@@ -1,5 +1,5 @@
 import createDebug from 'debug';
-import { pluginPermissions } from '@gameslate/sdk';
+import { pluginPermissions } from '@mabelguide/sdk';
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
 import { knownEntry, type KnownEntry } from './known-plugins.js';
 import type { InstallState } from './install-state.js';
@@ -10,7 +10,7 @@ import type { Choice } from './wanted-file.js';
  * one state to the next, so the installer's own file stays about installing.
  */
 
-const log = createDebug('gameslate:install');
+const log = createDebug('mabel:install');
 
 /** The state after a choice is read: a new `installId` makes it the recorded choice and its ids,
  * those of the index not already here, the wanted ones. The same `installId` changes nothing,
@@ -26,7 +26,7 @@ export function withChoice(
     for (const id of choice.ids) {
         const pin = knownEntry(id, index);
         if (!pin) {
-            log('plugins-wanted.json names %s, which this GameSlate does not hold: left out', id);
+            log('plugins-wanted.json names %s, which this Mabel does not hold: left out', id);
         } else if (!isHere(id) && !state.hidden.includes(id)) {
             wanted[id] = {
                 permissions: pluginPermissions(pin.manifest, PERMISSION_CONTEXT),

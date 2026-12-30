@@ -1,4 +1,4 @@
-import type { JobStatus } from '@gameslate/sdk';
+import type { JobStatus } from '@mabelguide/sdk';
 
 /* The games whose built maps are being deleted (SETTINGS-714): no build starts in one, and a second
  * delete of it is refused. */

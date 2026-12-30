@@ -1,4 +1,4 @@
-import { guardNotNull, type MapLandmark, type PlacedActor } from '@gameslate/sdk';
+import { guardNotNull, type MapLandmark, type PlacedActor } from '@mabelguide/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { oneLayerMap } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';

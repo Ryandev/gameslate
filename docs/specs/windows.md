@@ -1,4 +1,4 @@
-# GameSlate on a Windows laptop: game folders and the tester's zip
+# Mabel on a Windows laptop: game folders and the tester's zip
 
 The first Windows target is a tester's Windows 10 laptop: Castlevania: Symphony of the Night in
 RetroArch, their phone as the second screen, on their own home network (**Decided** by the
@@ -7,7 +7,7 @@ maintainer, 2026-12-16, #21). The game is read straight from the emulator's memo
 commands (`docs/specs/netcmd.md`) aren't used on Windows, so the setup leaves RetroArch alone
 (**Decided**, the maintainer, 2026-12-18; what it loses: a RetroArch run as administrator isn't
 read, WINMEM-07). This spec is steps 4 and 5 of the spike's build order:
-the daemon judges Windows folders, and a zip the tester unpacks and runs. GameSlate ships its own
+the daemon judges Windows folders, and a zip the tester unpacks and runs. Mabel ships its own
 Node (**Decided**, 2026-12-13, #23). Signed updates, off until the tester turns them on, are
 `docs/specs/updates.md` (**Decided**, the maintainer, 2026-12-17, #37: a root key and a release
 key).
@@ -52,9 +52,9 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   anywhere, and a folder named Steam itself (its `ssfn` login files sit at its top), as the Wine
   rule holds inside `drive_c` (SETTINGS-41); a game in Steam's own library
   (`Steam\steamapps\common\<game>`) stays a game folder.
-- **WINDOWS-07** Never readable on Windows: `~/.ssh`, `~/.gnupg`, GameSlate's own config, data
-  and cache (`~/.config/gameslate`, `~/.local/share/gameslate`, `~/.cache/gameslate`) and the
-  folder the tester's zip was unpacked to (`GAMESLATE_APP_DIR`, set by its launcher); the
+- **WINDOWS-07** Never readable on Windows: `~/.ssh`, `~/.gnupg`, Mabel's own config, data
+  and cache (`~/.config/mabel`, `~/.local/share/mabel`, `~/.cache/mabel`) and the
+  folder the tester's zip was unpacked to (`MABEL_APP_DIR`, set by its launcher); the
   player's own files (`~/Documents`, `Desktop`, `Downloads`, `Pictures`, `OneDrive`, and
   `%OneDrive%`); Windows' own folders (`%SystemRoot%`, `%ProgramData%\Microsoft`, every
   drive's `$Recycle.Bin` and `System Volume Information`); and a drive's root (it holds the
@@ -77,27 +77,27 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   `deploy/windows/node.json` (the project's major, 24), from nodejs.org's release zip, checked
   against the pinned sha256 when the zip is built: a download that differs stops the build and
   nothing is written.
-- **WINDOWS-27** GameSlate runs as `app\GameSlate.exe`, so Windows' firewall prompt, Task
-  Manager, the tray and the process list name GameSlate, not "Node.js JavaScript Runtime"
+- **WINDOWS-27** Mabel runs as `app\Mabel.exe`, so Windows' firewall prompt, Task
+  Manager, the tray and the process list name Mabel, not "Node.js JavaScript Runtime"
   (publisher Node.js), which they named while it ran in its own copy of `node.exe` (the
   maintainer, 2026-12-18, choosing #23's single executable over renaming `node.exe`).
-  `GameSlate.exe` is the pinned `node.exe` made into a Node single executable application (Node
+  `Mabel.exe` is the pinned `node.exe` made into a Node single executable application (Node
   24's route: a blob from `--experimental-sea-config`, put in as the `NODE_SEA_BLOB` resource,
   and the fuse flipped; `tools/windows-exe.mjs`). Its blob holds only `deploy/windows/sea-main.cjs`,
-  which imports `gameslate.mjs` from beside the exe: Node 24 runs only a CommonJS script from an
+  which imports `mabel.mjs` from beside the exe: Node 24 runs only a CommonJS script from an
   exe, and the bundle is an ES module that finds `koffi.node`, its WebAssembly, its threads'
   entry and its source map from its own path, so it, and every file beside it, stays a file in
   `app\` as before; an app update still replaces `app\` whole. Its version resource says
-  GameSlate (description, product and company GameSlate, file name `GameSlate.exe`, the
+  Mabel (description, product and company Mabel, file name `Mabel.exe`, the
   package's version), every string of Node's replaced but one comment naming the Node it runs
-  on; its icon is `deploy/windows/gameslate.ico`. resedit (MIT) writes the resources and the
+  on; its icon is `deploy/windows/mabel.ico`. resedit (MIT) writes the resources and the
   blob in one pass, so neither undoes the other. **Node's Authenticode signature is dropped:**
   a changed file can't keep it, and Node's docs have it removed before the blob goes in; this
   build is unsigned anyway (UPDATES-22, #23), so Windows shows the publisher as unknown. Node's
   licence goes beside it as `app\node.LICENSE`. Nothing else of Node's zip ships (no `node.exe`).
   `koffi.node` loads in it because it delay-loads `node.exe` (`windows-memory.md`, WINMEM-13).
   CI checks it on both images: the smoke test reads the exe's description, the tray check finds
-  the tray's process is the folder's own `app\GameSlate.exe` described as GameSlate, and the
+  the tray's process is the folder's own `app\Mabel.exe` described as Mabel, and the
   launcher check runs builds made the same way from the runner's Node.
 - **WINDOWS-28** The blob is made by the same Node version the exe is made from (Node's docs
   require it): on Windows the zip's own `node.exe`, on Linux x64 the same version's
@@ -107,43 +107,43 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   the same tree still gives the same zip. Any other machine stops the build, naming it.
 - **WINDOWS-12** The zip carries the daemon bundle and its WebAssembly, koffi's native file and its
   licence (WINMEM-10), the web app, the plugins
-  `yarn build` fetched as `plugins.lock.json` pins them, `GameSlate.exe` (WINDOWS-27), the
+  `yarn build` fetched as `plugins.lock.json` pins them, `Mabel.exe` (WINDOWS-27), the
   licences (Node's included), the
   launcher, the setup script and its `.cmd` (WINDOWS-21) and `README-tester.txt`, under one
-  `GameSlate-<version>/` folder, with its sha256 written beside it (sent to the tester apart
+  `Mabel-<version>/` folder, with its sha256 written beside it (sent to the tester apart
   from the zip); a missing piece stops the build naming it.
-- **WINDOWS-13** `GameSlate.cmd` starts GameSlate with the zip's own Node, web app and plugins,
+- **WINDOWS-13** `Mabel.cmd` starts Mabel with the zip's own Node, web app and plugins,
   with no window (it lives in the tray: `windows-tray.md`, replacing "in its own window, closing
-  it stops GameSlate" on 2026-12-18); once GameSlate listens on its first start (TRAY-07), and whenever the tray's Open is
-  chosen, GameSlate itself opens `http://localhost:<port>/` in the laptop's browser, which
+  it stops Mabel" on 2026-12-18); once Mabel listens on its first start (TRAY-07), and whenever the tray's Open is
+  chosen, Mabel itself opens `http://localhost:<port>/` in the laptop's browser, which
   answers whether or not other devices may connect (NETWORK-11; until 2026-12-18 it opened the
   phone link). Settings → Share with another device → Add a device on that page draws the
   address the PC gives (NETWORK-10, PAIRING-141). On Windows that link is the Wi-Fi's or Ethernet's
   address, never a virtual adapter's (`vEthernet`, VirtualBox, VMware), a VPN's (Tailscale,
   ZeroTier, WireGuard, NordLynx) or a link-local `169.254` one.
-- **WINDOWS-14** The setup script (`Setup-GameSlate.ps1`) asks the player before each change, in
+- **WINDOWS-14** The setup script (`Setup-Mabel.ps1`) asks the player before each change, in
   plain words, and makes no change they say no to; with `-WhatIf` it says what it would do and
   changes nothing. Only the firewall commands run elevated (Windows asks), with no path or text
   of the player's built into a command (only the step's name is passed).
 - _WINDOWS-15 (inbound rules blocking UDP 55355 and RetroArch's program) is withdrawn and its id
-  stays unused: GameSlate no longer turns RetroArch's port on (the maintainer, 2026-12-18).
+  stays unused: Mabel no longer turns RetroArch's port on (the maintainer, 2026-12-18).
   An earlier setup's rules are taken back by WINDOWS-25._
 - _WINDOWS-16 (turning on RetroArch's network commands in `retroarch.cfg`, after a backup) is
   withdrawn and its id stays unused, for the same reason; an earlier setup's change is put back by
   WINDOWS-25._
 - _WINDOWS-17 (the setup's firewall rules for the phone: TCP 4310 allowed on Private networks,
-  `node.exe` blocked on Public and Domain) is withdrawn and its id stays unused: GameSlate
+  `node.exe` blocked on Public and Domain) is withdrawn and its id stays unused: Mabel
   answers only this computer until Settings lets other devices connect, and Windows asks itself
   then (`network-access.md`, NETWORK-15; the maintainer, 2026-12-18). An earlier setup's rules
   are removed by `-Undo` (WINDOWS-19)._
-- _WINDOWS-18 (the setup's disc step, which set `GAMESLATE_NETCMD_DISC`) is withdrawn and its id
-  stays unused: GameSlate finds the disc by itself (`windows-installer.md`, DISC-01..06, decided
+- _WINDOWS-18 (the setup's disc step, which set `MABEL_NETCMD_DISC`) is withdrawn and its id
+  stays unused: Mabel finds the disc by itself (`windows-installer.md`, DISC-01..06, decided
   2026-12-18)._
-- **WINDOWS-19** `Setup-GameSlate.ps1 -Undo` reverses each change, each with a yes, in this order:
-  an earlier setup's RetroArch changes, as WINDOWS-25 takes them back; GameSlate's phone rules
-  removed; the disc setting cleared, under its old name or its new one (`GAMESLATE_NETCMD_DISC`,
-  `GAMESLATE_DISC`).
-- **WINDOWS-20** `README-tester.txt` (`deploy/windows/README-tester.md` in the repo) says in plain words what GameSlate does, what the zip's setup
+- **WINDOWS-19** `Setup-Mabel.ps1 -Undo` reverses each change, each with a yes, in this order:
+  an earlier setup's RetroArch changes, as WINDOWS-25 takes them back; Mabel's phone rules
+  removed; the disc setting cleared, under its old name or its new one (`MABEL_NETCMD_DISC`,
+  `MABEL_DISC`).
+- **WINDOWS-20** `README-tester.txt` (`deploy/windows/README-tester.md` in the repo) says in plain words what Mabel does, what the zip's setup
   changed (nothing of RetroArch's, and what it offers to put back from an earlier setup) and how
   to undo each change (by `-Undo` and by hand), that a RetroArch run as administrator can't be
   read and what to do about it (WINMEM-07's words), that the player needs their own disc dump, that PCSX-ReARMed needs no BIOS, that
@@ -153,35 +153,35 @@ never-readable list named only Linux places (the spike, 2026-12-16).
 
 ### Found on the first Windows 11 run (2026-12-17, #21)
 
-- **WINDOWS-21** The zip carries `Setup-GameSlate.cmd`, which runs `Setup-GameSlate.ps1` beside
+- **WINDOWS-21** The zip carries `Setup-Mabel.cmd`, which runs `Setup-Mabel.ps1` beside
   it in Windows PowerShell with `-ExecutionPolicy Bypass` for that run only, passing on its
-  arguments (`Setup-GameSlate.cmd -Undo`), and keeps its window open when the script fails. Why:
+  arguments (`Setup-Mabel.cmd -Undo`), and keeps its window open when the script fails. Why:
   Explorer's Extract All marks every file unpacked from a downloaded zip as from the Internet
   (measured: each file gets the zip's `Zone.Identifier`, ZoneId=3), and PowerShell's policies
   (Restricted, the client default; RemoteSigned; AllSigned) all refuse the unsigned, marked
   script; on Windows 11 build 26300 "Run with PowerShell" runs `powershell.exe -file` with no
   bypass, so its window closes on the refusal. The README says to double-click
-  `Setup-GameSlate.cmd` (since 2026-12-18, the installer's README says it only to undo an earlier
+  `Setup-Mabel.cmd` (since 2026-12-18, the installer's README says it only to undo an earlier
   setup, `windows-installer.md`), that Windows may ask "Open File - Security Warning … The publisher could
   not be verified" (it does for a marked `.cmd`, measured) and to choose Run, and that the `.cmd`
   turns PowerShell's signed-script check off for that one run. A Group Policy execution policy
-  still wins over it. The zip's `GameSlate.exe` runs from a marked folder (measured: `GameSlate.cmd`
+  still wins over it. The zip's `Mabel.exe` runs from a marked folder (measured: `Mabel.cmd`
   starts it, not Explorer, so no prompt; Smart App Control off).
 - _WINDOWS-22 (starting a RetroArch never started once, so it writes the `retroarch.cfg` the
   setup changed) is withdrawn and its id stays unused: the setup no longer changes that file (the
   maintainer, 2026-12-18)._
 - _WINDOWS-23 (the setup naming a Public network and how to make it Private) is withdrawn and
-  its id stays unused, with WINDOWS-17: GameSlate reads no network type (the maintainer,
+  its id stays unused, with WINDOWS-17: Mabel reads no network type (the maintainer,
   2026-12-18, `network-access.md`); the switch's note says to turn it off on public Wi-Fi
   (NETWORK-13)._
 - **WINDOWS-24** CI runs a `windows-latest` job on every push: the daemon's Windows folder tests
   (`windows-folders.test.ts`, which judges through `game-folders/game-folders.ts` with the Windows host;
   `game-folders.test.ts` is the Linux rule on a Linux disk, and fails on Windows by design,
   measured on the first run) and the setup script's tests in Windows PowerShell
-  (`GAMESLATE_WINDOWS_LIVE=1`), then `yarn build && yarn package:windows`, then the zip unpacked
-  with `Expand-Archive` and started with its own `GameSlate.exe` on a port the system gives,
+  (`MABEL_WINDOWS_LIVE=1`), then `yarn build && yarn package:windows`, then the zip unpacked
+  with `Expand-Archive` and started with its own `Mabel.exe` on a port the system gives,
   with a home folder of its own (`tools/windows-smoke.mjs`): GET `/` answers 200 with the page,
-  it's stopped, and Windows reads the exe's description as GameSlate (WINDOWS-27). `windows-latest` is a server edition of Windows, not Windows 10: it is the cover for
+  it's stopped, and Windows reads the exe's description as Mabel (WINDOWS-27). `windows-latest` is a server edition of Windows, not Windows 10: it is the cover for
   the tester's Windows 10 until the tester runs the zip there.
 
 ### Windows 10, and what stands in for it (the maintainer, 2026-12-18)
@@ -214,7 +214,7 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   never copies or writes `retroarch.cfg` but to put back what an earlier setup changed, and adds
   no firewall rule (NETWORK-15; until 2026-12-18 it added the phone's). When an earlier setup's changes are there (its record of the
   `retroarch.cfg` it changed, or its RetroArch block rules), a normal run says so first, says
-  GameSlate no longer uses them, and offers them back, each with a yes: the three settings put
+  Mabel no longer uses them, and offers them back, each with a yes: the three settings put
   back to the values recorded before that setup's first change (a setting that wasn't there is
   removed; every other line as the player has it now), only while RetroArch is closed (checked
   again just before writing); then the block rules removed, only once no `retroarch.cfg` has
@@ -239,16 +239,16 @@ Nothing new leaves the laptop. What crosses a boundary in this slice:
 | A folder a plugin asks for (`~/…` in its manifest) | the plugin (hostile) | judged by the core (WINDOWS-01..09); a refused one only names itself in Settings, as on Linux |
 | Where a folder leads (links, junctions, short names) | the player's own disk, and anything else running as the player | Windows' own resolution; the judged path is what's read |
 | `%APPDATA%`, `%LOCALAPPDATA%`, `%ProgramFiles%`, `%SystemRoot%`, `%ProgramData%` | the player's environment | more never-readable places, never fewer: the home-folder defaults stay listed whatever they say |
-| The page the laptop's browser opens | the core (`http://localhost:<port>/`, NETWORK-11) | the laptop's browser, through `explorer.exe`, only when the launcher asks (`GAMESLATE_OPEN_PAGE=1`) or the tray's Open is chosen; never a URL from a plugin or the network |
-| GameSlate's port (4310) | the core, and the player's switch (`network-access.md`) | this computer only, until the switch lets other devices connect; then whoever Windows' own prompt and the network let in (NETWORK-13) |
-| RetroArch's command port (55355) | RetroArch (1.22.2 binds every network) | not turned on by GameSlate any more, and not used on Windows (WINMEM-12). An earlier setup's port and rules come off together, the rules only once the port is off (WINDOWS-25) |
-| A log the tester sends back | the daemon's log (`GameSlate.log` in its folder, TRAY-11): plugin text, folder paths with the user name | whoever they send it to, by hand; the README says what it may hold |
-| `retroarch.cfg` lines | the earlier setup's record (three fixed keys, the values it found before its first change; the file's path it changed) | that file, only to put the three keys back (WINDOWS-25); the record is the player's own file under `~/.config/gameslate` |
-| PowerShell's execution policy (WINDOWS-21) | the player's machine | lifted for the setup's own run only (`-ExecutionPolicy Bypass` in `Setup-GameSlate.cmd`, as the elevated firewall steps already did); the machine's policy is unchanged, and Group Policy still wins |
+| The page the laptop's browser opens | the core (`http://localhost:<port>/`, NETWORK-11) | the laptop's browser, through `explorer.exe`, only when the launcher asks (`MABEL_OPEN_PAGE=1`) or the tray's Open is chosen; never a URL from a plugin or the network |
+| Mabel's port (4310) | the core, and the player's switch (`network-access.md`) | this computer only, until the switch lets other devices connect; then whoever Windows' own prompt and the network let in (NETWORK-13) |
+| RetroArch's command port (55355) | RetroArch (1.22.2 binds every network) | not turned on by Mabel any more, and not used on Windows (WINMEM-12). An earlier setup's port and rules come off together, the rules only once the port is off (WINDOWS-25) |
+| A log the tester sends back | the daemon's log (`Mabel.log` in its folder, TRAY-11): plugin text, folder paths with the user name | whoever they send it to, by hand; the README says what it may hold |
+| `retroarch.cfg` lines | the earlier setup's record (three fixed keys, the values it found before its first change; the file's path it changed) | that file, only to put the three keys back (WINDOWS-25); the record is the player's own file under `~/.config/mabel` |
+| PowerShell's execution policy (WINDOWS-21) | the player's machine | lifted for the setup's own run only (`-ExecutionPolicy Bypass` in `Setup-Mabel.cmd`, as the elevated firewall steps already did); the machine's policy is unchanged, and Group Policy still wins |
 | Firewall rules | the setup script (fixed names) | removed only: an earlier setup's RetroArch and phone rules, through an elevated PowerShell the player approves, given only a step's name |
-| `GAMESLATE_DISC` (`GAMESLATE_NETCMD_DISC` before 2026-12-18) | the player | their account's environment; the setup no longer sets it (the disc is found by itself, DISC-01), its `-Undo` clears either name; the daemon reads the disc to identify it, and looks for its game in RetroArch's and DuckStation's memory (WINMEM-05) |
+| `MABEL_DISC` (`MABEL_NETCMD_DISC` before 2026-12-18) | the player | their account's environment; the setup no longer sets it (the disc is found by itself, DISC-01), its `-Undo` clears either name; the daemon reads the disc to identify it, and looks for its game in RetroArch's and DuckStation's memory (WINMEM-05) |
 | `koffi.node` beside the bundle | koffi's source, built by this repository's CI (WINMEM-09) | the zip, checked by sha256 when it's packed (WINMEM-10) |
-| The zip | the maintainer's build (pinned Node by sha256, made into `GameSlate.exe` with only our own resources and script added; pinned plugins by sha256) | the tester, by hand; its sha256 beside it |
+| The zip | the maintainer's build (pinned Node by sha256, made into `Mabel.exe` with only our own resources and script added; pinned plugins by sha256) | the tester, by hand; its sha256 beside it |
 
 - **Anything a plugin controls is hostile.** A plugin names folders (`~/…`); the core decides.
   On Windows its asset code can't name a share, a device or a stream (WINDOWS-04), can't reach
@@ -269,7 +269,7 @@ Nothing new leaves the laptop. What crosses a boundary in this slice:
   `\\host\share` path would load code from the network), so it no longer needs rules to block
   it. An earlier setup's block rules come off only after its port does (WINDOWS-25), so a player
   who says no to putting the settings back keeps the rules that protect the port. It adds no
-  rule any more (NETWORK-15): GameSlate's port is closed to the network until the player's
+  rule any more (NETWORK-15): Mabel's port is closed to the network until the player's
   switch opens it. It never turns off Windows Firewall and runs elevated only for the rule
   commands that remove an earlier setup's rules.
 - **Files a game folder holds.** A portable emulator on Windows keeps its settings beside its exe

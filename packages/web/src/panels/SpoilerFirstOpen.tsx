@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import type { SpoilerLevel } from '@gameslate/sdk';
+import type { SpoilerLevel } from '@mabelguide/sdk';
 import { useQuietAfter } from '../hooks/useQuietAfter.js';
 import {
     gameToAskAbout,
@@ -117,8 +117,8 @@ export function SpoilerFirstOpen(props: {
                     {`Spoilers in ${props.gameTitle}`}
                 </h2>
                 <p id={`${id}-question`} className="spoiler-ask-question">
-                    How much should GameSlate show of what you haven’t seen yet? You can change it
-                    later in Settings.
+                    How much should Mabel show of what you haven’t seen yet? You can change it later
+                    in Settings.
                 </p>
                 <ChoiceRows
                     labelledBy={`${id}-question`}

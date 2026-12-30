@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ProfileWriter } from '../common/profile-writer.js';
 import { putVmsOnCard } from './vmu-card.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * A shared `.VMS` onto the headless RetroArch profile's own VMU (headless-retroarch.ts gives a

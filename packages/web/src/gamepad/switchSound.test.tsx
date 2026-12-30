@@ -260,7 +260,7 @@ describe('STEAMENTRY-22: a switch is known by its label, not by the words that c
                         }, props.answerMs);
                     }}
                 >
-                    <span className="opt-row-label">Let GameSlate read this game</span>
+                    <span className="opt-row-label">Let Mabel read this game</span>
                     <span>{saving ? 'Saving…' : ''}</span>
                     <span className="opt-word">{on ? '● On' : '○ Off'}</span>
                 </button>
@@ -392,7 +392,7 @@ describe('STEAMENTRY-22: Settings itself makes the sound', () => {
         await wait(30);
         const find = () =>
             [...host.querySelectorAll<HTMLElement>('[role="switch"]')].find(x =>
-                (x.textContent ?? '').includes('Let GameSlate read this game'),
+                (x.textContent ?? '').includes('Let Mabel read this game'),
             );
         const sw = find();
         expect(sw?.getAttribute('aria-checked')).toBe('true');

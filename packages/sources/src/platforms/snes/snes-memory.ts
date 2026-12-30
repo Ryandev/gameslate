@@ -1,5 +1,5 @@
 import createDebug from 'debug';
-import { Bytes, guard } from '@gameslate/sdk';
+import { Bytes, guard } from '@mabelguide/sdk';
 import { monotonicMs } from '../../clock.js';
 import { regionsAtLeast } from '../common/code-search.js';
 import type { ConsoleMemory, ProcessMemory } from '../common/console-memory.js';
@@ -26,7 +26,7 @@ import { SNES_HEADER_ADDRESS, snesBuildId, type SnesRom } from './snes-rom.js';
  * gone, and the reader ends the session and looks afresh.
  */
 
-const log = createDebug('gameslate:snes');
+const log = createDebug('mabel:snes');
 
 /** Work RAM's size. */
 export const SNES_WRAM_BYTES = 128 * 1024;

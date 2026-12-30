@@ -1,4 +1,4 @@
-import { PLATFORMS, type Platform } from '@gameslate/sources';
+import { PLATFORMS, type Platform } from '@mabelguide/sources';
 
 /* Wine's own ELF programs: the server and the preloaders every Wine process starts through. A
  * game's own process is one of these too, and is read through its mapped PE (matchMappedPe). */

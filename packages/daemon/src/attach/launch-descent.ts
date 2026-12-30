@@ -1,10 +1,10 @@
-import { currentOs, processesOf, type ProcStat } from '@gameslate/sources';
-import { guard } from '@gameslate/sdk';
+import { currentOs, processesOf, type ProcStat } from '@mabelguide/sources';
+import { guard } from '@mabelguide/sdk';
 
 export type { ProcStat };
 
 /*
- * The daemon reads memory only from processes descended from a `gameslate run` launch wrapper it
+ * The daemon reads memory only from processes descended from a `mabel run` launch wrapper it
  * knows ("Closing the sandbox" item 4, docs/plugin-architecture.md): putting the wrapper in a
  * game's launch options is the player's consent to read that game. Descent is proved from the
  * kernel's parent links in /proc/<pid>/stat, never from process names, and each wrapper is pinned

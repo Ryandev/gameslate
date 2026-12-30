@@ -1,5 +1,5 @@
 import createDebug from 'debug';
-import { Bytes, guard } from '@gameslate/sdk';
+import { Bytes, guard } from '@mabelguide/sdk';
 import type { ConsoleMemory, MemoryRegion, ProcessMemory } from '../common/console-memory.js';
 import type { RamObject } from '../platform.js';
 import { RAM_NOT_FOUND_MS, type RamSearch } from '../common/ram-locator.js';
@@ -19,7 +19,7 @@ import { gameCubeBuildId, type GameCubeDisc } from './gamecube-disc.js';
  * does), and that is checked against the disc on the command line before a plugin reads it.
  */
 
-const log = createDebug('gameslate:gamecube');
+const log = createDebug('mabel:gamecube');
 
 /** MEM1's size: the GameCube's 24 MiB of main memory. */
 export const GAMECUBE_MEM1_BYTES = 24 * 1024 * 1024;

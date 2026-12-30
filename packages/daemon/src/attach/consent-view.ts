@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { PluginManifest } from '@gameslate/sdk';
+import type { PluginManifest } from '@mabelguide/sdk';
 import type { ConsentPrompt } from './consent-messages.js';
 import { shownText, type Facts, type Started } from './consent-facts.js';
 import { isWindowsProgram, type Decision } from './consent-decision.js';
@@ -168,7 +168,7 @@ export function updatePrompt(
         program: { name: null, pid: null },
         file: null,
         build: null,
-        started: 'through-gameslate',
+        started: 'through-mabel',
         warnings: [],
         builds: (found?.game.builds ?? []).map(b => ({
             id: b.id,

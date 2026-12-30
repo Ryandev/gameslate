@@ -16,7 +16,7 @@ import {
     MapsBuiltResponseSchema,
     PluginsResponseSchema,
     type DeclaredPinCategories,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { PinnedSource } from '../config/build-pins.js';
 import { recordRun } from '../assets/build-record.js';
 import type { JobResult } from '../assets/job.js';

@@ -1,5 +1,5 @@
-import type { AssetOutput, InputFile } from '@gameslate/sdk';
-import type { AssetExtractor, PluginAssetsModule } from '@gameslate/sdk/plugin';
+import type { AssetOutput, InputFile } from '@mabelguide/sdk';
+import type { AssetExtractor, PluginAssetsModule } from '@mabelguide/sdk/plugin';
 
 /*
  * A starting point for asset code: what the cog's extraction jobs build from the player's own

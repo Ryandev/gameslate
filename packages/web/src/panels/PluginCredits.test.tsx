@@ -1,4 +1,4 @@
-import type { PluginView } from '@gameslate/sdk';
+import type { PluginView } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { render } from '../testing/render.js';
 import { CreditLink, hasCredits, PluginCreditList } from './PluginCredits.js';

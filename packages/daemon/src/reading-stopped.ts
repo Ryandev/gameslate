@@ -3,7 +3,7 @@ import {
     type PluginManifest,
     type ProblemRecord,
     type ReadingStopped,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /*
  * The game whose plugin failed a read (docs/specs/reports.md, REPORTS-25): set when a plugin's

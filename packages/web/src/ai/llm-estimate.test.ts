@@ -119,7 +119,7 @@ describe('the mix of input and output', () => {
     it('SETTINGS-39: an assumption, said in words, until the device has enough replies', () => {
         expect(ASSUMED).toEqual({
             inputShare: 0.9,
-            words: "assuming 9 in 10 tokens are input, as GameSlate's chats mostly are",
+            words: "assuming 9 in 10 tokens are input, as Mabel's chats mostly are",
         });
         let rec = emptyUsage(DAY);
         for (let n = 1; n < MIN_MIX_REPLIES; n++) {
@@ -148,7 +148,7 @@ describe('the estimate beside a limit', () => {
                 ASSUMED,
             ),
         ).toBe(
-            "About $0.56 a day at claude-sonnet-5-5's prices: an estimate, assuming 9 in 10 tokens are input, as GameSlate's chats mostly are.",
+            "About $0.56 a day at claude-sonnet-5-5's prices: an estimate, assuming 9 in 10 tokens are input, as Mabel's chats mostly are.",
         );
         expect(
             limitEstimateLine(
@@ -179,7 +179,7 @@ describe('the estimate beside a limit', () => {
     it('SETTINGS-37: a dearer fast model sets the estimate, and is not said to cost less', () => {
         const haiku = { ...sonnet, model: 'claude-haiku-5-5' };
         const model = 'claude-haiku-4-5';
-        /* a made-up pair: no fast model GameSlate uses is dearer than a current one */
+        /* a made-up pair: no fast model Mabel uses is dearer than a current one */
         const line = limitEstimateLine(
             haiku,
             {
@@ -202,7 +202,7 @@ describe('the estimate beside a limit', () => {
         expect(
             limitEstimateLine(sonnet, { period: 'day', limit: 200_000, fast }, price, ASSUMED),
         ).toMatch(
-            /GameSlate's chats mostly are\. Fast replies use claude-haiku-5-5, which costs less\.$/,
+            /Mabel's chats mostly are\. Fast replies use claude-haiku-5-5, which costs less\.$/,
         );
     });
 

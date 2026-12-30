@@ -19,12 +19,12 @@ async function heldPort() {
     return { port: address.port, close: () => new Promise(resolve => server.close(resolve)) };
 }
 
-/** Gives a port each time it's asked, never one twice: from `GAMESLATE_DEMO_PORT` up, or one the
+/** Gives a port each time it's asked, never one twice: from `MABEL_DEMO_PORT` up, or one the
  * system says is free now, so ask as the demo starts: a port asked for minutes before may be
  * another's by then. A fixed port made two runs at once (a worktree beside the main tree) share a
  * demo daemon and fail on each other's notes (2026-12-12). */
 export function portPicker(env = process.env) {
-    const first = Number(env.GAMESLATE_DEMO_PORT);
+    const first = Number(env.MABEL_DEMO_PORT);
     const given = new Set();
     return async () => {
         if (first) {
@@ -79,7 +79,7 @@ function lastWords(stream) {
  * last it wrote to its error output. */
 export async function startDemo(game, port, session = SESSION) {
     const child = spawn(process.execPath, [session, game], {
-        env: { ...process.env, GAMESLATE_PORT: String(port) },
+        env: { ...process.env, MABEL_PORT: String(port) },
         stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
     });
     const said = lastWords(child.stderr);

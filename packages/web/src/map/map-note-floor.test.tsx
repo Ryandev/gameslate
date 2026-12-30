@@ -8,7 +8,7 @@ import {
     type GameState,
     type MapLayer,
     type MapTrail,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { useVisiblePins } from '../hooks/useVisiblePins.js';
 import { draftOnFloor, noteDraftToPin, type NoteDraft } from '../notes/note-draft.js';
 import { section } from '../testing/promptState.js';

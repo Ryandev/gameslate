@@ -1,10 +1,10 @@
 import fs from 'node:fs';
-import { currentOs } from '@gameslate/sources';
+import { currentOs } from '@mabelguide/sources';
 import createDebug from 'debug';
 
-const debug = createDebug('gameslate:replace-file');
+const debug = createDebug('mabel:replace-file');
 
-/* Windows refuses to replace a file that is open, and says so with one of these. GameSlate holds a
+/* Windows refuses to replace a file that is open, and says so with one of these. Mabel holds a
  * file it sends only while it reads it, never while a page takes it (ASSETS-69), so the file is
  * free again a moment later; so it is after a virus scanner's or a backup's look. */
 const IN_USE_CODES: ReadonlySet<string> = new Set(['EPERM', 'EACCES', 'EBUSY']);
@@ -20,9 +20,9 @@ export const REPLACE_WAITS_MS: readonly number[] = [5, 10, 20, 40, 80];
 export const WORKER_REPLACE_WAITS_MS: readonly number[] = [20, 40, 80, 160, 320, 480];
 
 /* said on a page and in a job's notes, so they name no folder and no file; nor do they blame the
- * player's other screens, which are what GameSlate is for */
+ * player's other screens, which are what Mabel is for */
 const IN_USE_TEXT =
-    'Windows still had a file open that GameSlate needed to replace. Try again in a moment.';
+    'Windows still had a file open that Mabel needed to replace. Try again in a moment.';
 /** The asset store's words: the player is building maps, and a next build makes only what's missing. */
 export const MAP_IN_USE_TEXT =
     'Windows still had a map file open. Build the maps again: what is built is kept.';

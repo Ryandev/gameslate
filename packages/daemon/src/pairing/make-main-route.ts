@@ -1,5 +1,5 @@
 import type http from 'node:http';
-import { PairingIdBodySchema, type PairingView } from '@gameslate/sdk';
+import { PairingIdBodySchema, type PairingView } from '@mabelguide/sdk';
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import type { Route } from '../http/routes.js';
 import type { Asker } from './pairing.js';

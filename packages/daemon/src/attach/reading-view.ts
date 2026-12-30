@@ -1,4 +1,4 @@
-import type { PluginsResponse } from '@gameslate/sdk';
+import type { PluginsResponse } from '@mabelguide/sdk';
 import { nameOnScreen, resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
 import { lookEveryTime, type FolderChecksAt } from '../game-folders/folder-checks.js';
 import type { LoadedPlugins } from '../plugins/loader.js';

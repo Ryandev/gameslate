@@ -1,6 +1,6 @@
 import { MapRouteLine } from './MapRouteLine.js';
 import { type CSSProperties, type ReactNode, type RefObject } from 'react';
-import type { CellView, MapLandmark, MapNotDrawn, MapTrail } from '@gameslate/sdk';
+import type { CellView, MapLandmark, MapNotDrawn, MapTrail } from '@mabelguide/sdk';
 import {
     findContainingOrNearestPolygon,
     type ParsedPolygon,

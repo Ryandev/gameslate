@@ -8,7 +8,7 @@ import {
 describe('SETTINGS-588: the page reads the PC’s uninstall answers leniently', () => {
     const view = {
         here: true,
-        install: { kind: 'installer', folder: '~\\GameSlate' },
+        install: { kind: 'installer', folder: '~\\Mabel' },
         dataFolders: ['~\\.config'],
         movedFolders: [],
         certificates: false,

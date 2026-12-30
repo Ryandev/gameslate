@@ -28,7 +28,7 @@ describe('what a refusal says', () => {
 
     it('SETTINGS-105: the notice names the program once, in the core words, with no path or arguments', () => {
         const notice = neverReadNotice('/home/user/.secret/firefox --profile /home/user/p‮');
-        expect(notice).toBe('Not read: firefox is never read by GameSlate.');
+        expect(notice).toBe('Not read: firefox is never read by Mabel.');
         expect(notice).not.toContain('/');
         expect(notice).not.toContain('profile');
     });

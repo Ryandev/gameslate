@@ -1,7 +1,7 @@
 /* Settings → Help (docs/specs/settings.md, SETTINGS-846): the questions, by topic, one answered at a
  * time. Share's i opens it with the public Wi-Fi question open. */
 import { useEffect, useRef, useState } from 'react';
-import type { NetworkAccessResponse } from '@gameslate/sdk';
+import type { NetworkAccessResponse } from '@mabelguide/sdk';
 import { usedKeys } from '../gamepad/keyedInput.js';
 import { HelpEntry, Whole } from './HelpEntry.js';
 import { authorityOf, useNetwork } from './NetworkSwitch.js';
@@ -73,9 +73,7 @@ export function HelpPage(props: { open: Question | null }) {
                     <ul>
                         <li>Put both on the same Wi-Fi, and turn off any VPN</li>
                         {network.view?.pcOs === 'windows' && (
-                            <li>
-                                If Windows asks on the PC whether to allow GameSlate, choose Allow
-                            </li>
+                            <li>If Windows asks on the PC whether to allow Mabel, choose Allow</li>
                         )}
                         <li>On an iPhone or iPad, install the certificate when the page asks</li>
                         <li>

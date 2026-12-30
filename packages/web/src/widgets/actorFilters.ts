@@ -4,7 +4,7 @@ import {
     type ActorFacts,
     type ActorFilter,
     type GameState,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 /* The chips above Ref's list of enemies (QUEST-23, QUEST-24): which are offered, which holds, which enemies pass. */

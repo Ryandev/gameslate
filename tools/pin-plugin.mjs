@@ -32,7 +32,7 @@ const USAGE = 'usage: node tools/pin-plugin.mjs <id> <version> | <id>@<version>.
 /**
  * The lock's entry for `id`; throws listing the known ids, and naming the id when `id` is a
  * repo's name without its prefix (`plugin-repo-names.mjs`). Why: on 2026-12-16 `perfectdark=…` was refused with no hint
- * that the id is `perfect-dark` (repo gameslate-perfectdark).
+ * that the id is `perfect-dark` (repo mabelguide-perfectdark).
  */
 export function lockEntry(lock, id) {
     const entry = lock.plugins.find(p => p.id === id);
@@ -116,7 +116,7 @@ export function manifestCopy(manifestText, { id, version }) {
 export function requireLicence(entryNames, { id, version }) {
     if (!entryNames.includes(`${id}/LICENSE`))
         throw new Error(
-            `the zip of ${id} ${version} holds no ${id}/LICENSE: move the plugin to @gameslate/sdk 0.52.0 or later and release it again`,
+            `the zip of ${id} ${version} holds no ${id}/LICENSE: move the plugin to @mabelguide/sdk 0.52.0 or later and release it again`,
         );
 }
 

@@ -1,9 +1,9 @@
-import type { PluginManifest } from '@gameslate/sdk';
+import type { PluginManifest } from '@mabelguide/sdk';
 import type { InstalledPlugin } from './install-state.js';
 
 /*
  * A version that was downloaded whole, with the hash it was published under, and then failed
- * GameSlate's checks or didn't load (PLUGINS-09). The words the player reads are fixed here, never
+ * Mabel's checks or didn't load (PLUGINS-09). The words the player reads are fixed here, never
  * the plugin's own: what a failed check or a plugin's code said (it may carry what the plugin read,
  * security-design.md) goes to the PC's log only.
  */
@@ -12,7 +12,7 @@ export type RejectedKind = 'unreadable' | 'checks' | 'load';
 
 const REASONS: Record<RejectedKind, string> = {
     unreadable: "the download isn't a readable plugin",
-    checks: "it didn't pass GameSlate's checks",
+    checks: "it didn't pass Mabel's checks",
     load: "it didn't load",
 };
 

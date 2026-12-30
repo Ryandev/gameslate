@@ -13,7 +13,7 @@ import {
     type ObjectiveView,
     type PackData,
     type SessionEvent,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { boundedActorText, findAreaName, UNLISTED_AREA } from './prompt-names.js';
 import { promptJson } from './prompt-data.js';
 import { omittedLine, type Counts } from './prompt-omissions.js';

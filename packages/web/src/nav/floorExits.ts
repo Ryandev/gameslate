@@ -1,4 +1,4 @@
-import { cellWithheld, type CellView, type NavLink } from '@gameslate/sdk';
+import { cellWithheld, type CellView, type NavLink } from '@mabelguide/sdk';
 import type { FloorChange, NavMap, RoutePoint } from './navMap.js';
 
 /*

@@ -12,7 +12,7 @@ import {
     PairingIdBodySchema,
     PairingSpendBodySchema,
     ServerWsMessageSchema,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { z } from 'zod';
 import { AddBodySchema, RemoveBodySchema } from '../guides/guide-routes.js';
 import { LaunchWrapperIpc, MAX_IPC_LINE_CHARS, type WrapperMessage } from '../ipc-server.js';
@@ -398,7 +398,7 @@ describe('launch-wrapper socket properties', () => {
                     expect(messages).toEqual(expected);
                     expect(failures).not.toHaveBeenCalled();
                 }),
-                /* each run opens a socket: the cap is 40 runs (fewer when GAMESLATE_FUZZ_RUNS is) */
+                /* each run opens a socket: the cap is 40 runs (fewer when MABEL_FUZZ_RUNS is) */
                 { ...PARAMS, numRuns: Math.min(PARAMS.numRuns ?? 1, 40) },
             );
         },

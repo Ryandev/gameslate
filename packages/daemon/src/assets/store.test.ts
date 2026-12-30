@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { AssetOutputWire } from '@gameslate/sdk';
+import type { AssetOutputWire } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { FsAssetStore, MemoryAssetStore, type AssetStore } from './store.js';
 import { AssetWriter } from './writer.js';

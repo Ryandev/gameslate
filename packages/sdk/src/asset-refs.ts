@@ -3,7 +3,7 @@ import { isValidAssetOutput, type AssetOutput, type AssetOutputWire } from './as
 /*
  * The rules the core's asset writer (packages/daemon/src/assets/writer.ts) holds a game's assets
  * to beyond each output's own shape, exported so a plugin's test asks the core's rule rather than
- * a copy of it (gameslate-ps1 copied the writer's layer rule into `plugin/valid-output.ts` until
+ * a copy of it (mabelguide-ps1 copied the writer's layer rule into `plugin/valid-output.ts` until
  * sdk 0.7.3).
  */
 
@@ -42,7 +42,7 @@ export interface AssetBuild {
  * problem: an output it doesn't take (`isValidAssetOutput`), and a location layer drawing a
  * floorplan no asset of the game builds (MAP-21). Run it over every asset the plugin lists for a
  * real input and assert it's empty: a check of one output at a time can't see the second, and
- * gameslate-ps1 0.4.3 passed one and built 4 of Symphony of the Night's 34 assets.
+ * mabelguide-ps1 0.4.3 passed one and built 4 of Symphony of the Night's 34 assets.
  */
 export function builtAssetProblems(assets: readonly AssetBuild[]): string[] {
     const built = new Set(

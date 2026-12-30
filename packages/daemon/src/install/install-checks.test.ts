@@ -1,4 +1,4 @@
-import { SDK_API, type PluginManifest } from '@gameslate/sdk';
+import { SDK_API, type PluginManifest } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { pcProblemOf } from './install-checks.js';
 

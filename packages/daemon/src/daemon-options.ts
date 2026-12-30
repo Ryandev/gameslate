@@ -1,7 +1,7 @@
 import type { FetchFn } from './install/fetch-plugin.js';
 import type { PcNames } from './tls/https-service.js';
 
-/* What a daemon is started with (`GameSlateDaemon`'s constructor). */
+/* What a daemon is started with (`MabelDaemon`'s constructor). */
 export interface DaemonOptions {
     port: number;
     webDistDir: string;
@@ -10,10 +10,10 @@ export interface DaemonOptions {
     configDir: string;
     /* null: the OS has no endpoint (OSDIR-05) */
     ipcSocketPath: string | null;
-    /** Host names to answer to besides this machine's own (`GAMESLATE_ALLOWED_HOSTS`). */
+    /** Host names to answer to besides this machine's own (`MABEL_ALLOWED_HOSTS`). */
     extraHosts?: readonly string[];
     /** "Let other devices on this network connect": as saved (config.json), and whether the
-     * service keeps it on (`GAMESLATE_NETWORK_ACCESS`). Required: a start that forgot the
+     * service keeps it on (`MABEL_NETWORK_ACCESS`). Required: a start that forgot the
      * service's setting would lock the gaming PC's phones out (NETWORK-08). */
     network: {
         saved: boolean;

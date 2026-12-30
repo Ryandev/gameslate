@@ -14,7 +14,7 @@ import { importingModule, paletteModule } from './testing/wasm-modules.js';
 import { WASM_MAX_MODULE_BYTES } from './wasm-host.js';
 
 /*
- * A plugin bundling WebAssembly, end to end: `gameslate-plugin build` copies and hashes its
+ * A plugin bundling WebAssembly, end to end: `mabel-plugin build` copies and hashes its
  * module, the core's checks refuse a tampered or over-reaching one, and its asset code calls the
  * module through the real sandbox. The demonstration hot path (palette indices to RGBA, the loop
  * behind every indexed texture) runs both ways, so the work moved out of the interpreter is
@@ -25,8 +25,8 @@ import { WASM_MAX_MODULE_BYTES } from './wasm-host.js';
 
 const ROOT = path.resolve(__dirname, '../../../..');
 const alias = {
-    '@gameslate/sdk/plugin': path.join(ROOT, 'packages/sdk/src/plugin/index.ts'),
-    '@gameslate/sdk': path.join(ROOT, 'packages/sdk/src/index.ts'),
+    '@mabelguide/sdk/plugin': path.join(ROOT, 'packages/sdk/src/plugin/index.ts'),
+    '@mabelguide/sdk': path.join(ROOT, 'packages/sdk/src/index.ts'),
     zod: path.join(ROOT, 'node_modules/zod'),
 };
 
@@ -40,7 +40,7 @@ const MODULE_PAGES = 96;
 const INTERPRETER_WORK_RATIO = 50;
 
 const ASSETS_TS = `
-import { wasmModule, type InputFile, type PluginAssetsModule } from '@gameslate/sdk/plugin';
+import { wasmModule, type InputFile, type PluginAssetsModule } from '@mabelguide/sdk/plugin';
 
 const file = (inputs: readonly InputFile[], name: string): InputFile => {
     const found = inputs.find(f => f.name === name);

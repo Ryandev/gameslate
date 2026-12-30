@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { GameStateSchema, PackViewsSchema, STATE_LIMITS } from '@gameslate/sdk';
+import { GameStateSchema, PackViewsSchema, STATE_LIMITS } from '@mabelguide/sdk';
 
 /*
  * SETTINGS-51: a guard against lowering the bounds below the pinned plugins' largest values, as

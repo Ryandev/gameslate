@@ -84,10 +84,10 @@ function run(
         encoding: 'utf8',
         env: {
             ...process.env,
-            GAMESLATE_PLUGIN_REPO: repo,
-            GAMESLATE_PLUGIN_COMMIT: commitFile,
-            GAMESLATE_PLUGIN_BUILD: build(content),
-            GAMESLATE_PLUGIN_PINNED: pinned,
+            MABEL_PLUGIN_REPO: repo,
+            MABEL_PLUGIN_COMMIT: commitFile,
+            MABEL_PLUGIN_BUILD: build(content),
+            MABEL_PLUGIN_PINNED: pinned,
         },
     });
     return { ...r, out };

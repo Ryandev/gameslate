@@ -34,17 +34,17 @@ export const NAMED_PLACES = [
 
 /**
  * What a listed file may still spell, each with its reason: the name as an identifier part
- * (`GameSlateDaemon`), a file name (`GameSlate.cmd`, `GameSlate-1.2.3-windows.zip`) or a comment.
+ * (`MabelDaemon`), a file name (`Mabel.cmd`, `Mabel-1.2.3-windows.zip`) or a comment.
  * A line that is only a comment is skipped as a whole.
  */
 const ALLOWED = [
-    { pattern: /GameSlate(?=[A-Za-z0-9])/g, reason: 'part of an identifier (GameSlateDaemon)' },
-    { pattern: /GameSlate(?=\.(?:cmd|exe|log))/g, reason: 'a file name (GameSlate.cmd)' },
+    { pattern: /Mabel(?=[A-Za-z0-9])/g, reason: 'part of an identifier (MabelDaemon)' },
+    { pattern: /Mabel(?=\.(?:cmd|exe|log))/g, reason: 'a file name (Mabel.cmd)' },
     {
-        pattern: /GameSlate(?=-)/g,
-        reason: 'a file or folder name (GameSlate-<version>-windows.zip)',
+        pattern: /Mabel(?=-)/g,
+        reason: 'a file or folder name (Mabel-<version>-windows.zip)',
     },
-    { pattern: /[./\\-]GameSlate/g, reason: 'the end of a path, import or name' },
+    { pattern: /[./\\-]Mabel/g, reason: 'the end of a path, import or name' },
 ];
 
 const isCommentLine = (line: string) => /^\s*(\/\*|\*|\/\/)/.test(line);
@@ -54,7 +54,7 @@ export function hardCodedNames(source: string): string[] {
     return source.split('\n').flatMap((line, i) => {
         if (isCommentLine(line)) return [];
         const rest = ALLOWED.reduce((text, a) => text.replace(a.pattern, ''), line);
-        return rest.includes('GameSlate') ? [`${i + 1}: ${line.trim()}`] : [];
+        return rest.includes('Mabel') ? [`${i + 1}: ${line.trim()}`] : [];
     });
 }
 
@@ -73,7 +73,7 @@ describe('the display name', () => {
 
     it('BRAND-03: the tools say the same name, and the installer script is held equal', () => {
         expect(TOOLS_NAME).toBe(WEB_NAME);
-        const iss = read('deploy/windows/GameSlate.iss').split('\n');
+        const iss = read('deploy/windows/Mabel.iss').split('\n');
         for (const line of [
             `AppName=${TOOLS_NAME}`,
             `AppPublisher=${TOOLS_NAME}`,
@@ -84,12 +84,12 @@ describe('the display name', () => {
     });
 
     it('BRAND-04: the guard sees a hard-coded name and passes the allowed spellings', () => {
-        expect(hardCodedNames(`const t = 'GameSlate settings';`)).toHaveLength(1);
-        expect(hardCodedNames('x = `Open GameSlate`;')).toHaveLength(1);
-        expect(hardCodedNames('import { GameSlateDaemon } from "../server.js";')).toEqual([]);
-        expect(hardCodedNames('const f = "GameSlate.cmd";')).toEqual([]);
-        expect(hardCodedNames(' * GameSlate is a comment')).toEqual([]);
-        expect(hardCodedNames('const z = `GameSlate-${v}-windows.zip`;')).toEqual([]);
+        expect(hardCodedNames(`const t = 'Mabel settings';`)).toHaveLength(1);
+        expect(hardCodedNames('x = `Open Mabel`;')).toHaveLength(1);
+        expect(hardCodedNames('import { MabelDaemon } from "../server.js";')).toEqual([]);
+        expect(hardCodedNames('const f = "Mabel.cmd";')).toEqual([]);
+        expect(hardCodedNames(' * Mabel is a comment')).toEqual([]);
+        expect(hardCodedNames('const z = `Mabel-${v}-windows.zip`;')).toEqual([]);
     });
 
     it('BRAND-04: no listed file spells the display name', () => {

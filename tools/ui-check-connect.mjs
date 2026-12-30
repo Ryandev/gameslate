@@ -26,7 +26,7 @@ const WINDOWS = [
 /* a laptop with its browser's bars: the card's buttons must stay reachable on a short window */
 const SHORT = { name: 'short laptop', width: 1280, height: 480 };
 /* set to a folder to keep a picture of each look, for the maintainer's eye */
-const SHOTS = process.env.GAMESLATE_CONNECT_SHOTS ?? null;
+const SHOTS = process.env.MABEL_CONNECT_SHOTS ?? null;
 const FINGER_PX = 44;
 const QR_MIN_PX = 150;
 

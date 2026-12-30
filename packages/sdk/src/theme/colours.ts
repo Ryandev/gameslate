@@ -1,11 +1,11 @@
-/* eslint-disable gameslate/no-manual-guard -- tools/ui-check-bar.mjs loads this file with Node alone, which can't resolve the sdk index (code-quality.md, "Guards") */
+/* eslint-disable mabel/no-manual-guard -- tools/ui-check-bar.mjs loads this file with Node alone, which can't resolve the sdk index (code-quality.md, "Guards") */
 import type { PackTheme, ThemeColour } from './theme.js';
 
 /*
  * Measuring a pack's theme as the app draws it (docs/game-skins.md in the core, the UI checklist):
  * WCAG contrast for text on what it sits on, and CIELAB distance so two games never share a look.
  * Plugins hold their themes to these in a test (the template's plugin/theme.test.ts). Why: in
- * gameslate-n64 nine games first failed the 4.5:1 page lettering, Body Harvest and Star Fox 64 were
+ * mabelguide-n64 nine games first failed the 4.5:1 page lettering, Body Harvest and Star Fox 64 were
  * 8.4 apart (both navy with a blue accent), and Star Fox's green accent made a selected tab read
  * as done (2026-12-10, 11).
  */
@@ -277,7 +277,7 @@ function pageInkFor(top: string, bottom: string): string {
 }
 
 /**
- * A whole theme from four seeds (gameslate-n64's 28 games use this design): surfaces, borders,
+ * A whole theme from four seeds (mabelguide-n64's 28 games use this design): surfaces, borders,
  * muted text, the page's rim and its lettering are worked out, not picked per game, so no game
  * pairs two colours that don't read. `themeProblems` still checks the result.
  */

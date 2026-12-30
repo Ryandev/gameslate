@@ -10,7 +10,7 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 dir="${1:?usage: verify-plugin.sh <folder>}"
-pinned="${GAMESLATE_PLUGIN_PINNED:-$here/PINNED}"
+pinned="${MABEL_PLUGIN_PINNED:-$here/PINNED}"
 
 for f in assets.js live.js THIRD_PARTY_LICENSES.txt THIRD_PARTY_NOTICES.md; do
   [ -f "$dir/$f" ] || { echo "$dir/$f is missing" >&2; exit 1; }

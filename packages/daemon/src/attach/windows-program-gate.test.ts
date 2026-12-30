@@ -6,7 +6,7 @@ import { listedCandidates, programPathProblem, type PathContext } from './window
 import type { WindowsProgram } from './windows-programs.js';
 
 const HOME = 'C:\\Users\\Bob';
-const OWN_NODE = 'c:\\program files\\gameslate\\app\\node\\node.exe';
+const OWN_NODE = 'c:\\program files\\mabel\\app\\node\\node.exe';
 const disk = fakeDisk({
     folders: [
         `${HOME}\\Games\\SoH`,
@@ -18,13 +18,13 @@ const disk = fakeDisk({
         'C:\\Windows\\System32',
         'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Doom',
         'C:\\Program Files (x86)\\Steam\\config',
-        'C:\\Program Files\\GameSlate\\app\\node',
+        'C:\\Program Files\\Mabel\\app\\node',
         'D:\\Card\\games',
         'D:\\Steam\\bin',
         'D:\\Steam\\steamapps\\workshop\\x',
         'D:\\Steam\\steamapps\\common\\Doom',
-        `${HOME}\\Downloads\\GameSlate`,
-        'C:\\Games\\GameSlate',
+        `${HOME}\\Downloads\\Mabel`,
+        'C:\\Games\\Mabel',
         'C:\\Locked',
         'D:\\Tools',
     ],
@@ -36,7 +36,7 @@ const disk = fakeDisk({
     },
     denied: ['C:\\Locked'],
 });
-const env = { GAMESLATE_APP_DIR: 'C:\\Program Files\\GameSlate' };
+const env = { MABEL_APP_DIR: 'C:\\Program Files\\Mabel' };
 const ctx: PathContext = {
     pc: gameFolderRoots(HOME, () => {}, windowsHost(env, disk)),
     ownNode: OWN_NODE,
@@ -111,31 +111,25 @@ describe('WINGAME-04: a listed program is refused by path, before its file is op
             'D:\\Steam\\steamapps\\common\\soh.exe',
             /Steam/,
         ],
-        [
-            'GameSlate’s own folders',
-            'C:\\Program Files\\GameSlate\\app\\node\\soh.exe',
-            /GameSlate/,
-        ],
+        ['Mabel’s own folders', 'C:\\Program Files\\Mabel\\app\\node\\soh.exe', /Mabel/],
         ['a Steam folder anywhere', 'D:\\Steam\\soh.exe', /Steam/],
     ])('WINGAME-04: %s is refused', (_name, file, why) => {
         expect(problem(file)).toMatch(why);
     });
 
-    it('WINGAME-04: GameSlate’s own Node is refused by its real path, whatever it is called', () => {
-        expect(problem('C:\\Program Files\\GameSlate\\app\\node\\node.exe')).not.toBeNull();
-        expect(problem('C:\\PROGRAM FILES\\GAMESLATE\\app\\node\\NODE.EXE')).not.toBeNull();
+    it('WINGAME-04: Mabel’s own Node is refused by its real path, whatever it is called', () => {
+        expect(problem('C:\\Program Files\\Mabel\\app\\node\\node.exe')).not.toBeNull();
+        expect(problem('C:\\PROGRAM FILES\\MABEL\\app\\node\\NODE.EXE')).not.toBeNull();
     });
 
-    it('WINGAME-04: GameSlate’s own Node is refused by identity even outside its own folders', () => {
+    it('WINGAME-04: Mabel’s own Node is refused by identity even outside its own folders', () => {
         const elsewhere = { ...ctx, ownNode: 'd:\\tools\\node.exe' };
-        expect(problem('D:\\TOOLS\\Node.exe', 1, elsewhere)).toBe("GameSlate's own program");
+        expect(problem('D:\\TOOLS\\Node.exe', 1, elsewhere)).toBe("Mabel's own program");
         expect(problem('D:\\Tools\\other.exe', 1, elsewhere)).toBeNull();
     });
 
     it('WINGAME-04: the daemon’s own pid is refused', () => {
-        expect(problem(`${HOME}\\Games\\SoH\\soh.exe`, process.pid)).toBe(
-            "GameSlate's own program",
-        );
+        expect(problem(`${HOME}\\Games\\SoH\\soh.exe`, process.pid)).toBe("Mabel's own program");
     });
 
     it.each([
@@ -162,26 +156,26 @@ describe('WINGAME-04: a listed program is refused by path, before its file is op
         expect('cause' in v && v.cause instanceof Error).toBe(true);
     });
 
-    it('WINGAME-04: a folder that holds GameSlate’s own is no reason to refuse a program beside it', () => {
+    it('WINGAME-04: a folder that holds Mabel’s own is no reason to refuse a program beside it', () => {
         const apps = {
             ...ctx,
             pc: gameFolderRoots(
                 HOME,
                 () => {},
-                windowsHost({ GAMESLATE_APP_DIR: `${HOME}\\Downloads\\GameSlate` }, disk),
+                windowsHost({ MABEL_APP_DIR: `${HOME}\\Downloads\\Mabel` }, disk),
             ),
         };
         expect(problem(`${HOME}\\Downloads\\soh.exe`, 4242, apps)).toBeNull();
-        expect(problem(`${HOME}\\Downloads\\GameSlate\\soh.exe`, 4242, apps)).toMatch(/GameSlate/);
+        expect(problem(`${HOME}\\Downloads\\Mabel\\soh.exe`, 4242, apps)).toMatch(/Mabel/);
         const games = {
             ...ctx,
             pc: gameFolderRoots(
                 HOME,
                 () => {},
-                windowsHost({ GAMESLATE_APP_DIR: 'C:\\Games\\GameSlate' }, disk),
+                windowsHost({ MABEL_APP_DIR: 'C:\\Games\\Mabel' }, disk),
             ),
         };
         expect(problem('C:\\Games\\soh.exe', 4242, games)).toBeNull();
-        expect(problem('C:\\Games\\GameSlate\\soh.exe', 4242, games)).toMatch(/GameSlate/);
+        expect(problem('C:\\Games\\Mabel\\soh.exe', 4242, games)).toMatch(/Mabel/);
     });
 });

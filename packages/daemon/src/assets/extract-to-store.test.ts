@@ -1,8 +1,8 @@
-import { BytesInputSet, loadQuickJs } from '@gameslate/sdk/host';
-import { LocalManifestSchema } from '@gameslate/sdk';
+import { BytesInputSet, loadQuickJs } from '@mabelguide/sdk/host';
+import { LocalManifestSchema } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
-import { encodePng } from '@gameslate/sources';
-import { extractToStore, openExtraction, type ExtractRequest } from '@gameslate/sdk/assets-core';
+import { encodePng } from '@mabelguide/sources';
+import { extractToStore, openExtraction, type ExtractRequest } from '@mabelguide/sdk/assets-core';
 import { MemoryAssetStore } from './store.js';
 
 /* builds a route graph per asset; asset "bad" throws; reads the first byte of its input */

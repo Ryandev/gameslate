@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProcStat } from './attach/launch-descent.js';
-import { STATE_LIMITS } from '@gameslate/sdk';
+import { STATE_LIMITS } from '@mabelguide/sdk';
 import {
     LaunchWrapperIpc,
     MAX_IPC_LINE_CHARS,
@@ -245,10 +245,10 @@ describe('socketPathProblem (#41, OSDIR-06)', () => {
         expect(socketPathProblem(pathOf(107), 108)).toBeNull();
     });
 
-    it('refuses 108, naming the limit, the path and GAMESLATE_SOCK', () => {
+    it('refuses 108, naming the limit, the path and MABEL_SOCK', () => {
         const long = pathOf(108);
         expect(socketPathProblem(long, 108)).toBe(
-            `the socket path is 108 bytes, past the 107 a unix socket may have here: ${long} (set GAMESLATE_SOCK to a shorter one)`,
+            `the socket path is 108 bytes, past the 107 a unix socket may have here: ${long} (set MABEL_SOCK to a shorter one)`,
         );
     });
 

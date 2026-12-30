@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type * as Sources from '@gameslate/sources';
+import type * as Sources from '@mabelguide/sources';
 import { FsAssetStore } from '../assets/store.js';
 import { ASSETS_MANIFEST, MANIFEST } from '../assets/writer.js';
 import {
@@ -12,9 +12,9 @@ import {
     WORKER_REPLACE_WAITS_MS,
 } from './replace-file.js';
 
-/* the daemon asks the current OS: Linux here, where there is none (a Mac, which GameSlate doesn't
+/* the daemon asks the current OS: Linux here, where there is none (a Mac, which Mabel doesn't
  * support) */
-vi.mock('@gameslate/sources', async importOriginal => {
+vi.mock('@mabelguide/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     return { ...actual, currentOs: () => actual.osFor(daemonOs.platform) };
 });
@@ -24,7 +24,7 @@ const daemonOs = vi.hoisted<{ platform: 'linux' | 'win32' }>(() => ({ platform: 
 /* a synchronous wait stops the daemon's one thread, so the whole wait is kept short */
 const MAX_BLOCKED_MS = 200;
 
-const FOLDER = '/home/user/GameSlate/maps/manifest.json';
+const FOLDER = '/home/user/Mabel/maps/manifest.json';
 
 function refused(code: string): NodeJS.ErrnoException {
     return Object.assign(
@@ -108,7 +108,7 @@ describe('replacing a file that is in use', () => {
         expect(text).not.toContain('/home/user');
         expect(text).not.toContain('manifest.json');
         expect(text).not.toMatch(/EPERM|rename/);
-        /* a second screen is the point of GameSlate, so closing it is never the advice */
+        /* a second screen is the point of Mabel, so closing it is never the advice */
         expect(text).toMatch(/Try again/);
         expect(text).not.toMatch(/close/i);
         expect(fake.calls).toHaveLength(REPLACE_WAITS_MS.length + 1);

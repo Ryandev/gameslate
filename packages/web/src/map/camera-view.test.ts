@@ -1,4 +1,4 @@
-import { worldToMapPoint, type MapLayer } from '@gameslate/sdk';
+import { worldToMapPoint, type MapLayer } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { findNoteDraft, playerNotePoint } from '../notes/note-draft.js';
 import { findPinOnMap, nudgeTrail } from '../chat/nudge.js';

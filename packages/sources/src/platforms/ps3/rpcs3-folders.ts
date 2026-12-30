@@ -3,8 +3,8 @@ import path from 'node:path';
 /*
  * Where RPCS3 keeps its virtual hard drive (dev_hdd0), whose game/<TITLE_ID>/ folders hold
  * installed games and updates. RPCS3 keeps its settings in $XDG_CONFIG_HOME/rpcs3 (or
- * ~/.config/rpcs3) of its own environment: a headless run's (ps3-gameslate under
- * GAMESLATE_HEADLESS) is its profile's, not the player's. vfs.yml there may move dev_hdd0 (EmuDeck puts it under
+ * ~/.config/rpcs3) of its own environment: a headless run's (ps3-mabel under
+ * MABEL_HEADLESS) is its profile's, not the player's. vfs.yml there may move dev_hdd0 (EmuDeck puts it under
  * ~/Emulation/storage/rpcs3/). A value may start with $(EmulatorDir), itself set in vfs.yml;
  * empty, that is RPCS3's settings folder.
  */

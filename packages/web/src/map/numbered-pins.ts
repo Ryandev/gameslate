@@ -1,4 +1,4 @@
-import { effectiveLandmarkKind, type MapLandmark } from '@gameslate/sdk';
+import { effectiveLandmarkKind, type MapLandmark } from '@mabelguide/sdk';
 import { spreadApart } from './map-clusters.js';
 import { pinNumber } from './MapPins.js';
 

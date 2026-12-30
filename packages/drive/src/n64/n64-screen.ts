@@ -1,5 +1,5 @@
-import type { ConsoleMemory } from '@gameslate/sources';
-import { guard } from '@gameslate/sdk';
+import type { ConsoleMemory } from '@mabelguide/sources';
+import { guard } from '@mabelguide/sdk';
 
 /** `frame` reads the N64's video registers and framebuffer: refuse another console's memory
  * rather than decode it as an N64 screen. */

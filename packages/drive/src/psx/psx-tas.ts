@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { psxPlatform } from '@gameslate/sources/consoles/psx';
+import { psxPlatform } from '@mabelguide/sources/consoles/psx';
 import {
     bizhawkVersionFlag,
     bizhawkVersionFor,
@@ -52,7 +52,7 @@ import {
 } from './psx-bk2.js';
 import { psxDiscHash } from './psx-disc-hash.js';
 import { sha1OfFile } from './psx-retroarch.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * `drive tas <movie.bk2> <disc.cue> <frames> --emulator bizhawk` for a PlayStation movie: the
@@ -197,7 +197,7 @@ export function psxTasSnapshotRoot(
     biosSha1: string,
 ): string {
     const name = `${movieSha1.slice(0, 12)}-${emulator}-bios-${biosSha1.slice(0, 8)}`;
-    return path.join(os.homedir(), '.cache', 'gameslate', 'snapshots', buildId, name);
+    return path.join(os.homedir(), '.cache', 'mabel', 'snapshots', buildId, name);
 }
 
 const sha1 = (data: Buffer) => crypto.createHash('sha1').update(data).digest('hex');
@@ -414,7 +414,7 @@ async function replayOrCollect(
             snapshotDir: plan.snapshotDir,
             resumeFrom: plan.resumeFrom,
         });
-    const copyDir = plan.played && fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-movie-'));
+    const copyDir = plan.played && fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-movie-'));
     try {
         const moviePath = copyDir ? path.join(copyDir, 'movie.bk2') : run.moviePath;
         if (copyDir && plan.played) fs.writeFileSync(moviePath, plan.played);

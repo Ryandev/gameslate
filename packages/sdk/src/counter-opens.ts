@@ -27,8 +27,8 @@ function countersOnItems(cat: Catalogue): Set<string> {
 }
 
 /**
- * Whether `gameslate-plugin validate` refuses a count that opens nothing (ITEMS-80). Off while a
- * pinned plugin still has one: list them with `gameslate-plugin validate` on each pinned
+ * Whether `mabel-plugin validate` refuses a count that opens nothing (ITEMS-80). Off while a
+ * pinned plugin still has one: list them with `mabel-plugin validate` on each pinned
  * plugin's `dist/<id>` (it prints `warning: <pack>: counter … opens nothing`), and switch it on,
  * here only, once none do.
  */
@@ -37,7 +37,7 @@ export const PROGRESS_COUNTS_REFUSED = false;
 /**
  * Counts toward a whole that open nothing (ITEMS-42): a counter the Items page draws, with a
  * maximum, that isn't a vital (`role` health, magic or armor; keys are counted, ITEMS-80), a time,
- * or a quantity held (`amount`), and opens no checklist. Warnings in `gameslate-plugin validate`
+ * or a quantity held (`amount`), and opens no checklist. Warnings in `mabel-plugin validate`
  * until PROGRESS_COUNTS_REFUSED is switched on; a plugin's pack test asserts none.
  */
 export function progressCountProblems(cat: Catalogue): string[] {

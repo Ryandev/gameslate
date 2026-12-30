@@ -86,7 +86,7 @@ describe('the OS lint rules', () => {
         [
             'an OS importing the package barrel',
             LINUX,
-            "import { PLATFORMS } from '@gameslate/sources';\nexport const all = PLATFORMS;",
+            "import { PLATFORMS } from '@mabelguide/sources';\nexport const all = PLATFORMS;",
             TS_IMPORTS,
         ],
         [
@@ -235,7 +235,7 @@ describe('the OS lint rules', () => {
         [
             'the daemon asking the barrel for the current OS',
             DAEMON,
-            "import { currentOs } from '@gameslate/sources';\nexport const os = currentOs;",
+            "import { currentOs } from '@mabelguide/sources';\nexport const os = currentOs;",
             IMPORTS,
         ],
     ])(

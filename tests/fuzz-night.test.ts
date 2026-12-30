@@ -34,7 +34,7 @@ describe('the nightly property run', () => {
         const fuzzFiles = files.filter(f => f.endsWith('.fuzz.test.ts'));
         expect(fuzzFiles.length).toBeGreaterThan(0);
         expect(selected.sort()).toEqual(fuzzFiles.sort());
-        expect(workflow).toContain('GAMESLATE_FUZZ_RUNS');
+        expect(workflow).toContain('MABEL_FUZZ_RUNS');
     });
 
     it('FUZZ-02: the seed is the UTC date, a manual one wins, a bad one is refused, and it is summarised', () => {

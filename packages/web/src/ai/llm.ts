@@ -1,7 +1,7 @@
-import { type GameState, type MapLandmark } from '@gameslate/sdk';
-import type { PinCategory, PinRule } from '@gameslate/sdk';
+import { type GameState, type MapLandmark } from '@mabelguide/sdk';
+import type { PinCategory, PinRule } from '@mabelguide/sdk';
 import { isStillAPlace } from '../map/pinDone.js';
-import { effectiveLandmarkKind, isPinCollected, isPinHidden } from '@gameslate/sdk';
+import { effectiveLandmarkKind, isPinCollected, isPinHidden } from '@mabelguide/sdk';
 import { z } from 'zod';
 import { userTurnText } from '../prompt/prompt-data.js';
 

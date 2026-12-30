@@ -12,7 +12,7 @@ import {
     type GameFolderRoots,
     type NeverReadable,
     type PluginManifest,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { FolderDisk } from './folder-disk.js';
 import { codeOf, posixHost, UnreadablePath, type FolderHost } from './folder-host.js';
 import type { Check, Offer, Scope } from './running-folders.js';
@@ -54,7 +54,7 @@ export interface PcGameFolders extends GameFolderRoots {
 
 /** What the folder rule asks of the record of agreed folders (running-folders.ts). */
 export interface RunningFolderSource {
-    /** GameSlate's own config folder, which nothing offered may be or hold (GAMEDIR-04) */
+    /** Mabel's own config folder, which nothing offered may be or hold (GAMEDIR-04) */
     readonly ownFolder: string;
     /** the real folders agreed for a plugin's game; none while the record can't be read */
     agreed(pluginId: string, gameId: string): string[];
@@ -102,7 +102,7 @@ export interface RunningFolderSource {
     ): string | null;
 }
 
-const debug = createDebug('gameslate:folders');
+const debug = createDebug('mabel:folders');
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

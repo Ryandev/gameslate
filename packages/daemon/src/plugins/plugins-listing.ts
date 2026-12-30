@@ -1,6 +1,6 @@
 import type http from 'node:http';
 import path from 'node:path';
-import type { PluginsResponse } from '@gameslate/sdk';
+import type { PluginsResponse } from '@mabelguide/sdk';
 import { agreedLines } from '../game-folders/agreed-folders.js';
 import { blocksSummary, readingEntries } from '../attach/reading-view.js';
 import { replyNoStore } from '../http/reply-no-store.js';
@@ -85,7 +85,7 @@ export const listingRoute = (
                 control.opts.log(
                     `[plugins] the list: ${e instanceof Error ? e.message : String(e)}`,
                 );
-                replyNoStore(res, 500, { error: "GameSlate couldn't list the plugins" });
+                replyNoStore(res, 500, { error: "Mabel couldn't list the plugins" });
             });
     },
 });

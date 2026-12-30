@@ -2,14 +2,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type * as Sources from '@gameslate/sources';
-import type { OsDesktop } from '@gameslate/sources';
-import { GameSlateDaemon } from './server.js';
+import type * as Sources from '@mabelguide/sources';
+import type { OsDesktop } from '@mabelguide/sources';
+import { MabelDaemon } from './server.js';
 import { runLoopbackCommand, type Host } from './loopback-commands.js';
 
 /* the daemon asks the current OS what the PC is: Linux where the tests run on a Mac, which
- * GameSlate doesn't support */
-vi.mock('@gameslate/sources', async importOriginal => {
+ * Mabel doesn't support */
+vi.mock('@mabelguide/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     return {
         ...actual,
@@ -17,11 +17,11 @@ vi.mock('@gameslate/sources', async importOriginal => {
     };
 });
 
-/* Which commands ask the GameSlate running on this computer, and which start one (cli.ts goes
+/* Which commands ask the Mabel running on this computer, and which start one (cli.ts goes
  * on to start a daemon on null). */
 
-describe('the commands that ask the running GameSlate', () => {
-    it('PAIRING-35: `gameslate certificate …` is one: it never starts a second GameSlate', async () => {
+describe('the commands that ask the running Mabel', () => {
+    it('PAIRING-35: `mabel certificate …` is one: it never starts a second Mabel', async () => {
         const lines: string[] = [];
         const terminal = {
             appDir: undefined,
@@ -29,7 +29,7 @@ describe('the commands that ask the running GameSlate', () => {
             say: (line: string) => lines.push(line),
         };
         expect(await runLoopbackCommand('certificate', ['bogus'], 4310, terminal)).toBe(2);
-        expect(lines[0]).toMatch(/^Usage: gameslate certificate reset \[--yes\]/);
+        expect(lines[0]).toMatch(/^Usage: mabel certificate reset \[--yes\]/);
     });
 
     it.each([['daemon'], ['run'], ['extract-assets'], ['drive']] as const)(
@@ -43,9 +43,9 @@ describe('the commands that ask the running GameSlate', () => {
 
 /* A Factory reset typed on the PC opens its page as the install does (PAIRING-65), against a
  * started daemon: the OS's opener and screen are the test's own, so nothing really opens. */
-describe('gameslate pairing reset opens the PC’s page (PAIRING-65)', () => {
+describe('mabel pairing reset opens the PC’s page (PAIRING-65)', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-reset-opens-'));
-    const daemon = new GameSlateDaemon({
+    const daemon = new MabelDaemon({
         port: 0,
         webDistDir: dir,
         configDir: dir,
@@ -118,8 +118,8 @@ describe('gameslate pairing reset opens the PC’s page (PAIRING-65)', () => {
         expect(c.open).toHaveBeenCalledTimes(1);
         expect(c.open).toHaveBeenCalledWith('xdg-open', `http://localhost:${daemon.port}/`);
         expect(c.lines).toEqual([
-            'GameSlate was reset. Every device is removed, including the primary one. The next device to open GameSlate becomes the primary device.',
-            'Opening GameSlate in your browser to set up this PC.',
+            'Mabel was reset. Every device is removed, including the primary one. The next device to open Mabel becomes the primary device.',
+            'Opening Mabel in your browser to set up this PC.',
         ]);
     });
 
@@ -128,7 +128,7 @@ describe('gameslate pairing reset opens the PC’s page (PAIRING-65)', () => {
         expect(await c.run()).toBe(0);
         expect(c.open).not.toHaveBeenCalled();
         expect(c.lines[1]).toContain(
-            `No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its primary device. On this PC, open http://localhost:${daemon.port}/ in its browser`,
+            `No screen to open Mabel on from here, so nothing was opened. The first device to open Mabel becomes its primary device. On this PC, open http://localhost:${daemon.port}/ in its browser`,
         );
     });
 
@@ -137,7 +137,7 @@ describe('gameslate pairing reset opens the PC’s page (PAIRING-65)', () => {
         expect(await c.run()).toBe(0);
         expect(c.open).not.toHaveBeenCalled();
         expect(c.lines[1]).toContain(
-            "This reset runs with administrator rights, or isn't the account GameSlate's settings belong to, so nothing was opened.",
+            "This reset runs with administrator rights, or isn't the account Mabel's settings belong to, so nothing was opened.",
         );
     });
 
@@ -161,11 +161,11 @@ describe('gameslate pairing reset opens the PC’s page (PAIRING-65)', () => {
     });
 });
 
-/* `gameslate connect` is the tray's choice for a PC with no tray (FIRSTRUN-05): the same ask of the
- * running GameSlate, then the PC's page. The OS's opener is the test's own. */
-describe('gameslate connect (FIRSTRUN-05)', () => {
+/* `mabel connect` is the tray's choice for a PC with no tray (FIRSTRUN-05): the same ask of the
+ * running Mabel, then the PC's page. The OS's opener is the test's own. */
+describe('mabel connect (FIRSTRUN-05)', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-connect-cmd-'));
-    const daemon = new GameSlateDaemon({
+    const daemon = new MabelDaemon({
         port: 0,
         webDistDir: dir,
         configDir: dir,

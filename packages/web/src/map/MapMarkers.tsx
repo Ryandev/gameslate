@@ -11,7 +11,7 @@ import {
     type NextGoal,
     type PinCategory,
     type PinRule,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { mapPercent, projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { autoDoneWord, isStillAPlace } from './pinDone.js';
 import { MapPinButton, NotePin, noteLandmark, pinLabel, pinNumber } from './MapPins.js';

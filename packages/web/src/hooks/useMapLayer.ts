@@ -12,7 +12,7 @@ import {
     type GameState,
     type MapLayer,
     type Position3D,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /**
  * The floor the map shows: the one the player picked, else the one `selectMapLayer` puts them on

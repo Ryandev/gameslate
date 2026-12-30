@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { NetworkAccessResponse, PairingView } from '@gameslate/sdk';
+import type { NetworkAccessResponse, PairingView } from '@mabelguide/sdk';
 import { runStatus, unreadable } from './status.js';
 
-/* `gameslate status` against a stand-in for the running GameSlate (PAIRING-20). */
+/* `mabel status` against a stand-in for the running Mabel (PAIRING-20). */
 
 const FINGERPRINT =
     'AAAA BBBB CCCC DDDD EEEE FFFF 0000 1111 2222 3333 4444 5555 6666 7777 8888 9999';
@@ -39,8 +39,8 @@ function io(answers: Record<string, { status: number; body: unknown }>) {
     };
 }
 
-describe('gameslate status', () => {
-    it('PAIRING-20: asks the running GameSlate through loopback, and prints where it stands', async () => {
+describe('mabel status', () => {
+    it('PAIRING-20: asks the running Mabel through loopback, and prints where it stands', async () => {
         const t = io({
             '/api/network': { status: 200, body: ON },
             '/api/pairing': { status: 200, body: PC },
@@ -50,15 +50,15 @@ describe('gameslate status', () => {
             'http://localhost:4310/api/network',
             'http://localhost:4310/api/pairing',
         ]);
-        expect(t.lines[0]).toBe('GameSlate links:');
+        expect(t.lines[0]).toBe('Mabel links:');
         expect(t.lines).toContain('  The secure app: https://chimeraos.local:4310/');
         expect(t.lines).toContain(
-            `  GameSlate's certificate: SHA-256 ${FINGERPRINT}, valid until 2046-12-13`,
+            `  Mabel's certificate: SHA-256 ${FINGERPRINT}, valid until 2046-12-13`,
         );
         expect(t.lines).toContain('  0 paired, 0 pairing codes waiting.');
         /* PAIRING-64 */
         expect(t.lines).toContain(
-            '  No primary device yet: the first device to open GameSlate becomes it. Open http://localhost:4310/.',
+            '  No primary device yet: the first device to open Mabel becomes it. Open http://localhost:4310/.',
         );
     });
 
@@ -80,15 +80,15 @@ describe('gameslate status', () => {
         expect(t.lines.join('\n')).not.toContain('SHA-256');
     });
 
-    it('PAIRING-20: says when no GameSlate is running here, and exits 1', async () => {
+    it('PAIRING-20: says when no Mabel is running here, and exits 1', async () => {
         const t = io({});
         expect(await runStatus(4310, t.deps)).toBe(1);
         expect(t.lines).toEqual([
-            "GameSlate isn't running on this computer: nothing answered on port 4310.",
+            "Mabel isn't running on this computer: nothing answered on port 4310.",
         ]);
     });
 
-    it("PAIRING-20: says GameSlate's own refusal, or an answer it can't read, and exits 1", async () => {
+    it("PAIRING-20: says Mabel's own refusal, or an answer it can't read, and exits 1", async () => {
         const refused = io({ '/api/network': { status: 403, body: { error: 'cross-origin' } } });
         expect(await runStatus(4310, refused.deps)).toBe(1);
         expect(refused.lines).toEqual(['cross-origin']);
@@ -99,7 +99,7 @@ describe('gameslate status', () => {
         expect(await runStatus(4310, odd.deps)).toBe(1);
         expect(odd.lines).toEqual([unreadable(4310)]);
         expect(unreadable(4310)).toBe(
-            'GameSlate answered on port 4310, but not in a form this version reads.',
+            'Mabel answered on port 4310, but not in a form this version reads.',
         );
     });
 
@@ -109,6 +109,6 @@ describe('gameslate status', () => {
             '/api/pairing': { status: 200, body: { asker: 'unpaired', hasMain: true } },
         });
         expect(await runStatus(4310, t.deps)).toBe(1);
-        expect(t.lines).toEqual(['GameSlate didn’t take this as the PC itself.']);
+        expect(t.lines).toEqual(['Mabel didn’t take this as the PC itself.']);
     });
 });

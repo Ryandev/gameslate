@@ -3,7 +3,7 @@
  * `gs-game recipe`), and what each emulator takes for them: the one place the map lives
  * (docs/emulator-driving.md, "Headless runs on the gaming PC").
  *
- * - RPCS3 reads a Keyboard pad for player 1 in GameSlate's own headless profile
+ * - RPCS3 reads a Keyboard pad for player 1 in Mabel's own headless profile
  *   (headless-profiles.ts writes that pad from this table), so a button is an X key, pressed with
  *   XTEST into the headless display. Each key has its X keysym name (`drive press`) and the name
  *   RPCS3's keyboard pad config gives it (Qt's key names).
@@ -13,12 +13,12 @@
  *   `descGC` input descriptors (libretro/dolphin, Source/Core/DolphinLibretro/Input.cpp), the Flycast core's Dreamcast pad its
  *   `MDT_SegaController` descriptors.
  * - Xenia reads the keyboard as player 1's pad (`keyboard_mode = 1`, its WinKey binds) in
- *   GameSlate's own headless copy of it (xbox360/xenia-profile.ts writes the binds from this
+ *   Mabel's own headless copy of it (xbox360/xenia-profile.ts writes the binds from this
  *   table), so a button is an X key pressed with XTEST into the headless display, which Wine
  *   hands to Xenia's window.
  */
 
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /** A key an emulator reads as a pad button: its X keysym name, RPCS3's name for the key, and
  * RPCS3's name for the pad input where it isn't the button's name here (the sticks: RPCS3's

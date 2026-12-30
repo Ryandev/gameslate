@@ -1,4 +1,4 @@
-import type { GameManifest, GameState } from '@gameslate/sdk';
+import type { GameManifest, GameState } from '@mabelguide/sdk';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildContextualChatPrompts } from '../ai/chat-chips.js';
 import { buildSpoilerSafeSystemPrompt } from '../prompt/system-prompt.js';

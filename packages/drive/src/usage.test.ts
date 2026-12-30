@@ -20,9 +20,9 @@ const COMMANDS = [
 ];
 
 describe('drive --help', () => {
-    it.each(COMMANDS)('has a usage section for %s, starting "usage: gameslate drive"', command => {
+    it.each(COMMANDS)('has a usage section for %s, starting "usage: mabel drive"', command => {
         const text = usageFor(command) ?? '';
-        expect(text).toMatch(/^usage: gameslate drive /);
+        expect(text).toMatch(/^usage: mabel drive /);
         expect(text.split('\n')[0]).toMatch(new RegExp(`(drive |\\| )${command}\\b`));
     });
 

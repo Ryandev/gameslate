@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { Catalogue } from '@gameslate/sdk';
+import type { Catalogue } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { localMissionLabels, missionLabelsFor, readMissionLabels } from './mission-labels.js';
 

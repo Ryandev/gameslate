@@ -78,7 +78,7 @@ page answers them in this order: does it work with my game (the table), does it 
   Windows card is the Setup program, as `deploy/windows/README-tester.md` has it.
 - **The first session uses only what the release has, and promises no time.** The epic's goal of ten minutes (#308) is not yet measured with players, so the section is "What happens the first time" and says no number of minutes except what the app itself takes. The first-time "Read <game>?" question
   is in `main`, not in `v2.4.2`; the page says nothing of it. On Linux, starting the game through
-  GameSlate is the player's yes to reading it (the README); on Windows GameSlate opens only
+  Mabel is the player's yes to reading it (the README); on Windows Mabel opens only
   RetroArch and DuckStation, and the PC games on its own list once the player has said yes
   (WINMEM-02, WINGAME-01).
 - **Safety says what the code does, and what it tells the other end.** A fetch tells the server
@@ -86,15 +86,15 @@ page answers them in this order: does it work with my game (the table), does it 
   knows of: plugins added and their zips, the hourly check (Linux only: the Windows build has no
   timer, UPDATES-17, and re-reads the lists when Settings is opened, which on any system re-reads
   added plugins' manifests), the two pinned source downloads of Ship of Harkinian (no sizes, which
-  the tracked manifest does not give), GameSlate's own releases, a saved guide site, and the
-  developer command `gameslate drive`'s BizHawk download. The anti-cheat sentence is a project rule
-  for which plugins are built, not a check in the code, and `gameslate drive`, which can press keys into a
+  the tracked manifest does not give), Mabel's own releases, a saved guide site, and the
+  developer command `mabel drive`'s BizHawk download. The anti-cheat sentence is a project rule
+  for which plugins are built, not a check in the code, and `mabel drive`, which can press keys into a
   window, send RetroArch a command, pause a program, write to an emulator it starts and put a save into an emulator's own profile, is named
   beside "only reads" (as PRINCIPLES.md, #343, and the code say; the README's "never touches your
   running game" is wider than the code, raised on #342).
 - **Ship of Harkinian has a page of its own**, `shipofharkinian/`, because it is the game the
   first ten minutes are being made for (#308) and its version matters (the plugin in 2.4.2 reads 9.1.2; the
-  current release, 9.3.3, is read in releases after it, gameslate-shipofharkinian#6). It speaks of the released plugin (0.8.10
+  current release, 9.3.3, is read in releases after it, mabelguide-shipofharkinian#6). It speaks of the released plugin (0.8.10
   in `v2.4.2`), not of later ones.
 - **The AI statement** is in the footer's section "How AI is used here" on the front page, in the
   README's words, paragraph for paragraph and bullet for bullet, links shown as their labels (#313,
@@ -106,7 +106,7 @@ page answers them in this order: does it work with my game (the table), does it 
   plugin manifests are a newer plugin version than the release's and hold no verification. Offline
   the test checks the data's shape (known labels, a game once, a path), the plugin ids and
   versions against the release tag, and that the page shows each row as the data has it.
-- **Pictures stay Freedoom and GameSlate's own screens** (#306 is the maintainer's decision). The
+- **Pictures stay Freedoom and Mabel's own screens** (#306 is the maintainer's decision). The
   new sections have none.
 
 ## Fields that leave the browser
@@ -117,12 +117,12 @@ None. The page has no script and no form, and loads only its own origin's files.
 
 - **SITE-01** The site's root is the front page and the live demo is at `demo/`; the front page's
   first button, "Try the live demo", opens the demo and is in the first screen at 1440 and at 390
-  px wide. The demo's header links back to the front page (its "GameSlate", 44 px tall, the way back on a phone, and "About GameSlate" on a wider screen).
+  px wide. The demo's header links back to the front page (its "Mabel", 44 px tall, the way back on a phone, and "About Mabel" on a wider screen).
 - **SITE-02** The front page names every feature that ships, in the app's own words: the Map
   following you, Inventory and Missions, your own guide in a tab, Ref, the hint chat with your own
   key, spoiler levels, phones and tablets on the home network, nothing about the player leaving the PC but what Chat sends (no sentence claims more), and what the daemon fetches, a plugin per
   game and console, signed updates, Windows and Linux. It never names macOS.
-- **SITE-03** It says how to get GameSlate (the latest release, for Windows and for Linux, and the
+- **SITE-03** It says how to get Mabel (the latest release, for Windows and for Linux, and the
   README's install steps) and links the source.
 - **SITE-04** It is held to the demo's rules (DEMO-08): a policy `<meta>` as the first element of
   its `<head>`, allowing its own origin only and no script; no script element; no request leaves
@@ -170,18 +170,18 @@ None. The page has no script and no form, and loads only its own origin's files.
 - **SITE-13** The install section gives, per system, the shortest path the release holds: the
   Windows Setup program's steps, and the Linux archive's steps with the README's link. It says
   that no one-line Linux installer exists yet, and shows no `curl` line or `install.sh`.
-- **SITE-14** A section "What happens the first time" lists the steps in order: install, open GameSlate
+- **SITE-14** A section "What happens the first time" lists the steps in order: install, open Mabel
   on the PC, let the phone connect and add it, start the game, build the maps (which takes
   minutes), then the map follows the player. Every label it puts in quotes (the switch, the
   buttons, the banner) is a string of the app's own source, and in the release.
-- **SITE-15** A section "Is it safe?" says: GameSlate only reads the game you play, apart from the
-  developer command `gameslate drive` (the Linux read opens the process's memory read-only; the
+- **SITE-15** A section "Is it safe?" says: Mabel only reads the game you play, apart from the
+  developer command `mabel drive` (the Linux read opens the process's memory read-only; the
   Windows read asks Windows for read and query rights only); that no plugin is for a game with
   anti-cheat, as a project rule and not a check in the code; it has no account; it lists every
   fetch it knows of (a plugin added by URL and its zip, the update check: about hourly on Linux, on
   opening Settings, and in the Windows build only then; the two pinned source downloads of Ship of
-  Harkinian when its maps are built; GameSlate's own releases on Windows with updates on and daily;
-  a guide site's frame header and icon when one is saved; `gameslate drive`'s BizHawk download, only when asked to run a game in BizHawk) and
+  Harkinian when its maps are built; Mabel's own releases on Windows with updates on and daily;
+  a guide site's frame header and icon when one is saved; `mabel drive`'s BizHawk download, only when asked to run a game in BizHawk) and
   Chat only when used, which sends a note only when the player taps Ask AI on it; that a fetch tells the other end the PC's internet address; and that a
   problem report leaves only when the player taps "Open on GitHub". The two read-only facts are
   checked against the source. The page's "Private unless you ask" and "Signed updates" answers say the
@@ -195,7 +195,7 @@ None. The page has no script and no form, and loads only its own origin's files.
   which of them releases after it read on Linux (`LINUX_LATER`); what it shows; what it does not track yet; and how to report a problem. It names no version it
   does not read, and every version it names as read is in the data, `WINDOWS_SEEN` or `LINUX_LATER`. The front
   page never says a version that a later release reads isn't supported.
-- **SITE-17** "How AI is used here" says that most of GameSlate is written with AI (Claude Code,
+- **SITE-17** "How AI is used here" says that most of Mabel is written with AI (Claude Code,
   Anthropic's coding assistant); that commits carry a `Co-Authored-By: Claude` line; that the
   maintainer directs the work and approves each release; what stands between AI-written code and
   a release; that this does not mean the code is free of mistakes; and that the hint chat is an AI

@@ -3,12 +3,12 @@ import { untestedToSay } from './tested-with.js';
 
 describe('untestedToSay', () => {
     it.each([
-        /* a newer core it was tested with, and not this one: update GameSlate (SETTINGS-150) */
+        /* a newer core it was tested with, and not this one: update Mabel (SETTINGS-150) */
         [['2.5.0'], '2.4.2', true],
         [['2.3.0', '2.5.0'], '2.4.2', true],
         [['3.0.0'], '2.4.2', true],
     ])(
-        'SETTINGS-150: says "not tested" for %j on core %s, where updating GameSlate helps',
+        'SETTINGS-150: says "not tested" for %j on core %s, where updating Mabel helps',
         (tested, core, said) => {
             expect(untestedToSay(tested, core)).toBe(said);
         },

@@ -14,7 +14,7 @@ const MADE_MS = Date.UTC(2026, 11, 18, 12, 0, 0);
 const SERVER_ENDS_MS = MADE_MS - NOT_BEFORE_SKEW_MS + MAX_VALID_DAYS * DAY_MS;
 
 const IDENTITY = {
-    dnsNames: ['chimeraos.local', 'gameslate-chimeraos.local'],
+    dnsNames: ['chimeraos.local', 'mabel-chimeraos.local'],
     ipAddresses: ['192.168.1.250'],
 };
 
@@ -37,7 +37,7 @@ function storeAt(clock: { ms: number }, configDir?: string) {
 const serverOf = (store: CertificateStore) => new X509Certificate(store.serverCredentials().cert);
 const read = (dir: string, name: string) => fs.readFileSync(path.join(dir, 'tls', name), 'utf8');
 
-describe('GameSlate certificate store', () => {
+describe('Mabel certificate store', () => {
     it(
         'PAIRING-02: keeps both keys readable only by the account (0600), and never answers them',
         () => {
@@ -48,7 +48,7 @@ describe('GameSlate certificate store', () => {
                 if (process.platform !== 'win32') expect(mode, name).toBe(0o600);
             }
             expect(read(dir, 'authority.key')).toContain('PRIVATE KEY');
-            /* GameSlate's certificate as served (PAIRING-30) holds no key */
+            /* Mabel's certificate as served (PAIRING-30) holds no key */
             expect(store.findAuthorityDer()?.toString('latin1')).not.toContain('PRIVATE KEY');
         },
         KEYGEN_TIMEOUT_MS,
@@ -77,7 +77,7 @@ describe('GameSlate certificate store', () => {
             const first = read(dir, 'server.pem');
             clock.ms = SERVER_ENDS_MS - (REMAKE_BEFORE_END_DAYS + 1) * DAY_MS;
             expect(store.prepare(IDENTITY)).toBe('kept');
-            /* and a GameSlate started again reads the same one */
+            /* and a Mabel started again reads the same one */
             expect(storeAt(clock, dir).store.prepare(IDENTITY)).toBe('kept');
             expect(read(dir, 'server.pem')).toBe(first);
         },
@@ -87,13 +87,13 @@ describe('GameSlate certificate store', () => {
     it.each([
         [
             'the published .local name changes',
-            { dnsNames: ['chimeraos-2.local', 'gameslate-chimeraos.local'] },
+            { dnsNames: ['chimeraos-2.local', 'mabel-chimeraos.local'] },
         ],
         ['the address changes', { ipAddresses: ['192.168.1.251'] }],
         ['the address goes', { ipAddresses: [] }],
         ['a name is added', { dnsNames: [...IDENTITY.dnsNames, 'other.local'] }],
     ])(
-        "PAIRING-02: remakes the server certificate, with a new key, when %s, and never GameSlate's",
+        "PAIRING-02: remakes the server certificate, with a new key, when %s, and never Mabel's",
         (_, change) => {
             const clock = { ms: MADE_MS };
             const { store, dir } = storeAt(clock);
@@ -130,7 +130,7 @@ describe('GameSlate certificate store', () => {
     );
 
     it(
-        "PAIRING-02: a GameSlate's certificate it can't read stops the start, and is never remade quietly",
+        "PAIRING-02: a Mabel's certificate it can't read stops the start, and is never remade quietly",
         () => {
             const clock = { ms: MADE_MS };
             const { store, dir } = storeAt(clock);
@@ -138,7 +138,7 @@ describe('GameSlate certificate store', () => {
             const authority = read(dir, 'authority.pem');
             fs.writeFileSync(path.join(dir, 'tls', 'authority.key'), 'not a key');
             expect(() => storeAt(clock, dir).store.prepare(IDENTITY)).toThrow(
-                /GameSlate's certificate .* can't be read/,
+                /Mabel's certificate .* can't be read/,
             );
             fs.rmSync(path.join(dir, 'tls', 'authority.key'));
             expect(() => storeAt(clock, dir).store.prepare(IDENTITY)).toThrow(/half there/);
@@ -170,16 +170,13 @@ describe('GameSlate certificate store', () => {
     );
 });
 
-describe("GameSlate's certificate's name", () => {
+describe("Mabel's certificate's name", () => {
     it.each([
-        ['chimeraos', 'GameSlate on chimeraos 2026-12-18'],
-        ['Ryan’s PC_2', 'GameSlate on Ryan-s PC-2 2026-12-18'],
-        ['-.lead', 'GameSlate on lead 2026-12-18'],
-        [
-            'x'.repeat(80),
-            `GameSlate on ${'x'.repeat(64 - 'GameSlate on  2026-12-18'.length)} 2026-12-18`,
-        ],
-        ['', 'GameSlate on this PC 2026-12-18'],
+        ['chimeraos', 'Mabel on chimeraos 2026-12-18'],
+        ['Ryan’s PC_2', 'Mabel on Ryan-s PC-2 2026-12-18'],
+        ['-.lead', 'Mabel on lead 2026-12-18'],
+        ['x'.repeat(80), `Mabel on ${'x'.repeat(64 - 'Mabel on  2026-12-18'.length)} 2026-12-18`],
+        ['', 'Mabel on this PC 2026-12-18'],
     ])('PAIRING-01: %j is named %j', (hostname, name) => {
         /* noon UTC: the same date from UTC-11 to UTC+11 */
         expect(authorityNameFor(hostname, MADE_MS)).toBe(name);
@@ -187,7 +184,7 @@ describe("GameSlate's certificate's name", () => {
     });
 });
 
-describe("Remaking GameSlate's certificate (PAIRING-35)", () => {
+describe("Remaking Mabel's certificate (PAIRING-35)", () => {
     const tlsFiles = (dir: string) => fs.readdirSync(path.join(dir, 'tls')).sort();
     const FILES = ['authority.key', 'authority.pem', 'server.key', 'server.pem'];
 
@@ -203,10 +200,10 @@ describe("Remaking GameSlate's certificate (PAIRING-35)", () => {
             const reset = store.resetAuthority(IDENTITY);
             expect(reset.replaced).toEqual({
                 kind: 'named',
-                name: 'GameSlate on chimeraos 2026-12-18',
+                name: 'Mabel on chimeraos 2026-12-18',
             });
             expect(reset.made).toEqual(store.findAuthorityCheck());
-            expect(reset.made.name).toBe('GameSlate on chimeraos 2026-12-19');
+            expect(reset.made.name).toBe('Mabel on chimeraos 2026-12-19');
             /* every file new, and nothing else in the folder: no old key kept, no new one half
              * written */
             expect(tlsFiles(dir)).toEqual(FILES);
@@ -216,8 +213,8 @@ describe("Remaking GameSlate's certificate (PAIRING-35)", () => {
                 if (process.platform !== 'win32') expect(mode, f).toBe(0o600);
             }
             const authority = new X509Certificate(read(dir, 'authority.pem'));
-            expect(authority.subject).toBe('CN=GameSlate on chimeraos 2026-12-19');
-            expect(store.findAuthorityName()).toBe('GameSlate on chimeraos 2026-12-19');
+            expect(authority.subject).toBe('CN=Mabel on chimeraos 2026-12-19');
+            expect(store.findAuthorityName()).toBe('Mabel on chimeraos 2026-12-19');
             expect(store.findAuthorityDer()).not.toEqual(oldFingerprint);
             expect(store.findAuthorityDer()).toEqual(authority.raw);
             /* the server certificate in use is the new one, signed by the new authority */
@@ -225,7 +222,7 @@ describe("Remaking GameSlate's certificate (PAIRING-35)", () => {
             expect(store.serverCredentials().cert).toBe(read(dir, 'server.pem'));
             expect(server.checkIssued(authority) && server.verify(authority.publicKey)).toBe(true);
             for (const name of IDENTITY.dnsNames) expect(server.checkHost(name)).toBe(name);
-            /* and a GameSlate started again keeps them */
+            /* and a Mabel started again keeps them */
             const again = storeAt(clock, dir).store;
             expect(again.prepare(IDENTITY)).toBe('kept');
             expect(again.findAuthorityDer()).toEqual(authority.raw);
@@ -242,7 +239,7 @@ describe("Remaking GameSlate's certificate (PAIRING-35)", () => {
             const fresh = storeAt(clock, dir).store;
             expect(fresh.resetAuthority(null).replaced).toEqual({
                 kind: 'named',
-                name: 'GameSlate on chimeraos 2026-12-18',
+                name: 'Mabel on chimeraos 2026-12-18',
             });
             expect(tlsFiles(dir)).toEqual(['authority.key', 'authority.pem']);
             expect(() => fresh.serverCredentials()).toThrow(/not made yet/);
@@ -255,7 +252,7 @@ describe("Remaking GameSlate's certificate (PAIRING-35)", () => {
     );
 
     it(
-        "PAIRING-35: a GameSlate's certificate that can't be read is replaced, with no name to remove it by",
+        "PAIRING-35: a Mabel's certificate that can't be read is replaced, with no name to remove it by",
         () => {
             const clock = { ms: MADE_MS };
             const { store, dir } = storeAt(clock);
@@ -292,7 +289,7 @@ describe("Remaking GameSlate's certificate (PAIRING-35)", () => {
             fs.rmSync(path.join(dir, 'tls', 'server.pem'));
             fs.mkdirSync(path.join(dir, 'tls', 'server.pem', 'blocked'), { recursive: true });
             expect(() => store.resetAuthority(IDENTITY)).toThrow(
-                /only partly replaced .*Run `gameslate certificate reset` again/,
+                /only partly replaced .*Run `mabel certificate reset` again/,
             );
             expect(tlsFiles(dir).filter(f => f.endsWith('.new'))).toEqual([]);
         },
@@ -319,12 +316,12 @@ describe("Remaking GameSlate's certificate (PAIRING-35)", () => {
     );
 });
 
-describe("When GameSlate's certificate ends before a new server certificate would (PAIRING-35)", () => {
-    /* when GameSlate's certificate made at MADE_MS ends */
+describe("When Mabel's certificate ends before a new server certificate would (PAIRING-35)", () => {
+    /* when Mabel's certificate made at MADE_MS ends */
     const AUTHORITY_ENDS_MS = MADE_MS - NOT_BEFORE_SKEW_MS + AUTHORITY_VALID_DAYS * DAY_MS;
 
     it(
-        "PAIRING-35: says so, and signs the server certificate only up to GameSlate's certificate's end",
+        "PAIRING-35: says so, and signs the server certificate only up to Mabel's certificate's end",
         () => {
             const clock = { ms: MADE_MS };
             const { store, dir } = storeAt(clock);
@@ -348,7 +345,7 @@ describe("When GameSlate's certificate ends before a new server certificate woul
     );
 
     it(
-        "PAIRING-35: a server certificate cut to GameSlate's certificate's end is kept, not remade every minute in its last 30 days",
+        "PAIRING-35: a server certificate cut to Mabel's certificate's end is kept, not remade every minute in its last 30 days",
         () => {
             const clock = { ms: MADE_MS };
             const { store, dir } = storeAt(clock);
@@ -365,7 +362,7 @@ describe("When GameSlate's certificate ends before a new server certificate woul
             expect(read(dir, 'server.pem')).toBe(cut);
             /* once it has ended, it is never kept: the minute check fails, naming the command */
             clock.ms = serverOf(store).validToDate.getTime() + 1000;
-            expect(() => store.prepare(moved)).toThrow(/`gameslate certificate reset`/);
+            expect(() => store.prepare(moved)).toThrow(/`mabel certificate reset`/);
         },
         KEYGEN_TIMEOUT_MS,
     );
@@ -378,7 +375,7 @@ describe("When GameSlate's certificate ends before a new server certificate woul
             store.prepare(IDENTITY);
             clock.ms = AUTHORITY_ENDS_MS - DAY_MS / 2;
             expect(() => store.prepare({ ...IDENTITY, ipAddresses: ['192.168.1.251'] })).toThrow(
-                /ends on \d{4}-\d{2}-\d{2}, too soon .*`gameslate certificate reset`/,
+                /ends on \d{4}-\d{2}-\d{2}, too soon .*`mabel certificate reset`/,
             );
         },
         KEYGEN_TIMEOUT_MS,

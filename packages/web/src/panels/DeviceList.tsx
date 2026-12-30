@@ -1,7 +1,7 @@
 /* Your devices, on the PC's own page and the primary device's (docs/specs/settings.md, SETTINGS-740
  * to 742, 844): the rows, and the questions Remove and Make primary ask first. */
 import { useState } from 'react';
-import type { PairedDeviceView } from '@gameslate/sdk';
+import type { PairedDeviceView } from '@mabelguide/sdk';
 import type { ManagingView, PairingApi } from '../hooks/usePairing.js';
 import { DeviceRow, ThisPcRow } from './DeviceRow.js';
 import { listedDevices } from './device-names.js';

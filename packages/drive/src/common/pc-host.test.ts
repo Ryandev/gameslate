@@ -83,7 +83,7 @@ const RUN = () => path.join(mirror, 'runs', '17');
 function writeRun(): void {
     fs.mkdirSync(path.join(BIZHAWK(), 'Firmware'), { recursive: true });
     fs.writeFileSync(path.join(BIZHAWK(), 'config.ini'), '{}');
-    fs.writeFileSync(path.join(BIZHAWK(), 'Firmware', 'gameslate-psx-abc.bin'), 'bios');
+    fs.writeFileSync(path.join(BIZHAWK(), 'Firmware', 'mabel-psx-abc.bin'), 'bios');
     fs.mkdirSync(RUN(), { recursive: true });
     for (const f of ['movie.bk2', 'rom.cue', 'rom.track01.bin', 'snapshots.lua'])
         fs.writeFileSync(path.join(RUN(), f), f);
@@ -99,10 +99,10 @@ describe('the gaming PC as a BizHawk host', () => {
         ['pc', 'pc'],
     ] as const)('reads --host %s as %s', (flag, host) => expect(bizhawkHostFlag(flag)).toBe(host));
 
-    it('runs on the PC GAMESLATE_PC names, and says so when it is unset', () => {
+    it('runs on the PC MABEL_PC names, and says so when it is unset', () => {
         expect(bizhawkHostFor(undefined, () => undefined)).toBe(windowsBizhawkHost);
         expect(bizhawkHostFor('pc', () => TARGET).remote?.machine).toBe('PC');
-        expect(() => bizhawkHostFor('pc', () => undefined)).toThrow(/GAMESLATE_PC is not set/);
+        expect(() => bizhawkHostFor('pc', () => undefined)).toThrow(/MABEL_PC is not set/);
     });
 
     it('refuses a --host it does not know', () => {
@@ -118,7 +118,7 @@ describe('the gaming PC as a BizHawk host', () => {
         host.remote?.push(RUN(), BIZHAWK());
         const there = (rel: string) => path.join(home, PC_ROOT, rel);
         expect(fs.readFileSync(there('runs/17/rom.track01.bin'), 'utf8')).toBe('rom.track01.bin');
-        expect(fs.existsSync(there('emulators/BizHawk-2.9.1/Firmware/gameslate-psx-abc.bin'))).toBe(
+        expect(fs.existsSync(there('emulators/BizHawk-2.9.1/Firmware/mabel-psx-abc.bin'))).toBe(
             true,
         );
         expect(fs.statSync(there('runs/17')).mode & 0o777).toBe(0o700);

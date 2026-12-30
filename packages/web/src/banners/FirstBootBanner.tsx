@@ -3,8 +3,8 @@ import { z } from 'zod';
 
 /** What the PC's page says after a Factory reset started on the PC (PAIRING-65), under the bar:
  * the page that claimed, and the page that another device beat to it. */
-export const FIRST_BOOT_CLAIMED = 'GameSlate was reset. This device is now the primary device.';
-export const FIRST_BOOT_OTHER = 'GameSlate was reset. Another device is now the primary device.';
+export const FIRST_BOOT_CLAIMED = 'Mabel was reset. This device is now the primary device.';
+export const FIRST_BOOT_OTHER = 'Mabel was reset. Another device is now the primary device.';
 
 /* only these fields are read: the first-boot answer is its own route, on no pairing view, so no
  * device is told it (PAIRING-65) */

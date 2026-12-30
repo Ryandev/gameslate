@@ -1,5 +1,5 @@
 import net from 'node:net';
-import { guard, localNameProblem } from '@gameslate/sdk';
+import { guard, localNameProblem } from '@mabelguide/sdk';
 import type { FetchFn } from './fetch-plugin.js';
 
 /*

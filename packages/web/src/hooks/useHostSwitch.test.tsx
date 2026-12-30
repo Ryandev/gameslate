@@ -117,7 +117,7 @@ describe('HostSwitchToast', () => {
                 onDismiss={onDismiss}
             />,
         );
-        expect(t.text()).toContain('Open GameSlate at n64mini.local?');
+        expect(t.text()).toContain('Open Mabel at n64mini.local?');
         expect(t.text()).toContain('may ask for permission');
         t.click(t.button('Check'));
         t.click(t.button('×'));

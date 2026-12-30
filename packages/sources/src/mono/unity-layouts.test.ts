@@ -1,4 +1,4 @@
-import { guard, guardNotNull, type MonoQuery } from '@gameslate/sdk';
+import { guard, guardNotNull, type MonoQuery } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import type { LoadedBuild } from '../elf.js';
 import { MONO_LAYOUTS, type MonoLayout } from './mono-layouts.js';
@@ -33,7 +33,7 @@ const known = { kind: 'known', offsets: engine.offsets };
 const other = 'ab'.repeat(20);
 const refused = (said: string) => ({
     kind: 'refused',
-    reason: `GameSlate can't read where things are in this version of Unity (${said})`,
+    reason: `Mabel can't read where things are in this version of Unity (${said})`,
 });
 const id = (build: string): LoadedBuild => ({ kind: 'id', id: build });
 

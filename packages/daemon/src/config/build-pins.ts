@@ -4,8 +4,8 @@ import {
     type BuildPin,
     type PermissionContext,
     type PluginManifest,
-} from '@gameslate/sdk';
-import { currentOs, type GamePlugin } from '@gameslate/sources';
+} from '@mabelguide/sdk';
+import { currentOs, type GamePlugin } from '@mabelguide/sources';
 
 /*
  * What the player agreed a plugin may read, as its manifest lists it, beside the memory source

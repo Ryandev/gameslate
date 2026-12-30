@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ProblemsResponse } from '@gameslate/sdk';
+import type { ProblemsResponse } from '@mabelguide/sdk';
 import { render } from '../testing/render.js';
 import type { ProblemFocus } from '../problem-focus.js';
 import { ProblemsBlock, ReportSheet, useProblems } from './ProblemReport.js';
@@ -233,7 +233,7 @@ describe('Report a problem', () => {
         await act(async () => {});
         /* the exact sentence: a service named in it would break it */
         expect(r.container.querySelector('[role="status"]')?.textContent).toBe(
-            'Copied. Paste it in a message to the person who asked you to test GameSlate.',
+            'Copied. Paste it in a message to the person who asked you to test Mabel.',
         );
     });
 
@@ -256,7 +256,7 @@ describe('Report a problem', () => {
         r.click(r.button('Copy'));
         await act(async () => {});
         expect(r.text()).toContain(
-            'copy it yourself, then paste it in a message to the person who asked you to test GameSlate.',
+            'copy it yourself, then paste it in a message to the person who asked you to test Mabel.',
         );
         expect(r.text()).not.toContain('Copied.');
     });

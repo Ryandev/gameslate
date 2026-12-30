@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { isEmulatorExecutable, PLATFORMS } from '@gameslate/sources';
-import { isNeverRead, PluginIdSchema, Sha256Schema } from '@gameslate/sdk';
+import { isEmulatorExecutable, PLATFORMS } from '@mabelguide/sources';
+import { isNeverRead, PluginIdSchema, Sha256Schema } from '@mabelguide/sdk';
 import { KNOWN_PLUGINS, type KnownEntry } from '../install/known-plugins.js';
 import { isWindowsProgram } from './consent-decision.js';
 import listFile from './windows-programs.json' with { type: 'json' };
 
 /*
- * The PC games GameSlate reads on Windows (docs/specs/windows-games.md, WINGAME-01, 03): the
+ * The PC games Mabel reads on Windows (docs/specs/windows-games.md, WINGAME-01, 03): the
  * core's own list, edited by hand. No plugin, pin or release tool writes it, and what a manifest
  * names (`executableHints`) never adds to it. An entry names one build of one program, the
  * plugin code that was reviewed for it, and what was checked about anti-cheat. A change to the
@@ -130,9 +130,9 @@ export function windowsProgramProblems(
     return [...list.flatMap(p => ownProblems(p, known)), ...duplicated];
 }
 
-/** What a running GameSlate does with the list file (WINGAME-03): an entry that is not sound (not
+/** What a running Mabel does with the list file (WINGAME-03): an entry that is not sound (not
  * the plugin's pinned build any more, or a line that isn't an entry) is left out and said, once,
- * and the daemon goes on without it. It never stops GameSlate: on Linux there is no list to use at
+ * and the daemon goes on without it. It never stops Mabel: on Linux there is no list to use at
  * all. The test of the shipped file fails on the same problems (`windowsProgramProblems`). */
 export function usableWindowsPrograms(
     file: unknown,

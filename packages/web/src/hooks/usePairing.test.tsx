@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PairingView } from '@gameslate/sdk';
+import type { PairingView } from '@mabelguide/sdk';
 import { renderHook } from '../testing/renderHook.js';
 import type { ConnStatus } from '../session/liveMessages.js';
 import { ASK_AGAIN_MS, NO_ANSWER, UNREADABLE } from './pairingRequests.js';
@@ -142,7 +142,7 @@ describe('usePairing', () => {
         h.unmount();
     });
 
-    it("PAIRING-62: the primary device's page, when its connection closes at its own reset and comes back, claims GameSlate back no more than a page opened after it", async () => {
+    it("PAIRING-62: the primary device's page, when its connection closes at its own reset and comes back, claims Mabel back no more than a page opened after it", async () => {
         const main: PairingView = {
             asker: 'primary',
             name: 'iPhone · Safari',
@@ -380,7 +380,7 @@ describe('usePairing', () => {
     });
 });
 
-/* PAIRING-59: the page's opening is the first load, and it claims when GameSlate has no primary
+/* PAIRING-59: the page's opening is the first load, and it claims when Mabel has no primary
  * device */
 describe('the first load claims (PAIRING-59)', () => {
     const UNCLAIMED: PairingView = { asker: 'unpaired', hasMain: false };
@@ -485,28 +485,28 @@ describe('the first load claims (PAIRING-59)', () => {
         h.unmount();
     });
 
-    it("PAIRING-59: a device that lost is told so in the PC's words, and reads that GameSlate has a primary device", async () => {
+    it("PAIRING-59: a device that lost is told so in the PC's words, and reads that Mabel has a primary device", async () => {
         let view: PairingView = UNCLAIMED;
         stubPc(
             () => view,
             {
                 '/api/pairing/claim': () => {
                     view = { asker: 'unpaired', hasMain: true };
-                    return { error: 'GameSlate already has a primary device.' };
+                    return { error: 'Mabel already has a primary device.' };
                 },
             },
             { '/api/pairing/claim': 409 },
         );
         const h = renderHook(() => usePairing('live', 0));
         await settle();
-        expect(h.result.current.error).toBe('GameSlate already has a primary device.');
+        expect(h.result.current.error).toBe('Mabel already has a primary device.');
         expect(h.result.current.view).toEqual({ asker: 'unpaired', hasMain: true });
         h.unmount();
     });
 });
 
 /* FIRSTRUN-04: a press the PC refused for want of a primary device reads who the page is again, and
- * claims if GameSlate has none: on the PC's own page only. Another device's page, whatever it sent
+ * claims if Mabel has none: on the PC's own page only. Another device's page, whatever it sent
  * or failed to read, never gets back the right to claim (PAIRING-59, 62). */
 describe('the page reads again after a refused press (FIRSTRUN-04)', () => {
     const pc = (main: 'none' | 'pc'): PairingView => ({

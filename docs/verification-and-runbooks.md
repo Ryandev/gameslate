@@ -1,9 +1,9 @@
 # Verification, Pre-Code Spikes & Runbooks (v2)
 
-> **Since 2026-12-05:** every game lives in a plugin repo (`gameslate-n64`, `-idtech1`,
+> **Since 2026-12-05:** every game lives in a plugin repo (`mabelguide-n64`, `-idtech1`,
 > `-perfectdark`, `-timesplitters2`, `-shipofharkinian`), and each plugin carries its registry data
 > (`plugin/registry/games/<id>/`), which the daemon serves at `/registry/games/<id>/`. The
-> `gameslate-registry` repo and the in-core `games/` folder are retired; see
+> `mabelguide-registry` repo and the in-core `games/` folder are retired; see
 > `docs/plugin-architecture.md` (Migration). Where this document says otherwise, it describes
 > the design at the time.
 
@@ -13,11 +13,11 @@
 
 ## 1. Pre-Code Hardware Verification Spikes (`chimeraos` — Executed 2026-11-26)
 
-Empirical results captured live on `chimeraos` (`$GAMESLATE_PC`):
+Empirical results captured live on `chimeraos` (`$MABEL_PC`):
 
 - [x] **Spike 1 — Ancestor `ptrace` check (`C5`) — PASSED:**
   - `/home` btrfs subvol is mounted `rw,noatime` (**no `nosuid`**).
-  - Under default `kernel.yama.ptrace_scope = 1`, an ancestor wrapper (`gameslate-run -> /bin/sh -c -> game`) read `/proc/<grandchild>/mem` cleanly with **zero `sudo`, zero `setcap`, and zero sysctl changes**.
+  - Under default `kernel.yama.ptrace_scope = 1`, an ancestor wrapper (`mabel-run -> /bin/sh -c -> game`) read `/proc/<grandchild>/mem` cleanly with **zero `sudo`, zero `setcap`, and zero sysctl changes**.
 - [x] **Spike 2 — Perfect Dark ELF & Struct Offsets (`H1`) — PASSED:**
   - Both binaries are `ET_DYN` (PIE) with distinct GNU Build IDs:
     - `pd.pal.x86_64`: `0925a5f6e0de10051c35266dac91f2e6771078bd` (`g_Vars` @ `+0x34d9e0`, size `0x600`; `g_Objectives` @ `+0x2c0a40`, size `0x50`; `g_StageNum` @ `+0x2845f0`; `g_StageIndex` @ `+0x24e1e0`).
@@ -39,8 +39,8 @@ Empirical results captured live on `chimeraos` (`$GAMESLATE_PC`):
 ## 2. The 3-Layer Verification Pyramid
 
 ### Layer 1: Sanitized Snapshot Fixtures in CI (`vitest` — <1s, Zero ROMs) (`M9`)
-- `gameslate capture` exports minimal struct slices with **raw pointers zeroed out**, size-capped (<16 KB), and scrubbed of any ROM text tables or randomizer spoiler seeds, paired with expected `golden.json` `GameState` outputs.
-- CI runs `vitest` across all plugin decoders + validates `gameslate-registry` manifests, SVG XML tag allowlists (`C1`), and `requiresStateSchema` compatibility (`H11`).
+- `mabel capture` exports minimal struct slices with **raw pointers zeroed out**, size-capped (<16 KB), and scrubbed of any ROM text tables or randomizer spoiler seeds, paired with expected `golden.json` `GameState` outputs.
+- CI runs `vitest` across all plugin decoders + validates `mabelguide-registry` manifests, SVG XML tag allowlists (`C1`), and `requiresStateSchema` compatibility (`H11`).
 
 ### Layer 2: Orientation-Aware Map & Landmark Checks (`M7`)
 - Every map layer in `manifest.json` declares **≥3 non-collinear landmarks** (`spawn`, `door_a`, `door_b`) plus a `turn_right` heading fixture.
@@ -72,7 +72,7 @@ Because `/dev/uinput` is global across the Linux kernel and the primary Gamescop
 1. Resolve `/proc/<pid>/exe` → record `build-id` and `ET_EXEC` vs `ET_DYN`.
 2. Generate `(buildId, region)` struct offset JSON from upstream C/C++ headers (`offsetof()` probe) or connect to cooperative state socket.
 3. Implement `phase` detector + seqlock frame-counter read + plausibility bounds check.
-4. Author simplified schematic room SVGs + `rooms[]` layer mapping + ≥3 non-collinear landmarks in `gameslate-registry`.
+4. Author simplified schematic room SVGs + `rooms[]` layer mapping + ≥3 non-collinear landmarks in `mabelguide-registry`.
 5. Run `tools/verify-loop` (headless), verify deterministic assertions + composite JPEGs, and commit sanitized Layer-1 fixtures.
 6. Author flag-gated 3-tier hint nodes in `hints.json`.
 

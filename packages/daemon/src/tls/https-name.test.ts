@@ -40,7 +40,7 @@ describe('the https name', () => {
             'busctl failed: Command failed: busctl Call failed: Unit dbus-org.freedesktop.Avahi.service not found.',
         ],
     ])(
-        'PAIRING-01: is none from avahi where there is no avahi to ask (%s): then GameSlate names itself',
+        'PAIRING-01: is none from avahi where there is no avahi to ask (%s): then Mabel names itself',
         async (_, said) => {
             expect(await findAvahiName(() => Promise.reject(new Error(said)))).toBeNull();
         },
@@ -75,25 +75,23 @@ describe('the https name, kept', () => {
 });
 
 describe('what the server certificate holds', () => {
-    it("PAIRING-01: the https name first, GameSlate's own name and the home address", () => {
-        expect(
-            serverIdentity('chimeraos.local', 'gameslate-chimeraos.local', '192.168.1.250'),
-        ).toEqual({
-            dnsNames: ['chimeraos.local', 'gameslate-chimeraos.local'],
-            ipAddresses: ['192.168.1.250'],
-        });
+    it("PAIRING-01: the https name first, Mabel's own name and the home address", () => {
+        expect(serverIdentity('chimeraos.local', 'mabel-chimeraos.local', '192.168.1.250')).toEqual(
+            {
+                dnsNames: ['chimeraos.local', 'mabel-chimeraos.local'],
+                ipAddresses: ['192.168.1.250'],
+            },
+        );
     });
 
-    it("PAIRING-01: one name once, where the https name is GameSlate's own", () => {
-        expect(serverIdentity('gameslate-pc.local', 'gameslate-pc.local', null)).toEqual({
-            dnsNames: ['gameslate-pc.local'],
+    it("PAIRING-01: one name once, where the https name is Mabel's own", () => {
+        expect(serverIdentity('mabel-pc.local', 'mabel-pc.local', null)).toEqual({
+            dnsNames: ['mabel-pc.local'],
             ipAddresses: [],
         });
     });
 
     it('PAIRING-01: no address a certificate may not hold (a public one)', () => {
-        expect(serverIdentity('pc.local', 'gameslate-pc.local', '203.0.113.9').ipAddresses).toEqual(
-            [],
-        );
+        expect(serverIdentity('pc.local', 'mabel-pc.local', '203.0.113.9').ipAddresses).toEqual([]);
     });
 });

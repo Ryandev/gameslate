@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type * as Sources from '@gameslate/sources';
+import type * as Sources from '@mabelguide/sources';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { IpcMessage } from '../config/boundaries.js';
 import { ImageHashes } from '../pack/image-hashes.js';
@@ -16,7 +16,7 @@ const session = {
     poll: () => ({ position: 1 }),
     close: () => closed.push('closed'),
 };
-vi.mock('@gameslate/sources', async importOriginal => {
+vi.mock('@mabelguide/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     return {
         ...actual,
@@ -118,13 +118,13 @@ describe("the launch wrapper's gate", () => {
     it('SETTINGS-78: with the block file damaged, the notice says that, not that the game is blocked', () => {
         const { game, sent } = wrapped(
             () => true,
-            () => "Can't read what you blocked GameSlate from reading: damaged",
+            () => "Can't read what you blocked Mabel from reading: damaged",
         );
         game.tick(100);
         expect(sent).toEqual([
             {
                 type: 'bridge:unsupported',
-                detail: "Not read: Game. Can't read what you blocked GameSlate from reading: damaged.",
+                detail: "Not read: Game. Can't read what you blocked Mabel from reading: damaged.",
             },
         ]);
     });

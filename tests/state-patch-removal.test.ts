@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ServerWsMessageSchema, type GameState, type ServerWsMessage } from '@gameslate/sdk';
-import { GameSlateDaemon } from '@gameslate/daemon';
+import { ServerWsMessageSchema, type GameState, type ServerWsMessage } from '@mabelguide/sdk';
+import { MabelDaemon } from '@mabelguide/daemon';
 import {
     handleServerMessage,
     patchState,
@@ -35,9 +35,9 @@ let tmp = '';
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 /** A daemon whose frames go through JSON and the protocol schema, as on the socket. */
-function daemonOnWire(): { daemon: GameSlateDaemon; wire: ServerWsMessage[] } {
+function daemonOnWire(): { daemon: MabelDaemon; wire: ServerWsMessage[] } {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-removal-'));
-    const daemon = new GameSlateDaemon({
+    const daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         localAssetsDir: tmp,
@@ -89,7 +89,7 @@ function screen(): { sink: LiveSink; current: () => GameState | null } {
     return { sink, current: () => current };
 }
 
-const lateJoinerState = (daemon: GameSlateDaemon) =>
+const lateJoinerState = (daemon: MabelDaemon) =>
     (daemon as unknown as { live: { currentState: GameState | null } }).live.currentState;
 
 describe('a field the pack stops reporting', () => {

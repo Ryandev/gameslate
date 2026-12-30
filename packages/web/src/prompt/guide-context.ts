@@ -1,4 +1,4 @@
-import { createEvaluationContext } from '@gameslate/sdk';
+import { createEvaluationContext } from '@mabelguide/sdk';
 import type {
     Catalogue,
     GameState,
@@ -6,7 +6,7 @@ import type {
     ReferenceEntry,
     RowPin,
     WalkthroughStep,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { LocationMap } from '../chat/nudge.js';
 import { findPinOnMap } from '../chat/nudge.js';
 import { isLandmarkHidden } from '../ai/llm.js';

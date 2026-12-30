@@ -25,7 +25,7 @@ import {
 
 /** What a yes leaves behind, said plainly (FIRSTRUN-14). */
 export const BUILD_LEAVES =
-    'These files stay allowed for this plugin and map building stays on, so GameSlate may build maps by itself for any of its games that has none. You can turn that off in Settings.';
+    'These files stay allowed for this plugin and map building stays on, so Mabel may build maps by itself for any of its games that has none. You can turn that off in Settings.';
 
 export type AskFacts = Extract<BuildQuestionFacts, { kind: 'ask' }>;
 
@@ -76,7 +76,7 @@ function Question(props: {
                 <p className="connect-line">
                     Found a folder for {game.title}:{' '}
                     <span className="plugin-files-folder">{fullPath(folder, home)}</span>. Build
-                    maps agrees to read the files below from it, and GameSlate remembers it for{' '}
+                    maps agrees to read the files below from it, and Mabel remembers it for{' '}
                     {game.title}.
                 </p>
             )}

@@ -1,4 +1,4 @@
-import type { MapLandmark, MapLayer, MapTrail, PlacedActor } from '@gameslate/sdk';
+import type { MapLandmark, MapLayer, MapTrail, PlacedActor } from '@mabelguide/sdk';
 import { act, createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { PartnerPins } from '../MapPartners.js';

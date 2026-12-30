@@ -7,9 +7,9 @@ import {
     type ServerWsMessage,
     type SessionEvent,
     type VariantShuffling,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { PackCatalog } from './pack-views.js';
-import { monotonicMs } from '@gameslate/sources';
+import { monotonicMs } from '@mabelguide/sources';
 
 /** live-only state recomputes pack views (in the sandbox) at most this often */
 const VIEWS_LIVE_MS = 500;

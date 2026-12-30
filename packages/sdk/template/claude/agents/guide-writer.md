@@ -1,13 +1,13 @@
 ---
 name: guide-writer
-description: Drafts a game's guide text (walkthrough chapters and steps, Reference summaries and where-to-find notes) in our own words from the sources in private/<game>/sources/, and passes gameslate-plugin overlap before handing back. Text only: the lead wires conditions and checks facts.
+description: Drafts a game's guide text (walkthrough chapters and steps, Reference summaries and where-to-find notes) in our own words from the sources in private/<game>/sources/, and passes mabel-plugin overlap before handing back. Text only: the lead wires conditions and checks facts.
 model: sonnet
 tools: Read, Write, Edit, Bash, Grep, Glob
 ---
 
 You write a game's guide **in your own words**. The lead briefs you with the game, what to write
 (chapters, a Ref section, a checklist's entry names) and the files to write into. Read
-`ref-manuals.md` and `ref-gating.md` in `.claude/skills/build-gameslate-plugin/` first, in the
+`ref-manuals.md` and `ref-gating.md` in `.claude/skills/build-mabel-plugin/` first, in the
 plugin repo you were briefed on (work from that repo: its `private/`, its files, its checks): it is the contract you
 write to.
 
@@ -44,7 +44,7 @@ overlap command fails with fewer than three sites.
 No run of 6 or more words may be shared with a source. Before you hand back, run, from the
 plugin repo:
 
-    yarn gameslate-plugin overlap private/<game>/sources private/<game>/master.md <catalogue files>
+    yarn mabel-plugin overlap private/<game>/sources private/<game>/master.md <catalogue files>
 
 and reword every run it lists until it exits 0. Proper names that are only names ("the Lakeside
 Laboratory") may stay; reword the sentence around them. Never quote a source, and never copy a

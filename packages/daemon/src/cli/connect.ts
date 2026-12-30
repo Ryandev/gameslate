@@ -5,10 +5,10 @@ import { elevatedOrOtherAccount, type InstallOpenIo } from './install-open.js';
 import { CONNECT_LABEL } from '../tray/menu.js';
 
 /*
- * `gameslate connect` (docs/specs/first-run.md, FIRSTRUN-05): the same act as the tray's
- * "Connect a phone or tablet", for a PC with no tray (Linux). It asks the GameSlate running here
+ * `mabel connect` (docs/specs/first-run.md, FIRSTRUN-05): the same act as the tray's
+ * "Connect a phone or tablet", for a PC with no tray (Linux). It asks the Mabel running here
  * over the loopback route, which takes it only from the PC itself (NETWORK-03's checks), then opens
- * the PC's page, which shows the card. With no primary device GameSlate turns nothing on: the page
+ * the PC's page, which shows the card. With no primary device Mabel turns nothing on: the page
  * claims, and its button does the rest.
  */
 
@@ -18,9 +18,9 @@ const OutcomeSchema = z.object({
 });
 
 export const CONNECT_NO_MAIN =
-    'GameSlate has no primary device yet, so nothing was turned on: the page on this PC becomes the primary device, and its button then lets a phone or tablet connect.';
+    'Mabel has no primary device yet, so nothing was turned on: the page on this PC becomes the primary device, and its button then lets a phone or tablet connect.';
 
-/** Runs `gameslate connect`; the exit code. Opening nothing is not a failure: the link is
+/** Runs `mabel connect`; the exit code. Opening nothing is not a failure: the link is
  * printed where there is no screen or the opener won't start. */
 export async function runConnect(port: number, io: InstallOpenIo): Promise<number> {
     let outcome: z.infer<typeof OutcomeSchema>;
@@ -33,10 +33,10 @@ export async function runConnect(port: number, io: InstallOpenIo): Promise<numbe
             }),
         );
     } catch (e) {
-        /* Recovered: nothing answering, or a refusal in GameSlate's words, is said and the
+        /* Recovered: nothing answering, or a refusal in Mabel's words, is said and the
          * command exits non-zero */
         if (e instanceof NoAnswerError)
-            io.say(`GameSlate isn't running on this computer: nothing answered on port ${port}.`);
+            io.say(`Mabel isn't running on this computer: nothing answered on port ${port}.`);
         else io.say(e instanceof Error ? e.message : String(e));
         return 1;
     }

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { parsePeBytes } from '../../pe.js';
 import type { OpenRefused } from '../os.js';
 import type { Kernel32 } from './windows-memory.js';
-import { guard, type Failure, type Success } from '@gameslate/sdk';
+import { guard, type Failure, type Success } from '@mabelguide/sdk';
 
 /*
  * Knowing a running Windows program before its memory is opened (WINGAME-05, WINGAME-06): the

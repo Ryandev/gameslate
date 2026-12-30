@@ -19,6 +19,6 @@ Workspace3's ratchet:
 - A **new rule** may raise a cap to its first count (from 0), in the commit that adds the rule;
   the commit message says so. From then on the cap only goes down.
 - When an area reaches 0 warnings for a rule across the repo, promote the rule to `error`. Both
-  GameSlate rules below are at zero everywhere and are `error`; a new rule starts as `warn` again.
-- GameSlate's own rules (`gameslate/no-manual-guard`, `gameslate/catch-recovers`) live in
-  `tools/eslint-plugin-gameslate.mjs`, tested in `tests/eslint-plugin-gameslate.test.ts`.
+  Mabel rules below are at zero everywhere and are `error`; a new rule starts as `warn` again.
+- Mabel's own rules (`mabel/no-manual-guard`, `mabel/catch-recovers`) live in
+  `tools/eslint-plugin-mabel.mjs`, tested in `tests/eslint-plugin-mabel.test.ts`.

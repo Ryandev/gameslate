@@ -5,8 +5,8 @@ import type {
     MissionStatus,
     RowPin,
     TimelineView,
-} from '@gameslate/sdk';
-import { findMissionWhere, findRowPin, namesMatcher, spoilerKey } from '@gameslate/sdk';
+} from '@mabelguide/sdk';
+import { findMissionWhere, findRowPin, namesMatcher, spoilerKey } from '@mabelguide/sdk';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { EVERYTHING_SCOPE, type SpoilerScope } from '../spoilers/spoiler-scope.js';
 import type { StepArt } from './step-art.js';

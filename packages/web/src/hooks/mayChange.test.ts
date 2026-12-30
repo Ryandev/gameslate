@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PairingView } from '@gameslate/sdk';
+import type { PairingView } from '@mabelguide/sdk';
 import { mayChangeOf } from './usePairing.js';
 
 describe('mayChangeOf', () => {

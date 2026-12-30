@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { PluginManifest, ReadPlace } from '@gameslate/sdk';
+import type { PluginManifest, ReadPlace } from '@mabelguide/sdk';
 import {
     gameFolderChoices,
     inputLocationFor,

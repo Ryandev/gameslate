@@ -192,7 +192,7 @@ export function SettingsHome(props: {
     devices: number;
     needs: { rows: readonly NeedItem[]; dismiss: (key: string) => void };
     pairing: Pick<PairingApi, 'view' | 'reset'>;
-    /** what GameSlate is busy with: the first row (NOTICE-07) */
+    /** what Mabel is busy with: the first row (NOTICE-07) */
     busy?: Busy | null;
     onOpenBusy?: (busy: Busy) => void;
     /** "Keep the screen awake": the last row under This device (SETTINGS-553) */

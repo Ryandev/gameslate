@@ -1,6 +1,6 @@
 import { findXdvdfsPartition, findXdvdfsRootFile, type ReadAt } from './xdvdfs.js';
 import { readXex, XEX_HEADER_MAX_BYTES, xexHeaderBytes, type Xex } from './xex.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * An Xbox 360 game disc image (`.iso`), as Xenia reads it: the game's executable, `default.xex`,

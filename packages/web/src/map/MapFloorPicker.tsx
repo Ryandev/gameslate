@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { joinLevels, type MapLayer } from '@gameslate/sdk';
+import { joinLevels, type MapLayer } from '@mabelguide/sdk';
 import { floorButtonLabels } from './floor-names.js';
 import {
     useFloorsFit,

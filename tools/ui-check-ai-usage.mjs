@@ -10,8 +10,8 @@ import path from 'node:path';
 import { contrast } from './css-colour.mjs';
 import { openSettingsPage } from './ui-check-nav.mjs';
 
-const USAGE_KEY = 'gameslate.aiUsage';
-const SETTINGS_KEY = 'gameslate.llmSettings';
+const USAGE_KEY = 'mabel.aiUsage';
+const SETTINGS_KEY = 'mabel.llmSettings';
 const PROVIDER = 'https://api.openai.com';
 const MODEL = 'gpt-4o';
 const DAY_LIMIT = 1000;

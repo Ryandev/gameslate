@@ -4,7 +4,7 @@ description: PRINCIPLES.md is the promise to players; a change that breaks it is
 
 # Principles
 
-Read `PRINCIPLES.md` at the repo root. It is what GameSlate promises players, and what the code,
+Read `PRINCIPLES.md` at the repo root. It is what Mabel promises players, and what the code,
 the tests and the specs it links to hold.
 
 - A change that breaks a principle is refused and raised with the maintainer. Never work around

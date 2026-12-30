@@ -1,10 +1,10 @@
-import { osFor } from '@gameslate/sources';
+import { osFor } from '@mabelguide/sources';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import WebSocket, { WebSocketServer } from 'ws';
-import { ClientWsMessageSchema } from '@gameslate/sdk';
+import { ClientWsMessageSchema } from '@mabelguide/sdk';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FileGrants } from './plugins/file-grants.js';
 import {
@@ -63,7 +63,7 @@ function fullContext(): HttpContext {
         log: () => {},
     });
     return {
-        policy: { hostname: 'testhost', mdnsFqdn: 'gameslate-testhost.local', extraHosts: [] },
+        policy: { hostname: 'testhost', mdnsFqdn: 'mabel-testhost.local', extraHosts: [] },
         webDistDir,
         localAssetsDir: path.join(tmp, 'local'),
         packs: new PackCatalog([], [], NO_MISSION_LABELS, new Map()),
@@ -214,9 +214,9 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/pairing/claim': 'anyone',
             /* PAIRING-19: the Steam shortcut's Reset page */
             'GET /reset-pairing': 'pc',
-            /* PAIRING-65: the PC's page asks once whether GameSlate was just reset */
+            /* PAIRING-65: the PC's page asks once whether Mabel was just reset */
             'POST /api/first-boot': 'pc',
-            /* FIRSTRUN-04, 05: the PC's page asks whether the PC just asked for the Connect card; `gameslate connect` asks */
+            /* FIRSTRUN-04, 05: the PC's page asks whether the PC just asked for the Connect card; `mabel connect` asks */
             'POST /api/connect-card': 'pc',
             'POST /api/connect': 'pc',
             /* FIRSTRUN-12: whom the player said not now to the build question: any screen reads it, a device that may change plugins answers */
@@ -231,7 +231,7 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'GET /api/ping': 'anyone',
             'ANY /healthz': 'pc',
             'GET /api/disc': 'paired',
-            'GET /gameslate.crt': 'anyone',
+            'GET /mabel.crt': 'anyone',
             'GET /tls-probe.png': 'anyone',
             'ANY /local-assets/…': 'paired',
             'ANY /registry/…': 'paired',
@@ -242,7 +242,7 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
         const ctx = fullContext();
         expect(levelsOf(networkHttpRoutes(ctx))).toEqual({
             'GET /': 'anyone',
-            'GET /gameslate.crt': 'anyone',
+            'GET /mabel.crt': 'anyone',
         });
     });
 });
@@ -458,7 +458,7 @@ describe('every WebSocket message names who may send it (PAIRING-16)', () => {
         const host: WsHost = {
             live,
             clients: new Set(),
-            policy: { hostname: 'testhost', mdnsFqdn: 'gameslate-testhost.local', extraHosts: [] },
+            policy: { hostname: 'testhost', mdnsFqdn: 'mabel-testhost.local', extraHosts: [] },
             store: new PlayerStore(tmp),
             packs: () => new PackCatalog([], [], NO_MISSION_LABELS, new Map()),
             broadcast: msg => void sent.push(msg.type),
@@ -668,7 +668,7 @@ const OPEN_TO_UNPAIRED = [
     'GET /api/pairing',
     'POST /api/pairing/pair',
     'POST /api/pairing/claim',
-    'GET /gameslate.crt',
+    'GET /mabel.crt',
     'GET /tls-probe.png',
     'GET /api/app-build',
     'GET /api/hostnames',
@@ -693,7 +693,7 @@ describe('an unpaired device reaches only what PAIRING-70 lists (PAIRING-69, 70,
     it('PAIRING-82: plain http from the network answers the landing page and the certificate, no switch', () => {
         expect(levelsOf(networkHttpRoutes(fullContext()))).toEqual({
             'GET /': 'anyone',
-            'GET /gameslate.crt': 'anyone',
+            'GET /mabel.crt': 'anyone',
         });
     });
 

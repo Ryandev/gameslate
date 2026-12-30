@@ -2,18 +2,18 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { monotonicMs } from '@gameslate/sources';
+import { monotonicMs } from '@mabelguide/sources';
 import type { BizhawkHost } from './bizhawk-run.js';
 import type { RemoteRunFolder } from './remote-run.js';
 import { windowsBizhawkHost } from './windows-bizhawk-host.js';
 import { nodeRunFiles } from './run-files.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * `drive tas --host pc`: BizHawk on the gaming PC instead of Windows (docs/emulator-driving.md,
  * "BizHawk on the gaming PC"). The Linux build runs under Mono in the PC's `gs-bizhawk` podman
  * image, inside a headless gamescope. The run folder is written here, under a mirror of the PC's
- * `~/.local/share/gameslate-dev/`, copied there with rsync, and copied back as BizHawk writes it,
+ * `~/.local/share/mabel-dev/`, copied there with rsync, and copied back as BizHawk writes it,
  * so it's watched and filed as a Windows run is. PS1 only: the N64's BizHawk runs there under
  * Proton, where GLideN64 draws the 3D scene black.
  */
@@ -22,7 +22,7 @@ import { guard } from '@gameslate/sdk';
 export type Exec = (file: string, args: readonly string[], input?: string) => string;
 
 /** Where BizHawk's files live on the PC, from the ssh login's home. */
-export const PC_ROOT = '.local/share/gameslate-dev';
+export const PC_ROOT = '.local/share/mabel-dev';
 /** The same folder inside the container. */
 export const CONTAINER_ROOT = '/gs';
 const IMAGE = 'localhost/gs-bizhawk';
@@ -60,7 +60,7 @@ export function bizhawkHostFlag(flag: string | undefined): 'windows' | 'pc' {
 }
 
 /**
- * The BizHawk host `--host` names: Windows, or the gaming PC that `GAMESLATE_PC` names (read by
+ * The BizHawk host `--host` names: Windows, or the gaming PC that `MABEL_PC` names (read by
  * `findEnv`, from the environment or .env.local).
  */
 export function bizhawkHostFor(
@@ -68,10 +68,10 @@ export function bizhawkHostFor(
     findEnv: (name: string) => string | undefined,
 ): BizhawkHost {
     if (bizhawkHostFlag(flag) === 'windows') return windowsBizhawkHost;
-    const target = findEnv('GAMESLATE_PC');
+    const target = findEnv('MABEL_PC');
     guard(
         target !== undefined,
-        'GAMESLATE_PC is not set (the gaming PC as an ssh target, for --host pc). ' +
+        'MABEL_PC is not set (the gaming PC as an ssh target, for --host pc). ' +
             'Set it in the environment or in .env.local (copy .env.local.example)',
     );
     return pcBizhawkHost(target);
@@ -247,7 +247,7 @@ const execRunner: Exec = (file, args, input) =>
 const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 /** Where the run folders are written here before they're copied to the PC: never in a repo. */
-export const pcMirror = () => path.join(os.homedir(), '.cache', 'gameslate', 'pc-bizhawk');
+export const pcMirror = () => path.join(os.homedir(), '.cache', 'mabel', 'pc-bizhawk');
 
 /** How the host reaches the PC: its runners, and the local mirror of its run root. */
 interface PcLink {
@@ -332,7 +332,7 @@ function parsePids(out: string): number[] {
         });
 }
 
-/** A BizhawkHost on the gaming PC `target` (an ssh target, `GAMESLATE_PC`). */
+/** A BizhawkHost on the gaming PC `target` (an ssh target, `MABEL_PC`). */
 export function pcBizhawkHost(
     target: string,
     deps: { exec?: Exec; mirror?: string; wait?: (ms: number) => void } = {},
@@ -345,7 +345,7 @@ export function pcBizhawkHost(
         throw new Error("the PC's BizHawk is installed by hand (docs/emulator-driving.md)");
     };
     return {
-        gameslateDir: () => {
+        mabelDir: () => {
             fs.mkdirSync(mirror, { recursive: true, mode: 0o700 });
             return mirror;
         },

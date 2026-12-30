@@ -40,7 +40,7 @@ const answer = (which: 'allow' | 'never') =>
         entries: [{ pluginId: 'demo', gameId: 'g', builds: ['b1'], listed: ['b1'], answer: which }],
     });
 
-/* 'desk': the daemon's control. 'wrapper': what `gameslate run` builds: no desk, the answers file
+/* 'desk': the daemon's control. 'wrapper': what `mabel run` builds: no desk, the answers file
  * read by the control itself. */
 function rig(
     kind: 'desk' | 'wrapper' = 'desk',

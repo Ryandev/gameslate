@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { render } from './testing/render.js';
 import { themeVariables, useApplyTheme, useBarColour } from './theme.js';
-import { slotMutedInk, TAB_PLATE_TINT, type PackTheme } from '@gameslate/sdk';
+import { slotMutedInk, TAB_PLATE_TINT, type PackTheme } from '@mabelguide/sdk';
 
 describe('themeVariables', () => {
     it.each<[string, PackTheme['colors'], Array<[string, string]>]>([

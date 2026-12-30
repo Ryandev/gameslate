@@ -4,7 +4,7 @@
  * that says it is a GameCube disc (a Wii disc has another, at 0x18, and isn't read here).
  */
 
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /** How much of the header identifying a disc reads. */
 export const GAMECUBE_HEADER_BYTES = 0x20;

@@ -7,7 +7,7 @@
  * entries; every number is little-endian.
  */
 
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 export const XDVDFS_SECTOR_BYTES = 2048;
 /** Where the game partition can start, in the order they're tried: Xenia's own list and order

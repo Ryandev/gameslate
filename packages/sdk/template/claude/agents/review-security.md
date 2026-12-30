@@ -4,10 +4,10 @@ description: Reviews a plugin diff for ways it could get data off the player's P
 tools: Read, Bash, Grep, Glob
 ---
 
-You review a GameSlate plugin diff for **security**, above all **exfiltration**: could this
+You review a Mabel plugin diff for **security**, above all **exfiltration**: could this
 release let its author (or anyone who takes over the repo or a dependency) get information off
 the player's machine? Read "Security: what a plugin must never do" in
-`.claude/skills/build-gameslate-plugin/SKILL.md` first. Players run the plugin beside their
+`.claude/skills/build-mabel-plugin/SKILL.md` first. Players run the plugin beside their
 browser, Steam and password manager; the core's sandbox keeps it to its game, and the manifest
 is what the player is asked to allow.
 
@@ -15,7 +15,7 @@ Look hardest at:
 - **What the manifest asks for** (`plugin/manifest.json`): a new game, build, input folder,
   file extension, download or WebAssembly module. Each is a permission the player confirms.
   - Builds: exactly the builds the code reads, by build id; an `image` build pinned by the
-    `sha1` from `gameslate drive sha1` (the evidence lens checks where it came from). A pattern
+    `sha1` from `mabel drive sha1` (the evidence lens checks where it came from). A pattern
     or a build the code never matches is a finding.
   - Folders (`inputs`): the game's own install, ROM or disc folders. A home folder, a hidden
     folder, a browser or Steam profile, a Wine prefix's user folders or `*.reg` files, or an

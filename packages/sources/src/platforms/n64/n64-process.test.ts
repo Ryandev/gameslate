@@ -46,7 +46,7 @@ describe('romFromCommandLine', () => {
         ).toBe('NTST');
     });
 
-    it("finds the ROM in RetroArch's command line, as `gameslate-plugin verify` starts it", () => {
+    it("finds the ROM in RetroArch's command line, as `mabel-plugin verify` starts it", () => {
         const rom = '/roms/Legend of Zelda, The - Ocarina of Time (U) (V1.2) [!].V64';
         const retroarch = [
             '/emu/RetroArch-Linux-x86_64.AppImage',

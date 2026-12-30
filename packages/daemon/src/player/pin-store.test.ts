@@ -1,4 +1,4 @@
-import { guardNotNull, type CustomMapPin } from '@gameslate/sdk';
+import { guardNotNull, type CustomMapPin } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { MAX_BUFFERED_BYTES } from '../http/ws-limits.js';
 import {

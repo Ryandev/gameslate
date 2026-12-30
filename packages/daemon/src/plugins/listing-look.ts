@@ -4,7 +4,7 @@ import {
     type MapsBuilt,
     type PluginManifest,
     type ReadPlace,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { lastRunOf, readMapsBuilt, type InstalledAssetCode } from '../assets/build-record.js';
 import { placesOfGame } from '../game-folders/agreed-folders.js';
 import {

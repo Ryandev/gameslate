@@ -1,7 +1,7 @@
 /*
  * Steps of tools/windows-tray-check.mjs (docs/specs/windows-tray.md), Windows only: Factory reset
  * (TRAY-13) posted to the tray's window as its menu item posts it, its message box read back,
- * then answered No (nothing is reset) and Yes (GameSlate.log says it's reset), then Yes with the
+ * then answered No (nothing is reset) and Yes (Mabel.log says it's reset), then Yes with the
  * pairing file unwritable (the tray's message says it failed); and a Node with the tray up
  * exiting at once (TRAY-06). Reset's ids and texts are copies of tray/menu.ts' (a tool runs no
  * TypeScript); tests/windows-setup.test.ts fails when they drift.
@@ -23,11 +23,11 @@ const IDNO = 7;
 export const RESET_MENU_ID = 4;
 export const RESET_CAPTION = 'Factory reset';
 export const RESET_TEXT =
-    'Factory reset GameSlate? Every device is removed, including the primary one. The next device to open GameSlate becomes the primary device.';
+    'Factory reset Mabel? Every device is removed, including the primary one. The next device to open Mabel becomes the primary device.';
 export const RESET_DONE =
     '[tray] Factory reset: every device, the primary one too, and every pending code is removed';
 /* tray/menu.ts: FACTORY_RESET_FAILED, and TrayCommands' log line's start */
-export const RESET_FAILED_TEXT = "GameSlate couldn't be reset: see its log.";
+export const RESET_FAILED_TEXT = "Mabel couldn't be reset: see its log.";
 export const RESET_FAILED_LOGGED = '[tray] Factory reset failed: ';
 const BOX_WAIT_MS = 10_000;
 /* a reset by mistake after No would be logged within this */
@@ -67,7 +67,7 @@ async function answerResetAndClose(u, hwnd, button, waitFor) {
     await waitFor('the message box to close', () => u.dialogsOf(thread).length === 0, BOX_WAIT_MS);
 }
 
-/** No resets nothing, Yes resets: `log` (GameSlate.log) says so only once it's done. */
+/** No resets nothing, Yes resets: `log` (Mabel.log) says so only once it's done. */
 export async function checkResetPairing(u, hwnd, log, waitFor) {
     const done = () => fs.readFileSync(log, 'utf8').split(RESET_DONE).length - 1;
     const before = done();
@@ -76,11 +76,11 @@ export async function checkResetPairing(u, hwnd, log, waitFor) {
     if (done() !== before) throw new Error('TRAY-13: No in the message box factory reset');
     console.log('ok   TRAY-13: Factory reset asks in a message box, and No resets nothing');
     await answerResetAndClose(u, hwnd, IDYES, waitFor);
-    await waitFor(`"${RESET_DONE}" in GameSlate.log`, () => done() > before, DONE_WAIT_MS);
+    await waitFor(`"${RESET_DONE}" in Mabel.log`, () => done() > before, DONE_WAIT_MS);
     /* a late reset from the No would show as a second line */
     await new Promise(r => setTimeout(r, NO_SETTLE_MS));
     if (done() !== before + 1) throw new Error(`TRAY-13: ${done() - before} resets for one Yes`);
-    console.log('ok   TRAY-13: Yes resets pairing (GameSlate.log)');
+    console.log('ok   TRAY-13: Yes resets pairing (Mabel.log)');
 }
 
 const WM_CLOSE = 0x0010;
@@ -122,11 +122,11 @@ async function closeFailureBox(u, thread, box, waitFor) {
 }
 
 /** Yes with pairing.json unwritable (a folder in its place, which no rename replaces): the
- * reset fails, GameSlate.log says why, and the tray says it failed in a box of its own, in the
- * core's words only. `home` is GameSlate's home folder (its config is `.config/gameslate`). */
+ * reset fails, Mabel.log says why, and the tray says it failed in a box of its own, in the
+ * core's words only. `home` is Mabel's home folder (its config is `.config/mabel`). */
 export async function checkResetPairingFails(u, hwnd, { log, home }, waitFor) {
     const failed = () => fs.readFileSync(log, 'utf8').split(RESET_FAILED_LOGGED).length - 1;
-    const file = path.join(home, '.config', 'gameslate', 'pairing.json');
+    const file = path.join(home, '.config', 'mabel', 'pairing.json');
     const before = failed();
     fs.rmSync(file, { force: true });
     fs.mkdirSync(file);
@@ -148,16 +148,14 @@ export async function checkResetPairingFails(u, hwnd, { log, home }, waitFor) {
             );
         }
         if (failed() !== before + 1) {
-            throw new Error(
-                `TRAY-13: GameSlate.log holds ${failed() - before} failed resets, not 1`,
-            );
+            throw new Error(`TRAY-13: Mabel.log holds ${failed() - before} failed resets, not 1`);
         }
         await closeFailureBox(u, thread, box, waitFor);
     } finally {
         fs.rmSync(file, REMOVE_AFTER_EXIT);
     }
     console.log(
-        "ok   TRAY-13: a reset that can't be written says so in a message box, and why in GameSlate.log",
+        "ok   TRAY-13: a reset that can't be written says so in a message box, and why in Mabel.log",
     );
 }
 
@@ -168,8 +166,8 @@ import { Worker } from 'node:worker_threads';
 const [bundle, koffiPath, iconPath] = process.argv.slice(1);
 const worker = new Worker(bundle, {
     execArgv: [],
-    workerData: { kind: 'gameslate-tray', koffiPath, iconPath, title: 'GameSlate exit check',
-        tip: 'GameSlate', status: new SharedArrayBuffer(516) },
+    workerData: { kind: 'mabel-tray', koffiPath, iconPath, title: 'Mabel exit check',
+        tip: 'Mabel', status: new SharedArrayBuffer(516) },
 });
 worker.on('message', m => { if (m.type === 'ready') process.exit(0); });
 worker.on('error', e => { console.error(e); process.exit(2); });
@@ -177,7 +175,7 @@ worker.on('error', e => { console.error(e); process.exit(2); });
 /* room for a loaded runner to start the bundle; the exit itself takes a heartbeat (0.5 s) */
 const EXIT_WAIT_MS = 60_000;
 
-/* in the pinned node.exe GameSlate.exe is made from: that exe runs only its own script */
+/* in the pinned node.exe Mabel.exe is made from: that exe runs only its own script */
 export function checkExit(dir, koffiPath) {
     const app = path.join(dir, 'app');
     const node = pinnedNodeExe(REPO);
@@ -188,9 +186,9 @@ export function checkExit(dir, koffiPath) {
                 '--input-type=module',
                 '-e',
                 EXIT_SCRIPT,
-                path.join(app, 'gameslate.mjs'),
+                path.join(app, 'mabel.mjs'),
                 koffiPath,
-                path.join(app, 'gameslate.ico'),
+                path.join(app, 'mabel.ico'),
             ],
             { encoding: 'utf8', timeout: EXIT_WAIT_MS, stdio: ['ignore', 'pipe', 'pipe'] },
         );

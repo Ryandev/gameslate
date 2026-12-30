@@ -5,9 +5,9 @@ import type {
     GameManifest,
     GameState,
     MapLandmark,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { AskCompanion, WaypointAction } from '../settings/appConfig.js';
-import { createEvaluationContext, getCounterView } from '@gameslate/sdk';
+import { createEvaluationContext, getCounterView } from '@mabelguide/sdk';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { ChecklistSheet } from '../widgets/ChecklistSheet.js';
 import type { ChecklistNav } from '../widgets/ChecklistStack.js';

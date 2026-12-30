@@ -1,4 +1,9 @@
-import { mergedPlaces, type PluginManifest, type PluginView, type ReadPlace } from '@gameslate/sdk';
+import {
+    mergedPlaces,
+    type PluginManifest,
+    type PluginView,
+    type ReadPlace,
+} from '@mabelguide/sdk';
 import {
     folderIsBlocked,
     mapsHeldFor,

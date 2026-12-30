@@ -280,8 +280,8 @@ describe('the install and the first session', () => {
     const get = words(doc.getElementById('get'));
 
     it('SITE-13: gives each system the release’s own path, and says no one-line Linux installer exists', () => {
-        expect(get).toMatch(/Windows[\s\S]*GameSlate-…-Setup\.exe[\s\S]*Run GameSlate now/);
-        expect(get).toMatch(/Linux[\s\S]*gameslate-….tar\.gz[\s\S]*gameslate daemon/);
+        expect(get).toMatch(/Windows[\s\S]*Mabel-…-Setup\.exe[\s\S]*Run Mabel now/);
+        expect(get).toMatch(/Linux[\s\S]*mabel-….tar\.gz[\s\S]*mabel daemon/);
         expect(get).toMatch(/a one-line installer for Linux is not finished/);
         expect(html).not.toMatch(/curl|install\.sh|\| sh/);
         expect([...doc.querySelectorAll('#get a')].map(a => a.getAttribute('href'))).toContain(
@@ -335,13 +335,13 @@ describe('the install and the first session', () => {
         expect(quoted.length).toBeGreaterThan(4);
         /* the words of the Windows installer and of Windows itself are checked where they are said */
         const installer =
-            read('deploy/windows/GameSlate.iss') + read('deploy/windows/README-tester.md');
+            read('deploy/windows/Mabel.iss') + read('deploy/windows/README-tester.md');
         const own = new Set(APP_WORDS);
-        for (const q of quoted) expect(own.has(q) || /^Run GameSlate now$/.test(q)).toBe(true);
+        for (const q of quoted) expect(own.has(q) || /^Run Mabel now$/.test(q)).toBe(true);
         for (const w of APP_WORDS) {
             expect(web, `"${w}" is not in the app's source`).toContain(w);
         }
-        expect(installer).toMatch(/Run GameSlate now/i);
+        expect(installer).toMatch(/Run Mabel now/i);
         expect(installer).toMatch(/Windows protected your PC/);
         expect(installer).toMatch(/"More info"/);
         expect(installer).toMatch(/"Run anyway"/);
@@ -392,14 +392,12 @@ describe('the safety section', () => {
     it('SITE-15: says it only reads the game, as the code does it', () => {
         expect(safe).toMatch(/It only reads the game you play/);
         expect(safe).toMatch(
-            /on Windows only RetroArch and DuckStation, and the PC games on GameSlate’s own list once you’ve said yes to that game/,
+            /on Windows only RetroArch and DuckStation, and the PC games on Mabel’s own list once you’ve said yes to that game/,
         );
         expect(safe).toMatch(
-            /gameslate drive, which, to test a plugin, can press keys into a window, send RetroArch a command, pause a program, write to the memory of an emulator it starts itself, and put a save into an emulator’s own profile/,
+            /mabel drive, which, to test a plugin, can press keys into a window, send RetroArch a command, pause a program, write to the memory of an emulator it starts itself, and put a save into an emulator’s own profile/,
         );
-        expect(safe).toMatch(
-            /project rule, none of GameSlate’s plugins is for a game with anti-cheat/,
-        );
+        expect(safe).toMatch(/project rule, none of Mabel’s plugins is for a game with anti-cheat/);
         expect(safe).toMatch(/not a check in the code/);
         expect(safe).not.toMatch(/never touches a game you are running/);
         expect(safe).not.toMatch(/never reads a game that has anti-cheat/);
@@ -441,7 +439,7 @@ describe('the safety section', () => {
         expect(list).not.toMatch(/\bMB\b/);
         /* the plugin zips and the developer command's emulator download are on the list */
         expect(list).toMatch(/fetches its description and its zip/);
-        expect(list).toMatch(/gameslate drive[^|]*when you ask it to run a game in BizHawk/);
+        expect(list).toMatch(/mabel drive[^|]*when you ask it to run a game in BizHawk/);
         expect(list).toMatch(/drive tas or drive attract with --emulator bizhawk/);
         expect(read('packages/drive/src/common/bizhawk-install.ts')).toMatch(
             /io\.download\(url, zip\)/,
@@ -513,7 +511,7 @@ describe('the Ship of Harkinian page', () => {
 
     it('SITE-16: the front page names the release that reads only the old version, and never says 9.3.3 is unsupported', () => {
         const works = words(doc.getElementById('works'));
-        expect(works).toContain('GameSlate 2.4.2 reads version 9.1.2 only, on Linux');
+        expect(works).toContain('Mabel 2.4.2 reads version 9.1.2 only, on Linux');
         expect(works).toContain('Releases after it also read 9.3.3, on Linux and on Windows');
         expect(works).not.toMatch(/9\.3\.3[^.]*not supported/);
     });
@@ -528,7 +526,7 @@ describe('the Ship of Harkinian page', () => {
             expect(APP_WORDS).toContain(w);
         }
         expect(
-            soh.querySelector('#report a[href$="gameslate-shipofharkinian/issues"]'),
+            soh.querySelector('#report a[href$="mabelguide-shipofharkinian/issues"]'),
         ).not.toBeNull();
     });
 });

@@ -31,7 +31,7 @@ async function screens(askers: Asker[], networkOn: boolean) {
     const host: WsHost = {
         live: newLiveSession(),
         clients: new Set(),
-        policy: { hostname: 'testhost', mdnsFqdn: 'gameslate-testhost.local', extraHosts: [] },
+        policy: { hostname: 'testhost', mdnsFqdn: 'mabel-testhost.local', extraHosts: [] },
         store: new PlayerStore(tmp),
         packs: () => new PackCatalog([], [], NO_MISSION_LABELS, new Map()),
         broadcast: msg => {

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { osFor, type Os } from '@gameslate/sources';
+import { osFor, type Os } from '@mabelguide/sources';
 import { ImageHashes } from '../pack/image-hashes.js';
 import type * as netcmdAttach from './netcmd-attach.js';
 import { NetcmdAttach, runNetcmdAttach } from './netcmd-attach.js';
@@ -24,7 +24,7 @@ import type * as processAttach from './process-attach.js';
 import type * as emulatorAccess from './emulator-access.js';
 import { osEmulators } from './emulator-access.js';
 import { ProcessAttach, runProcessAttach } from './process-attach.js';
-import type { GameSlateDaemon } from '../server.js';
+import type { MabelDaemon } from '../server.js';
 
 /* the loops are spied on, and koffi isn't loaded: which reader starts is the question */
 vi.mock('./netcmd-attach.js', async importOriginal => ({
@@ -61,7 +61,7 @@ function start(platform: 'win32' | 'linux', os: Os = osFor(platform)) {
         onAnswersChanged,
         consent: {},
         readingNow: {},
-    } as unknown as GameSlateDaemon;
+    } as unknown as MabelDaemon;
     const log = vi.fn();
     const pc = vi.fn((): PcGameFolders => {
         throw new Error('searched');
@@ -91,9 +91,9 @@ function start(platform: 'win32' | 'linux', os: Os = osFor(platform)) {
 describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        vi.stubEnv('GAMESLATE_NETCMD_DISC', DISC);
-        vi.stubEnv('GAMESLATE_NETCMD_PORT', undefined);
-        vi.stubEnv('GAMESLATE_DISC', undefined);
+        vi.stubEnv('MABEL_NETCMD_DISC', DISC);
+        vi.stubEnv('MABEL_NETCMD_PORT', undefined);
+        vi.stubEnv('MABEL_DISC', undefined);
     });
     afterEach(() => vi.unstubAllEnvs());
 
@@ -118,10 +118,10 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
         expect(log).not.toMatch(/network commands|UDP/);
     });
 
-    it('OSPROC-07: a Windows zip without koffi.node stops GameSlate as it starts the reader, naming the file', async () => {
+    it('OSPROC-07: a Windows zip without koffi.node stops Mabel as it starts the reader, naming the file', async () => {
         const actual = await vi.importActual<typeof emulatorAccess>('./emulator-access.js');
         vi.mocked(osEmulators).mockImplementationOnce(actual.osEmulators);
-        const where = '/home/user/GameSlate/app/koffi.node';
+        const where = '/home/user/Mabel/app/koffi.node';
         expect(() => start('win32', osFor('win32', { koffiPath: where }))).toThrow(
             /app\/koffi\.node isn't there/,
         );
@@ -129,9 +129,9 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
     });
 
     it('on Windows, a port setting means nothing: one that is no port stops nothing', () => {
-        vi.stubEnv('GAMESLATE_NETCMD_PORT', 'abc');
+        vi.stubEnv('MABEL_NETCMD_PORT', 'abc');
         expect(start('win32').readers).toHaveLength(2);
-        expect(() => start('linux')).toThrow("GAMESLATE_NETCMD_PORT=abc isn't a port");
+        expect(() => start('linux')).toThrow("MABEL_NETCMD_PORT=abc isn't a port");
     });
 
     it('SETTINGS-120: the emulator reader is told when the answers change, by the daemon’s onAnswersChanged', () => {
@@ -178,7 +178,7 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
     });
 
     it('DISC-01: with no disc named, Windows starts its reader, which searches; Linux starts nothing', () => {
-        vi.stubEnv('GAMESLATE_NETCMD_DISC', undefined);
+        vi.stubEnv('MABEL_NETCMD_DISC', undefined);
         expect(start('linux').readers).toEqual([]);
         expect(runNetcmdAttach).not.toHaveBeenCalled();
         const win = start('win32');
@@ -195,7 +195,7 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
     });
 
     it("SETTINGS-75: a blocked game's disc is still searched for, so it is never said to be missing", () => {
-        vi.stubEnv('GAMESLATE_NETCMD_DISC', undefined);
+        vi.stubEnv('MABEL_NETCMD_DISC', undefined);
         const look = vi
             .spyOn(DiscSearch.prototype, 'look')
             .mockReturnValue({ kind: 'none', folders: [], notRead: [] });
@@ -215,15 +215,15 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
         given.mockRestore();
     });
 
-    it('DISC-04: GAMESLATE_DISC names the disc, and wins over the old name; nothing is searched', () => {
-        vi.stubEnv('GAMESLATE_DISC', '/home/user/Games/PSX/other.cue');
+    it('DISC-04: MABEL_DISC names the disc, and wins over the old name; nothing is searched', () => {
+        vi.stubEnv('MABEL_DISC', '/home/user/Games/PSX/other.cue');
         const win = start('win32');
         const read = win.setDiscStatus.mock.calls[0]?.[0] as () => unknown;
         /* a file that isn't there is said as such (there: false), not read */
         expect(read()).toEqual({
             kind: 'named',
             file: 'other.cue',
-            setting: 'GAMESLATE_DISC',
+            setting: 'MABEL_DISC',
             there: false,
         });
         expect(win.pc).not.toHaveBeenCalled();
@@ -236,11 +236,11 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
         expect(read()).toEqual({
             kind: 'named',
             file: 'game.cue',
-            setting: 'GAMESLATE_NETCMD_DISC',
+            setting: 'MABEL_NETCMD_DISC',
             there: false,
         });
-        expect(win.log.match(/GAMESLATE_NETCMD_DISC, the setting's old name/g)).toHaveLength(1);
-        expect(win.log).toMatch(/rename it GAMESLATE_DISC/);
+        expect(win.log.match(/MABEL_NETCMD_DISC, the setting's old name/g)).toHaveLength(1);
+        expect(win.log).toMatch(/rename it MABEL_DISC/);
     });
 });
 
@@ -370,7 +370,7 @@ describe('the disc found by itself (searchedDiscSource)', () => {
     it('DISC-01: before the plugins load nothing is searched; the reader is told they are loading', () => {
         const s = source(false);
         expect(s.discs.status()).toBeNull();
-        expect(s.discs.disc()).toEqual({ notice: 'GameSlate is loading its plugins.' });
+        expect(s.discs.disc()).toEqual({ notice: 'Mabel is loading its plugins.' });
         expect(s.look).not.toHaveBeenCalled();
     });
 
@@ -386,7 +386,7 @@ describe('the disc found by itself (searchedDiscSource)', () => {
         s.discs.status();
         expect(s.look).toHaveBeenCalledTimes(4);
         expect(s.lines).toEqual([
-            expect.stringMatching(/^ {2}Game disc: GameSlate didn't find a game disc/),
+            expect.stringMatching(/^ {2}Game disc: Mabel didn't find a game disc/),
             '  Game disc: /home/user/Games/PSX/game.cue',
         ]);
     });
@@ -397,16 +397,16 @@ describe('the disc the player names (namedDiscSource)', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-named-'));
         try {
             const file = path.join(dir, 'Game.cue');
-            const discs = namedDiscSource({ path: file, setting: 'GAMESLATE_DISC' });
+            const discs = namedDiscSource({ path: file, setting: 'MABEL_DISC' });
             expect(discs.disc()).toEqual({
-                notice: "GAMESLATE_DISC names Game.cue, which isn't there: GameSlate reads no disc.",
+                notice: "MABEL_DISC names Game.cue, which isn't there: Mabel reads no disc.",
             });
             fs.writeFileSync(file, 'FILE "Game.bin" BINARY\n');
             expect(discs.disc()).toEqual({ path: file });
             expect(discs.status()).toEqual({
                 kind: 'named',
                 file: 'Game.cue',
-                setting: 'GAMESLATE_DISC',
+                setting: 'MABEL_DISC',
                 there: true,
             });
         } finally {

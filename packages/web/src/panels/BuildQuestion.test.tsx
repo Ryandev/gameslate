@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ReadPlace } from '@gameslate/sdk';
+import type { ReadPlace } from '@mabelguide/sdk';
 import { questionData, questionGame, questionPlugin } from '../testing/buildQuestion.js';
 import { render } from '../testing/render.js';
 import { QUIET_MS } from '../hooks/useQuietAfter.js';
@@ -376,13 +376,13 @@ describe('the question', () => {
 
     it('FIRSTRUN-12: a Not now the PC could not keep says so and can be put away for now, so the pop-up is not stuck', async () => {
         const a = api();
-        a.buildAnswer.mockRejectedValueOnce(new Error("GameSlate couldn't save that"));
+        a.buildAnswer.mockRejectedValueOnce(new Error("Mabel couldn't save that"));
         const away = vi.fn();
         start(<BuildQuestion facts={askOf()} api={a} onAway={away} />);
         press('Not now');
         await act(async () => {});
         expect(document.body.querySelector('[role="alert"]')?.textContent).toBe(
-            "GameSlate couldn't save that",
+            "Mabel couldn't save that",
         );
         /* the slot, which the shell reads, is told: it puts the question away */
         press('Close');

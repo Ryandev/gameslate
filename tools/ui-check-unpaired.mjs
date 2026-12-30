@@ -29,7 +29,7 @@ import {
     measurePhrases,
 } from './ui-check-unpaired-layout.mjs';
 
-const HOST = 'gameslate-check.local';
+const HOST = 'mabel-check.local';
 const SIZES = [
     { name: 'phone', width: 390, height: 780 },
     { name: 'small-phone', width: 360, height: 640 },

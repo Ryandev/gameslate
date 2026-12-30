@@ -1,6 +1,6 @@
 import type { RunArgs, RunnerLayout } from './remote-check-runner.mjs';
 
-export const LOCAL_PLUGINS_ENV: 'GAMESLATE_LOCAL_PLUGINS';
+export const LOCAL_PLUGINS_ENV: 'MABEL_LOCAL_PLUGINS';
 export const MAX_PLUGINS_BYTES: number;
 export interface SentPlugin {
     id: string;

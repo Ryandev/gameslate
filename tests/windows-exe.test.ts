@@ -4,7 +4,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import * as ResEdit from 'resedit';
 import { describe, expect, it } from 'vitest';
-import { gameSlateExe, hostNode, sha256Of, zipEntries } from '../tools/package-windows-tester.mjs';
+import { mabelExe, hostNode, sha256Of, zipEntries } from '../tools/package-windows-tester.mjs';
 import {
     exeStrings,
     exeVersion,
@@ -16,14 +16,14 @@ import {
 } from '../tools/windows-exe.mjs';
 
 /*
- * GameSlate.exe (docs/specs/windows.md, WINDOWS-27, 28), made here from a stand-in node.exe: a
+ * Mabel.exe (docs/specs/windows.md, WINDOWS-27, 28), made here from a stand-in node.exe: a
  * small PE carrying what Node's has (its version resource, an icon, the unflipped fuse, a
  * signature). Windows' own reading of the real one is CI's (tools/windows-smoke.mjs,
  * tools/windows-tray-check.mjs).
  */
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
-const ICON = fs.readFileSync(path.join(repoRoot, 'deploy/windows/gameslate.ico'));
+const ICON = fs.readFileSync(path.join(repoRoot, 'deploy/windows/mabel.ico'));
 const NODE_STRINGS = {
     CompanyName: 'Node.js',
     ProductName: 'Node.js',
@@ -33,10 +33,10 @@ const NODE_STRINGS = {
     OriginalFilename: 'node.exe',
     InternalName: 'node',
     LegalCopyright: 'Copyright Node.js contributors. MIT license.',
-    /* one GameSlate doesn't set: it must go too */
+    /* one Mabel doesn't set: it must go too */
     SpecialBuild: 'Node.js',
 };
-/* a made-up icon of Node's: one 1x1 picture, so GameSlate's (several sizes) is told apart */
+/* a made-up icon of Node's: one 1x1 picture, so Mabel's (several sizes) is told apart */
 const NODE_ICON = ResEdit.Data.IconFile.from(ICON).icons.slice(0, 1);
 
 /* a PE as Node ships it: version resource and icon, the fuse in its data, a certificate table */
@@ -73,14 +73,14 @@ const BLOB = Buffer.from('a made-up SEA preparation blob');
 const OPTIONS = { version: '2.4.0', nodeVersion: 'v24.24.0', icon: ICON };
 
 describe('seaExe', () => {
-    it("WINDOWS-27: GameSlate's version resource, every one of Node's strings replaced, and its icon", () => {
+    it("WINDOWS-27: Mabel's version resource, every one of Node's strings replaced, and its icon", () => {
         const node = fakeNodeExe();
         expect(readExe(node).strings.FileDescription).toBe('Node.js JavaScript Runtime');
         const got = readExe(seaExe(node, BLOB, OPTIONS));
         expect(got.strings).toEqual(exeStrings('2.4.0', 'v24.24.0'));
-        expect(got.strings.FileDescription).toBe('GameSlate');
-        expect(got.strings.ProductName).toBe('GameSlate');
-        expect(got.strings.OriginalFilename).toBe('GameSlate.exe');
+        expect(got.strings.FileDescription).toBe('Mabel');
+        expect(got.strings.ProductName).toBe('Mabel');
+        expect(got.strings.OriginalFilename).toBe('Mabel.exe');
         expect(got.strings.FileVersion).toBe('2.4.0');
         /* Node is named once, as what it runs on, never as the program */
         expect(Object.entries(got.strings).filter(([, v]) => v.includes('Node'))).toEqual([
@@ -216,9 +216,9 @@ describe('hostNode', () => {
     });
 });
 
-describe('gameSlateExe', () => {
+describe('mabelExe', () => {
     it.skipIf(process.platform === 'win32')(
-        "WINDOWS-27, WINDOWS-28: the zip's node.exe, with the blob the pin's own Node for this machine made, and GameSlate's resources",
+        "WINDOWS-27, WINDOWS-28: the zip's node.exe, with the blob the pin's own Node for this machine made, and Mabel's resources",
         async () => {
             /* the pin's Linux node: a script that writes the blob it was asked for, by its own name */
             const linuxNode = '#!/bin/sh\nprintf "blob made by the pinned linux node" > sea.blob\n';
@@ -235,7 +235,7 @@ describe('gameSlateExe', () => {
             const cache = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-sea-cache-'));
             fs.writeFileSync(path.join(cache, pin.linux.file), tgz);
             const got = readExe(
-                await gameSlateExe(repoRoot, { zip, pin }, '2.4.0', {
+                await mabelExe(repoRoot, { zip, pin }, '2.4.0', {
                     cacheDir: cache,
                     host: 'linux-x64',
                 }),

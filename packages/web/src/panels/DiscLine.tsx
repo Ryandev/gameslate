@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DiscResponseSchema, discMessage, guard, type DiscStatus } from '@gameslate/sdk';
+import { DiscResponseSchema, discMessage, guard, type DiscStatus } from '@mabelguide/sdk';
 
 /*
  * The game disc the PC reads on Windows (docs/specs/windows-installer.md, DISC-02, 03): found by

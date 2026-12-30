@@ -5,7 +5,7 @@ Status: design for the Ocarina of Time proof of concept (Ship of Harkinian), 202
 ## Why
 
 A walkthrough guide answers three questions: what do I do next, how do I do it, and what have
-I missed. GameSlate already answers the third better than a guide (pins and checklists tick off
+I missed. Mabel already answers the third better than a guide (pins and checklists tick off
 from the save) and knows where the player is. It doesn't yet say what to do next or how. This
 design adds that, for one game first, and iterates from there.
 

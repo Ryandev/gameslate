@@ -57,7 +57,7 @@ export async function checkPinPopover(page, game, expect) {
     );
     await bare.locator('button[aria-label="Close hint card"]').click();
     await answerForSeededAi(page);
-    await page.evaluate(ai => localStorage.setItem('gameslate.llmSettings', ai), SEEDED_AI);
+    await page.evaluate(ai => localStorage.setItem('mabel.llmSettings', ai), SEEDED_AI);
     await page.reload();
     await page.waitForSelector('[data-panel-tab]');
     const card = await openPinCard(page);

@@ -69,7 +69,7 @@ describe('verify', () => {
         ['a URL: every tab', 'http://localhost:4310/', ['Map', 'Inventory', 'Missions', 'Ref']],
         ['chosen tabs', { url: 'http://x/', tabs: ['Inventory'] }, ['Inventory']],
         ['no tabs: the page as it opens', { url: 'http://x/', tabs: [] }, []],
-    ])('screenshots the GameSlate page given %s', (_, ui, tabs) => {
+    ])('screenshots the Mabel page given %s', (_, ui, tabs) => {
         expect(spec({ ui }).ui?.tabs).toEqual(tabs);
     });
 
@@ -335,12 +335,12 @@ describe('verify', () => {
     });
 });
 
-/* "Closing the sandbox" item 4: a bare emulator is never read, so verify launches through GameSlate */
+/* "Closing the sandbox" item 4: a bare emulator is never read, so verify launches through Mabel */
 describe('launchPrefixFor', () => {
-    it("runs the emulator through the spec's GameSlate by default", () => {
-        expect(launchPrefixFor([], '/home/user/gs/dist/gameslate.mjs', '/usr/bin/node')).toEqual([
+    it("runs the emulator through the spec's Mabel by default", () => {
+        expect(launchPrefixFor([], '/home/user/gs/dist/mabel.mjs', '/usr/bin/node')).toEqual([
             '/usr/bin/node',
-            '/home/user/gs/dist/gameslate.mjs',
+            '/home/user/gs/dist/mabel.mjs',
             'run',
             '--',
         ]);
@@ -351,7 +351,7 @@ describe('launchPrefixFor', () => {
             '--',
         ]);
     });
-    it('refuses to start an emulator GameSlate could never read', () => {
+    it('refuses to start an emulator Mabel could never read', () => {
         expect(() => launchPrefixFor([], undefined, 'node')).toThrow(/launched through it/);
     });
 });

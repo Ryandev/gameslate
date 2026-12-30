@@ -2,7 +2,7 @@ import { X509Certificate, createPrivateKey } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import createDebug from 'debug';
-import { CERTIFICATE_RESET_ADVICE, guard, type AuthorityCheck } from '@gameslate/sdk';
+import { CERTIFICATE_RESET_ADVICE, guard, type AuthorityCheck } from '@mabelguide/sdk';
 import {
     MAX_VALID_DAYS,
     NOT_BEFORE_SKEW_MS,
@@ -14,15 +14,15 @@ import {
 import { PRODUCT_NAME } from '../brand.js';
 
 /*
- * GameSlate's certificate and the server certificate it signs, kept in GameSlate's settings
- * folder (PAIRING-02, docs/specs/pairing.md). GameSlate's certificate is made once, the first
- * time https is needed, and remade only when the player asks (`gameslate certificate reset`,
+ * Mabel's certificate and the server certificate it signs, kept in Mabel's settings
+ * folder (PAIRING-02, docs/specs/pairing.md). Mabel's certificate is made once, the first
+ * time https is needed, and remade only when the player asks (`mabel certificate reset`,
  * PAIRING-35): every iPhone and iPad then installs a new one. The server certificate is remade,
  * with a new key, when the names or the address it must hold change, and 30 days before it ends,
- * never past GameSlate's certificate's end.
+ * never past Mabel's certificate's end.
  */
 
-const debug = createDebug('gameslate:tls');
+const debug = createDebug('mabel:tls');
 
 export const TLS_FOLDER = 'tls';
 const FILES = {
@@ -49,15 +49,15 @@ export interface ServerIdentity {
 }
 
 export interface CertificateFiles {
-    /** GameSlate's settings folder: the certificates go in its `tls/` folder. */
+    /** Mabel's settings folder: the certificates go in its `tls/` folder. */
     configDir: string;
-    /** The system's host name, for GameSlate's certificate's name. */
+    /** The system's host name, for Mabel's certificate's name. */
     systemHostname: string;
     /** Milliseconds since the epoch (the wall clock: certificates hold dates). */
     now: () => number;
 }
 
-/** `GameSlate on <pc> <date made>` (PAIRING-01): the host name with anything PAIRING-28 refuses
+/** `Mabel on <pc> <date made>` (PAIRING-01): the host name with anything PAIRING-28 refuses
  * turned into a hyphen, cut so the whole name fits 64 characters. The date is the PC's own. */
 export function authorityNameFor(systemHostname: string, nowMs: number): string {
     const made = new Date(nowMs);
@@ -93,9 +93,9 @@ export class CertificateStore {
     }
 
     /**
-     * Loads GameSlate's certificate, or makes it when there is none, and makes sure the server
-     * certificate holds `identity` and has more than 30 days left (or as long as GameSlate's
-     * certificate allows): kept when it does, remade when it doesn't. Throws on a GameSlate's certificate it can't read: remaking it would make
+     * Loads Mabel's certificate, or makes it when there is none, and makes sure the server
+     * certificate holds `identity` and has more than 30 days left (or as long as Mabel's
+     * certificate allows): kept when it does, remade when it doesn't. Throws on a Mabel's certificate it can't read: remaking it would make
      * every device install it again, so that is never done quietly.
      */
     prepare(identity: ServerIdentity): 'kept' | 'made' {
@@ -117,7 +117,7 @@ export class CertificateStore {
     }
 
     /**
-     * Makes a new GameSlate's certificate and, when `identity` is given, a new server
+     * Makes a new Mabel's certificate and, when `identity` is given, a new server
      * certificate it signs, and puts them over the old ones (PAIRING-35): the old keys are gone
      * from the folder when this returns. Without `identity` (https hasn't started) the old
      * server certificate goes first, and the next `prepare` makes one. What it replaced, for the
@@ -163,7 +163,7 @@ export class CertificateStore {
         return { made: checkOf(authority, this.files.now()), replaced };
     }
 
-    /** GameSlate's certificate as a device lists and checks it (PAIRING-20), and whether it
+    /** Mabel's certificate as a device lists and checks it (PAIRING-20), and whether it
      * ends before a server certificate made now, at its full lifetime, would (PAIRING-35: the
      * player is told to make a new one); null before `prepare`. */
     findAuthorityCheck(): (AuthorityCheck & { name: string }) | null {
@@ -176,12 +176,12 @@ export class CertificateStore {
         return { key: this.server.privateKeyPem, cert: this.server.certificatePem };
     }
 
-    /** GameSlate's certificate as DER (PAIRING-30), or null before `prepare`. */
+    /** Mabel's certificate as DER (PAIRING-30), or null before `prepare`. */
     findAuthorityDer(): Buffer | null {
         return this.authorityRead?.der ?? null;
     }
 
-    /** GameSlate's certificate's name, as a device lists it, or null before `prepare`. */
+    /** Mabel's certificate's name, as a device lists it, or null before `prepare`. */
     findAuthorityName(): string | null {
         return this.authorityRead?.name ?? null;
     }
@@ -204,12 +204,12 @@ export class CertificateStore {
             [FILES.authorityCert, made.certificatePem],
         ]);
         console.warn(
-            `[gameslate] made ${PRODUCT_NAME}'s certificate; its fingerprint is ${made.fingerprint}`,
+            `[mabel] made ${PRODUCT_NAME}'s certificate; its fingerprint is ${made.fingerprint}`,
         );
         return made;
     }
 
-    /* The GameSlate's certificate on disk, before a reset: none, or one that can't be read
+    /* The Mabel's certificate on disk, before a reset: none, or one that can't be read
      * (often why it is reset), or its name. */
     private findStoredAuthority(): ReplacedAuthority {
         const file = path.join(this.dir, FILES.authorityCert);
@@ -231,8 +231,8 @@ export class CertificateStore {
         fs.rmSync(path.join(this.dir, FILES.serverCert), { force: true });
     }
 
-    /* A server certificate that can't be read is remade: it is GameSlate's own, and a new one
-     * costs a device nothing that trusts GameSlate's certificate. */
+    /* A server certificate that can't be read is remade: it is Mabel's own, and a new one
+     * costs a device nothing that trusts Mabel's certificate. */
     private loadServer(): MadeCertificate | null {
         const certFile = path.join(this.dir, FILES.serverCert);
         const keyFile = path.join(this.dir, FILES.serverKey);
@@ -277,13 +277,13 @@ export class CertificateStore {
             for (const file of written.slice(moved)) fs.rmSync(newFileOf(file), { force: true });
             if (moved === 0) throw e;
             throw new ResetPartlyDone(
-                `${PRODUCT_NAME}'s certificates in ${this.dir} are only partly replaced (${errorText(e)}). Run \`gameslate certificate reset\` again.`,
+                `${PRODUCT_NAME}'s certificates in ${this.dir} are only partly replaced (${errorText(e)}). Run \`mabel certificate reset\` again.`,
             );
         }
     }
 }
 
-/** What a reset replaced (PAIRING-35): no GameSlate's certificate, one that couldn't be read
+/** What a reset replaced (PAIRING-35): no Mabel's certificate, one that couldn't be read
  * (and why), or the one of this name. */
 export type ReplacedAuthority =
     { kind: 'none' } | { kind: 'unreadable'; why: string } | { kind: 'named'; name: string };
@@ -308,7 +308,7 @@ function checkOf(authority: MadeCertificate, nowMs: number): AuthorityCheck & { 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** How long a server certificate made at `nowMs` may run: MAX_VALID_DAYS, or the whole days
- * left before GameSlate's certificate ends (PAIRING-35); 0 or less when not one is. */
+ * left before Mabel's certificate ends (PAIRING-35); 0 or less when not one is. */
 function serverLifetime(
     authority: Pick<MadeCertificate, 'certificatePem'>,
     nowMs: number,
@@ -347,7 +347,7 @@ const serverFiles = (server: MadeCertificate): Array<readonly [string, string]> 
 
 /* Whether a kept server certificate still serves: signed by this authority, holding these
  * names, not ended, and more than 30 days from its end unless a new one couldn't end later
- * (GameSlate's certificate ends first, PAIRING-35), which would remake it every minute. */
+ * (Mabel's certificate ends first, PAIRING-35), which would remake it every minute. */
 function serverFits(
     server: MadeCertificate,
     authority: MadeCertificate,
@@ -363,7 +363,7 @@ function serverFits(
     return sameNames(cert, identity);
 }
 
-/** GameSlate's certificate as DER, and its common name (makeAuthority's name alone). */
+/** Mabel's certificate as DER, and its common name (makeAuthority's name alone). */
 function readName(authority: Pick<MadeCertificate, 'certificatePem'>): {
     der: Buffer;
     name: string;

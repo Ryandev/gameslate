@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { guardNotNull } from '@gameslate/sdk';
+import { guardNotNull } from '@mabelguide/sdk';
 import { z } from 'zod';
 
 const IdVersion = z.object({ id: z.string(), version: z.string() });
@@ -26,5 +26,5 @@ export function stalePluginBuild(root: string, id: string, unreleased?: string):
             : `dist/plugins/${id} is ${built.version}, not the unreleased ${unreleased}: run yarn build first`;
     return built.version === pinned.version
         ? null
-        : `dist/plugins/${id} is ${built.version} but plugins.lock.json pins ${pinned.version}: run yarn build first (or, if GAMESLATE_LOCAL_PLUGINS points at an unreleased build, run this test with that build's version pinned or leave it unset)`;
+        : `dist/plugins/${id} is ${built.version} but plugins.lock.json pins ${pinned.version}: run yarn build first (or, if MABEL_LOCAL_PLUGINS points at an unreleased build, run this test with that build's version pinned or leave it unset)`;
 }

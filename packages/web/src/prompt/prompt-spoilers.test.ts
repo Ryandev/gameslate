@@ -1,4 +1,4 @@
-import type { GameManifest, GameState, SpoilerLevel } from '@gameslate/sdk';
+import type { GameManifest, GameState, SpoilerLevel } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
 import { cellMap, hint, hintGraph, oneLayerMap, packData, pin } from '../testing/fixtures.js';

@@ -1,4 +1,4 @@
-import type { ActorFacts, ReferenceEntry } from '@gameslate/sdk';
+import type { ActorFacts, ReferenceEntry } from '@mabelguide/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';

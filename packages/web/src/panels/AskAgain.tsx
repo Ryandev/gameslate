@@ -18,7 +18,7 @@ export function AskAgain(props: {
     return (
         <>
             <p className="plugin-job-note">
-                You chose Not now when GameSlate asked to build this game&apos;s maps.{' '}
+                You chose Not now when Mabel asked to build this game&apos;s maps.{' '}
                 <button
                     type="button"
                     className="text-link-btn"

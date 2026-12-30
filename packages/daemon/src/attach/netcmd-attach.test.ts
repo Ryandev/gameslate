@@ -1,4 +1,4 @@
-import type { GameState } from '@gameslate/sdk';
+import type { GameState } from '@mabelguide/sdk';
 import {
     NetcmdGameGoneError,
     NetcmdUnansweredError,
@@ -7,7 +7,7 @@ import {
     type OpenTry,
     osFor,
     type Platform,
-} from '@gameslate/sources';
+} from '@mabelguide/sources';
 import { describe, expect, it, vi } from 'vitest';
 import { allowingDesk } from '../testing/consent.js';
 import { switchedOffSource } from '../testing/switched-off-source.js';
@@ -131,42 +131,41 @@ function attachWith(
 describe('settings', () => {
     it('NETCMD-11: nothing is read without a disc named; the port is 55355 unless given', () => {
         expect(netcmdSettings({})).toBeNull();
-        expect(netcmdSettings({ GAMESLATE_NETCMD_DISC: '' })).toBeNull();
-        expect(netcmdSettings({ GAMESLATE_NETCMD_PORT: '55400' })).toBeNull();
-        expect(netcmdSettings({ GAMESLATE_NETCMD_DISC: DISC })).toEqual({
+        expect(netcmdSettings({ MABEL_NETCMD_DISC: '' })).toBeNull();
+        expect(netcmdSettings({ MABEL_NETCMD_PORT: '55400' })).toBeNull();
+        expect(netcmdSettings({ MABEL_NETCMD_DISC: DISC })).toEqual({
             disc: DISC,
             port: 55355,
         });
-        expect(
-            netcmdSettings({ GAMESLATE_NETCMD_DISC: DISC, GAMESLATE_NETCMD_PORT: '55400' }),
-        ).toEqual({ disc: DISC, port: 55400 });
+        expect(netcmdSettings({ MABEL_NETCMD_DISC: DISC, MABEL_NETCMD_PORT: '55400' })).toEqual({
+            disc: DISC,
+            port: 55400,
+        });
         for (const bad of ['0', '70000', 'abc', '1.5']) {
             expect(() =>
-                netcmdSettings({ GAMESLATE_NETCMD_DISC: DISC, GAMESLATE_NETCMD_PORT: bad }),
-            ).toThrow(`GAMESLATE_NETCMD_PORT=${bad} isn't a port`);
+                netcmdSettings({ MABEL_NETCMD_DISC: DISC, MABEL_NETCMD_PORT: bad }),
+            ).toThrow(`MABEL_NETCMD_PORT=${bad} isn't a port`);
         }
     });
 
-    it('NETCMD-11, DISC-04: GAMESLATE_DISC names the disc too, and wins over the old name', () => {
+    it('NETCMD-11, DISC-04: MABEL_DISC names the disc too, and wins over the old name', () => {
         const other = '/home/user/Games/PSX/other.cue';
-        expect(netcmdSettings({ GAMESLATE_DISC: DISC })).toEqual({ disc: DISC, port: 55355 });
-        expect(netcmdSettings({ GAMESLATE_DISC: DISC, GAMESLATE_NETCMD_DISC: other })).toEqual({
+        expect(netcmdSettings({ MABEL_DISC: DISC })).toEqual({ disc: DISC, port: 55355 });
+        expect(netcmdSettings({ MABEL_DISC: DISC, MABEL_NETCMD_DISC: other })).toEqual({
             disc: DISC,
             port: 55355,
         });
-        expect(netcmdSettings({ GAMESLATE_DISC: '', GAMESLATE_NETCMD_DISC: other })).toEqual({
+        expect(netcmdSettings({ MABEL_DISC: '', MABEL_NETCMD_DISC: other })).toEqual({
             disc: other,
             port: 55355,
         });
-        expect(netcmdSettings({ GAMESLATE_DISC: '' })).toBeNull();
+        expect(netcmdSettings({ MABEL_DISC: '' })).toBeNull();
     });
 
     it('NETCMD-16: /proc is scanned only on Linux, and not when switched off', () => {
         expect(directAttachOn({}, osFor('linux').desktop)).toBe(true);
         expect(directAttachOn({}, osFor('win32').desktop)).toBe(false);
-        expect(directAttachOn({ GAMESLATE_DIRECT_ATTACH: '0' }, osFor('linux').desktop)).toBe(
-            false,
-        );
+        expect(directAttachOn({ MABEL_DIRECT_ATTACH: '0' }, osFor('linux').desktop)).toBe(false);
     });
 });
 
@@ -240,12 +239,12 @@ describe('the attach loop', () => {
     it('NETCMD-09: a core that gives no RAM is said, naming the game', async () => {
         const { daemon, tick } = attachWith(
             platformFor(() =>
-                Promise.reject(new Error("RetroArch's core gives GameSlate no Test console RAM")),
+                Promise.reject(new Error("RetroArch's core gives Mabel no Test console RAM")),
             ),
         );
         await tick();
         expect(daemon.reportUnsupported).toHaveBeenCalledWith(
-            "g: RetroArch's core gives GameSlate no Test console RAM",
+            "g: RetroArch's core gives Mabel no Test console RAM",
         );
     });
 

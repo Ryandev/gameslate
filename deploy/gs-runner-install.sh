@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Sets up the gaming PC as a check runner (docs/remote-check.md), run there by
 # `yarn runner:setup` (tools/runner-setup.mjs), which first copies the runner's files into
-# $RUNNER/incoming. Everything lives in one folder, ~/gameslate-runner: Node, corepack's yarn,
+# $RUNNER/incoming. Everything lives in one folder, ~/mabel-runner: Node, corepack's yarn,
 # the repos' mirrors, run folders and caches. No sudo, nothing outside it; deleting the folder
 # undoes it all. Safe to run again: Node is fetched only when the version differs.
-# Decided by the maintainer, 2026-12-23: "yes", to the runner in ~/gameslate-runner with Node there.
+# Decided by the maintainer, 2026-12-23: "yes", to the runner in ~/mabel-runner with Node there.
 set -euo pipefail
-# the shared runner, or a developer's own (GAMESLATE_RUNNER_DIR, tools/remote-check.mjs's runnerDir)
-RUNNER="$HOME/${GAMESLATE_RUNNER_DIR:-gameslate-runner}"
+# the shared runner, or a developer's own (MABEL_RUNNER_DIR, tools/remote-check.mjs's runnerDir)
+RUNNER="$HOME/${MABEL_RUNNER_DIR:-mabel-runner}"
 NODE_VERSION=24.5.0
 # node-v24.5.0-linux-x64.tar.xz, from https://nodejs.org/dist/v24.5.0/SHASUMS256.txt (2026-12-23);
 # the download is checked against this and against the SHASUMS256 fetched beside it
@@ -46,7 +46,7 @@ corepack install -g "yarn@$YARN_VERSION" >/dev/null
 echo "yarn $("$RUNNER/shims/yarn" --version)"
 
 # the identity the checks' own test commits use; the player's ~/.gitconfig is never read
-git config -f "$RUNNER/gitconfig" user.name "GameSlate check runner"
+git config -f "$RUNNER/gitconfig" user.name "Mabel check runner"
 git config -f "$RUNNER/gitconfig" user.email "runner@localhost"
 git config -f "$RUNNER/gitconfig" init.defaultBranch main
 
@@ -67,11 +67,11 @@ chmod +x "$RUNNER/bin/gs-check" "$RUNNER/shims/shasum" "$RUNNER/shims/busctl"
 rmdir "$RUNNER/incoming"
 # checks run in a bubblewrap sandbox (tools/remote-check-sandbox.mjs): ChimeraOS ships bwrap
 command -v bwrap >/dev/null || { echo "no bwrap on this machine: checks can't be sandboxed" >&2; exit 1; }
-# when it was installed: a developer's own runner (not ~/gameslate-runner) stops taking checks a
+# when it was installed: a developer's own runner (not ~/mabel-runner) stops taking checks a
 # day later (deploy/gs-check), so an unlanded runner can't stay in use
 touch "$RUNNER/installed"
 # the slot markers every runner on the PC shares, in the shared runner's folder
-install -d -m 700 "$HOME/gameslate-runner/slots"
+install -d -m 700 "$HOME/mabel-runner/slots"
 # the runner itself must start, with every module it imports: a "ready" or the setup fails
 [ "$("$RUNNER/bin/gs-check" ping)" = ready ] || { echo "the runner doesn't start (above)" >&2; exit 1; }
 echo "runner ready"

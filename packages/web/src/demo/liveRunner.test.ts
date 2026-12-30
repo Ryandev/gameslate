@@ -1,4 +1,4 @@
-import { loadQuickJs } from '@gameslate/sdk/host';
+import { loadQuickJs } from '@mabelguide/sdk/host';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { EngineMemory } from './engineMemory.js';

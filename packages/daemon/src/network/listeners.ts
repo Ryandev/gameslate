@@ -1,11 +1,11 @@
 import type http from 'node:http';
 import net from 'node:net';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import debug from 'debug';
 import { makeHttpServer, SERVER_LIMITS, type ServerLimits } from './request-limits.js';
 
 /*
- * The addresses GameSlate listens on (docs/specs/network-access.md). Off, only the loopback
+ * The addresses Mabel listens on (docs/specs/network-access.md). Off, only the loopback
  * addresses: nothing on the network can connect, so Windows' firewall has nothing to ask about.
  * On, every IPv4 address, as before the switch, and IPv6 loopback. One http.Server per address,
  * each fully set up (timeouts, upgrades), so switching closes one and opens another while the
@@ -17,7 +17,7 @@ import { makeHttpServer, SERVER_LIMITS, type ServerLimits } from './request-limi
 
 /** A TLS record's first byte when it carries a handshake: every TLS connection starts so. */
 export const TLS_HANDSHAKE_BYTE = 0x16;
-const trace = debug('gameslate:network');
+const trace = debug('mabel:network');
 const LOOPBACK_V4 = '127.0.0.1';
 const LOOPBACK_V6 = '::1';
 const ANY_V4 = '0.0.0.0';
@@ -184,14 +184,14 @@ export class Listeners {
                 throw new PortTakenError(port);
             }
             if (!isNoIpv6(address, e)) throw e;
-            this.log(`[gameslate] no IPv6 loopback here (${String(e)}): listening on IPv4 only`);
+            this.log(`[mabel] no IPv6 loopback here (${String(e)}): listening on IPv4 only`);
             return;
         }
         const bound = server.address();
         guard(bound !== null && typeof bound !== 'string', `no port for the server on ${address}`);
         this.boundPort = bound.port;
         /* a listening server's later error (rare) is logged, never an uncaught throw */
-        server.on('error', e => this.log(`[gameslate] the server on ${address}: ${e.message}`));
+        server.on('error', e => this.log(`[mabel] the server on ${address}: ${e.message}`));
         this.servers.set(address, { front: server, http: plain });
     }
 }

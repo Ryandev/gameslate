@@ -1,4 +1,4 @@
-import type { Catalogue, GameState } from '@gameslate/sdk';
+import type { Catalogue, GameState } from '@mabelguide/sdk';
 
 type LevelProgressNames = NonNullable<Catalogue['levelProgress']>;
 

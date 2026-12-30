@@ -1,9 +1,9 @@
-import type * as Xbox360 from '@gameslate/sources/consoles/xbox360';
+import type * as Xbox360 from '@mabelguide/sources/consoles/xbox360';
 import { describe, expect, it, vi } from 'vitest';
 import { findHeadlessEmulator } from './headless-emulator.js';
 
 /* the Xbox 360 platform's own pattern, swapped for one no copy of it would match */
-vi.mock('@gameslate/sources/consoles/xbox360', async importActual => ({
+vi.mock('@mabelguide/sources/consoles/xbox360', async importActual => ({
     ...(await importActual<typeof Xbox360>()),
     XENIA_EXE: /^renamed-xenia\.exe$/i,
 }));

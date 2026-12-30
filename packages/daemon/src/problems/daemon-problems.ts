@@ -1,18 +1,18 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { ProblemRecord } from '@gameslate/sdk';
-import type { SandboxCall } from '@gameslate/sdk/host';
-import { currentOs } from '@gameslate/sources';
+import type { ProblemRecord } from '@mabelguide/sdk';
+import type { SandboxCall } from '@mabelguide/sdk/host';
+import { currentOs } from '@mabelguide/sources';
 import { recordCrashes, type DaemonBundle } from './crash-record.js';
 import type { DaemonPaths } from '../config/daemon-paths.js';
 import { WrapperProblems } from '../attach/launch-wrapper.js';
 import { ProblemLog } from './problem-log.js';
 import { ProblemRoutes } from './problem-routes.js';
 import type { ReadingStoppedState } from '../reading-stopped.js';
-import type { GameSlateDaemon } from '../server.js';
+import type { MabelDaemon } from '../server.js';
 
 /*
- * Where problem records go for each command (docs/specs/reports.md): `gameslate daemon` keeps
+ * Where problem records go for each command (docs/specs/reports.md): `mabel daemon` keeps
  * them in its log and records its own crashes; a launch wrapper sends its plugins' records to the
  * daemon; the other commands keep none.
  */
@@ -23,7 +23,7 @@ export const DAEMON_BUNDLE: DaemonBundle = {
     mapHome: 'dist',
 };
 
-/** The daemon's problem log, once `gameslate daemon` made it: a failed start is recorded too. */
+/** The daemon's problem log, once `mabel daemon` made it: a failed start is recorded too. */
 export const daemonProblems: { log: ProblemLog | null } = { log: null };
 
 /**
@@ -67,7 +67,7 @@ export function problemsFor(
 /** Serves the log's routes, takes wrappers' records into it, and tells the daemon of a failed
  * read (REPORTS-25). */
 export function attachProblems(
-    daemon: GameSlateDaemon,
+    daemon: MabelDaemon,
     problems: Pick<ReturnType<typeof problemsFor>, 'log' | 'tellReading'>,
     webDistDir: string,
     coreVersion: string,

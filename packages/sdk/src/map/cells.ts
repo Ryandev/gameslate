@@ -13,7 +13,7 @@ import type { GameState } from '../types.js';
  * drawn (unknown is never "not explored", fail-loud.md).
  *
  * The web's map draws by it, and a plugin's test asks it what a level draws of its own layers, so
- * the rule has one copy (gameslate-ps1 copied it into a test until sdk 0.7.3).
+ * the rule has one copy (mabelguide-ps1 copied it into a test until sdk 0.7.3).
  */
 
 export type CellView = (cell: string | undefined) => SpoilerView;

@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { guardNotNull, type EnemyActor, type GameManifest, type MapLandmark } from '@gameslate/sdk';
+import {
+    guardNotNull,
+    type EnemyActor,
+    type GameManifest,
+    type MapLandmark,
+} from '@mabelguide/sdk';
 import { mapPanelProps as props } from '../testing/mapPanelProps.js';
 import { oneLayerMap, pin, state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';

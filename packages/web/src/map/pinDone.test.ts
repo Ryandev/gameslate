@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PinCategory } from '@gameslate/sdk';
+import type { PinCategory } from '@mabelguide/sdk';
 import { autoDoneWord } from './pinDone.js';
 import { pin } from '../testing/fixtures.js';
 

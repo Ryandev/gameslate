@@ -10,7 +10,7 @@ import {
     type PluginManifest,
     type PluginPermission,
     type PluginPreview,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
 import { currentWants } from './pending-wants.js';
 import { downloadBundle, downloadKnownZip, fetchPluginSource, sha256Of } from './fetch-plugin.js';
@@ -53,7 +53,7 @@ import { adoptChoice, tryWanted, type WantedHost, type WantedOutcome } from './w
  * tried again by itself. Operations run one at a time.
  */
 
-const log = createDebug('gameslate:install');
+const log = createDebug('mabel:install');
 
 export { PLUGINS_SUBDIR } from './install-files.js';
 export type { InstallerOptions } from './install-options.js';
@@ -549,7 +549,7 @@ export class PluginInstaller {
         } catch (e) {
             log('%s: the unfinished install is still not settled: %s', mark.id, errorText(e));
             throw new Error(
-                `${mark.id}'s last update isn't finished and can't be put right yet: restart GameSlate`,
+                `${mark.id}'s last update isn't finished and can't be put right yet: restart Mabel`,
             );
         }
         await this.opts.reload();

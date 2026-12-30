@@ -20,10 +20,10 @@ const PLAYER_BUNDLE_SOURCES = (): string[] => {
     return out;
 };
 
-describe('gameslate drive stays out of player builds, and is on the gaming PC (#337)', () => {
+describe('mabel drive stays out of player builds, and is on the gaming PC (#337)', () => {
     it('PRINCIPLES-14: the main bundle never imports the drive package', () => {
         /* static, dynamic and require forms alike; cli.ts reaches drive through the file only */
-        const reach = /(?:from|import\s*\(|require\s*\()\s*['"]@gameslate\/drive/;
+        const reach = /(?:from|import\s*\(|require\s*\()\s*['"]@mabelguide\/drive/;
         const offenders = PLAYER_BUNDLE_SOURCES().filter(f => reach.test(read(f)));
         expect(offenders).toEqual([]);
         expect(PLAYER_BUNDLE_SOURCES()).toContain('packages/daemon/src/cli/drive-command.ts');
@@ -31,42 +31,42 @@ describe('gameslate drive stays out of player builds, and is on the gaming PC (#
 
     it('PRINCIPLES-14: the drive file is its own bundle, and the CLI loads it by file', () => {
         expect(read('scripts/bundle-daemon.mjs')).toContain(
-            "bundle('packages/drive/src/index.ts', 'gameslate-drive.mjs')",
+            "bundle('packages/drive/src/index.ts', 'mabel-drive.mjs')",
         );
         expect(read('packages/daemon/src/cli/drive-command.ts')).toContain(
-            "DRIVE_BUNDLE = 'gameslate-drive.mjs'",
+            "DRIVE_BUNDLE = 'mabel-drive.mjs'",
         );
     });
 
     /* skipped, and shown as skipped, where `yarn build` hasn't run; CI builds before it tests. The
      * bundler-config tests above and below hold the same line without a build. */
-    it.skipIf(!fs.existsSync(path.join(root, 'dist/gameslate.mjs')))(
+    it.skipIf(!fs.existsSync(path.join(root, 'dist/mabel.mjs')))(
         'PRINCIPLES-14: the built main bundle holds no drive code',
         () => {
-            const built = read('dist/gameslate.mjs');
-            expect(built).not.toContain('gameslate drive freeze <pid>');
+            const built = read('dist/mabel.mjs');
+            expect(built).not.toContain('mabel drive freeze <pid>');
             expect(built).not.toContain('headless-emulator');
         },
     );
 
     it('PRINCIPLES-14: no release package, tester zip or installer lists the drive file', () => {
         const listed = JSON.stringify([RELEASE_FILES, TESTER_FILES]);
-        expect(listed).not.toContain('gameslate-drive');
+        expect(listed).not.toContain('mabel-drive');
         for (const file of [
             'deploy/linux/install-release.sh',
             'deploy/linux/verify-release.mjs',
-            'deploy/windows/GameSlate.cmd',
+            'deploy/windows/Mabel.cmd',
             'tools/check-windows-launcher.mjs',
         ]) {
-            expect(read(file), file).not.toContain('gameslate-drive');
+            expect(read(file), file).not.toContain('mabel-drive');
         }
     });
 
     it("PRINCIPLES-14: the dev deploy to the gaming PC ships the drive file gs-game's `drive` calls need", () => {
-        expect(read('tools/deploy-chimeraos.mjs')).toContain("'dist/gameslate-drive.mjs'");
+        expect(read('tools/deploy-chimeraos.mjs')).toContain("'dist/mabel-drive.mjs'");
         expect(read('deploy/install-chimeraos.sh')).toContain(
-            'scp "$ROOT_DIR/dist/gameslate-drive.mjs"',
+            'scp "$ROOT_DIR/dist/mabel-drive.mjs"',
         );
-        expect(read('deploy/gs-game')).toMatch(/"\$GAMESLATE" drive /);
+        expect(read('deploy/gs-game')).toMatch(/"\$MABEL" drive /);
     });
 });

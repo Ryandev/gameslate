@@ -1,4 +1,4 @@
-import { worldToMapPoint, type MapLayer } from '@gameslate/sdk';
+import { worldToMapPoint, type MapLayer } from '@mabelguide/sdk';
 
 /* A floor painted from an angle (MAP-544, #829): placed by its own camera, never tilted or turned. */
 

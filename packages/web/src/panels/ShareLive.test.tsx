@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PairingView } from '@gameslate/sdk';
+import type { PairingView } from '@mabelguide/sdk';
 import { usePairing } from '../hooks/usePairing.js';
 import { useShareStep } from '../hooks/useShareStep.js';
 import { heldPc } from '../testing/heldPc.js';

@@ -16,8 +16,8 @@ import { guard } from '../guard.js';
  * extractor, plus a generator for the parent folder's summary table.
  */
 
-export const SUPPORT_TABLE_START = '<!-- gameslate:support-table:start -->';
-export const SUPPORT_TABLE_END = '<!-- gameslate:support-table:end -->';
+export const SUPPORT_TABLE_START = '<!-- mabel:support-table:start -->';
+export const SUPPORT_TABLE_END = '<!-- mabel:support-table:end -->';
 
 export const REQUIRED_SUPPORT_HEADINGS = [
     '## Builds & Asset Extraction',

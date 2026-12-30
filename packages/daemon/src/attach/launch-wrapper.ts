@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import net from 'node:net';
-import { plainPluginText, type GameState, type ProblemRecord } from '@gameslate/sdk';
+import { plainPluginText, type GameState, type ProblemRecord } from '@mabelguide/sdk';
 import {
     currentOs,
     openPluginSession,
@@ -11,7 +11,7 @@ import {
     type ReadingSession,
     type ConsoleImage,
     type MemoryReader,
-} from '@gameslate/sources';
+} from '@mabelguide/sources';
 import type { IpcMessage } from '../config/boundaries.js';
 import type { PackProvider } from '../pack/pack-views.js';
 import { buildIdOf } from './process-match.js';
@@ -440,7 +440,7 @@ export function startFailure(
 }
 
 /**
- * `gameslate run -- <command> [args...]`
+ * `mabel run -- <command> [args...]`
  * Spawns the game as a direct descendant so Yama `ptrace_scope=1` permits reading `/proc/<pid>/mem`
  * without root, `setcap`, or system-wide sysctl changes (C5). Resolves with the game's exit code.
  */
@@ -451,18 +451,18 @@ export async function runLaunchWrapper(
 ): Promise<number> {
     const { problems } = reading;
     if (endpoint.kind === 'none') {
-        console.error(`gameslate run: ${endpoint.why}`);
+        console.error(`mabel run: ${endpoint.why}`);
         return 2;
     }
     const socketPath = endpoint.path;
     const [command, ...rest] = cmdArgs;
     if (command === undefined) {
-        console.error('Usage: gameslate run -- <executable> [args...]');
+        console.error('Usage: mabel run -- <executable> [args...]');
         return 2;
     }
     const child = spawn(command, rest, {
         stdio: 'inherit',
-        env: { ...process.env, GAMESLATE_WRAPPED: '1' },
+        env: { ...process.env, MABEL_WRAPPED: '1' },
     });
     const forwardSig = (sig: NodeJS.Signals) => {
         if (!child.pid || child.exitCode !== null) return;
@@ -493,7 +493,7 @@ export async function runLaunchWrapper(
         child.on('error', err => {
             const failure = unstartedFailure(child.pid, command, err);
             if (failure === null) return;
-            console.error(`gameslate run: ${failure.text}`);
+            console.error(`mabel run: ${failure.text}`);
             clearInterval(timer);
             game.stop();
             link.end();

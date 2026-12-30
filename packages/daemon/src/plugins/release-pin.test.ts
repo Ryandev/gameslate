@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { PluginManifestSchema, SDK_API, type PluginManifest } from '@gameslate/sdk';
+import { PluginManifestSchema, SDK_API, type PluginManifest } from '@mabelguide/sdk';
 import { posixHost } from '../game-folders/folder-host.js';
 import { KNOWN_PLUGINS, type KnownEntry } from '../install/known-plugins.js';
 import { loadPlugins } from './loader.js';
@@ -110,7 +110,7 @@ describe('WINGAME-02: the loaded plugin is the one this release pins', () => {
         expect(refused).toHaveLength(1);
     });
 
-    it('WINGAME-02: a folder of GAMESLATE_PLUGINS_DIR or GAMESLATE_LOCAL_PLUGINS holding another build of a listed plugin loads, unpinned', async () => {
+    it('WINGAME-02: a folder of MABEL_PLUGINS_DIR or MABEL_LOCAL_PLUGINS holding another build of a listed plugin loads, unpinned', async () => {
         const root = tmp();
         const other = manifestOf('// other\n' + CODE);
         writeFolder(root, other, '// other\n' + CODE);

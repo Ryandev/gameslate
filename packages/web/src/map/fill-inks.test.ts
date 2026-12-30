@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { FILL_INK_HEX } from '@gameslate/sdk';
+import { FILL_INK_HEX } from '@mabelguide/sdk';
 import { FILL_INKS, parseVectorFloorplan } from './floorplan.js';
 
 /* the sdk copies the web's fill inks (it can't import the web): this fails when they drift */

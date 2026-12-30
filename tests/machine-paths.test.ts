@@ -52,11 +52,11 @@ function homePathsIn(root: string, env: NodeJS.ProcessEnv = process.env): string
 }
 
 /*
- * The gaming PC's address belongs in `.env.local` (`GAMESLATE_PC`) too. Why: on 2026-12-05 its LAN
+ * The gaming PC's address belongs in `.env.local` (`MABEL_PC`) too. Why: on 2026-12-05 its LAN
  * address was copied into two tests as example data. Runs where the address is known; elsewhere
  * there is no address to look for.
  */
-const pcTarget = findLocalEnv('GAMESLATE_PC', process.env, path.join(ROOT, '.env.local'));
+const pcTarget = findLocalEnv('MABEL_PC', process.env, path.join(ROOT, '.env.local'));
 
 /** Tracked and new files (docs included) naming `host`, as `file:line`, without the matching text. */
 function mentionsIn(root: string, host: string, env: NodeJS.ProcessEnv = process.env): string[] {

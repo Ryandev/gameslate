@@ -5,7 +5,7 @@ import type {
     NavLink,
     Position3D,
     SpoilerLevel,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as ViewModule from '../hooks/useMapView.js';
 import { MapPanel } from './MapPanel.js';

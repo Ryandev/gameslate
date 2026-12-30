@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { NetworkAccessResponse } from '@gameslate/sdk';
+import type { NetworkAccessResponse } from '@mabelguide/sdk';
 import { render } from '../testing/render.js';
 import { NetworkProvider, useNetwork } from './NetworkSwitch.js';
 

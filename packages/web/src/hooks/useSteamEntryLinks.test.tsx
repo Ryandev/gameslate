@@ -11,7 +11,7 @@ function useLinks(): string | null {
     return toastMsg;
 }
 
-const LICENCE = 'https://github.com/Ryandev/gameslate/blob/main/LICENSE#L3';
+const LICENCE = 'https://github.com/mabelguide/mabelguide/blob/main/LICENSE#L3';
 
 /** Clicks a link on the page; whether the browser would follow it, and what the page then says. */
 function press(hook: ReturnType<typeof open>, href: string, target = '', type = 'click') {
@@ -61,12 +61,12 @@ describe('links in the app opened from Steam', () => {
         (_, target) => {
             expect(press(open('/?steam#settings'), LICENCE, target)).toEqual({
                 followed: false,
-                says: 'Open this on your phone or computer: github.com/Ryandev/gameslate/blob/main/LICENSE',
+                says: 'Open this on your phone or computer: github.com/mabelguide/mabelguide/blob/main/LICENSE',
             });
         },
     );
 
-    it("STEAMENTRY-02: a page of GameSlate's own that leaves the app opens nothing either, and names no address of this PC", () => {
+    it("STEAMENTRY-02: a page of Mabel's own that leaves the app opens nothing either, and names no address of this PC", () => {
         const hook = open('/?steam#settings');
         for (const [href, target] of [
             ['/licences.txt', ''],
@@ -74,7 +74,7 @@ describe('links in the app opened from Steam', () => {
         ] as const)
             expect(press(hook, href, target)).toEqual({
                 followed: false,
-                says: 'Open this in GameSlate on your phone or computer.',
+                says: 'Open this in Mabel on your phone or computer.',
             });
     });
 
@@ -82,9 +82,9 @@ describe('links in the app opened from Steam', () => {
         const hook = open('/?steam#settings');
         const sent = vi.fn();
         document.body.addEventListener('click', sent, { once: true });
-        const report = 'https://github.com/Ryandev/gameslate/issues/new?title=a&body=b';
+        const report = 'https://github.com/mabelguide/mabelguide/issues/new?title=a&body=b';
         expect(press(hook, report, '_blank').says).toBe(
-            'Open this in GameSlate on your phone or computer.',
+            'Open this in Mabel on your phone or computer.',
         );
         document.body.removeEventListener('click', sent);
         expect(sent).not.toHaveBeenCalled();

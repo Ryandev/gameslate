@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { N64Button } from './bk2.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * The libretro N64 cores `drive tas` can replay a movie in, and what each needs. Both read the

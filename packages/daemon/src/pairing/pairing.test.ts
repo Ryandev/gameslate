@@ -6,7 +6,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import createDebug from 'debug';
 import WebSocket from 'ws';
-import { GameSlateDaemon } from '../server.js';
+import { MabelDaemon } from '../server.js';
 import net from 'node:net';
 import tls from 'node:tls';
 import { CODE_REFUSED, ONLY_PAIRED, ONLY_PC, ONLY_PRIMARY, Pairing } from './pairing.js';
@@ -42,12 +42,12 @@ const HTTPS_NAME = 'gamingpc.local';
 const IPAD =
     'Mozilla/5.0 (iPad; CPU OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1';
 
-let daemon: GameSlateDaemon;
+let daemon: MabelDaemon;
 let tmp: string;
 let port: number;
 let authorityPem: string;
 /* everything the daemon writes to its console and to stderr while the tests run, `debug`'s
- * `gameslate:*` lines included (PAIRING-22) */
+ * `mabel:*` lines included (PAIRING-22) */
 const logged: string[] = [];
 const stderrLines: string[] = [];
 let debugWas = '';
@@ -64,12 +64,12 @@ beforeAll(async () => {
         return true;
     });
     debugWas = createDebug.disable();
-    createDebug.enable('gameslate:*');
+    createDebug.enable('mabel:*');
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-pairing-'));
     fs.writeFileSync(path.join(tmp, 'index.html'), '<!doctype html><p>the app</p>');
     fs.mkdirSync(path.join(tmp, 'assets'));
     fs.writeFileSync(path.join(tmp, 'assets', 'app-0123abcd.js'), 'void 0;');
-    daemon = new GameSlateDaemon({
+    daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         configDir: tmp,
@@ -298,7 +298,7 @@ describe('Add a device', () => {
             body: { code: first.shortCode },
         });
         expect(typed.status).toBe(200);
-        expect(typed.headers['set-cookie']?.[0]).toMatch(/^__Host-gameslate-device=/);
+        expect(typed.headers['set-cookie']?.[0]).toMatch(/^__Host-mabel-device=/);
         expect(json(typed)).toMatchObject({ asker: 'paired' });
         /* one wrong try only: every test here comes from one address, and five slow it */
         const dead = await fromDevice({ path: '/api/pairing/pair', body: { code: first.code } });
@@ -322,7 +322,7 @@ describe('Add a device', () => {
     it('PAIRING-26: the cookie is __Host-, Secure, HttpOnly, SameSite=Strict, Path=/, no Domain', async () => {
         const { setCookie } = await pairDevice();
         const [pair, ...attributes] = setCookie.split(/;\s*/);
-        expect(pair).toMatch(/^__Host-gameslate-device=[A-Za-z0-9_-]{43}$/);
+        expect(pair).toMatch(/^__Host-mabel-device=[A-Za-z0-9_-]{43}$/);
         expect(attributes).toEqual(
             expect.arrayContaining(['Secure', 'HttpOnly', 'SameSite=Strict', 'Path=/']),
         );
@@ -335,7 +335,7 @@ describe('Add a device', () => {
         const again = await fromDevice({ path: '/api/pairing/pair', body: { code } }, cookie);
         expect(again.status).toBe(200);
         const fresh = again.headers['set-cookie']?.[0]?.split(';')[0];
-        expect(fresh).toMatch(/^__Host-gameslate-device=[A-Za-z0-9_-]{43}$/);
+        expect(fresh).toMatch(/^__Host-mabel-device=[A-Za-z0-9_-]{43}$/);
         expect(fresh).not.toBe(cookie);
     });
 
@@ -510,7 +510,7 @@ describe('Remove and Reset', () => {
         });
     });
 
-    /* the PC's page and `gameslate pairing reset` post the route; the tray calls it directly */
+    /* the PC's page and `mabel pairing reset` post the route; the tray calls it directly */
     const resets = [
         {
             way: 'the PC page’s route',
@@ -652,7 +652,7 @@ describe('secrets (PAIRING-22, 76)', () => {
             wrongTyped,
             typedPaired,
             await fromPc({ path: '/api/pairing' }),
-            await fromDevice({ path: '/api/pairing' }, `__Host-gameslate-device=${secret}`),
+            await fromDevice({ path: '/api/pairing' }, `__Host-mabel-device=${secret}`),
         ].map(a => a.body);
         for (const text of [...logged, ...seen, paired.body]) {
             expect(text).not.toContain(shortCode);
@@ -665,7 +665,7 @@ describe('secrets (PAIRING-22, 76)', () => {
         expect(file).not.toContain(shortCode);
         expect(file).not.toContain(shortCode.replace(' ', ''));
         /* the spies see `debug`'s lines: one is written while it runs (the daemon's own) */
-        expect(stderrLines.some(line => line.includes('gameslate:'))).toBe(true);
+        expect(stderrLines.some(line => line.includes('mabel:'))).toBe(true);
         for (const text of [...logged, ...seen, paired.body]) {
             expect(text).not.toContain(code);
             expect(text).not.toContain(secret);
@@ -715,7 +715,7 @@ describe('the cookie renews with use (PAIRING-15)', () => {
         ['the app', '/'],
         ['a built asset, cached for a year', '/assets/app-0123abcd.js'],
         ['a page that is not there', '/registry/nothing'],
-        ["GameSlate's certificate", '/gameslate.crt'],
+        ["Mabel's certificate", '/mabel.crt'],
         ['the plugin list', '/api/plugins'],
     ])('PAIRING-15: no other answer carries it: %s', async (_, target) => {
         const { cookie } = await pairDevice();
@@ -733,7 +733,7 @@ describe('the cookie renews with use (PAIRING-15)', () => {
 });
 
 describe('a body that never arrives', () => {
-    it('is answered or dropped, and GameSlate keeps running, on every pairing route', async () => {
+    it('is answered or dropped, and Mabel keeps running, on every pairing route', async () => {
         const crashes: unknown[] = [];
         const record = (e: unknown) => crashes.push(e);
         process.on('unhandledRejection', record);
@@ -909,7 +909,7 @@ describe("the first-boot answer for the PC's page (PAIRING-65)", () => {
         await pairDevice();
         const page = await fromPc({ path: RESET_PAGE_PATH });
         expect(page.body).toContain(
-            `No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its primary device. On this PC, open http://localhost:${port}/ in its browser; on another device, open http://${HTTPS_NAME}:${port}/.`,
+            `No screen to open Mabel on from here, so nothing was opened. The first device to open Mabel becomes its primary device. On this PC, open http://localhost:${port}/ in its browser; on another device, open http://${HTTPS_NAME}:${port}/.`,
         );
     });
 });

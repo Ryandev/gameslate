@@ -24,7 +24,7 @@ const SCRIPT = fs.readFileSync(path.join(WEB, 'public/browser-check.js'), 'utf8'
 const INDEX = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
 
 const MESSAGE =
-    'This browser is too old for GameSlate. Update it, or open this page in Chrome, Edge or Safari.';
+    'This browser is too old for Mabel. Update it, or open this page in Chrome, Edge or Safari.';
 
 /** Each needed feature, and the code that takes it away from a browser that has it. */
 const TAKEN_AWAY: Readonly<Record<string, string>> = {

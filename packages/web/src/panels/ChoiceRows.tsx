@@ -1,6 +1,6 @@
 import { useId, type KeyboardEvent } from 'react';
 import { padKeys } from '../gamepad/arrowFocus.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * One choice out of a short, fixed list (SETTINGS-354): every choice shown at once as a row, one

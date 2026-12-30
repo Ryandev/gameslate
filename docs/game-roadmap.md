@@ -1,6 +1,6 @@
 # Game Roadmap: Candidate Integrations
 
-Feasibility notes for the next GameSlate titles, assessed 2026-11-27 against what's installed on
+Feasibility notes for the next Mabel titles, assessed 2026-11-27 against what's installed on
 `chimeraos`. These follow the same rules as the shipped games:
 
 - Map and asset data comes from the player's own files and is **extracted locally**, never committed.
@@ -35,7 +35,7 @@ Wii version is mirrored and a job of its own.
   optional 3D. Plutonia and TNT come with the purchase.
 - **State:** the KEX re-release is a closed Windows build under Proton, so it's fragile to read.
   Instead, run the same WADs through an **open-source native port** (dsda-doom, GZDoom or
-  Chocolate Doom) in `~/Games/Doom/`, behind the GameSlate wrapper, with offsets verified via
+  Chocolate Doom) in `~/Games/Doom/`, behind the Mabel wrapper, with offsets verified via
   `offsetof`. Read the `player_t` position, angle, health and armour, the `cards[]` keys, owned
   weapons, kill/item/secret counts, and the current episode and map.
 - **Objectives:** keys, exit, and kill/item/secret percentages. Secrets are sector-tagged, so
@@ -137,7 +137,7 @@ not position or inventory.
 
 ## Todo
 
-- [ ] **Doom / Doom II:** pick a native port (dsda-doom vs GZDoom), install it under `~/Games/Doom/` with the GameSlate wrapper, add Steam shortcut
+- [ ] **Doom / Doom II:** pick a native port (dsda-doom vs GZDoom), install it under `~/Games/Doom/` with the Mabel wrapper, add Steam shortcut
 - [ ] **Doom / Doom II:** WAD map extractor → per-map vector floorplans + `THINGS` pins (keys/secrets/items/enemies, skill-gated), local-only
 - [ ] **Doom / Doom II:** plugin with `offsetof`-verified `player_t` / level stats; Missions = keys, exit, kills/items/secrets %
 - [ ] **Quake:** pick a native port (Ironwail vs vkQuake), BSP29 top-down renderer + entities pins, plugin (stats, items/keys, secrets)

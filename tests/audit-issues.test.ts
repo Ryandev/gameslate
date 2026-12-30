@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { z } from 'zod';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import {
     type Allowlist,
     decide,
@@ -50,7 +50,7 @@ const row = (
         },
     });
 const ZOD = row('zod', 11, 'high', {
-    dependents: ['@gameslate/daemon@workspace:packages/daemon'],
+    dependents: ['@mabelguide/daemon@workspace:packages/daemon'],
 });
 const TAR = row('tar', 22, 'critical', { dependents: ['node-gyp@npm:13.1.0'] });
 const none: Allowlist = { advisories: [], licences: [] };
@@ -134,7 +134,7 @@ describe('where the issue text points for triage', () => {
     });
     it('says the steps are in the core repo when the repo has no such file (a plugin repo)', () => {
         const text = body(false);
-        expect(text).toContain('Ryandev/gameslate, .claude/skills/audit-deps');
+        expect(text).toContain('mabelguide/mabelguide, .claude/skills/audit-deps');
         expect(text).not.toContain('SKILL.md');
     });
 });
@@ -148,7 +148,7 @@ describe('planActions', () => {
         const body = zod.kind === 'open' ? zod.body : '';
         expect(body).toContain('Severity: high');
         expect(body).toContain('production');
-        expect(body).toContain('Dependency chain: @gameslate/daemon');
+        expect(body).toContain('Dependency chain: @mabelguide/daemon');
         expect(body).toContain('https://github.com/advisories/GHSA-11');
         expect(body).toContain('.claude/skills/audit-deps/SKILL.md');
         const tar = actions[1];
@@ -600,10 +600,10 @@ describe('the workflow', () => {
         const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
         const line = readme.split('\n')[2];
         expect(line).toContain(
-            '[![Audit](https://github.com/Ryandev/gameslate/actions/workflows/audit.yml/badge.svg?branch=main)]',
+            '[![Audit](https://github.com/mabelguide/mabelguide/actions/workflows/audit.yml/badge.svg?branch=main)]',
         );
         expect(line).toContain(
-            '(https://github.com/Ryandev/gameslate/actions/workflows/audit.yml?query=branch%3Amain)',
+            '(https://github.com/mabelguide/mabelguide/actions/workflows/audit.yml?query=branch%3Amain)',
         );
         for (const name of ['CI', 'Demo page', 'Release']) expect(line).toContain(`[![${name}]`);
     });

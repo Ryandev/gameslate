@@ -10,7 +10,7 @@ import {
     MOST_PLACE_READS,
     readUnityPlaces,
     type UnitySeen,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { MemoryReader } from '../memory.js';
 import { LinuxProcMemoryReader } from '../os/linux/proc-memory.js';

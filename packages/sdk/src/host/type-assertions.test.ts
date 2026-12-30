@@ -8,8 +8,8 @@ import { findTypeAssertions, typeAssertionProblems } from '../../build/type-asse
 /* The build refuses type assertions in plugin code, as the core's ESLint does (build/type-assertions.mjs). */
 const ROOT = path.resolve(__dirname, '../../../..');
 const alias = {
-    '@gameslate/sdk/plugin': path.join(ROOT, 'packages/sdk/src/plugin/index.ts'),
-    '@gameslate/sdk': path.join(ROOT, 'packages/sdk/src/index.ts'),
+    '@mabelguide/sdk/plugin': path.join(ROOT, 'packages/sdk/src/plugin/index.ts'),
+    '@mabelguide/sdk': path.join(ROOT, 'packages/sdk/src/index.ts'),
 };
 
 const ADVICE = 'plugin code takes no type assertions (only `as const`)';
@@ -104,7 +104,7 @@ describe('findTypeAssertions', () => {
  * vitest's 5 s default under a loaded full check (5.2 s and 6.8 s, 2026-12-14). Not a budget. */
 const BUILD_TEST_TIMEOUT_MS = 30_000;
 
-describe('gameslate-plugin build', { timeout: BUILD_TEST_TIMEOUT_MS }, () => {
+describe('mabel-plugin build', { timeout: BUILD_TEST_TIMEOUT_MS }, () => {
     async function build(helper: string) {
         const root = tempDir();
         const src = path.join(root, 'plugin');

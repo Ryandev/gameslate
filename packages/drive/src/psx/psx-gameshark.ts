@@ -2,7 +2,7 @@ import type { Cheat } from '../common/cheats.js';
 import { parseDeviceList, type CodeDevice, type LineType } from '../common/code-lines.js';
 
 /*
- * PlayStation GameShark / Action Replay / Xploder codes as address leads for `gameslate drive
+ * PlayStation GameShark / Action Replay / Xploder codes as address leads for `mabel drive
  * codes`: what each type byte of a `TTAAAAAA VVVV` line means (common/code-lines.ts reads the
  * lines). The address is the low 24 bits of a KSEG0 address (0x80AAAAAA) in the 2 MB main RAM.
  * The types are the PlayStation GameShark's published code types (the device's manual, GSCentral's

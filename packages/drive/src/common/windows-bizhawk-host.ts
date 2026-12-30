@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { monotonicMs } from '@gameslate/sources';
+import { monotonicMs } from '@mabelguide/sources';
 import { windowsPath } from './bizhawk.js';
 import { installPinnedZip } from './bizhawk-install.js';
 import type { BizhawkHost } from './bizhawk-run.js';
@@ -17,7 +17,7 @@ import {
 /* BizHawk on the Windows host, from WSL (common/bizhawk-run.ts runs it; pc-host.ts is the gaming PC's) */
 
 export const windowsBizhawkHost: BizhawkHost = {
-    gameslateDir: () => path.join(localAppData(), 'GameSlate'),
+    mabelDir: () => path.join(localAppData(), 'Mabel'),
     windowsPath: p => windowsPath(p, wslDistro()),
     release: tag => {
         const json: unknown = JSON.parse(

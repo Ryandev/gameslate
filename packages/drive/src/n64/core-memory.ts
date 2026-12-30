@@ -1,5 +1,5 @@
 import { COMMAND_PORT, retroArchCommand } from '../common/retroarch-command.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /* Reading the N64's RAM through RetroArch's READ_CORE_MEMORY, as mupen64plus-next maps it (its
  * words in host order, swapped back here): a quirk of that core, so it lives with the N64. */

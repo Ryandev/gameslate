@@ -1,7 +1,7 @@
 import type { Width } from './find.js';
 
 /*
- * A cheat list as leads for `gameslate drive codes`, whatever console's device wrote it: each
+ * A cheat list as leads for `mabel drive codes`, whatever console's device wrote it: each
  * cheat's name and the RAM values its lines name (each console's parser fills these in:
  * n64/gameshark.ts, psx/psx-gameshark.ts).
  */

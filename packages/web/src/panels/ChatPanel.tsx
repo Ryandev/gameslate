@@ -1,4 +1,4 @@
-import type { MapTrail } from '@gameslate/sdk';
+import type { MapTrail } from '@mabelguide/sdk';
 import type { ReactNode, RefObject } from 'react';
 import type {
     AskCompanion,

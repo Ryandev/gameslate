@@ -7,7 +7,7 @@ import {
     type MissionLabels,
     ambiguousMissionLabels,
     unknownMissionLabels,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /*
  * The mission labels an extraction wrote for a game (`local-assets/<game>/labels/*.json`,

@@ -51,7 +51,7 @@ describe('the AI prompt', () => {
 
     it('SETTINGS-53: the check finds a module that reads the credits', () => {
         expect(PLUGIN_NAMES.test('const lines = plugins.flatMap(p => p.credits);')).toBe(true);
-        expect(PLUGIN_NAMES.test("import type { PluginView } from '@gameslate/sdk';")).toBe(true);
+        expect(PLUGIN_NAMES.test("import type { PluginView } from '@mabelguide/sdk';")).toBe(true);
         expect(PLUGIN_NAMES.test('`${credits(d.usage)} credits used`')).toBe(false);
     });
 });

@@ -8,7 +8,7 @@ import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 import { createNodeResolver, importX } from 'eslint-plugin-import-x';
 import vitest from '@vitest/eslint-plugin';
-import gameslate from './tools/eslint-plugin-gameslate.mjs';
+import mabel from './tools/eslint-plugin-mabel.mjs';
 import { DEBUG_SCOPE, SPREAD_SCOPE } from './tools/sdk-reach-scope.mjs';
 
 /* Game ids belong in the plugin repos (and tests): the core must stay game-agnostic. */
@@ -57,7 +57,7 @@ function otherOsImportPatterns(own) {
             regex: `(^|/)(${OS_FOLDERS.filter(other => other !== own).join('|')})/`,
             message,
         },
-        { regex: '^@gameslate/sources(/consoles)?$', message: BARREL_MESSAGE_OS },
+        { regex: '^@mabelguide/sources(/consoles)?$', message: BARREL_MESSAGE_OS },
         { regex: '^(\\.\\./)+(index|consoles)\\.js$', message: BARREL_MESSAGE_OS },
     ];
 }
@@ -120,7 +120,7 @@ const AI_KEY_MESSAGE =
 const AI_KEY_RULES = [
     "Identifier[name='apiKey']",
     "Literal[value='apiKey']",
-    "Literal[value='gameslate.llmSettings']",
+    "Literal[value='mabel.llmSettings']",
 ].map(selector => ({ selector, message: AI_KEY_MESSAGE }));
 /* Text from plugins, the registry and the AI is rendered as text, never HTML (SETTINGS-30): no
  * file is allowed one yet; one that must would be listed in an `ignores` here, with why. */
@@ -168,7 +168,7 @@ function otherPlatformImportRules(own) {
 function platformImportRules(own) {
     return [
         ...otherPlatformImportRules(own),
-        { regex: '^@gameslate/sources(/consoles)?$', message: BARREL_MESSAGE },
+        { regex: '^@mabelguide/sources(/consoles)?$', message: BARREL_MESSAGE },
         { regex: '^(\\.\\./)+(index|consoles)\\.js$', message: BARREL_MESSAGE },
         {
             regex: '(^|/)platform\\.js$',
@@ -193,7 +193,7 @@ function dynamicImportRules(own) {
     return [
         ...crossPlatformDynamicImportRules(own),
         {
-            selector: 'ImportExpression > Literal[value=/^@gameslate\\/sources/]',
+            selector: 'ImportExpression > Literal[value=/^@mabelguide\\/sources/]',
             message: BARREL_MESSAGE,
         },
     ];
@@ -218,17 +218,17 @@ const CONSOLE_FOLDER_IMPORT_RULES = [
 /* drive splits the same way (docs/platforms.md step 4): `packages/drive/src/<console>/` drives
  * that console's emulators (its folder named as under platforms/), `common/` holds what they
  * share, and the commands in `src/*.ts` dispatch to them. A console's folder imports only its own
- * console's sources (`@gameslate/sources/consoles/<id>`), never another console's folder or
+ * console's sources (`@mabelguide/sources/consoles/<id>`), never another console's folder or
  * sources, nor the commands; common/ imports no console and no console's sources. */
 const DRIVE_DIR = 'packages/drive/src';
 const DRIVE_COMMAND_FILES = fs
     .readdirSync(new URL(DRIVE_DIR, import.meta.url), { withFileTypes: true })
     .filter(entry => entry.isFile() && /^[^.]+\.ts$/.test(entry.name))
     .map(entry => entry.name.replace(/\.ts$/, ''));
-const DRIVE_COMMANDS_PATH = `^((\\.\\./)+(${DRIVE_COMMAND_FILES.join('|')})\\.js|@gameslate/drive)$`;
+const DRIVE_COMMANDS_PATH = `^((\\.\\./)+(${DRIVE_COMMAND_FILES.join('|')})\\.js|@mabelguide/drive)$`;
 const DRIVE_COMMANDS_MESSAGE =
-    "drive's console folders and common/ don't import the commands (src/*.ts, @gameslate/drive): they import common/.";
-const CONSOLES_SUBPATH = '@gameslate/sources/consoles';
+    "drive's console folders and common/ don't import the commands (src/*.ts, @mabelguide/drive): they import common/.";
+const CONSOLES_SUBPATH = '@mabelguide/sources/consoles';
 
 /** The import paths drive's `own` folder (a console's, or common/) may not name, as regexes. */
 function driveForbiddenPaths(own) {
@@ -309,10 +309,10 @@ function driveBlocks(own) {
 const DRIVE_BLOCKS = ['common', ...PLATFORM_FOLDERS].map(driveBlocks);
 
 const CONSOLES_ENTRY_MESSAGE =
-    'The daemon reaches a console only through PLATFORMS and the Platform interface; @gameslate/sources/consoles is for drive and tests (docs/platforms.md).';
+    'The daemon reaches a console only through PLATFORMS and the Platform interface; @mabelguide/sources/consoles is for drive and tests (docs/platforms.md).';
 
 const DRIVE_ONLY_FROM_CLI =
-    "drive is a file of its own (dist/gameslate-drive.mjs) that only the CLI's `drive` subcommand loads; the daemon reaches @gameslate/drive nowhere else (architecture.md).";
+    "drive is a file of its own (dist/mabel-drive.mjs) that only the CLI's `drive` subcommand loads; the daemon reaches @mabelguide/drive nowhere else (architecture.md).";
 
 export default tseslint.config(
     {
@@ -394,14 +394,14 @@ export default tseslint.config(
          * 65535: packages/sdk/src/host/spread-limit.test.ts). Both failed only in CI until
          * SDKREACH-01 to 03; tools/sdk-reach-scope.mjs is the scope, tested against the import walk. */
         ...SPREAD_SCOPE,
-        plugins: { gameslate },
-        rules: { 'gameslate/no-spread-call': 'error' },
+        plugins: { mabel },
+        rules: { 'mabel/no-spread-call': 'error' },
     },
     ...DEBUG_SCOPE.map(scope => ({
         ...scope,
-        plugins: { gameslate },
+        plugins: { mabel },
         rules: {
-            'gameslate/no-debug-module': 'error',
+            'mabel/no-debug-module': 'error',
             'no-restricted-imports': [
                 'error',
                 {
@@ -429,10 +429,10 @@ export default tseslint.config(
          * they do. Errors everywhere: every package is at zero (lint-caps.md). */
         files: ['packages/*/src/**/*.{ts,tsx}'],
         ignores: ['**/*.test.ts', '**/*.test.tsx'],
-        plugins: { gameslate },
+        plugins: { mabel },
         rules: {
-            'gameslate/no-manual-guard': 'error',
-            'gameslate/catch-recovers': 'error',
+            'mabel/no-manual-guard': 'error',
+            'mabel/catch-recovers': 'error',
         },
     },
     {
@@ -440,8 +440,8 @@ export default tseslint.config(
          * A capped warning until every area is at zero (lint-caps.md). */
         files: ['**/*.ts', '**/*.tsx'],
         ignores: ['**/*.test.ts', '**/*.test.tsx', 'tests/**', 'packages/sdk/template/**'],
-        plugins: { gameslate },
-        rules: { 'gameslate/no-ignored-result': 'warn' },
+        plugins: { mabel },
+        rules: { 'mabel/no-ignored-result': 'warn' },
     },
     {
         /* Circular imports (#227): they matter across the sdk -> sources -> daemon/web layers and
@@ -563,7 +563,7 @@ export default tseslint.config(
             ],
         },
     },
-    /* a console's entry point (`@gameslate/sources/consoles/<id>`) carries only that console */
+    /* a console's entry point (`@mabelguide/sources/consoles/<id>`) carries only that console */
     ...PLATFORM_FOLDERS.map(own => ({
         files: [`packages/sources/src/consoles/${own}.ts`],
         rules: {
@@ -654,7 +654,7 @@ export default tseslint.config(
             'no-restricted-imports': [
                 'error',
                 {
-                    paths: [{ name: '@gameslate/drive', message: DRIVE_ONLY_FROM_CLI }],
+                    paths: [{ name: '@mabelguide/drive', message: DRIVE_ONLY_FROM_CLI }],
                     patterns: [
                         { group: ['**/drive/src/**'], message: DRIVE_ONLY_FROM_CLI },
                         OS_FOLDER_IMPORT,
@@ -677,7 +677,7 @@ export default tseslint.config(
                     object: 'Date',
                     property: 'now',
                     message:
-                        "Time a duration, deadline or budget with monotonicMs or deadlineIn; a time of day (a timestamp shown or stored) with wallClockMs (@gameslate/sources' clock.ts).",
+                        "Time a duration, deadline or budget with monotonicMs or deadlineIn; a time of day (a timestamp shown or stored) with wallClockMs (@mabelguide/sources' clock.ts).",
                 },
             ],
         },
@@ -694,7 +694,7 @@ export default tseslint.config(
         rules: { 'no-restricted-syntax': ['error', ...crossPlatformDynamicImportRules(own)] },
     })),
     {
-        /* The gameslate commands are CLIs: stdout is their output. */
+        /* The mabel commands are CLIs: stdout is their output. */
         files: [
             'packages/daemon/src/cli/cli.ts',
             'packages/daemon/src/assets/extract-cli.ts',

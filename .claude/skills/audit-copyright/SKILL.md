@@ -1,6 +1,6 @@
 ---
 name: audit-copyright
-description: Audit everything GameSlate publishes (every repo's history, releases, the installer, npm, the website and its text) for copyrighted game material or copied guide text, and write a dated report
+description: Audit everything Mabel publishes (every repo's history, releases, the installer, npm, the website and its text) for copyrighted game material or copied guide text, and write a dated report
 ---
 
 # Copyright audit
@@ -45,7 +45,7 @@ Unpack each into its own new folder and run the sweep with `--dir`:
 - the plugin zips pinned in `plugins.lock.json`, then older releases still downloadable;
 - every file of the latest core release: the Windows zip, the Linux download and the installer. If
   the installer can't be unpacked here, say so in the report; don't assume it matches the zip;
-- each version of `@gameslate/sdk` on npm (`npm`'s registry lists the tarballs; use `curl`).
+- each version of `@mabelguide/sdk` on npm (`npm`'s registry lists the tarballs; use `curl`).
 
 Skip what `THIRD_PARTY_NOTICES` accounts for (Node, koffi, fonts), after checking it is listed.
 
@@ -60,7 +60,7 @@ we work with; nothing may look official or endorsed.
 The likeliest problem, and the one no tool settles. Manual pages, hints, walkthrough steps, mission
 names and enemy notes were drafted from guides.
 
-1. Per plugin repo: `gameslate-plugin overlap <sourcesDir> <file>...` with the saved sources in the
+1. Per plugin repo: `mabel-plugin overlap <sourcesDir> <file>...` with the saved sources in the
    main checkout's `private/<game>/sources/`, then the same with `--paraphrase`.
 2. Read what `--paraphrase` lists beside the source. Then read a sample it did **not** list,
    from every game: it misses rewording and translations. A page that follows its source's points

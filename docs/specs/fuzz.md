@@ -1,7 +1,7 @@
 # Nightly property tests
 
 The maintainer, 2026-12-22 (#232): property tests (fast-check) run on everything that reads bytes
-or messages GameSlate doesn't control, nightly in GitHub Actions like mutation testing, never on
+or messages Mabel doesn't control, nightly in GitHub Actions like mutation testing, never on
 a dev machine, with a fixed seed per night recorded in the summary. A failure opens an issue with
 the shrunk input as hex; each find becomes a normal regression test. The tests themselves are the
 `*.fuzz.test.ts` files; this spec holds the nightly run.

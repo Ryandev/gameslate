@@ -6,15 +6,15 @@ import {
     type GamePack,
     type GameState,
     type ServerWsMessage,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LiveSession } from './live-session.js';
 import { NO_MISSION_LABELS } from './pack/mission-labels.js';
 import { PackCatalog } from './pack/pack-views.js';
-import { GameSlateDaemon } from './server.js';
+import { MabelDaemon } from './server.js';
 
 /*
- * A title-phase state is never the player's progress (#86): gameslate-idtech1's attract demos
+ * A title-phase state is never the player's progress (#86): mabelguide-idtech1's attract demos
  * report Doom's demo as `title` at the demo's map, with the demo marine's position, and the core
  * logged "entered" for the map and kept the demo's level as the last session played.
  */
@@ -83,9 +83,9 @@ const packOf = (id: string): GamePack => ({
 });
 
 let tmp = '';
-function daemonWithFrames(): { daemon: GameSlateDaemon; frames: ServerWsMessage[] } {
+function daemonWithFrames(): { daemon: MabelDaemon; frames: ServerWsMessage[] } {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-title-phase-'));
-    const daemon = new GameSlateDaemon({
+    const daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         configDir: tmp,
@@ -114,11 +114,11 @@ function daemonWithFrames(): { daemon: GameSlateDaemon; frames: ServerWsMessage[
 }
 
 /* a sample is taken twice: discrete changes wait for two samples that agree */
-const ingestTwice = (daemon: GameSlateDaemon, state: GameState) => {
+const ingestTwice = (daemon: MabelDaemon, state: GameState) => {
     daemon.ingestGameState('g', 2, ['location'], state);
     daemon.ingestGameState('g', 2, ['location'], state);
 };
-const ingestTwiceAs = (daemon: GameSlateDaemon, gameId: string, state: GameState) => {
+const ingestTwiceAs = (daemon: MabelDaemon, gameId: string, state: GameState) => {
     daemon.ingestGameState(gameId, 2, ['location'], state);
     daemon.ingestGameState(gameId, 2, ['location'], state);
 };

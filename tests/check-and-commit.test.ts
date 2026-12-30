@@ -40,7 +40,7 @@ function runner(statuses: Record<string, number>) {
 const commit = { message: 'test(x): y', paths: ['a.ts', 'b.ts'] };
 /* the tool started in a temporary repo checks there, never on the PC, whatever this shell says */
 const localOnly = (env: NodeJS.ProcessEnv) =>
-    Object.fromEntries(Object.entries(env).filter(([k]) => k !== 'GAMESLATE_CHECK_REMOTE'));
+    Object.fromEntries(Object.entries(env).filter(([k]) => k !== 'MABEL_CHECK_REMOTE'));
 const TREE = 'a'.repeat(40);
 const noTree = () => undefined;
 const allOnDisk = () => true;
@@ -301,21 +301,21 @@ describe('inheritedRunner', () => {
     });
 
     /* the check's tests start this tool in temporary repos: they must not push to the PC */
-    it('REMOTE-02: passes no GAMESLATE_CHECK_REMOTE to the check, git add or git commit', () => {
+    it('REMOTE-02: passes no MABEL_CHECK_REMOTE to the check, git add or git commit', () => {
         const seen: SpawnSyncOptions[] = [];
         const run = inheritedRunner((_cmd, _args, options) => {
             seen.push(options);
             return { status: 0 };
         });
-        const before = process.env.GAMESLATE_CHECK_REMOTE;
-        process.env.GAMESLATE_CHECK_REMOTE = '1';
+        const before = process.env.MABEL_CHECK_REMOTE;
+        process.env.MABEL_CHECK_REMOTE = '1';
         try {
             run('yarn', ['run', 'check']);
         } finally {
-            if (before === undefined) delete process.env.GAMESLATE_CHECK_REMOTE;
-            else process.env.GAMESLATE_CHECK_REMOTE = before;
+            if (before === undefined) delete process.env.MABEL_CHECK_REMOTE;
+            else process.env.MABEL_CHECK_REMOTE = before;
         }
-        expect(seen[0]?.env).not.toHaveProperty('GAMESLATE_CHECK_REMOTE');
+        expect(seen[0]?.env).not.toHaveProperty('MABEL_CHECK_REMOTE');
     });
 });
 
@@ -463,7 +463,7 @@ describe('the checked tree in a real commit', () => {
     }, 20_000);
 
     /* a new plugin repo's first commit: there is no HEAD to read the tree from. Why: on
-     * 2026-12-14 gameslate-gamecube's first check-and-commit handed over no tree, so the hook ran
+     * 2026-12-14 mabelguide-gamecube's first check-and-commit handed over no tree, so the hook ran
      * the whole check again inside git commit */
     it("skips for the tree of a repository's first commit", () => {
         const { dir, git, readTree } = emptyRepo();
@@ -747,8 +747,8 @@ describe('bad arguments with another check holding the machine', () => {
                     cwd: '/home/user/x',
                 }),
             );
-            const env: NodeJS.ProcessEnv = { ...process.env, GAMESLATE_QUIET_DIR: quietDir };
-            delete env.GAMESLATE_QUIET_HOLDER;
+            const env: NodeJS.ProcessEnv = { ...process.env, MABEL_QUIET_DIR: quietDir };
+            delete env.MABEL_QUIET_HOLDER;
             return spawnSync(process.execPath, [TOOL, ...toolArgs], {
                 env,
                 encoding: 'utf8',
