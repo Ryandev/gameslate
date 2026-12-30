@@ -196,6 +196,22 @@ describe('STEAMENTRY-27: the second press of a double press does nothing', () =>
         expect(posts()).toHaveLength(1);
     });
 
+    it('a redraw of the page inside the quiet time does not start it again', async () => {
+        const r = open();
+        await reach(r, ['Permissions']);
+        await press(link(r, 'Ocarina of Time'));
+        await advance(200);
+        act(
+            () =>
+                void document
+                    .querySelector('.settings-card-body')
+                    ?.append(document.createElement('div')),
+        );
+        await advance(150);
+        await press(document.activeElement);
+        expect(posts()).toHaveLength(1);
+    });
+
     it('a click of a mouse or a finger (it has a detail) is never held', async () => {
         const r = open();
         await reach(r, ['Supported games']);

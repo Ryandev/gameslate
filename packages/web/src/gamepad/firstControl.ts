@@ -75,9 +75,12 @@ export function focusFirstControlWhenReady(page: HTMLElement): () => void {
         const first = pageControlsOf(scope)[0];
         if (first !== undefined) {
             /* a control that arrives before the one placed (the page drew more of itself) is the first */
-            if (first !== document.activeElement) first.focus({ preventScroll: true });
+            if (first !== document.activeElement) {
+                first.focus({ preventScroll: true });
+                /* only a focus the page moved starts the quiet time: a redraw that finds it already there must not restart it */
+                notePlaced(first);
+            }
             placed = first;
-            notePlaced(first);
             return false;
         }
         if (body !== null && fallback === null && nobody()) {
