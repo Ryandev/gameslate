@@ -133,6 +133,12 @@ describe('the address among several adapters (OSNET-07)', () => {
         expect(primaryLanIp({ 'vEthernet (x)': v4('172.24.80.1') }, windows, [])).toBeNull();
     });
 
+    it('OSNET-07: a VPN under an ordinary name, listed first, gives way to the Wi-Fi: its route, to no router, is not among them', () => {
+        const nets = { home: v4('10.6.0.2'), 'Wi-Fi': v4('192.168.1.23') };
+        const wifi = [{ by: 'address', address: '192.168.1.23' }] as const;
+        expect(primaryLanIp(nets, windows, wifi)).toBe('192.168.1.23');
+    });
+
     it('OSNET-07: what mDNS answers is by the routes read last, and a read that fails keeps them', async () => {
         const nets = vi
             .spyOn(os, 'networkInterfaces')

@@ -146,6 +146,7 @@ describe('STEAMENTRY-15: the code just made', () => {
                         code={made}
                         pending={[{ id: made.id, expiresInS: 600, typedUsedUp: usedUp }]}
                         network={NETWORK_ON}
+                        renewing={false}
                         onRenew={() => undefined}
                         onDone={() => undefined}
                     />,
@@ -327,6 +328,7 @@ describe('STEAMENTRY-17: a held Enter presses nothing the page has just put in f
                         }}
                         pending={[]}
                         network={NETWORK_ON}
+                        renewing={false}
                         onRenew={() => undefined}
                         onDone={onDone}
                     />

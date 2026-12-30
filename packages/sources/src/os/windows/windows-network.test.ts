@@ -37,7 +37,7 @@ describe('Windows behind Os.network', () => {
         expect(windowsIsLanAddress('Ethernet', '10.0.0.5')).toBe(true);
     });
 
-    it('OSNET-07: reads the addresses with a default route from its own netstat, in any language, the lowest metric first', () => {
+    it('OSNET-07: reads the addresses with a default route from its own netstat, in any language, the lowest metric first, and none to no router', () => {
         const table = [
             '===========================================================================',
             'Schnittstellenliste',
@@ -47,6 +47,7 @@ describe('Windows behind Os.network', () => {
             '     Netzwerkziel    Netzwerkmaske          Gateway    Schnittstelle Metrik',
             '          0.0.0.0          0.0.0.0      192.168.1.1     192.168.1.23     35',
             '          0.0.0.0          0.0.0.0   Auf Verbindung         10.5.0.2      5',
+            '          0.0.0.0          0.0.0.0      192.168.1.1     192.168.1.40     25',
             '          0.0.0.0        128.0.0.0         10.8.0.1         10.8.0.2      1',
             '        127.0.0.0        255.0.0.0   Auf Verbindung         127.0.0.1    331',
             'Ständige Routen:',
@@ -54,7 +55,7 @@ describe('Windows behind Os.network', () => {
             '          0.0.0.0          0.0.0.0      192.168.1.1       1',
         ].join('\r\n');
         expect(windowsDefaultRoutes(table)).toEqual([
-            { by: 'address', address: '10.5.0.2' },
+            { by: 'address', address: '192.168.1.40' },
             { by: 'address', address: '192.168.1.23' },
         ]);
     });

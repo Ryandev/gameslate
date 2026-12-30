@@ -31,8 +31,10 @@ export function linuxIsLanAddress(adapter: string): boolean {
     return !LINUX_VIRTUAL.test(adapter);
 }
 
-/* /proc/net/route's flags: the route is up, and it doesn't refuse what it matches */
+/* /proc/net/route's flags: the route is up, goes to a router (a tunnel's goes straight into the
+ * tunnel, whatever its adapter is called), and doesn't refuse what it matches */
 const RTF_UP = 0x1;
+const RTF_GATEWAY = 0x2;
 const RTF_REJECT = 0x200;
 const ANYWHERE = '00000000';
 
@@ -44,7 +46,8 @@ export function linuxDefaultRoutes(table: string): DefaultRoute[] {
         .flatMap(line => {
             const [name, destination, , flags = '', , , metric, mask] = line.trim().split(/\s+/);
             const set = parseInt(flags, 16);
-            const usable = (set & RTF_UP) !== 0 && (set & RTF_REJECT) === 0;
+            const usable =
+                (set & RTF_UP) !== 0 && (set & RTF_GATEWAY) !== 0 && (set & RTF_REJECT) === 0;
             return name && destination === ANYWHERE && mask === ANYWHERE && usable
                 ? [{ name, metric: Number(metric) }]
                 : [];

@@ -37,13 +37,14 @@ export function windowsPortExposure(netstat: string, port: number): PortExposure
 /** From `netstat -r -n` (Windows): the addresses of the adapters whose route is for every address,
  * lowest metric first. Only the line's numbers are read, for the words are in Windows' language:
  * "0.0.0.0  0.0.0.0  192.168.1.1  192.168.1.23  25", the last two the adapter's own address and the
- * metric. */
+ * metric. Only a route to a router counts: a tunnel's has words where the router's address is ("On-link"),
+ * whatever its adapter is called. */
 export function windowsDefaultRoutes(netstat: string): DefaultRoute[] {
     return netstat
         .split(/\r?\n/)
         .flatMap(line => {
             const [, address, metric] =
-                /^\s*0\.0\.0\.0\s+0\.0\.0\.0\s+\S.*?\s+(\d+\.\d+\.\d+\.\d+)\s+(\d+)\s*$/.exec(
+                /^\s*0\.0\.0\.0\s+0\.0\.0\.0\s+\d+\.\d+\.\d+\.\d+\s+(\d+\.\d+\.\d+\.\d+)\s+(\d+)\s*$/.exec(
                     line,
                 ) ?? [];
             return address === undefined ? [] : [{ address, metric: Number(metric) }];

@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PairingCode, PairingView } from '@gameslate/sdk';
 import { heldPc } from '../testing/heldPc.js';
 import { renderHook } from '../testing/renderHook.js';
+import { PC_REQUEST_LIMIT_MS } from '../connection/pairing-link.js';
+import { ASK_AGAIN_MS, NO_ANSWER } from './pairingRequests.js';
 import { usePairing } from './usePairing.js';
 
 /* What the page holds when the PC's answers come late, out of order or not at all
@@ -12,6 +14,7 @@ const READ = 'GET /api/pairing';
 const ADD = 'POST /api/pairing/add';
 const CANCEL = 'POST /api/pairing/cancel';
 const REMOVE = 'POST /api/pairing/remove';
+const RENAME = 'POST /api/pairing/rename';
 const POLL_MS = 5000;
 
 const code = (id: string, expiresInS = 900): PairingCode => ({
@@ -21,7 +24,8 @@ const code = (id: string, expiresInS = 900): PairingCode => ({
     landingLink: 'http://chimeraos.local:4310/',
     expiresInS,
 });
-const device = (id: string, main = false) => ({
+const device = (id: string, main = false, givenName?: string) => ({
+    ...(givenName === undefined ? {} : { givenName }),
     id,
     name: 'iPad · Safari',
     lastSeen: 0,
@@ -40,17 +44,27 @@ async function open(view: PairingView = pc()) {
     const held = heldPc();
     const h = renderHook(() => usePairing('live', 0));
     await held.last(READ).answer(view);
-    const poll = () =>
+    const pass = (ms: number) =>
         act(async () => {
-            await vi.advanceTimersByTimeAsync(POLL_MS);
+            await vi.advanceTimersByTimeAsync(ms);
         });
+    const poll = () => pass(POLL_MS);
     const now = () => h.result.current;
-    return { ...held, now, poll, unmount: h.unmount };
+    return { ...held, now, pass, poll, unmount: h.unmount };
 }
 
-/* only the poll's timer and the clocks: the answers come by the real event loop */
+/* the page's timers and clocks: the answers come by the real event loop */
 beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance', 'Date'] });
+    vi.useFakeTimers({
+        toFake: [
+            'setInterval',
+            'clearInterval',
+            'setTimeout',
+            'clearTimeout',
+            'performance',
+            'Date',
+        ],
+    });
 });
 afterEach(() => {
     vi.useRealTimers();
@@ -62,14 +76,46 @@ describe('a read that fails (PAIRING-40)', () => {
         const p = await open();
         await p.poll();
         await p.last(READ).drop();
+        expect(p.now().error).toBeNull();
+        await p.pass(ASK_AGAIN_MS);
+        await p.last(READ).drop();
         expect(p.now().view).toEqual(pc());
-        expect(p.now().error).toBe('Failed to fetch');
+        expect(p.now().error).toBe(NO_ANSWER);
         const before = p.count(READ);
-        await p.poll();
+        await p.pass(POLL_MS - ASK_AGAIN_MS);
         expect(p.count(READ)).toBe(before + 1);
         await p.last(READ).answer(pc([], []));
         expect(p.now().view).toEqual(pc([], []));
         expect(p.now().error).toBeNull();
+        p.unmount();
+    });
+
+    it('PAIRING-40: one that got no answer is asked again once on a page with no timer, which then knows who it is', async () => {
+        const held = heldPc();
+        const h = renderHook(() => usePairing('live', 0));
+        await held.last(READ).drop();
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(ASK_AGAIN_MS);
+        });
+        expect(held.count(READ)).toBe(2);
+        await held.last(READ).answer({ asker: 'paired', name: 'iPad · Safari', hasMain: true });
+        expect(h.result.current.view?.asker).toBe('paired');
+        expect(h.result.current.error).toBeNull();
+        h.unmount();
+    });
+
+    it('PAIRING-40: one that broke off halfway is no answer either', async () => {
+        const p = await open();
+        await p.poll();
+        const half = new Response('{', { status: 200 });
+        vi.spyOn(half, 'json').mockRejectedValue(new TypeError('Load failed'));
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(half)),
+        );
+        act(() => p.now().remove('d1'));
+        await act(() => new Promise(done => setImmediate(done)));
+        expect(p.now().error).toBe(NO_ANSWER);
         p.unmount();
     });
 
@@ -140,7 +186,92 @@ describe('an older read answered after a change (PAIRING-145)', () => {
     });
 });
 
+describe('two changes answered out of order (PAIRING-145)', () => {
+    it('PAIRING-145: a name kept after a code was made does not close the code’s page: the PC is asked again', async () => {
+        const p = await open();
+        let said: string | null = 'unset';
+        act(
+            () =>
+                void p
+                    .now()
+                    .rename('d1', 'Kitchen')
+                    .then(why => (said = why)),
+        );
+        act(() => p.now().add());
+        await p.last(ADD).answer(code('c1'));
+        await p.last(READ).answer(pc(['c1']));
+        const reads = p.count(READ);
+        await p.last(RENAME).answer(pc([]));
+        expect(said).toBeNull();
+        expect(p.now().code?.id).toBe('c1');
+        expect(p.count(READ)).toBe(reads + 1);
+        const named = pc(['c1'], [device('d1', false, 'Kitchen')]);
+        await p.last(READ).answer(named);
+        expect(p.now().code?.id).toBe('c1');
+        expect(p.now().view).toEqual(named);
+        p.unmount();
+    });
+
+    it('PAIRING-145: of two devices removed, the first answer coming last brings neither back', async () => {
+        const p = await open(pc([], [device('d1'), device('d2')]));
+        act(() => p.now().remove('d1'));
+        const first = p.last(REMOVE);
+        act(() => p.now().remove('d2'));
+        await p.last(REMOVE).answer(pc([], []));
+        await first.answer(pc([], [device('d2')]));
+        expect(p.now().view).toEqual(pc([], []));
+        p.unmount();
+    });
+
+    it('PAIRING-145, PAIRING-79: nor does a move answered late', async () => {
+        const p = await open();
+        act(() => void p.now().makeMain('d1'));
+        act(() => p.now().remove('d1'));
+        await p.last(REMOVE).answer(pc([], []));
+        await p.last('POST /api/pairing/main').answer({ view: pc(), before: null });
+        expect(p.now().view).toEqual(pc([], []));
+        p.unmount();
+    });
+});
+
 describe('a press of Add a device (PAIRING-141)', () => {
+    it.each(['add', 'renew'] as const)(
+        'PAIRING-141, PAIRING-142: %s is busy until the PC answers, and one never answered ends in plain words and can be pressed again',
+        async press => {
+            const p = await open();
+            expect(p.now().adding).toBe(false);
+            act(() => p.now()[press]());
+            expect(p.now().adding).toBe(true);
+            await p.pass(PC_REQUEST_LIMIT_MS);
+            expect(p.now().adding).toBe(false);
+            expect(p.now().error).toBe(NO_ANSWER);
+            /* the next read's answer doesn't take the words away before they were read */
+            await p.last(READ).answer(pc());
+            expect(p.now().error).toBe(NO_ANSWER);
+            const unanswered = p.last(ADD);
+            act(() => p.now()[press]());
+            expect(p.now().error).toBeNull();
+            expect(p.count(ADD)).toBe(2);
+            /* the first press's code comes after all: nobody will see it, so it is cancelled */
+            await unanswered.answer(code('c1'));
+            expect(p.now().code).toBeNull();
+            expect(p.last(CANCEL).body).toBe('{"id":"c1"}');
+            await p.last(ADD).answer(code('c2'));
+            expect(p.now().code?.id).toBe('c2');
+            expect(p.now().adding).toBe(false);
+            p.unmount();
+        },
+    );
+
+    it('PAIRING-141: what a press failed with goes when the page is left', async () => {
+        const p = await open();
+        act(() => p.now().add());
+        await p.last(ADD).answer({ error: 'too many' }, 409);
+        act(() => p.now().closeCode());
+        expect(p.now().error).toBeNull();
+        p.unmount();
+    });
+
     it('PAIRING-141: a second press while the first is on its way asks for no second code', async () => {
         const p = await open();
         act(() => p.now().add());

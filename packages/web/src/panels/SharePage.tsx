@@ -8,7 +8,7 @@ import { usedKeys } from '../gamepad/keyedInput.js';
 import { managesDevices, type ManagingView, type PairingApi } from '../hooks/usePairing.js';
 import { useCodePage } from '../hooks/useCodePage.js';
 import { hashOfShareStep, type ShareStep } from '../settings/settings-route.js';
-import { AddDevice } from './AddDevice.js';
+import { AddDevice, MAKING_CODE } from './AddDevice.js';
 import { DeviceList } from './DeviceList.js';
 import { DeviceRow } from './DeviceRow.js';
 import { DiscLine, type DiscRead } from './DiscLine.js';
@@ -138,19 +138,24 @@ function ThisDevice(props: { view: PairedView; api: PairingApi }) {
 function Waiting(props: { pending: ManagingView['pending']; onCancel: (id: string) => void }) {
     const { pending } = props;
     const list = useRef<HTMLUListElement>(null);
-    /* the row cancelled by a key goes with the focus on its button: the control above it takes it, as
-     * the focus would otherwise start again from the top (a finger's or a pointer's is left alone) */
-    const above = useRef<HTMLElement | null>(null);
+    /* the row cancelled by a key goes with the focus on its button: the nearest control above it that
+     * is still there takes it, as the focus would otherwise start again from the top (a finger's or a
+     * pointer's is left alone) */
+    const above = useRef<HTMLElement[]>([]);
     useEffect(() => {
-        const next = above.current;
-        above.current = null;
         const at = document.activeElement;
-        if (at === null || at === document.body) next?.focus();
+        /* still on a control: another code's Cancel, pressed before this one was answered */
+        if (at !== null && at !== document.body) return;
+        above.current
+            .filter(control => control.isConnected)
+            .at(-1)
+            ?.focus();
+        above.current = [];
     }, [pending.length]);
     if (pending.length === 0) return null;
     const cancel = (id: string, button: HTMLElement) => {
         const controls = pageControlsOf(list.current?.closest('.share-page') ?? null);
-        above.current = usedKeys() ? (controls[controls.indexOf(button) - 1] ?? null) : null;
+        above.current = usedKeys() ? controls.slice(0, controls.indexOf(button)) : [];
         props.onCancel(id);
     };
     return (
@@ -188,8 +193,8 @@ function Devices(props: { view: PairingView; api: PairingApi }) {
                         {CODE_RAN_OUT}
                     </p>
                 )}
-                <SettingsButton kind="next" onClick={api.add}>
-                    Add a device
+                <SettingsButton kind="next" onClick={api.add} busy={api.adding}>
+                    {api.adding ? MAKING_CODE : 'Add a device'}
                 </SettingsButton>
                 <DeviceList view={view} api={api} />
                 <Waiting pending={view.pending} onCancel={api.cancel} />
@@ -265,6 +270,7 @@ export function SharePage(props: ShareProps) {
                     code={code}
                     pending={view.pending}
                     network={network.view}
+                    renewing={pairing.adding}
                     onRenew={pairing.renew}
                     onDone={leaveCode}
                 />

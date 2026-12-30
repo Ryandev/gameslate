@@ -296,6 +296,41 @@ describe('Rename (SETTINGS-845)', () => {
         expect(field(r)?.value).toBe('Old name');
     });
 
+    describe('Cancel while the PC still answers a Save', () => {
+        const cancelledSave = () => {
+            const answers: ((said: string | null) => void)[] = [];
+            const rename = vi.fn(() => new Promise<string | null>(done => answers.push(done)));
+            const { r } = list(NAMED, { rename });
+            openAnd(r, 0, 'Rename');
+            pressIn(r, 0, 'Save');
+            pressIn(r, 0, 'Cancel');
+            const answer = async (said: string | null) => {
+                act(() => answers[0]?.(said));
+                await settle();
+            };
+            return { r, answer };
+        };
+
+        it('SETTINGS-845: its answer closes no field opened since, and loses nothing typed there', async () => {
+            const { r, answer } = cancelledSave();
+            pressIn(r, 0, 'Rename');
+            type(r, 'Second try');
+            await answer(null);
+            expect(field(r)?.value).toBe('Second try');
+        });
+
+        it('SETTINGS-845: a refusal is still said, on the row, until the next Rename', async () => {
+            const { r, answer } = cancelledSave();
+            await answer('That device isn’t paired any more.');
+            const said = () => rowsOf(r)[0]?.querySelector('[role="alert"]')?.textContent;
+            expect(said()).toBe('That device isn’t paired any more.');
+            r.click(toggle(r, 0));
+            expect(said()).toBe('That device isn’t paired any more.');
+            openAnd(r, 0, 'Rename');
+            expect(said()).toBeUndefined();
+        });
+    });
+
     it('SETTINGS-845: a list read again under the field changes nothing that was typed', () => {
         const { api, r } = list(NAMED);
         openAnd(r, 0, 'Rename');

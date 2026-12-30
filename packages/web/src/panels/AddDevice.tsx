@@ -11,6 +11,9 @@ import { SettingsButton } from './SettingsButton.js';
 /** Said in place of the digits once wrong tries have used them up (PAIRING-77). */
 export const CODE_USED_UP = 'That code stopped working after five wrong tries.';
 
+/** What the button that makes a code says while the PC makes it. */
+export const MAKING_CODE = 'Making a code…';
+
 function Step(props: { number: number; title: string; children: ReactNode }) {
     return (
         <li className="add-step">
@@ -44,6 +47,8 @@ export function AddDevice(props: {
     code: PairingCode;
     pending: ManagingView['pending'];
     network: LandingAddresses;
+    /** a new code is on its way */
+    renewing: boolean;
     onRenew: () => void;
     onDone: () => void;
 }) {
@@ -72,8 +77,12 @@ export function AddDevice(props: {
                     {usedUp ? (
                         <>
                             <p role="status">{CODE_USED_UP}</p>
-                            <SettingsButton kind="next" onClick={props.onRenew}>
-                                Make a new code
+                            <SettingsButton
+                                kind="next"
+                                onClick={props.onRenew}
+                                busy={props.renewing}
+                            >
+                                {props.renewing ? MAKING_CODE : 'Make a new code'}
                             </SettingsButton>
                         </>
                     ) : (

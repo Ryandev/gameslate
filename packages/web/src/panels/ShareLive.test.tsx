@@ -82,6 +82,42 @@ afterEach(() => {
     window.location.hash = '';
 });
 
+describe('a button that waits for the PC (PAIRING-141)', () => {
+    it('PAIRING-141: Add a device says so, takes no press meanwhile, and keeps the focus', async () => {
+        const r = await open();
+        const button = r.button('Add a device');
+        act(() => button?.focus());
+        r.click(button);
+        expect(button?.textContent).toBe('Making a code…');
+        expect(button?.getAttribute('aria-busy')).toBe('true');
+        expect(document.activeElement).toBe(button);
+        r.click(button);
+        expect(r.count(ADD)).toBe(1);
+        await r.last(ADD).answer({ error: 'Too many codes are waiting.' }, 409);
+        expect(button?.textContent).toBe('Add a device');
+        expect(button?.hasAttribute('aria-busy')).toBe(false);
+        expect(r.container.querySelector('[role="alert"]')?.textContent).toBe(
+            'Too many codes are waiting.',
+        );
+        r.unmount();
+    });
+
+    it('PAIRING-142: so does Make a new code', async () => {
+        const r = await addPage();
+        await r.poll({
+            asker: 'primary',
+            name: 'iPhone · Safari',
+            devices: [],
+            pending: [{ id: 'c1', expiresInS: 600, typedUsedUp: true }],
+        });
+        const button = r.button('Make a new code');
+        r.click(button);
+        expect(button?.textContent).toBe('Making a code…');
+        expect(button?.getAttribute('aria-busy')).toBe('true');
+        r.unmount();
+    });
+});
+
 describe('Cancel on a waiting code (PAIRING-143)', () => {
     const CANCEL = 'POST /api/pairing/cancel';
     const twoWaiting = (ids: string[]): PairingView => ({
@@ -108,6 +144,24 @@ describe('Cancel on a waiting code (PAIRING-143)', () => {
         await cancelNth(r, 0);
         await r.last(CANCEL).answer(twoWaiting([]));
         expect(document.activeElement).toBe(r.container.querySelector('button.device-row'));
+    });
+
+    it.each([
+        ['the first pressed is answered first', false],
+        ['both rows go at once', true],
+    ])('PAIRING-143: two cancelled quickly leave the focus on the page: %s', async (_, atOnce) => {
+        const r = await open();
+        await r.poll(twoWaiting(['c1', 'c2']));
+        act(() => void byKey());
+        await cancelNth(r, atOnce ? 0 : 1);
+        const first = r.last(CANCEL);
+        await cancelNth(r, atOnce ? 1 : 0);
+        if (!atOnce) await first.answer(twoWaiting(['c1']));
+        await r.last(CANCEL).answer(twoWaiting([]));
+        /* the second began before the first was answered, so the page asks who is paired again */
+        if (!atOnce) await r.last(READ).answer(twoWaiting([]));
+        expect(document.activeElement).toBe(r.container.querySelector('button.device-row'));
+        r.unmount();
     });
 
     it('PAIRING-143: with no device yet, it goes to Add a device', async () => {

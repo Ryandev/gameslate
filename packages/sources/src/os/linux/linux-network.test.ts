@@ -42,6 +42,8 @@ describe('Linux behind Os.network', () => {
             'dead0\t00000000\t00000000\t0201\t0\t0\t1\t00000000\t0\t0\t0',
             'down0\t00000000\t00000000\t0002\t0\t0\t2\t00000000\t0\t0\t0',
             'eth0\t00000000\t0101A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0',
+            /* a tunnel under an ordinary name: into it, to no router */
+            'home\t00000000\t00000000\t0001\t0\t0\t5\t00000000\t0\t0\t0',
             'eth0\t0001A8C0\t00000000\t0001\t0\t0\t100\t00FFFFFF\t0\t0\t0',
             '',
         ].join('\n');

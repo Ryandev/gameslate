@@ -12,13 +12,18 @@ export function SettingsButton(props: {
     children: string;
     onClick: () => void;
     disabled?: boolean;
+    /** its press is waiting for the PC: it is dim and does nothing, but keeps the focus, which a
+     * disabled button loses */
+    busy?: boolean;
     autoFocus?: boolean;
 }) {
     return (
         <button
             type="button"
             className={`settings-btn settings-btn-${props.kind}`}
-            onClick={props.onClick}
+            onClick={props.busy === true ? undefined : props.onClick}
+            aria-disabled={props.busy === true ? true : undefined}
+            aria-busy={props.busy === true ? true : undefined}
             disabled={props.disabled}
             autoFocus={props.autoFocus}
         >

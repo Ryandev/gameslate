@@ -44,6 +44,12 @@ export function DeviceRow(props: {
     const [open, setOpen] = useState(false);
     /* `renamed` is the row after its field was put away: Rename has the focus back */
     const [step, setStep] = useState<'actions' | 'renaming' | 'renamed'>('actions');
+    /* why a name was refused once its field was put away, until the next Rename */
+    const [refusedLate, setRefusedLate] = useState<string | null>(null);
+    const rename = () => {
+        setRefusedLate(null);
+        setStep('renaming');
+    };
     const toggle = () => {
         setOpen(!open);
         setStep('actions');
@@ -66,6 +72,11 @@ export function DeviceRow(props: {
                 {d.main && <PrimaryPill />}
                 <IconChevronDown size={18} />
             </button>
+            {refusedLate !== null && (
+                <p className="device-refusal device-refused-late" role="alert">
+                    {refusedLate}
+                </p>
+            )}
             {open && (
                 <div className="device-open" id={body}>
                     {step === 'renaming' ? (
@@ -74,12 +85,13 @@ export function DeviceRow(props: {
                             guess={d.name}
                             save={props.onRename}
                             onDone={() => setStep('renamed')}
+                            onRefusedLate={setRefusedLate}
                         />
                     ) : (
                         <div className="device-actions">
                             <SettingsButton
                                 kind="plain"
-                                onClick={() => setStep('renaming')}
+                                onClick={rename}
                                 autoFocus={step === 'renamed'}
                             >
                                 Rename

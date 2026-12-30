@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PairingView } from '@gameslate/sdk';
 import { renderHook } from '../testing/renderHook.js';
 import type { ConnStatus } from '../session/liveMessages.js';
+import { ASK_AGAIN_MS, NO_ANSWER, UNREADABLE } from './pairingRequests.js';
 import { mayChangeOf, RESET_NO_ANSWER, usePairing } from './usePairing.js';
 
 const CODE = {
@@ -252,8 +253,8 @@ describe('usePairing', () => {
         await act(async () => {
             said = await h.result.current.reset().catch((e: unknown) => e);
         });
-        /* said in its own words, never as a lost connection */
-        expect(said).toBe('a bug of ours');
+        /* said as an answer that can't be read, never as a lost connection nor in the browser's words */
+        expect(said).toBe(UNREADABLE);
         /* and what the page makes of an answer it did get surfaces: it is not reported as a reset's result */
         stubPc(() => pcWith([]), { '/api/pairing/reset': () => ({ not: 'a view' }) });
         let thrown: unknown = null;
@@ -363,9 +364,9 @@ describe('usePairing', () => {
         h.rerender();
         conn = 'live';
         h.rerender();
-        await settle();
+        await act(() => new Promise(done => setTimeout(done, ASK_AGAIN_MS + 100)));
         expect(mayChangeOf(h.result.current.view)).toBe(true);
-        expect(h.result.current.error).toBe('Failed to fetch');
+        expect(h.result.current.error).toBe(NO_ANSWER);
         h.unmount();
     });
 
@@ -374,7 +375,7 @@ describe('usePairing', () => {
         const h = renderHook(() => usePairing('live', 0));
         await settle();
         expect(h.result.current.view).toBeUndefined();
-        expect(h.result.current.error).not.toBeNull();
+        expect(h.result.current.error).toBe(UNREADABLE);
         h.unmount();
     });
 });

@@ -11,8 +11,11 @@ import type { ConnStatus } from '../session/liveMessages.js';
 import {
     askPc,
     messageOf,
+    beginChange,
     newOrder,
     NoAnswerError,
+    readPairing,
+    SaidError,
     settle,
     type ReadOrder,
 } from './pairingRequests.js';
@@ -39,12 +42,15 @@ export type MakeMainResult =
 export interface PairingApi {
     /** undefined until the PC answers */
     view: PairingView | undefined;
-    /** why the last read or change failed, in the PC's words when it said them */
+    /** why the last read or press failed, in the PC's words when it said them: a read's goes with
+     * the next answer, a press's stays until the next press or the page is left */
     error: string | null;
     /** the code Add a device made, until it's closed */
     code: PairingCode | null;
     /** the code on screen ran out, until the page is left or a new one is asked for */
     ranOut: boolean;
+    /** a press for a code is waiting for the PC */
+    adding: boolean;
     add: () => void;
     /** a fresh code in place of the one on screen, whose digits wrong tries used up (PAIRING-142): the
      * old one is cancelled once the new one is here */
@@ -106,12 +112,12 @@ export function mayChangeOf(view: PairingView | undefined): boolean | undefined 
 export const RESET_NO_ANSWER =
     "The PC didn't answer, so it may have reset. Reload this page to see.";
 
+/** Begins a change to who is paired; what comes back is given the view the PC answers it with. */
+type BeginChange = () => (view: unknown) => void;
+
 /** Resets the PC; resolves null once it has, else why it didn't (also given to `fail`). */
-async function resetPc(
-    o: ReadOrder,
-    show: (json: unknown) => unknown,
-    fail: (e: unknown) => void,
-): Promise<string | null> {
+async function resetPc(begin: BeginChange, fail: (e: unknown) => void): Promise<string | null> {
+    const land = begin();
     let json: unknown;
     try {
         json = await askPc('/api/pairing/reset', {});
@@ -119,14 +125,12 @@ async function resetPc(
         /* Reported: only the fetch itself failing is a lost answer (SETTINGS-587); every other
          * failure is said in its own words, in `error` and in what reset returns */
         const lost = e instanceof NoAnswerError;
-        fail(lost ? new Error(RESET_NO_ANSWER) : e);
+        fail(lost ? new SaidError(RESET_NO_ANSWER) : e);
         if (lost) return RESET_NO_ANSWER;
         return messageOf(e);
     }
-    settle(o);
     /* what the page makes of an answer it got is its own code: a failure there surfaces */
-    /* show sets the view; the view it returns is not needed here */
-    void show(json);
+    land(json);
     return null;
 }
 
@@ -164,31 +168,31 @@ function usePairingReads(
 /* the PC's own page moves the primary device (PAIRING-79): what it did, else why not in its words;
  * the box that asked says it, so the page's pairing error is left alone */
 const makeMainWith =
-    (o: ReadOrder, show: (json: unknown) => unknown) =>
-    (id: string): Promise<MakeMainResult> =>
-        askPc('/api/pairing/main', { id })
+    (begin: BeginChange) =>
+    (id: string): Promise<MakeMainResult> => {
+        const land = begin();
+        return askPc('/api/pairing/main', { id })
             .then(json => {
                 const answer = MakeMainAnswerSchema.parse(json);
-                settle(o);
-                /* show sets the view; the view it returns is not needed here */
-                void show(answer.view);
+                land(answer.view);
                 return { kind: 'made', before: answer.before } satisfies MakeMainResult;
             })
             .catch((e: unknown): MakeMainResult => ({ kind: 'refused', said: messageOf(e) }));
+    };
 
 /* a name for a device: a refusal is said in the row that asked, so the page's pairing error is left
  * alone */
 const renameWith =
-    (o: ReadOrder, show: (json: unknown) => unknown): PairingApi['rename'] =>
-    (id, name) =>
-        askPc('/api/pairing/rename', id === null ? { name } : { id, name })
+    (begin: BeginChange): PairingApi['rename'] =>
+    (id, name) => {
+        const land = begin();
+        return askPc('/api/pairing/rename', id === null ? { name } : { id, name })
             .then(json => {
-                settle(o);
-                /* show sets the view; the view it returns is not needed here */
-                void show(json);
+                land(json);
                 return null;
             })
             .catch(messageOf);
+    };
 
 /** Posts the claim; the loser reads who the primary device is and says so in the PC's words. While it
  * is on its way (`claiming`) and after it settles (`settledAt`), earlier reads are ignored. */
@@ -204,7 +208,7 @@ function claimMain(
     return askPc('/api/pairing/claim', { touch: hasTouchScreen() })
         .then(on.show)
         .catch((e: unknown) =>
-            askPc('/api/pairing')
+            readPairing()
                 .then(on.show)
                 .then(next => {
                     on.fail(e);
@@ -234,14 +238,19 @@ export function usePairing(
      * closing must not send the first device out of its own claim */
     const order = useRef<ReadOrder>(newOrder());
     const [view, setView] = useState<PairingView | undefined>(undefined);
-    const [error, setError] = useState<string | null>(null);
-    const { code, ranOut, make, seen, close } = useAddedCode();
-    const fail = useCallback((e: unknown) => setError(messageOf(e)), []);
+    const [error, setError] = useState<{ said: string; of: 'read' | 'press' } | null>(null);
+    const { code, ranOut, adding, make, seen, close } = useAddedCode();
+    const fail = useCallback((e: unknown) => setError({ said: messageOf(e), of: 'read' }), []);
+    /* the next read would take these words away before they were read */
+    const failPress = useCallback(
+        (e: unknown) => setError({ said: messageOf(e), of: 'press' }),
+        [],
+    );
     const show = useCallback(
         (json: unknown) => {
             const next = PairingViewSchema.parse(json);
             setView(next);
-            setError(null);
+            setError(now => (now?.of === 'press' ? now : null));
             seen(managesDevices(next) ? next.pending : null);
             return next;
         },
@@ -261,7 +270,7 @@ export function usePairing(
         const o = order.current;
         const mine = ++o.seq;
         const ignored = () => o.claiming || mine < o.settledAt;
-        return askPc('/api/pairing')
+        return readPairing()
             .then(json => {
                 if (ignored()) return undefined;
                 /* this load's first answer decides, whatever it says: a page opened while a
@@ -285,39 +294,50 @@ export function usePairing(
             });
     }, [show, fail, claim, leave, gateSawNoMain]);
     usePairingReads(read, { connStatus, paired, polling: managesDevices(view) && polls });
-    const change = (route: string, body: object) =>
-        void askPc(`/api/pairing/${route}`, body)
-            .then(json => {
-                settle(order.current);
-                return show(json);
-            })
-            .catch(fail);
+    const begin: BeginChange = () => {
+        const answered = beginChange(order.current);
+        return view => {
+            setError(null);
+            /* each sets the view, and `read` shows its own failure: nothing is left to await */
+            void (answered() === 'older' ? read() : show(view));
+        };
+    };
+    const change = (route: string, body: object) => {
+        const land = begin();
+        setError(null);
+        /* every failure is shown: nothing is left to await */
+        void askPc(`/api/pairing/${route}`, body).then(land).catch(failPress);
+    };
     /* a new code, and then what follows from it; a refusal is shown in the page's pairing error */
     const newCode = (then: () => unknown) => {
         const late = (id: string) => change('cancel', { id });
+        setError(null);
         /* every failure is shown: nothing is left to await */
         void make(late)
             .then(made => {
                 if (made === null) return undefined;
                 settle(order.current);
-                setError(null);
                 return then();
             })
-            .catch(fail);
+            .catch(failPress);
     };
     return {
         view,
-        error,
+        error: error?.said ?? null,
         code,
         ranOut,
+        adding,
         add: () => newCode(read),
         renew: () => newCode(() => (code === null ? read() : change('cancel', { id: code.id }))),
-        closeCode: close,
+        closeCode: () => {
+            close();
+            setError(now => (now?.of === 'press' ? null : now));
+        },
         cancel: id => change('cancel', { id }),
         remove: id => change('remove', { id }),
-        makeMain: makeMainWith(order.current, show),
-        rename: renameWith(order.current, show),
-        reset: () => resetPc(order.current, show, fail),
+        makeMain: makeMainWith(begin),
+        rename: renameWith(begin),
+        reset: () => resetPc(begin, failPress),
         recheck: () => {
             /* only the PC's own page gets the right to claim back (PAIRING-59, 62) */
             if (view?.asker === 'pc') claimed.current = false;

@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { PairingCodeSchema, type PairingCode, type PairingView } from '@gameslate/sdk';
-import { askPc } from './pairingRequests.js';
+import { PC_REQUEST_LIMIT_MS } from '../connection/pairing-link.js';
+import { askPc, NoAnswerError } from './pairingRequests.js';
 
 /* The code Add a device made, while its page is open (docs/specs/pairing.md, PAIRING-141, 142). */
 
@@ -13,6 +14,28 @@ const ANSWER_TOOK_MS = 2000;
  * as the PC has it */
 const clocks = () => ({ steady: performance.now(), wall: Date.now() });
 
+/** `asked`, given up on after a while: a sleeping PC can hold a request open for minutes. Its answer
+ * may still come, and is then `late`'s. */
+async function within(asked: Promise<PairingCode>, late: (made: PairingCode) => void) {
+    let timer = 0;
+    let over = false;
+    const limit = new Promise<never>((_, reject) => {
+        timer = window.setTimeout(() => {
+            over = true;
+            reject(new NoAnswerError());
+        }, PC_REQUEST_LIMIT_MS);
+    });
+    /* Reported: the race below has said it already, or says it now */
+    void asked.then(made => over && late(made)).catch(() => undefined);
+    try {
+        return await Promise.race([asked, limit]);
+    } finally {
+        window.clearTimeout(timer);
+    }
+}
+
+const askForCode = async () => PairingCodeSchema.parse(await askPc('/api/pairing/add', {}));
+
 export function useAddedCode() {
     const [code, setCode] = useState<PairingCode | null>(null);
     const [ranOut, setRanOut] = useState(false);
@@ -21,16 +44,19 @@ export function useAddedCode() {
     const left = useRef(0);
     /* the visit a press of this page is waiting for the PC in, or null */
     const waiting = useRef<number | null>(null);
+    const [adding, setAdding] = useState(false);
 
     /** Asks the PC for a code; null when nothing came of it for this page: a press is already on its
-     * way, or the page was left meanwhile, and then `late` is told which code nobody will see. */
+     * way, or the page was left meanwhile, and then `late` is told which code nobody will see. Throws
+     * when the PC refused, or didn't answer in time; a code that comes after that is `late`'s too. */
     const make = useCallback(async (late: (id: string) => void): Promise<PairingCode | null> => {
         const visit = left.current;
         if (waiting.current === visit) return null;
         waiting.current = visit;
+        setAdding(true);
         setRanOut(false);
         try {
-            const made = PairingCodeSchema.parse(await askPc('/api/pairing/add', {}));
+            const made = await within(askForCode(), missed => late(missed.id));
             if (visit !== left.current) {
                 late(made.id);
                 return null;
@@ -41,7 +67,10 @@ export function useAddedCode() {
             setCode(made);
             return made;
         } finally {
-            if (waiting.current === visit) waiting.current = null;
+            if (waiting.current === visit) {
+                waiting.current = null;
+                setAdding(false);
+            }
         }
     }, []);
 
@@ -64,6 +93,7 @@ export function useAddedCode() {
         held.current = null;
         setCode(null);
         setRanOut(false);
+        setAdding(false);
     }, []);
-    return { code, ranOut, make, seen, close };
+    return { code, ranOut, adding, make, seen, close };
 }

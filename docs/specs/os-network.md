@@ -34,7 +34,10 @@ What differs per OS about the network, behind the `Os` interface so the daemon n
   table, Windows' from its own `netstat -r -n` by full path (Node has no call that says it). The QR code,
   the certificate and mDNS give the same address. Routes that can't be read leave the last ones
   standing, and with none the first address, as before. An adapter left out by name stays out, so a
-  VPN that takes the default route doesn't take the phone's address with it. _(security review,
+  VPN that takes the default route doesn't take the phone's address with it. Only a route to a router
+  counts: a tunnel's goes straight into the tunnel, whatever its adapter is called (WireGuard names it
+  after the player's own file, "home"). Known limit: a VPN whose route does name a router's address,
+  on an adapter with an ordinary name ("Ethernet 3"), reads as a second network card and can win. _(security review,
   2026-12-29: the QR code is by address now, and with a virtual machine or a second adapter it could
   name one no phone reaches)_
 - **OSNET-03** Where RetroArch's command port is bound (`udpPortExposure`) is read the OS's own

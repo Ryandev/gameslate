@@ -11,6 +11,7 @@ export function pairingApi(over: Partial<PairingApi> = {}): PairingApi {
         error: null,
         code: null,
         ranOut: false,
+        adding: false,
         add: vi.fn(),
         renew: vi.fn(),
         closeCode: vi.fn(),

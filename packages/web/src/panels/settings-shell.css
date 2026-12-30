@@ -228,7 +228,8 @@
     border-color: var(--brand-red);
     color: var(--danger-text);
 }
-.settings-btn:disabled {
+.settings-btn:disabled,
+.settings-btn[aria-busy='true'] {
     opacity: 0.55;
     cursor: default;
 }

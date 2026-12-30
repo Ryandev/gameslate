@@ -1,6 +1,6 @@
 /* Rename on a device's row (docs/specs/settings.md, SETTINGS-845): the field, and what the PC said
  * when it refused the name. The rule for a name is the PC's (PAIRING-138); this page only sends it. */
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { SettingsButton } from './SettingsButton.js';
 
 export function RenameDevice(props: {
@@ -11,6 +11,8 @@ export function RenameDevice(props: {
     /** resolves null once the PC has kept it, else why not in its words */
     save: (name: string) => Promise<string | null>;
     onDone: () => void;
+    /** the PC refused the name after this field was put away */
+    onRefusedLate: (said: string) => void;
 }) {
     const { save, onDone } = props;
     const field = useId();
@@ -18,12 +20,24 @@ export function RenameDevice(props: {
     const [name, setName] = useState(props.givenName ?? '');
     const [busy, setBusy] = useState(false);
     const [refusal, setRefusal] = useState<string | null>(null);
+    /* Cancel puts the field away while the PC still answers: that answer is not the next field's */
+    const gone = useRef(false);
+    useEffect(() => {
+        gone.current = false;
+        return () => {
+            gone.current = true;
+        };
+    }, []);
     const send = () => {
         if (busy) return;
         setBusy(true);
         setRefusal(null);
         /* `save` never rejects: a refusal is what it resolves, and is said under the field */
         void save(name).then(said => {
+            if (gone.current) {
+                if (said !== null) props.onRefusedLate(said);
+                return;
+            }
             setBusy(false);
             if (said === null) onDone();
             else setRefusal(said);

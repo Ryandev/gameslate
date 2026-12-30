@@ -1068,8 +1068,9 @@ PAIRING-21):
   keeps from an unpaired device. Settings also asks on opening, connected or not, and each time
   a pairing link pairs the page, so a device paired from a link in an open tab gets its
   buttons at once too. A read the PC refuses leaves the page unknown, offering no change. One that
-  gets no answer at all (the Wi-Fi dropped for a moment) keeps what the PC last said, says that it
-  failed, and is asked again: what is half done on the page, a name being typed, stays, and the PC
+  gets no answer at all (the Wi-Fi dropped for a moment) is asked again a second later, on every
+  page; with none then either it keeps what the PC last said and says "The PC didn't answer. Check that
+  it is on, and that this device is on its network.", never the browser's own words: what is half done on the page, a name being typed, stays, and the PC
   still refuses what a removed device tries. _(review, 2026-12-29: one lost answer closed the row
   being renamed, and the PC's page then stopped asking.)_ (Decided here, 2026-12-18,
   from the pairing review: until then it kept its buttons until Settings was opened again, and
@@ -1495,20 +1496,23 @@ tells no page the phone's name). The page itself is `settings.md`, SETTINGS-843 
   its address alone makes none and shows Share. Done, a step back or leaving Settings takes the
   digits off the page; Done is itself the step back, so Back from Share doesn't return to a page
   that is over. When the code runs out while it is shown, the page goes and Share says once "That
-  code ran out." The page goes too when this device may no longer add others. A second press of Add a
-  device while the first is on its way does nothing, and a code that comes after Share was left, or
+  code ran out." The page goes too when this device may no longer add others. While the PC makes a code the button says
+  "Making a code…", is dim and does nothing more; after five seconds with no answer it is itself again, with
+  "The PC didn't answer…" (PAIRING-40) above it, which stays until the next press or the page is left. A code
+  that comes after that is cancelled, and a code that comes after Share was left, or
   Help opened, is cancelled and opens nothing. Replaces PAIRING-11's and 115's page. Proved by: page tests and
   `tools/ui-check-add-device.mjs`.
 - **PAIRING-145** A read of who is paired that began before this page's last change was answered
   (a code made, cancelled or replaced, a device removed, renamed or made the primary, a reset) says
   what the PC held before it, and is ignored: it never closes the page of a code just made nor
-  brings back a removed device. Proved by: hook tests that answer out of order.
+  brings back a removed device. Changes are counted with the reads: one that began before another's
+  answer and is answered after it is not shown either, and the PC is asked again. Proved by: hook tests that answer out of order.
 - **PAIRING-142** After five wrong tries (PAIRING-77) the boxes give way to "That code
   stopped working after five wrong tries." and **Make a new code**, which shows a new one and
-  cancels the old. Proved by: a page test and a hook test.
+  cancels the old, and waits for the PC as Add a device does (PAIRING-141). Proved by: a page test and a hook test.
 - **PAIRING-143** A code still waiting after Done is one quiet row under the devices:
   "A code is waiting", its minutes left, and Cancel. Cancelled by a key or a controller, the focus
-  goes to the control above the row that went, not to the top of the page. Proved by: a page test.
+  goes to the nearest control above it that is still there, two cancelled quickly included, not to the top of the page. Proved by: a page test.
 - **PAIRING-144** An iPhone or iPad that opens the landing page by address is told in
   plain words that one tap is left and where it goes: "One more tap: iPhone and iPad open
   GameSlate by its name.", a button **Continue** to the landing page on the name, and under it

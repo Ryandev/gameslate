@@ -2933,7 +2933,8 @@ place your accordian & maybe we add an i button next to 'Turn this off on public
 - **SETTINGS-845** Rename puts a field, **Name**, in place of the buttons, holding the typed
   name or nothing, with the guess as its hint, and the focus in it. Save or Enter sends it; the
   field stays with what was typed and the PC's words under it when the PC refuses; Cancel or Escape
-  puts it away. The focus then goes back to **Rename**. The field and the buttons are 44 px or
+  puts it away. The focus then goes back to **Rename**. An answer to a Save that comes after Cancel
+  touches no field opened since; a refusal is then said on the device's row until the next Rename. The field and the buttons are 44 px or
   more, and the field's text 16 px or more, so iOS doesn't zoom.
 - **SETTINGS-846** **Help** is a page of Settings, first in the Help group, `#settings/help`. Under
   "Sharing with other devices" it has three questions, all closed, one answered at a time: "Is it
