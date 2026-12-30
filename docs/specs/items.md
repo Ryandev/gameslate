@@ -411,6 +411,10 @@
   its items right now." beside health and money that do show. A pack that lists items and gets no
   inventory still says "Not tracked" with that line (ITEMS-53), and so does a page whose pack
   hasn't loaded yet. _(#997 item 2)_
+- **ITEMS-101** A checklist row with no place (no registry place, no `locationName`, and a name no
+  registry place bears) stands with the other such rows in one block after the places' groups, under
+  no heading: its own name is not drawn a second time as a heading. A row named for its place (a
+  planet, ITEMS-74) and every list whose rows have places read as before. _(#1115)_
 - **ITEMS-98** With the Dropped by line last of an entry's facts and something after them (a place's
   divider, what it is for, notes), at least 10 px lie between the line and what follows it; a facts
   list that ends in Needs, or with nothing after it, gets no extra room. _(#780;

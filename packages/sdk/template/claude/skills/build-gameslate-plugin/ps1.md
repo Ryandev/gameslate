@@ -124,3 +124,5 @@ Read for a PS1 game. Its build ids are in `addresses.md`.
   a mountain named twice (Final Fantasy VII, 2026-12-30).
 - **Read a room's own messages before writing its step.** They settle what a thing is: two of our words for a machine and a hut were wrong, and so
   was how a disk is freed, until the room file's text was read (Resident Evil 2, 2026-12-30).
+- **In a Chrono Cross script an item's number has its top bit set;** the same number without it is a variable. Counting both put relics in
+  rooms that give none, so match the whole word (2026-12-30).

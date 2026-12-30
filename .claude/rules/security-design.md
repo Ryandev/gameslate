@@ -30,6 +30,13 @@ and stack string into a report sent to the plugin's issue tracker, so a plugin c
 something, write it into an error and crash to get it out. The maintainer caught it; no lens
 reviewed tickets.
 
+## A file an older GameSlate reads
+
+A new field never goes into a file that is read strictly (`pairing.json`): the version before refuses
+the whole file, and after a roll-back GameSlate doesn't start, or unpairs everyone. Give it a file of
+its own, which the old version never opens (`device-names.json`), and test the old file's exact keys.
+Why: the first build of typed names put them in `pairing.json` (2026-12-29).
+
 ## Signing keys
 
 Agents never read, copy or make the update signing keys (`~/.gameslate-keys`, the

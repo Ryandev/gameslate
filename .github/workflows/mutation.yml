@@ -1,14 +1,21 @@
 name: Mutation testing
 
-# Nightly mutation testing with Stryker (docs/specs/mutation.md, #178). A surviving mutant is a
-# test that can't fail. It runs here and not on a dev machine (11 GB; the 2026-12-06 local run
+# Nightly mutation testing with Stryker (docs/specs/mutation.md, #178, #1121). A surviving mutant
+# is a test that can't fail. It runs here and not on a dev machine (11 GB; the 2026-12-06 local run
 # ended in a runaway watchdog, unattended-work.md). A score below its floor in
 # mutation-score-floor.json fails this run; nothing else waits on it, and no pull request does.
+# Four jobs: "plan" lists the parts (tools/mutation-scopes.mjs), "mutate" runs each, "score" puts a
+# scope's parts together and judges the whole, and "issue" tells us. A job that may write issues
+# must not check out or run the repo's code (tests/workflow-pins.test.ts), so "issue" only reads
+# how the others ended.
 # Scheduled runs are the default branch's; a manual run (Actions -> Mutation testing -> Run
-# workflow) measures one scope or all, for the first real floor.
+# workflow) measures one scope or all.
 on:
   schedule:
-    - cron: '17 2 * * *'
+    - cron: '17 2 * * 1-6'
+    # Sunday's is a full night (MUTATION-12): a saved verdict only expires with the mutant's code or
+    # the killing test's own lines, so a weakened helper or fixture shows here
+    - cron: '17 2 * * 0'
   workflow_dispatch:
     inputs:
       scope:
@@ -16,6 +23,10 @@ on:
         type: choice
         options: [all, sdk, daemon, web]
         default: all
+      force:
+        description: 'Test every mutant again, reusing no saved verdict'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -26,17 +37,42 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  mutate:
+  plan:
     runs-on: ubuntu-latest
-    # a hung run ends here: Actions bills every minute of it
-    timeout-minutes: 120
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
+    steps:
+      - name: Checkout gameslate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: List the parts
+        id: parts
+        env:
+          SCOPE: ${{ inputs.scope }}
+        run: |
+          parts="$(node tools/mutation-scopes.mjs "$SCOPE")"
+          echo "parts=$parts" >> "$GITHUB_OUTPUT"
+
+  mutate:
+    needs: plan
+    name: mutate (${{ matrix.scope }} ${{ matrix.part }}/${{ matrix.parts }})
+    runs-on: ubuntu-latest
+    # a hung run ends here; a part that nears it needs its scope split further (PARTS). From nothing
+    # the slowest took 92 minutes (2026-12-30)
+    timeout-minutes: 180
     strategy:
       fail-fast: false
-      matrix:
-        # a manual run may name one scope; the nightly (no inputs) and "all" run the three
-        scope: ${{ fromJSON((inputs.scope == '' || inputs.scope == 'all') && '["sdk","daemon","web"]' || format('["{0}"]', inputs.scope)) }}
+      # an account runs 20 jobs at once: half stay free for the pull requests' checks
+      max-parallel: 10
+      matrix: ${{ fromJSON(needs.plan.outputs.parts) }}
     env:
       GAMESLATE_MUTATION_SCOPE: ${{ matrix.scope }}
+      GAMESLATE_MUTATION_PART: ${{ matrix.part }}
+      GAMESLATE_MUTATION_FORCE: ${{ github.event.schedule == '17 2 * * 0' || inputs.force || false }}
+      REPORTS: reports/mutation/${{ matrix.scope }}-${{ matrix.part }}
     steps:
       - name: Checkout gameslate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,36 +93,102 @@ jobs:
       - name: Build
         run: yarn build
 
-      # the last run's verdicts: Stryker re-runs only the mutants whose code or tests changed
+      # the last run's verdicts: Stryker re-runs only the mutants whose code or tests changed. The
+      # count of parts is in the key: another count puts the files in other parts
       - name: Restore the last run's incremental file
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: reports/mutation/${{ matrix.scope }}/incremental.json
-          key: mutation-${{ matrix.scope }}-${{ github.run_id }}
-          restore-keys: mutation-${{ matrix.scope }}-
+          path: ${{ env.REPORTS }}/incremental.json
+          key: mutation-${{ matrix.scope }}-${{ matrix.part }}of${{ matrix.parts }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: mutation-${{ matrix.scope }}-${{ matrix.part }}of${{ matrix.parts }}-
 
-      # exits 0 whatever the score: the floor below judges it
+      # exits 0 whatever the score: the "score" job judges it. Without GITHUB_ACTIONS, because
+      # vitest would write a job summary for every mutant (1.3 MB, over GitHub's limit)
       - name: Run Stryker
-        run: yarn stryker run
+        run: env -u GITHUB_ACTIONS yarn stryker run
 
       - name: Keep the incremental file for the next run
-        if: always()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: reports/mutation/${{ matrix.scope }}/incremental.json
-          key: mutation-${{ matrix.scope }}-${{ github.run_id }}
+          path: ${{ env.REPORTS }}/incremental.json
+          key: mutation-${{ matrix.scope }}-${{ matrix.part }}of${{ matrix.parts }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload the report
-        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mutation-report-${{ matrix.scope }}
+          name: ${{ matrix.scope }}-${{ matrix.part }}
           path: |
-            reports/mutation/${{ matrix.scope }}/mutation.html
-            reports/mutation/${{ matrix.scope }}/mutation.json
-          if-no-files-found: warn
+            ${{ env.REPORTS }}/mutation.html
+            ${{ env.REPORTS }}/mutation.json
+          if-no-files-found: error
+          overwrite: true
           retention-days: 14
 
-      # fails below the floor; the surviving mutants go to the job summary
-      - name: Score against the floor
-        run: node tools/mutation-floor.mjs ${{ matrix.scope }}
+  # fails below a floor, or when a part left no report; the surviving mutants go to the summary
+  score:
+    needs: mutate
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout gameslate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Download every part's report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '*-*'
+          path: reports/mutation
+
+      - name: Each scope's score against its floor
+        env:
+          SCOPE: ${{ inputs.scope }}
+        run: node tools/mutation-floor.mjs "${SCOPE:-all}"
+
+  # one issue while the nights are red, closed by the next green one (MUTATION-08). Only main's
+  # whole runs speak: a branch or a single scope says nothing about the night
+  issue:
+    needs: [mutate, score]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (inputs.scope == '' || inputs.scope == 'all') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MUTATE: ${{ needs.mutate.result }}
+          SCORE: ${{ needs.score.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title='mutation: the nightly run is red'
+          # only the Actions bot's own issue is ever edited or closed
+          number="$(gh issue list --state open --app github-actions --limit 200 --json number,title --jq "[.[] | select(.title == \"$title\") | .number][0] // empty")"
+          if [ "$MUTATE" = success ] && [ "$SCORE" = success ]; then
+            [ -n "$number" ] || { echo "green, and no issue is open"; exit 0; }
+            gh issue close "$number" --comment "Green again: $RUN_URL"
+            exit 0
+          fi
+          body="$(printf '%s\n' \
+            "The last nightly mutation run failed: $RUN_URL" \
+            '' \
+            "- Running the mutants: $MUTATE" \
+            "- Scores against their floors: $SCORE" \
+            '' \
+            "The run's summary has each scope's score. A part that failed or ran out of time names itself there; a score below its floor is answered with tests that kill the surviving mutants, never a lower floor (docs/specs/mutation.md)." \
+            '' \
+            'This issue closes itself on the next green night.')"
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

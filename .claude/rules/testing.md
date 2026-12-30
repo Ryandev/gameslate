@@ -83,7 +83,12 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
 - A visual fix gets an offline check (`tools/ui-check-specs.mjs`, `ui-check-slots.mjs`) or an
   approved screenshot (`tools/ui-baselines.mjs`), proved to fail without it, as a logic fix gets
   a unit test. Prove a CSS check by appending the breakage to the built CSS for one run,
-  in the file that check's page really loads (2026-12-27).
+  in the file that check's page really loads (2026-12-27). Look at its picture at every size the
+  CSS names, a TV's included, and have the check measure that nothing leaves its box: at 1920 x 1080
+  a code's digits stood outside theirs with every check green (2026-12-29).
+- **A check that presses a controller waits 700 ms after the page loads** and after a question opens:
+  a press in the first half second is ignored on purpose (STEAMENTRY-04), which reads as a control
+  that can't be reached (2026-12-29).
 - `yarn ui:demo` also runs in WebKit (Safari's engine) at iPad size: install it once with
   `yarn playwright install webkit` (its system libraries need root:
   `sudo <node> node_modules/playwright-core/cli.js install-deps webkit`, node by its full path).
@@ -139,7 +144,8 @@ It also hands the check the paths it's committing (`GAMESLATE_COMMIT_PATHS`): a 
 gameslate-shipofharkinian's `187a239` carried a lint error the next check caught. Plugin repos
 pick this up from the template by hand, like the tool itself.
 It refuses to commit when the named files changed while the check ran: the core's hook doesn't
-check again, so on 2026-12-15 an edit made during a check went into `9165325` unchecked.
+check again, so on 2026-12-15 an edit made during a check went into `9165325` unchecked. To go on
+meanwhile, work on files it doesn't name, or commit from a second worktree.
 It refuses too when only HEAD moved (another agent committed during the check), and says so: the
 named files are as checked, but on the new HEAD they make a tree no check saw. Run it again. Why
 (2026-12-17): it used to blame "the named files" for that, which sent agents looking for edits.
@@ -245,6 +251,10 @@ see if the code were wrong.
   demo check that holds the old wording is changed with it, not found by the demo.
 - **Words built from another part's string are tested with that part's real string,** never one made up for
   the test: a reason that already ended in a full stop got a second one (#942, #1023, 2026-12-29).
+- **A page that polls and changes things is tested with its answers late, lost and out of order**
+  (`packages/web/src/testing/heldPc.ts` holds each until the test lets it in): a lost read, an older
+  read answered after a change, a second press before the first is answered, an answer after the page
+  was left. Why: Share's tests answered at once, and a lost poll threw away a half-typed name (2026-12-29).
 - **Omitted means omitted with everything on.** A test of what a decoder leaves out decodes with
   every source or group on; one that decodes the shipped set passes while that set is empty.
 - **A gated test sweeps the run.** A test on a real run's snapshots decodes every snapshot, not
@@ -338,9 +348,12 @@ The report (an artifact) and the job summary name each one, with its file and li
 
 - **Kill it with a test**: one that fails on the mutant and passes on the code (break the code by
   hand as above, watch it fail). Never lower `mutation-score-floor.json` to make a night green.
-- The floor per scope only rises: after a better run, `yarn mutation:floor <scope> --update` on
-  that run's downloaded `mutation.json` (in `reports/mutation/<scope>/`) raises it, never lowers it.
-- Spec: `docs/specs/mutation.md` (MUTATION-01 to 05).
+- The floor per scope only rises: after a better run, `gh run download <run> -D reports/mutation`,
+  then `yarn mutation:floor <scope> --update` raises it, never lowers it.
+- A red night opens the issue "mutation: the nightly run is red"; the next green one closes it. A new
+  scheduled job tells someone when it fails, in the change that adds it. Why: this one failed every
+  night for its first eight and nobody knew (#1121).
+- Spec: `docs/specs/mutation.md` (MUTATION-01 to 12).
 
 ## Coverage
 
