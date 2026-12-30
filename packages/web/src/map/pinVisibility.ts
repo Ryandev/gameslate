@@ -82,7 +82,7 @@ export function inShownCategory(lm: MapLandmark, categoryShown: CategoryShown): 
 }
 
 /* Static actor pins are named `act_r<room>_…`. */
-function pinRoom(lm: MapLandmark): number | undefined {
+export function pinRoom(lm: MapLandmark): number | undefined {
     const m = /^act_r(\d+)_/.exec(lm.id);
     return m ? Number(m[1]) : undefined;
 }

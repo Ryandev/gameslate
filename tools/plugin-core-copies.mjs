@@ -5,6 +5,12 @@
  * brings each repo's copy up to date, with the older-or-edited rule). Why: a core change to one
  * of these (the lease, the hook's identity check) reached the plugin repos by hand, and the repos
  * sat on the old copy with no tool saying so (#658).
+ *
+ * A copied file runs in every plugin repo, so a new one is tried by the scaffold test
+ * (`template-scaffold.test.ts`) first. A test's example home folder is put together from parts
+ * (`['', 'home', 'alice'].join('/')`): every repo's machine-paths test refuses it whole. A tool
+ * reads git (a remote's address) rather than a variable, which every repo's `.env.local.example`
+ * would have to list. Why: both failed there and nowhere else (2026-12-30).
  */
 export const CORE_COPIES = [
     ['plugin/tracked-documents.test.ts', 'tests/tracked-documents.test.ts'],
@@ -59,10 +65,26 @@ export const CORE_COPIES = [
     ['tools/old-name.mjs', 'tools/old-name.mjs'],
     ['tools/old-name.d.mts', 'tools/old-name.d.mts'],
     ['plugin/old-name.test.ts', 'tests/old-name.test.ts'],
+    /* a release's page, made from its notes and checked against what changed (RELPAGE-01 to 13) */
+    ['tools/release-notes.mjs', 'tools/release-notes.mjs'],
+    ['tools/release-notes.d.mts', 'tools/release-notes.d.mts'],
+    ['tools/release-private.mjs', 'tools/release-private.mjs'],
+    ['tools/release-private.d.mts', 'tools/release-private.d.mts'],
+    ['tools/release-draft.mjs', 'tools/release-draft.mjs'],
+    ['tools/release-draft.d.mts', 'tools/release-draft.d.mts'],
+    ['tools/release-page.mjs', 'tools/release-page.mjs'],
+    ['tools/release-page.d.mts', 'tools/release-page.d.mts'],
+    ['plugin/release-page.test.ts', 'tests/release-page.test.ts'],
     /* actions pinned to commits, read-only tokens, Dependabot (security audit 2026-12-12, L8) */
     ['plugin/workflow-pins.test.ts', 'tests/workflow-pins.test.ts'],
     ['.github/dependabot.yml', '.github/dependabot.yml'],
 ];
+
+/**
+ * The template's files a repo holds with its own id for `{{id}}`: `[path in the plugin repo, path
+ * in the sdk template]`. Kept in step by the same older-or-edited rule (PCSYNC-14).
+ */
+export const FILLED_COPIES = [['.github/workflows/release.yml', 'github/workflows/release.yml']];
 
 /**
  * The files that must move with the copies but differ per repo (a name, a list the repo adds

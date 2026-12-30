@@ -2,7 +2,7 @@
     "id": "idtech1",
     "name": "Doom",
     "author": "Ryandev",
-    "version": "0.11.0",
+    "version": "0.11.1",
     "sdkApi": 5,
     "minSdk": "0.44.0",
     "games": [
@@ -17,17 +17,7 @@
                         "~/Games/Doom/wads"
                     ],
                     "files": [
-                        "freedoom1.wad",
-                        "freedoom2.wad",
-                        "doom.wad",
-                        "doom2.wad",
-                        "tnt.wad",
-                        "plutonia.wad",
-                        "nerve.wad",
-                        "masterlevels.wad",
-                        "sigil.wad",
-                        "sigil2.wad",
-                        "id1.wad",
+                        "*.wad",
                         "Common.kpf"
                     ],
                     "partial": true
@@ -39,15 +29,7 @@
                         "~/.steam/steam/steamapps/common/Ultimate Doom/rerelease"
                     ],
                     "files": [
-                        "doom.wad",
-                        "doom2.wad",
-                        "tnt.wad",
-                        "plutonia.wad",
-                        "nerve.wad",
-                        "masterlevels.wad",
-                        "sigil.wad",
-                        "sigil2.wad",
-                        "id1.wad",
+                        "*.wad",
                         "Common.kpf"
                     ]
                 }

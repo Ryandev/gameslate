@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { ProblemsResponse, ProblemView } from '@gameslate/sdk';
-import { buildReport, ISSUE_URL, issueLink, MAX_LINK_CHARS, reportable } from './problem-report.js';
+import {
+    buildReport,
+    ISSUE_URL,
+    issueLink,
+    MAX_LINK_CHARS,
+    problemWords,
+    reportable,
+} from './problem-report.js';
 
 const pluginView = (
     id: number,
@@ -95,5 +102,13 @@ describe('the problem report', () => {
         const text = buildReport(pc([pluginView(1, 40)]), '', '2.3.0').text;
         expect(text).toContain('live.js line 40');
         expect(text).not.toMatch(/once|several|2026-/);
+    });
+});
+
+describe('a Map the device could not draw, in a report', () => {
+    it('REPORTS-56: says what the device refused, in words', () => {
+        expect(
+            problemWords({ source: 'page', kind: 'map-not-drawn', reason: 'upload-refused' }),
+        ).toBe("The Map couldn't be drawn: the device refused the Map's picture");
     });
 });

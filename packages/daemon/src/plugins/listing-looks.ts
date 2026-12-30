@@ -69,7 +69,7 @@ export class ListingLooks {
      * the PC's word on where the player's own files are (FILES-19) */
     private stamp(): string {
         const { host, running } = this.disk.live();
-        return `${this.generation}|${host.buildFoldersProblem() ?? ''}|${running?.stamp() ?? ''}`;
+        return `${this.generation}|${host.buildFoldersProblem() ?? ''}|${host.foldersStamp()}|${running?.stamp() ?? ''}`;
     }
 
     private begin(ask: LookAsk): Taken {

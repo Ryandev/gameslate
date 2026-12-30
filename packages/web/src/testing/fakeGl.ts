@@ -1,7 +1,7 @@
 // jsdom has no WebGL: a context that does nothing but remember what it was asked
 /* A graphics context that does nothing but remember what it was asked, with compile and link
  * succeeding (or not). */
-export function fakeGl(o: { compiles?: boolean } = {}) {
+export function fakeGl(o: { compiles?: boolean; error?: number; refusesPicture?: boolean } = {}) {
     const calls: Array<[string, ...unknown[]]> = [];
     const gl: unknown = new Proxy(
         {},
@@ -13,6 +13,10 @@ export function fakeGl(o: { compiles?: boolean } = {}) {
                     calls.push([name, ...args]);
                     if (name === 'getShaderParameter') return o.compiles ?? true;
                     if (name === 'getProgramParameter') return true;
+                    if (name === 'isContextLost') return false;
+                    if (name === 'getError') return o.error ?? 'NO_ERROR';
+                    if (name === 'texImage2D' && o.refusesPicture)
+                        throw new DOMException('refused', 'SecurityError');
                     if (name === 'getUniformLocation') return args[1];
                     if (name.startsWith('create')) return { made: name };
                     return undefined;

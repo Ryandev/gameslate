@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { cellViewFor, layerHidesCells, type MapLayer } from '@gameslate/sdk';
+import { cellViewFor, layerHidesCells, type MapLayer, type MapNotDrawn } from '@gameslate/sdk';
 import { useHeights } from '../hooks/useHeights.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import { baseMapKind } from './base-map-kind.js';
 import { hybridLinesOn, meshLifted } from './map-mode.js';
 import { usePictureUrl } from './usePictureUrl.js';
+import { findFlatSheet, type FlatSheet } from './flat-sheet.js';
+import { postMapNotDrawn } from '../connection/page-problems.js';
 import { keepLoadingMesh, type MeshProblem } from './mesh-load.js';
 import {
     groundShading,
@@ -26,26 +28,34 @@ const PICTURE_TEXT: Record<MeshProblem, string> = {
 const NO_DRAWING_TEXT = 'This map couldn’t be loaded from the PC.';
 const NO_GRAPHICS_TEXT = 'This device can’t draw this map’s picture right now.';
 
-type MeshRead = { cells: boolean } | { problem: MeshProblem };
+/** The floor's mesh file, told apart from every other game's, floor's and build's. */
+const meshKeyOf = (p: MapPartProps['p'], layer: MapLayer): string =>
+    `${p.gameId}:${layer.id}:${p.localAssetsRev ?? ''}:${p.localImageExt}`;
+
+type MeshRead = { cells: boolean; sheet: FlatSheet | null } | { problem: MeshProblem };
 
 /**
  * The layer's local mesh as read so far (null: not yet, or not wanted): whether it names cells
- * (GS3D version 3, MAP-97), or why it isn't here. The read is the one Map3DCanvas then reuses.
+ * (GS3D version 3, MAP-97) and is a flat picture (MAP-598), or why it isn't here. The read is the one Map3DCanvas then reuses.
  */
 function useMeshRead(p: MapPartProps['p'], layer: MapLayer, wanted: boolean): MeshRead | null {
     const { gameId, localAssetsRev: rev = '', localImageExt: ext } = p;
     const [read, setRead] = useState<{ key: string; is: MeshRead } | null>(null);
-    const key = `${gameId}:${layer.id}:${rev}:${ext}`;
+    const key = meshKeyOf(p, layer);
     useEffect(() => {
         if (!wanted || !gameId) return;
         return keepLoadingMesh(
             { gameId, layerId: layer.id, assetRev: rev, imageExt: ext },
             {
-                loaded: data => setRead({ key, is: { cells: data.triangleCells !== null } }),
+                loaded: data => {
+                    /* a camera's floor isn't laid flat by a matrix, and is never tilted (MAP-547) */
+                    const sheet = layer.camera ? null : findFlatSheet(data);
+                    setRead({ key, is: { cells: data.triangleCells !== null, sheet } });
+                },
                 problem: problem => setRead({ key, is: { problem } }),
             },
         );
-    }, [wanted, gameId, layer.id, rev, ext, key]);
+    }, [wanted, gameId, layer.id, layer.camera, rev, ext, key]);
     return wanted && read?.key === key ? read.is : null;
 }
 
@@ -54,21 +64,53 @@ const meshIsPicture = (v: MapPartProps['v']): boolean =>
     v.base.hasMeshLayer &&
     (v.isTiltedOrRotated || (v.base.showRendered3d && !v.base.renderedMapUrl));
 
+/* what one floor's picture was refused for; every other reason is the device's, whatever the floor */
+const isOnePictures = (why: MapNotDrawn): boolean => why === 'upload-refused' || why === 'gl-error';
+
+/** Whether 3D graphics are out for the floor shown: a refused picture is out for its own mesh alone (MAP-600). */
+function useNoGraphics(meshKey: string) {
+    const [deviceRefuses, setDeviceRefuses] = useState(false);
+    const [refusedKey, setRefusedKey] = useState<string | null>(null);
+    return {
+        noGraphics: deviceRefuses || refusedKey === meshKey,
+        onNoGraphics: useCallback(
+            (why: MapNotDrawn) => {
+                postMapNotDrawn(why);
+                if (isOnePictures(why)) setRefusedKey(meshKey);
+                else setDeviceRefuses(true);
+            },
+            [meshKey],
+        ),
+        retry: () => {
+            setDeviceRefuses(false);
+            setRefusedKey(null);
+        },
+    };
+}
+
 /** The floor's mesh for `useBaseMap`: what was read of it, and what the Map says when it can't draw. */
 function useFloorMesh(p: MapPartProps['p'], v: MapPartProps['v'], layer: MapLayer, hides: boolean) {
     const isPicture = meshIsPicture(v);
     const read = useMeshRead(p, layer, v.base.hasMeshLayer && (hides || isPicture));
-    const [noGraphics, setNoGraphics] = useState(false);
+    const { noGraphics, onNoGraphics, retry } = useNoGraphics(meshKeyOf(p, layer));
+    const sheet = read && 'sheet' in read ? read.sheet : null;
+    const readProblem = read && 'problem' in read ? read.problem : null;
     const problem = ((): PictureProblem | null => {
         if (!isPicture) return null;
-        if (noGraphics) return { text: NO_GRAPHICS_TEXT, retry: () => setNoGraphics(false) };
-        return read && 'problem' in read ? { text: PICTURE_TEXT[read.problem], retry: null } : null;
+        if (noGraphics && !sheet) return { text: NO_GRAPHICS_TEXT, retry };
+        return readProblem ? { text: PICTURE_TEXT[readProblem], retry: null } : null;
     })();
     return {
-        hasMesh: v.base.hasMeshLayer && !noGraphics,
+        /* a flat sheet needs no 3D graphics, so a device that has none draws it all the same */
+        hasMesh: v.base.hasMeshLayer && (!noGraphics || sheet !== null),
+        sheet,
+        /* not read yet: no 3D canvas is made for what may turn out to be a flat sheet */
+        pending: isPicture && read === null,
+        /* nor for one that couldn't be read; apart from `pending`, which holds the floor before it */
+        unread: isPicture && readProblem !== null,
         cells: read && 'cells' in read && hides ? read.cells : null,
         problem,
-        onNoGraphics: useCallback(() => setNoGraphics(true), []),
+        onNoGraphics,
     };
 }
 
@@ -97,7 +139,7 @@ export function useBaseMap(
     const { scope } = useSpoilers();
     const hidesCells = layerHidesCells(activeLayer, scope.level);
     const mesh = useFloorMesh(p, v, activeLayer, hidesCells);
-    const kind = baseMapKind({
+    const kindRead = baseMapKind({
         hasMesh: mesh.hasMesh,
         tilted: v.isTiltedOrRotated,
         showRendered: v.base.showRendered3d,
@@ -107,6 +149,7 @@ export function useBaseMap(
         hidesCells,
         meshCells: mesh.cells,
     });
+    const kind = kindRead === 'mesh' && mesh.sheet ? 'sheet' : kindRead;
     const painted = usePaintedPicture(v);
     /* a floor hiding cells draws nothing without its plan */
     const noDrawing = kind === 'none' && v.floorplanSettled && v.vectorFloorplan === null;
@@ -131,6 +174,9 @@ export function useBaseMap(
     const reference = shadingReference({ playerY: p.yCoord, onPlayerFloor, floorHeight });
     return {
         kind,
+        sheet: mesh.sheet,
+        meshPending: mesh.pending,
+        meshUnread: mesh.unread,
         pictureProblem:
             mesh.problem ??
             painted.problem ??

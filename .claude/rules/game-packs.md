@@ -113,6 +113,17 @@ The maintainer's rule (2026-12-01): a game added to GameSlate ships with map sup
 - **A map built from the player's own files:** an asset extractor turns the game's level or
   course data into map layers in the same coordinates as `position` (Mario Kart 64's
   `mk64-assets.ts` is the worked example). Nothing derived from the game is committed.
+- **The Map is the game's real place, not the map the game shows its player.** **Decided (the maintainer,
+  2026-12-30):** "our map as a general rule should be the game not the map from the game". Draw the
+  streets and rooms from the level's own geometry, collision or scenery. The game's map screen may
+  say where a room lies, its floor and its name, and may be a second view. Where the real place
+  can't be drawn, show the maintainer a trial of both before building on the game's map. Why:
+  Silent Hill's paper map and Resident Evil 2's map pages shipped without anyone asking: no outline
+  or tilt, and Silent Hill's is empty until its sheet is picked up.
+  **Render is offered only where the real place can be drawn well from the game's own graphics**
+  (the maintainer, 2026-12-30: "if we cannot render from their assets we dont offer render").
+  Otherwise the game has Outline alone, and plain shapes are never labelled Render (Metroid
+  Prime's were).
 - **A projection check:** a position read live lands on the drawn map (a route, a TAS snapshot
   or a live run), with a test where the map data allows.
 

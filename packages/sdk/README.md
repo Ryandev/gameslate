@@ -97,8 +97,28 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.56.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract.
+`0.5.x` to `0.57.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract.
 
+- **0.57.0** (PAIRING-137 to 139): a paired device in `PairingView` may carry `givenName`, the name
+  typed for it, beside `name`, the PC's guess; `PairingRenameBodySchema`, `DEVICE_NAME_MAX` and
+  `deviceLabel(device)` go with it. Core-internal: a plugin never sees it.
+- **0.57.0** (FILES-34 to 42, SETTINGS-857): the plugin listing says what is read folder by folder
+  (`places`: `readPlaces`, `mergedPlaces`), each marked with whether it is on the PC and why one that is there is not used, and names the PC's
+  home folder once (`home`) to a paired screen; `files.notHere` is gone. Each says too whether the
+  player switched it off (`blocked`, and `offInside` for one inside a `*`), and a folder found for a game has all its question lists (`found.asked`). A manifest folder holding a character that isn't drawn is refused
+  (no released plugin has one); a plugin changes nothing else.
+- **0.57.0** (RELPAGE-01 to RELPAGE-13): a new plugin repo's release has a page players can read, made from
+  `release-notes/<version>.md`, which is written before the tag: a title, what to do first, and a few bullets
+  per game that changed, with the change log folded below. `node tools/release-page.mjs check <version>` says
+  what is missing, and the release stops without notes that fit what changed. An existing repo takes
+  `tools/release-page.mjs`, `release-notes.mjs`, `release-private.mjs`, `release-draft.mjs`, `plugin/release-page.test.ts` and the
+  template's `.github/workflows/release.yml` (with its own id for `{{id}}`) together.
+- **0.57.0** (TEMPLATE-18): `@gameslate/sdk/testing` exports `playOutOfOrder(catalogue, needed, story?)`, for a plugin's own
+  tests. `needed` lists the steps the story can't go on without, each with those that must be done before it. It gives a line
+  for each needed step Next would keep a player from: its chapter comes after one that ends on a step they can leave out, or
+  its own chapter's last step can be done first, or one that waits for it is told in an earlier chapter. It throws when a step
+  left out reads done all the same (a story told by one number): list what waits for it. Never import it from `live.ts`; a plugin whose tests import it needs this sdk
+  version in its devDependency, and no `minSdk`.
 - **0.56.0** (MISSIONS-67 to MISSIONS-72, #1129): a walkthrough's chapter and step may carry a `when` (a
   condition): which of a game's stories it belongs to. While it isn't met, or can't be read yet, it
   isn't there: not drawn, not counted, never Next, no mark on the Map, and a chapter left with no

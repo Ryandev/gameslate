@@ -11,8 +11,8 @@ _The map page reading Freedoom, a free game (BSD licence). It is the app's own s
 Beside the map there are pages for your inventory, your missions, the game's quick-reference pages
 (revealed as you progress) and a hint chat that knows your progress and won't spoil what is ahead.
 You can try the app in your browser, with nothing to install, at the
-[live demo](https://ryandev.github.io/gameslate/demo/); the project's site is
-[ryandev.github.io/gameslate](https://ryandev.github.io/gameslate/).
+[live demo](https://mabelguide.github.io/mabelguide/demo/); the project's site is
+[mabelguide.github.io/mabelguide](https://mabelguide.github.io/mabelguide/).
 
 ## Supported games and systems
 

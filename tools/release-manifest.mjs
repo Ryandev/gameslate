@@ -4,7 +4,8 @@
  * workflow:
  *   build --tag <vX.Y.Z>   after `yarn package:windows`: writes release/update-manifest.json for
  *                          the zip and release/linux-manifest.json for the tarball (its own
- *                          entry), with the tag's annotation as the release notes
+ *                          entry), with the tag's annotation as the release notes, which must
+ *                          be what release-notes/<X.Y.Z>.md says (RELPAGE-11)
  *   build --rehearsal      the same with no tag (a rehearsal run of the workflow, UPDATES-28):
  *                          package.json's version and REHEARSAL_NOTES, which the signer refuses
  *   sign <dir>             in the signing job: checks the committed release-key statement against
@@ -18,6 +19,7 @@ import { isDeepStrictEqual } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseNotes, plainText } from './release-notes.mjs';
 import { readNodePin } from './package-windows-tester.mjs';
 import {
     LINUX_PRODUCT,
@@ -64,10 +66,33 @@ export function tagNotes(repoRoot, tag) {
     ]);
 }
 
+const notesFile = tag => `release-notes/${tag.slice(1)}.md`;
+
+/* the checked-out notes as plain text, which is all a tag or a manifest may say */
+function notesText(repoRoot, tag) {
+    const file = notesFile(tag);
+    if (!fs.existsSync(path.join(repoRoot, file)))
+        throw new Error(`${tag} has no ${file}: the notes go in before the tag`);
+    return plainText(parseNotes(read(repoRoot, file).toString('utf8'))).trim();
+}
+
+/* the page's source says what the tag says: `release-page.mjs tag-message` makes the one from the other */
+function checkTagSaysTheNotes(repoRoot, tag, message) {
+    if (message.trim() !== notesText(repoRoot, tag))
+        throw new Error(
+            `${tag}'s message isn't what ${notesFile(tag)} says: tag with the text ` +
+                `node tools/release-page.mjs tag-message ${tag.slice(1)} prints`,
+        );
+}
+
 /** The notes `build`'s arguments name: the tag's (`--tag <vX.Y.Z>`) or a rehearsal's (`--rehearsal`). */
 export function manifestNotes(repoRoot, args) {
     const [flag, tag] = args;
-    if (args.length === 2 && flag === '--tag' && tag) return tagNotes(repoRoot, tag);
+    if (args.length === 2 && flag === '--tag' && tag) {
+        const notes = tagNotes(repoRoot, tag);
+        checkTagSaysTheNotes(repoRoot, tag, notes);
+        return notes;
+    }
     if (args.length === 1 && flag === '--rehearsal') return REHEARSAL_NOTES;
     throw new Error(USAGE);
 }
@@ -178,6 +203,13 @@ export function checkManifestIsOurs(repoRoot, manifestBytes, tag) {
             throw new Error(`${MANIFEST}'s ${field} isn't this checkout's: not signing it`);
 }
 
+/* the build job ran every dependency: the notes Settings will show are held to the repo's own */
+function checkNotesAreOurs(repoRoot, name, manifestBytes, tag) {
+    const { notes } = JSON.parse(manifestBytes.toString('utf8'));
+    if (notes !== notesText(repoRoot, tag))
+        throw new Error(`${name}'s notes aren't what ${notesFile(tag)} says: not signing it`);
+}
+
 function readCapped(file) {
     if (fs.statSync(file).size > MAX_MANIFEST_BYTES)
         throw new Error(`${path.basename(file)} is over ${MAX_MANIFEST_BYTES} bytes`);
@@ -212,8 +244,10 @@ export function signRelease(repoRoot, dir, { env, nowMs, tag }) {
         );
     const manifest = readCapped(path.join(dir, MANIFEST));
     checkManifestIsOurs(repoRoot, manifest, tag);
+    checkNotesAreOurs(repoRoot, MANIFEST, manifest, tag);
     const linux = readCapped(path.join(dir, LINUX_MANIFEST));
     checkLinuxManifestIsOurs(repoRoot, linux, tag);
+    checkNotesAreOurs(repoRoot, LINUX_MANIFEST, linux, tag);
     fs.writeFileSync(path.join(dir, `${MANIFEST}.sig`), signFile('manifest', manifest, key));
     fs.writeFileSync(
         path.join(dir, `${LINUX_MANIFEST}.sig`),

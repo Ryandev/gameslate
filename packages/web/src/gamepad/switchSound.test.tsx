@@ -2,6 +2,7 @@ import { act, useEffect, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsPage } from '../panels/SettingsPage.js';
+import { skipQuietTime } from '../testing/quietTime.js';
 import { settingsProps } from '../testing/settingsProps.js';
 import {
     forgetAudio,
@@ -395,6 +396,8 @@ describe('STEAMENTRY-22: Settings itself makes the sound', () => {
             );
         const sw = find();
         expect(sw?.getAttribute('aria-checked')).toBe('true');
+        /* the page put this switch in focus just now: a press straight after is a double press's (STEAMENTRY-28) */
+        skipQuietTime();
         heard.push([]);
         act(() => {
             sw?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));

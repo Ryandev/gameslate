@@ -46,6 +46,8 @@ export function pageRecord(
     webDistDir: string,
     say: (line: string) => void = line => console.error(line),
 ): ProblemRecord {
+    if (body.kind === 'map-not-drawn')
+        return { source: 'page', kind: body.kind, reason: body.reason };
     const base: ProblemRecord = { source: 'page', kind: body.kind };
     if (!body.script || !body.at) return base;
     const script = path.join(webDistDir, 'assets', body.script);

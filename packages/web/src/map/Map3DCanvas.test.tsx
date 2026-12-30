@@ -133,6 +133,7 @@ describe('MAP-587: a graphics context the device takes back', () => {
         render(cloneElement(canvasOf(shown), { onNoGraphics }));
         await settle();
         expect(onNoGraphics).toHaveBeenCalledTimes(1);
+        expect(onNoGraphics).toHaveBeenCalledWith('no-context');
     });
 
     it('stops after three losses in a short time, and says so instead of making canvases for ever', async () => {
@@ -150,7 +151,7 @@ describe('MAP-587: a graphics context the device takes back', () => {
         expect([await lose(), await lose()]).toEqual([true, true]);
         expect(onNoGraphics).not.toHaveBeenCalled();
         expect(await lose()).toBe(false);
-        expect(onNoGraphics).toHaveBeenCalledTimes(1);
+        expect(onNoGraphics.mock.calls).toEqual([['contexts-lost']]);
     });
 
     it('losses far apart are each drawn again', async () => {
@@ -168,5 +169,98 @@ describe('MAP-587: a graphics context the device takes back', () => {
             expect(r.container.querySelector('canvas')).not.toBe(old);
         }
         expect(onNoGraphics).not.toHaveBeenCalled();
+    });
+});
+
+describe('MAP-600: a device that refuses the picture says so instead of a blank canvas', () => {
+    const shown = cellViewFor(layer, state(1), 'found');
+    it.each([
+        ['no-shader', { compiles: false }],
+        ['upload-refused', { refusesPicture: true }],
+        ['gl-error', { error: 1285 }],
+    ] as const)('%s', async (why, fault) => {
+        const f = fakeGl(fault);
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(f.gl as never);
+        const onNoGraphics = vi.fn();
+        render(cloneElement(canvasOf(shown), { onNoGraphics }));
+        await settle();
+        expect(onNoGraphics.mock.calls).toEqual([[why]]);
+    });
+
+    it('a card with nothing wrong is asked once a load and says nothing', async () => {
+        const f = fakeGl();
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(f.gl as never);
+        const onNoGraphics = vi.fn();
+        render(cloneElement(canvasOf(shown), { onNoGraphics }));
+        await settle();
+        document.dispatchEvent(new Event('visibilitychange'));
+        await settle();
+        expect(onNoGraphics).not.toHaveBeenCalled();
+        expect(f.named('getError')).toHaveLength(1);
+    });
+});
+
+describe('MAP-599: a drawn frame that may be gone is drawn again', () => {
+    const shown = cellViewFor(layer, state(1), 'found');
+    let resized: () => void = () => undefined;
+    beforeEach(() => {
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                constructor(changed: () => void) {
+                    resized = changed;
+                }
+                observe() {}
+                disconnect() {}
+            },
+        );
+    });
+    afterEach(() => vi.unstubAllGlobals());
+    async function drawnCanvas() {
+        const f = fakeGl();
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(f.gl as never);
+        const r = render(canvasOf(shown));
+        await settle();
+        return { r, draws: () => f.named('drawElements').length };
+    }
+    const frame = (ms = 40) => act(() => new Promise<void>(done => setTimeout(done, ms)));
+
+    it('on the frame after a load', async () => {
+        const { draws } = await drawnCanvas();
+        await frame();
+        expect(draws()).toBe(2);
+    });
+
+    it('when the page is seen again, and not when it is hidden', async () => {
+        const { draws } = await drawnCanvas();
+        await frame();
+        const seen = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+        document.dispatchEvent(new Event('visibilitychange'));
+        await frame();
+        expect(draws()).toBe(2);
+        seen.mockReturnValue('visible');
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('pageshow'));
+        await frame();
+        expect(draws()).toBe(3);
+    });
+
+    it('once the size has settled, not at each step of a pinch', async () => {
+        const { draws } = await drawnCanvas();
+        await frame();
+        for (let i = 0; i < 5; i++) resized();
+        expect(draws()).toBe(2);
+        await frame(400);
+        expect(draws()).toBe(3);
+    });
+
+    it('never after the Map has gone', async () => {
+        const { r, draws } = await drawnCanvas();
+        await frame();
+        resized();
+        r.unmount();
+        document.dispatchEvent(new Event('visibilitychange'));
+        await frame(400);
+        expect(draws()).toBe(2);
     });
 });

@@ -84,6 +84,9 @@ belongs to, and here only when every plugin needs it.
    ^0.14.0" or later, to that version. Never set it to the sdk you build with: an older core
    would refuse a plugin that uses nothing new. A core older than 0.14.0 refuses a manifest with
    the key, so the schema refuses a `minSdk` below 0.14.0: older features need no `minSdk`.
+8. **Notes for players**: `release-notes/<version>.md`, written before the tag, says per game what a player
+   notices (`.claude/rules/commits-and-releases.md`); `node tools/release-page.mjs check <version>` passes.
+   The release stops without them.
 
 ## 1. Pick the state source
 

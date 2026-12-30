@@ -59,6 +59,9 @@ each unchanged, and the sync brings an existing repo to it.
 - **PCSYNC-10** `--repo <dir>` (repeatable) syncs that folder in place of every repo beside the
   core, a git worktree of a plugin repo included; a folder with no `plugin/manifest.json` is
   refused with exit 2, naming it.
+- **PCSYNC-14** A repo's `.github/workflows/release.yml` follows the rule of PCSYNC-08 against the
+  template's, with the plugin's id where the template says `{{id}}` (`FILLED_COPIES`). A repo with a step
+  of its own there is reported `edited`: its copy is brought up to date by hand.
 - **PCSYNC-11** `yarn release-plugins` runs the sync's report on each repo it is about to release
   and says, before releasing, which are out of step and the command that updates them
   (`yarn plugins:claude --write`). It warns and goes on: a repo's edited copy can't be fixed by

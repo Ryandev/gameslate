@@ -409,8 +409,8 @@ export function MapMarkers(props: {
     /** what NEXT names, for the pins that stand for a goal (MAP-442); none: none is marked */
     nextGoal?: NextGoal | null;
     placeMarks?: PlaceMarks;
-    /** the live actor that carries the mark where the goal's own pin is left out for it (MAP-399) */
-    nextActorId?: string;
+    /** the live actors that carry the mark where a pin of Next's is left out for them (MAP-399, MAP-597) */
+    nextActorIds?: ReadonlySet<string>;
 }) {
     const { view, art, onOpen, noteDraft, grouping } = props;
     const { singles, clusters, drawnAt } = layoutLandmarks({ ...props, nextId: props.nextPinId });
@@ -423,7 +423,7 @@ export function MapMarkers(props: {
             <LiveActors
                 npcs={props.npcs}
                 enemies={props.enemies}
-                nextActorId={props.nextActorId}
+                nextActorIds={props.nextActorIds}
                 view={view}
                 token={token}
                 onOpen={onOpen}

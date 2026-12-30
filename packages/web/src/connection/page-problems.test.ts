@@ -4,6 +4,7 @@ import type { PageProblemBody } from '@gameslate/sdk';
 import {
     ownScript,
     rejectionBody,
+    postMapNotDrawn,
     reportPageProblems,
     uncaughtErrorBody,
 } from './page-problems.js';
@@ -114,5 +115,17 @@ describe("sending the page's failures", () => {
         const err = new Error(message);
         err.stack = `${message}\nload@${SCRIPT}:2:30`;
         expect(rejectionBody(err, ORIGIN)).toEqual({ kind: 'unhandled-rejection' });
+    });
+});
+
+describe('a Map the device could not draw', () => {
+    it('REPORTS-56: tells the PC one word of ours, once each in a page’s life', () => {
+        const sent: PageProblemBody[] = [];
+        for (const why of ['gl-error', 'gl-error', 'no-context'] as const)
+            postMapNotDrawn(why, b => sent.push(b));
+        expect(sent).toEqual([
+            { kind: 'map-not-drawn', reason: 'gl-error' },
+            { kind: 'map-not-drawn', reason: 'no-context' },
+        ]);
     });
 });
