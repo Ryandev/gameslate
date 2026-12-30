@@ -8,7 +8,7 @@ import {
     type IpcEndpoint,
     processesOf,
     type GamePlugin,
-    type PluginSession,
+    type ReadingSession,
     type ConsoleImage,
     type MemoryReader,
 } from '@gameslate/sources';
@@ -239,7 +239,7 @@ export interface WrapperReading {
 export class WrappedGame {
     private pid: number | null = null;
     private plugin: PinnedSource | null = null;
-    private session: PluginSession | null = null;
+    private session: ReadingSession | null = null;
     private lastOpenError: string | null = null;
     private readonly unclaimed = new UnclaimedConsoles();
     private readonly refusedNotices = new Set<string>();
@@ -291,6 +291,11 @@ export class WrappedGame {
             return;
         }
         const state = this.session?.poll();
+        /* closed in the emulator, or another loaded: looked for afresh at the next tick */
+        if (this.session?.gone()) {
+            this.stop();
+            return;
+        }
         if (!state || !this.plugin) return;
         const readBy = this.reading.providers.get(this.plugin.gameId);
         sendState(this.link, this.reading.problems, bridgeStateMessage(this.plugin, readBy, state));
@@ -304,7 +309,7 @@ export class WrappedGame {
         plugin: PinnedSource,
         reader: MemoryReader,
         emulated: ConsoleImage | undefined,
-    ): PluginSession | null {
+    ): ReadingSession | null {
         try {
             return openPluginSession(plugin, reader, emulated);
         } catch (e) {

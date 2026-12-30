@@ -77,7 +77,7 @@ export function createSnesPlatform(files: SnesFiles = {}): Platform<SnesImage> {
     const platform: Platform<SnesImage> = {
         id: 'snes',
         label: 'Super Nintendo',
-        emulatorPrograms: [RETROARCH_PROGRAM, /^snes9x(?:-gtk|-x64)?(?:\.exe)?$/i],
+        emulatorPrograms: [RETROARCH_PROGRAM, /^snes9x(?:-gtk|-qt|-x64)?(?:\.exe)?$/i],
         identify: args => {
             for (const arg of args) {
                 if (!ROM_FILE.test(arg)) continue;

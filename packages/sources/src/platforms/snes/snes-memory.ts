@@ -1,5 +1,6 @@
 import createDebug from 'debug';
 import { Bytes, guard } from '@gameslate/sdk';
+import { monotonicMs } from '../../clock.js';
 import { regionsAtLeast } from '../common/code-search.js';
 import type { ConsoleMemory, ProcessMemory } from '../common/console-memory.js';
 import { RAM_NOT_FOUND_MS, RamNotFoundError, type RamSearch } from '../common/ram-locator.js';
@@ -19,8 +20,10 @@ import { SNES_HEADER_ADDRESS, snesBuildId, type SnesRom } from './snes-rom.js';
  *   3. the table then names RAM itself: banks 7E and 7F, and 00:0000 to 00:1FFF, its first 8 KB.
  * All 42 of those entries must agree. The emulator reads the game's memory through this table, so
  * what it names is the RAM the game runs on, not a copy (a save state, rewind) that looks like it.
- * RetroArch can load another game without restarting, so every read checks that the table still
- * leads to this cartridge's header.
+ * RetroArch can close a game and load one without restarting, so every read checks that the table
+ * still names the same RAM and leads to this cartridge's header, wherever that is now: the core
+ * asks for new room for the cartridge each time. Once it hasn't for GONE_MS, the memory says it is
+ * gone, and the reader ends the session and looks afresh.
  */
 
 const log = createDebug('gameslate:snes');
@@ -46,6 +49,11 @@ const ROM_BUFFER_BYTES = 0x800000;
 /* RetroArch keeps the file it read beside the core's copy, and a frontend may hold more */
 const MAX_HEADERS = 16;
 
+/** How long the game may not be there, in a row, before its memory is given up. */
+const GONE_MS = 5_000;
+/* while it isn't there, how often the process's mappings are listed again */
+const REMAP_MS = 1_000;
+
 const hex = (n: bigint) => `0x${n.toString(16)}`;
 
 /** Blocks 00:8000 to 00:FFFF of the table, when the cartridge's header is at `header`. */
@@ -57,45 +65,72 @@ function romPointers(header: bigint): Uint8Array {
     return bytes;
 }
 
-/** Where a cartridge's header is in the emulator, and the table that leads to it. */
+/** Snes9x's table in the emulator, and the RAM it named when it was found. */
 interface Found {
-    readonly header: bigint;
     readonly table: bigint;
+    readonly wram: bigint;
+}
+
+/** A piece of the table: whether `count` of its entries from `first` all hold `pointer`. */
+const allHold = (
+    v: DataView,
+    { first, count }: { first: number; count: number },
+    pointer: bigint,
+): boolean =>
+    Array.from({ length: count }, (_, i) =>
+        v.getBigUint64((first + i) * POINTER_BYTES, true),
+    ).every(p => p === pointer);
+
+/** `count` entries of the table from block `first`, or null when they can't be read. */
+function entriesAt(
+    mem: ProcessMemory,
+    table: bigint,
+    { first, count }: { first: number; count: number },
+): DataView | null {
+    const bytes = mem.read(table + BigInt(first * POINTER_BYTES), count * POINTER_BYTES);
+    return bytes && new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 }
 
 const sameBytes = (a: Uint8Array | null, b: Uint8Array): boolean =>
     a !== null && b.every((v, i) => a[i] === v);
 
-/** Whether the emulator still runs `rom` where it was found: another game loaded since is told by
- * the table's pointers to bank 0, or by the header they lead to. */
-const isLoaded = (mem: ProcessMemory, rom: SnesRom, { header, table }: Found): boolean =>
-    sameBytes(
-        mem.read(table + BigInt(ROM_BLOCK * POINTER_BYTES), ROM_BLOCKS * POINTER_BYTES),
-        romPointers(header),
-    ) && sameBytes(mem.read(header, rom.header.length), rom.header);
+/** Whether the emulator runs `rom` on the RAM it was found with: the table still names that RAM,
+ * and leads to the cartridge's header, which may have moved since. */
+function isLoaded(mem: ProcessMemory, rom: SnesRom, { table, wram }: Found): boolean {
+    const bank0 = entriesAt(mem, table, { first: 0, count: BLOCKS_PER_BANK });
+    const ram = entriesAt(mem, table, WRAM_BLOCKS);
+    if (!bank0 || !ram || !namesWram(bank0, ram, wram)) return false;
+    const pointer = bank0.getBigUint64(ROM_BLOCK * POINTER_BYTES, true);
+    if (!allHold(bank0, { first: ROM_BLOCK, count: ROM_BLOCKS }, pointer)) return false;
+    /* a pointer that is no pointer (the table being cleared) must stay a 64-bit address */
+    const header = BigInt.asUintN(64, pointer + BigInt(SNES_HEADER_ADDRESS));
+    return sameBytes(mem.read(header, rom.header.length), rom.header);
+}
+
+/* banks 7E and 7F of the table */
+const WRAM_BLOCKS = { first: WRAM_BANK * BLOCKS_PER_BANK, count: 2 * BLOCKS_PER_BANK };
+
+/** Whether the table's bank 0 and its banks 7E and 7F name RAM at `wram`, in all 34 entries. */
+const namesWram = (bank0: DataView, ram: DataView, wram: bigint): boolean =>
+    allHold(bank0, { first: 0, count: LOW_RAM_BLOCKS }, wram) &&
+    allHold(ram, { first: 0, count: BLOCKS_PER_BANK }, wram) &&
+    allHold(ram, { first: BLOCKS_PER_BANK, count: BLOCKS_PER_BANK }, wram + BANK_BYTES);
 
 /** The RAM a table at `table` names, or null when it isn't Snes9x's table. */
 function wramNamedBy(mem: ProcessMemory, table: bigint): bigint | null {
-    const bytes = mem.read(table, MAP_BLOCKS * POINTER_BYTES);
-    if (!bytes) return null;
-    const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    const all = (first: number, count: number, pointer: bigint) =>
-        Array.from({ length: count }, (_, i) =>
-            v.getBigUint64((first + i) * POINTER_BYTES, true),
-        ).every(p => p === pointer);
-    const wram = v.getBigUint64(WRAM_BANK * BLOCKS_PER_BANK * POINTER_BYTES, true);
-    const named =
-        wram !== 0n &&
-        all(WRAM_BANK * BLOCKS_PER_BANK, BLOCKS_PER_BANK, wram) &&
-        all((WRAM_BANK + 1) * BLOCKS_PER_BANK, BLOCKS_PER_BANK, wram + BANK_BYTES) &&
-        all(0, LOW_RAM_BLOCKS, wram);
-    return named && mem.read(wram, SNES_WRAM_BYTES) !== null ? wram : null;
+    const bank0 = entriesAt(mem, table, { first: 0, count: BLOCKS_PER_BANK });
+    const ram = entriesAt(mem, table, WRAM_BLOCKS);
+    if (!bank0 || !ram) return null;
+    const wram = ram.getBigUint64(0, true);
+    return wram !== 0n && namesWram(bank0, ram, wram) && mem.read(wram, SNES_WRAM_BYTES) !== null
+        ? wram
+        : null;
 }
 
 interface LoadedGame {
     readonly buildId: string;
     readonly commandLine: readonly string[];
-    /** whether the cartridge the RAM was found with is still the one loaded */
+    /** whether the cartridge the RAM was found with is loaded, on that RAM */
     readonly isStillLoaded: () => boolean;
 }
 
@@ -103,6 +138,9 @@ interface LoadedGame {
 export class SnesMemory implements ConsoleMemory {
     readonly byteOrder = 'little';
     readonly moduleBase = 0n;
+    /* since when no read found the game there, and when its mappings were last listed for it */
+    private unreadSince: number | null = null;
+    private remappedAt = -Infinity;
 
     constructor(
         private readonly mem: ProcessMemory,
@@ -128,9 +166,30 @@ export class SnesMemory implements ConsoleMemory {
         );
     }
 
-    /** null outside work RAM, and once another cartridge is loaded */
+    /** null outside work RAM, and while the cartridge isn't loaded on it */
     read(address: bigint, byteLength: number): Bytes | null {
         if (!this.isValidRange(address, byteLength)) return null;
+        const bytes =
+            this.readLoaded(address, byteLength) ??
+            /* the cartridge may have moved to memory mapped since the mappings were listed */
+            (this.remap() ? this.readLoaded(address, byteLength) : null);
+        this.unreadSince = bytes ? null : (this.unreadSince ?? monotonicMs());
+        return bytes;
+    }
+
+    /** Whether the game has not been there for GONE_MS in a row. */
+    isGone(): boolean {
+        return this.unreadSince !== null && monotonicMs() - this.unreadSince >= GONE_MS;
+    }
+
+    private remap(): boolean {
+        if (monotonicMs() - this.remappedAt < REMAP_MS) return false;
+        this.remappedAt = monotonicMs();
+        this.mem.refreshMappings?.();
+        return true;
+    }
+
+    private readLoaded(address: bigint, byteLength: number): Bytes | null {
         const bytes = this.mem.read(this.wramBase + (address - SNES_WRAM_ADDRESS), byteLength);
         /* asked after the read, so what was read is this cartridge's */
         return bytes && this.game.isStillLoaded() ? new Bytes(bytes) : null;
@@ -141,7 +200,8 @@ export class SnesMemory implements ConsoleMemory {
     }
 
     refreshMappings(): void {
-        /* Snes9x's RAM is a variable of its own: it stays where it is while the core is loaded */
+        /* nothing to do: Snes9x's RAM is a variable of its own, so it stays where it is while the
+         * core is loaded, and `read` lists the mappings again when the game isn't there */
     }
 }
 
@@ -211,30 +271,25 @@ export function snesMemoryOf(
         if (hits.length > 0) progress.set(key, known);
     }
     const tableKey = (header: bigint) => `${key}:table:${hex(header)}`;
-    let isPending = false;
+    /* one table's search at a time: each reads the whole of the emulator's memory */
     for (const header of known.headers.filter(h => !known.tables.has(h))) {
         const hits = searches.hits(
             tableKey(header),
             jobFor(romPointers(header), MAP_BLOCKS * POINTER_BYTES),
         );
-        if (hits === 'pending') isPending = true;
-        else
-            known.tables.set(
-                header,
-                hits.map(h => h.at - BigInt(ROM_BLOCK * POINTER_BYTES)),
-            );
+        if (hits === 'pending') return null;
+        known.tables.set(
+            header,
+            hits.map(h => h.at - BigInt(ROM_BLOCK * POINTER_BYTES)),
+        );
     }
-    if (isPending) return null;
     progress.delete(key);
     /* a cartridge smaller than its banks shows up again in later ones, so most hits aren't bank
      * 0's: wramNamedBy tells. A hit can be seconds old: isLoaded asks again. */
-    const live = [...known.tables].flatMap(([header, tables]) =>
-        tables.flatMap(table => {
-            const wram = wramNamedBy(mem, table);
-            const at = { header, table };
-            return wram !== null && isLoaded(mem, rom, at) ? [{ wram, at }] : [];
-        }),
-    );
+    const live = [...known.tables.values()].flat().flatMap(table => {
+        const wram = wramNamedBy(mem, table);
+        return wram !== null && isLoaded(mem, rom, { table, wram }) ? [{ table, wram }] : [];
+    });
     guard(
         new Set(live.map(l => l.wram)).size <= 1,
         `the game's RAM is in ${live.length} places in the emulator's memory: ${buildId} runs in more than one Super Nintendo there, as RetroArch's run-ahead with a second instance does`,
@@ -253,6 +308,6 @@ export function snesMemoryOf(
     searches.forget(`${key}:header`);
     searches.forget(key);
     log('%s: work RAM at %s, named by Snes9x', buildId, hex(first.wram));
-    const isStillLoaded = () => isLoaded(mem, rom, first.at);
+    const isStillLoaded = () => isLoaded(mem, rom, first);
     return new SnesMemory(mem, first.wram, { buildId, commandLine, isStillLoaded });
 }

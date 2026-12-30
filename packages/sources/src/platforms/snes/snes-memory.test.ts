@@ -8,6 +8,7 @@ import { snesMemoryOf, SNES_WRAM_BYTES } from './snes-memory.js';
 import { createSnesPlatform } from './snes-platform.js';
 import { readSnesRom, snesBuildId, snesRomSha1 } from './snes-rom.js';
 import {
+    FAKE_SNES9X_BYTES,
     fakeSnes9x,
     fakeSnesRom,
     FAKE_WRAM_MARK,
@@ -56,7 +57,7 @@ async function attach(bytes: Uint8Array, options: FakeSnes9xOptions = {}) {
 
 describe('work RAM in Snes9x', () => {
     it.each([{ hiRom: false }, { hiRom: true }])(
-        "is what Snes9x's table names, not aligned to a word of its own ($hiRom HiROM)",
+        "SETTINGS-855: is what Snes9x's table names, not aligned to a word of its own ($hiRom HiROM)",
         async options => {
             const memory = await attach(fakeSnes9x(START, options), options);
             if (memory === 'none') throw new Error('not found');
@@ -83,11 +84,11 @@ describe('work RAM in Snes9x', () => {
                 t.fill(0x10010n, 0x7f0, 0x800);
             },
         ],
-    ])('is not taken from a table with %s', async (_, spoil) => {
+    ])('SETTINGS-855: is not taken from a table with %s', async (_, spoil) => {
         expect(await attach(fakeSnes9x(START, { spoil: t => void spoil(t) }))).toBe('none');
     });
 
-    it('is not taken from a copy of RAM no table names', async () => {
+    it('SETTINGS-855: is not taken from a copy of RAM no table names', async () => {
         const whole = fakeSnes9x(START);
         const copied = new Uint8Array(whole.length * 2);
         copied.set(whole);
@@ -161,7 +162,7 @@ describe('another cartridge, or two of one', () => {
             (b: Uint8Array) =>
                 b.fill(0, 4 + SNES_WRAM_BYTES + 4 + 64, 4 + SNES_WRAM_BYTES + 4 + 72),
         ],
-    ])('reads nothing once a different game is loaded: %s', async (_, load) => {
+    ])('SETTINGS-856: reads nothing once a different game is loaded: %s', async (_, load) => {
         const bytes = fakeSnes9x(START);
         const before = Uint8Array.from(bytes);
         const memory = await attachTo(processOf(bytes), new MemorySearches(), () => {});
@@ -171,6 +172,31 @@ describe('another cartridge, or two of one', () => {
         /* and reads on when the first is back where it was */
         bytes.set(before);
         expect(memory.read(0x7e0100n, 4)?.data).toEqual(FAKE_WRAM_MARK);
+    });
+
+    it('SETTINGS-855: searches for one table at a time, however many headers there are', async () => {
+        const bytes = fakeSnes9x(START);
+        const three = new Uint8Array(bytes.length * 3);
+        three.set(bytes);
+        three.set(fakeSnesRom(), bytes.length);
+        three.set(fakeSnesRom(), bytes.length * 2);
+        const searches = new MemorySearches();
+        const realHits = searches.hits.bind(searches);
+        const running = new Set<string>();
+        const tables = new Set<string>();
+        let most = 0;
+        vi.spyOn(searches, 'hits').mockImplementation((key, job) => {
+            const hits = realHits(key, job);
+            if (key.includes(':table:')) tables.add(key);
+            if (hits === 'pending') running.add(key);
+            else running.delete(key);
+            most = Math.max(most, running.size);
+            return hits;
+        });
+        const memory = await attachTo(processOf(three), searches, () => {});
+        expect(memory.wramBase).toBe(START + 4n);
+        expect(tables.size).toBe(3);
+        expect(most).toBe(1);
     });
 
     it('is not attached to a game that has gone since its table was found', async () => {
@@ -197,7 +223,7 @@ describe('another cartridge, or two of one', () => {
         expect(attached).toBe(0);
     });
 
-    it('says why when the cartridge runs twice', async () => {
+    it('SETTINGS-855: says why when the cartridge runs twice', async () => {
         const one = fakeSnes9x(START);
         const both = new Uint8Array(one.length * 2);
         both.set(one);
@@ -221,7 +247,7 @@ describe('another cartridge, or two of one', () => {
     it.each([
         [0x13, 'Super FX'],
         [0x35, 'SA-1'],
-    ])('is refused with a second processor (%i, %s)', (chips, name) => {
+    ])('SETTINGS-854: is refused with a second processor (%i, %s)', (chips, name) => {
         const rom = readSnesRom(fakeSnesRom({ chips }));
         if (!rom) throw new Error('not a cartridge');
         expect(() =>
@@ -238,23 +264,174 @@ describe('another cartridge, or two of one', () => {
     });
 });
 
+/* The table's place in a fake Snes9x, and its cartridge's room */
+const TABLE_AT = 4 + SNES_WRAM_BYTES + 4;
+const ROOM_AT = FAKE_SNES9X_BYTES - 0x800000;
+
+/* Close Content, and a game loaded again, in the same RetroArch: what its memory holds changes
+ * under a session already reading. `far` is memory the process maps later. */
+describe('a game loaded again while it is read (SETTINGS-856)', () => {
+    const FAR = 0x40000000n;
+    async function reading() {
+        const bytes = fakeSnes9x(START);
+        let far: Uint8Array | null = null;
+        /* the mappings as last listed, as the Linux reader keeps them */
+        let farListed = false;
+        const near = processOf(bytes);
+        const mem: ProcessMemory = {
+            regions: () => near.regions(),
+            read: (address, length) => {
+                if (address < FAR) return near.read(address, length);
+                const at = Number(address - FAR);
+                return far && farListed ? far.subarray(at, at + length) : null;
+            },
+            refreshMappings: () => {
+                farListed = far !== null;
+            },
+        };
+        let now = 1_000;
+        const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+        const searches = new MemorySearches(() => now);
+        const memory = await vi.waitFor(() => {
+            const m = snesMemoryOf(mem, romOf(), [], {
+                memPath: 'win32:7',
+                readThroughMemory: true,
+                searches,
+            });
+            if (!m) throw new Error('still searching');
+            return m;
+        }, SEARCH_WAIT);
+        const table = new BigUint64Array(bytes.buffer, TABLE_AT, 0x1000);
+        return {
+            memory,
+            table,
+            bytes,
+            mapFar: (b: Uint8Array) => (far = b),
+            wait: (ms: number) => (now += ms),
+            read: () => memory.read(0x7e0100n, 4)?.data ?? null,
+            restore: () => clock.mockRestore(),
+        };
+    }
+
+    /* every pointer into the cartridge's old room leads to the new one */
+    const moveRoom = (table: BigUint64Array, to: bigint) => {
+        const old = START + BigInt(ROOM_AT);
+        for (const [i, p] of table.entries()) if (p >= old - 0x8000n) table[i] = p - old + to;
+    };
+
+    it('SETTINGS-856: reads on when only the cartridge moved, to memory mapped since', async () => {
+        const g = await reading();
+        try {
+            g.mapFar(fakeSnesRom());
+            g.bytes.fill(0, ROOM_AT);
+            moveRoom(g.table, FAR);
+            expect(g.read()).toEqual(FAKE_WRAM_MARK);
+            g.wait(60_000);
+            expect(g.memory.isGone()).toBe(false);
+        } finally {
+            g.restore();
+        }
+    });
+
+    it.each<[string, (t: BigUint64Array) => void]>([
+        ['bank 7E', t => t.fill(FAR, 0x7e0, 0x7f0)],
+        ['bank 7F', t => t.fill(FAR, 0x7f0, 0x800)],
+        ['low RAM', t => t.fill(FAR, 0, 2)],
+    ])('SETTINGS-856: reads nothing once the table names other RAM: %s', async (_, move) => {
+        const g = await reading();
+        try {
+            /* what stood at the old place is still readable: it is just not the RAM any more */
+            expect(g.read()).toEqual(FAKE_WRAM_MARK);
+            move(g.table);
+            expect(g.read()).toBeNull();
+        } finally {
+            g.restore();
+        }
+    });
+
+    it('SETTINGS-856: is gone after five seconds in a row unread, and not before', async () => {
+        const g = await reading();
+        try {
+            const kept = g.table.slice();
+            g.table.fill(0n);
+            expect(g.read()).toBeNull();
+            g.wait(4_999);
+            expect(g.read()).toBeNull();
+            expect(g.memory.isGone()).toBe(false);
+            /* one good read starts the count again */
+            g.table.set(kept);
+            expect(g.read()).toEqual(FAKE_WRAM_MARK);
+            g.table.fill(0n);
+            g.wait(4_999);
+            expect(g.read()).toBeNull();
+            expect(g.memory.isGone()).toBe(false);
+            g.wait(5_000);
+            expect(g.memory.isGone()).toBe(true);
+        } finally {
+            g.restore();
+        }
+    });
+
+    it('SETTINGS-856: an address outside RAM says nothing of whether it is gone', async () => {
+        const g = await reading();
+        try {
+            expect(g.memory.read(0x7dffffn, 1)).toBeNull();
+            g.wait(60_000);
+            expect(g.memory.isGone()).toBe(false);
+        } finally {
+            g.restore();
+        }
+    });
+});
+
+describe('a region gone while the cartridge is searched for, on Linux', () => {
+    it("WINMEM-17: is left out, by the process's list of mappings beside its memory file", async () => {
+        const folder = fs.mkdtempSync(path.join(dir, 'proc-'));
+        const bytes = fakeSnes9x(START);
+        const end = START + BigInt(bytes.length);
+        const file = fs.openSync(path.join(folder, 'mem'), 'w');
+        fs.writeSync(file, bytes, 0, bytes.length, Number(START));
+        fs.closeSync(file);
+        fs.writeFileSync(
+            path.join(folder, 'maps'),
+            `${START.toString(16)}-${end.toString(16)} rw-p 0 00:00 0\n`,
+        );
+        const near = processOf(bytes);
+        const freed = { start: end + 0x1000n, end: end + 0x1000n + 0x800000n };
+        const mem: ProcessMemory = {
+            regions: () => [...near.regions(), freed],
+            read: (address, length) => near.read(address, length),
+        };
+        const searches = new MemorySearches();
+        const memory = await vi.waitFor(() => {
+            const m = snesMemoryOf(mem, romOf(), [], {
+                memPath: path.join(folder, 'mem'),
+                searches,
+            });
+            if (!m) throw new Error('still searching');
+            return m;
+        }, SEARCH_WAIT);
+        expect(memory.wramBase).toBe(START + 4n);
+    });
+});
+
 describe('a cartridge file', () => {
     it.each([{}, { hiRom: true }, { copierHeader: true }, { hiRom: true, copierHeader: true }])(
-        'is known by its header: %o',
+        'SETTINGS-854: is known by its header: %o',
         options => {
             const rom = readSnesRom(fakeSnesRom(options));
             expect(rom && snesBuildId(rom)).toBe('SNES-TEST-CARTRIDGE.1234.v1');
         },
     );
 
-    it('is none when the checksum and its complement disagree, or the file is short', () => {
+    it('SETTINGS-854: is none when the checksum and its complement disagree, or the file is short', () => {
         const rom = fakeSnesRom();
         expect(readSnesRom(rom.subarray(0, 0x7fd0))).toBeNull();
         rom[0x7fdc] = 0;
         expect(readSnesRom(rom)).toBeNull();
     });
 
-    it("has one sha1 with or without a copier's header", async () => {
+    it("SETTINGS-854: has one sha1 with or without a copier's header", async () => {
         const [plain, dumped] = [{}, { copierHeader: true }].map((options, i) => {
             const file = path.join(dir, `${i}.sfc`);
             const bytes = fakeSnesRom(options);

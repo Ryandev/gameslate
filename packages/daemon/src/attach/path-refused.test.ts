@@ -303,6 +303,7 @@ const EMULATOR_NAMES = [
     'xenia_canary.exe',
     'snes9x',
     'snes9x-gtk',
+    'snes9x-qt',
     'snes9x-x64.exe',
 ];
 

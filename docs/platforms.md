@@ -332,12 +332,17 @@ installs it, started through `deploy/xbox360-gameslate`. One game proves it: Son
   through the cartridge's own header: its blocks for 00:8000 to 00:FFFF must lead to the bytes the
   header was found in. The table then names RAM three ways (7E, 7F and 00:0000 to 00:1FFF), which
   must agree. It is the table the emulator itself reads through, so it names the live RAM, not a copy.
-- **Another game loaded** in the same RetroArch: every read checks that the table still leads to this
-  cartridge's header, and gives nothing once it doesn't. It reads on if the first game comes back to
-  the same place; otherwise the game has to be started again.
+- **Another game loaded**, or the same one again, in the same RetroArch: every read checks that the
+  table still names the same RAM and leads to this cartridge's header, wherever that is now. It reads
+  on when only the cartridge moved. Otherwise it gives nothing, and after five seconds in a row says
+  it is gone (`ConsoleMemory.isGone`): the launch wrapper and the Windows reader end the session and
+  look for the game afresh. No other console says so yet.
 - **Checked** on 2026-12-29 in RetroArch 1.22.2 with Snes9x 1.63 on Linux, paused, against
   RetroArch's own `READ_CORE_RAM`: A Link to the Past and Super Metroid, all 128 KB equal in each.
   Snes9x keeps 8 MB for a cartridge of any size, so its header is looked for only in regions as large.
+- **Checked** on 2026-12-30, the same RetroArch on Linux: a game closed and loaded again. The cartridge
+  moved and the work RAM didn't. The session ended about five seconds after the close, and the game
+  was read again about five seconds after it was back.
 - **Not checked:** RetroArch on Windows, standalone Snes9x on Linux, a HiROM cartridge in a real
   emulator (a fake one only).
 - **Not read:** standalone Snes9x on Windows, though its program's name is known, so that no plugin takes it

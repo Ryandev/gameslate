@@ -35,8 +35,8 @@ interface FileJob {
     /** page addresses (decimal) the worker treats as refused by the kernel: for tests, as a
      * plain file has no page it won't read */
     unreadablePages?: string[];
-    /** the process's list of mappings (`/proc/<pid>/maps`), when a region that is gone from it by
-     * the time it's read is to be left out of the search rather than fail it */
+    /** the process's list of mappings (`/proc/<pid>/maps`), when a region with nothing left in it by
+     * the time it's read is to be left out of the search rather than fail it (WINMEM-17) */
     mapsPath?: string;
 }
 
@@ -102,13 +102,14 @@ function unreadableOffsets(r, at, want) {
     }
     return bad;
 }
-/* whether a region is no longer readable to its end: freed while the search ran, so it can't hold
- * the game's RAM (the memory job's regionGone) */
+/* whether nothing readable is left where a region was: freed while the search ran, so it can't hold
+ * the game's RAM (WINMEM-17, the memory job's regionGone). One that only shrank or split is still
+ * there: what is left of it could hold a second copy, so it isn't skipped. */
 function regionGone(r) {
     if (mapsPath === undefined) return false;
     return !fs.readFileSync(mapsPath, 'utf8').split('\\n').some(line => {
         const m = /^([0-9a-f]+)-([0-9a-f]+) r/.exec(line);
-        return m && BigInt('0x' + m[1]) <= BigInt(r.start) && BigInt('0x' + m[2]) >= BigInt(r.end);
+        return m && BigInt('0x' + m[1]) < BigInt(r.end) && BigInt('0x' + m[2]) > BigInt(r.start);
     });
 }
 function scan(r, at, from, to) {
@@ -343,12 +344,12 @@ export function memoryJob(
     return { kind: 'memory', mem, regions: [...regions], needle, maxHits: MAX_SEARCH_HITS };
 }
 
-/* Whether `region` is no longer one of the process's readable regions: freed, or its pages made
- * unreadable, while the search ran. It can't hold the game's RAM then, so its unread rest is
- * skipped; a region still there that can't be read fails the search, as the worker's does. */
+/* Whether nothing readable is left where `region` was: freed, or its pages made unreadable, while
+ * the search ran. It can't hold the game's RAM then, so its unread rest is skipped (WINMEM-17). A
+ * region still there, whole or in part, that can't be read fails the search, as the worker's does. */
 function regionGone(mem: ProcessMemory, region: MemoryRegion): boolean {
     mem.refreshMappings?.();
-    return !mem.regions().some(r => r.start <= region.start && r.end >= region.end);
+    return !mem.regions().some(r => r.start < region.end && r.end > region.start);
 }
 
 /* The worker's search, read through `mem` in slices: the same hits, word-aligned and bounded. */

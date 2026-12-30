@@ -180,14 +180,20 @@ describe('a region freed while the search runs', () => {
     it.each([
         ['unmapped', mapped('0-1000 rw-p 0 00:00 0', '2000-4000 rw-p 0 00:00 0')],
         ['no longer readable', mapped('0-1000 rw-p 0 00:00 0', '1000-2000 ---p 0 00:00 0')],
-    ])('is left out when asked for: %s', async (_, maps) => {
+    ])('WINMEM-17: is left out when asked for: %s', async (_, maps) => {
         expect(await search(maps)).toEqual([8n, BigInt(PAGE * 2 + 8)]);
     });
 
     it.each([
         ['still mapped', mapped('0-4000 rw-p 0 00:00 0')],
+        ['shorter than it was', mapped('0-1800 rw-p 0 00:00 0')],
+        ['only its end left', mapped('0-1000 rw-p 0 00:00 0', '1800-4000 rw-p 0 00:00 0')],
+        [
+            'split in two',
+            mapped('0-1400 rw-p 0 00:00 0', '1400-1800 ---p 0 00:00 0', '1800-4000 rw-p 0 00:00 0'),
+        ],
         ['with no list of mappings to ask', undefined],
-    ])('fails the search otherwise: %s', async (_, maps) => {
+    ])('WINMEM-17: fails the search otherwise: %s', async (_, maps) => {
         expect(String(await search(maps))).toMatch(/could not read the emulator memory at 0x1000/);
     });
 });
@@ -435,6 +441,38 @@ describe('a search through the process reader (WINMEM-04)', () => {
         const hits = searches.hits('k', job);
         expect(hits === 'pending' ? hits : hits.map(h => h.at)).toEqual([0x10000040n]);
     });
+
+    it.each([
+        ['its end freed', [[0n, SLICE]]],
+        ['its start freed', [[BigInt(SLICE), SLICE]]],
+        [
+            'its middle freed',
+            [
+                [0n, 4096],
+                [BigInt(SLICE * 2 - 4096), 4096],
+            ],
+        ],
+    ] as Array<[string, Array<[bigint, number]>]>)(
+        'WINMEM-17: fails on a region part of which is still there: %s',
+        async (_, left) => {
+            const start = 0x100000n;
+            const { mem } = fakeProcess([{ start, bytes: new Uint8Array(SLICE * 2) }]);
+            const whole = mem.regions();
+            mem.regions = () =>
+                left.map(([at, size]) => ({ start: start + at, end: start + at + BigInt(size) }));
+            mem.read = () => null;
+            const searches = new MemorySearches();
+            const job = () => memoryJob(mem, whole, NEEDLE);
+            searches.hits('k', job);
+            await vi.waitFor(
+                () =>
+                    expect(() => searches.hits('k', job)).toThrow(
+                        "could not read the emulator's memory at 0x100000",
+                    ),
+                SEARCH_WAIT,
+            );
+        },
+    );
 
     it("fails on a region still there that can't be read: skipping it could make a copy look unique", async () => {
         const { mem } = fakeProcess([{ start: 0x100000n, bytes: new Uint8Array(4096) }]);

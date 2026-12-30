@@ -5,6 +5,7 @@ import { monotonicMs } from './clock.js';
 import { currentOs } from './os/current.js';
 import { processesOf, type Os } from './os/os.js';
 import type {
+    ConsoleMemory,
     MemoryRegion,
     ProcessMemory,
     SharedMapping,
@@ -111,7 +112,7 @@ export function openPluginSession(
     reader: MemoryReader,
     emulated?: ConsoleImage,
     os?: Os,
-): PluginSession | null {
+): ReadingSession | null {
     return startSession(plugin, reader, () => {
         const processes = processesOf(os ?? currentOs());
         const commandLine = processes.commandLine(reader.pid);
@@ -132,6 +133,12 @@ export function openGameSession(plugin: GamePlugin, reader: MemoryReader): Plugi
     return startSession(plugin, reader, () => gameMemoryOf(reader, []));
 }
 
+/** A plugin's session as the core's readers hold it. */
+export interface ReadingSession extends PluginSession {
+    /** whether the memory it reads is no longer the game's (`ConsoleMemory.isGone`) */
+    gone(): boolean;
+}
+
 /** How long after a new session failed to start the next try is, the plugin not switched off:
  * doubling at each failure in a row, up to the cap. */
 export const FIRST_REOPEN_GAP_MS = 1200;
@@ -145,9 +152,9 @@ export const MAX_REOPEN_GAP_MS = 60_000;
  */
 export function sessionOn(
     plugin: GamePlugin,
-    memory: GameMemory,
+    memory: GameMemory & Pick<ConsoleMemory, 'isGone'>,
     now: () => number = monotonicMs,
-): PluginSession | null {
+): ReadingSession | null {
     let session = plugin.createSession(memory);
     if (!session) return null;
     let closed = false;
@@ -180,6 +187,7 @@ export function sessionOn(
     return {
         /* closed: a late poll must not open a session nobody would close */
         poll: () => (closed ? null : (live()?.poll() ?? null)),
+        gone: () => memory.isGone?.() ?? false,
         close: () => {
             closed = true;
             session?.close();
@@ -190,19 +198,20 @@ export function sessionOn(
 function startSession(
     plugin: GamePlugin,
     reader: MemoryReader,
-    memoryOf: () => GameMemory | null,
-): PluginSession | null {
-    let session: PluginSession | null = null;
+    memoryOf: () => (GameMemory & Pick<ConsoleMemory, 'isGone'>) | null,
+): ReadingSession | null {
+    let session: ReadingSession | null = null;
     try {
         const memory = memoryOf();
         session = memory ? sessionOn(plugin, memory) : null;
     } finally {
         if (!session) reader.close();
     }
-    const started: PluginSession | null = session;
+    const started: ReadingSession | null = session;
     if (!started) return null;
     return {
         poll: () => started.poll(),
+        gone: () => started.gone(),
         close: () => {
             try {
                 started.close();
