@@ -22,6 +22,9 @@ import {
     pidExists,
     procStartOf,
     readMarkers,
+    MAX_STOP_GRACE_MS,
+    MIN_STOP_GRACE_MS,
+    SECOND_STOP_KILL_MS,
     OUTER_EXTRA_MS,
     STOP_GRACE_ENV,
     STOP_GRACE_MS,
@@ -34,6 +37,8 @@ import {
     waitForQuiet,
 } from '../tools/wait-for-quiet.mjs';
 import type { Marker, Markers, QuietDeps } from '../tools/wait-for-quiet.mjs';
+import { GUARD_POLL_MS, runGuard } from '../tools/worker-guard.mjs';
+import { descendantsOf } from '../tools/stop-command.mjs';
 
 const marker = (pid: number, startedAt = 1000): Marker => ({
     pid,
@@ -832,4 +837,391 @@ describe('stopping the tool (COMMIT-04, COMMIT-05)', () => {
         ).rejects.toThrow('its parent (pid 5) has gone: not starting');
         expect(world.store.has(100)).toBe(false);
     });
+});
+
+describe('the stop grace is held to a sane range (COMMIT-04, COMMIT-09)', () => {
+    it.each([
+        ['1', MIN_STOP_GRACE_MS],
+        ['99', MIN_STOP_GRACE_MS],
+        ['100', 100],
+        ['250', 250],
+        ['60000', 60_000],
+        ['60001', MAX_STOP_GRACE_MS],
+        ['2147483648', MAX_STOP_GRACE_MS],
+        ['1e12', MAX_STOP_GRACE_MS],
+        ['0', STOP_GRACE_MS],
+        ['-5', STOP_GRACE_MS],
+        ['Infinity', STOP_GRACE_MS],
+        ['soon', STOP_GRACE_MS],
+        ['', STOP_GRACE_MS],
+    ])('MABEL_STOP_GRACE_MS=%s gives %i ms', (raw, ms) => {
+        expect(stopGraceMs({ [STOP_GRACE_ENV]: raw })).toBe(ms);
+    });
+
+    it('COMMIT-09: the outer layer is still longer than the inner at both ends of the range', () => {
+        for (const raw of ['1', '60000', '99999999999'])
+            expect(outerGraceMs({ [STOP_GRACE_ENV]: raw })).toBe(
+                stopGraceMs({ [STOP_GRACE_ENV]: raw }) + OUTER_EXTRA_MS,
+            );
+    });
+});
+
+describe('what a stopped command started, found by ps (COMMIT-04, COMMIT-08)', () => {
+    it('lists the processes below a root, deepest first, and no others', () => {
+        const table = [
+            { pid: 10, ppid: 1 },
+            { pid: 11, ppid: 10 },
+            { pid: 12, ppid: 11 },
+            { pid: 13, ppid: 10 },
+            { pid: 20, ppid: 1 },
+            { pid: 21, ppid: 20 },
+        ];
+        expect(descendantsOf(10, table)).toEqual([12, 11, 13]);
+        expect(descendantsOf(99, table)).toEqual([]);
+    });
+
+    it('does not loop on a table that points back at itself', () => {
+        expect(
+            descendantsOf(1, [
+                { pid: 2, ppid: 1 },
+                { pid: 1, ppid: 2 },
+            ]),
+        ).toEqual([2]);
+    });
+});
+
+/* a child that has a pid and a kill to watch */
+function fakeChild(pid: number) {
+    const killed: string[] = [];
+    const emitter = Object.assign(new EventEmitter(), {
+        pid,
+        kill: (sig: string) => {
+            killed.push(sig);
+            return true;
+        },
+    });
+    /* the fake has only what runGrouped uses: events, pid and kill */
+    return { child: emitter as unknown as ChildProcess, killed, emitter };
+}
+
+describe('a second stop signal reaches what the layer below started (COMMIT-04, COMMIT-09)', () => {
+    afterEach(() => vi.useRealTimers());
+    const GROUP = 4242;
+
+    function start(forwardSecondStop: boolean) {
+        vi.useFakeTimers();
+        const sent: [number, string][] = [];
+        const kill = (pid: number, sig: string | number) => {
+            if (sig !== 0) sent.push([pid, String(sig)]);
+            return true;
+        };
+        const source = new EventEmitter();
+        const { child, emitter } = fakeChild(GROUP);
+        const done = runGrouped(['x'], {
+            spawnChild: () => child,
+            kill,
+            platform: 'linux',
+            interactive: false,
+            signalSource: source,
+            graceMs: 600_000,
+            secondKillMs: 2_000,
+            sleep: () => Promise.resolve(),
+            forwardSecondStop,
+        });
+        return { sent, source, emitter, done };
+    }
+
+    it('with forwardSecondStop the second signal goes down first, the SIGKILL after the short delay', async () => {
+        const { sent, source, emitter, done } = start(true);
+        source.emit('SIGTERM', 'SIGTERM');
+        source.emit('SIGINT', 'SIGINT');
+        expect(sent).toEqual([
+            [-GROUP, 'SIGTERM'],
+            [-GROUP, 'SIGINT'],
+        ]);
+        await vi.advanceTimersByTimeAsync(SECOND_STOP_KILL_MS - 1);
+        expect(sent).toHaveLength(2);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(sent[2]).toEqual([-GROUP, 'SIGKILL']);
+        emitter.emit('exit', null, 'SIGKILL');
+        expect(await done).toBe(143);
+    });
+
+    it('a third signal kills at once', async () => {
+        const { sent, source, emitter, done } = start(true);
+        source.emit('SIGTERM', 'SIGTERM');
+        source.emit('SIGINT', 'SIGINT');
+        source.emit('SIGINT', 'SIGINT');
+        expect(sent.at(-1)).toEqual([-GROUP, 'SIGKILL']);
+        emitter.emit('exit', null, 'SIGKILL');
+        await done;
+    });
+
+    it('without it (a command of ours) the second signal kills at once, as before', async () => {
+        const { sent, source, emitter, done } = start(false);
+        source.emit('SIGTERM', 'SIGTERM');
+        source.emit('SIGINT', 'SIGINT');
+        expect(sent).toEqual([
+            [-GROUP, 'SIGTERM'],
+            [-GROUP, 'SIGKILL'],
+        ]);
+        emitter.emit('exit', null, 'SIGKILL');
+        await done;
+    });
+});
+
+describe('at a terminal (COMMIT-08)', () => {
+    afterEach(() => vi.useRealTimers());
+    const TABLE = [
+        { pid: 778, ppid: 777 },
+        { pid: 779, ppid: 778 },
+        { pid: 5, ppid: 1 },
+    ];
+
+    function start() {
+        vi.useFakeTimers();
+        const killed: [number, string][] = [];
+        const source = new EventEmitter();
+        const fake = fakeChild(777);
+        const done = runGrouped(['x'], {
+            spawnChild: () => fake.child,
+            kill: (pid: number, sig: string | number) => {
+                if (sig !== 0) killed.push([pid, String(sig)]);
+                return true;
+            },
+            platform: 'linux',
+            interactive: true,
+            signalSource: source,
+            listProcesses: () => TABLE,
+            graceMs: 5_000,
+            sleep: () => Promise.resolve(),
+        });
+        return { killed, source, fake, done };
+    }
+
+    it('Ctrl-C reaches the command once: the terminal gave it, so it is not passed on again', async () => {
+        const { source, fake, done } = start();
+        source.emit('SIGINT', 'SIGINT');
+        expect(fake.killed).toEqual([]);
+        fake.emitter.emit('exit', 130, null);
+        expect(await done).toBe(130);
+    });
+
+    it('a SIGTERM is passed on', async () => {
+        const { source, fake, done } = start();
+        source.emit('SIGTERM', 'SIGTERM');
+        expect(fake.killed).toEqual(['SIGTERM']);
+        fake.emitter.emit('exit', 143, null);
+        await done;
+    });
+
+    it('the grace still runs after Ctrl-C, then kills the command and what ps shows below it', async () => {
+        const { killed, source, fake, done } = start();
+        source.emit('SIGINT', 'SIGINT');
+        await vi.advanceTimersByTimeAsync(4_999);
+        expect(fake.killed).toEqual([]);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(killed).toEqual([
+            [779, 'SIGKILL'],
+            [778, 'SIGKILL'],
+        ]);
+        expect(fake.killed).toEqual(['SIGKILL']);
+        fake.emitter.emit('exit', null, 'SIGKILL');
+        await done;
+    });
+
+    it('a second Ctrl-C kills at once, the same way', async () => {
+        const { killed, source, fake, done } = start();
+        source.emit('SIGINT', 'SIGINT');
+        source.emit('SIGINT', 'SIGINT');
+        expect(killed.map(([pid]) => pid)).toEqual([779, 778]);
+        expect(fake.killed).toEqual(['SIGKILL']);
+        fake.emitter.emit('exit', null, 'SIGKILL');
+        await done;
+    });
+});
+
+describe('the guard of a worker (COMMIT-11)', () => {
+    const SUPERVISOR = 100;
+    const WORKER = 200;
+    const GRACE_MS = 5_000;
+
+    /* a fake machine: pids, groups, a clock, and every signal sent (not the 0 probes) */
+    function world(onSignal?: () => void) {
+        const w = {
+            procs: new Set([SUPERVISOR, WORKER]),
+            groups: new Set([WORKER]),
+            start: 'Mon 10:00',
+            clock: 0,
+            sent: [] as [number, string][],
+            exits: [] as number[],
+            ms: undefined as number | undefined,
+            tick: () => {},
+        };
+        const kill = (pid: number, sig: string | number) => {
+            const there = pid > 0 ? w.procs.has(pid) : w.groups.has(-pid);
+            if (!there) throw Object.assign(new Error('no such process'), { code: 'ESRCH' });
+            if (sig !== 0) {
+                w.sent.push([pid, String(sig)]);
+                onSignal?.();
+            }
+            return true;
+        };
+        runGuard(
+            { supervisor: SUPERVISOR, worker: WORKER, graceMs: GRACE_MS },
+            {
+                kill,
+                exit: code => void w.exits.push(code),
+                startOf: () => w.start,
+                now: () => w.clock,
+                schedule: (tick: () => unknown, ms: number) => {
+                    w.tick = () => void tick();
+                    w.ms = ms;
+                },
+            },
+        );
+        return w;
+    }
+    const gone = (w: { procs: Set<number>; groups: Set<number> }) => {
+        w.procs.delete(WORKER);
+        w.groups.delete(WORKER);
+    };
+
+    /* runGuard ignores the stop signals for good: put the run's own listeners back */
+    const SIGNALS = ['SIGHUP', 'SIGINT', 'SIGTERM'] as const;
+    const before = SIGNALS.map(sig => [sig, process.listeners(sig)] as const);
+    afterEach(() => {
+        for (const [sig, listeners] of before) {
+            process.removeAllListeners(sig);
+            for (const listener of listeners) process.on(sig, listener);
+        }
+    });
+
+    it('COMMIT-11: it polls quickly, so no guard outlives a normal commit by long', () => {
+        expect(world().ms).toBe(GUARD_POLL_MS);
+        expect(GUARD_POLL_MS).toBeLessThanOrEqual(300);
+    });
+
+    it('COMMIT-11: a worker that ended on its own ends the guard at once, with no signal sent', () => {
+        const w = world();
+        gone(w);
+        w.tick();
+        expect(w.exits).toEqual([0]);
+        expect(w.sent).toEqual([]);
+    });
+
+    it('COMMIT-11: a live supervisor means nothing happens', () => {
+        const w = world();
+        w.tick();
+        w.clock = 10 * GRACE_MS;
+        w.tick();
+        expect(w.exits).toEqual([]);
+        expect(w.sent).toEqual([]);
+    });
+
+    it('COMMIT-11: a worker that stops at the SIGTERM ends the guard at the next poll, with no SIGKILL', () => {
+        const w = world(() => gone(w));
+        w.procs.delete(SUPERVISOR);
+        w.tick();
+        expect(w.sent).toEqual([[-WORKER, 'SIGTERM']]);
+        w.tick();
+        expect(w.exits).toEqual([0]);
+        expect(w.sent).toEqual([[-WORKER, 'SIGTERM']]);
+    });
+
+    it('COMMIT-11: a pid taken by another process after the worker ended gets no SIGKILL', () => {
+        const w = world(() => gone(w));
+        w.procs.delete(SUPERVISOR);
+        w.tick();
+        /* the pid comes back as someone else's process with a group of its own, past the grace */
+        w.procs.add(WORKER);
+        w.groups.add(WORKER);
+        w.start = 'Mon 10:07';
+        w.clock = GRACE_MS + 1;
+        w.tick();
+        expect(w.exits).toEqual([0]);
+        expect(w.sent).toEqual([[-WORKER, 'SIGTERM']]);
+    });
+
+    it('COMMIT-11: a pid already taken when the supervisor goes is not signalled at all', () => {
+        const w = world();
+        w.start = 'Mon 10:07';
+        w.procs.delete(SUPERVISOR);
+        w.tick();
+        expect(w.exits).toEqual([0]);
+        expect(w.sent).toEqual([]);
+    });
+
+    it('COMMIT-11: a worker that ignores SIGTERM is killed after the grace, not before', () => {
+        const w = world();
+        w.procs.delete(SUPERVISOR);
+        w.tick();
+        w.clock = GRACE_MS - 1;
+        w.tick();
+        expect(w.exits).toEqual([]);
+        expect(w.sent).toEqual([[-WORKER, 'SIGTERM']]);
+        w.clock = GRACE_MS;
+        w.tick();
+        expect(w.sent).toEqual([
+            [-WORKER, 'SIGTERM'],
+            [-WORKER, 'SIGKILL'],
+        ]);
+        expect(w.exits).toEqual([0]);
+    });
+
+    it('COMMIT-11: what the worker left in its group is killed after the grace, the worker gone', () => {
+        const w = world();
+        w.procs.delete(SUPERVISOR);
+        w.tick();
+        /* the worker is gone; something it started still holds the group */
+        w.procs.delete(WORKER);
+        w.tick();
+        expect(w.exits).toEqual([]);
+        w.clock = GRACE_MS;
+        w.tick();
+        expect(w.sent.at(-1)).toEqual([-WORKER, 'SIGKILL']);
+        expect(w.exits).toEqual([0]);
+    });
+});
+
+describe('a guard process outlives nothing (COMMIT-11)', () => {
+    const TOOL = fileURLToPath(new URL('../tools/worker-guard.mjs', import.meta.url));
+    const pids: number[] = [];
+    afterEach(() => {
+        for (const pid of pids.splice(0)) {
+            try {
+                process.kill(pid, 'SIGKILL');
+            } catch {
+                /* Recovered: it has already ended, which is what is wanted. */
+            }
+        }
+    });
+    const alive = (pid: number) => {
+        try {
+            process.kill(pid, 0);
+            return true;
+        } catch {
+            /* Recovered: ESRCH is the answer "no such process". */
+            return false;
+        }
+    };
+
+    it('ends by itself after its worker ended normally, the supervisor still there', async () => {
+        const worker = spawn(process.execPath, ['-e', 'setTimeout(()=>{},400)'], {
+            stdio: 'ignore',
+        });
+        const guard = spawn(
+            process.execPath,
+            [TOOL, String(process.pid), String(worker.pid), '10000'],
+            { stdio: 'ignore' },
+        );
+        pids.push(guard.pid ?? 0, worker.pid ?? 0);
+        await new Promise(r => worker.on('exit', r));
+        const end = Date.now() + 20_000;
+        while (alive(guard.pid ?? 0)) {
+            if (Date.now() > end) throw new Error('the guard is still running');
+            await new Promise(r => setTimeout(r, 50));
+        }
+        expect(alive(guard.pid ?? 0)).toBe(false);
+    }, 60_000);
 });

@@ -29,21 +29,30 @@ check nobody read from 21:41 to 22:10, holding the laptop's slot for 32 minutes 
   exits with the status a shell gives for that signal. What is still running a grace period
   after the stop (counted from the stop signal, not from the command's exit) is killed, and a
   second stop signal kills it at once: a command that ignores SIGTERM cannot keep the tool, or a
-  second Ctrl-C, hanging.
+  second Ctrl-C, hanging. The grace is 10 s, or `MABEL_STOP_GRACE_MS` held between 100 ms and
+  60 s (a tiny value must not kill a stop after 1 ms, a huge one must not overflow a timer).
 - **COMMIT-05** A `wait-for-quiet` whose parent has gone (its parent id changed from the one it
   had at its start), whether it is waiting for a quiet machine or its command is running, stops
   by itself, saying so in one line: a waiting one without starting its command, a running one
   stopping the command like COMMIT-04, and gives its marker back.
 - **COMMIT-06** `check-and-commit` stopped by SIGTERM, SIGINT or SIGHUP while its check runs
   stops the check and everything the check started, gives the check's marker back and exits with
-  the status for that signal; nothing is committed. Not on Windows, which has no groups to stop:
-  it runs as it did.
+  the status for that signal; nothing is committed. A second stop signal is passed on to the
+  check's own tool first, so that tool kills what it started even if that ignores every signal but
+  SIGKILL, and only after a short delay (2 s) is the whole group killed. The worker is known by
+  its supervisor's pid, set in its environment: it works as the worker only when its parent is
+  that pid, so a `check-and-commit` started inside a check (which inherits the variable)
+  supervises for itself. Not on Windows, which has no groups to stop: it runs as it did.
 - **COMMIT-07** `check-and-commit --remote` (or `MABEL_CHECK_REMOTE=1`) is run as before: it is
   not put under the stopping of COMMIT-06.
 - **COMMIT-08** With a person at a terminal (stdin or stdout a TTY), the command is not given a
   group of its own, which would take away its controlling terminal (a signed commit's passphrase
-  prompt, ssh): it runs in the tool's group and a stop is passed to it alone. Agents and
-  background runs have no terminal and are grouped as in COMMIT-04.
+  prompt, ssh): it runs in the tool's group and a stop is passed to it alone. Ctrl-C is not passed
+  on (the terminal gave it to the command already); the grace still runs, and its kill takes the
+  command and the processes `ps` shows below it, deepest first, listed just before. A process that
+  had already left its parent for pid 1 is not found, and a SIGINT sent to the tool alone, not from
+  the terminal, is not passed on and ends with the grace. Agents and background runs have no
+  terminal and are grouped as in COMMIT-04.
 - **COMMIT-09** The layer outside another (`check-and-commit` above `wait-for-quiet`) waits
   longer before it kills than the one inside it, so what the inner one stopped by escalation is
   gone before the outer one's kill could land on the same moment.
@@ -54,5 +63,9 @@ check nobody read from 21:41 to 22:10, holding the laptop's slot for 32 minutes 
   parent, never the bare tool.
 - **COMMIT-11** A `check-and-commit` whose supervisor is killed with SIGKILL (which no process can
   catch) does not leave its worker, the check or the check's command running: a guard process
-  the worker started sees the supervisor gone and stops the worker's group, then kills it after
-  the grace period.
+  the worker started (in a group of its own) sees the supervisor gone and stops the worker's
+  group, ending as soon as nothing of it is left, else killing it after the grace period. It never
+  signals a process that is no longer the worker: the worker's start time is compared (from
+  `/proc` on Linux, `ps` elsewhere) and the kill is sent only if the worker or its group is still
+  there in that same check. It ends within a quarter of a second of a worker that ends normally,
+  so a finished commit leaves no guard behind.

@@ -13,6 +13,7 @@ import {
     exitStatus,
     hookMaySkip,
     inheritedRunner,
+    isWorker,
     parseArgs,
     readCommitTree,
     readHead,
@@ -795,8 +796,29 @@ describe('shouldSupervise', () => {
     });
 
     it('COMMIT-06: the worker, and a bad command line, do not supervise again', () => {
-        expect(shouldSupervise(local, { [WORKER_ENV]: '1' })).toBe(false);
+        expect(shouldSupervise(local, { [WORKER_ENV]: '4321' }, 'linux', 4321)).toBe(false);
         expect(shouldSupervise(parseArgs(['a.ts']), {})).toBe(false);
+    });
+
+    it.each([
+        ['4321', 4321, true],
+        ['4321', 999, false],
+        ['1', 4321, false],
+        ['1', 1, true],
+        ['abc', 4321, false],
+        ['', 4321, false],
+        ['4321.5', 4321, false],
+        [undefined, 4321, false],
+    ] as const)(
+        'COMMIT-06: the worker is told by its parent: env %s, parent %i is a worker: %s',
+        (raw, ppid, worker) => {
+            expect(isWorker(raw === undefined ? {} : { [WORKER_ENV]: raw }, ppid)).toBe(worker);
+        },
+    );
+
+    it('COMMIT-06: a check-and-commit started inside a check, which inherits the env, supervises', () => {
+        /* the env names the outer supervisor, not this process's parent */
+        expect(shouldSupervise(local, { [WORKER_ENV]: '4321' }, 'linux', 5555)).toBe(true);
     });
 
     it('COMMIT-06: the check never inherits that it is the worker', () => {
@@ -968,6 +990,32 @@ describe('stopping check-and-commit while its check runs (COMMIT-06)', () => {
             () => ![chain.fake.pid, chain.fake.child, chain.holder, chain.worker].some(alive),
         );
         expect(chain.git('rev-parse', 'HEAD').stdout).toBe(chain.head);
+    }, 90_000);
+
+    it('COMMIT-04, COMMIT-09: a second signal reaches the command through both layers, a stubborn leaf included', async () => {
+        /* both graces are long: only the second signal can end it in time */
+        const chain = await startChain(STUBBORN, { MABEL_STOP_GRACE_MS: '60000' }, 60000);
+        chain.tool.kill('SIGTERM');
+        await until('the command to be told', () =>
+            fs.existsSync(path.join(path.dirname(chain.quiet), 'fake-pids.txt.term')),
+        );
+        chain.tool.kill('SIGINT');
+        expect(await chain.ended).toBe(143);
+        await until(
+            'everything it started to end, the leaf too',
+            () => ![chain.fake.pid, chain.fake.child, chain.holder, chain.worker].some(alive),
+        );
+        expect(chain.git('rev-parse', 'HEAD').stdout).toBe(chain.head);
+    }, 90_000);
+
+    it('COMMIT-06: an env that names another process as the supervisor does not make this one a worker', async () => {
+        const chain = await startChain(FAKE, { [WORKER_ENV]: '1' });
+        chain.tool.kill('SIGTERM');
+        expect(await chain.ended).toBe(143);
+        await until(
+            'everything it started to end',
+            () => ![chain.fake.pid, chain.fake.child, chain.holder, chain.worker].some(alive),
+        );
     }, 90_000);
 
     it('COMMIT-11: a supervisor killed with SIGKILL leaves no worker, check or command running', async () => {

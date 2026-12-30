@@ -12,10 +12,12 @@ export const COMMIT_PATHS_ENV: 'MABEL_COMMIT_PATHS';
 export const UNTOLD_CHANGE: string;
 export const REMOTE_FLAG: '--remote';
 export const WORKER_ENV: 'MABEL_CHECK_AND_COMMIT_WORKER';
+export function isWorker(env: Record<string, string | undefined>, ppid?: number): boolean;
 export function shouldSupervise(
     parsed: ReturnType<typeof parseArgs>,
     env: Record<string, string | undefined>,
     platform?: NodeJS.Platform,
+    ppid?: number,
 ): boolean;
 export function parseArgs(
     argv: readonly string[],

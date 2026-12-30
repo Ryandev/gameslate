@@ -37,7 +37,8 @@ import {
     readDeclared,
 } from './identity-check.mjs';
 import { REMOTE_ENV, remoteCheckFromEnv } from './remote-check.mjs';
-import { outerGraceMs, runGrouped, startGuard } from './wait-for-quiet.mjs';
+import { outerGraceMs, runGrouped } from './wait-for-quiet.mjs';
+import { startGuard } from './worker-guard.mjs';
 
 export const CHECKED_TREE_ENV = 'MABEL_CHECKED_TREE';
 /*
@@ -48,8 +49,18 @@ export const CHECKED_TREE_ENV = 'MABEL_CHECKED_TREE';
 export const COMMIT_PATHS_ENV = 'MABEL_COMMIT_PATHS';
 
 export const REMOTE_FLAG = '--remote';
-/* set on the process that does the work, under the one that only passes stops on (COMMIT-06) */
+/*
+ * Set on the process that does the work, under the one that only passes stops on (COMMIT-06), to
+ * the supervisor's pid. Every descendant inherits it, so a process is the worker only when its
+ * own parent is that pid: a check-and-commit started inside a check supervises for itself.
+ */
 export const WORKER_ENV = 'MABEL_CHECK_AND_COMMIT_WORKER';
+
+/** Whether this process is the worker its supervisor started: WORKER_ENV names its parent. */
+export function isWorker(env, ppid = process.ppid) {
+    const raw = env[WORKER_ENV];
+    return raw !== undefined && /^\d+$/.test(raw) && Number(raw) === ppid;
+}
 
 /**
  * Whether this process only supervises: a local run does, so that a stop reaches the check and
@@ -57,9 +68,9 @@ export const WORKER_ENV = 'MABEL_CHECK_AND_COMMIT_WORKER';
  * remote check is left as it was (COMMIT-07), and so is the worker itself, and so is Windows,
  * which has no groups to stop (COMMIT-06).
  */
-export function shouldSupervise(parsed, env, platform = process.platform) {
+export function shouldSupervise(parsed, env, platform = process.platform, ppid = process.ppid) {
     if (typeof parsed === 'string' || platform === 'win32') return false;
-    return !parsed.remote && env[REMOTE_ENV] !== '1' && env[WORKER_ENV] !== '1';
+    return !parsed.remote && env[REMOTE_ENV] !== '1' && !isWorker(env, ppid);
 }
 
 /** Parses `[--remote] -m <message> <path>...`; the problem as a string. */
@@ -327,13 +338,15 @@ async function main(argv) {
     if (shouldSupervise(parsed, process.env))
         process.exit(
             await runGrouped([process.execPath, fileURLToPath(import.meta.url), ...argv], {
-                env: { [WORKER_ENV]: '1' },
+                env: { [WORKER_ENV]: String(process.pid) },
                 /* the check's own tool escalates first (COMMIT-09) */
                 graceMs: outerGraceMs(),
+                /* its worker group holds wait-for-quiet, which must escalate on its own second stop */
+                forwardSecondStop: true,
             }),
         );
     /* the worker's blocking spawn can't see its supervisor die by SIGKILL: a guard does (COMMIT-11) */
-    if (process.env[WORKER_ENV] === '1') startGuard(process.ppid);
+    if (isWorker(process.env, process.ppid)) startGuard(process.ppid);
     const unknown = unknownPathProblem(
         parsed.paths,
         path => existsSync(path) || gitKnowsPath(path, spawnSync),

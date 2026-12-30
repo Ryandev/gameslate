@@ -39,6 +39,12 @@ export const CORE_COPIES = [
     /* full checks wait for a quiet machine, holding the same markers as the core's */
     ['tools/wait-for-quiet.mjs', 'tools/wait-for-quiet.mjs'],
     ['tools/wait-for-quiet.d.mts', 'tools/wait-for-quiet.d.mts'],
+    /* and the guard a worker starts, so a supervisor killed outright leaves nothing running (COMMIT-11) */
+    ['tools/worker-guard.mjs', 'tools/worker-guard.mjs'],
+    ['tools/worker-guard.d.mts', 'tools/worker-guard.d.mts'],
+    /* and what stopping a command takes: signals, grace, escalation (COMMIT-04, COMMIT-08) */
+    ['tools/stop-command.mjs', 'tools/stop-command.mjs'],
+    ['tools/stop-command.d.mts', 'tools/stop-command.d.mts'],
     ['plugin/wait-for-quiet.test.ts', 'tests/wait-for-quiet.test.ts'],
     /* acceptance criteria tied to their tests, in plugin repos as in the core */
     ['tools/spec-trace.mjs', 'tools/spec-trace.mjs'],

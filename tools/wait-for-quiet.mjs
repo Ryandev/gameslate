@@ -33,6 +33,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
+import { makeStopper, processTable } from './stop-command.mjs';
 
 export const DEFAULT_MAX_LOAD = 16;
 export const DEFAULT_TIMEOUT_MIN = 120;
@@ -305,10 +306,20 @@ export const STOP_GRACE_ENV = 'MABEL_STOP_GRACE_MS';
 const DRAIN_POLL_MS = 100;
 const ignore = () => {};
 
-/** The inner grace: STOP_GRACE_ENV when it is a positive number, else STOP_GRACE_MS. */
+/* a tiny value would SIGKILL a stop after 1 ms; one over 2^31 overflows a timer to 1 ms */
+export const MIN_STOP_GRACE_MS = 100;
+export const MAX_STOP_GRACE_MS = 60_000;
+/* after a second stop signal is passed to the layer below, its time to finish before SIGKILL */
+export const SECOND_STOP_KILL_MS = 2_000;
+
+/**
+ * The inner grace: STOP_GRACE_ENV when it is a positive number, held between MIN_STOP_GRACE_MS
+ * and MAX_STOP_GRACE_MS, else STOP_GRACE_MS.
+ */
 export function stopGraceMs(env = process.env) {
     const n = Number(env[STOP_GRACE_ENV]);
-    return n > 0 && Number.isFinite(n) ? n : STOP_GRACE_MS;
+    if (!(n > 0) || !Number.isFinite(n)) return STOP_GRACE_MS;
+    return Math.min(MAX_STOP_GRACE_MS, Math.max(MIN_STOP_GRACE_MS, n));
 }
 
 /** The grace of a layer that holds the inner one: longer, so the inner SIGKILL lands first. */
@@ -336,6 +347,15 @@ export function parentWatch({ platform = process.platform, readPpid = () => proc
  * leaving nothing of it running once stopped; resolves to its status, or to the status of the
  * signal that stopped us. `orphaned` (optional), read every `watchMs`, stops it like a SIGTERM
  * would once it gives a reason (COMMIT-05).
+ *
+ * With `forwardSecondStop` (a layer that holds another of these tools, whose own group is a
+ * third one) a second stop signal is passed down first, so that tool's escalation reaches what
+ * it started, and the SIGKILL follows after `secondKillMs`.
+ *
+ * Without a group (a terminal, COMMIT-08) the terminal gave Ctrl-C to the command itself, so
+ * SIGINT is not passed on again; the grace still runs. Its kill takes the command and the
+ * processes `ps` shows below it (deepest first, listed before the command dies); what had already
+ * left its parent for pid 1 is not found.
  */
 export function runGrouped(
     command,
@@ -344,6 +364,10 @@ export function runGrouped(
         spawnChild = spawn,
         kill = process.kill,
         platform = process.platform,
+        signalSource = process,
+        listProcesses = processTable,
+        forwardSecondStop = false,
+        secondKillMs = SECOND_STOP_KILL_MS,
         interactive = isInteractive(),
         graceMs = stopGraceMs(),
         sleep = ms => new Promise(r => setTimeout(r, ms)),
@@ -359,54 +383,34 @@ export function runGrouped(
             env: { ...process.env, ...env },
         });
         const byGroup = grouped && child.pid !== undefined;
-        const signalChild = sig => {
-            try {
-                if (byGroup) kill(-child.pid, sig);
-                else child.kill(sig);
-            } catch (e) {
-                /* Recovered: ESRCH means nothing of it is left to signal, which is what a stop wants. */
-                if (e?.code !== 'ESRCH') throw e;
-            }
-        };
         const groupAlive = () => pidExists(-child.pid, kill);
-        let stopped = null;
-        let escalated = false;
-        let timer;
-        const escalate = () => {
-            if (escalated) return;
-            escalated = true;
-            clearTimeout(timer);
-            signalChild('SIGKILL');
-        };
-        const onStop = sig => {
-            /* a second stop signal: whoever sent it is waiting, so no more grace */
-            if (stopped) {
-                escalate();
-                return;
-            }
-            stopped = sig;
-            signalChild(sig);
-            timer = setTimeout(escalate, graceMs);
-        };
+        const {
+            state,
+            stop: onStop,
+            cancelTimer,
+        } = makeStopper({
+            ...{ child, byGroup, kill, platform, name: command[0] },
+            ...{ listProcesses, forwardSecondStop, secondKillMs, interactive, graceMs },
+        });
         const signals = grouped || interactive ? STOP_SIGNALS : ['SIGHUP', 'SIGTERM'];
         const outlivesInt = !grouped && !interactive;
-        for (const sig of signals) process.on(sig, onStop);
-        if (outlivesInt) process.on('SIGINT', ignore);
+        for (const sig of signals) signalSource.on(sig, onStop);
+        if (outlivesInt) signalSource.on('SIGINT', ignore);
         const watcher = setInterval(() => {
             const reason = orphaned();
-            if (reason === null || stopped) return;
+            if (reason === null || state.stopped) return;
             console.error(`wait-for-quiet: ${reason}: stopping ${command[0]}`);
             onStop('SIGTERM');
         }, watchMs).unref();
         const release = () => {
             clearInterval(watcher);
-            clearTimeout(timer);
-            for (const sig of signals) process.off(sig, onStop);
-            if (outlivesInt) process.off('SIGINT', ignore);
+            cancelTimer();
+            for (const sig of signals) signalSource.off(sig, onStop);
+            if (outlivesInt) signalSource.off('SIGINT', ignore);
         };
         /* the command may be gone while what it started is still stopping */
         const drain = async () => {
-            while (byGroup && !escalated && groupAlive()) await sleep(DRAIN_POLL_MS);
+            while (byGroup && !state.escalated && groupAlive()) await sleep(DRAIN_POLL_MS);
         };
         child.on('error', e => {
             console.error(`wait-for-quiet: couldn't start ${command[0]}: ${e.message}`);
@@ -414,6 +418,7 @@ export function runGrouped(
             resolve(1);
         });
         child.on('exit', async (code, signal) => {
+            const { stopped } = state;
             if (stopped) await drain();
             release();
             resolve(stopped ? signalStatus(stopped) : (code ?? signalStatus(signal)));
@@ -429,56 +434,6 @@ export function runHolding(command, holder = process.pid, spawnChild = spawn, de
     return runGrouped(command, { ...deps, env: { [HOLDER_ENV]: String(holder) }, spawnChild });
 }
 
-/*
- * The guard `check-and-commit`'s worker starts: its blocking spawn can't catch a signal or watch
- * its parent, so this small process does. Once the supervisor is gone (a SIGKILL, which can't be
- * caught) it stops the worker's group (a worker the supervisor started detached leads one; else
- * the worker alone), then SIGKILLs it after `graceMs`. It ends by itself when the worker has
- * (COMMIT-11).
- */
-export const GUARD_FLAG = '--guard';
-export function runGuard(
-    { supervisor, worker, graceMs },
-    { kill = process.kill, pollMs = 1000 } = {},
-) {
-    for (const sig of STOP_SIGNALS) process.on(sig, ignore);
-    const signalWorker = sig => {
-        for (const target of [-worker, worker]) {
-            try {
-                kill(target, sig);
-                return;
-            } catch (e) {
-                /* Recovered: no such group (the worker leads none) or process: try the next. */
-                if (e?.code !== 'ESRCH') throw e;
-            }
-        }
-    };
-    let stopping = false;
-    setInterval(() => {
-        if (stopping) return;
-        if (!pidExists(worker, kill)) process.exit(0);
-        if (pidExists(supervisor, kill)) return;
-        stopping = true;
-        signalWorker('SIGTERM');
-        setTimeout(() => {
-            signalWorker('SIGKILL');
-            process.exit(0);
-        }, graceMs);
-    }, pollMs);
-}
-
-/** Starts that guard for the calling process; `supervisor` is its own parent at its start. */
-export function startGuard(supervisor, graceMs = outerGraceMs()) {
-    if (process.platform === 'win32' || supervisor === 1) return;
-    const self = fileURLToPath(import.meta.url);
-    const guard = spawn(
-        process.execPath,
-        [self, GUARD_FLAG, String(supervisor), String(process.pid), String(graceMs)],
-        { stdio: 'ignore' },
-    );
-    guard.unref();
-}
-
 /* a sleep in short slices, ended early once orphaned, so a waiter notices within a second */
 const ORPHAN_SLICE_MS = 1000;
 const sleepUnlessOrphaned = orphaned => async ms => {
@@ -487,11 +442,6 @@ const sleepUnlessOrphaned = orphaned => async ms => {
 };
 
 async function main(argv) {
-    if (argv[0] === GUARD_FLAG) {
-        const [supervisor, worker, graceMs] = argv.slice(1).map(Number);
-        runGuard({ supervisor, worker, graceMs });
-        return;
-    }
     const opts = parseArgs(argv);
     if (typeof opts === 'string') {
         console.error(opts);
