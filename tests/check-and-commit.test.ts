@@ -1,4 +1,4 @@
-import { spawnSync, type SpawnSyncOptions } from 'node:child_process';
+import { spawn, spawnSync, type SpawnSyncOptions } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,6 +8,7 @@ import {
     CHECKED_TREE_ENV,
     COMMIT_PATHS_ENV,
     UNTOLD_CHANGE,
+    WORKER_ENV,
     checkAndCommit,
     exitStatus,
     hookMaySkip,
@@ -15,6 +16,7 @@ import {
     parseArgs,
     readCommitTree,
     readHead,
+    shouldSupervise,
     treeWasChecked,
     unknownPathProblem,
 } from '../tools/check-and-commit.mjs';
@@ -769,4 +771,161 @@ describe('bad arguments with another check holding the machine', () => {
         expect(withMessage.status).toBe(2);
         expect(withMessage.stderr).toContain('-F');
     }, 30_000);
+});
+
+describe('shouldSupervise', () => {
+    const local = parseArgs(['-m', 'x', 'a.ts']);
+    const remote = parseArgs(['--remote', '-m', 'x', 'a.ts']);
+
+    it('COMMIT-06: a local run supervises, so a stop reaches its check', () => {
+        expect(shouldSupervise(local, {})).toBe(true);
+    });
+
+    it('COMMIT-07: a remote run, by flag or by MABEL_CHECK_REMOTE, is left as it was', () => {
+        expect(shouldSupervise(remote, {})).toBe(false);
+        expect(shouldSupervise(local, { MABEL_CHECK_REMOTE: '1' })).toBe(false);
+    });
+
+    it('COMMIT-06: the worker, and a bad command line, do not supervise again', () => {
+        expect(shouldSupervise(local, { [WORKER_ENV]: '1' })).toBe(false);
+        expect(shouldSupervise(parseArgs(['a.ts']), {})).toBe(false);
+    });
+
+    it('COMMIT-06: the check never inherits that it is the worker', () => {
+        const seen: Record<string, string | undefined>[] = [];
+        const spawn = (_cmd: string, _args: readonly string[], options: SpawnSyncOptions) => {
+            seen.push({ ...options.env });
+            return { status: 0 };
+        };
+        const prior = process.env[WORKER_ENV];
+        process.env[WORKER_ENV] = '1';
+        try {
+            inheritedRunner(spawn)('yarn', ['run', 'check']);
+        } finally {
+            if (prior === undefined) delete process.env[WORKER_ENV];
+            else process.env[WORKER_ENV] = prior;
+        }
+        expect(seen[0]?.[WORKER_ENV]).toBeUndefined();
+    });
+});
+
+describe('stopping check-and-commit while its check runs (COMMIT-06)', () => {
+    const TOOL = fileURLToPath(new URL('../tools/check-and-commit.mjs', import.meta.url));
+    const QUIET_TOOL = fileURLToPath(new URL('../tools/wait-for-quiet.mjs', import.meta.url));
+    /* a long command with a child of its own; both write their pids to the file named */
+    const FAKE =
+        'const {spawn}=require("child_process"),fs=require("fs");' +
+        'const c=spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{stdio:"ignore"});' +
+        'fs.writeFileSync(process.argv[1],JSON.stringify({pid:process.pid,child:c.pid}));' +
+        'setInterval(()=>{},1000)';
+    const dirs: string[] = [];
+    const pids: number[] = [];
+    afterEach(() => {
+        /* a failing test never leaves a process: stop each recorded one by its pid */
+        for (const pid of pids.splice(0)) {
+            try {
+                process.kill(pid, 'SIGKILL');
+            } catch {
+                /* Recovered: it has already ended, which is what is wanted. */
+            }
+        }
+        for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
+    });
+    const alive = (pid: number) => {
+        try {
+            process.kill(pid, 0);
+            return true;
+        } catch {
+            /* Recovered: ESRCH is the answer "no such process". */
+            return false;
+        }
+    };
+    async function until(what: string, cond: () => boolean, ms = 30_000) {
+        const end = Date.now() + ms;
+        while (!cond()) {
+            if (Date.now() > end) throw new Error(`gave up waiting for ${what}`);
+            await new Promise(r => setTimeout(r, 50));
+        }
+    }
+
+    it.each([
+        ['SIGTERM', 143],
+        ['SIGINT', 130],
+        ['SIGHUP', 129],
+    ] as const)(
+        'COMMIT-06: %s stops the check, what it started and its marker, and commits nothing',
+        async (signal, status) => {
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cac-stop-'));
+            dirs.push(dir);
+            const bin = path.join(dir, 'bin');
+            const repo = path.join(dir, 'repo');
+            const quiet = path.join(dir, 'quiet');
+            const pidFile = path.join(dir, 'fake-pids.txt');
+            fs.mkdirSync(bin);
+            fs.mkdirSync(repo);
+            /* the real chain: yarn run check is the wait-for-quiet holding the long command */
+            fs.writeFileSync(
+                path.join(bin, 'yarn'),
+                `#!/bin/sh\nexec '${process.execPath}' '${QUIET_TOOL}' --max-load 100000 ` +
+                    `--timeout-min 5 -- '${process.execPath}' -e '${FAKE}' '${pidFile}'\n`,
+                { mode: 0o755 },
+            );
+            const env: Record<string, string | undefined> = {
+                ...localOnly(process.env),
+                PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+                MABEL_QUIET_DIR: quiet,
+                GIT_AUTHOR_NAME: 't',
+                GIT_AUTHOR_EMAIL: 't@t',
+                GIT_COMMITTER_NAME: 't',
+                GIT_COMMITTER_EMAIL: 't@t',
+            };
+            delete env.MABEL_QUIET_HOLDER;
+            for (const name of Object.keys(env)) if (name.startsWith('GIT_DIR')) delete env[name];
+            fs.writeFileSync(path.join(repo, '.mailmap'), 't <t@t>\n');
+            fs.writeFileSync(path.join(repo, 'a.txt'), 'a');
+            const git = (...args: string[]) =>
+                spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+                    cwd: repo,
+                    encoding: 'utf8',
+                    env,
+                });
+            git('init', '-q');
+            git('add', 'a.txt', '.mailmap');
+            git('commit', '-q', '-m', 'init');
+            const head = git('rev-parse', 'HEAD').stdout;
+            fs.writeFileSync(path.join(repo, 'a.txt'), 'changed');
+
+            const tool = spawn(process.execPath, [TOOL, '-m', 'msg', 'a.txt'], {
+                cwd: repo,
+                env,
+                stdio: 'ignore',
+            });
+            if (tool.pid !== undefined) pids.push(tool.pid);
+            const ended = new Promise<number | null>(resolve =>
+                tool.on('exit', code => resolve(code)),
+            );
+            await until(
+                'the fake check',
+                () => fs.existsSync(pidFile) && fs.readFileSync(pidFile, 'utf8').endsWith('}'),
+            );
+            const parsed: unknown = JSON.parse(fs.readFileSync(pidFile, 'utf8'));
+            /* the fake wrote it, in this shape */
+            const fake = parsed as { pid: number; child: number };
+            pids.push(fake.pid, fake.child);
+            const held = fs.readdirSync(quiet).filter(f => f.endsWith('.json'));
+            expect(held).toHaveLength(1);
+            const holder = Number(held[0]?.replace('.json', ''));
+            pids.push(holder);
+
+            tool.kill(signal);
+            expect(await ended).toBe(status);
+            await until(
+                'everything it started to end',
+                () => ![fake.pid, fake.child, holder].some(alive),
+            );
+            expect(fs.readdirSync(quiet).filter(f => f.endsWith('.json'))).toEqual([]);
+            expect(git('rev-parse', 'HEAD').stdout).toBe(head);
+        },
+        90_000,
+    );
 });

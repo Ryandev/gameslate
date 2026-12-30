@@ -198,13 +198,20 @@ function liveOthers(deps, selfPid) {
  * together don't both start; the later claim withdraws and waits on. Returns once `self` is
  * held; throws, naming why it waited, when `timeoutMs` passes first. `now` is a monotonic
  * clock (ms) and `sleep` waits on it; `wallClock` (ms) stamps the claim, which other
- * processes compare.
+ * processes compare. `orphaned` (optional) says, once whoever started us has gone, so: then it
+ * stops with that as its reason, its command not started, instead of running a check nobody
+ * reads (#1207).
  */
 export async function waitForQuiet(self, { maxLoad, timeoutMs }, deps) {
     const start = deps.now();
     let said = '';
     let saidAt = -Infinity;
     for (;;) {
+        const orphaned = deps.orphaned?.();
+        if (orphaned) {
+            deps.markers.remove(self.pid);
+            throw new Error(`wait-for-quiet: ${orphaned}: not starting ${self.command}`);
+        }
         const others = liveOthers(deps, self.pid);
         const reasons = busyReasons({ load: deps.loadAverage(), others, maxLoad });
         if (reasons.length === 0) {
@@ -270,38 +277,110 @@ export function parseArgs(argv) {
 /* the exit status a shell gives a child ended by a signal (137 for an OOM kill's SIGKILL) */
 export const signalStatus = signal => 128 + (os.constants.signals[signal] ?? 0);
 /*
- * Passed on to the command. SIGINT isn't: Ctrl-C already reaches the whole process group, and a
- * second one makes yarn, vitest and playwright quit without their cleanup. It is still caught,
- * so we outlive the command and pass on its status.
+ * The command is started in a process group of its own (macOS and Linux), so a stop reaches it
+ * and everything it started: SIGHUP, SIGINT and SIGTERM are passed on to that group (Ctrl-C no
+ * longer reaches it by itself, so it gets one, not two). Where there is no group (Windows) the
+ * tool does what it did before: passes on SIGHUP and SIGTERM to the command, and catches SIGINT
+ * only to outlive it. A stopped group still there after STOP_GRACE_MS gets SIGKILL.
  */
-const FORWARDED = ['SIGHUP', 'SIGTERM'];
+export const STOP_SIGNALS = ['SIGHUP', 'SIGINT', 'SIGTERM'];
+export const STOP_GRACE_MS = 10_000;
+const DRAIN_POLL_MS = 100;
 const ignore = () => {};
+
+/**
+ * Runs `command` (with `env` added) in a group of its own, passing on our stop signals and
+ * leaving nothing of it running once stopped; resolves to its status, or to the status of the
+ * signal that stopped us.
+ */
+export function runGrouped(
+    command,
+    {
+        env = {},
+        spawnChild = spawn,
+        kill = process.kill,
+        platform = process.platform,
+        graceMs = STOP_GRACE_MS,
+        sleep = ms => new Promise(r => setTimeout(r, ms)),
+    } = {},
+) {
+    return new Promise(resolve => {
+        const grouped = platform !== 'win32';
+        const child = spawnChild(command[0], command.slice(1), {
+            stdio: 'inherit',
+            detached: grouped,
+            env: { ...process.env, ...env },
+        });
+        const byGroup = grouped && child.pid !== undefined;
+        const signalChild = sig => {
+            try {
+                if (byGroup) kill(-child.pid, sig);
+                else child.kill(sig);
+            } catch (e) {
+                /* Recovered: ESRCH means nothing of it is left to signal, which is what a stop wants. */
+                if (e?.code !== 'ESRCH') throw e;
+            }
+        };
+        const groupAlive = () => {
+            try {
+                kill(-child.pid, 0);
+                return true;
+            } catch (e) {
+                if (e?.code === 'ESRCH') return false;
+                if (e?.code === 'EPERM') return true;
+                throw e;
+            }
+        };
+        let stopped = null;
+        const onStop = sig => {
+            if (stopped) return;
+            stopped = sig;
+            signalChild(sig);
+        };
+        const signals = grouped ? STOP_SIGNALS : ['SIGHUP', 'SIGTERM'];
+        for (const sig of signals) process.on(sig, onStop);
+        if (!grouped) process.on('SIGINT', ignore);
+        const release = () => {
+            for (const sig of signals) process.off(sig, onStop);
+            if (!grouped) process.off('SIGINT', ignore);
+        };
+        /* the command may be gone while what it started is still stopping */
+        const drain = async () => {
+            for (let waited = 0; byGroup && groupAlive(); waited += DRAIN_POLL_MS) {
+                if (waited >= graceMs) {
+                    signalChild('SIGKILL');
+                    return;
+                }
+                await sleep(DRAIN_POLL_MS);
+            }
+        };
+        child.on('error', e => {
+            console.error(`wait-for-quiet: couldn't start ${command[0]}: ${e.message}`);
+            release();
+            resolve(1);
+        });
+        child.on('exit', async (code, signal) => {
+            if (stopped) await drain();
+            release();
+            resolve(stopped ? signalStatus(stopped) : (code ?? signalStatus(signal)));
+        });
+    });
+}
 
 /**
  * Runs `command` with HOLDER_ENV set to `holder` (the pid whose marker covers it: ours, or the
  * one above us we pass through for), passing on our signals; resolves to its status.
  */
-export function runHolding(command, holder = process.pid, spawnChild = spawn) {
-    return new Promise(resolve => {
-        const child = spawnChild(command[0], command.slice(1), {
-            stdio: 'inherit',
-            env: { ...process.env, [HOLDER_ENV]: String(holder) },
-        });
-        const forward = sig => child.kill(sig);
-        for (const sig of FORWARDED) process.on(sig, forward);
-        process.on('SIGINT', ignore);
-        const done = status => {
-            for (const sig of FORWARDED) process.off(sig, forward);
-            process.off('SIGINT', ignore);
-            resolve(status);
-        };
-        child.on('error', e => {
-            console.error(`wait-for-quiet: couldn't start ${command[0]}: ${e.message}`);
-            done(1);
-        });
-        child.on('exit', (code, signal) => done(code ?? signalStatus(signal)));
-    });
+export function runHolding(command, holder = process.pid, spawnChild = spawn, deps = {}) {
+    return runGrouped(command, { ...deps, env: { [HOLDER_ENV]: String(holder) }, spawnChild });
 }
+
+/* a sleep in short slices, ended early once orphaned, so a waiter notices within a second */
+const ORPHAN_SLICE_MS = 1000;
+const sleepUnlessOrphaned = orphaned => async ms => {
+    for (let left = ms; left > 0 && !orphaned(); left -= ORPHAN_SLICE_MS)
+        await new Promise(r => setTimeout(r, Math.min(ORPHAN_SLICE_MS, left)));
+};
 
 async function main(argv) {
     const opts = parseArgs(argv);
@@ -327,6 +406,15 @@ async function main(argv) {
         cwd: process.cwd(),
     };
     process.on('exit', () => markers.remove(self.pid));
+    /* stopped while waiting: nothing to pass it to; the exit handler gives the marker back */
+    const leave = sig => process.exit(signalStatus(sig));
+    const catching = process.platform === 'win32' ? [] : STOP_SIGNALS;
+    for (const sig of catching) process.on(sig, leave);
+    const parent = process.ppid;
+    const orphaned = () =>
+        process.platform !== 'win32' && process.ppid !== parent
+            ? `its parent (pid ${parent}) has gone`
+            : null;
     /* not waiting, it still holds, so the checks that do wait see it */
     if (!opts.wait) markers.write(self);
     else
@@ -336,13 +424,15 @@ async function main(argv) {
             {
                 now: () => performance.now(),
                 wallClock: () => Date.now(),
-                sleep: ms => new Promise(r => setTimeout(r, ms)),
+                sleep: sleepUnlessOrphaned(orphaned),
+                orphaned,
                 loadAverage: () => (process.platform === 'win32' ? null : os.loadavg()[0]),
                 markers,
                 isLive,
                 log: line => console.error(line),
             },
         );
+    for (const sig of catching) process.off(sig, leave);
     if (!opts.command.length) return;
     process.exit(await runHolding(opts.command));
 }

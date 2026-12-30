@@ -23,6 +23,8 @@ export interface QuietDeps {
     markers: Markers;
     isLive(marker: Marker): boolean;
     log(line: string): void;
+    /** a reason, once whoever started us has gone; null while it is there */
+    orphaned?(): string | null;
 }
 export interface QuietOptions {
     maxLoad: number;
@@ -67,8 +69,22 @@ export function heldAbove(
     isLive: (marker: Marker) => boolean,
 ): boolean;
 export function parseArgs(argv: string[]): QuietOptions | string;
+export const STOP_SIGNALS: NodeJS.Signals[];
+export const STOP_GRACE_MS: number;
+export interface GroupedDeps {
+    kill?: (pid: number, signal: NodeJS.Signals | 0) => unknown;
+    platform?: NodeJS.Platform;
+    graceMs?: number;
+    sleep?: (ms: number) => Promise<void>;
+}
+type SpawnChild = (cmd: string, args: string[], options: SpawnOptions) => ChildProcess;
+export function runGrouped(
+    command: string[],
+    options?: GroupedDeps & { env?: Record<string, string>; spawnChild?: SpawnChild },
+): Promise<number>;
 export function runHolding(
     command: string[],
     holder?: number,
-    spawnChild?: (cmd: string, args: string[], options: SpawnOptions) => ChildProcess,
+    spawnChild?: SpawnChild,
+    deps?: GroupedDeps,
 ): Promise<number>;

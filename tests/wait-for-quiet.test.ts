@@ -517,3 +517,177 @@ describe('the command line', () => {
         expect(out).toContain('still busy');
     }, 60_000);
 });
+
+describe('stopping the tool (COMMIT-04, COMMIT-05)', () => {
+    const TOOL = fileURLToPath(new URL('../tools/wait-for-quiet.mjs', import.meta.url));
+    /* a long command that has a child of its own; both write their pids to the file named */
+    const FAKE =
+        'const {spawn}=require("child_process"),fs=require("fs");' +
+        'const c=spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{stdio:"ignore"});' +
+        'fs.writeFileSync(process.argv[1],JSON.stringify({pid:process.pid,child:c.pid}));' +
+        'setInterval(()=>{},1000)';
+    const QUIET = ['--max-load', '100000', '--timeout-min', '5'];
+    const dirs: string[] = [];
+    const pids: number[] = [];
+    afterEach(() => {
+        /* a failing test never leaves a process: stop each recorded one by its pid */
+        for (const pid of pids.splice(0)) {
+            try {
+                process.kill(pid, 'SIGKILL');
+            } catch {
+                /* Recovered: it has already ended, which is what is wanted. */
+            }
+        }
+        for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
+    });
+    const tempDir = () => {
+        const d = fs.mkdtempSync(path.join(os.tmpdir(), 'wait-for-quiet-stop-'));
+        dirs.push(d);
+        return d;
+    };
+    const alive = (pid: number) => {
+        try {
+            process.kill(pid, 0);
+            return true;
+        } catch {
+            /* Recovered: ESRCH is the answer "no such process". */
+            return false;
+        }
+    };
+    async function until(what: string, cond: () => boolean, ms = 20_000) {
+        const end = Date.now() + ms;
+        while (!cond()) {
+            if (Date.now() > end) throw new Error(`gave up waiting for ${what}`);
+            await new Promise(r => setTimeout(r, 50));
+        }
+    }
+    const readPids = (file: string): { pid: number; child: number } => {
+        const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+        /* the fake wrote it, in this shape */
+        return parsed as { pid: number; child: number };
+    };
+    function start(args: string[], dir: string) {
+        const env = { ...process.env, [QUIET_DIR_ENV]: dir };
+        delete env[HOLDER_ENV];
+        const child = spawn(process.execPath, [TOOL, ...args], {
+            env,
+            stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        if (child.pid !== undefined) pids.push(child.pid);
+        let out = '';
+        child.stdout.on('data', d => (out += d));
+        child.stderr.on('data', d => (out += d));
+        const ended = new Promise<number | null>(resolve =>
+            child.on('exit', status => resolve(status)),
+        );
+        return { child, ended, out: () => out };
+    }
+    /* this test's own process stands in for the check being waited on */
+    const otherCheck = (dir: string) =>
+        fs.writeFileSync(
+            path.join(dir, `${process.pid}.json`),
+            JSON.stringify({
+                pid: process.pid,
+                procStart: procStartOf(process.pid),
+                startedAt: 0,
+                command: 'other check',
+                cwd: '/home/user/wt',
+            }),
+        );
+
+    it.each([
+        ['SIGTERM', 143],
+        ['SIGINT', 130],
+        ['SIGHUP', 129],
+    ] as const)(
+        'COMMIT-04: %s while its command runs stops the command and what it started, and gives the marker back',
+        async (signal, status) => {
+            const dir = tempDir();
+            const pidFile = path.join(dir, 'fake-pids.txt');
+            const tool = start(['--', process.execPath, '-e', FAKE, pidFile, '--no-wait'], dir);
+            await until(
+                'its pids',
+                () => fs.existsSync(pidFile) && fs.readFileSync(pidFile, 'utf8').endsWith('}'),
+            );
+            const fake = readPids(pidFile);
+            pids.push(fake.pid, fake.child);
+            expect(fs.readdirSync(dir).filter(f => f.endsWith('.json'))).toHaveLength(1);
+            tool.child.kill(signal);
+            expect(await tool.ended).toBe(status);
+            await until('both to end', () => !alive(fake.pid) && !alive(fake.child));
+            expect(fs.readdirSync(dir).filter(f => f.endsWith('.json'))).toEqual([]);
+        },
+        60_000,
+    );
+
+    it.each(['SIGTERM', 'SIGINT', 'SIGHUP'] as const)(
+        'COMMIT-04: %s while it waits starts nothing and gives the marker back',
+        async signal => {
+            const dir = tempDir();
+            otherCheck(dir);
+            const pidFile = path.join(dir, 'fake-pids.txt');
+            const tool = start([...QUIET, '--', process.execPath, '-e', FAKE, pidFile], dir);
+            await until('it to say it waits', () => tool.out().includes('waiting'));
+            tool.child.kill(signal);
+            await tool.ended;
+            expect(fs.existsSync(pidFile)).toBe(false);
+            expect(fs.readdirSync(dir)).toEqual([`${process.pid}.json`]);
+        },
+        60_000,
+    );
+
+    it('COMMIT-05: a waiting tool whose parent has gone stops without starting its command', async () => {
+        const dir = tempDir();
+        otherCheck(dir);
+        const startedFile = path.join(dir, 'started.txt');
+        const toolPidFile = path.join(dir, 'tool-pid.txt');
+        const logFile = path.join(dir, 'tool.log');
+        /* the parent starts the tool, lets it settle in its wait, and ends */
+        const PARENT =
+            'const {spawn}=require("child_process"),fs=require("fs");' +
+            'const [tool,started,pidFile,log]=process.argv.slice(1);' +
+            'const fd=fs.openSync(log,"w");' +
+            'const c=spawn(process.execPath,[tool,"--max-load","100000","--timeout-min","5","--",' +
+            'process.execPath,"-e","require(\'fs\').writeFileSync(process.argv[1],\'x\')",started],' +
+            '{detached:true,stdio:["ignore",fd,fd]});' +
+            'fs.writeFileSync(pidFile,String(c.pid));' +
+            'setTimeout(()=>process.exit(0),2500)';
+        const env = { ...process.env, [QUIET_DIR_ENV]: dir };
+        delete env[HOLDER_ENV];
+        const parent = spawn(
+            process.execPath,
+            ['-e', PARENT, TOOL, startedFile, toolPidFile, logFile],
+            { env, stdio: 'ignore' },
+        );
+        await until('the parent to end', () => parent.exitCode !== null);
+        await until('the tool pid', () => fs.existsSync(toolPidFile));
+        const toolPid = Number(fs.readFileSync(toolPidFile, 'utf8'));
+        pids.push(toolPid);
+        await until('the tool to stop by itself', () => !alive(toolPid));
+        expect(fs.existsSync(startedFile)).toBe(false);
+        const log = fs.readFileSync(logFile, 'utf8');
+        expect(log).toContain('has gone');
+        expect(log).toContain('not starting');
+        expect(fs.existsSync(path.join(dir, `${toolPid}.json`))).toBe(false);
+    }, 60_000);
+
+    it('COMMIT-05: waitForQuiet stops, naming why and giving its marker back, when orphaned', async () => {
+        const { world, deps } = machine({ load: 99 });
+        let gone = false;
+        await expect(
+            waitForQuiet(
+                SELF,
+                { maxLoad: 16, timeoutMs: 60 * 60_000 },
+                {
+                    ...deps,
+                    sleep: ms => {
+                        gone = true;
+                        return deps.sleep(ms);
+                    },
+                    orphaned: () => (gone ? 'its parent (pid 5) has gone' : null),
+                },
+            ),
+        ).rejects.toThrow('its parent (pid 5) has gone: not starting');
+        expect(world.store.has(100)).toBe(false);
+    });
+});

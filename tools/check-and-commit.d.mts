@@ -11,6 +11,11 @@ export const CHECKED_TREE_ENV: 'MABEL_CHECKED_TREE';
 export const COMMIT_PATHS_ENV: 'MABEL_COMMIT_PATHS';
 export const UNTOLD_CHANGE: string;
 export const REMOTE_FLAG: '--remote';
+export const WORKER_ENV: 'MABEL_CHECK_AND_COMMIT_WORKER';
+export function shouldSupervise(
+    parsed: ReturnType<typeof parseArgs>,
+    env: Record<string, string | undefined>,
+): boolean;
 export function parseArgs(
     argv: readonly string[],
 ): { message: string; paths: string[]; remote: boolean } | string;

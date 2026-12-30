@@ -37,6 +37,7 @@ import {
     readDeclared,
 } from './identity-check.mjs';
 import { REMOTE_ENV, remoteCheckFromEnv } from './remote-check.mjs';
+import { runGrouped } from './wait-for-quiet.mjs';
 
 export const CHECKED_TREE_ENV = 'MABEL_CHECKED_TREE';
 /*
@@ -47,6 +48,18 @@ export const CHECKED_TREE_ENV = 'MABEL_CHECKED_TREE';
 export const COMMIT_PATHS_ENV = 'MABEL_COMMIT_PATHS';
 
 export const REMOTE_FLAG = '--remote';
+/* set on the process that does the work, under the one that only passes stops on (COMMIT-06) */
+export const WORKER_ENV = 'MABEL_CHECK_AND_COMMIT_WORKER';
+
+/**
+ * Whether this process only supervises: a local run does, so that a stop reaches the check and
+ * all it started (COMMIT-06); the work needs a blocking spawn, which can't catch a signal. A
+ * remote check is left as it was (COMMIT-07), and so is the worker itself.
+ */
+export function shouldSupervise(parsed, env) {
+    if (typeof parsed === 'string') return false;
+    return !parsed.remote && env[REMOTE_ENV] !== '1' && env[WORKER_ENV] !== '1';
+}
 
 /** Parses `[--remote] -m <message> <path>...`; the problem as a string. */
 export function parseArgs(argv) {
@@ -207,6 +220,8 @@ export function inheritedRunner(spawn) {
          * repos, which would then push to the PC (the correctness review, 2026-12-23)
          */
         delete childEnv[REMOTE_ENV];
+        /* nor that we are the worker: a tool the check starts supervises for itself */
+        delete childEnv[WORKER_ENV];
         return exitStatus(
             spawn(cmd, args, {
                 stdio: ['ignore', 'inherit', 'inherit'],
@@ -297,7 +312,7 @@ export function identityProblem(message, spawn) {
     ].join('\n');
 }
 
-function main(argv) {
+async function main(argv) {
     if (argv[0] === '--tree-checked') {
         const skip = hookMaySkip(process.env[CHECKED_TREE_ENV], readHookTree);
         if (skip) console.error('pre-commit: check-and-commit checked this tree; not again');
@@ -308,6 +323,12 @@ function main(argv) {
         console.error(parsed);
         process.exit(2);
     }
+    if (shouldSupervise(parsed, process.env))
+        process.exit(
+            await runGrouped([process.execPath, fileURLToPath(import.meta.url), ...argv], {
+                env: { [WORKER_ENV]: '1' },
+            }),
+        );
     const unknown = unknownPathProblem(
         parsed.paths,
         path => existsSync(path) || gitKnowsPath(path, spawnSync),
@@ -338,4 +359,8 @@ function main(argv) {
     }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv.slice(2));
+if (process.argv[1] === fileURLToPath(import.meta.url))
+    main(process.argv.slice(2)).catch(e => {
+        console.error(e.message ?? e);
+        process.exit(1);
+    });

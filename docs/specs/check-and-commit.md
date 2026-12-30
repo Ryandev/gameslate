@@ -17,3 +17,21 @@ template's copy) runs the whole check, then commits only the named paths.
 - **COMMIT-03** Arguments the tool doesn't know (`-F <file>`, for `-m`) are refused at once, with
   no wait for a quiet machine, while another check holds the machine. Why: on 2026-12-22 a
   `check-and-commit -F <file>` sat in the queue before it could fail (#241).
+
+Stopping a check (`tools/wait-for-quiet.mjs`, which `yarn check` and `yarn verify` run under, and
+`check-and-commit`; the plugin template carries the same files). On macOS and Linux; Windows
+keeps what these tools already did there. Why: on 2026-12-30 a stopped `yarn check-and-commit`
+left its `wait-for-quiet -- yarn check:run` running with no parent, and one of them ran a whole
+check nobody read from 21:41 to 22:10, holding the laptop's slot for 32 minutes (#1207).
+
+- **COMMIT-04** `wait-for-quiet` stopped by SIGTERM, SIGINT or SIGHUP, while its command runs or
+  while it waits, stops the command and everything the command started, gives its marker back and
+  exits with the status a shell gives for that signal.
+- **COMMIT-05** A `wait-for-quiet` that is waiting for a quiet machine and whose parent has gone
+  (its parent id changed) stops by itself, saying so in one line, without starting its command,
+  and gives its marker back.
+- **COMMIT-06** `check-and-commit` stopped by SIGTERM, SIGINT or SIGHUP while its check runs
+  stops the check and everything the check started, gives the check's marker back and exits with
+  the status for that signal; nothing is committed.
+- **COMMIT-07** `check-and-commit --remote` (or `MABEL_CHECK_REMOTE=1`) is run as before: it is
+  not put under the stopping of COMMIT-06.
