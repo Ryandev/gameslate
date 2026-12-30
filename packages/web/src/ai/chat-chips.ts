@@ -187,7 +187,7 @@ function pinChips(list: ChipList, { state, locName, uncollected, catalogue }: Sc
         list.push({
             id: 'dungeon-small-key',
             label: 'Where is a Small Key?',
-            prompt: `I have 0 Small Keys in ${locName} (Room ${state.position?.roomId ?? 0}). Which Small Key chest can I reach with my current gear?`,
+            prompt: `I have 0 Small Keys in ${locName}. Which Small Key chest can I reach with my current gear?`,
         });
     }
     const namedChests = uncollected.filter(
@@ -235,7 +235,7 @@ function generalChips(list: ChipList, { state, locName }: Scene, hasMap: boolean
         list.push({
             id: `next-step-${state.locationId}`,
             label: 'Next step here',
-            prompt: `I'm in Room ${state.position?.roomId ?? 0} of ${locName}. Based on the items I already have, where should I go next here?`,
+            prompt: `I'm in ${locName}. Based on the items I already have, where should I go next here?`,
         });
     }
     list.push({

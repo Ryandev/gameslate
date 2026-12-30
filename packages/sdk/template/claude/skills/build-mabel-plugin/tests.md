@@ -450,3 +450,10 @@ Read before you write the plugin's tests.
   the save room named three sentences later.
 - **A mark on an object is checked against what the object does.** Found on the disc isn't right: The Wind Waker's barrier has its spot in the
   middle of its ring, under the castle, and is cut from the edge. Hold a pin to the doors and floors round it (2026-12-30).
+- **A title that is the name of an item reads "Not seen yet" for ever at the level a new player has.** Thirteen side quests did, with every test green.
+  Test that no quest's title names an item, and take the page's pictures at the default level first (Final Fantasy IX, 2026-12-30).
+- **Draw every one, not a sample.** Eight enemies were perfect; the sheet of all 174 found eleven with parts hidden. A sheet of thumbnails hides small
+  faults in its turn: list by code the ones that took a fallback, and look at those large (Final Fantasy VIII and IX, 2026-12-30).
+- **A game not registered yet still runs the shared tests, and a full asset build, in a copy with it registered,** from the first day: they named 63 enemies
+  on a title screen, and found code the sandbox refuses, both missed by the game's own tests (2026-12-30).
+- **A branch that ever held a table off a disc is never pushed.** The public one is a single clean commit on `main`: the history publishes too.
