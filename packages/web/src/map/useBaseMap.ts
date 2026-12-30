@@ -154,6 +154,7 @@ export function useBaseMap(
         hasRenderedUrl: Boolean(v.base.renderedMapUrl),
         hasVector: v.vectorFloorplan !== null,
         hidesCells,
+        hasCloseUp: activeLayer.closeUp !== undefined,
         meshCells: mesh.cells,
     });
     const kind = kindRead === 'mesh' && mesh.sheet ? 'sheet' : kindRead;
