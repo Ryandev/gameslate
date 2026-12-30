@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Catalogue } from '../catalogue/catalogue.js';
 import type { Condition } from '../condition.js';
+import { playAsNext } from './play-as-next.js';
 import { playOutOfOrder } from './play-out-of-order.js';
 
 type Chapter = NonNullable<Catalogue['walkthrough']>['chapters'][number];
@@ -95,6 +96,13 @@ describe('TEMPLATE-18: playOutOfOrder', () => {
         expect(playOutOfOrder(told, { d: ['c'], c: ['b'], b: ['a'], a: [] })).toEqual([]);
     });
 
+    it('finds a step told in a chapter before that of one it waits for', () => {
+        const told = game(chapter('one', step('a'), step('gate')), chapter('two', step('key')));
+        expect(playOutOfOrder(told, { a: [], key: ['a'], gate: ['key'] })).toEqual([
+            'key is missing (two), and Next stays at gate (one), which waits for it',
+        ]);
+    });
+
     it('plays the story it is given, and no other', () => {
         const of = (variant: string, s: Step): Step => ({ ...s, when: { variant } });
         const two = game(
@@ -134,5 +142,20 @@ describe('TEMPLATE-18: playOutOfOrder', () => {
             chapter('one', step('a', { all: [{ flag: 'x' }, { not: { flag: 'x' } }] })),
         );
         expect(() => playOutOfOrder(never, { a: [] })).toThrow(/a can't be made done/);
+        /* one number shows both done, and the list doesn't say that b waits for a */
+        const told = game(
+            chapter('one', step('a', { counter: 'story', gte: 5 })),
+            chapter('two', step('b', { counter: 'story', gte: 9 })),
+        );
+        expect(() => playOutOfOrder(told, { a: [], b: [] })).toThrow(
+            /a reads done with only the others done/,
+        );
+    });
+
+    it('is the walk named when a condition can’t be made', () => {
+        const fine = game(chapter('one', step('a')));
+        const odd = { mode: 'hard' } as unknown as Condition;
+        expect(() => playOutOfOrder(fine, { a: [] }, odd)).toThrow(/^playOutOfOrder can't make/);
+        expect(() => playAsNext(fine, odd)).toThrow(/^playAsNext can't make/);
     });
 });

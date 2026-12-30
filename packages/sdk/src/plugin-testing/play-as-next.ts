@@ -77,7 +77,11 @@ export function playAsNext(
     const seen: string[] = [];
     const told: string[] = [];
     const state = newGame(cat);
-    const play: Play = { state, missions: new Map(cat.missions.map(m => [m.id, m.done])) };
+    const play: Play = {
+        walk: 'playAsNext',
+        state,
+        missions: new Map(cat.missions.map(m => [m.id, m.done])),
+    };
     if (played) make(played, true, play);
     const gated = gatedNames(cat);
     const nextNow = () =>

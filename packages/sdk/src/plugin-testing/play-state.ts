@@ -8,6 +8,8 @@ import type { GameState } from '../types.js';
 /* A made-up play of a catalogue, for the walks beside this file: a new game, and any condition made to hold in it. */
 
 export interface Play {
+    /** the walk this play is for, named when a condition can't be made */
+    walk: 'playAsNext' | 'playOutOfOrder';
     state: GameState;
     missions: ReadonlyMap<string, Condition>;
 }
@@ -92,7 +94,7 @@ export function make(cond: Condition, want: boolean, play: Play): void {
     else if ('mission' in cond) {
         const done = play.missions.get(cond.mission);
         if (done) make(done, want, play);
-    } else guard(makeLeaf(cond, want, state), `playAsNext can't make ${JSON.stringify(cond)}`);
+    } else guard(makeLeaf(cond, want, state), `${play.walk} can't make ${JSON.stringify(cond)}`);
 }
 
 const STORY = 'the story to play';

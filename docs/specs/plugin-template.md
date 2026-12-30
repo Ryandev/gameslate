@@ -39,6 +39,7 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   steps its story can't go on without, each with those that must be done before it, from the game's scripts. It plays
   each one missing in turn, every needed step that doesn't wait for it done and the rest left out, and gives a line for each time
   Next isn't in that step's chapter: held by a chapter that ends on a step the player can leave out, or gone past it
-  because the chapter's last step can be done first. It refuses a list that would pass on nothing. _(the lead session,
+  because the chapter's last step can be done first, or kept by one that waits for it and is told in an earlier chapter. It
+  refuses a list that would pass on nothing, as one whose missing step reads done with only the others done. _(the lead session,
   2026-12-30: Castlevania's Next stayed on the Soul of Wolf to the last fight and after it, and A Link to the Past's
   went past the Ice Palace for good)_

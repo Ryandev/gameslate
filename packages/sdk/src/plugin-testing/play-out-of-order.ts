@@ -50,8 +50,9 @@ function placeNeeded(walkthrough: Walkthrough, needed: NeededSteps): PlacedStep[
 /**
  * Plays `input`'s walkthrough once for each needed step, with that one still to do, every needed step
  * that doesn't wait for it done, and all the others left out; then once with every needed step done.
- * Gives a line for each time Next isn't in the chapter of the first needed step missing: none when
- * the walkthrough leads everyone on. `needed` is the pack's own knowledge, from the game's scripts.
+ * Gives a line for each time Next isn't in the chapter of the step left out: none when the walkthrough
+ * leads everyone on. Throws when a step left out reads done all the same: its play would pass on nothing.
+ * `needed` is the pack's own knowledge, from the game's scripts.
  *
  * A game with several stories is played once for each, with its own list: `story` as `playAsNext`'s.
  */
@@ -61,7 +62,7 @@ export function playOutOfOrder(input: Catalogue, needed: NeededSteps, story?: Co
     guardNotNull(walkthrough, 'the catalogue has no walkthrough');
     const missions = new Map(cat.missions.map(m => [m.id, m.done]));
     const start = (): Play => {
-        const play = { state: newGame(cat), missions };
+        const play: Play = { walk: 'playOutOfOrder', state: newGame(cat), missions };
         if (played) make(played, true, play);
         return play;
     };
@@ -69,14 +70,15 @@ export function playOutOfOrder(input: Catalogue, needed: NeededSteps, story?: Co
     const there = walkthroughNow(walkthrough, atStart, createEvaluationContext(cat, atStart));
     const steps = placeNeeded(there, needed);
 
-    const nextWithout = (left?: string): string[] => {
+    const nextWithout = (left?: PlacedStep): string[] => {
         const play = start();
         const { state } = play;
         const statusOf = ({ step }: PlacedStep) =>
             getStepStatus(step, state, createEvaluationContext(cat, state));
         const doing = steps.filter(
             ({ step }) =>
-                left === undefined || (step.id !== left && !allBefore(step.id, needed).has(left)),
+                !left ||
+                (step.id !== left.step.id && !allBefore(step.id, needed).has(left.step.id)),
         );
         /* one a later step already shows done is left as it is: a story's number would go back */
         for (const placed of doing)
@@ -84,20 +86,24 @@ export function playOutOfOrder(input: Catalogue, needed: NeededSteps, story?: Co
         for (const placed of doing)
             guard(statusOf(placed) === 'done', () => `${placed.step.id} can't be made done`);
 
-        const missing = steps.find(placed => statusOf(placed) !== 'done');
         const next = findNextStep(walkthrough, state, createEvaluationContext(cat, state));
         const at = next ? `${next.step.id} (${next.chapter.id})` : 'nothing';
-        if (!missing)
+        if (!left)
             return next?.tracked && next.chapter.optional !== true
                 ? [`nothing needed is missing, and Next stays at ${at}, which can be left out`]
                 : [];
-        if (next?.chapter.id === missing.chapter.id) return [];
+        guard(
+            statusOf(left) !== 'done',
+            () =>
+                `${left.step.id} reads done with only the others done: a step that shows it done waits for it`,
+        );
+        if (next?.chapter.id === left.chapter.id) return [];
         const order = there.chapters.map(c => c.id);
-        const isHeld = !!next && order.indexOf(next.chapter.id) < order.indexOf(missing.chapter.id);
-        const what = `${missing.step.id} is missing (${missing.chapter.id})`;
-        return isHeld
-            ? [`${what}, and Next stays at ${at}, which can be left out`]
-            : [`${what}, and Next went past it to ${at}`];
+        const isHeld = !!next && order.indexOf(next.chapter.id) < order.indexOf(left.chapter.id);
+        const what = `${left.step.id} is missing (${left.chapter.id})`;
+        if (!isHeld) return [`${what}, and Next went past it to ${at}`];
+        const why = next.step.id in needed ? 'waits for it' : 'can be left out';
+        return [`${what}, and Next stays at ${at}, which ${why}`];
     };
-    return [...new Set([...steps.map(({ step }) => step.id), undefined].flatMap(nextWithout))];
+    return [...steps, undefined].flatMap(nextWithout);
 }
