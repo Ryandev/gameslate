@@ -16,6 +16,7 @@ import { loadSteps } from './loadSteps.js';
 import { StageProgress } from './StageProgress.js';
 import { LiveStatusLine } from './LiveStatusLine.js';
 import { PlayPanel, useReleaseOnOutsidePress } from './PlayPanel.js';
+import { tellGameHasKeys } from './stage.js';
 import { useEngineState } from './useEngineState.js';
 import type { EngineState } from './engineInfo.js';
 
@@ -124,8 +125,32 @@ function GameHead() {
     );
 }
 
+/** A new game: the engine starts on its title screen and plays its demo reels, and leaves them only
+ * on this. The keys go to the game now, without another click. */
+function startGame(frame: HTMLIFrameElement | null): void {
+    frame?.contentWindow?.postMessage(START_MESSAGE, window.location.origin);
+    frame?.focus();
+    frame?.contentWindow?.focus();
+}
+
+/** On the front page's screens (SITE-25) "Try it" was the visitor's Start, and the page around
+ * this one is told when the game has the keyboard. */
+function useStage(
+    onStage: boolean,
+    frame: RefObject<HTMLIFrameElement | null>,
+    { running, focused }: { running: boolean; focused: boolean },
+): void {
+    useEffect(() => {
+        if (onStage && running) startGame(frame.current);
+    }, [onStage, frame, running]);
+    useEffect(() => {
+        if (onStage && focused) tellGameHasKeys();
+    }, [onStage, focused]);
+}
+
 /** The game: Freedoom in Chocolate Doom in a framed stage, Start, Sound and the keyboard hint. */
-export function EnginePane(props: { pin?: EnginePin; files: EngineFiles }) {
+export function EnginePane(props: { pin?: EnginePin; files: EngineFiles; onStage?: boolean }) {
+    const { onStage = false } = props;
     const pin = props.pin ?? ENGINE_PIN;
     const frame = useRef<HTMLIFrameElement>(null);
     const engine = useEngineState(pin, props.files.sizes);
@@ -140,13 +165,8 @@ export function EnginePane(props: { pin?: EnginePin; files: EngineFiles }) {
     const tell = (message: object): void =>
         frame.current?.contentWindow?.postMessage(message, window.location.origin);
 
-    /* the engine starts on its title screen and plays its demo reels; a new game only on this */
-    const start = (): void => {
-        tell(START_MESSAGE);
-        /* the keys go to the game now, without another click */
-        frame.current?.focus();
-        frame.current?.contentWindow?.focus();
-    };
+    const start = (): void => startGame(frame.current);
+    useStage(onStage, frame, { running, focused });
     const toggleSound = (): void => {
         tell(soundMessage(!soundOn));
         setSoundOn(!soundOn);

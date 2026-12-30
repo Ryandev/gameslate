@@ -154,6 +154,19 @@ jobs:
           corepack enable
           yarn install --immutable
 
+      # the front page's tab pictures: 8 files by name from the public mabelguide/site-pictures, at the
+      # commit and with the sha256 kept in this repository; nothing there is run (SITE-38)
+      - name: Take the tabs' pictures
+        run: node tools/site/fetch-tab-pictures.mjs "$RUNNER_TEMP/site-pictures"
+
+      # the front page speaks of the release a player downloads: what main publishes is that
+      # release's, or nothing (docs/specs/site.md, SITE-28)
+      - name: Check the site may be published
+        if: github.ref == 'refs/heads/main'
+        run: node tools/site/ready.mjs
+        env:
+          MABEL_SITE_PICTURES: ${{ runner.temp }}/site-pictures
+
       # the daemon bundle and the preset plugins (each release checked against its sha256): the
       # demo's recording is taken from them
       - name: Build the app, the daemon and the plugins
@@ -187,6 +200,7 @@ jobs:
         env:
           MABEL_ENGINE_DIR: ${{ runner.temp }}/engine-out
           MABEL_DEMO_PLUGIN_DIR: ${{ runner.temp }}/plugin-out/idtech1
+          MABEL_SITE_PICTURES: ${{ runner.temp }}/site-pictures
 
       # the built page crosses to the next jobs as a plain artifact: the page, the web app's own
       # index.html (the check compares the demo's to it) and the released plugin's asset code (the

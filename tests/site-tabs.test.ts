@@ -1,16 +1,31 @@
 // @vitest-environment jsdom
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { createElement, useState } from 'react';
 import { describe, expect, it } from 'vitest';
-import { SHOTS, TABS, renderSitePage, type SiteShot } from '../tools/site/page.mjs';
-import { shotButtons, shotProblems, textInPicture } from '../tools/site/shots.mjs';
+import { PLUGIN_COMMAND, TABS, renderSitePage } from '../tools/site/page.mjs';
+import {
+    DEVICES,
+    SHOTS,
+    shotFile,
+    shotProblems,
+    textInPicture,
+    type SiteShot,
+} from '../tools/site/shots.mjs';
+import { TAB_PICTURES, missingTabPictures } from '../tools/site/tab-pictures.mjs';
+import { readSupport } from '../tools/site/support.mjs';
 import { MAP_MODES, type MapMode } from '../packages/web/src/map/map-mode.js';
 import { CameraTools } from '../packages/web/src/map/MapChrome.js';
 import { TAB_LABEL } from '../packages/web/src/panels/ShellChrome.js';
 import type { Camera3DAngles } from '../packages/web/src/map/map-projection.js';
 import { render } from '../packages/web/src/testing/render.js';
 
-/* The front page's section per tab and its pictures' states (docs/specs/site.md, #95). */
-const doc = new DOMParser().parseFromString(renderSitePage(), 'text/html');
+/* The front page's page per tab and the pictures of the app (docs/specs/site.md, #95, #428). */
+const doc = new DOMParser().parseFromString(
+    renderSitePage(readSupport(), { readsEmulators: true }),
+    'text/html',
+);
 const shot = (id: string): SiteShot => {
     const s = SHOTS.find(x => x.id === id);
     if (!s) throw new Error(`no shot ${id}`);
@@ -48,185 +63,124 @@ function buttonSeen(container: HTMLElement, title: string) {
 }
 
 describe("the front page's tabs", () => {
-    it('SITE-07: a section per tab, by the tab bar’s names and in its order, each but Ref with its own picture', () => {
-        const sections = [...doc.querySelectorAll('section[data-tab]')];
-        expect(sections.map(s => s.getAttribute('data-tab'))).toEqual(Object.values(TAB_LABEL));
-        for (const s of sections) {
-            expect(words(s.querySelector('.kicker'))).toBe(s.getAttribute('data-tab'));
-            expect(words(s.querySelector('.intro')).length).toBeGreaterThan(60);
-            const pictures = [...s.querySelectorAll('img')].map(i => i.getAttribute('src'));
-            if (s.getAttribute('data-tab') === 'Ref') {
-                expect(pictures).toEqual([]);
-                expect(words(s)).not.toMatch(/doom/i);
-            } else {
-                expect(pictures.length).toBeGreaterThan(0);
-                for (const src of pictures) expect(src).toMatch(/^shots\/[a-z]+\.png$/);
-            }
-        }
-        /* the hero is the Render map the Outline card points back to */
-        expect(doc.querySelector('.hero img')?.getAttribute('src')).toBe(
-            `shots/${shot('map').file}`,
-        );
-        /* every caption has words of its own */
-        for (const c of doc.querySelectorAll('.hero figcaption, section[data-tab] figcaption')) {
-            expect(words(c)).toMatch(/\w{3,}/);
-            expect(words(c)).not.toMatch(/undefined/);
-        }
-        /* a tab's own picture is of that tab */
-        for (const t of TABS.filter(x => x.shot)) {
-            expect(shot(t.shot ?? '').panel).toBe(t.id);
-            expect(doc.querySelector(`#${t.id} img`)?.getAttribute('src')).toBe(
-                `shots/${shot(t.shot ?? '').file}`,
-            );
-        }
-    });
+    /* the site's names for two of the app's tabs (the maintainer, 2026-12-26) */
+    const SITE_NAME: Record<string, string> = { Inventory: 'Items', Ref: 'Manual' };
 
-    it('SITE-08: the Map’s section names Tilt, Render, Outline, Hybrid and Follow, each tool with its own picture of the Map', () => {
-        const tools = [...doc.querySelectorAll('#map [data-tool]')];
-        expect(tools.map(t => t.getAttribute('data-tool'))).toEqual(['tilt', 'outline', 'follow']);
-        for (const t of tools) {
-            const s = shot(t.getAttribute('data-tool') ?? '');
-            expect(s.panel).toBe('map');
-            expect(t.querySelector('img')?.getAttribute('src')).toBe(`shots/${s.file}`);
+    it('SITE-07: a page per tab of the app, in its order, then the guide and the plugins', () => {
+        const labels = Object.values(TAB_LABEL).map(l => SITE_NAME[l] ?? l);
+        expect(TABS.map(t => t.label)).toEqual([...labels, 'Your guide', 'Plugins']);
+        const pages = [...doc.querySelectorAll('.track article')];
+        expect(pages.map(p => p.getAttribute('data-tab'))).toEqual(TABS.map(t => t.label));
+        for (const p of pages) {
+            expect(words(p.querySelector('h2')).length).toBeGreaterThan(8);
+            expect(words(p.querySelector('.soft')).length).toBeGreaterThan(50);
+            expect(p.querySelector('.scr')).not.toBeNull();
         }
-        expect(tools.map(t => words(t.querySelector('h3')))).toEqual([
-            'Tilt',
-            'Render, Outline or Hybrid',
-            'Follow',
-        ]);
-    });
-
-    it("SITE-08: each Map picture's buttons, pressed on one toolbar in SHOTS' order and pressed back after, read as the picture says", () => {
-        const { container, click } = render(createElement(Toolbar));
-        const find = (title: string) =>
-            [...container.querySelectorAll('button')].find(x =>
-                (x.getAttribute('title') ?? '').startsWith(title),
-            );
-        /* as site-shots does: the toolbar's state carries from one picture to the next */
-        for (const s of SHOTS.filter(x => x.panel === 'map')) {
-            const pressed = (s.toggles ?? []).map(t => find(t.title));
-            for (const b of pressed) click(b);
-            const seen = {
-                buttons: shotButtons(s).map(t => buttonSeen(container, t.title)),
-                panelText: '',
-                packText: '',
-            };
-            expect(shotProblems(s, seen), s.id).toEqual([]);
-            for (const [i, b] of [...pressed.entries()].reverse()) {
-                for (let n = 0; n < (s.toggles?.[i]?.backPresses ?? 1); n++) click(b);
-            }
-        }
-        expect([...container.querySelectorAll('button')].map(b => b.textContent)).toEqual(
-            expect.arrayContaining(['Tilt', 'Render', 'Follow']),
+        /* the bar's links go to them, so it works with no script */
+        expect([...doc.querySelectorAll('.tabbar a')].map(a => a.getAttribute('href'))).toEqual(
+            pages.map(p => `#${p.id}`),
         );
     });
 
-    it('SITE-08: no picture of the whole level comes after one with Follow, which leaves the map zoomed in', () => {
-        const follows = (s: SiteShot) => (s.toggles ?? []).some(t => t.title.startsWith('Follow'));
-        const firstFollow = SHOTS.findIndex(follows);
-        expect(firstFollow).toBeGreaterThan(0);
-        for (const s of SHOTS.slice(firstFollow).filter(x => x.panel === 'map')) {
-            expect(follows(s), `${s.id} comes after a picture with Follow`).toBe(true);
+    it('SITE-07: each tab but Plugins shows a different game, credited, and never Freedoom', () => {
+        const articles = [...doc.querySelectorAll('.track article')];
+        const pictured = articles.filter(a => a.querySelector('.scr img'));
+        expect(pictured.map(a => a.id)).toEqual(Object.keys(TAB_PICTURES).map(id => `tab-${id}`));
+        expect(articles.filter(a => !pictured.includes(a)).map(a => a.id)).toEqual(['tab-plugins']);
+        expect(words(doc.querySelector('#tab-plugins pre'))).toBe(PLUGIN_COMMAND);
+        const credits = pictured.map(a => words(a.querySelector('figcaption')));
+        expect(new Set(credits).size).toBe(credits.length);
+        for (const c of credits) expect(c).toMatch(/^\S.* © \S/);
+        for (const a of pictured) {
+            expect(a.innerHTML).not.toMatch(/freedoom|doom/i);
+            const img = a.querySelector('img');
+            expect(img?.getAttribute('src')).toMatch(/^pictures\/tab-/);
+            expect(img?.getAttribute('alt')?.length).toBeGreaterThan(30);
         }
     });
 
-    it('SITE-08: a picture is refused while a button reads otherwise, is not active, or is missing', () => {
-        const tilt = shot('tilt');
-        const follow = { text: 'Follow', active: true };
+    it('SITE-07: a tab whose picture the build lacks shows its words, and no other picture', () => {
+        const none = new DOMParser().parseFromString(
+            renderSitePage(readSupport(), { readsEmulators: true }, missingTabPictures(null)),
+            'text/html',
+        );
+        expect(none.querySelector('.track img')).toBeNull();
+        for (const [id, p] of Object.entries(TAB_PICTURES))
+            expect(words(none.querySelector(`#tab-${id} .scr`))).toBe(p.alt);
+    });
+
+    it('SITE-07: a folder is held to every file the tabs need, a phone’s too', () => {
+        const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tab-pictures-'));
+        const all = missingTabPictures(null);
+        expect(all).toContain('tab-chat-phone.webp');
+        for (const f of all) fs.writeFileSync(path.join(folder, f), '');
+        expect(missingTabPictures(folder)).toEqual([]);
+        fs.rmSync(path.join(folder, 'tab-map.webp'));
+        expect(missingTabPictures(folder)).toEqual(['tab-map.webp']);
+        fs.rmSync(folder, { recursive: true });
+    });
+
+    it('SITE-05: every picture taken from the demo is one the build takes, with a text alternative', () => {
+        const files = SHOTS.map(s => `shots/${shotFile(s)}`);
+        const shown = [...doc.querySelectorAll('img[src^="shots/"]')];
+        expect(shown.length).toBeGreaterThan(1);
+        for (const i of shown) {
+            expect(files).toContain(i.getAttribute('src'));
+            expect(i.getAttribute('alt')?.length).toBeGreaterThan(10);
+        }
+        expect(new Set(SHOTS.map(s => s.device))).toEqual(new Set(Object.keys(DEVICES)));
+    });
+
+    it('SITE-08: each picture of the Map reads the app’s own toolbar, whole, flat and drawn', () => {
+        const { container } = render(createElement(Toolbar));
+        const maps = SHOTS.filter(x => x.panel === 'map');
+        expect(maps.length).toBeGreaterThan(1);
+        for (const s of maps) {
+            expect(s.checks).toHaveLength(3);
+            const buttons = (s.checks ?? []).map(t => buttonSeen(container, t.title));
+            expect(shotProblems(s, { buttons, panelText: '' }), s.id).toEqual([]);
+        }
+    });
+
+    it('SITE-08: a picture is refused while a button reads otherwise, is active, or is missing', () => {
+        const map = shot('map');
         const drawn = { text: 'Render', active: true };
+        const follow = { text: 'Follow', active: false };
+        const flat = { text: 'Tilt', active: false };
+        const problems = (buttons: ({ text: string; active: boolean } | undefined)[]) =>
+            shotProblems(map, { buttons, panelText: '' });
+        expect(problems([drawn, follow, flat])).toEqual([]);
         expect(
-            shotProblems(tilt, {
-                buttons: [follow, { text: '46°', active: true }, drawn],
-                panelText: '',
-                packText: '',
-            }),
-        ).toEqual([]);
-        expect(
-            shotProblems(tilt, {
-                buttons: [follow, { text: 'Tilt', active: false }, drawn],
-                panelText: '',
-                packText: '',
-            }),
+            problems([drawn, { ...follow, active: true }, { text: '46°', active: true }]),
         ).toEqual([
-            '"Tilt 3D geometry…" reads "Tilt", not /^\\d+°$/',
-            '"Tilt 3D geometry…" is not active',
+            '"Follow player position…" is active',
+            '"Tilt 3D geometry…" reads "46°", not /^Tilt$/',
+            '"Tilt 3D geometry…" is active',
         ]);
-        expect(
-            shotProblems(tilt, {
-                buttons: [{ text: 'Follow', active: false }, undefined, drawn],
-                panelText: '',
-                packText: '',
-            }),
-        ).toEqual([
-            '"Follow player position…" is not active',
+        expect(problems([drawn, follow, undefined])).toEqual([
             'no button "Tilt 3D geometry…" on the Map',
         ]);
     });
 
-    it('SITE-09: what the page quotes of a tab is what the picture tool finds on it', () => {
-        for (const t of TABS) {
-            const quoted = [...t.text.matchAll(/“([^”]+)”/g)].map(m => m[1]);
-            const s = t.shot ? shot(t.shot) : undefined;
-            for (const q of quoted) {
-                expect(
-                    [...(s?.quotes ?? []), ...(s?.packQuotes ?? [])],
-                    `${t.id}: “${q}”`,
-                ).toContain(q);
-            }
-        }
-        /* the buttons and choices the words name are among what the tool finds on the tab */
-        expect(shot('missions').quotes).toEqual(expect.arrayContaining(['On Map']));
-        expect(shot('chat').quotes).toEqual(expect.arrayContaining(['Subtle', 'Guided', 'Direct']));
-        expect(shot('chat').packQuotes?.length).toBeGreaterThan(0);
-    });
-
-    it('SITE-09: a picture is refused when its tab lacks a quote, its pack lacks a question, or the demo’s note is inside it', () => {
+    it('SITE-09: a picture is refused when its tab lacks a quote, is cut above it, or only says it aloud', () => {
         const missions = shot('missions');
-        const rows = (missions.quotes ?? []).join(' \n ');
-        expect(shotProblems(missions, { panelText: rows, packText: '' })).toEqual([]);
-        expect(
-            shotProblems(missions, {
-                panelText: rows.replace('About 8 m north-west', 'About 9 m north-west'),
-                packText: '',
-            }),
-        ).toEqual([
-            'the missions tab does not show "About 8 m north-west of the Strength Symbiote"',
-        ]);
-        /* a quote that runs below the picture's crop is not in the picture */
-        const pieces = (missions.quotes ?? []).map((text, i) => ({
-            text,
-            bottom: 100 + i * 50,
-            heardOnly: false,
-        }));
-        expect(textInPicture(pieces, undefined)).toBe((missions.quotes ?? []).join(' '));
-        expect(textInPicture(pieces, 100)).toBe(missions.quotes?.[0]);
-        expect(
-            shotProblems(missions, { panelText: textInPicture(pieces, 210), packText: '' }),
-        ).toEqual([`the missions tab does not show "${missions.quotes?.[3]}"`]);
-        /* nor is one that only a screen reader gets, wherever it lies */
-        const heard = pieces.map((p, i) => ({ ...p, heardOnly: i === 1 }));
-        expect(
-            shotProblems(missions, { panelText: textInPicture(heard, undefined), packText: '' }),
-        ).toEqual([`the missions tab does not show "${missions.quotes?.[1]}"`]);
+        const quotes = missions.quotes ?? [];
+        expect(quotes).toEqual(expect.arrayContaining(['On Map', 'Reach the exit']));
         /* Ask Guide is not quoted: the demo's chat is off, so the app draws no ask button (CHAT-13) */
-        expect(missions.quotes).not.toContain('Ask Guide');
-        const chat = shot('chat');
-        const height = chat.height ?? 0;
-        const panelText = (chat.quotes ?? []).join(' ');
-        const packText = JSON.stringify({ chips: chat.packQuotes });
-        expect(shotProblems(chat, { panelText, packText, aboveTop: height })).toEqual([]);
+        expect(quotes).not.toContain('Ask Guide');
+        const rows = quotes.join(' \n ');
+        expect(shotProblems(missions, { panelText: rows })).toEqual([]);
         expect(
-            shotProblems(chat, {
-                panelText,
-                packText: packText.replace('blue key', 'red key'),
-                aboveTop: height,
-            }),
-        ).toEqual(['the pack has no "Where is the blue key?"']);
-        expect(shotProblems(chat, { panelText, packText, aboveTop: height - 1 })).toEqual([
-            `.chat-footer starts at ${height - 1}px, inside the picture's ${height}px`,
+            shotProblems(missions, { panelText: rows.replace('Reach the exit', 'Reach the door') }),
+        ).toEqual(['the missions tab does not show "Reach the exit"']);
+        const pieces = quotes.map((text, i) => ({ text, bottom: 100 + i * 50, heardOnly: false }));
+        expect(textInPicture(pieces, 844)).toBe(quotes.join(' '));
+        expect(shotProblems(missions, { panelText: textInPicture(pieces, 160) })).toEqual([
+            `the missions tab does not show "${quotes[2]}"`,
         ]);
-        expect(shotProblems(chat, { panelText, packText })).toEqual([
-            'no .chat-footer on the chat tab',
+        const heard = pieces.map((p, i) => ({ ...p, heardOnly: i === 1 }));
+        expect(shotProblems(missions, { panelText: textInPicture(heard, 844) })).toEqual([
+            `the missions tab does not show "${quotes[1]}"`,
         ]);
     });
 });

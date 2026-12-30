@@ -1,0 +1,199 @@
+#!/usr/bin/env node
+/*
+ * The drawn devices round the site's pictures (docs/specs/site.md, SITE-37): each is at its full size
+ * before its picture comes, keeps it when the picture lands, and keeps it when the picture never does.
+ * The pictures are held back in the browser until every frame has been measured. Part of the demo
+ * page check; by itself, over any built copy of the site, in Chromium and WebKit:
+ *
+ *   node tools/ui-check-frames.mjs [folder, default packages/web/dist-demo]
+ */
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, webkit } from 'playwright';
+import { launchWebkit } from './demo-webkit.mjs';
+
+const SIZES = [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+];
+const PICTURE = /\/(shots|pictures|assets)\/[^/?]+\.(png|jpe?g|webp)(\?|$)/;
+/* every drawn device, the front page's own television and tablet among them */
+const FRAMES = '.dev .f, .scr, .tv, .stage .tab';
+const SAME_PX = 0.5;
+const WAIT_MS = 15_000;
+
+/* the frames as they stand, by their place on the page (scrolled or not) */
+const measure = page =>
+    page.evaluate(
+        frames =>
+            [...document.querySelectorAll(frames)]
+                .filter(f => f.getClientRects().length > 0)
+                .map(f => {
+                    const box = f.getBoundingClientRect();
+                    return {
+                        of: f.querySelector('img')?.getAttribute('src') ?? f.className,
+                        height: box.height,
+                        width: box.width,
+                        top: box.top + window.scrollY,
+                    };
+                }),
+        FRAMES,
+    );
+const moved = (before, after) =>
+    before.flatMap((b, i) => {
+        const a = after[i];
+        return a && ['height', 'width', 'top'].every(k => Math.abs(a[k] - b[k]) <= SAME_PX)
+            ? []
+            : [`${b.of} ${Math.round(b.height)}px to ${Math.round(a?.height ?? 0)}px`];
+    });
+
+/* the page with its pictures held; `open` brings up what is measured */
+async function heldPage(browser, url, size, open) {
+    const page = await browser.newPage({ viewport: size, reducedMotion: 'reduce' });
+    const held = [];
+    let answer = null;
+    await page.route(PICTURE, route => (answer ? answer(route) : held.push(route)));
+    /* what moved, as the browser itself counts it; only Chromium does */
+    await page.addInitScript(() => {
+        window.shifts = [];
+        if (!window.PerformanceObserver.supportedEntryTypes.includes('layout-shift')) return;
+        new window.PerformanceObserver(list =>
+            window.shifts.push(...list.getEntries().map(e => e.value)),
+        ).observe({ type: 'layout-shift' });
+    });
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    /* not `document.fonts.ready`: WebKit's waits for the pictures too, which are held */
+    await page.waitForFunction(
+        () => ['400', '700'].every(w => document.fonts.check(`${w} 20px Jost`)),
+        undefined,
+        { timeout: WAIT_MS },
+    );
+    await open(page);
+    /* every one is asked for, seen or not; those with no answer yet are what is held */
+    await page.evaluate(() => {
+        for (const img of document.querySelectorAll('img')) img.loading = 'eager';
+    });
+    await page.waitForTimeout(300);
+    const settle = async how => {
+        answer = how;
+        await Promise.all(held.splice(0).map(how));
+        await page.waitForFunction(
+            () => [...document.querySelectorAll('img')].every(i => i.complete),
+            undefined,
+            { timeout: WAIT_MS },
+        );
+        await page.waitForTimeout(300);
+    };
+    return { page, settle, held };
+}
+
+/* one page: its frames before the pictures, with them, and with pictures that fail */
+async function checkOne(browser, { url, size, open, at }, expect) {
+    const landing = await heldPage(browser, url, size, open);
+    const before = await measure(landing.page);
+    const waiting = landing.held.length;
+    expect(before.length > 0 && waiting > 0, `SITE-37: ${at}: no frames, or no picture was held`);
+    await landing.page.evaluate(() => (window.shifts.length = 0));
+    await landing.settle(route => route.continue());
+    const after = await measure(landing.page);
+    const shifts = await landing.page.evaluate(() => window.shifts);
+    const grew = moved(before, after);
+    expect(grew.length === 0, `SITE-37: ${at}: frames change as pictures land: ${grew}`);
+    expect(shifts.length === 0, `SITE-37: ${at}: the page shifts by ${shifts}`);
+    await landing.page.close();
+
+    const failing = await heldPage(browser, url, size, open);
+    await failing.settle(route => route.abort());
+    const lost = moved(before, await measure(failing.page));
+    expect(lost.length === 0, `SITE-37: ${at}: frames change when pictures fail: ${lost}`);
+    await failing.page.close();
+    return before.length;
+}
+
+/** Every page with pictures in frames, on a phone and a desktop. `games`: the game pages to open. */
+export async function checkFrames(browser, siteBase, { engine, games }, expect) {
+    const still = async () => {};
+    const window = async page => {
+        await page.locator('.sys a[data-game="doom"]').click();
+        await page.locator('dialog[open] article.game').waitFor({ timeout: WAIT_MS });
+    };
+    const pages = [
+        ['the front page', '', still],
+        ["Doom's window", '', window],
+        ...games.map(g => [g, g, still]),
+    ];
+    let frames = 0;
+    for (const size of SIZES)
+        for (const [name, rel, open] of pages) {
+            const at = `${engine} at ${size.width}px, ${name}`;
+            frames += await checkOne(
+                browser,
+                { url: new URL(rel, siteBase).href, size, open, at },
+                expect,
+            );
+        }
+    return frames;
+}
+
+const TYPES = {
+    '.html': 'text/html',
+    '.css': 'text/css',
+    '.js': 'text/javascript',
+    '.svg': 'image/svg+xml',
+    '.woff2': 'font/woff2',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.mp4': 'video/mp4',
+};
+function serveFolder(root) {
+    const server = http.createServer((req, res) => {
+        const rel = new URL(req.url ?? '/', 'http://x').pathname;
+        const file = path.join(root, rel.endsWith('/') ? `${rel}index.html` : rel);
+        if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) {
+            res.writeHead(404).end();
+            return;
+        }
+        const type = TYPES[path.extname(file)] ?? 'application/octet-stream';
+        res.writeHead(200, { 'content-type': type }).end(fs.readFileSync(file));
+    });
+    return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)));
+}
+
+/* over a folder: every game page that has pictures */
+async function main(folder) {
+    const failures = [];
+    const expect = (ok, said) => {
+        if (!ok) failures.push(said);
+    };
+    const games = fs
+        .readdirSync(path.join(folder, 'games'))
+        .map(g => `games/${g}/`)
+        .filter(g =>
+            /class="gal"/.test(fs.readFileSync(path.join(folder, g, 'index.html'), 'utf8')),
+        );
+    const server = await serveFolder(folder);
+    const base = `http://127.0.0.1:${server.address().port}/`;
+    try {
+        for (const [engine, launch] of [
+            ['chromium', () => chromium.launch()],
+            ['webkit', () => launchWebkit(webkit)],
+        ]) {
+            const browser = await launch();
+            const frames = await checkFrames(browser, base, { engine, games }, expect);
+            await browser.close();
+            console.log(`${engine}: ${frames} frames measured, ${games.length} game pages`);
+        }
+    } finally {
+        server.close();
+    }
+    for (const f of failures) console.error(`FAIL ${f}`);
+    console.log(failures.length === 0 ? 'frames: ok' : `frames: ${failures.length} failed`);
+    process.exitCode = failures.length === 0 ? 0 : 1;
+}
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+if (process.argv[1] === fileURLToPath(import.meta.url))
+    await main(path.resolve(process.argv[2] ?? path.join(ROOT, 'packages/web/dist-demo')));
