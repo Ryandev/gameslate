@@ -87,9 +87,9 @@ A merge to `main` publishes the site and shows the README, so these come before 
 - The AI answer names no mutation tests until their nightly run has passed on `main` (#1121). It had
   failed every night by 2026-12-29; a run by hand passed on 2026-12-30. The line that was approved,
   "Nightly mutation tests, which look for weak tests.", goes back once a night has.
-- [ ] The nightly audit's last run passed.
+- [x] The nightly audit's last run passed (2026-12-30).
 - [x] The maintainer has seen the tabs' pictures (2026-12-30).
-- [ ] They are in `mabelguide/site-pictures`, and `COMMIT` in `tools/site/fetch-tab-pictures.mjs` is
+- [x] They are in `mabelguide/site-pictures`, and `COMMIT` in `tools/site/fetch-tab-pictures.mjs` is
   its commit (SITE-38): until it is, the workflow stops before it builds.
 
 ## Fields that leave the browser
@@ -101,7 +101,7 @@ None. No page has a form, stores anything or loads anything from another address
 - **SITE-01** The site's root is the front page and the live demo is at `demo/`. The first button of the
   front page plays or opens the demo and is in the first screen at 1440 and 820 px wide (on a phone it
   comes under the two pictures, as approved): "Try it" where the page can play it in place
-  (SITE-25), else a link, "Try the demo", which on a touch screen reads "Watch the demo". Under it the page says how much is downloaded; an
+  (SITE-25), else a link, "Try it*" too, which on a touch screen reads "Watch the demo". Under it the page says how much is downloaded; an
   asterisk after the label leads to that line, and a screen reader gets the line as the button's description
   and no asterisk. The demo's header links
   back to the front page (44 px tall, the way back on a phone, and "About Mabel" on a wider screen).

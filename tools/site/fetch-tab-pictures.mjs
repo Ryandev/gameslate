@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 export const REPOSITORY = 'mabelguide/site-pictures';
 /** The commit of REPOSITORY the pictures are taken at. */
-export const COMMIT = '0000000000000000000000000000000000000000';
+export const COMMIT = '363a542c5143280a0ad002d5076f73597c198301';
 export const SHA256 = {
     'tab-chat-phone.webp': '51251963f344f20911248b99c6ca4fde75d7a07ae0c07213a3e4cbaa96883610',
     'tab-chat.webp': 'a7fe6f23ab64bc9ca85ccab673d4d3c01cf1b765e201ba8c820b4a1363361233',

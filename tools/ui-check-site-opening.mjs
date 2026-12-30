@@ -6,7 +6,7 @@ export async function checkOpening(page, width, { wide, tablet }, expect) {
     const button = await first.boundingBox();
     const says = ((await first.innerText()) ?? '').trim();
     expect(
-        (wide ? says === 'Try it*' : /^(Try the demo\*|Watch the demo)$/.test(says)) &&
+        (wide ? says === 'Try it*' : /^(Try it\*|Watch the demo)$/.test(says)) &&
             button !== null &&
             /* on a phone the two pictures come first, one under the other */
             (!tablet || button.y + button.height <= page.viewportSize().height),

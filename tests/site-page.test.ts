@@ -65,7 +65,7 @@ describe("the site's front page", () => {
         expect(play?.hasAttribute('hidden')).toBe(true);
         expect(link?.getAttribute('href')).toBe(shell.DEMO_PATH);
         expect(shell.DEMO_PATH).toBe('demo/');
-        expect(words(link?.querySelector('.mouse'))).toBe('Try the demo*');
+        expect(words(link?.querySelector('.mouse'))).toBe('Try it*');
         expect(words(link?.querySelector('.touch'))).toBe('Watch the demo');
         /* the line is the button's by its asterisk, and by aria for a reader, which hears no asterisk */
         const line = doc.getElementById('demo-is');
