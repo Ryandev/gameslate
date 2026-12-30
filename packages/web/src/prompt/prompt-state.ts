@@ -14,7 +14,7 @@ import {
     type PackData,
     type SessionEvent,
 } from '@mabelguide/sdk';
-import { boundedActorText, findAreaName, UNLISTED_AREA } from './prompt-names.js';
+import { boundedActorText, findAreaName, listedRoomId, UNLISTED_AREA } from './prompt-names.js';
 import { promptJson } from './prompt-data.js';
 import { omittedLine, type Counts } from './prompt-omissions.js';
 import { promptFactsFor } from './prompt-spoilers.js';
@@ -281,7 +281,7 @@ function fixedFields(p: PromptStateInput, known: Known) {
         playerCoords: state.position
             ? [state.position.x, state.position.y, state.position.z]
             : null,
-        roomId: state.position?.roomId,
+        roomId: listedRoomId(manifest, state.locationId, state.position),
         equipped,
         unnamed: {
             areas: area === undefined ? 1 : 0,

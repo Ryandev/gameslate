@@ -217,6 +217,11 @@ Three new data sections, picked on the player's device: GUIDE, ROOM and REF.
   saved that it won't be sent. There is no switch for notes. A question the player types goes as
   written, whatever it holds. (The security review of this section, 2026-12-30: a key pasted into a
   note went with every question.)
+- **CHAT-31** A question names the room number only where the pack lists that room on one of
+  the place's map floors (its `rooms`): then "Room 12" stands, as before. A number the pack never
+  listed (a spot code, a game's internal id) is not said: the question names the place alone, and
+  the prompt's state block leaves `roomId` out. With no room read there is never a "Room 0": a
+  number nothing gave is not made up. _(#1198)_
 
 ### Everything a question sends, who writes it, who gets it
 
