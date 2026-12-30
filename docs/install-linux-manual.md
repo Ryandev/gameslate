@@ -4,7 +4,7 @@ These are the manual steps for a Linux PC (x86-64), moved here from the README w
 rewritten for players (#313). The one-line install does all of this for you: in a terminal on the
 PC, run
 `curl -fsSL https://raw.githubusercontent.com/mabelguide/mabelguide/v2.5.0/deploy/linux/install.sh | sh`
-(the tag names the release it installs, and it checks that release before it runs anything:
+(it installs the latest release, and checks it before it runs anything:
 `docs/specs/linux-install.md`). These steps are for doing it by hand. The phone must be
 on the same network.
 

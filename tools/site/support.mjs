@@ -26,12 +26,12 @@ export const WINDOWS_SEEN = {
         source: 'docs/specs/windows-memory.md, #21',
     },
     'ship-of-harkinian': {
-        how: 'Version 9.3.3, in releases after 2.4.2: checked against the screen on Windows 11, place by place',
+        how: 'Version 9.3.3: checked against the screen on Windows 11, place by place',
         versions: ['9.3.3'],
         source: 'docs/specs/windows-games.md, "Seen on Windows"',
     },
     '2ship2harkinian': {
-        how: 'Versions 4.0.2 and 5.0.1, in releases after 2.4.2: checked against the screen on Windows 11, place by place',
+        how: 'Versions 4.0.2 and 5.0.1: checked against the screen on Windows 11, place by place',
         versions: ['4.0.2', '5.0.1'],
         source: 'docs/specs/windows-games.md, "Seen on Windows"',
     },
@@ -39,11 +39,7 @@ export const WINDOWS_SEEN = {
 
 /** What Windows reads beside the PlayStation games, and what it doesn't (WINGAME-22). */
 export const WINDOWS_PC_GAMES =
-    'Releases after 2.4.2 also read Ship of Harkinian 9.3.3 and 2 Ship 2 Harkinian 4.0.2 and 5.0.1 on Windows; the other PC ports are read on Linux only.';
-
-/** The versions Linux reads in releases after 2.4.2 that 2.4.2 doesn't: the plugin's support.json has
- * them (0.8.50), the released data this page is made from doesn't yet. */
-export const LINUX_LATER = { 'ship-of-harkinian': ['9.3.3'], '2ship2harkinian': ['5.0.1'] };
+    'It also reads Ship of Harkinian 9.3.3 and 2 Ship 2 Harkinian 4.0.2 and 5.0.1 on Windows; the other PC ports are read on Linux only.';
 
 export const NOT_SEEN = 'Not seen yet';
 

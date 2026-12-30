@@ -1,10 +1,34 @@
 {
-  "release": "v2.4.2",
+  "release": "v2.5.0",
   "plugins": [
+    {
+      "id": "blasphemous",
+      "repo": "mabelguide/mabelguide-blasphemous",
+      "version": "0.4.1",
+      "games": [
+        {
+          "gameId": "blasphemous",
+          "title": "Blasphemous",
+          "builds": [
+            {
+              "id": "c25a070b81b5c2cfe297457cf768cd9f8ee1862e",
+              "label": "Steam, native Linux",
+              "verification": "unit_only"
+            },
+            {
+              "id": "8ef8e2a93af6344fabadd29405218f32",
+              "label": "Steam, Windows, through Proton on Linux",
+              "verification": "unit_only"
+            }
+          ],
+          "path": "plugin/blasphemous/README.md"
+        }
+      ]
+    },
     {
       "id": "dreamcast",
       "repo": "mabelguide/mabelguide-dreamcast",
-      "version": "0.2.4",
+      "version": "0.3.6",
       "games": [
         {
           "gameId": "sonic-adventure",
@@ -23,8 +47,20 @@
     {
       "id": "gamecube",
       "repo": "mabelguide/mabelguide-gamecube",
-      "version": "0.8.23",
+      "version": "0.9.2",
       "games": [
+        {
+          "gameId": "metroid-prime",
+          "title": "Metroid Prime",
+          "builds": [
+            {
+              "id": "GM8E01.00",
+              "label": "US disc, first revision (GM8E01)",
+              "verification": "shared_save"
+            }
+          ],
+          "path": "plugin/metroid-prime/README.md"
+        },
         {
           "gameId": "wind-waker",
           "title": "The Legend of Zelda: The Wind Waker",
@@ -40,18 +76,52 @@
       ]
     },
     {
+      "id": "hollow-knight",
+      "repo": "mabelguide/mabelguide-hollow-knight",
+      "version": "0.1.1",
+      "games": [
+        {
+          "gameId": "hollow-knight",
+          "title": "Hollow Knight",
+          "builds": [
+            {
+              "id": "2e9b195c70bf994e93965d18e2dd90bc",
+              "label": "Steam, Windows 1.5.12620",
+              "verification": "unit_only"
+            }
+          ],
+          "path": "plugin/README.md"
+        }
+      ]
+    },
+    {
       "id": "idtech1",
       "repo": "mabelguide/mabelguide-idtech1",
-      "version": "0.8.8",
+      "version": "0.11.2",
       "games": [
         {
           "gameId": "doom",
           "title": "Doom (idTech 1)",
           "builds": [
             {
+              "id": "dcd412d2aaff34498f5af3070a5de2a5e0bea520",
+              "label": "dsda-doom 0.30.1, the project's Linux download (AppImage)",
+              "verification": "attract_only"
+            },
+            {
+              "id": "7cfc07a44f9ad7a4c9f31425e9877c716078e6a7",
+              "label": "dsda-doom 0.30.2, the project's Linux download (AppImage)",
+              "verification": "attract_only"
+            },
+            {
               "id": "4c82b6ce72a4173179c49c6b13538376fe92e3e4",
-              "label": "dsda-doom 0.30.1 (Linux x64)",
+              "label": "dsda-doom 0.30.1, our own Linux x64 build",
               "verification": "live_played"
+            },
+            {
+              "id": "d7571049a9455d37f275caf452832f9fee9fc7d7802128c2beffe7d9011eb2ce",
+              "label": "Chocolate Doom (WebAssembly, the demo page's engine)",
+              "verification": "attract_only"
             }
           ],
           "path": "src/README.md"
@@ -61,7 +131,7 @@
     {
       "id": "n64",
       "repo": "mabelguide/mabelguide-n64",
-      "version": "0.159.8",
+      "version": "0.159.34",
       "games": [
         {
           "gameId": "banjo-kazooie",
@@ -409,7 +479,7 @@
     {
       "id": "perfect-dark",
       "repo": "mabelguide/mabelguide-perfectdark",
-      "version": "0.5.4",
+      "version": "0.5.16",
       "games": [
         {
           "gameId": "perfect-dark",
@@ -433,7 +503,7 @@
     {
       "id": "ps1",
       "repo": "mabelguide/mabelguide-ps1",
-      "version": "0.4.15",
+      "version": "0.13.2",
       "games": [
         {
           "gameId": "castlevania-sotn",
@@ -459,7 +529,7 @@
             {
               "id": "SLUS-01080.3d7086f2",
               "label": "US Disc 2 (SLUS_010.80)",
-              "verification": "unit_only"
+              "verification": "attract_only"
             }
           ],
           "path": "plugin/chrono-cross/README.md"
@@ -489,6 +559,28 @@
           "path": "plugin/final-fantasy-tactics/README.md"
         },
         {
+          "gameId": "final-fantasy-vii",
+          "title": "Final Fantasy VII",
+          "builds": [
+            {
+              "id": "SCUS-94163.580ff3b7",
+              "label": "US Disc 1 (SCUS_941.63)",
+              "verification": "shared_save"
+            },
+            {
+              "id": "SCUS-94164.580ff3b7",
+              "label": "US Disc 2 (SCUS_941.64)",
+              "verification": "shared_save"
+            },
+            {
+              "id": "SCUS-94165.580ff3b7",
+              "label": "US Disc 3 (SCUS_941.65)",
+              "verification": "shared_save"
+            }
+          ],
+          "path": "plugin/final-fantasy-vii/README.md"
+        },
+        {
           "gameId": "legend-of-mana",
           "title": "Legend of Mana",
           "builds": [
@@ -499,6 +591,35 @@
             }
           ],
           "path": "plugin/legend-of-mana/README.md"
+        },
+        {
+          "gameId": "resident-evil-2",
+          "title": "Resident Evil 2",
+          "builds": [
+            {
+              "id": "SLUS-00421.d2ff1b37",
+              "label": "US disc 1, Leon (SLUS_004.21)",
+              "verification": "unit_only"
+            },
+            {
+              "id": "SLUS-00592.666d3824",
+              "label": "US disc 2, Claire (SLUS_005.92)",
+              "verification": "unit_only"
+            }
+          ],
+          "path": "plugin/resident-evil-2/README.md"
+        },
+        {
+          "gameId": "silent-hill",
+          "title": "Silent Hill",
+          "builds": [
+            {
+              "id": "SLUS-00707.1c2b2258",
+              "label": "US 1.1 (SLUS_007.07)",
+              "verification": "shared_save"
+            }
+          ],
+          "path": "plugin/silent-hill/README.md"
         },
         {
           "gameId": "vagrant-story",
@@ -524,7 +645,7 @@
             {
               "id": "SLUS-00669.f566b6af",
               "label": "US Disc 2 (SLUS_006.69)",
-              "verification": "unit_only"
+              "verification": "attract_only"
             }
           ],
           "path": "plugin/xenogears/README.md"
@@ -534,7 +655,7 @@
     {
       "id": "ps3",
       "repo": "mabelguide/mabelguide-ps3",
-      "version": "0.2.3",
+      "version": "0.3.6",
       "games": [
         {
           "gameId": "demons-souls",
@@ -553,7 +674,7 @@
     {
       "id": "shipofharkinian",
       "repo": "mabelguide/mabelguide-shipofharkinian",
-      "version": "0.8.10",
+      "version": "0.8.54",
       "games": [
         {
           "gameId": "2ship2harkinian",
@@ -563,6 +684,21 @@
               "id": "6d7eb1038a1eab8e024a0fa78c02b9ac4ccdff86",
               "label": "2 Ship 2 Harkinian 4.0.2 (Linux x64)",
               "verification": "live_played"
+            },
+            {
+              "id": "8b97d00ae863054089485cd2c2691d6b",
+              "label": "2 Ship 2 Harkinian 4.0.2 (Windows x64)",
+              "verification": "live_route"
+            },
+            {
+              "id": "647eaa9b4de93af76a18450edb66256679dd949a",
+              "label": "2 Ship 2 Harkinian 5.0.1 (Linux x64)",
+              "verification": "live_route"
+            },
+            {
+              "id": "4900875e9b7c1d4089eb9fdb30518d03",
+              "label": "2 Ship 2 Harkinian 5.0.1 (Windows x64)",
+              "verification": "live_route"
             },
             {
               "id": "NZSE.0",
@@ -582,6 +718,16 @@
               "verification": "live_played"
             },
             {
+              "id": "1bef0c52c153f99b32de4776051d3c9a59beb19b",
+              "label": "Ship of Harkinian 9.3.3 (Linux x64)",
+              "verification": "live_route"
+            },
+            {
+              "id": "2def128adc82aa4d87a1dd1c614915ee",
+              "label": "Ship of Harkinian 9.3.3 (Windows x64)",
+              "verification": "live_route"
+            },
+            {
               "id": "CZLE.2",
               "label": "N64 US 1.2 ROM in emulator",
               "verification": "live_route"
@@ -594,7 +740,7 @@
     {
       "id": "timesplitters-2",
       "repo": "mabelguide/mabelguide-timesplitters2",
-      "version": "0.4.5",
+      "version": "0.4.16",
       "games": [
         {
           "gameId": "timesplitters-2",
@@ -611,9 +757,43 @@
       ]
     },
     {
+      "id": "twilight-princess",
+      "repo": "mabelguide/mabelguide-twilight-princess",
+      "version": "0.1.0",
+      "games": [
+        {
+          "gameId": "twilight-princess",
+          "title": "The Legend of Zelda: Twilight Princess",
+          "builds": [
+            {
+              "id": "aad0366a4f5b2e630730914b1a348b73fa589ea2",
+              "label": "Dusklight 2.0.4, Linux",
+              "verification": "live_route"
+            },
+            {
+              "id": "a1329429e1211ddf067924e2d98021e2b00546cd",
+              "label": "Dusklight 2.0.3, Linux",
+              "verification": "live_route"
+            },
+            {
+              "id": "89decd93e862844eb28a88d4f33c56a3",
+              "label": "Dusklight 2.0.4, Windows (not run)",
+              "verification": "unit_only"
+            },
+            {
+              "id": "GZ2E01.00",
+              "label": "GameCube, US disc, in RetroArch's Dolphin core (one built before 2026-10-23 can freeze by itself)",
+              "verification": "shared_save"
+            }
+          ],
+          "path": "plugin/README.md"
+        }
+      ]
+    },
+    {
       "id": "xbox360",
       "repo": "mabelguide/mabelguide-xbox360",
-      "version": "0.2.3",
+      "version": "0.3.4",
       "games": [
         {
           "gameId": "sonic-unleashed",

@@ -1,10 +1,10 @@
 /*
  * Writes tools/site/support.json: the support data of the plugins a Mabel release carries,
  * for the front page's "Does it work for me?" table (docs/specs/site.md, SITE-10). Each plugin
- * repository's game folders hold a `README.md` whose YAML frontmatter is the game's support data
- * (`GameSupportSchema`, packages/sdk/src/game-support/game-support.ts). For the release `<tag>`
+ * repository's game folders hold a `README.md` and the game's support data, in a `support.json` beside
+ * it or in the README's YAML frontmatter (`GameSupportSchema`, packages/sdk/src/game-support/game-support.ts). For the release `<tag>`
  * (default: the one named by package.json's version) this reads `plugins.lock.json` as the tag
- * has it, then each pinned plugin's README files at the tag it pins, through `gh`, and keeps what
+ * has it (the checkout's own, before the tag is made), then each pinned plugin's games at the tag it pins, through `gh`, and keeps what
  * the table shows: the game's id and title and each build's id, label and verification.
  *
  *   node tools/site/support-refresh.mjs [vX.Y.Z]
@@ -52,10 +52,14 @@ const VERIFICATIONS = [
 export function supportOf(markdown, parseYaml, where) {
     const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(markdown);
     if (!match?.[1] || !/^gameId:/m.test(match[1])) return null;
-    const fm = parseYaml(match[1]);
-    const builds = fm.builds;
-    if (typeof fm.gameId !== 'string' || typeof fm.title !== 'string' || !Array.isArray(builds))
-        throw new Error(`${where}: the frontmatter has no gameId, title and builds`);
+    return entryOf(parseYaml(match[1]), where);
+}
+
+/** What the table shows of a game's support data: its README's frontmatter or its support.json. */
+export function entryOf(fm, where) {
+    const builds = fm?.builds;
+    if (typeof fm?.gameId !== 'string' || typeof fm.title !== 'string' || !Array.isArray(builds))
+        throw new Error(`${where}: the support data has no gameId, title and builds`);
     return {
         gameId: fm.gameId,
         title: fm.title,
@@ -74,35 +78,48 @@ export function supportOf(markdown, parseYaml, where) {
 async function main() {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     const tag = process.argv[2] ?? `v${pkg.version}`;
-    const lock = JSON.parse(run('git', ['show', `${tag}:plugins.lock.json`]));
+    /* a release's commit is made before its tag, and has to hold this file: until the tag is there, the
+     * checkout's own pins are what it will carry (a test compares the two once it exists) */
+    const tagged = run('git', ['tag', '--list', tag]).trim() === tag;
+    console.log(`pins: ${tagged ? tag : `this checkout's (no tag ${tag} yet)`}`);
+    const lock = JSON.parse(
+        tagged
+            ? run('git', ['show', `${tag}:plugins.lock.json`])
+            : fs.readFileSync(path.join(ROOT, 'plugins.lock.json'), 'utf8'),
+    );
     const parseYaml = await loadYamlReader();
     const plugins = [];
     for (const pin of lock.plugins) {
         const ref = `v${pin.version}`;
-        const paths = run('gh', [
+        const all = run('gh', [
             'api',
             `repos/${pin.repo}/git/trees/${ref}?recursive=1`,
             '-q',
             '.tree[].path',
-        ])
-            .split('\n')
-            .filter(
-                p =>
-                    /(^|\/)README\.md$/.test(p) &&
-                    !/(^|\/)(node_modules|\.claude|docs|verify)\//.test(p) &&
-                    p !== 'README.md',
-            );
-        const games = [];
-        for (const p of paths) {
-            const markdown = run('gh', [
+        ]).split('\n');
+        const read = p =>
+            run('gh', [
                 'api',
                 `repos/${pin.repo}/contents/${p}?ref=${ref}`,
                 '-H',
                 'Accept: application/vnd.github.raw',
             ]);
-            const support = supportOf(markdown, parseYaml, `${pin.repo}@${ref} ${p}`);
+        const paths = all.filter(
+            p =>
+                /(^|\/)README\.md$/.test(p) &&
+                !/(^|\/)(node_modules|\.claude|docs|verify)\//.test(p) &&
+                p !== 'README.md',
+        );
+        const games = [];
+        for (const p of paths) {
+            const where = `${pin.repo}@${ref}`;
+            const data = p.replace(/README\.md$/, 'support.json');
+            const support = all.includes(data)
+                ? entryOf(JSON.parse(read(data)), `${where} ${data}`)
+                : supportOf(read(p), parseYaml, `${where} ${p}`);
             if (support) games.push({ ...support, path: p });
         }
+        if (games.length === 0) throw new Error(`${pin.repo}@${ref}: no game's support data found`);
         games.sort((a, b) => a.title.localeCompare(b.title));
         plugins.push({ id: pin.id, repo: pin.repo, version: pin.version, games });
         console.log(`${pin.id} ${pin.version}: ${games.length} games`);

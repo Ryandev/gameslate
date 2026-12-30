@@ -86,7 +86,7 @@ Nothing is sent from this PC but the GETs above. **Accepted risk:** whoever cont
 controls what the stub runs, as whoever controls the repo's Actions controls what the updater
 installs (`updates.md`). The Node override variables below exist for the tests and are said aloud.
 
-## Criteria (`deploy/linux/`, `tests/linux-install.test.ts`)
+## Criteria (`deploy/linux/`, `tests/linux-install*.test.ts`)
 
 - **LINUXINSTALL-01** Run with no argument, the stub installs the latest release (found by GitHub's
   redirect for `releases/latest`, so no API limit applies), and with `MABEL_VERSION=X.Y.Z` (a
@@ -244,7 +244,7 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   running), so it says "Another Mabel is already answering on port 4310" and what to do. Either
   way it says nothing of "installed and running", exits 1, and puts the old install back when it
   had stopped it. (That `status` answers is a message only, never trusted for a decision about
-  what to read or send.) Tests: `LINUXINSTALL-38` in `tests/linux-install.test.ts`,
+  what to read or send.) Tests: `LINUXINSTALL-38` in `tests/linux-install*.test.ts`,
   `packages/daemon/src/network/listeners.test.ts` and `packages/daemon/src/cli/start-notes.test.ts`.
 - **LINUXINSTALL-20** The signature covers the tarball: the release has `linux-manifest.json`, the
   Linux install's own signed entry, apart from the Windows `update-manifest.json`: `format` 1,
@@ -375,7 +375,7 @@ installs (`updates.md`). The Node override variables below exist for the tests a
 
 ## Testing
 
-`tests/linux-install.test.ts` runs the real scripts in a temporary home folder against a fake
+`tests/linux-install*.test.ts` run the real scripts in a temporary home folder against a fake
 release served from a local HTTP server on port 0, with `uname`, `systemctl` and `sysctl` faked on
 `PATH`, keys made for the test, and no network. It can't run a real systemd or the real daemon:
 what remains for a real PC is the runsheet in #23's PR.
