@@ -19,19 +19,23 @@ function CutPlace({ place, cut }: { place: PlacePicture; cut: PlaceCut }) {
     return (
         <span
             className="step-pic-place step-pic-cut"
-            style={{
-                aspectRatio: `${vbW} / ${vbH}`,
-                ...(place.at
-                    ? { transform: `translate(${-place.at.fu * 100}%, ${-place.at.fv * 100}%)` }
-                    : {}),
-            }}
+            style={
+                place.at
+                    ? {
+                          aspectRatio: `${vbW} / ${vbH}`,
+                          transform: `translate(${-place.at.fu * 100}%, ${-place.at.fv * 100}%)`,
+                      }
+                    : undefined
+            }
         >
+            {/* the whole picture fills its card and covers it, as the picture it replaces did */}
             <RenderedCells
                 url={place.url}
                 plan={cut.plan}
                 view={{ layer: cut.layer, vbW, vbH, angles: TOP_DOWN }}
                 cellView={cut.cellView}
                 pictureOnly
+                fit={place.at ? 'none' : 'xMidYMid slice'}
             />
         </span>
     );
@@ -41,6 +45,9 @@ export function StepPic({ art: given, variant }: { art: StepArt | null; variant:
     /* a picture that reaches here uncut is a step's card in its chapter, drawn once its picture is
      * allowed: its directions count as open */
     const art = useCutArt(given, true);
+    if (given !== null && art === null) return null;
+    /* SPOILERS-59, 85: a picture the cut left nothing of is no picture, and no box: only a step
+     * given no art is the bare space of MISSIONS-50 */
     const { place, subjects } = art ?? { place: null, subjects: [] };
     return (
         <span

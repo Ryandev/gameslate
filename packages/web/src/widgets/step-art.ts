@@ -15,6 +15,8 @@ export interface PlaceCells {
     state: GameState | null;
     /** the cell the step's pin is in, drawn once its directions are open */
     pinCell?: string;
+    /** the level to cut by when it isn't the page's: a revealed row is drawn as "Everything" does */
+    level?: SpoilerLevel;
 }
 
 /** The picture cut to the cells the Map draws now: the drawing and which cells are shown. */

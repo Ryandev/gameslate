@@ -45,13 +45,13 @@ const drawingOf = (url: string) => url.split('?')[0];
  * floor's shapes and rooms are never returned for this one. While a new revision of the same
  * drawing loads (MAP-32), the one before stays drawn, unsettled, so a rebuild doesn't blank the map.
  */
-export function useVectorFloorplan(url: string): VectorFloorplanResult {
+export function useVectorFloorplan(url: string | null): VectorFloorplanResult {
     const [loaded, setLoaded] = useState<{ url: string; result: VectorFloorplanResult } | null>(
         null,
     );
     useEffect(() => {
         /* no drawing asked for (a caller with no floor to cut, SPOILERS-85): nothing is fetched */
-        if (url === '') return undefined;
+        if (url === null) return undefined;
         let cancelled = false;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const ask = async (failures: number): Promise<void> => {
@@ -68,6 +68,7 @@ export function useVectorFloorplan(url: string): VectorFloorplanResult {
             clearTimeout(timer);
         };
     }, [url]);
+    if (url === null) return LOADING;
     if (loaded?.url === url) return loaded.result;
     /* drawn, but not settled: a search for a cell the rebuild adds waits for it (MAP-30) */
     return loaded && drawingOf(loaded.url) === drawingOf(url)

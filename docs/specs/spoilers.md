@@ -481,8 +481,14 @@ device and never sent anywhere but as the filter above.
   If none of the floor's cells is drawn, there is no picture, as for a place not visited, and the Next
   card draws no picture box. Before Show how (Hint at "Only what I've found") that is all; after the
   tap the picture also draws the room the step's pin is in (the pin's `cell`), and the rooms round
-  it stay as the Map draws them, never filled in. "Everything", and a floor that holds nothing back,
-  are as before. _(#1136; the issue author's pick: the spot with the room it is in)_
+  it stay as the Map draws them, never filled in. The pin's room is lifted only from what the level
+  holds back: a room the floor keeps shut (`secretWhen`) or the game hasn't marked (`drawnWhen`)
+  stays out, as on the Map. What counts as drawn is what the Map's own cut draws, so a floor whose
+  only drawn cells cut nothing out has no picture. A floor with a `drawnWhen` is cut at every
+  level, "Everything" too, as the Map's is (MAP-581); at "Everything" a floor with neither
+  `exploredWhen` nor `secretWhen`, or none of them held back, is drawn as before. If the drawing
+  can't be read the picture is left out, and asked for again, with no word. _(#1136; the issue
+  author's pick: the spot with the room it is in)_
 - **SPOILERS-80** "Only what I've found" is as it was (the Hint button, SPOILERS-54, 55).
   "Everything" shows the directions at once, with no Show how. _(#840)_
 - **SPOILERS-81** One function, `stepHowOpen` (`packages/web/src/widgets/step-how.ts`), says

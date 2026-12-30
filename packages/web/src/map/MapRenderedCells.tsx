@@ -20,6 +20,18 @@ function cutShapes(plan: ParsedVectorFloorplan, layer: MapLayer): VectorShape[] 
     return [...plan.shapes.filter(s => !withArea.has(s.cell)), ...filled];
 }
 
+/** The shapes the picture is cut to: what `RenderedCells` draws of the picture, and so the one
+ * answer to "is anything of this floor drawn" (SPOILERS-85). */
+export function shownClipShapes(
+    plan: ParsedVectorFloorplan,
+    layer: MapLayer,
+    cellView: CellView,
+): VectorShape[] {
+    return cutShapes(plan, layer).filter(
+        s => s.cell !== undefined && CLIP_KINDS.has(s.kind) && cellView(s.cell) === 'shown',
+    );
+}
+
 /**
  * MAP-27: the render, cut to the shapes of the cells the level draws whole; a cell not explored
  * at level 2 is the fog the vector plan draws it as (MAP-19); a withheld cell is nothing. A shape
@@ -32,6 +44,7 @@ export function RenderedCells({
     view,
     cellView,
     pictureOnly = false,
+    fit = 'none',
 }: {
     url: string;
     plan: ParsedVectorFloorplan;
@@ -39,19 +52,20 @@ export function RenderedCells({
     cellView: CellView;
     /** only the cut picture: the zoom's stand-in (MAP-564) draws no fog or shapes of its own */
     pictureOnly?: boolean;
+    /** how the drawing sits in its box: stretched to it (the Map's), or covering it and cropped
+     * (a square card's whole picture of a floor that isn't square) */
+    fit?: 'none' | 'xMidYMid slice';
 }) {
     const clipId = `map-cells-${useId().replace(/:/g, '')}`;
     const cut = cutShapes(plan, view.layer);
-    const shown = cut.filter(
-        s => s.cell !== undefined && CLIP_KINDS.has(s.kind) && cellView(s.cell) === 'shown',
-    );
+    const shown = shownClipShapes(plan, view.layer, cellView);
     const untagged = pictureOnly ? [] : plan.shapes.filter(s => s.cell === undefined);
     const fog = pictureOnly ? [] : cut.filter(s => cellView(s.cell) === 'masked');
     return (
         <svg
             className="map-vector-svg map-rendered-cells"
             viewBox={`0 0 ${view.vbW} ${view.vbH}`}
-            preserveAspectRatio="none"
+            preserveAspectRatio={fit}
         >
             {untagged.map((s, idx) => (
                 <VectorShapeEl key={`u${idx}`} shape={s} unexplored={false} />
