@@ -458,9 +458,9 @@ describe('selectMapLayer hold', () => {
     const high = { x: 0, y: 5, z: 0, headingDeg: 0 };
 
     it.each([
-        ['MAP-594: a floor this map lacks is not held', 'elsewhere', 100, 'high'],
-        ['MAP-594: a floor of this map is held within the hysteresis', 'low', 100, 'low'],
-        ['MAP-595: a held floor is chosen again once the hysteresis passed', 'low', 600, 'high'],
+        ['MAP-595: a floor this map lacks is not held', 'elsewhere', 100, 'high'],
+        ['MAP-595: a floor of this map is held within the hysteresis', 'low', 100, 'low'],
+        ['MAP-596: a held floor is chosen again once the hysteresis passed', 'low', 600, 'high'],
     ])('%s', (_name, previousId, nowMs, expected) => {
         const out = selectMapLayer(map, high, { layerId: previousId, switchedAtMs: 0 }, nowMs);
         expect(out.layerId).toBe(expected);

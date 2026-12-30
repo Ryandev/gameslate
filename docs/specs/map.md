@@ -1867,5 +1867,5 @@ outline would lose its lines, and in places it lies apart from where the player 
   and Map Options alike: none until the player picks there, then it holds on every such map and
   after a reload. Neither pick changes the other.
 - **MAP-593** `opensAs` takes `outline` alone; the registry refuses any other value.
-- **MAP-594** A floor the Map is holding for `hysteresisMs` is held only if it is one of this map's floors: a floor the map doesn't have (left from another place) is replaced at once by the one the player's room and height give. _(#1114)_
-- **MAP-595** A floor change the hold put off is made when the hold ends, though the player has stood still since (no new room or height): the Map doesn't stay on the old floor until they move. _(#1114)_
+- **MAP-595** A floor the Map is holding for `hysteresisMs` is held only if it is one of this map's floors: a floor the map doesn't have (left from another place) is replaced at once by the one the player's room and height give. _(#1114)_
+- **MAP-596** A floor change the hold put off is made when the hold ends, though the player has stood still since (no new room or height): the Map doesn't stay on the old floor until they move. _(#1114)_

@@ -51,7 +51,7 @@ export function useMapLayer(p: {
             forceLayerTick(n => n + 1);
         }
         /* a change the hold put off is made when the hold ends, though nothing else changed
-         * (MAP-595); with no position nothing is chosen, so nothing waits */
+         * (MAP-596); with no position nothing is chosen, so nothing waits */
         if (!position) return undefined;
         const wanted = selectMapLayer(ownConfig, position, null, now).layerId;
         if (wanted === next.layerId) return undefined;

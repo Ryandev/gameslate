@@ -215,7 +215,7 @@ export function selectMapLayer(
     const chosen = [...candidates].sort((a, b) => a.priority - b.priority)[0] ?? defaultLayer;
 
     if (previous && previous.layerId !== chosen.id) {
-        /* a floor this map lacks (left from another place) is never held (MAP-594) */
+        /* a floor this map lacks (left from another place) is never held (MAP-595) */
         const heldFloorIsHere = mapConfig.layers.some(l => l.id === previous.layerId);
         if (heldFloorIsHere && nowMs - previous.switchedAtMs < mapConfig.hysteresisMs) {
             return previous;

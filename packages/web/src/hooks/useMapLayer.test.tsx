@@ -55,7 +55,7 @@ function mount(
     return get;
 }
 
-/* MAP-594, MAP-595: a floor change the hold put off is made when the hold ends, standing still. */
+/* MAP-595, MAP-596: a floor change the hold put off is made when the hold ends, standing still. */
 function heightMap(hysteresisMs: number): LocationMapConfig {
     const map = floorsOf(undefined, undefined);
     const [low, high] = map.layers;
@@ -92,7 +92,7 @@ function mountMoving(mapConfig: LocationMapConfig) {
 describe('useMapLayer hold', () => {
     afterEach(() => vi.useRealTimers());
 
-    it('MAP-595: with the clock stepped, the held floor changes when the hold ends', () => {
+    it('MAP-596: with the clock stepped, the held floor changes when the hold ends', () => {
         vi.useFakeTimers();
         const view = mountMoving(heightMap(500));
         expect(view.shown()).toBe('f0');
@@ -104,7 +104,7 @@ describe('useMapLayer hold', () => {
         expect(view.shown()).toBe('f1');
     });
 
-    it('MAP-595: on the real clock too', async () => {
+    it('MAP-596: on the real clock too', async () => {
         const view = mountMoving(heightMap(60));
         view.moveUp();
         expect(view.shown()).toBe('f0');
