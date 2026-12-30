@@ -515,7 +515,8 @@ describe('SETTINGS-398: the page keeps up with the PC', () => {
 
 describe('SETTINGS-415: a game Remove marked agrees to its plugin’s files again, on its page', () => {
     const files = (agree: FilesAgain['agree']): FilesAgain => ({
-        lines: [{ folder: '~/Games/Ship', files: 'the .o2r file' }],
+        places: [{ folder: '~/Games/Ship', sub: null, files: ['*.o2r'], here: true }],
+        home: undefined,
         grants: [{ folder: '~/Games/Ship', pattern: '*.o2r' }],
         problem: null,
         agree,
@@ -530,7 +531,7 @@ describe('SETTINGS-415: a game Remove marked agrees to its plugin’s files agai
         expect(r.text()).toContain(
             'Agree to the files Ship of Harkinian reads for Ocarina of Time',
         );
-        expect(r.text()).toContain('the .o2r file');
+        expect(r.text()).toContain('Reads .o2r files from:');
         act(() => r.click(r.button('Agree to these files')));
         expect(agree).toHaveBeenCalledWith([{ folder: '~/Games/Ship', pattern: '*.o2r' }], 'oot');
     });

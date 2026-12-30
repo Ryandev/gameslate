@@ -50,6 +50,7 @@ export * from './never-read.js';
 export * from './plugin-package/permissions.js';
 export * from './plugin-package/files.js';
 export * from './plugin-package/file-grants.js';
+export * from './plugin-package/read-places.js';
 export * from './sandbox-protocol.js';
 export * from './assets.js';
 export * from './heights.js';

@@ -9,6 +9,7 @@ import {
 import { Sha256Schema } from './manifest.js';
 import { PluginPermissionSchema } from './permissions.js';
 import { FileLineSchema, PluginFilesSchema } from './file-grants.js';
+import { ReadPlaceSchema } from './read-places.js';
 
 /*
  * The daemon's plugin API for the cog (GET /api/plugins and the switch and job endpoints): what's
@@ -170,6 +171,12 @@ export const FoundFolderSchema = z.object({
     id: z.string(),
     folder: z.string(),
     lines: z.array(FileLineSchema).default([]),
+    /** the same, folder by folder: what the pages draw (FILES-34) */
+    places: z.array(ReadPlaceSchema).default([]),
+    /** everything a build's question lists with this folder, each folder once, as the player's
+     * answers will stand after its yes: that yes ends a hold on the game's maps (FILES-41,
+     * SETTINGS-671) */
+    asked: z.array(ReadPlaceSchema).default([]),
 });
 
 export const PluginViewSchema = z.object({
@@ -230,6 +237,9 @@ export const PluginViewSchema = z.object({
             /** the files this game's maps are built from and the folders the manifest looks in,
              * one line per folder (FILES-32); absent for a game that can't build maps */
             lookedFor: z.array(FileLineSchema).optional(),
+            /** what this game's maps are built from, folder by folder, with the folders the player
+             * agreed to for it (SETTINGS-854); absent for a plugin that reads no files */
+            places: z.array(ReadPlaceSchema).optional(),
             maps: MapsBuiltSchema,
             /** where a PC game works, made by the PC from the manifest's program builds and the core's
              * Windows list (SETTINGS-833): absent for a game with no program build (an emulated or
@@ -284,6 +294,9 @@ export type RefusedPlugin = z.infer<typeof RefusedPluginSchema>;
 
 export const PluginsResponseSchema = z.object({
     plugins: z.array(PluginViewSchema),
+    /** this PC's home folder, which stands behind every `~` here: for drawing a folder in full and
+     * nothing else, sent to a paired screen only (FILES-38). It often holds the player's name. */
+    home: z.string().optional(),
     job: JobStatusSchema.nullable(),
     /** presets the player hid: not loaded, offered to show again; showing one whose files
      * aren't all accepted asks first (FILES-11) */

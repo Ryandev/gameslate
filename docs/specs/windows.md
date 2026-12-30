@@ -59,8 +59,9 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   `%OneDrive%`); Windows' own folders (`%SystemRoot%`, `%ProgramData%\Microsoft`, every
   drive's `$Recycle.Bin` and `System Volume Information`); and a drive's root (it holds the
   recycle bin), so a game folder led to a whole drive is left out.
-- **WINDOWS-08** Screens name a Windows folder as on Linux: `~/Games/PSX` (forward slashes, the
-  folder's own letter case) inside the home folder, else only its last part; the full path goes
+- **WINDOWS-08** The PC names a Windows folder as on Linux: `~/Games/PSX` (forward slashes, the
+  folder's own letter case) inside the home folder, else only its last part; where a page draws it in
+  full (FILES-38) it reads as Windows writes it, `C:\Users\…\Games\PSX`; the full path goes
   to the log.
 - **WINDOWS-09** A map build checks its folder again where Windows says it leads now, the same
   way it was judged, so a folder checked on Windows isn't refused as "leads elsewhere" for a

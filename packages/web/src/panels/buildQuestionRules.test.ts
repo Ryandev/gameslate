@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { consentState, pausedEntry, prompt } from '../testing/consent.js';
 import { questionData, questionGame, questionPlugin } from '../testing/buildQuestion.js';
-import { pressBuild, questionFor, splitLines } from './buildQuestionRules.js';
+import { isFoundFolder, pressBuild, questionFor } from './buildQuestionRules.js';
 
 /* "Build the maps for <game>?": when it is asked and what one press does (FIRSTRUN-10 to 15). */
 
@@ -146,6 +146,8 @@ const FOUND = {
     id: 'offer-1',
     folder: '~/Apps/soh',
     lines: [{ folder: '~/Apps/soh', files: 'the .o2r file' }],
+    places: [{ folder: '~/Apps/soh', sub: null, files: ['*.o2r'], here: true }],
+    asked: [],
 };
 const withFound = (over: Partial<NonNullable<ReturnType<typeof questionGame>['build']>> = {}) =>
     plugin({
@@ -236,38 +238,28 @@ describe("the running game's own folder (FIRSTRUN-90)", () => {
     });
 });
 
-describe('the lines the question draws (FIRSTRUN-93)', () => {
-    const lines = [
-        { folder: '~/Games/oot', files: 'the .o2r file' },
-        { folder: '~/Games/mm', files: 'the .o2r file' },
-        { folder: '~/Downloads', files: 'every .zip file' },
-        { folder: '~/Apps/soh', files: 'the .o2r file' },
-    ];
-
-    it('FIRSTRUN-93: the folders on this PC come first and in full; the rest, none dropped, are the closed line', () => {
-        expect(splitLines(lines, ['~/Games/mm', '~/Apps/soh'])).toEqual({
-            here: [lines[0], lines[2]],
-            elsewhere: [lines[1], lines[3]],
-        });
+describe('FIRSTRUN-26: which folder the game was found in', () => {
+    it.each([
+        ['~/Games/oot', '~/Games/oot', true],
+        ['~/Games/oot/', '~/Games/oot', true],
+        ['~/Games/oot', '~/Games/oot/roms/', true],
+        ['~/Games', '~/Games/oot', true],
+        ['~/Gamesx', '~/Games', false],
+        ['~/Games', '~/Gamesx', false],
+        ['@a1b2', '@a1b2', true],
+    ])('%s, found in %s: %s', (folder, found, is) => {
+        expect(isFoundFolder(folder, found)).toBe(is);
     });
+});
 
-    it('FIRSTRUN-95: only the PC’s own marks fold a line: a PC that does not say folds none, and one that marks every folder folds all', () => {
-        expect(splitLines(lines, undefined)).toEqual({ here: lines, elsewhere: [] });
-        expect(splitLines(lines, [])).toEqual({ here: lines, elsewhere: [] });
-        expect(
-            splitLines(
-                lines,
-                lines.map(l => l.folder),
-            ).elsewhere,
-        ).toEqual(lines);
-    });
-
-    it('FIRSTRUN-95: a line of every file is never folded, even for a folder marked not here', () => {
-        const broad = { folder: '~/Games/all', files: 'every file' };
-        expect(splitLines([broad, lines[1] ?? broad], ['~/Games/all', '~/Games/mm'])).toEqual({
-            here: [broad],
-            elsewhere: [lines[1]],
-        });
+describe('FILES-38: the question carries the PC’s home folder for its drawing', () => {
+    it('as the PC sent it, or none', () => {
+        const home = (sent?: string) => {
+            const q = ask({ data: data(undefined, sent === undefined ? {} : { home: sent }) });
+            return q?.kind === 'ask' ? q.home : 'not asked';
+        };
+        expect(home('/home/user')).toBe('/home/user');
+        expect(home()).toBeUndefined();
     });
 });
 

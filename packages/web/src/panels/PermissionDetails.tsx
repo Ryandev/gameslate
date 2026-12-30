@@ -1,63 +1,93 @@
-import type { PluginsResponse } from '@gameslate/sdk';
+import type { PluginView } from '@gameslate/sdk';
+import { savingKey, type PermissionsApi } from '../hooks/usePermissions.js';
 import type { GamePermissions } from '../settings/permissions-state.js';
-import { FileLines } from './PluginFiles.js';
-import { NeverRead, ReadingNow } from './PluginReading.js';
+import { FileGroups, NOT_FOUND_ALLOWED, type FolderSwitch } from './FileGroups.js';
+import { SwitchRow } from './PermissionSwitch.js';
+import { fullPath, laterRead } from './readGroups.js';
 
-/* A game's "Exact details" on its permissions page (SETTINGS-592): what the plugin's page and the
- * Plugins list used to hold, read-only. Nothing here changes anything: the switches above it do.
- * Every word from a manifest or a game is shown as text. The data is what `GET /api/plugins` sent
- * this screen already, so it asks for nothing more, and it is only drawn for a screen that may
- * change things (the page itself is not shown to another). */
+/* "Files, to build maps" on a game's permissions page (SETTINGS-854): everything the game's maps are
+ * built from, folder by folder, each folder's switch on its own bullet. The PC says what is read,
+ * what is there and which switch is on; nothing here works any of it out. Every word from a manifest
+ * or a game is shown as text. */
 
-/** The folders this game's maps are built from, and why a found one isn't offered. */
-function Folders({ game }: { game: PluginsResponse['plugins'][number]['games'][number] }) {
-    if (game.sources.length === 0 && game.unoffered.length === 0) return null;
+/* the folders other games read too, said by the switch before it is pressed (SETTINGS-393) */
+const sharedLine = (titles: readonly string[]): string | undefined =>
+    titles.length === 0 ? undefined : `Also used by ${titles.join(', ')}`;
+
+function folderSwitches(game: GamePermissions, usable: boolean, api: PermissionsApi) {
+    const { gameId } = game;
+    return game.switches.folders.map((f): FolderSwitch => {
+        const pressed = { route: 'folder' as const, gameId, folder: f.folder, on: !f.on };
+        return {
+            folder: f.folder,
+            on: f.on,
+            usable: f.usable && usable,
+            saving: api.isSaving(savingKey(pressed)),
+            shared: sharedLine(f.sharedWith.map(o => o.title)),
+            onPress: () => api.change(pressed),
+        };
+    });
+}
+
+/* the yes given stands: the files are allowed, none is to be asked about again, and the game is on */
+const allowed = (game: GamePermissions, plugin: PluginView | undefined): boolean =>
+    plugin?.files.accepted === true && !game.filesAgain && game.switches.read.on;
+
+export function FilesSection(props: {
+    game: GamePermissions;
+    /** this screen may change permissions now */
+    usable: boolean;
+    api: PermissionsApi;
+    /** the game's plugin, once the PC has sent the list of plugins */
+    plugin: PluginView | undefined;
+    home: string | undefined;
+}) {
+    const { game, plugin, home } = props;
+    const offered = plugin?.games.find(g => g.id === game.gameId);
+    const places = offered?.places ?? [];
+    const switches = folderSwitches(game, props.usable, props.api);
+    /* a switch with no bullet to sit on (the list of plugins isn't here yet) is a row of its own, by
+     * the folder as shown and never its `@` code where the PC gave a name (SETTINGS-598) */
+    const alone = switches.filter(s => !places.some(p => p.folder === s.folder));
+    const nameOf = (folder: string) =>
+        fullPath(offered?.sources.find(s => s.folder === folder)?.shown ?? folder, home);
+    const problem = plugin?.files.problem ?? null;
+    const unoffered = offered?.unoffered ?? [];
+    if (places.length + alone.length + unoffered.length === 0 && problem === null) return null;
     return (
-        <div className="plugin-reading">
-            <div className="sec-kicker">
-                <span>Folders</span>
-            </div>
-            {game.sources.map(s => (
-                <p key={s.folder} className="plugin-job-note">
-                    <span className="plugin-files-folder">{s.shown ?? s.folder}</span>
-                    {s.blocked && ': Blocked'}
+        <section className="settings-group files-section">
+            <h3 className="settings-group-title">Files, to build maps</h3>
+            {/* FILES-07: the record of what was allowed can't be read */}
+            {problem !== null && (
+                <p className="plugin-job-note is-error" role="alert">
+                    {problem}
                 </p>
-            ))}
-            {game.unoffered.map(u => (
+            )}
+            <FileGroups places={places} home={home} switches={switches} />
+            {laterRead(places) && allowed(game, plugin) && (
+                <p className="plugin-job-note">{NOT_FOUND_ALLOWED}</p>
+            )}
+            {alone.length > 0 && (
+                <div className="settings-section">
+                    {alone.map(s => (
+                        <SwitchRow
+                            key={s.folder}
+                            label={nameOf(s.folder)}
+                            on={s.on}
+                            usable={s.usable}
+                            saving={s.saving}
+                            onPress={s.onPress}
+                            {...(s.shared === undefined ? {} : { line: s.shared })}
+                        />
+                    ))}
+                </div>
+            )}
+            {unoffered.map(u => (
                 /* SETTINGS-43: found, but it leads outside the game folders */
                 <p key={u.folder} className="plugin-job-note is-error">
                     Not offered: {u.reason}
                 </p>
             ))}
-        </div>
-    );
-}
-
-/** Reading now, this game's files and folders, and Never read, for the game on the page. */
-export function ExactDetails(props: { game: GamePermissions; plugins: PluginsResponse | null }) {
-    const { plugins } = props;
-    const plugin = plugins?.plugins.find(p => p.id === props.game.plugin.id);
-    const game = plugin?.games.find(g => g.id === props.game.gameId);
-    return (
-        <section className="settings-group exact-details" aria-labelledby="exact-details-title">
-            <h3 className="settings-group-title" id="exact-details-title">
-                Exact details
-            </h3>
-            {plugins && <ReadingNow reading={plugins.reading} />}
-            {plugin && (plugin.files.lines.length > 0 || plugin.files.problem !== null) && (
-                <div className="plugin-reading">
-                    <div className="sec-kicker">
-                        {/* the files are the plugin's: a plugin of several games reads them for all */}
-                        <span>
-                            Files {plugin.name} reads
-                            {plugin.games.length > 1 ? ', for all its games' : ''}
-                        </span>
-                    </div>
-                    <FileLines lines={plugin.files.lines} problem={plugin.files.problem} />
-                </div>
-            )}
-            {game && <Folders game={game} />}
-            <NeverRead />
         </section>
     );
 }

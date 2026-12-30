@@ -1,13 +1,14 @@
-import type { PluginManifest } from '@gameslate/sdk';
+import type { PluginManifest, ReadPlace } from '@gameslate/sdk';
 import {
-    existingOfGame,
     gameFolderChoices,
     inputLocationFor,
+    isFolder,
+    placesOfGame,
     type Owner,
 } from './agreed-folders.js';
 import { askedOnce, diskOnce } from './folder-disk.js';
-import type { PcGameFolders } from './game-folders.js';
-import { readableInputs } from './input-folders.js';
+import { resolvedFolder, type PcGameFolders } from './game-folders.js';
+import { judgeOffered, readableInputs } from './input-folders.js';
 
 /*
  * What looking at a game's folders on the disk finds (docs/specs/settings.md, SETTINGS-642 to 644).
@@ -23,40 +24,74 @@ type Game = PluginManifest['games'][number];
 
 /** What the disk says about one game's folders, as a person at a given device is told. */
 export interface FolderChecked {
-    choices: ReturnType<typeof gameFolderChoices>;
+    choices: Omit<ReturnType<typeof gameFolderChoices>, 'offerDir'>;
+    /** the real folder of `choices.found`: never sent to a device (GAMEDIR-07) */
+    offerDir: string | null;
     /** the offered folders a build could read all the maps from, as the disk holds them, in the
      * order they are offered; the ones the player blocked are not taken out here */
     buildable: string[];
-    /** the folders of the game's locations that exist, whatever they hold (FIRSTRUN-95) */
-    existing: string[];
+    /** every folder the game's maps are built from, and whether each is there (FIRSTRUN-95) */
+    places: ReadPlace[];
 }
 
 /** One look at a game's folders. A folder the player agreed to is named by an id the manifest
  * doesn't have (GAMEDIR-08); one that builds only some of the maps builds none of the rest and
  * would record the game as built (MAP-88). */
 export function lookAtFolders(game: Game, pc: PcGameFolders, owner: Owner): FolderChecked {
-    const choices = gameFolderChoices(game, pc, owner);
+    const { offerDir, ...choices } = gameFolderChoices(game, pc, owner);
     const buildable = choices.sources.flatMap(s => {
         const location = inputLocationFor(game, s.folder, pc, owner.pluginId);
         if (!location || location.partial === true) return [];
         const readable = readableInputs(s.folder, location, pc);
         return typeof readable !== 'string' && readable.inputs.length > 0 ? [s.folder] : [];
     });
-    return { choices, buildable, existing: existingOfGame(game, pc) };
+    /* by where they lead: an offered folder may be listed under a second name (FILES-40) */
+    const read = new Set(choices.sources.map(s => resolvedFolder(s.folder, pc)));
+    const places = placesOfGame(game, pc, owner).map(place => {
+        if (place.here === undefined || read.has(resolvedFolder(place.folder, pc))) return place;
+        if (place.here) return { ...place, unused: whyUnused(game, place.folder, pc) };
+        /* a subfolder that isn't here, in a folder that is refused, is not read when it appears */
+        return place.sub !== null && isRefused(game, place.folder, pc)
+            ? { ...place, unused: 'other' as const }
+            : place;
+    });
+    return { choices, offerDir, buildable, places };
+}
+
+/* whether a folder that is on the PC is one nothing may be read from, whatever it holds */
+function isRefused(game: Game, folder: string, pc: PcGameFolders): boolean {
+    if (isFolder(resolvedFolder(folder, pc), pc) !== true) return false;
+    const locations = game.inputs.filter(i => i.folders.includes(folder));
+    /* an agreed folder has no location: the rule judges it by its own name */
+    if (locations.length === 0) {
+        const judged = judgeOffered(folder, [], pc);
+        /* one that leads elsewhere now is not the folder the yes was for (GAMEDIR-08) */
+        return judged.verdict !== 'game' || judged.dir !== resolvedFolder(folder, pc);
+    }
+    return locations.every(at => typeof readableInputs(folder, at, pc) === 'string');
+}
+
+/* why a folder that is here is not among those offered (FILES-39) */
+function whyUnused(game: Game, folder: string, pc: PcGameFolders): 'empty' | 'other' {
+    const locations = game.inputs.filter(i => i.folders.includes(folder));
+    /* an agreed folder has no location: why it isn't offered is said beside it (GAMEDIR-10) */
+    if (locations.length === 0) return 'other';
+    const looks = locations.map(location => readableInputs(folder, location, pc));
+    return looks.every(l => typeof l !== 'string' && l.inputs.length === 0) ? 'empty' : 'other';
 }
 
 /** What one request asks of the folder checks: kept or looked at. */
 export interface FolderChecksAt {
     of(game: Game, owner: Owner): FolderChecked;
-    /** the folders of the game's locations that exist, for a game that is not looked at in full
-     * (a hidden plugin's, one with no map builder): three directory reads, not the whole look */
-    existing(game: Game, owner: Owner): string[];
+    /** the folders of any game: a hidden plugin's, or one with no map builder, has a look per folder
+     * and not the whole look */
+    places(game: Game, owner: Owner): readonly ReadPlace[];
 }
 
 /** Looks every time: for a caller whose answer must be what the disk holds now (a build's start). */
 export const lookEveryTime = (pc: PcGameFolders): FolderChecksAt => ({
     of: (game, owner) => lookAtFolders(game, pc, owner),
-    existing: game => existingOfGame(game, pc),
+    places: (game, owner) => placesOfGame(game, pc, owner),
 });
 
 /** The PC's folders as one look at the disk sees them: each path followed, each folder listed and
