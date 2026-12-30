@@ -12,6 +12,7 @@ import { LegacyFiles } from '../attach/legacy-mirror.js';
 import { reviewAgain } from './file-grants.js';
 import {
     folderResolver,
+    linkTarget,
     nameOnScreen,
     resolvedFolder,
     type FolderNameSource,
@@ -318,6 +319,7 @@ export function permissionHostOf(control: PluginControl): PermissionHost {
         /* held for as long as the control: the folders are asked at each call */
         resolveFolder: resolverOf(() => opts.gameFolders()),
         nameOnScreen: dir => nameOnScreen(dir, opts.gameFolders()),
+        linkTarget: folder => linkTarget(folder, opts.gameFolders()),
         loadedGames: () =>
             control.manifests().map(p => ({
                 pluginId: p.manifest.id,

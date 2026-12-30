@@ -315,6 +315,23 @@ export function resolvedFolder(
     }
 }
 
+/** The real folder a `~/…` name reaches through a link, or null when the name is the folder's own
+ * or can't be followed. A block is saved under both, so it holds when the link goes or is moved
+ * (SETTINGS-297). */
+export function linkTarget(folder: string, pc: PcGameFolders): string | null {
+    if (!folder.startsWith('~/')) return null;
+    try {
+        const real = pc.host.realFolder(writtenPath(folder, pc.homePath));
+        /* `homePath` is already the home folder's real path */
+        const own = pc.host.ruleForm(expandHome(folder, pc.homePath));
+        return pc.host.ruleForm(real) === own ? null : real;
+    } catch (e) {
+        /* Recovered: a name that leads nowhere now has no other folder to block */
+        void e;
+        return null;
+    }
+}
+
 /** A manifest's `~/...` folder as an absolute path in `home`, as the system writes it. */
 export const expandHome = (folder: string, home: string): string =>
     isWindowsPath(home) ? path.win32.join(home, folder.slice(2)) : path.join(home, folder.slice(2));

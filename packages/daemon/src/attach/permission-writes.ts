@@ -44,6 +44,8 @@ export interface PermissionHost {
     resolveFolder: FolderResolver;
     /** how a saved real folder is named to a device: this start's alias, never the path (GAMEDIR-07) */
     nameOnScreen(dir: string): string;
+    /** the real folder a name reaches through a link, or null when the name is the folder's own */
+    linkTarget(folder: string): string | null;
     /** the plugins that are loaded, with their games */
     loadedGames(): readonly LoadedGames[];
     /** whether the PC has answered where its game folders are (a hold on maps waits for it) */
@@ -264,11 +266,16 @@ export class PermissionWriter {
 
     /* A block is saved under the folder's real path: the name the cog offers an agreed folder by
      * (`@…`) is new at each start, so a block saved under it would match nothing after a restart
-     * (GAMEDIR-44). The path stays in the file and never reaches a screen or an answer. */
+     * (GAMEDIR-44). A name that is a link is saved with the folder it leads to, so the folder stays
+     * off when the link goes or is moved (SETTINGS-297). The path stays in the file and never reaches
+     * a screen or an answer. */
     private blockFolder(folder: string, offered: boolean): string | null {
         const name = folder.startsWith('@') ? this.host.resolveFolder(folder) : folder;
         if (name.startsWith('@')) return NOT_THIS_GAMES_FOLDER;
-        return this.host.blocks.setFolder(name, true, offered);
+        const problem = this.host.blocks.setFolder(name, true, offered);
+        const real = this.host.linkTarget(name);
+        if (problem !== null || real === null) return problem;
+        return this.host.blocks.setFolder(real, true, offered);
     }
 
     private isOff(now: Extract<BlocksNow, { kind: 'ok' }>, folder: string): boolean {
@@ -483,7 +490,7 @@ export class PermissionWriter {
             return null;
         }
         for (const folder of new Set(maps)) {
-            const problem = this.host.blocks.setFolder(folder, true, true);
+            const problem = this.blockFolder(folder, true);
             if (problem !== null) return problem;
         }
         if (live.length > 0) {

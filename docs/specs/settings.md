@@ -1675,7 +1675,9 @@ place, and every reader and builder is given that one answer.
 - **SETTINGS-297** A folder is one switch under every name it is reached by: a link beside the
   folder it leads to is the same folder (SETTINGS-76). The page's switch and every write's read-back
   compare real paths, as a build does, so the page never says on where the build is refused;
-  switching a folder on clears every name it is blocked by.
+  switching a folder on clears every name it is blocked by. A folder switched off by a link's name is
+  saved under its real path too, as an agreed folder is (GAMEDIR-44), so it stays off when the link
+  is removed or moved to another folder; Settings still lists it once, by the name that was pressed.
 
 - **SETTINGS-298** A plugin's old "Read the live game" switch off stands as a hold, as its maps
   switch does (SETTINGS-286): each loaded game of the plugin has its live switch written off, and

@@ -3,7 +3,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { folderResolver, gameFolderRoots, nameOnScreen } from '../game-folders/game-folders.js';
+import {
+    folderResolver,
+    gameFolderRoots,
+    linkTarget,
+    nameOnScreen,
+} from '../game-folders/game-folders.js';
 import { RunningFolders } from '../game-folders/running-folders.js';
 import { snapshotFiles } from './file-snapshot.js';
 import { LegacyFiles } from './legacy-mirror.js';
@@ -37,7 +42,7 @@ const unsalted = (dir: string) =>
 const blocksFile = () => fs.readFileSync(path.join(cfg, 'reading-blocks.json'), 'utf8');
 
 /* one start of the daemon: new RunningFolders (a new salt) and new stores on the same config folder */
-function start() {
+function start(named?: readonly string[]) {
     const running = new RunningFolders(
         cfg,
         () => {},
@@ -45,7 +50,7 @@ function start() {
     );
     const pc = gameFolderRoots(home, () => {}, undefined, running);
     const blocks = new ReadingBlocks(cfg, () => {});
-    const offers = () => [dirA(), dirB()].map(d => running.aliasOf(d));
+    const offers = () => named ?? [dirA(), dirB()].map(d => running.aliasOf(d));
     const host: PermissionHost = {
         blocks,
         desk: undefined,
@@ -54,6 +59,7 @@ function start() {
         loadedGames: () => [{ pluginId: 'demo', gameIds: ['g'] }],
         resolveFolder: folderResolver(pc),
         nameOnScreen: d => nameOnScreen(d, pc),
+        linkTarget: f => linkTarget(f, pc),
         foldersKnown: () => true,
         forgetFolders: undefined,
         foldersProblem: () => running.problem(),
@@ -64,7 +70,8 @@ function start() {
         log: () => {},
     };
     const problem = (dir: string) => blocks.folderProblem(running.aliasOf(dir), folderResolver(pc));
-    return { running, blocks, writer: new PermissionWriter(host), problem };
+    const isOff = (name: string) => blocks.folderProblem(name, folderResolver(pc)) !== null;
+    return { running, blocks, writer: new PermissionWriter(host), problem, isOff };
 }
 
 describe('GAMEDIR-44: a blocked folder stays blocked after a restart', () => {
@@ -114,5 +121,83 @@ describe('GAMEDIR-44: a blocked folder stays blocked after a restart', () => {
         expect(second.problem(dirA())).toBeNull();
         expect(second.problem(dirB())).toBe(FOLDER_BLOCKED);
         expect(blocksFile()).not.toContain('"@');
+    });
+});
+
+describe('SETTINGS-297: a folder switched off by a link’s name stays off when the link goes', () => {
+    const LINK = '~/Games/link';
+    const OWN = '~/Games/a';
+    const link = () => path.join(home, 'Games', 'link');
+    const linked = () => {
+        fs.mkdirSync(dirA(), { recursive: true });
+        fs.symlinkSync(dirA(), link());
+    };
+    const savedFolders = () => (JSON.parse(blocksFile()) as { folders: string[] }).folders;
+
+    it('SETTINGS-297: off by the link, then the link removed, or moved to another folder: the folder is still off', () => {
+        linked();
+        const first = start([LINK, OWN]);
+        expect(first.writer.setFolder('g', LINK, false)).toBeNull();
+        expect(first.isOff(OWN)).toBe(true);
+        fs.unlinkSync(link());
+        expect(start([OWN]).isOff(OWN)).toBe(true);
+        fs.mkdirSync(dirB());
+        fs.symlinkSync(dirB(), link());
+        expect(start([LINK, OWN]).isOff(OWN)).toBe(true);
+        expect(start([LINK, OWN]).isOff(LINK)).toBe(true);
+    });
+
+    it.each([LINK, OWN])('SETTINGS-297: switched on by %s, both names are cleared', name => {
+        linked();
+        const now = start([LINK, OWN]);
+        expect(now.writer.setFolder('g', LINK, false)).toBeNull();
+        expect(savedFolders()).toEqual([LINK, dirA()]);
+        expect(now.writer.setFolder('g', name, true)).toBeNull();
+        expect(savedFolders()).toEqual([]);
+        expect([LINK, OWN].map(now.isOff)).toEqual([false, false]);
+    });
+
+    it('SETTINGS-297: a block saved before, under the link’s name alone, still holds and is cleared by either', () => {
+        linked();
+        for (const name of [LINK, OWN]) {
+            fs.writeFileSync(
+                path.join(cfg, 'reading-blocks.json'),
+                JSON.stringify({ games: [], folders: [LINK] }),
+            );
+            const now = start([LINK, OWN]);
+            expect([LINK, OWN].map(now.isOff)).toEqual([true, true]);
+            expect(now.writer.setFolder('g', name, true)).toBeNull();
+            expect(savedFolders()).toEqual([]);
+        }
+    });
+
+    it('SETTINGS-297: a folder that is no link is saved once, by the name on the page', () => {
+        fs.mkdirSync(dirA(), { recursive: true });
+        expect(start([OWN]).writer.setFolder('g', OWN, false)).toBeNull();
+        expect(savedFolders()).toEqual([OWN]);
+    });
+
+    it('SETTINGS-297: a home folder that is itself a link makes no name in it a link', () => {
+        fs.mkdirSync(dirA(), { recursive: true });
+        const other = `${home}-link`;
+        fs.symlinkSync(home, other);
+        try {
+            const pc = gameFolderRoots(other, () => {}, undefined, start().running);
+            expect(linkTarget(OWN, pc)).toBeNull();
+            fs.symlinkSync(dirA(), link());
+            expect(linkTarget(LINK, pc)).toBe(dirA());
+        } finally {
+            fs.unlinkSync(other);
+        }
+    });
+
+    it('SETTINGS-297: the old maps switch off saves a linked folder under both names too', () => {
+        linked();
+        fs.writeFileSync(
+            path.join(cfg, 'plugins.json'),
+            JSON.stringify({ off: { demo: ['assets'] } }),
+        );
+        expect(start([LINK]).writer.reconcile(false)).toBeNull();
+        expect(savedFolders()).toEqual([LINK, dirA()]);
     });
 });
