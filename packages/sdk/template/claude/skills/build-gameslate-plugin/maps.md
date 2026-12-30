@@ -323,7 +323,8 @@ Anything with a place to move through, a track or a board still gets one.
   `2ea54c0`, 2026-12-22).
 - **A place with no position read picks its map by location id alone.** Two places that need
   different maps (an act by day and by night) need different location ids, or both show the
-  first one's map (gameslate-xbox360 0.2.17, `rooftop-run-night`, 2026-12-22).
+  first one's map (gameslate-xbox360 0.2.17, `rooftop-run-night`, 2026-12-22). A place of many rooms opens at its
+  first one, wherever the player is: until there is a position, send no place, or the one just left (Chrono Trigger, 2026-12-30).
 - **The game's own character waypoints make good routes** (gameslate-perfectdark, 2026-12-23):
   - make each an area with no outline, join ground only to waypoints that see each other, and put
     tiles in one area only if they see each other (the app draws a straight line inside an area);

@@ -276,8 +276,6 @@ Read before you write the plugin's tests.
   file; every place is in one file, so it said none, and 191 of Ocarina's 495 were shared (2026-12-27).
 - **A new link from one page to another is tapped on a real save, from several places.** A list that starts on
   the player's own area hid the enemy a chip pointed to, and every unit test had passed (2026-12-27).
-- **A step's mark is where its text sends the player first.** Read each step's first place against its mark:
-  Castlevania's second Clock Room was marked on the save room named three sentences later (2026-12-27).
 - **No mark a row's "Show on map" opens is one the same state ticks as done,** and the row's words say what is
   there. A fountain's button opened a finished Owl Statue the row never mentioned (2026-12-27).
 - **A row's words name what its button shows, or describe it.** Test it: a word of the pin's name stands in the
@@ -390,7 +388,9 @@ Read before you write the plugin's tests.
   one dungeon's doors one too many (A Link to the Past, 2026-12-29).
 - **Find the scene that sets each story number before a step is done at one.** A chapter's first number as a save's title gives it isn't the end of
   the job before it: Chrono Trigger's sword step stayed until Magus's Castle, two scenes after the sword was handed over (2026-12-29). Look for every
-  order that can write the word, not only the usual one, and past where a script's lengths are lost.
+  order that can write the word, not only the usual one, and past where a script's lengths are lost. Read what the setter asks for first, not only
+  the room it is in: some numbers are set only once the next job is done too, so a step ending there keeps the player at a finished job
+  (Final Fantasy VII, Xenogears, 2026-12-30).
 - **Two jobs in one step hide the second.** One step ran over five trips between three eras. When a story number changes in the middle of a
   step and sends the player elsewhere, it is two steps.
 - **"Next never goes back" passes on wrong numbers.** The app takes the furthest step done, so a step that ticks late swallows the next one's turn
@@ -408,4 +408,5 @@ Read before you write the plugin's tests.
 - **A prize is where it is handed over, not where it is won.** The tent only marks the Clone as won, and another room gives it: two steps, two places.
   Search every script for what sets the mark and what gives the item (Chrono Trigger, 2026-12-30).
 - **The place Next marks is where its text sends the player first.** Sweep it at every story number: a step that began "call on Tata in Porre"
-  marked the woods after it, where the chest can't be opened yet (Chrono Trigger, 2026-12-30).
+  marked the woods after it, where the chest can't be opened yet (Chrono Trigger, 2026-12-30). Castlevania's second Clock Room was marked on
+  the save room named three sentences later.

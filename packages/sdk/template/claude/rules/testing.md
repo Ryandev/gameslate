@@ -76,7 +76,8 @@ It also hands the check the paths it's committing (`GAMESLATE_COMMIT_PATHS`): a 
 gameslate-shipofharkinian's `187a239` carried a lint error the next check caught. Plugin repos
 pick this up from the template by hand, like the tool itself.
 It refuses to commit when the named files changed while the check ran: the core's hook doesn't
-check again, so on 2026-12-15 an edit made during a check went into `9165325` unchecked.
+check again, so on 2026-12-15 an edit made during a check went into `9165325` unchecked. To go on
+meanwhile, work on files it doesn't name, or commit from a second worktree.
 It refuses too when only HEAD moved (another agent committed during the check), and says so: the
 named files are as checked, but on the new HEAD they make a tree no check saw. Run it again. Why
 (2026-12-17): it used to blame "the named files" for that, which sent agents looking for edits.
