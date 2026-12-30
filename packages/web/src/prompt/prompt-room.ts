@@ -16,6 +16,7 @@ import {
 import createDebug from 'debug';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { promptJson } from './prompt-data.js';
+import { playerWorld } from '../map/room-units.js';
 import { PROMPT_LIMITS, PROMPT_TEXT_MAX } from './prompt-limits.js';
 
 /*
@@ -72,13 +73,15 @@ interface Placed {
     kind: RoomThingKind;
 }
 
+/* a room the floor doesn't place: where it is from the player can't be told in metres */
+const IN_YOUR_ROOM = 'in your room';
+
 const SIDES = ['ahead', 'to the right', 'behind', 'to the left'] as const;
 
 /* Which side of the way the player faces, read off the floor's own drawing, which shows both the
  * place and the player's arrow. A painted floor's picture has perspective, so it says nothing. */
 function sideOf(layer: MapLayer | undefined, player: Position3D, target: RoomThing['world']) {
-    /* MAP-618: the player is in a room's own units there, the target in the world's */
-    if (!layer || layer.camera || layer.roomShift) return undefined;
+    if (!layer || layer.camera) return undefined;
     const me = worldToMapPoint(layer, player);
     const it = worldToMapPoint(layer, { ...player, x: target[0], z: target[2] });
     const bearing = (Math.atan2(it.u - me.u, me.v - it.v) * 180) / Math.PI;
@@ -216,9 +219,11 @@ export function roomThingsHere(p: RoomInput): { shown: Placed[]; keptBack: numbe
     if (!pack || !player || player.roomId === undefined || spoilers.here !== state.locationId)
         return { shown: [], keptBack: 0 };
     const ctx = createEvaluationContext(pack.catalogue, state);
+    /* MAP-618: nearness is in the world the things are in */
+    const at = playerWorld(p.manifest.locations[state.locationId]?.map, player);
     const all = thingsIn(p, player.roomId, ctx);
     const away = ({ thing: { world } }: Placed) =>
-        Math.hypot(world[0] - player.x, world[1] - player.y, world[2] - player.z);
+        at ? Math.hypot(world[0] - at.x, world[1] - at.y, world[2] - at.z) : 0;
     const shown = all.filter(t => !isKeptBack(t, p, ctx)).sort((a, b) => away(a) - away(b));
     return { shown, keptBack: all.length - shown.length };
 }
@@ -279,6 +284,7 @@ export function roomSection(p: RoomInput): RoomSection | null {
     const floorId = map && selectMapLayer(map, player, null, 0).layerId;
     const layer = map?.layers.find(l => l.id === floorId);
     const { unitsPerMeter } = pack.world;
+    const at = playerWorld(map, player);
     const here = hereOf(p, shown, ctx);
     const line = (key: 'workedBy' | 'does' | 'note', text: string | undefined) =>
         here.mayName(text) ? { [key]: text } : {};
@@ -290,7 +296,9 @@ export function roomSection(p: RoomInput): RoomSection | null {
         return {
             thing: here.names.get(thing.id) ?? kind.name,
             ...(state === undefined ? {} : { state }),
-            where: whereFrom(player, thing.world, { layer, unitsPerMeter, moves: kind.moves }),
+            where: at
+                ? whereFrom(at, thing.world, { layer, unitsPerMeter, moves: kind.moves })
+                : IN_YOUR_ROOM,
             ...(barred === undefined ? {} : { barred }),
             ...line('workedBy', kind.workedBy),
             /* the Subtle hint style is not handed the solution (CHAT-22) */

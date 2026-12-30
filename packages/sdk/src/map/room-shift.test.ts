@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mapPointToWorld, worldToMapPoint } from '../logic.js';
 import { GameManifestSchema, MapLayerSchema, type MapLayer } from '../registry.js';
-import { roomPlaceOn, roomShiftProblems } from './room-shift.js';
+import { playerWorldPosition, roomPlaceOn, roomShiftProblems } from './room-shift.js';
 
 const lm = (id: string) => ({ id, label: id, world: [0, 0, 0] as [number, number, number] });
 const layer: MapLayer = {
@@ -52,6 +52,9 @@ describe('MAP-616: what the registry refuses', () => {
         ['a key with a fraction', shifted({ '3.5': [1, 2] })],
         ['a shift of one number', shifted({ '3': [1] })],
         ['a shift of three numbers', shifted({ '3': [1, 2, 3] })],
+        ['a key with a leading zero', shifted({ '007': [1, 2] })],
+        ['a key of minus zero', shifted({ '-0': [1, 2] })],
+        ['a key of 01', shifted({ '01': [1, 2] })],
         ['a shift that is not finite', shifted({ '3': [1, null] })],
     ])('MAP-616: refuses %s', (_name, l) => {
         expect(MapLayerSchema.safeParse(l).success).toBe(false);
@@ -129,5 +132,71 @@ describe('MAP-618: no room, no mark', () => {
         expect(worldToMapPoint(layer, spot)).toEqual(before);
         expect(worldToMapPoint(layer, { ...spot, roomId: 3 })).toEqual(before);
         expect(worldToMapPoint(layer, { ...spot, roomId: null })).toEqual(before);
+    });
+});
+
+describe('MAP-617: on a floor with a camera the shift goes before the camera', () => {
+    /* a camera at the origin looking down +z: u = 100 x / z + 200, v = -100 y / z + 150 */
+    const CAMERA: NonNullable<MapLayer['camera']> = [100, 0, 200, 0, 0, -100, 150, 0, 0, 0, 1, 0];
+    const cam = (roomShift?: object): MapLayer => ({
+        ...layer,
+        camera: CAMERA,
+        ...(roomShift ? { roomShift: roomShift as never } : {}),
+    });
+
+    it('MAP-617: a room is placed as the spot moved by its shift would be, in the camera’s own world', () => {
+        const at = { x: 5, y: 1, z: 100, headingDeg: 0 };
+        const moved = worldToMapPoint(cam(), { ...at, x: 55, z: 200 });
+        const placed = worldToMapPoint(cam({ '3': [50, 100] }), { ...at, roomId: 3 });
+        expect(placed).toEqual(moved);
+        /* a shift added to the picture after the camera is another point */
+        const flat = worldToMapPoint(cam(), at);
+        expect(placed.u).not.toBeCloseTo(flat.u + 50, 3);
+    });
+
+    it('MAP-618: a room the table lacks is not on the picture, and says so by behindCamera', () => {
+        const p = worldToMapPoint(cam({ '3': [50, 100] }), {
+            x: 5,
+            y: 1,
+            z: 100,
+            headingDeg: 0,
+            roomId: 7,
+        });
+        expect(p.behindCamera).toBe(true);
+        expect(Number.isNaN(p.u)).toBe(true);
+    });
+});
+
+describe('MAP-618: the player as a world point', () => {
+    const player = { ...spot, roomId: 3 };
+
+    it('MAP-618: the spot moved by the room is the point the pins are in', () => {
+        const l = shifted(TABLE);
+        expect(playerWorldPosition(l, player)).toEqual({ x: 105, y: 0, z: 6, headingDeg: 90 });
+        expect(playerWorldPosition(l, { ...player, roomId: 7 })).toEqual({
+            x: 5,
+            y: 0,
+            z: 56,
+            headingDeg: 90,
+        });
+    });
+
+    it('MAP-618: no position where the room is not in the table, or none is named', () => {
+        const l = shifted(TABLE);
+        expect(playerWorldPosition(l, { ...player, roomId: 9 })).toBeUndefined();
+        expect(playerWorldPosition(l, spot)).toBeUndefined();
+    });
+
+    it('MAP-618: a floor without the field gives the position itself', () => {
+        expect(playerWorldPosition(layer, player)).toBe(player);
+        expect(playerWorldPosition(layer, spot)).toBe(spot);
+    });
+
+    it('MAP-618: the world point lands where the shifted room does, with no shift left to add', () => {
+        const world = playerWorldPosition(shifted(TABLE), player);
+        expect(world).toBeDefined();
+        expect(worldToMapPoint(layer, { ...world!, roomId: undefined })).toEqual(
+            worldToMapPoint(shifted(TABLE), player),
+        );
     });
 });

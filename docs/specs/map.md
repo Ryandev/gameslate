@@ -1965,6 +1965,10 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   the table or it names none: never one in the wrong place. Pins, notes, place names and route points are
   placed by the world as they were and are never shifted (a pin names a cell, not a room). The floor and the
   player's room are still chosen by the room number, whether or not that room has a shift. The player's
-  position is in a room's own units there, so no route, bearing, note or AI prompt takes it as a world point:
-  a route has no Start and the prompt gives no player coordinates. A floor without `roomShift` is drawn
-  exactly as before.
+  spot moved by their room's shift is a point in the world the pins are in, and it is the one every
+  route start, distance, bearing, note and AI prompt takes: the Map's readout and arrow, a route from the
+  player (the Map's, a chip's, the AI's), the nudge card's metres, a spot card's "metres from you", a note
+  on the player, the prompt's player coordinates, and which pin or thing is nearest. Where the player's
+  room is not in the table (or none is named) they have no such point: a route has no Start, no
+  distance or bearing is given, and the prompt gives no player coordinates. A floor without `roomShift`
+  is drawn and measured exactly as before.

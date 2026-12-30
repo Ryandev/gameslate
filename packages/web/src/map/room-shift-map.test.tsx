@@ -247,10 +247,20 @@ describe('MAP-618: the Map uses it', () => {
     });
 });
 
-describe('MAP-618: what keeps a world point is not given the player in a room', () => {
-    it('a note is not put on the player on a floor with roomShift, and is as before without', () => {
+describe('MAP-618: what keeps a world point is given the player as one', () => {
+    it('a note on the player keeps their shifted spot, where the pins are, and is as before without', () => {
         const at = { ...spot, roomId: 3 };
-        expect(playerNotePoint(viewOf(table), at)).toBeNull();
-        expect(playerNotePoint(viewOf(plain), at)).not.toBeNull();
+        expect(playerNotePoint(viewOf(table), at)).toEqual({ u: 240, v: 60, world: [120, 0, 30] });
+        expect(playerNotePoint(viewOf(table), { ...at, roomId: 7 })).toEqual({
+            u: 40,
+            v: 160,
+            world: [20, 0, 80],
+        });
+        expect(playerNotePoint(viewOf(plain), at)).toEqual({ u: 40, v: 60, world: [20, 0, 30] });
+    });
+
+    it('no note is put on the player in a room the table lacks, or none', () => {
+        expect(playerNotePoint(viewOf(table), { ...spot, roomId: 9 })).toBeNull();
+        expect(playerNotePoint(viewOf(table), spot)).toBeNull();
     });
 });

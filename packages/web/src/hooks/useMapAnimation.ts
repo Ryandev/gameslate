@@ -13,6 +13,7 @@ import {
 import type { Camera } from './useMapGestures.js';
 import { useLatest } from './useLatest.js';
 import { isSharedFloor } from '../session/sharedLayers.js';
+import { playerWorldOn } from '../map/room-units.js';
 
 /*
  * The map's animation loop (every frame, outside React): the player marker and the camera
@@ -230,7 +231,8 @@ export function drawRoute(env: AnimationEnv, pos: Position3D | null, walk: Route
         return;
     }
     const stops = route.waypoints.filter(wp => !(wp.label === 'Start' && pos)).map(wp => wp.world);
-    const line = visibleLine(view, [...(pos ? [inRoomUnits(pos)] : []), ...stops.map(worldPoint)]);
+    const start = pos ? [worldPoint([pos.x, pos.y, pos.z])] : [];
+    const line = visibleLine(view, [...start, ...stops.map(worldPoint)]);
     setRouteD(env, line.length >= 2 ? line.join(' ') : '');
 }
 
@@ -265,7 +267,7 @@ export function updateWayfind(env: AnimationEnv, pos: Position3D | null, walk: R
     const dest = activeRoute(env.trail)?.waypoints.at(-1);
     if (!dest || !pos) return;
     const view = viewOf(env);
-    const p = findProjectWorldToMap3D(view, inRoomUnits(pos));
+    const p = findProjectWorldToMap3D(view, worldPoint([pos.x, pos.y, pos.z]));
     /* the arrow points at the route's next turn, not through the walls at the destination */
     const next = walk ? nextTurn(walk) : undefined;
     const d = findProjectWorldToMap3D(view, worldPoint(next ?? dest.world));
@@ -293,6 +295,19 @@ export function updateWayfind(env: AnimationEnv, pos: Position3D | null, walk: R
     if (label.textContent !== text) label.textContent = text;
 }
 
+/** One frame: the marker and trail from the position as the game gives it, and the route and the
+ * wayfinding from the player as a world point, the frame the pins are in (MAP-618). */
+export function drawFrame(e: AnimationEnv, st: LoopState): void {
+    const pos = e.positionRef.current;
+    const world = playerWorldOn(e.playerLayer, pos);
+    updateMarker(e, st, pos);
+    drawWalkedTrail(e, st);
+    const walk = walkRoute(e, st, world);
+    drawRoute(e, world, walk);
+    updateWayfind(e, world, walk);
+    reportFloorChanges(e, st, walk);
+}
+
 export function useMapAnimation(env: AnimationEnv): void {
     const envRef = useLatest(env);
     const { layer, layers, vbW, vbH, showWalkedTrail, trail, gameId, unitsPerMeter } = env;
@@ -307,14 +322,7 @@ export function useMapAnimation(env: AnimationEnv): void {
         };
         let rafId = 0;
         const tick = () => {
-            const e = envRef.current;
-            const pos = e.positionRef.current;
-            updateMarker(e, st, pos);
-            drawWalkedTrail(e, st);
-            const walk = walkRoute(e, st, pos);
-            drawRoute(e, pos, walk);
-            updateWayfind(e, pos, walk);
-            reportFloorChanges(e, st, walk);
+            drawFrame(envRef.current, st);
             rafId = requestAnimationFrame(tick);
         };
         rafId = requestAnimationFrame(tick);

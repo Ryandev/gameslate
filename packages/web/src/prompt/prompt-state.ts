@@ -15,7 +15,7 @@ import {
     type SessionEvent,
 } from '@mabelguide/sdk';
 import { boundedActorText, findAreaName, UNLISTED_AREA } from './prompt-names.js';
-import { playerInRoomUnits } from '../map/room-units.js';
+import { playerWorld } from '../map/room-units.js';
 import { promptJson } from './prompt-data.js';
 import { omittedLine, type Counts } from './prompt-omissions.js';
 import { promptFactsFor } from './prompt-spoilers.js';
@@ -272,6 +272,10 @@ function equippedName(state: GameState, names: ReadonlyMap<string, string>): str
 }
 
 /* The block's fields that aren't lists: registry names or core words, and numbers. */
+/* MAP-618: the player as a world point beside the pins' coordinates; none where no room is placed */
+const coordsOf = (at: { x: number; y: number; z: number } | null) =>
+    at ? [at.x, at.y, at.z] : null;
+
 function fixedFields(p: PromptStateInput, known: Known) {
     const { manifest, state } = p;
     const area = findAreaName(manifest, state.locationId, state.position);
@@ -279,12 +283,9 @@ function fixedFields(p: PromptStateInput, known: Known) {
     return {
         location: area ?? UNLISTED_AREA,
         difficulty: p.diffLabel,
-        /* MAP-618: a position in a room's own units is no world point to give beside the pins' */
-        playerCoords:
-            state.position &&
-            !playerInRoomUnits(manifest.locations[state.locationId]?.map, state.position)
-                ? [state.position.x, state.position.y, state.position.z]
-                : null,
+        playerCoords: coordsOf(
+            playerWorld(manifest.locations[state.locationId]?.map, state.position),
+        ),
         roomId: state.position?.roomId,
         equipped,
         unnamed: {

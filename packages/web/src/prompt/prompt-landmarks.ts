@@ -7,6 +7,7 @@ import {
     type MapLayer,
     type PinRule,
 } from '@mabelguide/sdk';
+import { playerWorld } from '../map/room-units.js';
 import { getLandmarkDoneState, isDonePlace, isLandmarkHidden, makePinKey } from '../ai/llm.js';
 import { inShownCategory, leftOutOfList } from '../map/pinVisibility.js';
 import { noteLayer } from '../map/map-focus.js';
@@ -213,15 +214,17 @@ const NAMED_MAX = 8;
  * question names before all of them. */
 function nearestFirst(p: SystemPromptParams, pins: readonly PromptLandmark[]): PromptLandmark[] {
     const { state, question = '', focusedLandmark, spoilers } = p;
-    const player = state.position;
     const map = p.manifest.locations[state.locationId]?.map;
+    const player = state.position;
+    /* MAP-618: nearness is in the world the pins are in; none where the room isn't placed */
+    const at = playerWorld(map, player);
     const floorId = map && player && selectMapLayer(map, player, null, 0).layerId;
     const floor = floorNameFor(
         p,
         map?.layers.find(l => l.id === floorId),
     );
     const away = ({ coords: [x, y, z] }: PromptLandmark) =>
-        player ? Math.hypot(x - player.x, y - player.y, z - player.z) : 0;
+        at ? Math.hypot(x - at.x, y - at.y, z - at.z) : 0;
     const byNearness = [...pins].sort(
         (a, b) => Number(b.floor === floor) - Number(a.floor === floor) || away(a) - away(b),
     );

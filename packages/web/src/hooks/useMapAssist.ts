@@ -10,6 +10,7 @@ import { cleanPersistedTurns } from '../ai/llm.js';
 import type { NudgeCardState, SpotHintPayload } from '../map/map-types.js';
 import type { PinOnMap } from '../chat/nudge.js';
 import { nudgeQuery, nudgeTrail, seedTurnsWithNudge, withNudgeWaypoint } from '../chat/nudge.js';
+import { playerWorld } from '../map/room-units.js';
 import type { SpotContext } from '../map/spotHint.js';
 import { buildSpotHint, spotQuestion } from '../map/spotHint.js';
 import type { Chat } from './useChat.js';
@@ -99,6 +100,8 @@ export function useNudge(deps: NudgeDeps) {
 
 export interface SpotDeps {
     spot: Omit<SpotContext, 'gameState'> & { gameState: GameState | null };
+    /** the place's map: the player's room picks the floor whose shifts put them in the world */
+    locMap: Parameters<typeof playerWorld>[0];
     customPinsForLocation: CustomMapPin[];
     checkNotes: CheckNotes | null;
     locationTitle: string;
@@ -128,7 +131,7 @@ export function spotCard(deps: SpotDeps) {
             customPin: lm ? deps.customPinsForLocation.find(cp => cp.id === lm.id) : undefined,
             locationTitle: lm ? deps.pinPlaceTitle(lm) : deps.locationTitle,
             note: findCheckNote(deps.checkNotes, deps.spot.gameState?.locationId, lm),
-            player: deps.spot.gameState?.position ?? null,
+            player: playerWorld(deps.locMap, deps.spot.gameState?.position),
             ...(deps.world ? { world: deps.world } : {}),
         });
         /* each pin is its own question: threading it onto Chat made a new pin read as a follow-up */
