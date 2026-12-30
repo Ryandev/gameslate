@@ -441,3 +441,12 @@ Read when you write a walkthrough, a Ref manual or hint text.
   "see People" in Side Quests after the page became Characters (2026-12-27).
 - **`overlap` at 0 doesn't clear a reworded sentence:** `--paraphrase` lists the ones to read beside their source
   (2026-12-29).
+- **An entry with no `summary` is drawn with its notes open.** Where the notes are the answer or tell who a fight is with, give it a summary that
+  is a nudge, and test that every such entry has one (Resident Evil 2, 2026-12-29).
+- **An entry for one thing in several makes needs `done` over all of them:** an `item` ticks for the first alone. And give no tick to what is used up.
+- **`overlap` can't see a translated guide.** Look for odd details no direction needs (a colour, a state of repair, how things are stacked), and
+  write Missions before opening any guide. Resident Evil 2's draft followed an Italian one in twelve notes and every overlap mode passed (2026-12-29).
+- **An entry known only by `item` goes back to "?" once a better thing takes its slot** (the first sword, the bow). Give it a `done`
+  that lists what follows (A Link to the Past, 2026-12-30).
+- **Correct a fact with the source closed.** Note the bare fact, shut the guide, then write: text written before any guide was
+  opened took over two of its sentences while its facts were being checked (A Link to the Past, 2026-12-30).

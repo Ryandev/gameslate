@@ -111,3 +111,16 @@ Read for a PS1 game. Its build ids are in `addresses.md`.
   rooms on the wrong page; the routine settled it (Resident Evil 2, 2026-12-29).
 - **A save put together by hand needs the room's height as well as its spot,** and is best entered at a door's own landing place, read from the
   neighbour's file: at the wrong height the game moved the player to the far end of the room, and nothing there answered (2026-12-29).
+- **A place on a world map is read off its scripts, not placed by eye** (Final Fantasy VII, 2026-12-30). Each town's script names the
+  ground that runs it and the field it opens. Check both ways: every script has its ground, and next to no such ground lacks a script. Saves
+  made out on the world map are a second witness: they stand beside a way in.
+- **Before "the game keeps no list of towns visited", read what the towns' own scripts set on walking in.** One town that sets nothing is
+  proof; then a name waits for the story's number, and the README says it never means "visited".
+- **Low field numbers may not be places.** Final Fantasy VII's 1 to 64 are the World Map by the disc's own file names; an exit to one had
+  read "To Field 15".
+- **A floor whose name says its place gets `levels`,** or the Map says the place again in the line under it: "Junkyard, 3" stood over
+  "Junkyard" with every test green, and only a picture showed it (Legend of Mana, 2026-12-30).
+- **The app gives room to the first `placeNames` first.** Put a name's second place after all the others, or a town goes missing beside
+  a mountain named twice (Final Fantasy VII, 2026-12-30).
+- **Read a room's own messages before writing its step.** They settle what a thing is: two of our words for a machine and a hut were wrong, and so
+  was how a disk is freed, until the room file's text was read (Resident Evil 2, 2026-12-30).
