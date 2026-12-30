@@ -276,4 +276,4 @@ jobs:
         # the page is text nobody here trusts: read from files, never written into this script
         run: |
           title="$(cat page/title.txt)"
-          gh release create "$GITHUB_REF_NAME" release/* --title "$title" --notes-file page/body.md
+          gh release create "$GITHUB_REF_NAME" release/* --title "$title" --notes-file page/body.md --latest
