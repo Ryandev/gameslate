@@ -529,8 +529,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   cells, too. _(#329)_
 - **MAP-99** A pin can name the map cell it is in (`cell`, the same ids as MAP-19's `exploredWhen`).
   Where its layer hides that cell at "Only what I've found" (not explored), the pin is not drawn,
-  nor counted in a group of pins, whatever its kind, unless the player has it done, routed to it
-  or spotlit it (the spotlight on the pin or its objective, or a route that goes through it; a
+  nor counted in a group of pins, whatever its kind, unless the player ticked it by hand, routed to it
+  or spotlit it (a pin the game ticked goes with its room and is drawn, ticked, the moment the room is; what a list counts as found is unchanged: #1197; the spotlight on the pin or its objective, or a route that goes through it; a
   nudge-only trail spotlights no pin, so it brings none back); their own notes are drawn by the notes' own
   settings (Show notes, Hide completed), not by their cell. The pin's name goes nowhere
   either: a spot card's link ("Opens: ..."), the chat's map list and chips, and the buttons and
@@ -562,7 +562,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   as for any done pin) and its own text (its needs or context) instead of "already collected". A pin the player marked done by hand is "Done" and no longer offers
   the route. A category without it is unchanged: a done pin is gone from the route. Such a pin is no
   find even once ticked, so where the level leaves its map cell out (MAP-99) it stays out with it
-  until the cell is entered (a pin the player ticked by hand is found, and stays). _(#271: Doom's
+  until the cell is entered (a pin the player ticked by hand stays; since #1197 every pin the game ticked goes with its room, not doors alone). _(#271: Doom's
   doors, lifts and shortcuts; the name and this reading are the builder's picks, for the maintainer to overrule)_
 - **MAP-190** One rule for a pin both the player and the game have ticked: the player's tick wins
   everywhere. Its card and its title on the map say "Done" (not the category's word, "Opened"),
