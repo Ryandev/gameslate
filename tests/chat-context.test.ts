@@ -75,10 +75,12 @@ describe('sending', () => {
         expect(() => planRun(['--case', 'item-use', '--send', '--model', 'a'])).toThrow(/key-env/);
     });
 
-    it('CHAT-29: refuses an unset key variable, naming it, before anything is sent', async () => {
+    it('CHAT-29: refuses an unset key variable before anything is sent', async () => {
         const fetched = vi.fn();
         vi.stubGlobal('fetch', fetched);
-        await expect(main([...send, '--model', 'a'])).rejects.toThrow('CHAT_TEST_KEY is not set');
+        await expect(main([...send, '--model', 'a'])).rejects.toThrow(
+            'the variable --key-env names is not set',
+        );
         expect(fetched).not.toHaveBeenCalled();
     });
 
@@ -100,6 +102,69 @@ describe('sending', () => {
         expect(JSON.parse(bodies[0] ?? '')).toMatchObject({ max_tokens: 6000 });
         expect(why).toContain('nothing more is asked');
         expect(why).not.toContain(KEY);
+    });
+
+    /* a key typed in the wrong place comes back in no error, whatever its shape */
+    it.each([
+        ['--key-env', '--case', 'item-use', '--send', '--model', 'a', '--key-env', 'TYPED'],
+        ['--case', '--case', 'TYPED'],
+        ['an argument of its own', 'TYPED'],
+        ['an unknown option', '--TYPED'],
+        ['--level', '--case', 'item-use', '--level', 'TYPED'],
+        ['--max', '--case', 'item-use', '--max', 'TYPED'],
+        ['--folder', '--folder', 'TYPED', '--question', 'q'],
+    ])('CHAT-29: %s: what was typed is not said back', async (_name, ...args) => {
+        const why = await main(args).catch((err: unknown) => String(err));
+        expect(why).toContain('Error');
+        expect(why).not.toContain('TYPED');
+    });
+
+    it('CHAT-29: a file’s own words are not said back', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chat-context-'));
+        fs.writeFileSync(path.join(dir, 'live-state.json'), 'PLAYERS-WORDS');
+        const why = await main(['--folder', dir, '--question', 'q']).catch(String);
+        expect(why).toContain('live-state.json is missing or is not JSON');
+        expect(why).not.toContain('PLAYERS');
+        const { state } = caseNamed('what-now');
+        fs.writeFileSync(
+            path.join(dir, 'pack.json'),
+            JSON.stringify({ catalogue: 'PLAYERS-WORDS' }),
+        );
+        const full = {
+            type: 'state:full',
+            sessionId: 's',
+            seq: 1,
+            stateSchemaVersion: 1,
+            timestamp: 1,
+            gameId: 'game',
+            capabilities: ['location'],
+            state,
+        };
+        fs.writeFileSync(path.join(dir, 'live-state.json'), JSON.stringify([full]));
+        const odd = await main(['--folder', dir, '--question', 'q']).catch(String);
+        expect(odd).toContain('pack.json is not what the app reads');
+        expect(odd).not.toContain('PLAYERS');
+        fs.rmSync(dir, { recursive: true });
+    });
+
+    it('CHAT-29: anything shaped like a key is taken out of any error', async () => {
+        const shaped = `sk-${'aB3'.repeat(8)}`;
+        vi.stubGlobal('JSON', {
+            ...JSON,
+            stringify: () => {
+                throw new Error(`odd ${shaped}`);
+            },
+        });
+        const why = await main(['--case', 'item-use']).catch(String);
+        vi.unstubAllGlobals();
+        expect(why).toContain('odd [key hidden]');
+    });
+
+    it('CHAT-29: --help says how it is used', async () => {
+        const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+        await main(['--help']);
+        expect(log).toHaveBeenCalledWith(expect.stringContaining('usage: node tools/chat-context'));
+        log.mockRestore();
     });
 
     it('CHAT-29: sends nothing without --send', async () => {

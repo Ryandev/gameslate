@@ -17,14 +17,22 @@ const SHAPES: Record<string, string> = {
     'GitHub, fine-grained': `github_pat_${run(44)}`,
     npm: `npm_${run(36)}`,
     'a private key': `-----BEGIN ${'OPENSSH'} PRIVATE KEY-----\n${run(20)}`,
+    'a PGP private key': `-----BEGIN ${'PGP'} PRIVATE KEY BLOCK-----\n\n${run(20)}`,
+    xAI: `xai-${run(48)}`,
+    Groq: `gsk_${run(48)}`,
+    'Hugging Face': `hf_${run(34)}`,
     'a bearer token': `Bearer ${run(24)}`,
+    'a bearer token in small letters': `bearer ${run(24)}`,
+    'a bearer token in capitals': `BEARER ${run(24)}`,
 };
 
 describe('what looks like a key (CHAT-30)', () => {
     it.each(Object.entries(SHAPES))('CHAT-30: %s, alone and inside other words', (_name, key) => {
-        for (const text of [key, `my key is ${key}, keep it`]) {
+        for (const text of [key, `my key is ${key}, keep it`, `my_${key}`]) {
             expect(holdsKeyShape(text)).toBe(true);
             expect(hideKeyShapes(text)).not.toContain(key);
+            /* nor what follows its first words */
+            expect(hideKeyShapes(text)).not.toContain(run(20));
         }
     });
 
@@ -40,10 +48,15 @@ describe('what looks like a key (CHAT-30)', () => {
         }
     });
 
-    it.each(['Bearer of the Curse', 'the risk-taker’s ring', 'AQ. ask the owl', 'npm_x', ''])(
-        'CHAT-30: "%s" is words',
-        text => expect(holdsKeyShape(text)).toBe(false),
-    );
+    it.each([
+        'Bearer of the Curse',
+        'the risk-taker’s ring',
+        'AQ. ask the owl',
+        'npm_x',
+        'bearer of bad news',
+        'half_finished',
+        '',
+    ])('CHAT-30: "%s" is words', text => expect(holdsKeyShape(text)).toBe(false));
 
     it('CHAT-30: this device’s own key, whatever its shape', () => {
         const ai = withApiKey(settingsForKind('openrouter', 'pc.local'), 'plain-words-9');

@@ -14,7 +14,7 @@ import { autoDoneWord } from '../map/pinDone.js';
 import { floorWithheld } from '../spoilers/floorSpoilers.js';
 import { inLayer, pinAsShown, pinSpoilerView } from '../spoilers/pinSpoilers.js';
 import { boundedActorText, promptAreaName } from './prompt-names.js';
-import { boundedName, fitList, PROMPT_LIMITS, withoutLongTexts } from './prompt-limits.js';
+import { boundedName, fitList, isLongText, isSendableId, PROMPT_LIMITS } from './prompt-limits.js';
 import type { SystemPromptParams } from './prompt-params.js';
 import { PROMPT_ACTORS_MAX } from './prompt-state.js';
 
@@ -30,6 +30,8 @@ export interface PromptLandmark {
     coords: [number, number, number];
     objectiveId?: string;
     note?: string;
+    /** the player wrote more than a question carries */
+    noteLeftOut?: string;
     /** what the pack says about the spot (which one it is, where, how it's reached) */
     context?: string;
     /** a line of the pin the level gives (SPOILERS-45) */
@@ -166,6 +168,8 @@ export interface OtherNote {
     location: string;
     label: string;
     note?: string;
+    /** the player wrote more than a question carries */
+    noteLeftOut?: string;
 }
 
 /** The player's own notes: here they join the map pins; elsewhere they're listed by area. */
@@ -232,19 +236,32 @@ function nearestFirst(p: SystemPromptParams, pins: readonly PromptLandmark[]): P
     return [...new Set([...first, ...byNearness])];
 }
 
+const NOTE_LEFT_OUT = 'over the size limit';
+
+/* the player's own text whole, or that it was too long to send */
+function boundedNote(note: string | undefined): Pick<PromptLandmark, 'note' | 'noteLeftOut'> {
+    if (note === undefined) return {};
+    return isLongText(note) ? { noteLeftOut: NOTE_LEFT_OUT } : { note };
+}
+
+/** A note elsewhere as it may be sent; none for one whose label is too long. */
+export const shortNote = ({ note, ...rest }: OtherNote): OtherNote[] =>
+    isLongText(rest.label) ? [] : [{ ...rest, ...boundedNote(note) }];
+
 /** The pins that go, in the order they matter, within the section's limit (CHAT-24, CHAT-25). */
 export function landmarksThatFit(p: SystemPromptParams, pins: readonly PromptLandmark[]) {
     const short = nearestFirst(p, pins).flatMap((pin): PromptLandmark[] => {
-        const { context, holds, note, ...rest } = pin;
-        if (withoutLongTexts(rest.label) === undefined) return [];
-        const links = rest.links?.filter(l => withoutLongTexts(l.label) !== undefined);
-        const keep = (key: 'context' | 'holds' | 'note', text: string | undefined) =>
-            withoutLongTexts(text) === undefined ? {} : { [key]: text };
+        const { context, holds, note, links, objectiveId, ...rest } = pin;
+        if (isLongText(rest.label) || !isSendableId(rest.id)) return [];
+        const sent = links?.filter(l => !isLongText(l.label) && isSendableId(l.to));
+        const keep = (key: 'context' | 'holds', text: string | undefined) =>
+            text === undefined || isLongText(text) ? {} : { [key]: text };
         return [
             {
                 ...rest,
-                ...(links ? { links } : {}),
-                ...keep('note', note),
+                ...(objectiveId !== undefined && isSendableId(objectiveId) ? { objectiveId } : {}),
+                ...(sent?.length ? { links: sent } : {}),
+                ...boundedNote(note),
                 ...keep('context', context),
                 ...keep('holds', holds),
             },

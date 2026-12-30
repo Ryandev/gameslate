@@ -88,10 +88,9 @@ this network connect" in Settings, Share with another device, and open the link 
   playing against other people ([which games we support](docs/which-games.md)).
 - Plugins run in a sandbox, read only the game they declare, and never reach the network.
 - It sends no data about you or your games, with one exception you control: if you use the hint
-  chat, each question goes from your phone straight to the AI you chose, with where you are, what
-  you have, the map's pins, what's in the room, the guide's lines about it, your notes from every
-  area and the last messages of that chat. Notes that look like a key are left out, but GameSlate
-  can't spot every secret: don't keep passwords or keys in notes. Your own key stays in that phone's
+  chat, each question goes from your phone straight to the AI you chose, with everything listed under
+  [How AI is used here](#how-ai-is-used-here), your notes among it: don't keep passwords or keys in
+  notes. Your own key stays in that phone's
   browser. Every server it fetches from (below) can see
   your PC's internet address, as any website you open can.
 - Apart from the developer command `gameslate drive`, which downloads BizHawk from GitHub on

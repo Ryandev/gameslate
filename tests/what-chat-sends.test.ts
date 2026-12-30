@@ -17,6 +17,13 @@ describe('what a question sends', () => {
         },
     );
 
+    /* a second, shorter list goes stale unseen: the README's left out two things */
+    it.each(['README.md', 'PRINCIPLES.md', 'docs/safety.md'])('CHAT-28: %s lists it once', file => {
+        const text = plain(readFileSync(path.join(ROOT, file), 'utf8'));
+        for (const part of ['where you are', "the map's pins", 'the last messages of'])
+            expect(text.split(part).length - 1, part).toBe(1);
+    });
+
     it('CHAT-28: names what LIVE_STATE and the notes send', () => {
         for (const part of ['your progress', 'who is nearby', 'your notes from every area'])
             expect(WHAT_IS_SENT).toContain(part);

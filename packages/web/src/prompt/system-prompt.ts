@@ -6,6 +6,7 @@ import {
     objectiveStatuses,
     variantShuffling,
     stateWithDrawnActors,
+    type FilteredHint,
     type GameManifest,
     type GameState,
     type MapLandmark,
@@ -20,10 +21,18 @@ import {
     addPlayerNotes,
     landmarksThatFit,
     mapLandmarksFor,
+    shortNote,
     type OtherNote,
     type PromptLandmark,
 } from './prompt-landmarks.js';
-import { boundedName, fitList, PROMPT_LIMITS, withoutLongTexts } from './prompt-limits.js';
+import {
+    boundedName,
+    fitList,
+    isLongText,
+    isSendableId,
+    PROMPT_LIMITS,
+    withoutLongTexts,
+} from './prompt-limits.js';
 import { findDifficultyLabel, promptPinId, promptPinLabel } from './prompt-names.js';
 import type { SystemPromptParams } from './prompt-params.js';
 import { referenceEntries, type PromptEntry } from './prompt-reference.js';
@@ -83,7 +92,7 @@ function focusedPinData(focused: MapLandmark): unknown {
     const full = { ...withContext, ...(holds ? { holds } : {}) };
     const pin = [full, withContext].find(fits) ?? base;
     const links = fitList(
-        (focused.links ?? []).filter(l => withoutLongTexts(l.label) !== undefined),
+        (focused.links ?? []).filter(l => !isLongText(l.label) && isSendableId(l.to)),
         PROMPT_LIMITS.focusedPin - promptJson(pin).length - '"links":,'.length,
     ).kept;
     return { ...pin, ...(links.length > 0 ? { links } : {}) };
@@ -158,39 +167,45 @@ function lastingSections(p: SystemPromptParams, liveState: string): string[] {
     ];
 }
 
-function droppableSections(p: SystemPromptParams, d: Droppable, all: Droppable): string[] {
-    const over = (key: keyof Droppable) => leftOut(all[key].length - d[key].length);
+/* A section some of which is over the limit says so, also when nothing of it is left. */
+function droppable(name: string, says: string, { sent, over }: { sent: unknown[]; over: number }) {
+    if (sent.length > 0) return titled(name, `${says}${leftOut(over)}`, sent);
+    return over > 0 ? [``, `${name}: ${over} left out: over the size limit.`] : [];
+}
+
+/* how many of each there were before any limit */
+type Totals = Record<keyof Droppable, number>;
+
+function droppableSections(p: SystemPromptParams, d: Droppable, totals: Totals): string[] {
+    const of = (key: keyof Droppable) => ({ sent: d[key], over: totals[key] - d[key].length });
     const shuffled = variantShuffling(p.state, p.pack?.catalogue) === 'shuffled';
     return [
-        ...(d.reference.length > 0
-            ? titled('REF', "the entries of the game's Ref this question is about", d.reference)
+        ...droppable(
+            'REF',
+            "the entries of the game's Ref this question is about",
+            of('reference'),
+        ),
+        ...droppable(
+            'MAP_LANDMARKS',
+            'the pins on this map you may route to, nearest first',
+            of('landmarks'),
+        ),
+        ...droppable(
+            'PLAYER_BREADCRUMB_NOTES_ELSEWHERE',
+            'personal notes dropped by the player in other areas',
+            of('notesElsewhere'),
+        ),
+        ...droppable(
+            'CURATED_AREA_NOTES',
+            'supplemental reference if relevant to the question',
+            of('curated'),
+        ),
+        ...(shuffled
+            ? [
+                  ``,
+                  `SHUFFLED_ITEMS_NOTE: the game is played in a variant whose item locations are shuffled (GAME's "variant"), so explain how to physically reach a spot without assuming what's there in the original game.`,
+              ]
             : []),
-        ...(d.landmarks.length > 0
-            ? titled(
-                  'MAP_LANDMARKS',
-                  `the pins on this map you may route to, nearest first${over('landmarks')}`,
-                  d.landmarks,
-              )
-            : []),
-        ...(d.notesElsewhere.length > 0
-            ? titled(
-                  'PLAYER_BREADCRUMB_NOTES_ELSEWHERE',
-                  `personal notes dropped by the player in other areas${over('notesElsewhere')}`,
-                  d.notesElsewhere,
-              )
-            : []),
-        ...(d.curated.length > 0
-            ? titled(
-                  'CURATED_AREA_NOTES',
-                  `supplemental reference if relevant to the question${over('curated')}`,
-                  d.curated,
-              )
-            : shuffled
-              ? [
-                    ``,
-                    `SHUFFLED_ITEMS_NOTE: the game is played in a variant whose item locations are shuffled (GAME's "variant"), so explain how to physically reach a spot without assuming what's there in the original game.`,
-                ]
-              : []),
     ];
 }
 
@@ -206,15 +221,15 @@ export function withinWhole(fits: (d: Droppable) => boolean, d: Droppable): Drop
 }
 
 /** The entries the question, the tapped pin, the room and the moment point at (CHAT-17). */
-const referenceFor = (p: SystemPromptParams): PromptEntry[] =>
+const referenceFor = (p: SystemPromptParams) =>
     referenceEntries({
         ...p,
         asked: [p.question ?? '', p.focusedLandmark?.label ?? ''].join('\n'),
         roomEntries: roomThingsHere(p).shown.flatMap(t => t.kind.reference ?? []),
     });
 
-/** The curated hints this tier and level allow, without a text over the limit. */
-function curatedFor(p: SystemPromptParams, shuffling: VariantShuffling): unknown[] {
+/** The curated hints this tier and level allow, as they were written. */
+function curatedFor(p: SystemPromptParams, shuffling: VariantShuffling): FilteredHint[] {
     const { manifest, hintGraph, state, maxTier } = p;
     if (!hintGraph) return [];
     const difficultyRanks = manifest.difficulties
@@ -225,7 +240,14 @@ function curatedFor(p: SystemPromptParams, shuffling: VariantShuffling): unknown
         difficultyRanks,
         objectives: objectivesById(manifest),
     });
-    return hintsForLevel(p.spoilers, allowed).map(withoutLongTexts);
+    return hintsForLevel(p.spoilers, allowed);
+}
+
+/* without its texts over the limit; one with none left isn't sent at all */
+function shortHint(hint: FilteredHint): unknown[] {
+    const tiers = Object.entries(hint.availableTiers).filter(([, text]) => !isLongText(text));
+    if (tiers.length === 0 || !isSendableId(hint.id)) return [];
+    return [withoutLongTexts({ ...hint, availableTiers: Object.fromEntries(tiers) })];
 }
 
 /**
@@ -250,11 +272,13 @@ export function buildSpoilerSafeSystemPrompt(given: SystemPromptParams): string 
         pack?.catalogue.pinRules ?? [],
     );
     const notesElsewhere = addPlayerNotes(params, pins.mapLandmarks);
-    const all: Droppable = {
-        notesElsewhere,
-        landmarks: pins.mapLandmarks,
-        curated: curatedFor(params, shuffling),
-        reference: referenceFor(params),
+    const curated = curatedFor(params, shuffling);
+    const reference = referenceFor(params);
+    const totals: Totals = {
+        notesElsewhere: notesElsewhere.length,
+        landmarks: pins.mapLandmarks.length,
+        curated: curated.length,
+        reference: reference.entries.length + reference.over,
     };
     const lasting = lastingSections(
         params,
@@ -273,14 +297,15 @@ export function buildSpoilerSafeSystemPrompt(given: SystemPromptParams): string 
             ...directiveLines(params, d.landmarks.length),
             ``,
             ...lasting,
-            ...droppableSections(params, d, all),
+            ...droppableSections(params, d, totals),
         ].join('\n');
     return written(
         withinWhole(d => written(d).length <= PROMPT_LIMITS.instructions, {
-            notesElsewhere: fitList(notesElsewhere, PROMPT_LIMITS.notesElsewhere).kept,
+            notesElsewhere: fitList(notesElsewhere.flatMap(shortNote), PROMPT_LIMITS.notesElsewhere)
+                .kept,
             landmarks: landmarksThatFit(params, pins.mapLandmarks),
-            curated: fitList(all.curated, PROMPT_LIMITS.curatedNotes).kept,
-            reference: all.reference,
+            curated: fitList(curated.flatMap(shortHint), PROMPT_LIMITS.curatedNotes).kept,
+            reference: reference.entries,
         }),
     );
 }

@@ -13,14 +13,15 @@ import {
     type GameState,
     type NextStep,
     type PackData,
+    type WalkthroughChapter,
     type WalkthroughStep,
 } from '@gameslate/sdk';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { nextPlace } from '../widgets/next-place.js';
 import { stepHowOpen } from '../widgets/step-how.js';
-import { stepView } from '../widgets/WalkthroughPassedOver.js';
+import { chapterView, stepView } from '../widgets/WalkthroughPassedOver.js';
 import { itemNames } from './prompt-state.js';
-import { boundedName, PROMPT_LIMITS, PROMPT_TEXT_MAX } from './prompt-limits.js';
+import { boundedName, isLongText, PROMPT_LIMITS } from './prompt-limits.js';
 import { promptJson } from './prompt-data.js';
 
 /*
@@ -33,6 +34,7 @@ export const UNOPENED =
     'The guide has directions for this step and the player has not opened them (Show how): do not present your own as the guide’s.';
 const FINISHED = 'Every step the game tracks is done.';
 const NOT_RECORDED = 'The game does not record when this step is done.';
+const LONG_TITLE = 'a step whose title is too long to send';
 
 type HeldWord = 'have' | 'missing' | 'not read';
 interface GuideStep {
@@ -67,13 +69,14 @@ function heldWord(item: string, { state, ctx }: Seen): HeldWord {
 
 /* a text goes whole or not at all (CHAT-24) */
 const directionsOf = (step: WalkthroughStep) =>
-    step.text.length <= PROMPT_TEXT_MAX ? { directions: step.text } : {};
+    isLongText(step.text) ? {} : { directions: step.text };
 
 /* Next as its card draws it: at the first level the title alone, its directions once opened */
 function nextOf(p: GuideInput, next: NextStep, seen: Seen): GuideNext {
     const { spoilers: scope, manifest, pack } = p;
     const { step } = next;
-    if (scope.level === 'found') return { title: step.title };
+    const title = isLongText(step.title) ? LONG_TITLE : step.title;
+    if (scope.level === 'found') return { title };
     /* CHAT-15: a Hint tap lasts the Walkthrough page's visit, so it is never known here */
     const open = stepHowOpen(scope, { id: step.id, next: true }, false);
     const { where, visited } = nextPlace(scope, next);
@@ -81,13 +84,14 @@ function nextOf(p: GuideInput, next: NextStep, seen: Seen): GuideNext {
     const names = itemNames(manifest, pack?.catalogue);
     const needs = (step.needs ?? []).flatMap(id => {
         const item = names.get(id);
-        return item === undefined ? [] : [{ item, held: heldWord(id, seen) }];
+        return item === undefined || isLongText(item) ? [] : [{ item, held: heldWord(id, seen) }];
     });
     return {
-        title: step.title,
+        title,
         ...(place !== undefined && boundedName(place) !== undefined ? { place } : {}),
         ...(needs.length > 0 ? { needs } : {}),
-        ...(next.tracked ? {} : { note: NOT_RECORDED }),
+        /* the card says it once its directions are open */
+        ...(open && !next.tracked ? { note: NOT_RECORDED } : {}),
         ...(open ? directionsOf(step) : { directionsWait: UNOPENED }),
     };
 }
@@ -99,7 +103,7 @@ function beside(
     mayDirect: boolean,
     seen: Seen & { found: 'met' | 'unmet' | 'unknown' | 'none' },
 ): GuideStep | undefined {
-    if (!step) return undefined;
+    if (!step || isLongText(step.title)) return undefined;
     const { spoilers: scope } = p;
     const view = stepView(
         scope,
@@ -143,20 +147,31 @@ export function guideSection(p: GuideInput): GuideSection | null {
     if (!walkthrough || variantShuffling(state, pack.catalogue) !== 'plain') return null;
     const ctx = createEvaluationContext(pack.catalogue, state);
     const reading = readNext(walkthrough, state, ctx);
+    const { chapters } = walkthroughNow(walkthrough, state, ctx);
     if (reading.kind !== 'next') {
-        const finished = reading.kind === 'none' && !walkthroughUnread(walkthrough, state, ctx);
+        /* no chapter is this story's: that is no walkthrough, not a finished one */
+        const finished =
+            reading.kind === 'none' &&
+            chapters.length > 0 &&
+            !walkthroughUnread(walkthrough, state, ctx);
         return finished ? { status: FINISHED } : null;
     }
     const { next } = reading;
     const reach = walkthroughReach(walkthrough, state, ctx);
-    const steps = walkthroughNow(walkthrough, state, ctx).chapters.flatMap(c => c.steps);
-    const at = steps.findIndex(s => s.id === next.step.id);
+    const steps = chapters.flatMap(chapter => chapter.steps.map(step => ({ chapter, step })));
+    const at = steps.findIndex(s => s.step.id === next.step.id);
+    /* Missions draws the chapters up to Next's, and of those ahead the ones the level does */
+    const inDrawn = (s: { chapter: WalkthroughChapter; step: WalkthroughStep } | undefined) =>
+        s?.chapter.id === next.chapter.id ||
+        (s && chapterView(scope, reach, s.chapter, { state, ctx }) !== 'withheld')
+            ? s?.step
+            : undefined;
     const seen = (step: WalkthroughStep | undefined) => ({
         state,
         ctx,
         found: step ? reach.step(step.id) : ('none' as const),
     });
-    const [previous, following] = [steps[at - 1], steps[at + 1]];
+    const [previous, following] = [steps[at - 1]?.step, inDrawn(steps[at + 1])];
     const isDone = previous !== undefined && getStepStatus(previous, state, ctx) === 'done';
     return fitted(
         nextOf(p, next, { state, ctx }),

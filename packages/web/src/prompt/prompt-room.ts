@@ -15,7 +15,8 @@ import {
 } from '@gameslate/sdk';
 import createDebug from 'debug';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
-import { fitList, PROMPT_LIMITS } from './prompt-limits.js';
+import { promptJson } from './prompt-data.js';
+import { PROMPT_LIMITS, PROMPT_TEXT_MAX } from './prompt-limits.js';
 
 /*
  * The prompt's ROOM section (CHAT-21, CHAT-22): the things to use in the room the player stands in.
@@ -35,12 +36,13 @@ const NOTABLE_RISE_M = 1.5;
 
 export interface PromptThing {
     thing: string;
-    state: string;
+    /** none for a door only something else can bar */
+    state?: string;
     where: string;
     workedBy?: string;
     does?: string;
     changes?: string[];
-    /** what stands in this way on, and what moves it */
+    /** whether something stands in this way on, by name where it may be named, and what moves it */
     barred?: string;
     note?: string;
 }
@@ -57,16 +59,12 @@ export interface RoomInput {
     maxTier: 1 | 2 | 3;
 }
 
-interface Seen {
-    state: GameState;
-    ctx: EvaluationContext;
-}
-
 /* what one thing may say of the others in the room */
 interface Here {
     names: ReadonlyMap<string, string>;
     isUsed: (id: string) => ConditionResult;
     howWorked: (id: string) => string | undefined;
+    mayName: (text: string | undefined) => boolean;
 }
 
 interface Placed {
@@ -87,11 +85,16 @@ function sideOf(layer: MapLayer | undefined, player: Position3D, target: RoomThi
     return SIDES[Math.round(turn / 90) % 4];
 }
 
-/** Where a thing is from the player: whole metres and fixed words only (CHAT-21). */
+/** Where a thing is from the player: whole metres and fixed words only (CHAT-21); no height for one
+ * that rises and sinks. */
 export function whereFrom(
     player: Position3D,
     target: RoomThing['world'],
-    { layer, unitsPerMeter }: { layer: MapLayer | undefined; unitsPerMeter: number },
+    {
+        layer,
+        unitsPerMeter,
+        moves,
+    }: { layer: MapLayer | undefined; unitsPerMeter: number; moves?: boolean | undefined },
 ): string {
     const metres = Math.hypot(target[0] - player.x, target[2] - player.z) / unitsPerMeter;
     const rise = (target[1] - player.y) / unitsPerMeter;
@@ -100,58 +103,82 @@ export function whereFrom(
             ? 'level'
             : `${Math.round(Math.abs(rise))} m ${rise > 0 ? 'higher' : 'lower'}`;
     if (metres < HERE_M)
-        return height === 'level' ? 'where you stand' : `where you stand, ${height}`;
+        return moves || height === 'level' ? 'where you stand' : `where you stand, ${height}`;
     const side = sideOf(layer, player, target);
-    return [`${Math.round(metres)} m away`, ...(side ? [side] : []), height].join(', ');
-}
-
-/* a way on with no state of its own is barred while anything that can stand in it does */
-function barredWord({ thing }: Placed, here: Here): string {
-    const bars = (thing.barredBy ?? []).map(b => here.isUsed(b.thing));
-    if (bars.includes('met')) return 'barred';
-    return bars.includes('unknown') ? 'not read' : 'not barred';
+    return [
+        `${Math.round(metres)} m away`,
+        ...(side ? [side] : []),
+        ...(moves ? [] : [height]),
+    ].join(', ');
 }
 
 /* "by the Yellow block, until the Yellow pillar is worked (a pound on its top)": the names are the
  * pack's, and what is kept back isn't among them */
-function barredLine({ thing }: Placed, here: Here, mayTellHow: boolean): string | undefined {
+function barredBy({ thing }: Placed, here: Here, says: { movers: boolean; how: boolean }): string {
     const lines = (thing.barredBy ?? []).flatMap(b => {
         const by = here.names.get(b.thing);
         if (by === undefined || here.isUsed(b.thing) !== 'met') return [];
-        const movers = (mayTellHow ? (b.until ?? []) : []).flatMap(id => {
+        const movers = (says.movers ? (b.until ?? []) : []).flatMap(id => {
             const name = here.names.get(id);
-            const how = here.howWorked(id);
+            const how = says.how ? here.howWorked(id) : undefined;
             return name === undefined ? [] : [`the ${name} is worked${how ? ` (${how})` : ''}`];
         });
         return [`by the ${by}${movers.length > 0 ? `, until ${movers.join(' or ')}` : ''}`];
     });
-    return lines.length > 0 ? lines.join('; ') : undefined;
+    return lines.join('; ');
 }
 
-function stateWord(placed: Placed, here: Here, { state, ctx }: Seen): string {
-    const { thing, kind } = placed;
-    if (!thing.usedWhen && thing.barredBy) return barredWord(placed, here);
-    const used = thing.usedWhen ? evaluate(thing.usedWhen, state, ctx) : 'unknown';
+const NOTHING_IN_IT = 'not barred by anything standing in it';
+
+/* One text, always sent for a door something can stand in: over the limit it goes shorter, never
+ * away (CHAT-24). What is kept back still bars, without its name (CHAT-22). */
+function barredLine(placed: Placed, here: Here, mayTellHow: boolean): string | undefined {
+    const bars = placed.thing.barredBy?.map(b => here.isUsed(b.thing));
+    if (!bars) return undefined;
+    if (!bars.includes('met')) return bars.includes('unknown') ? 'not read' : NOTHING_IN_IT;
+    const tries = [
+        ...(mayTellHow ? [{ movers: true, how: true }] : []),
+        ...(mayTellHow ? [{ movers: true, how: false }] : []),
+        { movers: false, how: false },
+    ];
+    const fits = (text: string) => promptJson(text).length <= PROMPT_TEXT_MAX;
+    return (
+        tries.map(says => barredBy(placed, here, says)).find(t => t !== '' && fits(t)) ?? 'barred'
+    );
+}
+
+/* its own state; none for a door whose only one is whether something stands in it */
+function stateWord({ thing, kind }: Placed, here: Here): string | undefined {
+    if (!thing.usedWhen && !kind.states && thing.barredBy) return undefined;
+    const used = here.isUsed(thing.id);
     if (used === 'unknown') return 'not read';
-    return used === 'met' ? (kind.states?.used ?? 'used') : (kind.states?.unused ?? 'not used');
+    const [word, plain] =
+        used === 'met' ? [kind.states?.used, 'used'] : [kind.states?.unused, 'not used'];
+    return word !== undefined && here.mayName(word) ? word : plain;
 }
 
-/* the things of one room over all the place's floors, each once, with the kind the pack gives it */
-function thingsIn(p: RoomInput, room: number, ctx: EvaluationContext): Placed[] {
-    const kinds = new Map((p.pack?.catalogue.roomThings ?? []).map(k => [k.id, k]));
+/* unknown is not "not there": left in, as Ref's `when` is */
+const isGone = ({ when }: RoomThing, state: GameState, ctx: EvaluationContext) =>
+    when !== undefined && evaluate(when, state, ctx) === 'unmet';
+
+/* one room's things by id, over all the place's floors, those not there now among them */
+function placedIn(p: RoomInput, room: number | undefined): Map<string, RoomThing> {
     const floors = p.manifest.locations[p.state.locationId]?.map?.layers ?? [];
-    const here = new Map(
+    return new Map(
         floors.flatMap(f => f.things ?? []).flatMap(t => (t.room === room ? [[t.id, t]] : [])),
     );
-    return [...here.values()].flatMap(thing => {
+}
+
+/* those there now, with the kind the pack gives each */
+function thingsIn(p: RoomInput, room: number, ctx: EvaluationContext): Placed[] {
+    const kinds = new Map((p.pack?.catalogue.roomThings ?? []).map(k => [k.id, k]));
+    return [...placedIn(p, room).values()].flatMap(thing => {
         const kind = kinds.get(thing.kind);
         if (!kind) {
             debug('room thing %s: the catalogue has no kind %s', thing.id, thing.kind);
             return [];
         }
-        /* unknown is not "not there": left in, as Ref's `when` is */
-        if (thing.when && evaluate(thing.when, p.state, ctx) === 'unmet') return [];
-        return [{ thing, kind }];
+        return isGone(thing, p.state, ctx) ? [] : [{ thing, kind }];
     });
 }
 
@@ -162,8 +189,12 @@ function isKeptBack({ thing, kind }: Placed, p: RoomInput, ctx: EvaluationContex
     return p.spoilers.namesUnseen(kind.name);
 }
 
-/* two of one kind are told apart by a number, the nearest first */
-function numberedNames(placed: readonly Placed[]): Map<string, string> {
+/* two of one kind are told apart by a number, in the order of their ids: it stays a thing's own as
+ * the player walks */
+function numberedNames(shown: readonly Placed[]): Map<string, string> {
+    const placed = [...shown].sort((a, b) =>
+        a.thing.id.localeCompare(b.thing.id, 'en', { numeric: true }),
+    );
     const total = new Map<string, number>();
     for (const { kind } of placed) total.set(kind.name, (total.get(kind.name) ?? 0) + 1);
     const nth = new Map<string, number>();
@@ -191,6 +222,51 @@ export function roomThingsHere(p: RoomInput): { shown: Placed[]; keptBack: numbe
     return { shown, keptBack: all.length - shown.length };
 }
 
+/* what a thing may say of itself and of the others in the player's room */
+function hereOf(p: RoomInput, shown: readonly Placed[], ctx: EvaluationContext): Here {
+    const { state, spoilers } = p;
+    /* a bar kept back from the player still bars: it is asked for its state, never named */
+    const all = placedIn(p, state.position?.roomId);
+    const mayName = (text: string | undefined) => text !== undefined && !spoilers.namesUnseen(text);
+    return {
+        names: numberedNames(shown),
+        mayName,
+        isUsed: id => {
+            const thing = all.get(id);
+            if (!thing?.usedWhen) return 'unknown';
+            return evaluate(
+                thing.when ? { all: [thing.when, thing.usedWhen] } : thing.usedWhen,
+                state,
+                ctx,
+            );
+        },
+        howWorked: id => {
+            const how = shown.find(t => t.thing.id === id)?.kind.workedBy;
+            return mayName(how) ? how : undefined;
+        },
+    };
+}
+
+/* A thing too long for the room left goes by its name, its state and what bars it. */
+const inShort = ({ thing, state, where, barred }: PromptThing): PromptThing => ({
+    thing,
+    ...(state === undefined ? {} : { state }),
+    where,
+    ...(barred === undefined ? {} : { barred }),
+});
+
+/* The nearest first, whole while there is room, then in short. */
+function fitThings(things: readonly PromptThing[]): PromptThing[] {
+    const limit = PROMPT_LIMITS.room - NOT_SHOWN_ROOM;
+    const kept: PromptThing[] = [];
+    for (const thing of things) {
+        const fits = (t: PromptThing) => promptJson([...kept, t]).length <= limit;
+        const as = [thing, inShort(thing)].find(fits);
+        if (as) kept.push(as);
+    }
+    return kept;
+}
+
 /** What is to be used in the player's room, or null with no room known or nothing in it. */
 export function roomSection(p: RoomInput): RoomSection | null {
     const { state, pack, spoilers } = p;
@@ -201,34 +277,19 @@ export function roomSection(p: RoomInput): RoomSection | null {
     const map = p.manifest.locations[state.locationId]?.map;
     const floorId = map && selectMapLayer(map, player, null, 0).layerId;
     const layer = map?.layers.find(l => l.id === floorId);
-    const names = numberedNames(shown);
-    /* a bar kept back from the player still bars: it is asked for its state, never named */
-    const all = new Map((map?.layers ?? []).flatMap(l => l.things ?? []).map(t => [t.id, t]));
-    const mayName = (text: string | undefined) => text !== undefined && !spoilers.namesUnseen(text);
-    const here: Here = {
-        names,
-        isUsed: id => {
-            const usedWhen = all.get(id)?.usedWhen;
-            return usedWhen ? evaluate(usedWhen, state, ctx) : 'unknown';
-        },
-        howWorked: id => {
-            const how = shown.find(t => t.thing.id === id)?.kind.workedBy;
-            return mayName(how) ? how : undefined;
-        },
-    };
+    const { unitsPerMeter } = pack.world;
+    const here = hereOf(p, shown, ctx);
     const line = (key: 'workedBy' | 'does' | 'note', text: string | undefined) =>
-        mayName(text) ? { [key]: text } : {};
+        here.mayName(text) ? { [key]: text } : {};
     const things = shown.slice(0, MAX_THINGS).map((t): PromptThing => {
         const { thing, kind } = t;
-        const changes = (thing.changes ?? []).flatMap(id => names.get(id) ?? []);
+        const changes = (thing.changes ?? []).flatMap(id => here.names.get(id) ?? []);
         const barred = barredLine(t, here, p.maxTier > 1);
+        const state = stateWord(t, here);
         return {
-            thing: names.get(thing.id) ?? kind.name,
-            state: stateWord(t, here, { state, ctx }),
-            where: whereFrom(player, thing.world, {
-                layer,
-                unitsPerMeter: pack.world.unitsPerMeter,
-            }),
+            thing: here.names.get(thing.id) ?? kind.name,
+            ...(state === undefined ? {} : { state }),
+            where: whereFrom(player, thing.world, { layer, unitsPerMeter, moves: kind.moves }),
             ...(barred === undefined ? {} : { barred }),
             ...line('workedBy', kind.workedBy),
             /* the Subtle hint style is not handed the solution (CHAT-22) */
@@ -241,10 +302,10 @@ export function roomSection(p: RoomInput): RoomSection | null {
                   }),
         };
     });
-    const { kept } = fitList(things, PROMPT_LIMITS.room - NOT_SHOWN_ROOM);
-    const far = shown.length - kept.length;
+    const kept = fitThings(things);
+    const over = shown.length - kept.length;
     const notShown = [
-        ...(far > 0 ? [`${far} more, farther away: over the size limit.`] : []),
+        ...(over > 0 ? [`${over} more: over the size limit.`] : []),
         ...(keptBack > 0 && spoilers.level === 'left'
             ? [`${keptBack} kept back by the player's spoiler setting: don't guess what they are.`]
             : []),

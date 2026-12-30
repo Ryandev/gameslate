@@ -30,6 +30,8 @@ export const RoomThingKindSchema = z
         note: Text.optional(),
         /** the words for its state: "pressed" and "not pressed"; none, "used" and "not used" */
         states: z.object({ used: Name, unused: Name }).strict().optional(),
+        /** it rises and sinks as it is worked, so the chat says no height for it */
+        moves: z.literal(true).optional(),
         /** the id of the Ref entry that says how it is worked */
         reference: CatalogueIdSchema.optional(),
     })

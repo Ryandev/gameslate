@@ -21,7 +21,7 @@ import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { sectionViews } from '../widgets/ReferenceSections.js';
 import { promptJson } from './prompt-data.js';
 import { itemNames } from './prompt-state.js';
-import { PROMPT_LIMITS, PROMPT_NAME_MAX, PROMPT_TEXT_MAX } from './prompt-limits.js';
+import { isLongText, PROMPT_LIMITS, PROMPT_NAME_MAX } from './prompt-limits.js';
 
 /*
  * The prompt's REF section (CHAT-17 to CHAT-19): the few entries of Ref and the item guide the
@@ -61,8 +61,13 @@ function offeredEntries(p: ReferenceInput, pack: PackData, ctx: EvaluationContex
             .filter(v => v.view === 'shown')
             .map(({ entry }) => ({ entry, pad: entryPad(section, entry) })),
     );
+    /* one thing goes once, Ref's: by its item, and by its title when it names none */
     const has = (e: ReferenceEntry) =>
-        inRef.some(({ entry }) => entry.item === e.item && entry.title === e.title);
+        inRef.some(({ entry }) =>
+            e.item === undefined
+                ? entry.item === undefined && entry.title === e.title
+                : entry.item === e.item,
+        );
     const isShown = (e: ReferenceEntry) =>
         scope.view(
             spoilerKey.item(e.item ?? e.id),
@@ -79,11 +84,13 @@ function offeredEntries(p: ReferenceInput, pack: PackData, ctx: EvaluationContex
     return [...inRef, ...inGuide];
 }
 
-/* the moves of what the player has on: an entry with rows on the pad's buttons (CHAT-17) */
-function isWorn({ entry }: Offered, { equipped }: GameState): boolean {
-    if (equipped === undefined) return false; /* not tracked */
-    const onPad = entry.rows?.some(r => r.buttons !== undefined) ?? false;
-    return onPad && (equipped === null ? entry.item === undefined : entry.item === equipped);
+/* The moves of what the player has on: the entries with rows on the pad's buttons that name it, else
+ * those that name no item: a sword in hand is still the player's own moves (CHAT-17). */
+function wornMoves(offered: readonly Offered[], { equipped }: GameState): Offered[] {
+    if (equipped === undefined) return []; /* not tracked */
+    const onPad = offered.filter(({ entry }) => entry.rows?.some(r => r.buttons !== undefined));
+    const own = onPad.filter(({ entry }) => equipped !== null && entry.item === equipped);
+    return own.length > 0 ? own : onPad.filter(({ entry }) => entry.item === undefined);
 }
 
 const longestFirst = (list: readonly Offered[]) =>
@@ -97,10 +104,10 @@ function pick(p: ReferenceInput, offered: readonly Offered[]): Offered[] {
     const order = [
         ...longestFirst(offered.filter(o => names(o, asked))),
         ...roomEntries.flatMap(id => offered.find(o => o.entry.id === id) ?? []),
-        ...longestFirst(offered.filter(o => isWorn(o, state))),
+        ...longestFirst(wornMoves(offered, state)),
         ...longestFirst(offered.filter(o => foes.some(f => names(o, f.label)))),
     ];
-    return [...new Set(order)].slice(0, MAX_ENTRIES);
+    return [...new Set(order)];
 }
 
 /* "Goron Pound (A held, B): With A held …": the pad's buttons by the names its picture has */
@@ -147,26 +154,31 @@ function linesOf(
         ...(needs.length > 0 ? [`Needs: ${needs.join(', ')}`] : []),
         ...(entry.needsText ? [`Needs: ${entry.needsText}`] : []),
         ...rewardLines(entry),
-    ].filter(line => line.length <= PROMPT_TEXT_MAX && !p.spoilers.namesUnseen(line));
+    ].filter(line => !p.spoilers.namesUnseen(line));
 }
 
-/** The entries for this question, within the section's limit; none: no section. */
-export function referenceEntries(p: ReferenceInput): PromptEntry[] {
+/** The entries for this question, within the section's limit, and how many were too many or too long. */
+export function referenceEntries(p: ReferenceInput): { entries: PromptEntry[]; over: number } {
     const { pack, state } = p;
-    if (!pack) return [];
+    if (!pack) return { entries: [], over: 0 };
     const ctx = createEvaluationContext(pack.catalogue, state);
     const names = itemNames(p.manifest, pack.catalogue);
     const needName = padNeedName(p.spoilers, id => names.get(id) ?? id, state, ctx);
     const out: PromptEntry[] = [];
+    let over = 0;
     const fits = (entries: PromptEntry[]) => promptJson(entries).length <= PROMPT_LIMITS.reference;
     for (const offered of pick(p, offeredEntries(p, pack, ctx))) {
         const { title } = offered.entry;
-        if (title.length > PROMPT_NAME_MAX) continue;
+        const lines = linesOf(offered, p, needName, ctx);
+        /* an entry with nothing to say at this level isn't told to be there (CHAT-18) */
+        if (lines.length === 0) continue;
         const says: string[] = [];
-        for (const line of linesOf(offered, p, needName, ctx)) {
+        const isSent = out.length < MAX_ENTRIES && title.length <= PROMPT_NAME_MAX;
+        for (const line of isSent ? lines.filter(l => !isLongText(l)) : []) {
             if (fits([...out, { title, says: [...says, line] }])) says.push(line);
         }
         if (says.length > 0) out.push({ title, says });
+        else over += 1;
     }
-    return out;
+    return { entries: out, over };
 }

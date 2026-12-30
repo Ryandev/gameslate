@@ -5,7 +5,7 @@ import {
     type MapLandmark,
     type Position3D,
 } from '@gameslate/sdk';
-import { boundedName, PROMPT_NAME_MAX } from './prompt-limits.js';
+import { boundedName, isSendableId } from './prompt-limits.js';
 
 /*
  * How the AI prompt and the questions it is asked name the area, the difficulty and a live actor
@@ -68,5 +68,5 @@ export function promptPinLabel(lm: Pick<MapLandmark, 'kind' | 'label'>): string 
 /** A pin's id as the prompt may carry it: undefined for one over the limit, a live actor's sooner. */
 export function promptPinId(lm: Pick<MapLandmark, 'kind' | 'id'>): string | undefined {
     if (isActor(lm)) return boundedActorText(lm.id);
-    return lm.id.length <= PROMPT_NAME_MAX ? lm.id : undefined;
+    return isSendableId(lm.id) ? lm.id : undefined;
 }

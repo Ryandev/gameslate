@@ -352,7 +352,7 @@ export const CatalogueSchema = z
         /** the variants `state.variant` may name (vanilla, master quest, randomizer, …) */
         variants: z.array(VariantSchema).optional(),
         /** the kinds of thing to use in a room (a switch, the block it raises), which a built map's
-         * floors place by id (`things`), for the player's AI (CHAT-20, sdk 0.57.0) */
+         * floors place by id (`things`), for the player's AI (CHAT-20, sdk 0.58.0) */
         roomThings: z.array(RoomThingKindSchema).max(200).optional(),
         /**
          * A locally generated file (`local-assets/<game>/<file>`) naming map pins, by location

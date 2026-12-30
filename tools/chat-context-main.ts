@@ -22,6 +22,7 @@ import {
     withApiKey,
     type LlmSettings,
 } from '../packages/web/src/ai/ai-settings.js';
+import { hideKeyShapes } from '../packages/web/src/ai/key-shapes.js';
 import { askCase, promptParts, type ChatCase } from '../packages/web/src/testing/chatCase.js';
 import { CHAT_CASES } from '../packages/web/src/testing/chatCases.js';
 
@@ -40,15 +41,42 @@ export const USAGE = `usage: node tools/chat-context.mjs (--case <name> | --fold
   --notes               send the player's own map notes too: left out unless asked
   --send --model <id>   ask that Gemini model; again for another
   --key-env <NAME>      the environment variable that holds its key, never printed
-  --max <n>             the most questions it may send in this run (1)`;
+  --max <n>             the most questions it may send in this run (1)
+  --help                this text`;
 
-const readJson = (file: string): unknown => JSON.parse(fs.readFileSync(file, 'utf8'));
+/* What is typed may be a key put in the wrong place, and a file's own words a secret: an error names
+ * the option or the file, never what it holds. */
+function readFile<T>(file: string, schema: z.ZodType<T, z.ZodTypeDef, unknown>): T {
+    let read: unknown;
+    try {
+        read = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch {
+        /* rethrown without its cause, whose text holds the path or a piece of the file */
+        throw new Error(`--folder: ${path.basename(file)} is missing or is not JSON`);
+    }
+    const parsed = schema.safeParse(read);
+    /* where it is wrong, not what it holds */
+    guard(parsed.success, () => {
+        const at = parsed.error?.issues[0]?.path.join('.') ?? '';
+        return `--folder: ${path.basename(file)} is not what the app reads, at "${at}"`;
+    });
+    return parsed.data;
+}
+
+function parsedArgs(args: readonly string[]) {
+    try {
+        return parseArgs({ args: [...args], options: OPTIONS, strict: true }).values;
+    } catch {
+        /* rethrown without its cause, whose text holds the argument */
+        throw new Error(`an option it doesn't know, or one without its value\n${USAGE}`);
+    }
+}
 
 function manifestIn(dir: string): GameManifest {
-    const manifest = GameManifestSchema.parse(readJson(path.join(dir, 'manifest.json')));
+    const manifest = readFile(path.join(dir, 'manifest.json'), GameManifestSchema);
     const built = path.join(dir, 'local-manifest.json');
     if (!fs.existsSync(built)) return manifest;
-    return mergeLocalManifest(manifest, LocalManifestSchema.parse(readJson(built)), '/local');
+    return mergeLocalManifest(manifest, readFile(built, LocalManifestSchema), '/local');
 }
 
 const lastOf = <T extends ServerWsMessage['type']>(messages: readonly ServerWsMessage[], type: T) =>
@@ -56,21 +84,20 @@ const lastOf = <T extends ServerWsMessage['type']>(messages: readonly ServerWsMe
 
 /** A saved state's case; the player's notes only when `notes` asks for them. */
 export function caseInFolder(dir: string, notes: boolean): Omit<ChatCase, 'question'> {
-    const messages = z
-        .array(z.unknown())
-        .parse(readJson(path.join(dir, 'live-state.json')))
-        .flatMap(m => {
+    const messages = readFile(path.join(dir, 'live-state.json'), z.array(z.unknown())).flatMap(
+        m => {
             const parsed = ServerWsMessageSchema.safeParse(m);
             return parsed.success ? [parsed.data] : [];
-        });
+        },
+    );
     const full = lastOf(messages, 'state:full');
-    guardNotNull(full, `${dir}/live-state.json has no state:full message`);
+    guardNotNull(full, '--folder: live-state.json has no state:full message');
     const hello = lastOf(messages, 'hello');
     const hints = path.join(dir, 'hints.json');
     return {
-        pack: PackDataSchema.parse(readJson(path.join(dir, 'pack.json'))),
+        pack: readFile(path.join(dir, 'pack.json'), PackDataSchema),
         manifest: manifestIn(dir),
-        hintGraph: fs.existsSync(hints) ? HintGraphSchema.parse(readJson(hints)) : null,
+        hintGraph: fs.existsSync(hints) ? readFile(hints, HintGraphSchema) : null,
         state: full.state,
         facts: lastOf(messages, 'pack:views')?.views.facts ?? [],
         events: hello?.recentEvents ?? [],
@@ -90,6 +117,7 @@ const OPTIONS = {
     model: { type: 'string', multiple: true },
     'key-env': { type: 'string' },
     max: { type: 'string' },
+    help: { type: 'boolean' },
 } as const;
 
 export interface Run {
@@ -103,26 +131,29 @@ export interface Run {
 
 /** What the command line asks for; throws before anything is sent when it can't be done as asked. */
 export function planRun(args: readonly string[]): Run {
-    const { values: v } = parseArgs({ args: [...args], options: OPTIONS, strict: true });
+    const v = parsedArgs(args);
     guard((v.case === undefined) !== (v.folder === undefined), USAGE);
     const own = v.case === undefined ? undefined : CHAT_CASES[v.case];
-    guard(v.case === undefined || own !== undefined, () => `no case "${v.case}"\n${USAGE}`);
+    guard(v.case === undefined || own !== undefined, `--case: no such case\n${USAGE}`);
     const base = own ?? caseInFolder(v.folder ?? '', v.notes === true);
     const questions = v.question ?? (own ? [own.question] : []);
     guard(questions.length > 0, 'a folder has no question of its own: give --question');
-    const level = v.level === undefined ? base.level : SpoilerLevelSchema.parse(v.level);
+    const level = SpoilerLevelSchema.safeParse(v.level ?? base.level);
+    guard(level.success, `--level is one of ${SPOILER_LEVELS.join(', ')}`);
     const models = v.model ?? [];
     guard((v.send === true) === models.length > 0, '--send and --model go together');
     guard(v.send !== true || v['key-env'] !== undefined, '--send needs --key-env');
-    const max = z.coerce
+    const most = z.coerce
         .number()
         .int()
         .positive()
-        .parse(v.max ?? 1);
+        .safeParse(v.max ?? 1);
+    guard(most.success, '--max is a whole number above 0');
+    const max = most.data;
     const asked = models.length * questions.length;
     guard(asked <= max, `that is ${asked} questions, over --max ${max}: nothing sent`);
     return {
-        cases: questions.map(question => ({ ...base, question, level })),
+        cases: questions.map(question => ({ ...base, question, level: level.data })),
         text: v.text === true,
         models,
         keyEnv: v['key-env'],
@@ -220,10 +251,27 @@ async function answer(c: ChatCase, settings: LlmSettings): Promise<string> {
     }
 }
 
+/** Any error it ends with has what is shaped like a key taken out. */
 export async function main(args: readonly string[]): Promise<void> {
+    if (args.includes('--help')) {
+        console.log(USAGE);
+        return;
+    }
+    try {
+        await runAsked(args);
+    } catch (err) {
+        /* no cause: the error's own text may hold what was sent */
+        throw new Error(hideKeyShapes(err instanceof Error ? err.message : 'failed'));
+    }
+}
+
+async function runAsked(args: readonly string[]): Promise<void> {
     const run = planRun(args);
     const key = run.keyEnv === undefined ? '' : (process.env[run.keyEnv] ?? '').trim();
-    guard(run.models.length === 0 || key !== '', () => `${run.keyEnv} is not set: nothing sent`);
+    guard(
+        run.models.length === 0 || key !== '',
+        'the variable --key-env names is not set: nothing sent',
+    );
     for (const c of run.cases) {
         console.log(`\n# ${c.question}\n${describeRequest(await builtRequest(c), run.text)}`);
     }

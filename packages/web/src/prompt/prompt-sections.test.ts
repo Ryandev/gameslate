@@ -185,6 +185,8 @@ const withCatalogue = (over: Partial<Catalogue>) => ({
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-return -- a test reads the section's JSON */
 const json = (text: string, name: string) => JSON.parse(part(text, name) ?? 'null');
 
+type Chapter = NonNullable<Catalogue['walkthrough']>['chapters'][number];
+
 describe('GUIDE', () => {
     it('CHAT-14: Next’s title, and its needs as have or missing', () => {
         expect(json(prompt(), 'GUIDE').next).toMatchObject({
@@ -206,6 +208,78 @@ describe('GUIDE', () => {
         const done = prompt({ game: { flags: { gate: true, wheel: true, bell: true } } });
         expect(json(done, 'GUIDE')).toEqual({ status: 'Every step the game tracks is done.' });
         expect(part(prompt({ pack: packData({}) }), 'GUIDE')).toBeUndefined();
+    });
+
+    /* a chapter of its own after the mill, as `over` has it */
+    const withCave = (over: Partial<Chapter>, extra: Over = {}): Over => {
+        const cave = {
+            id: 'cave',
+            title: 'The Cave',
+            steps: [
+                { id: 'dive', title: 'Dive in', text: 'Hold your breath.', done: { flag: 'dive' } },
+            ],
+            ...over,
+        };
+        const chapters = [...(catalogue.walkthrough?.chapters ?? []), cave];
+        return { ...withCatalogue({ walkthrough: { chapters } }), ...extra };
+    };
+
+    it('CHAT-14: no chapter for this story is no guide, not a finished one', () => {
+        const [chapter] = catalogue.walkthrough?.chapters ?? [];
+        if (!chapter) throw new Error('the made-up game has no chapter');
+        const other = { chapters: [{ ...chapter, when: { flag: 'other_story' } }] };
+        const flags = { ...FLAGS, other_story: false };
+        const text = prompt({ ...withCatalogue({ walkthrough: other }), game: { flags } });
+        expect(part(text, 'GUIDE')).toBeUndefined();
+        expect(text).not.toContain('Every step the game tracks is done.');
+    });
+
+    it('CHAT-14: that the game doesn’t record Next is said once its card says it', () => {
+        const last = (extra: Over): Record<string, unknown> =>
+            json(
+                prompt(
+                    mill(
+                        { bell: { done: undefined } },
+                        { game: { flags: { gate: true, wheel: true } }, ...extra },
+                    ),
+                ),
+                'GUIDE',
+            ).next as Record<string, unknown>;
+        expect(last({}).title).toBe('Wake the miller');
+        expect(last({})).not.toHaveProperty('note');
+        expect(last({ reveals: ['how:bell'] }).note).toBe(
+            'The game does not record when this step is done.',
+        );
+    });
+
+    it('CHAT-16: a step of a chapter Missions doesn’t draw yet is not named', () => {
+        const game = { flags: { ...FLAGS, wheel: true, dive: false } };
+        const steps = [
+            {
+                id: 'dive',
+                title: 'Dive in',
+                text: 'Hold your breath.',
+                done: { flag: 'dive' },
+                revealWhen: { flag: 'gate' },
+            },
+        ];
+        const ahead = json(prompt(withCave({ steps }, { game })), 'GUIDE');
+        expect(ahead.next.title).toBe('Wake the miller');
+        expect(ahead).not.toHaveProperty('stepAfter');
+        const drawn = json(
+            prompt(withCave({ steps, revealWhen: { flag: 'gate' } }, { game })),
+            'GUIDE',
+        );
+        expect(drawn.stepAfter).toEqual({ title: 'Dive in' });
+    });
+
+    it('CHAT-24: a title over 600 characters: Next goes by core words, one beside it stays out', () => {
+        const title = 'T'.repeat(601);
+        const long = { gate: { title }, wheel: { title } };
+        const text = prompt(mill(long, { level: 'all' }));
+        expect(text).not.toContain(title);
+        expect(json(text, 'GUIDE').next.title).toBe('a step whose title is too long to send');
+        expect(json(text, 'GUIDE')).not.toHaveProperty('stepBefore');
     });
 
     it('CHAT-15: directions wait for Show how, and the AI is told they do', () => {
@@ -394,6 +468,104 @@ describe('REF', () => {
         expect(held[0]?.says).toContain('Shine: Hold it up. Needs: Horn.');
     });
 
+    it('CHAT-17: with an item in hand that has no moves of its own, the player’s own', () => {
+        const rows = [{ label: 'Roll', detail: 'Tap A.', buttons: ['A' as const] }];
+        const moves = [
+            { title: 'Me', rows },
+            { title: 'Me in boots', item: 'boots', rows },
+        ];
+        const worn = (equipped: string | null | undefined) =>
+            refOf(moves, { question: '', level: 'all', game: { equipped } }).map(e => e.title);
+        expect(worn('crank')).toEqual(['Me']);
+        expect(worn('boots')).toEqual(['Me in boots']);
+        expect(worn(null)).toEqual(['Me']);
+        expect(worn(undefined)).toEqual([]);
+    });
+
+    it('CHAT-17: an item in Ref and in the item guide goes once, Ref’s, whatever the titles', () => {
+        const itemGuide = [
+            { id: 'g1', item: 'crank', title: 'Crank lamp', summary: 'From the guide.' },
+            { id: 'g2', item: 'boots', title: 'Boots lamp', summary: 'Only here.' },
+        ];
+        const base = withCatalogue({
+            itemGuide,
+            reference: [
+                {
+                    id: 'r',
+                    title: 'R',
+                    entries: [{ id: 'e', item: 'crank', title: 'The lamp', summary: 'From Ref.' }],
+                },
+            ],
+        });
+        const says = refOf([], {
+            ...base,
+            level: 'all',
+            question: 'the lamp, crank lamp or boots lamp?',
+        });
+        expect(says.map(e => e.says[0]).sort()).toEqual(['From Ref.', 'Only here.']);
+    });
+
+    it('CHAT-17: what a thing here says comes nearest first', () => {
+        const [stomp] = catalogue.reference?.[0]?.entries ?? [];
+        if (!stomp) throw new Error('the made-up game has no Ref');
+        const entries = [stomp, { id: 'turn', title: 'A much longer name', summary: 'Turns.' }];
+        const kinds = [
+            { id: 'near', name: 'Near', reference: 'stomp' },
+            { id: 'away', name: 'Away', reference: 'turn' },
+        ];
+        const text = prompt({
+            manifest: manifestWith([
+                thing('t2', 'away', { world: [0, 0, 500] }),
+                thing('t1', 'near', { world: [0, 0, 10] }),
+            ]),
+            ...withCatalogue({ roomThings: kinds, reference: [{ id: 'r', title: 'R', entries }] }),
+        });
+        const sent = json(text, 'REF') as { title: string }[];
+        expect(sent.map(e => e.title)).toEqual(['Stomping', 'A much longer name']);
+    });
+
+    it('CHAT-24: entries over the six are counted, one kept back never', () => {
+        const eight = Array.from({ length: 8 }, (_, i) => ({ summary: `Lamp number ${i}.` }));
+        const hidden = { title: 'Lamp post', summary: 'Unseen.', revealWhen: { flag: 'wheel' } };
+        const named = { summary: 'Beside the Horn.' };
+        const text = prompt({
+            manifest: noThings,
+            question: 'the lamp or the lamp post?',
+            ...withCatalogue({
+                reference: [
+                    {
+                        id: 'r',
+                        title: 'R',
+                        entries: [...eight, hidden, named].map((e, i) => ({
+                            id: `e${i}`,
+                            title: 'Lamp',
+                            ...e,
+                        })),
+                    },
+                ],
+            }),
+        });
+        expect(text).toContain('is about; 2 more left out: over the size limit');
+    });
+
+    it('CHAT-24: a section with nothing left of it still says what was left out', () => {
+        const text = prompt({
+            manifest: noThings,
+            question: 'the lamp?',
+            ...withCatalogue({
+                reference: [
+                    {
+                        id: 'r',
+                        title: 'R',
+                        entries: [{ id: 'e', title: 'Lamp', summary: 'x'.repeat(601) }],
+                    },
+                ],
+            }),
+        });
+        expect(text).toContain('REF: 1 left out: over the size limit.');
+        expect(part(text, 'REF')).toBeUndefined();
+    });
+
     it('CHAT-17: at most 6 entries', () => {
         const eight = Array.from({ length: 8 }, (_, i) => ({ summary: `Lamp number ${i}.` }));
         expect(refOf(eight).map(e => e.says[0])).toEqual(eight.slice(0, 6).map(e => e.summary));
@@ -461,32 +633,99 @@ describe('ROOM', () => {
                 t => t.thing === 'Gate',
             );
         const raised = { game: { flags: { ...FLAGS, pressed: true } } };
+        const CLEAR = 'not barred by anything standing in it';
 
         it('CHAT-21: says it is barred, by what, and what moves that', () => {
-            expect(doorIn([door(['p1'])], raised)).toMatchObject({
-                state: 'barred',
-                barred: 'by the Stone block, until the Heavy plate is worked (a stomp)',
-            });
+            expect(doorIn([door(['p1'])], raised)?.barred).toBe(
+                'by the Stone block, until the Heavy plate is worked (a stomp)',
+            );
         });
 
-        it('CHAT-21: not barred while the block is down, and "not read" when that can’t be told', () => {
-            const down = doorIn([door(['p1'])]);
-            expect(down?.state).toBe('not barred');
-            expect(down).not.toHaveProperty('barred');
+        it('CHAT-21: says so while the block is down, and "not read" when that can’t be told', () => {
+            expect(doorIn([door(['p1'])])?.barred).toBe(CLEAR);
             const flags = { gate: true, wheel: false, bell: false };
-            expect(doorIn([door(['p1'])], { game: { flags } })?.state).toBe('not read');
+            expect(doorIn([door(['p1'])], { game: { flags } })?.barred).toBe('not read');
+            /* open by its own state, and still not said to be free */
+            const own = doorIn([door(['p1'], { usedWhen: { flag: 'gate' } })], { game: { flags } });
+            expect(own).toMatchObject({ state: 'open', barred: 'not read' });
         });
 
         it('CHAT-22: names nothing kept back, neither what moves the block nor what bars it', () => {
             expect(doorIn([door(['s1'])], raised)?.barred).toBe('by the Stone block');
-            const bySecret = door(['p1'], { barredBy: [{ thing: 's2', until: ['p1'] }] });
+            const bySecret = door(['p1'], {
+                usedWhen: { flag: 'gate' },
+                barredBy: [{ thing: 's2', until: ['p1'] }],
+            });
             const s2 = thing('s2', 'secret', {
                 usedWhen: { flag: 'pressed' },
                 revealWhen: { flag: 'lever_seen' },
             });
-            const hidden = doorIn([bySecret, s2], raised);
-            expect(hidden?.state).toBe('barred');
-            expect(hidden).not.toHaveProperty('barred');
+            expect(doorIn([bySecret, s2], raised)).toMatchObject({
+                state: 'open',
+                barred: 'barred',
+            });
+        });
+
+        it('CHAT-21: one that isn’t there now doesn’t bar; one in another room isn’t read', () => {
+            const by = (over: Partial<RoomThing>) =>
+                doorIn(
+                    [
+                        door([], { barredBy: [{ thing: 'x' }] }),
+                        thing('x', 'block', { usedWhen: { flag: 'pressed' }, ...over }),
+                    ],
+                    raised,
+                )?.barred;
+            expect(by({})).toMatch(/^by the Stone block/);
+            expect(by({ when: { flag: 'wheel' } })).toBe(CLEAR);
+            expect(by({ when: { flag: 'never_saved' } })).toBe('not read');
+            expect(by({ room: 9 })).toBe('not read');
+        });
+
+        it('CHAT-22: how a thing is worked stays out when it names something unseen', () => {
+            const kinds = (catalogue.roomThings ?? []).map(k =>
+                k.id === 'plate' ? { ...k, workedBy: 'a note of the Horn' } : k,
+            );
+            const named = { ...withCatalogue({ roomThings: kinds }), ...raised };
+            expect(doorIn([door(['p1'])], named)?.barred).toBe(
+                'by the Stone block, until the Heavy plate is worked',
+            );
+            expect(doorIn([door(['p1'])], { ...named, level: 'all' })?.barred).toContain('Horn');
+        });
+
+        it('CHAT-24: over 600 characters it goes shorter, never away', () => {
+            const sized = (name: string, workedBy: string) => {
+                const kinds = (catalogue.roomThings ?? []).map(k =>
+                    k.id === 'plate' ? { ...k, name, workedBy } : k,
+                );
+                return doorIn([door(['p1'])], {
+                    ...withCatalogue({ roomThings: kinds }),
+                    ...raised,
+                })?.barred;
+            };
+            expect(sized('Plate', 'w'.repeat(600))).toBe(
+                'by the Stone block, until the Plate is worked',
+            );
+            expect(sized('"'.repeat(600), 'x')).toBe('by the Stone block');
+        });
+
+        it('CHAT-24: with no room left for its other words it still says what bars it', () => {
+            const kinds = (catalogue.roomThings ?? []).map(k => ({
+                ...k,
+                ...(k.id === 'gate' ? { note: 'g'.repeat(600) } : {}),
+                ...(k.id === 'secret' ? { note: 's'.repeat(590), does: 's'.repeat(400) } : {}),
+            }));
+            const near = [1, 2].map(i => thing(`f${i}`, 'secret', { world: [0, 0, i] }));
+            const text = prompt({
+                ...withCatalogue({ roomThings: kinds }),
+                manifest: manifestWith([...THINGS, ...near, door(['p1'])]),
+                ...raised,
+            });
+            const gate = (json(text, 'ROOM').things as { thing: string }[]).find(
+                t => t.thing === 'Gate',
+            );
+            expect(gate).toHaveProperty('barred');
+            expect(gate).not.toHaveProperty('note');
+            expect(part(text, 'ROOM')?.length).toBeLessThanOrEqual(PROMPT_LIMITS.room);
         });
 
         it('CHAT-22: the Subtle hint style hears what bars it, not what moves that', () => {
@@ -499,6 +738,42 @@ describe('ROOM', () => {
             expect(own?.state).toBe('open');
             expect(own?.barred).toContain('by the Stone block');
         });
+    });
+
+    it('CHAT-22: a word for its state that names something unseen gives way to a plain one', () => {
+        const kinds = [
+            { id: 'block', name: 'Block', states: { used: 'on the Horn', unused: 'off' } },
+        ];
+        const over = {
+            ...withCatalogue({ roomThings: kinds }),
+            game: { flags: { ...FLAGS, pressed: true } },
+        };
+        expect(things(over)?.[0]?.state).toBe('used');
+        expect(things({ ...over, level: 'all' })?.[0]?.state).toBe('on the Horn');
+    });
+
+    it('CHAT-21: a thing keeps its number as the player walks, and the nearest is still first', () => {
+        const row = [2, 10, 1].map(i => thing(`b${i}`, 'block', { world: [i * 200, 0, 0] }));
+        const from = (x: number) =>
+            things({ manifest: manifestWith(row), game: { position: pos(x, 0, 0, 8) } })?.map(
+                t => t.thing,
+            );
+        expect(from(0)).toEqual(['Stone block 1', 'Stone block 2', 'Stone block 3']);
+        expect(from(2000)).toEqual(['Stone block 3', 'Stone block 2', 'Stone block 1']);
+    });
+
+    it('CHAT-21: one that rises and sinks says no height', () => {
+        const high = manifestWith([thing('b1', 'block', { world: [0, 900, -200] })]);
+        const where = (moves?: true) =>
+            things({
+                manifest: high,
+                ...withCatalogue({
+                    roomThings: [{ id: 'block', name: 'Block', ...(moves ? { moves } : {}) }],
+                }),
+            })?.[0]?.where;
+        expect(where()).toMatch(/higher/);
+        expect(where(true)).toMatch(/m away/);
+        expect(where(true)).not.toMatch(/higher|lower|level/);
     });
 
     it('CHAT-22: a line that names something unseen stays behind, below "Everything"', () => {
@@ -685,6 +960,70 @@ describe('limits', () => {
         expect(sent.length).toBeGreaterThan(0);
         expect(JSON.stringify(sent).length).toBeLessThanOrEqual(PROMPT_LIMITS.curatedNotes);
         expect(text).toContain(`${10 - sent.length} more left out: over the size limit`);
+    });
+
+    it('CHAT-24: a note too long to send says so on its pin, here and elsewhere', () => {
+        const note = (locationId: string): CustomMapPin => ({
+            id: `mine_${locationId}`,
+            locationId,
+            label: 'Mine',
+            note: 'n'.repeat(601),
+            world: [0, 0, 0],
+            layerId: 'f1',
+            u: 0,
+            v: 0,
+            createdAt: 0,
+        });
+        const text = prompt({ customPinsForGame: [note('mill'), note('well')] });
+        const mine = (json(text, 'MAP_LANDMARKS') as { id: string }[]).find(
+            p => p.id === 'mine_mill',
+        );
+        expect(mine).toMatchObject({ label: 'Mine', noteLeftOut: 'over the size limit' });
+        expect(json(text, 'PLAYER_BREADCRUMB_NOTES_ELSEWHERE')).toEqual([
+            expect.objectContaining({ label: 'Mine', noteLeftOut: 'over the size limit' }),
+        ]);
+        expect(text).not.toContain('nnnn');
+    });
+
+    it('CHAT-24: a pin or a link with an id over 200 characters is not sent, the pin counted', () => {
+        const id = 'i'.repeat(201);
+        const link = (to: string) => ({ label: `To ${to.length}`, to });
+        const pins = [
+            pin(id, { label: 'Odd' }),
+            pin('door', { label: 'Mill Door', links: [link(id), link('i'.repeat(200))] }),
+        ];
+        const door = pin('door', { label: 'Mill Door', links: [link(id)] });
+        const text = prompt({ manifest: manifestWith([], pins), focusedLandmark: door });
+        expect(text).not.toContain(id);
+        expect(text).toContain('nearest first; 1 more left out: over the size limit');
+        expect(json(text, 'MAP_LANDMARKS')[0].links).toEqual([link('i'.repeat(200))]);
+        expect(json(text, 'FOCUSED_PIN')).not.toHaveProperty('links');
+    });
+
+    it('CHAT-24: a curated note over 600 characters leaves no empty shell, and is counted', () => {
+        const hint = (id: string, text: string) => ({
+            id,
+            locationIds: ['mill'],
+            requires: {},
+            excludes: {},
+            reveals: [],
+            isPlotSpoiler: false,
+            tiers: { '1': text, '2': text },
+        });
+        const graph = (...hints: ReturnType<typeof hint>[]): HintGraph => ({
+            schemaVersion: 1,
+            gameId: 'game',
+            hints,
+        });
+        const long = hint('long', 'h'.repeat(601));
+        const both = prompt({ hintGraph: graph(long, hint('short', 'Look up.')) });
+        expect((json(both, 'CURATED_AREA_NOTES') as { id: string }[]).map(h => h.id)).toEqual([
+            'short',
+        ]);
+        expect(both).toContain('1 more left out: over the size limit');
+        const alone = prompt({ hintGraph: graph(long) });
+        expect(part(alone, 'CURATED_AREA_NOTES')).toBeUndefined();
+        expect(alone).toContain('CURATED_AREA_NOTES: 1 left out: over the size limit.');
     });
 
     it('CHAT-24: over the whole, notes elsewhere go first, then the farthest pins, curated notes, Ref', () => {

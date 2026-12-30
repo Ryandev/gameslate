@@ -187,7 +187,7 @@ export const MapLayerSchema = z.object({
      * listed */
     revealWhen: ConditionSchema.optional(),
     /** the things to use in its rooms, by the catalogue's `roomThings` kinds: never drawn, told to
-     * the player's AI when they ask from that room (CHAT-20, sdk 0.57.0) */
+     * the player's AI when they ask from that room (CHAT-20, sdk 0.58.0) */
     things: z.array(RoomThingSchema).max(2000).optional(),
 });
 export type MapLayer = z.infer<typeof MapLayerSchema>;

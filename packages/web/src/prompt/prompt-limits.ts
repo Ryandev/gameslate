@@ -21,16 +21,21 @@ export const PROMPT_LIMITS = {
 
 /** one text of a section */
 export const PROMPT_TEXT_MAX = 600;
-/** the game's title, and a place's or a floor's name */
+/** the game's title, a place's or a floor's name, and an id */
 export const PROMPT_NAME_MAX = 200;
 
 /** A place's or floor's name as a question may carry it; nothing for one over the limit. */
 export const boundedName = (name: string): string | undefined =>
     name.length <= PROMPT_NAME_MAX ? name : undefined;
 
+/** A pin's or a hint's id, or a link's, as a question may carry it: never cut, for a cut one names nothing. */
+export const isSendableId = (id: string): boolean => id.length <= PROMPT_NAME_MAX;
+
+export const isLongText = (text: string): boolean => text.length > PROMPT_TEXT_MAX;
+
 /** The value without its texts over `PROMPT_TEXT_MAX`; undefined when it is one itself. */
 export function withoutLongTexts(value: unknown): unknown {
-    if (typeof value === 'string') return value.length > PROMPT_TEXT_MAX ? undefined : value;
+    if (typeof value === 'string') return isLongText(value) ? undefined : value;
     if (Array.isArray(value)) {
         return value.map(withoutLongTexts).filter(v => v !== undefined);
     }

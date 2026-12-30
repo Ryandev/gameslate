@@ -1,4 +1,9 @@
-import type { EvaluationContext, GameState, WalkthroughStep } from '@gameslate/sdk';
+import type {
+    EvaluationContext,
+    GameState,
+    WalkthroughChapter,
+    WalkthroughStep,
+} from '@gameslate/sdk';
 import { evaluate, spoilerKey, type SpoilerView, type WalkthroughReach } from '@gameslate/sdk';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { UnseenRow, useSpoilers } from './Spoilers.js';
@@ -42,6 +47,29 @@ export function stepView(
     const found = thing.found === 'unknown' ? 'unmet' : thing.found;
     const view = guideView(scope, { ...thing, found, kind: 'find' }, seen);
     return view === 'withheld' ? 'masked' : view;
+}
+
+/** Whether a chapter still ahead has a row at this level, by its name. */
+export function chapterView(
+    scope: SpoilerScope,
+    reach: WalkthroughReach,
+    c: WalkthroughChapter,
+    seen: Seen,
+) {
+    const found = reach.chapter(c.id);
+    const view = guideView(
+        scope,
+        {
+            key: spoilerKey.chapter(c.id),
+            found,
+            revealWhen: c.revealWhen,
+            title: c.title,
+            kind: 'find',
+        },
+        seen,
+    );
+    /* SPOILERS-54: a chapter ahead is counted, never a "?" row that opens */
+    return view === 'masked' ? 'withheld' : view;
 }
 
 /* MISSIONS-37: the steps NEXT went past, each as the chapter list draws it at this level */
