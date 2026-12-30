@@ -1276,6 +1276,11 @@ select {
     animation: map-closeup-in 150ms ease-out both;
 }
 
+/* a size taking over a picture that already covers its room: no second fade (MAP-614) */
+.map-closeup-img.is-swap {
+    animation: none;
+}
+
 @keyframes map-closeup-in {
     from {
         opacity: 0;

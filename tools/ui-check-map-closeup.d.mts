@@ -1,6 +1,5 @@
 export interface CloseUpRun {
     requests: string[];
-    requestsBeforeZoom: number;
     drawnAtZoom: string[];
     drawnFar: string[];
     neither: string[];

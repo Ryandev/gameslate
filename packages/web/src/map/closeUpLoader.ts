@@ -183,11 +183,17 @@ export class CloseUpLoader {
 
     private decoded(entry: Entry): void {
         if (!this.current(entry)) return;
+        /* a size replacing one that already covers its room takes over at once: the flat drawing
+         * stays cut and the picture shows without a fade, or the room would go flat and fade in */
+        const takesOver = [...this.entries.values()].some(
+            e => e !== entry && e.cell === entry.cell && e.state === 'drawn' && e.covering,
+        );
         entry.state = 'drawn';
-        entry.covering = this.env.fadeMs <= 0;
+        entry.covering = takesOver || this.env.fadeMs <= 0;
+        if (takesOver) entry.image.classList.add('is-swap');
         delete this.failed[entry.imageId];
         /* the flat drawing is cut when the fade has ended */
-        this.after(this.env.fadeMs, () => {
+        this.after(takesOver ? 0 : this.env.fadeMs, () => {
             if (!this.current(entry)) return;
             entry.covering = true;
             this.onChange();
@@ -203,8 +209,18 @@ export class CloseUpLoader {
         this.release(entry);
         const failures = (this.failed[entry.imageId]?.failures ?? 0) + 1;
         this.failed[entry.imageId] = { failures, atMs: this.env.nowMs() };
-        this.after(retryDelayMs(failures), () => this.run());
+        this.after(retryDelayMs(failures), () => this.retryDue(entry.imageId));
         this.run();
+    }
+
+    /* A timer may fire a little before `performance.now()` agrees it is due: the plan then holds
+     * the picture back, so the timer is set again for the rest. */
+    private retryDue(imageId: string): void {
+        this.run();
+        const failed = this.failed[imageId];
+        if (!failed) return;
+        const left = failed.atMs + retryDelayMs(failed.failures) - this.env.nowMs();
+        if (left > 0) this.after(Math.ceil(left), () => this.retryDue(imageId));
     }
 
     private after(ms: number, run: () => void): void {

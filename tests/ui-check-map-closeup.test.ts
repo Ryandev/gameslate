@@ -9,10 +9,67 @@ import {
     roomOfPicture,
     type CloseUpRun,
 } from '../tools/ui-check-map-closeup.mjs';
+import {
+    judgeAsks,
+    judgeLostRequest,
+    judgeNothingHeld,
+} from '../tools/ui-check-map-closeup-judges.mjs';
+
+const verdicts = (run: (expect: (ok: boolean, msg: string) => void) => void): string[] => {
+    const out: string[] = [];
+    run((ok, msg) => void (ok || out.push(msg)));
+    return out;
+};
+
+describe('MAP-620: the asks, the holds after a drop and a lost request are judged', () => {
+    const ask = (zoom: number, zooming = false) => ({ id: 'close-hall-mid-s', zoom, zooming });
+
+    it('MAP-615: an ask is judged where it was made: under the layer from, or while zooming, fails', () => {
+        expect(verdicts(e => judgeAsks('x', [ask(2), ask(3.2)], 2, e))).toEqual([]);
+        expect(verdicts(e => judgeAsks('x', [ask(1.5)], 2, e))).toEqual([
+            expect.stringContaining('MAP-615'),
+        ]);
+        expect(verdicts(e => judgeAsks('x', [ask(3.2, true)], 2, e))).toEqual([
+            expect.stringContaining('MAP-612'),
+        ]);
+    });
+
+    it('MAP-616: a made picture still holding its src after a zoom out or a floor change fails; none passes', () => {
+        expect(verdicts(e => judgeNothingHeld('x', 'the zoom out', [], e))).toEqual([]);
+        expect(
+            verdicts(e => judgeNothingHeld('x', 'the zoom out', ['close-hall-mid-l'], e)),
+        ).toEqual([expect.stringContaining('close-hall-mid-l')]);
+        expect(
+            verdicts(e => judgeNothingHeld('x', 'a change of floor', ['close-hall-se-s'], e)),
+        ).toEqual([expect.stringContaining('a change of floor')]);
+    });
+
+    const lost = {
+        aborted: 1,
+        urls: ['/maps/close-hall-mid-s.webp', '/maps/close-hall-mid-s.webp?again=1'],
+        picture: 'close-hall-mid-s',
+        drawn: true,
+        neither: [] as string[],
+    };
+
+    it('MAP-617: a lost request followed by a retry, the room drawn and no frame bare passes', () => {
+        expect(verdicts(e => judgeLostRequest('x', lost, e))).toEqual([]);
+    });
+
+    it.each([
+        ['a request that was never lost', { aborted: 0 }, 'MAP-620'],
+        ['no retry under its own address', { urls: lost.urls.slice(0, 1) }, 'MAP-617'],
+        ['the room never drawn', { drawn: false }, 'MAP-617'],
+        ['a frame with neither drawing', { neither: ['hall_mid'] }, 'MAP-617'],
+    ])('MAP-617: fails on %s', (_what, over, id) => {
+        const out = verdicts(e => judgeLostRequest('x', { ...lost, ...over }, e));
+        expect(out).toHaveLength(1);
+        expect(out[0]).toContain(id);
+    });
+});
 
 const good: CloseUpRun = {
     requests: ['close-hall-mid-s', 'close-hall-se-s'],
-    requestsBeforeZoom: 0,
     drawnAtZoom: ['hall_mid'],
     drawnFar: ['hall_se'],
     neither: [],
@@ -41,7 +98,6 @@ describe('MAP-620: the close-picture check judges what the Map did', () => {
     });
 
     it.each([
-        ['a picture asked for before the zoom', { requestsBeforeZoom: 2 }, 'MAP-615'],
         ['a request for the room held back', { requests: ['close-hall-held-s'] }, 'MAP-615'],
         ['a request for the room not listed', { requests: ['close-hall-unbuilt-l'] }, 'MAP-615'],
         ['the held-back room drawn', { drawnFar: ['hall_se', 'hall_held'] }, 'MAP-615'],

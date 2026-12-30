@@ -19,6 +19,13 @@ import { demoCloseUp } from './make-demo-closeups.mjs';
 import { MODE_BUTTON } from './ui-check-map-tools.mjs';
 import { settledWidth, viewportWidth, zoomByKeys } from './ui-check-map-zoom.mjs';
 import { openPanel } from './ui-check-nav.mjs';
+import { installWatch } from './ui-check-map-closeup-page.mjs';
+import {
+    heldNow,
+    judgeFlow,
+    loseFirstRequestOf,
+    showOtherFloor,
+} from './ui-check-map-closeup-flow.mjs';
 
 export const SIZES = [
     ['iPad', { width: 1180, height: 820 }],
@@ -56,7 +63,7 @@ export const roomOfPicture = id =>
         .replace('-', '_');
 
 /**
- * The verdicts of one run. `r`: `requests` (picture ids asked for, in order), `requestsBeforeZoom`,
+ * The verdicts of one run. `r`: `requests` (picture ids asked for, in order),
  * `drawnAtZoom` and `drawnFar` (rooms with a picture on the page), `neither` (rooms a frame had no
  * drawing of), `maxBytes`, `droppedMs` (null: never), `outline` ({ drawn, requests }).
  */
@@ -67,10 +74,6 @@ export function judgeCloseUp(at, r, expect) {
         `${at}: the floor drew no close picture, so nothing was measured (MAP-620)`,
     );
     if (r.drawnAtZoom.length === 0) return;
-    expect(
-        r.requestsBeforeZoom === 0,
-        `${at}: ${r.requestsBeforeZoom} close pictures were asked for before the zoom reached the layer's from (MAP-615)`,
-    );
     const asked = r.requests.map(roomOfPicture).filter(room => NEVER_ASKED.includes(room));
     const shown = [...r.drawnAtZoom, ...r.drawnFar].filter(room => NEVER_ASKED.includes(room));
     expect(
@@ -147,15 +150,8 @@ function declaredPictures() {
 /* in the page: looks at every frame, from now until `closeUpSampler.stop` */
 function installSampler({ shown, declared }) {
     const state = { neither: {}, maxBytes: 0, ringed: {}, ringBytesMax: 0, stopped: false };
-    /* every picture the page makes, so one still decoding is counted as held too */
-    const made = [];
-    const Native = window.Image;
-    window.Image = class extends Native {
-        constructor(...args) {
-            super(...args);
-            made.push(this);
-        }
-    };
+    /* every picture the page makes (`installWatch`), so one still decoding is counted as held too */
+    const { made } = window.closeUpWatch;
     /* the layer's load ring is the screen and half a screen round it: which rooms touch it, and
      * what the smallest pictures of those would add up to */
     const lookRing = (svg, stage) => {
@@ -279,13 +275,15 @@ async function dragMap(page, dx, dy) {
 }
 
 /** One engine at one size: the whole run, as the page saw it. */
-async function runAt(page, requests) {
+async function runAt(page, trace) {
+    const { requests } = trace;
     await openPanel(page, 'Map');
     await showCloseRooms(page);
     await page.waitForLoadState('networkidle', { timeout: PICTURE_WAIT_MS }).catch(() => undefined);
     const fitted = await settledWidth(page);
+    await page.evaluate(installWatch, { fitted });
     await page.evaluate(installSampler, { shown: SHOWN_CELLS, declared: declaredPictures() });
-    const requestsBeforeZoom = requests.length;
+    const lost = await loseFirstRequestOf(page, 'hall_mid', roomOfPicture);
 
     await zoomTo(page, fitted, ZOOMED_IN);
     await waitFor(page, async () => (await drawnRooms(page)).includes('hall_mid'));
@@ -301,17 +299,27 @@ async function runAt(page, requests) {
     for (let i = 0; i < 6; i++) await dragMap(page, 260, 260);
     await waitFor(page, async () => (await drawnRooms(page)).includes('hall_mid'), 5000);
 
-    const seen = await page.evaluate(() => {
-        window.closeUpSampler.stopped = true;
-        return window.closeUpSampler;
-    });
-
-    /* zoomed out: how long until nothing is left of them */
+    /* zoomed out: how long until nothing is left of them; the sampler looks until the drop is judged */
     for (let i = 0; i < 30 && (await viewportWidth(page)) > fitted * ZOOMED_OUT; i++)
         await zoomByKeys(page, '-', 1);
     const out = globalThis.performance.now();
     const gone = await waitFor(page, async () => (await imagesOnPage(page)) === 0, 3000);
     const droppedMs = gone ? Math.round(globalThis.performance.now() - out) : null;
+    const heldAfterZoomOut = await heldNow(page);
+    const seen = await page.evaluate(() => {
+        window.closeUpSampler.stopped = true;
+        return window.closeUpSampler;
+    });
+
+    /* a change of floor: what was drawn on the floor left is let go, one still decoding too */
+    await zoomTo(page, fitted, ZOOMED_IN);
+    await waitFor(page, async () => (await drawnRooms(page)).includes('hall_mid'));
+    const switched = await showOtherFloor(page, FLOOR_NAME);
+    await page.waitForTimeout(500);
+    const heldAfterFloor = switched ? await heldNow(page) : [];
+    await showCloseRooms(page);
+    await zoomTo(page, fitted, ZOOMED_IN);
+    const asks = await page.evaluate(() => window.closeUpWatch.asks);
 
     /* Outline: zoomed in again, nothing is drawn or asked for */
     const askedBefore = requests.length;
@@ -327,7 +335,11 @@ async function runAt(page, requests) {
 
     return {
         requests: [...requests],
-        requestsBeforeZoom,
+        asks,
+        heldAfterZoomOut,
+        floorSwitched: switched,
+        heldAfterFloor,
+        lost: { ...lost, urls: [...trace.urls], neither: Object.keys(seen.neither) },
         drawnAtZoom,
         drawnFar,
         neither: Object.keys(seen.neither),
@@ -380,23 +392,24 @@ export async function checkMapCloseUp({ browser, engine, game, url, expect }) {
             /* level 2: the room the layer holds back is fog, not drawn whole (MAP-607) */
             await seedSpoilers(ctx, spoilerPrefs([game], 'found'));
             const page = await ctx.newPage();
-            const requests = [];
+            const trace = { requests: [], urls: [] };
             page.on('request', r => {
                 const id = /\/maps\/(close-[\w.-]+)\.\w+/.exec(r.url())?.[1];
-                if (id) requests.push(id);
+                if (!id) return;
+                trace.requests.push(id);
+                trace.urls.push(r.url());
             });
             await page.goto(url);
             await page.waitForFunction(g => localStorage.getItem('mabel.lastGameId') === g, game);
-            const result = await runAt(page, requests);
+            const result = await runAt(page, trace);
             console.log(
                 `[${game}] the Map's close pictures, ${engine}, ${size}: ${result.drawnAtZoom.length} drawn`,
             );
             if (result.drawnAtZoom.length > 0) reachedAt.add(where(engine, size));
-            judgeCloseUp(
-                `[${game}] the Map's close pictures, ${engine}, ${size}`,
-                result,
-                (ok, msg) => expect(game, ok, msg),
-            );
+            const at = `[${game}] the Map's close pictures, ${engine}, ${size}`;
+            const report = (ok, msg) => expect(game, ok, msg);
+            judgeCloseUp(at, result, report);
+            judgeFlow(at, result, demoCloseUp().from, report);
         } finally {
             await ctx.close();
         }

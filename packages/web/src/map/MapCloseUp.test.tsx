@@ -219,3 +219,57 @@ describe('MAP-619: a layer without close pictures is drawn as before', () => {
         );
     });
 });
+
+describe('MAP-614: a room that settles on a bigger picture is never left with neither', () => {
+    it('MAP-614: the large picture takes over a covering small one with the flat drawing still cut and no new fade', async () => {
+        reduceMotion(false);
+        const sizes = {
+            from: 2,
+            cells: {
+                mid: {
+                    box: [350, 200, 100, 100],
+                    images: [
+                        { id: 'mid-100', width: 100, height: 100 },
+                        { id: 'mid-200', width: 200, height: 200 },
+                    ],
+                },
+            },
+        } as never;
+        const scale = { ppu: 0.5 };
+        const swapCamera: CloseUpFeed['camera'] = {
+            onFrame: camera.onFrame,
+            screenView: () => ({ ...screen, cssPixelsPerUnit: scale.ppu }),
+        };
+        const feed = feedOf({
+            camera: swapCamera,
+            closeUp: sizes,
+            built: new Set(['mid-100', 'mid-200']),
+        });
+        const { container } = render(
+            <BaseMap
+                {...baseOf({
+                    closeUp: feed,
+                    view: { ...view, layer: { id: 'f1', name: 'Hall', closeUp: sizes } as never },
+                })}
+            />,
+        );
+        await act(async () => {
+            decodes[0]?.();
+            await Promise.resolve();
+        });
+        await later();
+        expect(clipCells(container)).toEqual([]);
+        scale.ppu = 2;
+        act(() => listeners.forEach(l => l()));
+        await later();
+        expect(made).toHaveLength(2);
+        await act(async () => {
+            decodes[1]?.();
+            await Promise.resolve();
+        });
+        expect(clipCells(container)).toEqual([]);
+        const shown = container.querySelectorAll('.map-closeup [data-close-cell="mid"] img');
+        expect([...shown]).toEqual([made[1]]);
+        expect(made[1]?.classList.contains('is-swap')).toBe(true);
+    });
+});

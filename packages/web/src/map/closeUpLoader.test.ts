@@ -221,4 +221,19 @@ describe('MAP-617: a picture that does not come is asked for again at the retry 
         expect(run.asked).toHaveLength(3);
         expect(run.asked[2]?.image.getAttribute('src')).toBe('/maps/mid-100.webp?again=2');
     });
+
+    it('MAP-617: a retry timer that fires 1 ms before the clock says it is due asks again when it is', async () => {
+        const run = start();
+        run.asked[0]?.fail();
+        await settle();
+        run.advance(999);
+        const [handle, early] = [...run.timers][0] ?? [];
+        run.timers.delete(Number(handle));
+        early?.run();
+        expect(run.asked).toHaveLength(1);
+        expect(run.timers.size).toBe(1);
+        run.advance(1);
+        expect(run.asked).toHaveLength(2);
+        expect(run.asked[1]?.image.getAttribute('src')).toBe('/maps/mid-100.webp?again=1');
+    });
 });
