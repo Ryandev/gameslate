@@ -183,7 +183,7 @@ const INSTALL_SCENE = {
 const install =
     () => `<section class="screen need" id="install" aria-labelledby="install-t"><div class="w"><h2 id="install-t">Three steps and you’re playing</h2><p class="soft">No second computer needed. ${esc(NAME)} is just a web page: your phone, your tablet or a spare monitor can show it.</p>
 <div class="pic">${scene('', INSTALL_SCENE)}</div>
-<ol><li><strong>Install</strong>Free, on your gaming PC.<span class="dl"><a class="btn" href="${faqLink('linux')}">${icon('linux')}Linux</a><a class="btn" ${to(RELEASES_URL)}>${icon('windows')}Windows</a></span><small>Windows is in testing.</small></li><li><strong>Scan</strong>${esc(NAME)} opens on your PC when it’s installed. Press <b>Connect a phone or tablet</b> there, and scan the code with it. Then press <b>Add a device</b> and scan that code too.</li><li><strong>Play</strong>Start your game. ${esc(NAME)} asks to read it, then to build its maps. Allow both, and the map follows you.</li></ol></div></section>`;
+<ol><li><strong>Install</strong>Free, on your gaming PC.<span class="dl"><a class="btn" href="${faqLink('linux')}">${icon('linux')}Linux</a><a class="btn" ${to(RELEASES_URL)}>${icon('windows')}Windows</a></span><small>Windows is in testing.</small></li><li><strong>Scan</strong>${esc(NAME)} opens on your PC when it’s installed. Press <b>Connect a phone or tablet</b> there, and scan the code with your phone. Then press <b>Add a device</b>, and type its eight digits on the phone.</li><li><strong>Play</strong>Start your game. ${esc(NAME)} asks to read it, then to build its maps. Allow both, and the map follows you.</li></ol></div></section>`;
 
 const table = (caption, small, rows, cls) =>
     `<table${cls ? ` class="${cls}"` : ''}><caption>${caption}<small>${small}</small></caption><tbody>${rows.join('')}</tbody></table>`;
@@ -216,7 +216,7 @@ const FIX = {
                 ),
                 ask(
                     'The map is empty',
-                    `Tap the cog at the top. Tap <b>Supported games</b>, then your game, then <b>Build</b>. ${esc(NAME)} then makes the map from your copy of the game.`,
+                    `Tap the cog at the top. Tap <b>Supported games</b>, then your game, then <b>Build</b> or <b>Review files</b>. ${esc(NAME)} then makes the map from your copy of the game.`,
                 ),
                 ask(
                     'Building the map is slow',

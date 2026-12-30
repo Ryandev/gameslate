@@ -1569,7 +1569,7 @@ html:has(dialog[open]) {
         sans-serif;
     cursor: pointer;
 }
-.htabs button:hover {
+.htabs button:not([aria-selected='true']):hover {
     background: var(--hover);
 }
 .htabs [aria-selected='true'] {

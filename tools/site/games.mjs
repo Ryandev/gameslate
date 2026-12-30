@@ -19,6 +19,7 @@ const PORTS = {
     '2 Ship 2 Harkinian': [
         ['Get 2 Ship 2 Harkinian', 'https://github.com/2ship2harkinian/2ship2harkinian'],
     ],
+    Dusklight: [['Get Dusklight', 'https://github.com/TwilitRealm/dusklight']],
     'dsda-doom': [['Get dsda-doom', 'https://github.com/dsda-org/dsda-doom']],
     'Perfect Dark PC port': [
         ['Get the PC port', 'https://github.com/perfect-dark-pc-port/perfect_dark'],
@@ -49,13 +50,28 @@ const PLUGIN_SYSTEM = {
     ps3: ['PlayStation 3', 'RPCS3'],
     xbox360: ['Xbox 360', 'Xenia Canary'],
 };
-/* a PC game: the port it is read from, and its name on the list where that is the port's */
+/* a PC game: the port it is read from, its name on the list where that is the port's, and the console
+ * its own disc or cartridge is for where the plugin reads that too */
+const NINTENDO_64 = PLUGIN_SYSTEM.n64;
 const PC_GAME = {
     doom: { runsIn: 'dsda-doom', title: 'Doom' },
     'perfect-dark': { runsIn: 'Perfect Dark PC port' },
     'timesplitters-2': { runsIn: 'TimeSplitters 2 Redux' },
-    'ship-of-harkinian': { runsIn: 'Ship of Harkinian', title: 'Ship of Harkinian' },
-    '2ship2harkinian': { runsIn: '2 Ship 2 Harkinian', title: '2 Ship 2 Harkinian' },
+    'ship-of-harkinian': {
+        runsIn: 'Ship of Harkinian',
+        title: 'Ship of Harkinian',
+        console: NINTENDO_64,
+    },
+    '2ship2harkinian': {
+        runsIn: '2 Ship 2 Harkinian',
+        title: '2 Ship 2 Harkinian',
+        console: NINTENDO_64,
+    },
+    'twilight-princess': {
+        runsIn: 'Dusklight',
+        title: 'Dusklight',
+        console: PLUGIN_SYSTEM.gamecube,
+    },
     blasphemous: {
         runsIn: 'Steam',
         links: [['Blasphemous on Steam', 'https://store.steampowered.com/app/774361/']],
@@ -79,20 +95,27 @@ const TESTED = {
 /** The verifications that put a game on the list: a run of it was checked against its screen. */
 export const LISTED = ['live_played', 'live_route', 'tas_verified', 'shared_save'];
 
-const IN_EMULATOR = / in emulator$/;
-const ON = / \((Linux|Windows) x64\)$/;
+/* how the records write where a build runs: "(Linux x64)", or ", Windows (not run)" */
+const IN_EMULATOR = /(?: in emulator|, in RetroArch's \w+ core(?: \([^)]*\))?)$/;
+const ON = /(?: \((Linux|Windows) x64\)|, (Linux|Windows)(?: \(not run\))?)$/;
+const systemOf = build => {
+    const on = ON.exec(build.label);
+    return on?.[1] ?? on?.[2] ?? 'Linux';
+};
+/* the app opens a program on Windows only when it was run and checked there */
+const runsOnWindows = build => systemOf(build) === 'Windows' && LISTED.includes(build.verification);
 
 /* a build as the table shows it: its version without the system in brackets, or a checksum */
 const buildRow = (build, runsIn) => {
-    const on = ON.exec(build.label)?.[1] ?? 'Linux';
     const demo = /WebAssembly/.test(build.label);
     const [level, tested] = TESTED[build.verification];
     return {
         version: build.label
             .replace(ON, '')
             .replace(IN_EMULATOR, '')
+            .replace(/^GameCube, /, '')
             .replace(/ \((?:sha1|md5) [^)]*\)$/, ''),
-        system: demo ? 'Any' : on,
+        system: demo ? 'Any' : systemOf(build),
         runsIn: demo ? 'Website demo' : runsIn,
         level,
         tested,
@@ -155,7 +178,7 @@ function entryOf(game, { system, runsIn, title, builds, links }, readsEmulators)
     };
     const missing = windowsRow(entry, readsEmulators);
     if (missing) entry.rows.push(missing);
-    entry.windows = missing ? missing.tested : 'In testing';
+    entry.windows = missing?.tested ?? (builds.some(runsOnWindows) ? 'In testing' : 'Missing');
     return entry;
 }
 
@@ -189,14 +212,14 @@ function entriesOf(plugin, game, readsEmulators) {
             readsEmulators,
         ),
     ];
-    if (cartridge.length > 0)
+    if (cartridge.length > 0) {
+        if (!pc.console)
+            throw new Error(`${game.gameId}: tools/site/games.mjs does not say its console`);
+        const [system, runsIn] = pc.console;
         entries.push(
-            entryOf(
-                game,
-                { system: 'Nintendo 64', runsIn: 'RetroArch', title: name, builds: cartridge },
-                readsEmulators,
-            ),
+            entryOf(game, { system, runsIn, title: name, builds: cartridge }, readsEmulators),
         );
+    }
     return entries;
 }
 
@@ -214,7 +237,7 @@ export function siteGames(support, { readsEmulators }) {
     return { systems, entries, count: new Set(entries.map(e => e.gameId)).size };
 }
 
-/** The PC games Windows reads, each with its versions: the builds a record says ran there. */
+/** The PC games Windows reads, each with its versions: the builds a record says ran there and were checked. */
 export function windowsPcGames(support) {
     return support.plugins
         .flatMap(p => p.games)
@@ -222,7 +245,7 @@ export function windowsPcGames(support) {
             name: PC_GAME[g.gameId]?.title ?? g.title,
             gameId: g.gameId,
             versions: g.builds
-                .filter(b => ON.exec(b.label)?.[1] === 'Windows')
+                .filter(runsOnWindows)
                 .map(b => /(\d+(?:\.\d+)+)/.exec(b.label)?.[1])
                 .filter(Boolean),
         }))

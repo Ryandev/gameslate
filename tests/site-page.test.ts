@@ -251,16 +251,21 @@ describe('the page about the warning', () => {
     const page = parse(PAGES['the warning page']);
 
     it('SITE-27: names what to press as the app’s own page for a new device does', () => {
-        const app = words(
-            parse(
-                landingPage({
-                    authorityName: `${PRODUCT_NAME} on gaming-pc`,
-                    host: 'gaming-pc.local:4311',
-                    hostname: 'gaming-pc.local',
-                    namedHost: null,
-                }),
-            ).body,
-        );
+        const appAt = (namedHost: string | null) =>
+            words(
+                parse(
+                    landingPage({
+                        authorityName: `${PRODUCT_NAME} on gaming-pc`,
+                        host: 'gaming-pc.local:4311',
+                        hostname: 'gaming-pc.local',
+                        namedHost,
+                    }),
+                ).body,
+            );
+        const app = appAt(null);
+        /* an iPhone that scanned the code is on the PC's address, and goes to its name first */
+        expect(appAt('gaming-pc.local:4311')).toMatch(/One more tap: iPhone and iPad.*Continue/);
+        expect(PRESS.apple[0]).toMatch(/“One more tap”, tap <strong>Continue<\/strong>/);
         const bold = [...page.querySelectorAll('ol strong')].map(b => words(b));
         expect(bold.length).toBeGreaterThan(12);
         for (const b of bold)
@@ -272,8 +277,9 @@ describe('the page about the warning', () => {
 
     it('SITE-27: says what comes next, why, when to stop and how to undo it', () => {
         const all = words(page.body);
-        expect(all).toMatch(/this device isn’t paired yet/);
-        expect(all).toMatch(/press Add a device/);
+        expect(all).toMatch(/then says Pair this device/);
+        expect(read('packages/web/src/panels/UnpairedPage.tsx')).toContain('Pair this device');
+        expect(all).toMatch(/press Add a device, and type the eight digits/);
         for (const h of ['Why does it happen?', 'When should I stop?', 'Can I undo it?'])
             expect([...page.querySelectorAll('h2')].map(x => words(x))).toContain(h);
         expect(

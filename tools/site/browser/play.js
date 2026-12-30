@@ -73,7 +73,7 @@
         };
         frame.contentWindow.postMessage(
             {
-                type: 'gameslate-stage:layout',
+                type: 'mabel-stage:layout',
                 game: box(tv.querySelector('.scrn'), 0),
                 app: box(tablet, Number.parseFloat(getComputedStyle(tablet).paddingLeft) + 1),
             },
@@ -83,12 +83,12 @@
     addEventListener('message', e => {
         if (!frame || e.origin !== location.origin || e.source !== frame.contentWindow) return;
         const { type } = e.data ?? {};
-        if (type === 'gameslate-stage:here') {
+        if (type === 'mabel-stage:here') {
             frame.classList.add('here');
             layout();
         }
-        if (type === 'gameslate-stage:loading') loading(e.data);
-        else if (type === 'gameslate-stage:using') using(e.data.what);
+        if (type === 'mabel-stage:loading') loading(e.data);
+        else if (type === 'mabel-stage:using') using(e.data.what);
     });
     new ResizeObserver(layout).observe(stage);
 

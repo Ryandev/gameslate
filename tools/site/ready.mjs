@@ -28,7 +28,7 @@ export function notReady({ release, version, readsEmulators, missingPictures }) 
         );
     if (missingPictures.length > 0)
         problems.push(
-            `the front page's tabs have no pictures (SITE-07): GAMESLATE_SITE_PICTURES must name a folder with ${missingPictures.join(', ')}`,
+            `the front page's tabs have no pictures (SITE-07): MABEL_SITE_PICTURES must name a folder with ${missingPictures.join(', ')}`,
         );
     return problems;
 }
@@ -42,8 +42,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         readsEmulators: await readsEmulatorsOnWindows(),
         missingPictures: missingTabPictures(picturesFolder()),
     });
-    if (process.env.GAMESLATE_SITE_SUPPORT)
-        problems.push('GAMESLATE_SITE_SUPPORT is set: the support data is not the one kept here');
+    if (process.env.MABEL_SITE_SUPPORT)
+        problems.push('MABEL_SITE_SUPPORT is set: the support data is not the one kept here');
     for (const p of problems) console.error(`not published: ${p}`);
     if (problems.length > 0) process.exit(1);
     console.log(`the site is ${version}'s`);

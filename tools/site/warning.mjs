@@ -16,14 +16,14 @@ export const PRESS = {
         `Tap <strong>Proceed</strong>. ${n} opens.`,
     ],
     apple: [
-        'Scan the code on your PC. A page opens in Safari.',
+        'Scan the code on your PC. A page opens in Safari. If it says “One more tap”, tap <strong>Continue</strong>.',
         `Tap <strong>Download ${n}’s certificate</strong>, then <strong>Allow</strong>, then <strong>Close</strong>.`,
         `Open the Settings app. Near the top, tap <strong>Profile Downloaded</strong>. Check that the name starts with “${n} on”. Tap <strong>Install</strong> and type your passcode. Tap <strong>Install</strong> again, then <strong>Done</strong>.`,
         `Still in Settings, tap <strong>General</strong>, <strong>About</strong>, then <strong>Certificate Trust Settings</strong>. Turn on ${n}, and tap <strong>Continue</strong>.`,
     ],
 };
 const steps = list => `<ol>${list.map(s => `<li>${s}</li>`).join('')}</ol>`;
-const NEXT = `${n} then says this device isn’t paired yet. On your PC, press <strong>Add a device</strong>, and scan that code too.`;
+const NEXT = `${n} then says <strong>Pair this device</strong>. On your PC, press <strong>Add a device</strong>, and type the eight digits it shows into your phone.`;
 
 export function renderWarningPage() {
     return textPage({

@@ -1,7 +1,7 @@
 /*
  * The pictures in a game's gallery (docs/specs/site.md, SITE-26). Doom's are Freedoom, taken from the
  * demo at build. Any other game's come from a folder with a `pictures.json`, which is not in the
- * repository: `GAMESLATE_SITE_PICTURES` names it for a look on this machine. A view with no
+ * repository: `MABEL_SITE_PICTURES` names it for a look on this machine. A view with no
  * picture gets no page, and a game with none gets no gallery.
  *
  *   { "<gameId>": { "credit": "…", "game": { "file": "x.webp", "alt": "…" },
@@ -50,7 +50,7 @@ const FREEDOOM = {
 };
 
 /** The folder with games' own pictures, or null: no such folder is part of the repository. */
-export const picturesFolder = (env = process.env) => env.GAMESLATE_SITE_PICTURES || null;
+export const picturesFolder = (env = process.env) => env.MABEL_SITE_PICTURES || null;
 
 /** Every game's pictures, by game id; each `src` is from the site's root. */
 export function readPictures(folder = picturesFolder()) {

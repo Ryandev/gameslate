@@ -1,7 +1,7 @@
 /*
  * The pictures of the front page's tabs (docs/specs/site.md, SITE-07): the app beside a different game
  * in each. They hold game art, so they are not in the repository: they come from the folder the
- * games' own pictures do (`GAMESLATE_SITE_PICTURES`), by the names below. A tab with no picture shows its
+ * games' own pictures do (`MABEL_SITE_PICTURES`), by the names below. A tab with no picture shows its
  * words in the frame, never another game's picture, and the site is not published so (SITE-28).
  */
 import fs from 'node:fs';

@@ -114,7 +114,7 @@ describe('WINGAME-22: the site’s short answer', () => {
         expect(page).toMatch(/The other PC games and consoles need Linux for now/);
         expect(page).toMatch(/A modded game may show wrong things/);
         expect(page).toContain(`href="${WINDOWS_URL}"`);
-        expect(WINDOWS_URL).toMatch(/gameslate#install$/);
+        expect(WINDOWS_URL).toMatch(/mabelguide#install$/);
     });
 });
 

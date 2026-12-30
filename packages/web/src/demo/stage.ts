@@ -18,7 +18,7 @@ const Rect = z.object({
     height: z.number().finite().min(0),
 });
 const LayoutSchema = z.object({
-    type: z.literal('gameslate-stage:layout'),
+    type: z.literal('mabel-stage:layout'),
     game: Rect,
     app: Rect,
 });
@@ -26,7 +26,7 @@ export type StageLayout = z.infer<typeof LayoutSchema>;
 
 /** What the page around it is told of the loading, for its two progress lines. */
 export interface StageLoading {
-    type: 'gameslate-stage:loading';
+    type: 'mabel-stage:loading';
     loaded: number;
     total: number;
     game: 'getting' | 'starting' | 'running' | 'failed';
@@ -73,7 +73,7 @@ export function stageLoading(
     const sum = (list: number[]): number => list.reduce((a, b) => a + b, 0);
     const game = gameState(steps);
     return {
-        type: 'gameslate-stage:loading',
+        type: 'mabel-stage:loading',
         loaded: sum(Object.values(all).map(d => d.loaded)),
         total: sum(Object.values(sizes)),
         game,
@@ -109,15 +109,13 @@ export function startStage(sizes: FileSizes, win: Window = window): void {
     /* a press on the app takes the keyboard off the game, whose frame says so by itself */
     win.document
         .getElementById('app')
-        ?.addEventListener('pointerdown', () =>
-            tell({ type: 'gameslate-stage:using', what: 'app' }),
-        );
+        ?.addEventListener('pointerdown', () => tell({ type: 'mabel-stage:using', what: 'app' }));
     /* it reports for as long as the page lives, so nothing ever stops listening */
     for (const source of [loadSteps, downloads, engineBridge]) void source.subscribe(report);
-    tell({ type: 'gameslate-stage:here' });
+    tell({ type: 'mabel-stage:here' });
     report();
 }
 
 /** Says the game has the keyboard, to the page around this one. */
 export const tellGameHasKeys = (win: Window = window): void =>
-    win.parent.postMessage({ type: 'gameslate-stage:using', what: 'game' }, win.location.origin);
+    win.parent.postMessage({ type: 'mabel-stage:using', what: 'game' }, win.location.origin);

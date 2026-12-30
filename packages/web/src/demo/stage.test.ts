@@ -7,7 +7,7 @@ import { isStage, layoutFrom, stageLoading, startStage, tellGameHasKeys } from '
 /* The demo on the site's own screens (docs/specs/site.md, SITE-25). */
 const ORIGIN = 'https://site.test';
 const rect = { left: 1, top: 2, width: 30, height: 40 };
-const layout = { type: 'gameslate-stage:layout', game: rect, app: { ...rect, left: 50 } };
+const layout = { type: 'mabel-stage:layout', game: rect, app: { ...rect, left: 50 } };
 const DONE: LoadSteps = {
     engineFiles: 'done',
     gameFiles: 'done',
@@ -33,7 +33,7 @@ describe('the demo on the front page’s screens', () => {
         expect(from({ source: {} })).toBeUndefined();
         expect(from({ data: { ...layout, app: { ...rect, width: '100%' } } })).toBeUndefined();
         expect(from({ data: { ...layout, app: { ...rect, width: Infinity } } })).toBeUndefined();
-        expect(from({ data: 'gameslate-stage:layout' })).toBeUndefined();
+        expect(from({ data: 'mabel-stage:layout' })).toBeUndefined();
     });
 
     it('SITE-25: says how far the game and the app are, a step at a time', () => {
@@ -94,7 +94,7 @@ describe('the stage as it runs', () => {
 
     it('SITE-25: sits where it is told, reports each change and says which screen is in use', () => {
         startStage({ 'a.wad': 10 });
-        expect(sent[0]).toEqual({ type: 'gameslate-stage:here' });
+        expect(sent[0]).toEqual({ type: 'mabel-stage:here' });
         expect(sent[1]).toMatchObject({ game: 'getting', app: 'opening', loaded: 0, total: 10 });
         expect(root.dataset.stage).toBe('loading');
         window.dispatchEvent(
@@ -111,9 +111,9 @@ describe('the stage as it runs', () => {
         expect(sent.at(-1)).toMatchObject({ app: 'waiting' });
         expect(root.dataset.app).toBe('waiting');
         document.getElementById('app')?.dispatchEvent(new Event('pointerdown'));
-        expect(sent.at(-1)).toEqual({ type: 'gameslate-stage:using', what: 'app' });
+        expect(sent.at(-1)).toEqual({ type: 'mabel-stage:using', what: 'app' });
         tellGameHasKeys();
-        expect(sent.at(-1)).toEqual({ type: 'gameslate-stage:using', what: 'game' });
+        expect(sent.at(-1)).toEqual({ type: 'mabel-stage:using', what: 'game' });
         /* the reading that stops is told too */
         loadSteps.set('live', 'working');
         engineBridge.setStatus({ state: 'failed', message: 'over-time' });

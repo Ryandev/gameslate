@@ -14,7 +14,7 @@ export const SOH_GAMES = ['ship-of-harkinian', '2ship2harkinian'];
 /** The plugin version whose record SHOWS and NOT_TRACKED were last read against. A test fails once
  * the release carries a newer one (SITE-20): read what changed in both games' README.md and
  * support.json since this version, correct the lists, then name the new one here. */
-export const READ_AGAINST = '0.8.51';
+export const READ_AGAINST = '0.8.54';
 
 export const SHOWS = [
     {
@@ -56,7 +56,7 @@ export const NOT_TRACKED = [
 ];
 
 export const REPORT_STEPS = [
-    `In ${NAME}, open Settings, then About. If something went wrong inside ${NAME}, “Report a problem” shows the text it would send, and sends nothing until you choose “Open on GitHub (sends this text to GitHub)”.`,
+    `If something went wrong inside ${NAME}, open its Settings, then “Report a problem”. It shows the text it would send, and sends nothing until you choose “Open on GitHub (sends this text to GitHub)”.`,
     'For anything else, such as a chest that did not tick or a map that is wrong, open an issue on the plugin’s page and say which game and version you play, what the app showed and what the game showed.',
 ];
 

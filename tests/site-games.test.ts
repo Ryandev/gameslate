@@ -103,6 +103,21 @@ describe("the front page's games", () => {
         expect(both[1].rows.some(r => /9\.3\.3/.test(r.version))).toBe(false);
     });
 
+    it('SITE-10: a port whose plugin also reads the disc is under the disc’s own console', () => {
+        const both = entries.filter(e => e.gameId === 'twilight-princess');
+        expect(both.map(e => [e.system, e.title, e.runsIn])).toEqual([
+            ['PC', 'Dusklight', 'Dusklight'],
+            ['GameCube', 'Twilight Princess', 'RetroArch'],
+        ]);
+        expect(both[1].rows.map(r => [r.version, r.system])).toEqual([
+            ['US disc', 'Linux'],
+            ['Any', 'Windows'],
+        ]);
+        expect(words(pageOf(both[0]).querySelector('#game-title')?.nextElementSibling)).toBe(
+            'The PC version of Twilight Princess',
+        );
+    });
+
     it('SITE-10: the most stars come first, and every game has an address of its own', () => {
         for (const s of systems) {
             const stars = s.entries.map(e => e.stars);
@@ -196,6 +211,27 @@ describe('what the site says of Windows', () => {
             ).toEqual(ids.sort());
             expect(g.versions).toHaveLength(ids.length);
         }
+    });
+
+    it('SITE-11: a Windows build nobody has run is shown untested, and Windows as missing', () => {
+        const game = (verification: string) =>
+            made({
+                gameId: 'twilight-princess',
+                builds: [
+                    { id: 'a', label: 'Dusklight 2.0.4, Linux', verification: 'live_route' },
+                    { id: 'b', label: 'Dusklight 2.0.4, Windows (not run)', verification },
+                ],
+            });
+        const [e] = siteGames(game('unit_only'), READS).entries;
+        expect(e.rows.map(r => [r.version, r.system, r.tested])).toEqual([
+            ['Dusklight 2.0.4', 'Linux', 'AI tested'],
+            ['Dusklight 2.0.4', 'Windows', 'Untested'],
+        ]);
+        expect(e.windows).toBe('Missing');
+        expect(windowsPcGames(game('unit_only'))).toEqual([]);
+        /* the control: the same build, once it was run */
+        expect(siteGames(game('live_route'), READS).entries[0].windows).toBe('In testing');
+        expect(windowsPcGames(game('live_route'))[0].versions).toEqual(['2.0.4']);
     });
 
     it('SITE-11: words a list as people do', () => {

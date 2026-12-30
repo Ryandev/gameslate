@@ -35,7 +35,6 @@ export const APP_WORDS = [
     'Plugins',
     'Report a problem',
     'Open on GitHub (sends this text to GitHub)',
-    'Ask AI',
 ];
 /** The labels an answer quotes from the Windows installer and from Windows itself. */
 export const INSTALLER_WORDS = ['Install', 'Advanced install', 'More info', 'Run anyway'];
@@ -46,7 +45,7 @@ const p = (...sentences) => `<p>${sentences.join(' ')}</p>`;
 const ol = (...items) => `<ol>${items.map(i => `<li>${i}</li>`).join('')}</ol>`;
 const ul = (...items) => `<ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
 
-/* sources: README.md "Install", deploy/windows/GameSlate.iss (WelcomeLabel2), README-tester.md,
+/* sources: README.md "Install", deploy/windows/Mabel.iss (WelcomeLabel2), README-tester.md,
  * deploy/linux/install.sh, install-release.sh (the entry in Steam: STEAMENTRY-07) */
 const install = release => ({
     id: 'install',
@@ -59,35 +58,35 @@ const install = release => ({
         `Press <b>Install</b>. To choose which games it adds, press <b>Advanced install</b> instead.`,
     )}
 <h4 id="linux">Linux</h4>${ol(
-        `Run this line in a terminal: <code>curl -fsSL https://raw.githubusercontent.com/Ryandev/gameslate/${esc(release)}/deploy/linux/install.sh | sh</code>`,
+        `Run this line in a terminal: <code>curl -fsSL https://raw.githubusercontent.com/mabelguide/mabelguide/${esc(release)}/deploy/linux/install.sh | sh</code>`,
         `If you have Steam, it may ask to add ${n} there. That’s up to you.`,
     )}
 ${p(link(LINUX_BY_HAND_URL, 'Install on Linux by hand'))}`,
 });
 
-/* sources: ConnectCard.tsx (FIRSTRUN-01), PairingSection.tsx, README-tester.md (the firewall) */
+/* sources: ConnectCard.tsx (FIRSTRUN-01), ConnectThen.tsx, AddDevice.tsx (PAIRING-141), README-tester.md (the firewall) */
 const connect = () => ({
     id: 'connect',
     q: 'How do I connect my phone or tablet?',
     steps: true,
-    a: `${p('Scan two codes with it. It must be on the same network as your PC.')}
+    a: `${p('Scan a code with it, then type a code into it. It must be on the same network as your PC.')}
 ${ol(
     `On the PC, open ${n} in your browser: <code>http://localhost:4310</code>`,
     'Press <b>Connect a phone or tablet</b>, and scan the code. If Windows asks about your network, allow it.',
     `Your phone shows a warning the first time. That’s normal: ${link(`../${WARNING_PATH}`, 'see what to press')}.`,
-    'On the PC, press <b>Add a device</b>, and scan that code too.',
+    'On the PC, press <b>Add a device</b>, and type its eight digits on your phone.',
 )}`,
 });
 
-/* sources: install-linux-manual.md step 5, README-tester.md ("Your disc", "Playing"), SETTINGS-107 */
+/* sources: install-linux-manual.md step 5, LINUXINSTALL-42 and 45 (the install puts the launchers in), README-tester.md ("Your disc", "Playing"), SETTINGS-107 */
 const start = () => ({
     id: 'start',
     q: 'How do I start a game with it?',
     steps: true,
     a: `${p(`On Windows, start it as you always do. On Linux, start it through ${n}.`)}
 ${ul(
-    'Linux, a PC game in Steam: open the game’s Properties and set its launch options to <code>~/.local/bin/gameslate run -- %command%</code>',
-    `Linux, a console game: it takes a few more steps. ${link(LINUX_BY_HAND_URL, 'See steps 3 and 5 here')}.`,
+    'Linux, a PC game in Steam: open the game’s Properties and set its launch options to <code>~/.local/bin/mabel run -- %command%</code>',
+    `Linux, a console game: start it with ${n}’s launcher for that console. ${link(LINUX_BY_HAND_URL, 'Step 5 here says which')}.`,
     'Windows, a PlayStation game: keep your disc files in <code>Games\\PSX</code>, in your user folder.',
 )}
 ${p(`If ${n} asks to read the game, press <b>Allow</b>.`)}`,
@@ -173,7 +172,7 @@ const sends = () => ({
     q: 'Does it send anything about me?',
     a: `${p('No, unless you use Chat or send us a problem report.')}
 ${ul(
-    'Chat sends your question and progress to the AI you chose, and a note if you press <b>Ask AI</b> on it.',
+    'Chat sends the AI you chose your questions, your progress, what’s around you and all your notes. Don’t keep passwords in notes.',
     'A problem report goes only when you send it, and you can read it first.',
 )}
 ${p('It also downloads plugins, updates and a few other files. Each download shows the other end your internet address.')}
@@ -213,7 +212,6 @@ ${ul(
     'More than 10,000 automatic tests on every change.',
     'Strict code rules (linting) on every change.',
     'A nightly audit: dependency checks for known security problems and licences.',
-    'Nightly mutation tests, which look for weak tests.',
     'Separate AI reviews of risky changes before they go in.',
 )}
 ${p('Nobody outside the project has audited it, and it can still have mistakes.')}`,

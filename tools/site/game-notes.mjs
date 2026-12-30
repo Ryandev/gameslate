@@ -81,6 +81,20 @@ const GAME_NOTES = {
     ],
 };
 
+/* read from the port and from the disc, each with something of its own to know */
+const TWILIGHT_PRINCESS_NOTES = {
+    PC: [
+        ['Maps', 'They need your own US GameCube disc image, the one Dusklight plays from.'],
+        ['Windows', 'Dusklight isn’t read there yet.'],
+    ],
+    GameCube: [
+        [
+            'RetroArch’s Dolphin core',
+            'Update it first. One from before 23 October 2026 can freeze this game by itself.',
+        ],
+    ],
+};
+
 /** Whether this entry is one of the Zelda ports, which have a page of their own. */
 export const isZeldaPort = entry => entry.system === 'PC' && ZELDA.has(entry.gameId);
 
@@ -89,5 +103,6 @@ export function notesOf(entry) {
     if (isZeldaPort(entry))
         return entry.gameId === 'ship-of-harkinian' ? [...PORT_NOTES, MASTER_QUEST] : PORT_NOTES;
     if (ZELDA.has(entry.gameId)) return CARTRIDGE_NOTES;
+    if (entry.gameId === 'twilight-princess') return TWILIGHT_PRINCESS_NOTES[entry.system] ?? [];
     return GAME_NOTES[entry.gameId] ?? [];
 }

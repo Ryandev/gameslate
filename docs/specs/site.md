@@ -69,18 +69,19 @@ Each was true when written, or nearly. The page has the second column.
 | Approved | On the page | Why |
 |---|---|---|
 | Only your PC can see it until you connect a phone. Only devices you add can install plugins or build maps. | Only your PC can see it until you connect a phone. A device you haven’t added sees nothing of your game. | A device that isn’t paired is shown nothing (#929) |
-| Press **Connect a phone or tablet** there, and scan the code with it. | … Then press **Add a device** and scan that code too. | Since #929 the first code only connects |
-| Tap **Games**, then your game, then **Build**. | Tap **Supported games**, then your game, then **Build**. | The row’s name in the app |
+| Press **Connect a phone or tablet** there, and scan the code with it. | … scan the code with your phone. Then press **Add a device**, and type its eight digits on the phone. | The code only connects; the digits pair it (PAIRING-141, in 2.5.0) |
+| Tap **Games**, then your game, then **Build**. | Tap **Supported games**, then your game, then **Build** or **Review files**. | The row’s name in the app, and its button before the files are agreed to |
 | PlayStation games so far (Windows) | PlayStation games, 2 Ship 2 Harkinian and Ship of Harkinian so far | Both ports are read there since plugin 0.8.50 |
 | mabel-plugin init | mabel-plugin init mabelguide-mygame --id mygame --name "My Game" | The command needs all three |
-| 39 games supported | Counted from the records (40 on 2026-12-29) | SITE-10 |
+| 39 games supported | Counted from the records (43 on 2026-12-30) | SITE-10 |
 
 ## Before the site is published
 
 A merge to `main` publishes the site and shows the README, so these come before that merge:
 
-- [ ] The nightly mutation run has passed on `main` (#1121). It had failed every night by 2026-12-29,
-  and the AI answer and the README both name it (SITE-36). If it hasn't passed, take both lines out.
+- The AI answer names no mutation tests until their nightly run has passed on `main` (#1121). It had
+  failed every night by 2026-12-29; a run by hand passed on 2026-12-30. The line that was approved,
+  "Nightly mutation tests, which look for weak tests.", goes back once a night has.
 - [ ] The nightly audit's last run passed.
 - [ ] The maintainer has seen the tabs' pictures, and the build on `main` is given them (SITE-07): until
   it is, `ready.mjs` stops the publishing (SITE-28).
@@ -126,12 +127,12 @@ None. No page has a form, stores anything or loads anything from another address
   the exit" and "On Map"; words only a screen reader gets don't count. _(#95)_
 - **SITE-10** The games' list holds every game with a build verified `live_played`, `live_route`,
   `tas_verified` or `shared_save` in `tools/site/support.json`, and no other, under the system it runs on,
-  most stars first; a port that also reads the cartridge is under both. The heading counts each game
+  most stars first; a port that also reads the cartridge or the disc is under both. The heading counts each game
   once. The stars are the sdk's `supportStars`.
 - **SITE-11** What the site says Windows reads is what the app reads there: PlayStation games while the
   app's consent desk takes the first-time question from the emulator reader (`fromEmulator`) and not while it
   doesn't, and the PC games whose records have a
-  Windows build, which are those on the core's list of Windows programs, each version. A game's Windows
+  Windows build that was run and checked, which are those on the core's list of Windows programs, each version. A build nobody has run is in the game's table as untested, and Windows stays "missing". A game's Windows
   mark reads "in testing" or "missing". `faq/`, "Does it work on Windows?", names both and says which
   PlayStation game was tried; the README's "Install" says the rest (health bars, mods, what wasn't watched).
 - **SITE-12** `tools/site/support.json` is the support data of the release it names: `v` and
@@ -152,7 +153,7 @@ None. No page has a form, stores anything or loads anything from another address
   opening Settings, and in the Windows build only then; the two pinned source downloads of Ship of
   Harkinian when its maps are built; Mabel's own releases on Windows with updates on and daily;
   a guide site's frame header and icon when one is saved; `mabel drive`'s BizHawk download, only when asked to run a game in BizHawk) and
-  Chat only when used, which sends a note only when the player taps Ask AI on it; that a fetch tells the other end the PC's internet address; and that a
+  Chat only when used, with all that a question sends, the player's notes among it (CHAT-28); that a fetch tells the other end the PC's internet address; and that a
   problem report leaves only when the player taps "Open on GitHub". The two read-only facts are
   checked against the source. It says too that
   the Linux install line checks the release's signature before it opens the download, that a download
@@ -218,6 +219,7 @@ None. No page has a form, stores anything or loads anything from another address
   pictures (SITE-07) (`tools/site/ready.mjs`, run on `main` before the build).
 - **SITE-29** Quick answers has the page's one button to `faq/`, beside its heading, and
   three tabs, "Fix a problem", "Good to know" and "Does it work with…?", all of one height, moved by a press or the arrow keys, and opened by `#fix`, `#know` and `#works`. The
+  chosen one reads white on black with the pointer on it too. The
   labels it names are the app's.
 - **SITE-30** The house style holds on every page: nobody is promised anything, no headline ends in a full
   stop, and no page says when it was last updated.

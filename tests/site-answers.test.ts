@@ -287,7 +287,11 @@ describe('the install and the first session', () => {
     it('SITE-14: takes the first time a question a step, in order, with no minutes promised', () => {
         const [first] = faqGroups(support, APP);
         expect(first.questions.map(q => q.id)).toEqual(['install', 'connect', 'start', 'maps']);
-        expect(answer('connect')).toMatch(/Connect a phone or tablet.*Add a device/);
+        /* one code to scan, then eight digits to type (PAIRING-141) */
+        expect(answer('connect')).toMatch(
+            /Connect a phone or tablet.*Add a device, and type its eight digits/,
+        );
+        expect(web).toContain('Type this code when it asks');
         expect(first.questions.map(q => answer(q.id)).join(' ')).not.toMatch(/\d+ minutes/i);
     });
 
@@ -367,7 +371,9 @@ describe('the safety section', () => {
 
     it('SITE-15: the document says only what the updater and the release do', () => {
         const page = [reads, fetches, leaves, checked, words(doc.body)].join(' ');
-        expect(leaves).toMatch(/a note only when you tap Ask AI on that note/);
+        /* what a question sends, in the principles' own words (CHAT-28) */
+        expect(leaves).toMatch(/your notes from every area, and the last messages of the chat/);
+        expect(leaves).toMatch(/don't keep passwords or keys in notes/);
         expect(checked).toMatch(/The Windows installer itself is not signed yet/);
         expect(checked).toMatch(/installs only a build whose signature checks out/);
         /* the install line verifies before it lists or unpacks the tarball */
@@ -475,7 +481,9 @@ describe('the safety section', () => {
     it('SITE-15: the short answers name each exception themselves', () => {
         const data = answer('data');
         expect(data).toMatch(/^No, unless you use Chat or send us a problem report\./);
-        expect(data).toMatch(/a note if you press Ask AI on it/);
+        expect(data).toMatch(
+            /your questions, your progress, what’s around you and all your notes\. Don’t keep passwords in notes/,
+        );
         expect(data).toMatch(/only when you send it, and you can read it first/);
         expect(data).toMatch(
             /downloads plugins, updates and a few other files.*shows the other end your internet address/,
@@ -631,15 +639,15 @@ describe('the AI statement', () => {
         expect(ai).toMatch(/A nightly audit: dependency checks for known security problems/);
         expect(workflow('audit')).toMatch(nightly);
         expect(workflow('audit')).toMatch(/yarn audit:deps/);
-        expect(ai).toMatch(/Nightly mutation tests, which look for weak tests/);
-        expect(workflow('mutation')).toMatch(nightly);
+        /* its nightly run hasn't passed yet (#1121), so the answer doesn't name it */
+        expect(ai).not.toMatch(/mutation/i);
         expect(ai).toMatch(/Separate AI reviews of risky changes before they go in/);
         expect(read('.claude/rules/pull-requests.md')).toMatch(/this session, every lens/);
     });
 
-    it('SITE-36: the spec holds the site back until the nightly mutation tests have passed', () => {
+    it('SITE-36: the spec holds the mutation tests’ line back until their nightly run has passed', () => {
         const before = sectionOf('docs/specs/site.md', 'Before the site is published');
-        expect(before).toMatch(/nightly mutation run has passed on `main`/);
+        expect(before).toMatch(/names no mutation tests until their nightly run has passed/);
         expect(before).toMatch(/#1121/);
     });
 });

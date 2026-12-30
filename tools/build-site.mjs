@@ -50,7 +50,7 @@ if (taken && missing.length > 0)
     throw new Error(`${taken} lacks the front page's tab pictures: ${missing.join(', ')}`);
 if (missing.length > 0)
     console.warn(
-        'NO PICTURES IN THE TABS: GAMESLATE_SITE_PICTURES names no folder, so each shows words. Not fit to publish.',
+        'NO PICTURES IN THE TABS: MABEL_SITE_PICTURES names no folder, so each shows words. Not fit to publish.',
     );
 if (taken) fs.cpSync(taken, path.join(OUT, 'pictures'), { recursive: true });
 for (const file of ['site.css', 'site.js', 'play.js', 'faq.js'])

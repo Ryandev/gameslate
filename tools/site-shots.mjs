@@ -93,7 +93,7 @@ async function openApp(device, size) {
     await page.goto(`${base}?stage`);
     await page.evaluate(({ width, height }) => {
         const app = { left: 0, top: 0, width, height };
-        const type = 'gameslate-stage:layout';
+        const type = 'mabel-stage:layout';
         window.postMessage(
             { type, app, game: { ...app, width: 0, height: 0 } },
             window.location.origin,

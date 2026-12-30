@@ -172,8 +172,18 @@ async function checkHelp(page, width, expect) {
                 .filter(d => window.getComputedStyle(d).visibility === 'visible')
                 .map(d => d.id),
             height: document.querySelector('.panels').getBoundingClientRect().height,
+            /* the pointer is still on the tab it pressed: white words on the page's ink all the same */
+            chosenOn: window.getComputedStyle(
+                document.querySelector('.htabs [aria-selected="true"]'),
+            ).backgroundColor,
+            ink: window.getComputedStyle(document.querySelector('.htabs [aria-selected="false"]'))
+                .color,
         }));
         heights.push(seen.height);
+        expect(
+            seen.chosenOn === seen.ink,
+            `SITE-29: at ${width}px the chosen tab, pointed at, is white on ${seen.chosenOn}`,
+        );
         expect(seen.shown.join() === id, `SITE-29: at ${width}px ${id} shows ${seen.shown}`);
     }
     expect(new Set(heights).size === 1, `SITE-29: at ${width}px the tabs are ${heights}px tall`);
