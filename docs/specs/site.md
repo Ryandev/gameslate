@@ -75,6 +75,7 @@ Each was true when written, or nearly. The page has the second column.
 | mabel-plugin init | mabel-plugin init mabelguide-mygame --id mygame --name "My Game" | The command needs all three |
 | 39 games supported | Counted from the records: every game the release carries, once each, tested or not (51 in 2.5.0) | SITE-10 |
 | Every game is a plugin, and you can add one at any time without waiting for a new version of Mabel. | Any game can be added. Each one is a plugin, so there’s no waiting for a new version of Mabel. | The maintainer, 2026-12-30 |
+| … your phone, your tablet or a spare monitor can show it. | … your phone, tablet or spare monitor can show it, or all of them at once. | The maintainer, 2026-12-30 |
 
 ## Before the site is published
 

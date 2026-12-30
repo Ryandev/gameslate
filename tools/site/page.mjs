@@ -181,7 +181,7 @@ const INSTALL_SCENE = {
 
 /** The three steps, with the names the app gives its buttons (SITE-14). */
 const install =
-    () => `<section class="screen need" id="install" aria-labelledby="install-t"><div class="w"><h2 id="install-t">Three steps and you’re playing</h2><p class="soft">No second computer needed. ${esc(NAME)} is just a web page: your phone, your tablet or a spare monitor can show it.</p>
+    () => `<section class="screen need" id="install" aria-labelledby="install-t"><div class="w"><h2 id="install-t">Three steps and you’re playing</h2><p class="soft">No second computer needed. ${esc(NAME)} is just a web page: your phone, tablet or spare monitor can show it, or all of them at once.</p>
 <div class="pic">${scene('', INSTALL_SCENE)}</div>
 <ol><li><strong>Install</strong>Free, on your gaming PC.<span class="dl"><a class="btn" href="${faqLink('linux')}">${icon('linux')}Linux</a><a class="btn" ${to(RELEASES_URL)}>${icon('windows')}Windows</a></span><small>Windows is in testing.</small></li><li><strong>Scan</strong>${esc(NAME)} opens on your PC when it’s installed. Press <b>Connect a phone or tablet</b> there, and scan the code with your phone. Then press <b>Add a device</b>, and type its eight digits on the phone.</li><li><strong>Play</strong>Start your game. ${esc(NAME)} asks to read it, then to build its maps. Allow both, and the map follows you.</li></ol></div></section>`;
 
