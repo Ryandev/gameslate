@@ -31,7 +31,7 @@ it. A plugin's licence covers the plugin; the GPL still covers Mabel.
   repository also keeps in `tools/` and `tests/`: take them from there, under MIT.
 - Work by others keeps its own licence: `THIRD_PARTY_NOTICES.md`, the fonts' `OFL.txt`, and
   `THIRD_PARTY_LICENSES.txt` in each release.
-- Everything published before this licence, Mabel 2.4.2 included, was under the MIT licence and
+- Everything published before this licence, version 2.4.2 included, was under the MIT licence and
   stays under it.
 
 The exception's wording follows the GStreamer exception of 2008
