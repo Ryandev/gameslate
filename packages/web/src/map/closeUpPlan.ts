@@ -139,19 +139,23 @@ function candidatesOf(input: CloseUpInput): Candidate[] {
 }
 
 /**
- * MAP-610: the pictures in view must fit by themselves. While they don't, the biggest takes its
+ * MAP-610: the built pictures in view must fit by themselves. While they don't, the biggest takes its
  * smaller image; when every one is at its smallest and still too much, the one furthest from the
  * middle keeps its flat drawing (it is left out of what is returned).
  */
 function fitInView(
     candidates: readonly Candidate[],
     cells: CloseUp['cells'],
+    built: ReadonlySet<string>,
     budgetBytes: number,
 ): Candidate[] {
     const kept = candidates.map(c => ({ ...c }));
-    const bytesOf = (c: Candidate): number =>
-        imageBytes(cells[c.cell]?.images[c.index] ?? NO_IMAGE);
-    const inView = (): Candidate[] => kept.filter(c => c.inView);
+    const chosenOf = (c: Candidate): CloseUpImage | undefined => cells[c.cell]?.images[c.index];
+    const bytesOf = (c: Candidate): number => imageBytes(chosenOf(c) ?? NO_IMAGE);
+    /* a chosen picture that is not built is never loaded: it takes no budget and gives way to no
+     * one, and its room keeps its flat drawing whatever smaller size is built (MAP-613) */
+    const inView = (): Candidate[] =>
+        kept.filter(c => c.inView && built.has(chosenOf(c)?.id ?? ''));
     while (inView().reduce((n, c) => n + bytesOf(c), 0) > budgetBytes) {
         const biggest = inView()
             .filter(c => c.index > 0)
@@ -169,7 +173,7 @@ function fitInView(
 
 /** What is held now, and what is to go: the plan changes both as it decides. */
 class Ledger {
-    readonly held: CloseUpHeld[];
+    readonly held: Array<CloseUpPick & { state: CloseUpHeld['state'] }>;
     readonly drop: CloseUpPick[] = [];
 
     constructor(
@@ -198,10 +202,11 @@ class Ledger {
  * names, or any of it while nothing is drawn, goes. */
 function releaseStale(ledger: Ledger, input: CloseUpInput, active: boolean): void {
     const cells = input.closeUp.cells;
+    const otherFloor = new Set(input.held.filter(h => h.floorKey !== input.floorKey).map(key));
     for (const h of [...ledger.held]) {
         const names = cells[h.cell]?.images.some(i => i.id === h.imageId) ?? false;
         const stays =
-            active && h.floorKey === input.floorKey && names && input.cellView(h.cell) === 'shown';
+            active && !otherFloor.has(key(h)) && names && input.cellView(h.cell) === 'shown';
         if (!stays) ledger.release(h);
     }
 }
@@ -234,7 +239,7 @@ function chooseLoads(
     ledger: Ledger,
     input: CloseUpInput,
     wanted: ReadonlyMap<string, CloseUpImage | undefined>,
-    budgetBytes: number,
+    { inViewCells, budgetBytes }: { inViewCells: ReadonlySet<string>; budgetBytes: number },
 ): CloseUpPick[] {
     const cells = input.closeUp.cells;
     const inFlight = ledger.held.filter(h => h.state === 'decoding').length;
@@ -244,13 +249,19 @@ function chooseLoads(
         const next = { cell, imageId: image.id };
         if (ledger.has(next) || !input.built.has(image.id) || !dueAgain(image.id, input)) continue;
         const bytes = imageBytes(image);
+        /* only what is out of view can make room, the furthest first; a load in the ring takes
+         * none that is nearer the middle than itself, or the two would trade places for ever */
+        const distanceOf = (pick: CloseUpPick): number =>
+            distanceToMiddle(cells[pick.cell]?.box ?? [0, 0, 0, 0], input.view);
+        const own = distanceOf(next);
         const far = ledger.held
-            .filter(h => !wanted.has(h.cell))
-            .sort(
-                (a, b) =>
-                    distanceToMiddle(cells[b.cell]?.box ?? [0, 0, 0, 0], input.view) -
-                    distanceToMiddle(cells[a.cell]?.box ?? [0, 0, 0, 0], input.view),
-            );
+            .filter(
+                h =>
+                    h.cell !== cell &&
+                    !inViewCells.has(h.cell) &&
+                    (inViewCells.has(cell) || distanceOf(h) > own),
+            )
+            .sort((a, b) => distanceOf(b) - distanceOf(a));
         for (const f of far) {
             if (ledger.bytes() + bytes <= budgetBytes) break;
             ledger.release(f);
@@ -262,7 +273,7 @@ function chooseLoads(
             ledger.release(old);
         }
         load.push(next);
-        ledger.held.push({ ...next, floorKey: input.floorKey, state: 'decoding' });
+        ledger.held.push({ ...next, state: 'decoding' });
     }
     return load;
 }
@@ -280,13 +291,19 @@ export function closeUpPlan(input: CloseUpInput): CloseUpPlan {
     if (!active) return { active, draw: [], load: [], drop: ledger.drop };
 
     const reach = candidatesOf(input);
-    const chosen = fitInView(reach, cells, input.budgetBytes ?? CLOSE_UP_BUDGET_BYTES);
+    const budgetBytes = input.budgetBytes ?? CLOSE_UP_BUDGET_BYTES;
+    const chosen = fitInView(reach, cells, input.built, budgetBytes);
     const wanted = new Map(chosen.map(c => [c.cell, cells[c.cell]?.images[c.index]] as const));
     /* a room left to its flat drawing holds nothing */
     for (const h of [...ledger.held])
         if (reach.some(c => c.cell === h.cell) && !wanted.has(h.cell)) ledger.release(h);
     const settled = [...wanted].flatMap(([cell, image]) => settleCell(ledger, cell, image));
-    const load = chooseLoads(ledger, input, wanted, input.budgetBytes ?? CLOSE_UP_BUDGET_BYTES);
+    const inViewCells = new Set(reach.filter(c => c.inView).map(c => c.cell));
+    /* MAP-606: in the step back, under `from`, what is held stays and nothing new is asked for */
+    const load =
+        input.zoom < input.closeUp.from
+            ? []
+            : chooseLoads(ledger, input, wanted, { inViewCells, budgetBytes });
     /* a picture held for a room out of reach is still drawn, while it is held */
     const far = ledger.held.filter(h => h.state === 'drawn' && !wanted.has(h.cell)).map(asPick);
     const draw = [...settled, ...far].filter(p => ledger.has(p));

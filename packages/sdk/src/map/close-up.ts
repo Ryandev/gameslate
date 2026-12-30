@@ -9,6 +9,8 @@ import { CELL_ID_PATTERN } from '../cell-id.js';
 
 export const CLOSE_UP_FROM_MAX = 6;
 export const CLOSE_UP_IMAGES_MAX = 3;
+/* a box's far edge is a sum of floats: a rounding error is not outside the floor */
+const BOX_SLACK = 1e-6;
 
 /* the same pattern as `AssetIdSchema`, which can't be imported here (assets.ts imports the registry) */
 const closeUpImageId = z
@@ -62,7 +64,8 @@ export function closeUpBoxProblems(
 ): string[] {
     return Object.entries(closeUp.cells).flatMap(([cell, { box }]) => {
         const [x, y, w, h] = box;
-        const inside = x >= 0 && y >= 0 && x + w <= viewBox[0] && y + h <= viewBox[1];
+        const inside =
+            x >= 0 && y >= 0 && x + w <= viewBox[0] + BOX_SLACK && y + h <= viewBox[1] + BOX_SLACK;
         return inside
             ? []
             : [`${where}: the close picture of cell ${cell} lies outside the floor's viewBox`];

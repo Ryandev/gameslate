@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { AssetIdSchema } from '../assets.js';
 import { GameManifestSchema, MapLayerSchema, type MapLayer } from '../registry.js';
+import { CloseUpSchema } from './close-up.js';
 
 const lm = (id: string) => ({ id, label: id, world: [0, 0, 0] as [number, number, number] });
 const layer: MapLayer = {
@@ -97,5 +99,34 @@ describe('MAP-604: what the registry refuses', () => {
         expect(
             GameManifestSchema.safeParse({ ...manifestOf(layer), sharedLayers: [shared] }).success,
         ).toBe(false);
+    });
+});
+
+describe('MAP-604: edges of the box and the image id', () => {
+    it('MAP-604: a box that ends a rounding error past the viewBox is inside', () => {
+        const edge = withCloseUp({}, { box: [660, 350, 340 + 1e-9, 150] });
+        expect(GameManifestSchema.safeParse(manifestOf(edge)).success).toBe(true);
+        const over = withCloseUp({}, { box: [660, 350, 340.001, 150] });
+        expect(GameManifestSchema.safeParse(manifestOf(over)).success).toBe(false);
+    });
+
+    it('MAP-604: an image id is read exactly as an asset id is', () => {
+        const ids = [
+            'a',
+            'room-r1abc.half',
+            'A',
+            '-a',
+            'a..b',
+            'a b',
+            '',
+            'a'.repeat(120),
+            'a'.repeat(121),
+            'a/b',
+        ];
+        for (const id of ids) {
+            const cell = { box: [0, 0, 1, 1], images: [{ id, width: 1, height: 1 }] };
+            const asCloseUp = CloseUpSchema.safeParse({ from: 2, cells: { r1abc: cell } });
+            expect(asCloseUp.success, id).toBe(AssetIdSchema.safeParse(id).success);
+        }
     });
 });

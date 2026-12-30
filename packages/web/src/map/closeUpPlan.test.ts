@@ -78,6 +78,29 @@ describe('MAP-606: when the close pictures are in use', () => {
         expect(planOf({ zoom: 1.9, wasActive: false }).active).toBe(false);
     });
 
+    it('MAP-606: in the step back only what is held is kept: nothing new is asked for', () => {
+        const cells = cellsOf(
+            ['mid', room(350, 200, [100, 200], 'mid')],
+            ['next', room(430, 200, [100, 200], 'next')],
+        );
+        const plan = planOf({
+            cells,
+            zoom: 1.85,
+            wasActive: true,
+            held: [held('mid', 'mid-100')],
+        });
+        expect(plan).toEqual({
+            active: true,
+            draw: [{ cell: 'mid', imageId: 'mid-100' }],
+            load: [],
+            drop: [],
+        });
+        /* at the line itself it asks again */
+        expect(
+            ids(planOf({ cells, zoom: 2, wasActive: true, held: [held('mid', 'mid-100')] }).load),
+        ).toEqual(['next-100']);
+    });
+
     it.each([
         ['Outline', { mode: 'outline' as const }],
         ['a tilted or turned map', { tilted: true }],
@@ -166,6 +189,22 @@ describe('MAP-609: which size', () => {
         expect(ids(planOf({ cells, devicePixelRatio }).load)).toEqual([id]);
     });
 
+    it('MAP-609: exactly 0.75 of the device pixels is enough', () => {
+        /* 100 x 100 box at a ratio of 2 covers 40,000; 0.75 of it is 30,000 = 200 x 150 */
+        const exact = cellsOf([
+            'mid',
+            {
+                box: [350, 200, 100, 100],
+                images: [
+                    { id: 'mid-small', width: 100, height: 100 },
+                    { id: 'mid-exact', width: 200, height: 150 },
+                    { id: 'mid-big', width: 400, height: 400 },
+                ],
+            },
+        ]);
+        expect(ids(planOf({ cells: exact, devicePixelRatio: 2 }).load)).toEqual(['mid-exact']);
+    });
+
     it('MAP-609: a settled other size loads that one and keeps the one on the screen until it is decoded', () => {
         const old = held('mid', 'mid-100');
         const loading = planOf({ cells, devicePixelRatio: 2, held: [old], wasActive: true });
@@ -205,6 +244,56 @@ describe('MAP-610: the memory budget', () => {
         expect(ids(plan.draw)).toEqual(['out2-1000']);
     });
 
+    /* the two ring rooms touch half a screen round the view, not the view: ring1 is nearer the middle */
+    const ringCells = cellsOf(
+        ['near', big(350, 'near')],
+        ['ring1', big(520, 'ring1')],
+        ['ring2', big(580, 'ring2')],
+    );
+
+    it('MAP-610: a picture held in the ring makes room for one in view, the furthest going first', () => {
+        const plan = planOf({
+            cells: ringCells,
+            wasActive: true,
+            budgetBytes: 10 * MB,
+            held: [held('ring1', 'ring1-1000'), held('ring2', 'ring2-1000')],
+        });
+        expect(plan.load).toEqual([{ cell: 'near', imageId: 'near-1000' }]);
+        expect(plan.drop).toEqual([{ cell: 'ring2', imageId: 'ring2-1000' }]);
+        expect(ids(plan.draw)).toEqual(['ring1-1000']);
+    });
+
+    it('MAP-610: the same with the nearer ring room held second, so a reversed order would show', () => {
+        const plan = planOf({
+            cells: ringCells,
+            wasActive: true,
+            budgetBytes: 10 * MB,
+            held: [held('ring2', 'ring2-1000'), held('ring1', 'ring1-1000')],
+        });
+        expect(plan.drop).toEqual([{ cell: 'ring2', imageId: 'ring2-1000' }]);
+    });
+
+    it('MAP-610: a load in the ring never drops a picture in view, nor a nearer one in the ring', () => {
+        const inViewHeld = planOf({
+            cells: cellsOf(
+                ['a', big(330, 'a')],
+                ['b', big(400, 'b')],
+                ['ring1', big(520, 'ring1')],
+            ),
+            wasActive: true,
+            budgetBytes: 10 * MB,
+            held: [held('a', 'a-1000'), held('b', 'b-1000')],
+        });
+        expect(inViewHeld).toMatchObject({ load: [], drop: [] });
+        const nearerRing = planOf({
+            cells: cellsOf(['ring1', big(520, 'ring1')], ['ring2', big(580, 'ring2')]),
+            wasActive: true,
+            budgetBytes: 6 * MB,
+            held: [held('ring1', 'ring1-1000')],
+        });
+        expect(nearerRing).toMatchObject({ load: [], drop: [] });
+    });
+
     it('MAP-610: held in the end never passes the budget', () => {
         const cells = cellsOf(
             ...[350, 360, 370].map((x): [string, CloseUp['cells'][string]] => [
@@ -224,6 +313,19 @@ describe('MAP-610: the memory budget', () => {
         const plan = planOf({ cells, devicePixelRatio: 8, budgetBytes: 6 * MB });
         /* the one furthest from the middle (b) is the biggest of a tie and takes the smaller */
         expect(ids(plan.load)).toEqual(['a-1000', 'b-500']);
+    });
+
+    it('MAP-610: a picture not built does not make a built neighbour take a smaller image', () => {
+        const two = (x: number, name: string) => room(x, 200, [500, 1000], name);
+        const cells = cellsOf(['b', two(330, 'b')], ['a', two(400, 'a')]);
+        /* both want 1,000 x 1,000 (8 MB) against 6 MB; b, nearer the middle, is not built */
+        const plan = planOf({
+            cells,
+            devicePixelRatio: 8,
+            budgetBytes: 6 * MB,
+            built: new Set(['a-500', 'a-1000', 'b-500']),
+        });
+        expect(ids(plan.load)).toEqual(['a-1000']);
     });
 
     it('MAP-610: a room that still does not fit keeps its flat drawing', () => {
@@ -343,6 +445,11 @@ describe('MAP-613: not built, or not answered', () => {
 
     it('MAP-613: an id the build does not list is not asked for, and appears nowhere', () => {
         const plan = planOf({ cells, built: new Set() });
+        expect(plan).toMatchObject({ draw: [], load: [], drop: [] });
+    });
+
+    it('MAP-613: the chosen size not built, a smaller one built: the flat drawing stays, the smaller is not asked for', () => {
+        const plan = planOf({ cells, devicePixelRatio: 2, built: new Set(['mid-100']) });
         expect(plan).toMatchObject({ draw: [], load: [], drop: [] });
     });
 

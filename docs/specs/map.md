@@ -1923,7 +1923,7 @@ one pure choice of what to draw, load and drop; the drawing of it on the Map is 
   fault of the writer.
 - **MAP-606** The choice of what to draw is one pure function (`closeUpPlan`). A picture is drawn when the
   zoom is `from` or more, and stays drawn until it is under 0.9 x `from`. In Outline, and on a map
-  tilted or turned, nothing is drawn, loaded or held.
+  tilted or turned, nothing is drawn, loaded or held. Between 0.9 x `from` and `from` what is held stays drawn and nothing new is asked for.
 - **MAP-607** Only a cell the cell view says is `shown` is in any list of the plan, the load list too:
   a cell in fog, held back, secret or not drawn is never asked for.
 - **MAP-608** Only the pictures whose box touches the part on the screen, or half a screen round it, are
@@ -1932,10 +1932,12 @@ one pure choice of what to draw, load and drop; the drawing of it on the Map is 
   the biggest. A zoom that settles on another size loads that one and keeps what is drawn until it is
   decoded.
 - **MAP-610** What is held, on the screen or not, never passes 64 MB (width x height x 4). Before loading
-  past it, those furthest out of view go first; when those in view do not fit alone, the biggest take
+  past it, the pictures out of view, the ring round the screen too, go first, the furthest first, and a
+  load in the ring never takes the place of one in view or of a nearer one; when those in view do not fit alone, the biggest take
   their smaller image, and a room that still does not fit keeps its flat drawing.
 - **MAP-611** A zoom back out under the line, a change of floor, or a mode that draws none drops all.
 - **MAP-612** While zooming the plan loads nothing and changes no size: what is held stays.
 - **MAP-613** An id the build has not listed is not asked for. One that is listed and failed is asked for
-  again at MAP-585's pace (`retryDelayMs`), never sooner.
+  again at MAP-585's pace (`retryDelayMs`), never sooner. A chosen size that is not built leaves its room
+  flat, however small a size is built, and takes no part of the budget.
 - _MAP-614 (not built: part 2): the Map draws the plan: the flat drawing of a cell stays until its close picture is decoded, a fade of about 150 ms (none with reduced motion), dropped pictures are out of the page with `src` cleared, and everything else on the Map is as before._
